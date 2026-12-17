@@ -37,6 +37,7 @@ public sealed partial class GraphWorkspaceViewModel
             FixedStepRate = _rootSnapshot.FixedStepRate,
             FixedStepMaxSteps = _rootSnapshot.FixedStepMaxSteps,
             FixedSeed = _rootSnapshot.FixedSeed,
+            GameTags = _rootSnapshot.GameTags,
             CurveLut = _rootSnapshot.CurveLut,
             PreviewRange = _rootSnapshot.PreviewRange,
             PreviewMotion = _rootSnapshot.PreviewMotion,
@@ -359,6 +360,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(FixedStepRate));
         OnPropertyChanged(nameof(FixedStepMaxSteps));
         OnPropertyChanged(nameof(FixedSeed));
+        OnPropertyChanged(nameof(GameTags));
         OnPropertyChanged(nameof(PreviewRange));
         OnPropertyChanged(nameof(PreviewMotion));
         _history.Clear();
@@ -397,6 +399,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(FixedStepRate));
         OnPropertyChanged(nameof(FixedStepMaxSteps));
         OnPropertyChanged(nameof(FixedSeed));
+        OnPropertyChanged(nameof(GameTags));
         OnPropertyChanged(nameof(PreviewRange));
         OnPropertyChanged(nameof(PreviewMotion));
         var graph = snapshot;

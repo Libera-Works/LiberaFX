@@ -404,6 +404,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.FixedStepRate) or nameof(GraphWorkspaceViewModel.FixedStepMaxSteps))
             RaiseFixedStepChanged();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.FixedSeed)) RaiseFixedSeedChanged();
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.GameTags)) RaiseGameTagsChanged();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.CurveLut)) RaiseCurveLutChanged();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.AutoDestroyWhenIdle)) RaiseRootLifecycleChanged();
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.WarmupTime) or nameof(GraphWorkspaceViewModel.WarmupFps))
@@ -709,6 +710,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CanEditRootWarmup));
         RaiseFixedStepChanged();
         RaiseFixedSeedChanged();
+        RaiseGameTagsChanged();
         RaiseCurveLutChanged();
         RaiseRootLifecycleChanged();
         RaisePointSetLibraryChanged();

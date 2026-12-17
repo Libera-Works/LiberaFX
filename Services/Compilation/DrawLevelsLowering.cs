@@ -151,6 +151,22 @@ public static class DrawLevelsLowering
         return JsonSerializer.SerializeToUtf8Bytes(root);
     }
 
+    /// <summary>
+    /// #289: the effect's game tags in the root render configuration (LbSpawnableHostGameTags.cpp loadGameTags); no entry
+    /// without tags, so packages of effects without game tags stay the same.
+    /// </summary>
+    public static byte[] AddGameTags(byte[] render, IReadOnlyList<string>? tags)
+    {
+        var normalized = GameTags.Normalize(tags);
+        if (normalized is null) return render;
+        if (GameTags.Error(normalized) is { } error) throw new InvalidDataException(error);
+        var root = JsonNode.Parse(render)!.AsObject();
+        var array = new JsonArray();
+        foreach (var tag in normalized) array.Add(tag);
+        root[GameTags.RenderProperty] = array;
+        return JsonSerializer.SerializeToUtf8Bytes(root);
+    }
+
     /// <summary>The root render configuration's project default tier (#146): Core uses it while the game provides none.</summary>
     public const string DefaultTierProperty = "defaultQualityTier";
 

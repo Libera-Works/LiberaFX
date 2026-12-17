@@ -69,6 +69,7 @@ public sealed class ProjectFileService
             FixedStepRate = snapshot.FixedStepRate,
             FixedStepMaxSteps = snapshot.FixedStepMaxSteps,
             FixedSeed = snapshot.FixedSeed,
+            GameTags = snapshot.GameTags?.ToList(),
             CurveLut = snapshot.CurveLut,
             PreviewRange = snapshot.PreviewRange,
             PreviewMotion = snapshot.PreviewMotion,

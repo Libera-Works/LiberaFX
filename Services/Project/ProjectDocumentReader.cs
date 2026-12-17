@@ -56,6 +56,7 @@ public static class ProjectDocumentReader
             FixedStepRate = document.FixedStepRate,
             FixedStepMaxSteps = document.FixedStepMaxSteps,
             FixedSeed = document.FixedSeed,
+            GameTags = GameTags.Normalize(document.GameTags),
             CurveLut = document.CurveLut,
             PreviewRange = document.PreviewRange,
             PreviewMotion = PreviewMotion.Normalize(document.PreviewMotion),

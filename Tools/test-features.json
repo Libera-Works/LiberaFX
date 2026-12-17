@@ -2118,11 +2118,20 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostGameTags.cpp",
         "Runtime/tests/GameTagTests.cpp",
         "Runtime/tests/InteropGameTagTests.cpp",
-        "docs/design/instance-tags-and-time.md"
+        "docs/design/instance-tags-and-time.md",
+        "Models/Graph/GameTags.cs",
+        "ViewModels/Panels/NodePropertiesPaneViewModel.GameTags.cs",
+        "Services/Mcp/GameTagsMcpTools.cs",
+        "Assets/Translations/GameTags.*.json",
+        "Tests/GameTagEditorTests.cs"
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
+        "dotnet": ["--game-tags"],
         "ctest": ["liberafx_game_tag_tests", "liberafx_interop_game_tag_tests"]
+      },
+      "smoke": {
+        "dotnet": ["--game-tags"]
       }
     },
     {

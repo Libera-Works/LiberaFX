@@ -52,6 +52,7 @@
     <Compile Include="..\..\Models\Graph\QualityLevels.cs" Link="Models\QualityLevels.cs" />
     <Compile Include="..\..\Models\Graph\DrawLevels.cs" Link="Models\DrawLevels.cs" />
     <Compile Include="..\..\Models\Graph\EffectBudget.cs" Link="Models\EffectBudget.cs" />
+    <Compile Include="..\..\Models\Graph\GameTags.cs" Link="Models\GameTags.cs" />
     <Compile Include="..\..\Models\Graph\DrawLevelsTree.cs" Link="Models\DrawLevelsTree.cs" />
     <Compile Include="..\..\Models\Graph\RendererBounds.cs" Link="Models\RendererBounds.cs" />
     <Compile Include="..\..\Models\Graph\ParticleSort.cs" Link="Models\ParticleSort.cs" />

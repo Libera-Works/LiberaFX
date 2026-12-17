@@ -1213,6 +1213,12 @@ internal static class Program
             LiberaFx.Tests.DrawOrderTests.Run();
             return;
         }
+        if (args is ["--game-tags"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GameTagEditorTests.Run();
+            return;
+        }
         if (args is ["--budget"])
         {
             InitializeIsolatedUi();

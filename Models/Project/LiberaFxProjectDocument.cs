@@ -24,6 +24,10 @@ public sealed record LiberaFxProjectDocument
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public uint? FixedSeed { get; init; }
 
+    // #289: the effect's game tags (free text, the team's rules); missing means none.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? GameTags { get; init; }
+
     // #270: the effect's F-Curve table defaults; missing means tables on, 512 samples, 16 bits.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public CurveLutSettings? CurveLut { get; init; }

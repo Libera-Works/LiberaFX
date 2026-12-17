@@ -386,8 +386,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // #231: the rows set to Stop, with system ids as the package names them (an Effect node's shared body).
         rootBuild = rootBuild with
         {
-            RenderConfiguration = DrawLevelsLowering.AddBudget(DrawLevelsLowering.AddStops(rootBuild.RenderConfiguration, drawLevels.Stops,
-                (container, id) => container is { } key && sharedIds.TryGetValue(key, out var map) && map.TryGetValue(id, out var mapped) ? mapped : id), budget)
+            RenderConfiguration = DrawLevelsLowering.AddGameTags(DrawLevelsLowering.AddBudget(DrawLevelsLowering.AddStops(rootBuild.RenderConfiguration, drawLevels.Stops,
+                (container, id) => container is { } key && sharedIds.TryGetValue(key, out var map) && map.TryGetValue(id, out var mapped) ? mapped : id), budget),
+                graph.GameTags)
         };
         var starts = rootBuild.Graph.Nodes.Where(node => node.Kind.Value == "OnStart").ToArray();
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");

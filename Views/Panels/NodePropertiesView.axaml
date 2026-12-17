@@ -136,6 +136,18 @@
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
+        <!-- #289: the effect's game tags (the team's game rules; separate from the effect tags of World Fields). -->
+        <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.GameTags.Title}" />
+                <TextBox x:Name="RootGameTagsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48"
+                         Watermark="Battle.Enemy, Cutscene.Keep"
+                         Text="{Binding RootGameTags, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                         IsEnabled="{Binding CanEditRootWarmup}" />
+                <TextBlock Text="{DynamicResource Text.GameTags.Help}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+            </StackPanel>
+        </Border>
         <!-- #270: F-Curve tables, an Advanced effect setting (closed by default). -->
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <Expander x:Name="RootCurveLutExpander" HorizontalAlignment="Stretch" IsExpanded="False">

@@ -1,0 +1,6 @@
+{
+  "GameTags.Title": "Game Tags",
+  "GameTags.Value": "Tags",
+  "GameTags.Invalid": "Game tags: at most 64, each at most 255 bytes.",
+  "GameTags.Help": "Your team's game rules, separate from the effect tags of World Fields. Free text, one per line or separated by commas (copy them from your team's list); \"Battle.Enemy\" also answers \"Battle\". The game adds its own when it plays the effect and can hide, freeze, show or stop every effect with a tag (stop with a Signal name: an effect with that Signal input gets it and decides, any other ends at once). LIBERA FX never decides what a tag means."
+}

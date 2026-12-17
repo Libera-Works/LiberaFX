@@ -317,6 +317,21 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(FixedSeed));
     }
 
+    /// <summary>#289: the effect's game tags (root only; free text, the team's rules, never the effect tags).</summary>
+    public IReadOnlyList<string>? GameTags => _rootSnapshot.GameTags;
+
+    /// <summary>#289: sets the effect's game tags (normalized; one undo step). Throws when they cannot be compiled.</summary>
+    public void SetRootGameTags(IEnumerable<string>? tags)
+    {
+        var normalized = Models.Graph.GameTags.Normalize(tags);
+        if (Models.Graph.GameTags.Error(normalized) is { } error) throw new ArgumentException(error, nameof(tags));
+        var before = CreateSnapshot();
+        if ((before.GameTags ?? []).SequenceEqual(normalized ?? [], StringComparer.Ordinal)) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { GameTags = normalized },
+            LocalizationService.Shared.Get("Messages.History.GameTags")));
+        OnPropertyChanged(nameof(GameTags));
+    }
+
     /// <summary>#270: the effect's F-Curve table defaults (root only, Advanced).</summary>
     public CurveLutSettings CurveLut
     {

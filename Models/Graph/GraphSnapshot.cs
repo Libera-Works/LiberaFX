@@ -18,6 +18,8 @@ public sealed record GraphSnapshot(
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
     // #213 the effect's Fixed Seed (root only): every instance uses this instance seed; null = each instance its own.
     public uint? FixedSeed { get; init; }
+    // #289 the effect's game tags (root only; GameTags): the team's game rules, never the effect tags of World Fields.
+    public IReadOnlyList<string>? GameTags { get; init; }
     // #270 the effect's F-Curve table defaults (root only, Advanced); null = CurveLutSettings.Default.
     public CurveLutSettings? CurveLut { get; init; }
     // #178 the preview time range the user set (root only); null = Auto (play until the effect ends).

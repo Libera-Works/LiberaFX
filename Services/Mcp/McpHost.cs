@@ -56,6 +56,7 @@ public sealed class McpHost
             .WithTools<RenderViewMcpTools>()
             .WithTools<FixedStepMcpTools>()
             .WithTools<FixedSeedMcpTools>()
+            .WithTools<GameTagsMcpTools>()
             .WithTools<PreviewRangeMcpTools>()
             .WithTools<PreviewMotionMcpTools>()
             .WithTools<EffectNodeMcpTools>()
