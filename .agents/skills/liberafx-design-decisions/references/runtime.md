@@ -35,6 +35,14 @@
 - **Draws attached to the owner are drawn at the owner's present pose** between steps (#283): Core corrects the owner-derived Draw Matrix rows at draw-time reads; the simulation is untouched.
 - Camera cuts and owner switches (teleport, bone change) are a **generic owner-discontinuity signal** from Game I/O, handled by ordinary graph nodes (kill, offset by delta, prefill), not a per-effect policy enum (#128, 2026-12-11).
 
+## Layers and clocks (#289, user 2026-12-17)
+
+- **A layer belongs to an instance, never to content.** Neither the package nor a Spawnable Group holds a layer; the runtime picks it when it creates an instance (default `Game`; child instances inherit). Name stays "Layer" (engine words inside engines, LIBERA FX words in LIBERA FX). Custom layers and named clocks are defined on the runtime side (plugin's own settings or the API). Design: `docs/design/layers.md`.
+- **Instance creation takes one extensible options struct** (layer, tags, `size` first) shared with the engine runtime API (#290).
+- **Paused `Game` effects keep drawing** the frozen picture; the engine's own run-while-paused settings (Unreal tick-when-paused, Godot `process_mode`) are honoured for the `Game` clock; Unreal `CustomTimeDilation` applies.
+- **Cutscene control by tag**: hide the display of, or remove (stop and release at once), the instances alive at that moment; instances with a keep-tag stay.
+- **World Fields are not split per clock** (separate with Field tags). **Budgets are not per layer** (one world budget; menus often draw into a render target shown in the UI).
+
 ## Threads (#251)
 
 - Engines provide threads; **Core never creates threads** (2026-12-16). Either the engine passes one parallel-for function, or engine-made workers call `libera_worker_main(i)`; neither = single thread.
