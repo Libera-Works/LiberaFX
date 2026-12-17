@@ -48,7 +48,6 @@ auto SpawnableHost::Impl::loadGameTags(const json::Value &root) -> Result
                 packageGameTags.push_back(text);
         }
     }
-    gameTags.reserve(kLbMaxGameTags);
     gameTags = packageGameTags;
     return Result::Ok;
 }
