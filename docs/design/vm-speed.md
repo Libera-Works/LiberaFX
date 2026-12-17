@@ -288,8 +288,9 @@ The lookup (`GpuCurveTable.Lookup`, `LbCurveLut.h curveLutLookup`, the CurveLut 
 range. The error against the sampled curve stays within `(max - min) / (2^bits - 1)` plus one interpolation step.
 
 Format: the program's `CLUT` block (Runtime/BYTECODE.md); the Curve instruction's operand 5 names the table, or
-`0xffffffff` for the keys. Stage L1 keeps the tables per program, with equal tables stored once. L2 moves them to one
-read-only pool per package.
+`0xffffffff` for the keys. Each program keeps its own tables, with equal tables stored once. One pool per package was measured
+and dropped (2026-12-17): across the samples it would save about 0.5 KB per package, memory only, while making a
+program's load depend on its package.
 
 On the GPU an F-Curve is one CurveLut instruction (LGPK opcode 77): a = time, d = the header (time min, steps per
 second, unit, bias) as a Float4 immediate, integer = samples | bits << 16, aux = the first word of the samples in the
