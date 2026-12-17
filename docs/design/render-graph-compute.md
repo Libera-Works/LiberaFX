@@ -164,6 +164,19 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 **Stages:**
 1. **CPU sprites.** Already on the GPU chain everywhere (#151). Make it the only path where compute exists. Delete the
    engines' CPU sprite instance builds there.
+
+   What still keeps a CPU sprite on the CPU path where compute exists (survey, 2026-12-17), each to close before the
+   CPU instance build can go:
+   - **Compiler** (`GpuRenderGraph.CompileCpuSprite`, reason in `gpuRenderFallback`): a node not available in GPU
+     Render Graphs (`NodeAvailability`, F-Curves excepted); `Random` (the GPU stream differs from the CPU VM's) and an
+     F-Curve without the CPU VM table; Render Particle Tangent (computed with the Draw Matrix on the CPU only). Each
+     needs a GPU form with the CPU VM's exact bits (the C ABI rule, #291), not a second implementation.
+   - **Render Texture targets** in every engine: Godot `draw.target.renderTexture` / `draw.target.layer`, Unreal
+     `TargetSlot`, Unity `slotDraw`. The GPU chain must write into the slot's draw as the CPU path does.
+   - **Godot materials** that are not a `ShaderMaterial` (`spriteMaterial` null): MultiMesh instance data reaches any
+     material, so this condition can go once the chain no longer writes shader parameters directly.
+   - **Debug switches** (`LIBERAFX_CPU_SPRITES_GPU=0`, Unreal `CVarLiberaCpuSpritesGpu`, Godot `setCpuSpritesOnGpu`):
+     they stay as the parity tests' way to run the CPU reference, not as a user setting.
 2. **CPU models.** Generalize `CompileCpuSprite` to every CPU renderer (`CompileCpuRenderer`: particle words uploaded,
    CPU-only inputs as custom attributes) and draw through the GPU model chain, by the route decided in §1.1.
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
