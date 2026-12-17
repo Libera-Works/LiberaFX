@@ -49,6 +49,14 @@
       "timeoutSeconds": 600,
       "$comment": "#265: CPU sprites of the shared simulation on the GPU sprite chain draw in batches; the batched picture equals each effect drawn alone (play mode, time stopped), batches return when switched on again."
     },
+    "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing": {
+      "env": {
+        "LIBERAFX_DRAW_BATCHING_FIXTURES": "{fixtures}"
+      },
+      "draws": true,
+      "timeoutSeconds": 1800,
+      "$comment": "#265 timing: 1, 100 and 500 fountains (about 1 and 1,000 live particles each), batching off vs on alternating, ms per frame in draw-batching-timing.txt (timings only under the measure lock); checks that every case batches."
+    },
     "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run": {
       "env": {
         "LIBERAFX_UNITS_FIXTURES": "{fixtures}/units"

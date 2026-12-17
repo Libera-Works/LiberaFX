@@ -458,6 +458,13 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         {
             return Result::InvalidBinary;
         }
+        // #265: a batch member lets go of last frame's values (the batch has copied them), so writing this frame's does
+        // not copy the whole array first (copy on write).
+        if (renderable.batchMember)
+        {
+            renderable.batchMember->values = godot::PackedByteArray{};
+            renderable.batchMember->extras = godot::PackedByteArray{};
+        }
         const auto rows = procedural::particleMaterialRows(count);
         renderable.particleMaterialBytes.resize(static_cast<std::int64_t>(rows * procedural::kLbParticleMaterialColumns * sizeof(LiberaParticleMaterialValues)));
     }

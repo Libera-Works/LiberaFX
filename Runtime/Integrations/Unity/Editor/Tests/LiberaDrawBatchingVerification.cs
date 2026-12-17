@@ -22,6 +22,7 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaDrawBatchingVerification
     {
         const string Key = "LiberaDrawBatchingVerification.Active";
+        const string TimingKey = "LiberaDrawBatchingVerification.Timing";
         const string AtlasIdentity = "/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas";
         static readonly List<string> failures = new List<string>();
         static readonly List<GameObject> objects = new List<GameObject>();
@@ -38,6 +39,7 @@ namespace LiberaFx.Unity.Editor
         {
             File.WriteAllText(ResultPath, "STARTED\n");
             SessionState.SetBool(Key, true);
+            SessionState.SetBool(TimingKey, false);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
         }
@@ -45,6 +47,11 @@ namespace LiberaFx.Unity.Editor
         static void Changed(PlayModeStateChange state)
         {
             if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
+            if (SessionState.GetBool(TimingKey, false))
+            {
+                StartTiming();
+                return;
+            }
             try
             {
                 var root = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_BATCHING_FIXTURES");
@@ -141,6 +148,127 @@ namespace LiberaFx.Unity.Editor
                 }
             }
             catch (Exception error) { Finish(error); }
+        }
+
+        // --- Timing (#265): N fountains of one template (1, 100, 500; about 1 and 1,000 live particles each), batching off
+        // vs on, alternating, three rounds; the mean real time per frame (the camera renders each frame). The milliseconds
+        // count only from a run under the measure lock; outside it only "every case batches" is checked.
+        // Results: draw-batching-timing.txt next to Assets.
+        const int TimingWarmup = 60, TimingFrames = 120, TimingRounds = 3;
+        static readonly (string file, int count)[] timingCases =
+        {
+            ("comparison/engine-fountain-sim-1.lfxp", 1), ("comparison/engine-fountain-sim-1.lfxp", 100),
+            ("comparison/engine-fountain-sim-1.lfxp", 500), ("comparison/engine-fountain-sim-1k.lfxp", 1),
+            ("comparison/engine-fountain-sim-1k.lfxp", 100), ("comparison/engine-fountain-sim-1k.lfxp", 500),
+        };
+        static int timingCase, timingRun, timingFrame;
+        static readonly double[] timingSums = new double[2];
+        static System.Diagnostics.Stopwatch timingClock;
+        static string TimingPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "draw-batching-timing.txt");
+
+        public static void Timing()
+        {
+            File.WriteAllText(ResultPath, "STARTED\n");
+            SessionState.SetBool(Key, true);
+            SessionState.SetBool(TimingKey, true);
+            EditorSettings.enterPlayModeOptionsEnabled = false;
+            EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
+        }
+
+        static void StartTiming()
+        {
+            try
+            {
+                Require(SystemInfo.supportsComputeShaders, "A compute-capable graphics device is required.");
+                Time.captureFramerate = 60;
+                LiberaFxCpuSpriteBatches.Diagnostics = false;
+                camera = new GameObject("Draw batching timing camera").AddComponent<Camera>();
+                camera.transform.position = new Vector3(0, 20, 30);
+                camera.transform.LookAt(new Vector3(0, 0, -15));
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                target = new RenderTexture(576, 324, 24, RenderTextureFormat.ARGB32);
+                camera.targetTexture = target;
+                objects.Add(camera.gameObject);
+                File.WriteAllText(TimingPath, "");
+                timingCase = -1;
+                NextTimingCase();
+                EditorApplication.update += TimingStep;
+            }
+            catch (Exception error) { FinishTiming(error); }
+        }
+
+        static void NextTimingCase()
+        {
+            foreach (var item in objects) if (item && item != camera.gameObject) Object.Destroy(item);
+            objects.RemoveAll(item => !item || item != camera.gameObject);
+            if (++timingCase == timingCases.Length)
+            {
+                FinishTiming(null);
+                return;
+            }
+            var root = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_BATCHING_FIXTURES");
+            Require(Path.IsPathRooted(root ?? "") && Directory.Exists(root), "Set LIBERAFX_DRAW_BATCHING_FIXTURES.");
+            var (file, count) = timingCases[timingCase];
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(root, file)));
+            var side = (int)Math.Ceiling(Math.Sqrt(count));
+            for (var index = 0; index < count; ++index)
+            {
+                var owner = new GameObject("Draw batching timing");
+                // A grid in front of the camera, 1.5 units apart (as draw_batching_timing_smoke.gd).
+                owner.transform.position = new Vector3((index % side - side / 2f) * 1.5f, 0, -(index / side) * 1.5f);
+                owner.SetActive(false);
+                var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, file + ": configure: " + effect.LastError);
+                owner.SetActive(true);
+                Require(effect.Play() == NativeResult.Ok, file + ": play: " + effect.LastError);
+                objects.Add(owner);
+            }
+            timingRun = 0;
+            timingFrame = 0;
+            timingSums[0] = timingSums[1] = 0;
+        }
+
+        // Runs: round r measures off then on (r even) or on then off; each run is a warm-up and the measured frames.
+        static bool TimingBatching(int run) => (run % 2 == 1) == (run / 2 % 2 == 0);
+
+        static void TimingStep()
+        {
+            try
+            {
+                camera.Render();
+                var batching = TimingBatching(timingRun);
+                if (timingFrame == 0) LiberaFxCpuSpriteBatches.Enabled = batching;
+                if (timingFrame == TimingWarmup) timingClock = System.Diagnostics.Stopwatch.StartNew();
+                if (++timingFrame < TimingWarmup + TimingFrames) return;
+                timingSums[batching ? 1 : 0] += timingClock.Elapsed.TotalMilliseconds / (TimingFrames - 1);
+                var (file, count) = timingCases[timingCase];
+                if (batching)
+                {
+                    LiberaFxCpuSpriteBatches.Counts(out var batches, out var members);
+                    // About a thousand live particles each: every effect draws, all in one batch.
+                    if (file.Contains("1k"))
+                    {
+                        Check(members == count, Path.GetFileName(file) + " x " + count + ": every effect in a batch (" + members + ")");
+                        Check(batches == 1, Path.GetFileName(file) + " x " + count + ": one batch (" + batches + ")");
+                    }
+                }
+                timingFrame = 0;
+                if (++timingRun < 2 * TimingRounds) return;
+                var line = "draw_batching_timing (Unity): " + Path.GetFileNameWithoutExtension(file) + " x " + count +
+                    ": frame ms off " + (timingSums[0] / TimingRounds).ToString("F3") + " on " + (timingSums[1] / TimingRounds).ToString("F3");
+                File.AppendAllText(TimingPath, line + "\n");
+                report += line + "\n";
+                NextTimingCase();
+            }
+            catch (Exception error) { FinishTiming(error); }
+        }
+
+        static void FinishTiming(Exception error)
+        {
+            EditorApplication.update -= TimingStep;
+            SessionState.SetBool(TimingKey, false);
+            Finish(error);
         }
 
         static Texture2D Capture()

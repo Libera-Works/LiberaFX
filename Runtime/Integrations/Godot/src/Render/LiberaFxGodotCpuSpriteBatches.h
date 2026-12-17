@@ -77,9 +77,9 @@ struct Collect final {
     auto operator=(const Collect&) -> Collect& = delete;
     const void* world;
 };
-// The batch key of a member (sprites, material, frame and sort set); withVolatile false leaves out the material's
-// per-frame parameters (its batch slot).
-auto key(const Member& member, bool withVolatile = true) -> std::uint64_t;
+// The member's batch key and batch slot (the key without the material's per-frame parameters), from its sprites,
+// material, frame and sort.
+void keys(Member& member);
 // Registers or refreshes member for the current collection. Main thread.
 void submit(const std::shared_ptr<Member>& member);
 // Marks member's batch to rebuild (its visibility changed outside a collection). Main thread.

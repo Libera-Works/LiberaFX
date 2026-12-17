@@ -44,6 +44,9 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
         renderable.gpuSprites.reset();
         return Result::Ok;
     }
+    // #265: a batch member lets go of its last frame first (the batch built from it is already queued), so the frame
+    // is free again once the render thread has drawn it: takeFrame reuses it instead of making a new one every frame.
+    if (renderable.batchMember) renderable.batchMember->frame.reset();
     auto frame = gpu.takeFrame(); // #257: reused when the render thread is done with it
     frame->count = count;
     frame->particles.resize(static_cast<std::int64_t>(sourceCount * kLbCpuSpriteGpuParticleWords * 4));
@@ -250,8 +253,7 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
     }
     member.frame = std::move(frame);
     member.visible = true;
-    member.key = cpu_sprite_batches::key(member);
-    member.slot = cpu_sprite_batches::key(member, false);
+    cpu_sprite_batches::keys(member);
     cpu_sprite_batches::submit(renderable.batchMember);
     // Its own MultiMesh draws nothing while the batch draws it; the #135 box is the one the batch drew it with.
     const auto parts = renderable.gpuSprites->parts();

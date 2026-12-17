@@ -54,28 +54,60 @@ auto volatileParameter(const godot::StringName& name) -> bool
     return name == time;
 }
 
-// The shader and every parameter value but the per-draw ones: two members draw alike exactly when these agree (a
-// texture or resource by identity; shared constant procedural resources are one object, #265).
-auto materialHash(const godot::Ref<godot::ShaderMaterial>& material, bool withVolatile = true) -> std::uint64_t
+// A shader's parameters the key reads (not the per-draw ones), and which of them change every frame. Read from the shader
+// once (its uniform list is built per call: a dictionary per uniform); a shader's code does not change once LIBERA FX made
+// it, and a RID id is never reused.
+struct KeyParameter final {
+    godot::StringName name;
+    bool everyFrame = false;
+};
+
+auto keyParameters(const godot::Ref<godot::Shader>& shader) -> const std::vector<KeyParameter>&
 {
-    if (material.is_null()) return 0;
+    static std::unordered_map<std::uint64_t, std::vector<KeyParameter>> cache;
+    auto& names = cache[shader->get_rid().get_id()];
+    if (names.empty())
+    {
+        const auto uniforms = shader->get_shader_uniform_list();
+        for (auto index = 0; index < uniforms.size(); ++index)
+        {
+            const auto name = godot::StringName(godot::Dictionary(uniforms[index]).get("name", godot::String{}));
+            if (!perDraw(name)) names.push_back({name, volatileParameter(name)});
+        }
+        if (names.empty()) names.push_back({godot::StringName(), false}); // cached as "none"
+    }
+    return names;
+}
+
+// The shader and every parameter value but the per-draw ones: two members draw alike exactly when these agree (a
+// texture or resource by identity; shared constant procedural resources are one object, #265). slot leaves out the
+// parameters that change every frame (volatileParameter), so a batch keeps its resources while its time advances.
+void materialHashes(const godot::Ref<godot::ShaderMaterial>& material, std::uint64_t& all, std::uint64_t& slot)
+{
+    all = slot = 0;
+    if (material.is_null()) return;
     auto hash = std::uint64_t{0x51ed27ull};
     const auto shader = material->get_shader();
     hash = mix(hash, shader.is_valid() ? shader->get_rid().get_id() : 0);
     hash = mix(hash, static_cast<std::uint64_t>(material->get_render_priority() + 1024));
-    if (shader.is_null()) return hash;
-    const auto uniforms = shader->get_shader_uniform_list();
-    for (auto index = 0; index < uniforms.size(); ++index)
+    all = slot = hash;
+    if (shader.is_null()) return;
+    for (const auto& parameter : keyParameters(shader))
     {
-        const auto entry = godot::Dictionary(uniforms[index]);
-        const auto name = godot::StringName(entry.get("name", godot::String{}));
-        if (perDraw(name) || (!withVolatile && volatileParameter(name))) continue;
-        hash = mix(hash, name.hash());
-        const auto value = material->get_shader_parameter(name);
-        hash = mix(hash, value.get_type() == godot::Variant::OBJECT ? reinterpret_cast<std::uintptr_t>(
-            static_cast<godot::Object*>(value)) : static_cast<std::uint64_t>(value.hash()));
+        if (parameter.name.is_empty()) continue;
+        const auto value = material->get_shader_parameter(parameter.name);
+        const auto bits = mix(parameter.name.hash(), value.get_type() == godot::Variant::OBJECT ?
+            reinterpret_cast<std::uintptr_t>(static_cast<godot::Object*>(value)) : static_cast<std::uint64_t>(value.hash()));
+        all = mix(all, bits);
+        if (!parameter.everyFrame) slot = mix(slot, bits);
     }
-    return hash;
+}
+
+auto materialHash(const godot::Ref<godot::ShaderMaterial>& material) -> std::uint64_t
+{
+    auto all = std::uint64_t{}, slot = std::uint64_t{};
+    materialHashes(material, all, slot);
+    return all;
 }
 
 struct Batch final {
@@ -193,10 +225,11 @@ Collect::~Collect()
     flush(world);
 }
 
-auto key(const Member& member, bool withVolatile) -> std::uint64_t
+void keys(Member& member)
 {
     auto hash = member.sprites ? member.sprites->chainHash() : 0;
-    hash = mix(hash, materialHash(member.material, withVolatile));
+    auto all = std::uint64_t{}, slot = std::uint64_t{};
+    materialHashes(member.material, all, slot);
     hash = mix(hash, (member.procedural ? 2u : 0u) | (std::uint64_t{member.extraCount} << 8));
     hash = mix(hash, member.scenario.get_id());
     const std::int32_t order[]{member.sort.order, member.sort.group, member.sort.priority, member.sort.framebuffer ? 1 : 0,
@@ -209,7 +242,9 @@ auto key(const Member& member, bool withVolatile) -> std::uint64_t
         for (auto row = 0; row < 3; ++row) hash = mixBytes(hash, member.frame->instanceRows.data() + row * 4, 3 * sizeof(float));
         hash = mixBytes(hash, member.frame->projection.data(), sizeof(float) * 4);
     }
-    return hash == 0 ? 1 : hash;
+    const auto key = mix(hash, all), slotKey = mix(hash, slot);
+    member.key = key == 0 ? 1 : key;
+    member.slot = slotKey == 0 ? 1 : slotKey;
 }
 
 void submit(const std::shared_ptr<Member>& member)
