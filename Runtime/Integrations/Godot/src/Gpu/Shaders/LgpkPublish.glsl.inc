@@ -23,7 +23,8 @@ vec4 packHeader(uint a, uint b) {
 }
 #endif
 layout(push_constant, std430) uniform PublishParameters { uint count; uint customStride; uint columns; uint stride;
-    uint renderStride; uint renderTexels; uint pad0; uint pad1; } publish;
+    uint renderStride; uint renderTexels; uint particleBase; uint pad1; } publish;
+// #278: particleBase = a pooled system's first particle in the pool chunk (0 for its own or drawn copy).
 void main() {
     uint index = gl_GlobalInvocationID.x;
     if (index >= publish.count) return;
@@ -56,7 +57,7 @@ void main() {
         return;
     }
 #endif
-    Particle p = particles[index];
+    Particle p = particles[publish.particleBase + index];
     imageStore(particleOutput, base, p.positionAge);
     imageStore(particleOutput, base + ivec2(1,0), p.velocityLifetime);
     imageStore(particleOutput, base + ivec2(2,0), p.color);
@@ -65,7 +66,7 @@ void main() {
     for(uint block=0u;block<(publish.customStride+1u)/2u;++block) {
         vec4 value=vec4(0.0);
         for(uint c=0u;c<2u;++c) if(block*2u+c<publish.customStride) {
-            uint bits=customValues[index*publish.customStride+block*2u+c];
+            uint bits=customValues[(publish.particleBase+index)*publish.customStride+block*2u+c];
             value[c*2u]=float(bits&65535u); value[c*2u+1u]=float(bits>>16u);
         }
         imageStore(particleOutput,base+ivec2(5+int(block),0),value);

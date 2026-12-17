@@ -31,7 +31,8 @@ auto createSortUniforms(RenderingDevice& device, const GpuParticleSortPipelines&
     std::array<RID, GpuParticleSortPipelines::Count>& uniforms) -> bool;
 auto recordSortPasses(RenderingDevice& device, const GpuParticleSortPipelines& pipelines,
     const std::array<RID, GpuParticleSortPipelines::Count>& uniforms, std::uint32_t capacity, std::uint32_t stride,
-    std::uint32_t positionOffset, std::uint32_t mode, std::uint32_t size, const float camera[6], std::uint32_t digits) -> bool;
+    std::uint32_t positionOffset, std::uint32_t mode, std::uint32_t size, const float camera[6], std::uint32_t digits,
+    std::uint32_t particleBase = 0) -> bool;
 } // namespace gpu_runtime_detail
 
 namespace gpu_detail {

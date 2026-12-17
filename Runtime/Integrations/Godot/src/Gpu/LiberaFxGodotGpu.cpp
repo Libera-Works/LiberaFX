@@ -648,6 +648,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 auto frame = GpuMetaballFrame{};
                 frame.capacity = emitter.capacity;
                 frame.outputStride = emitter.renderStride;
+                frame.particleBase = emitter.particleResources().drawBase();
                 for (auto slot = 0u; slot < 4u; ++slot) frame.slots[slot] = emitter.renderSlots[slot];
                 frame.isoLevel = emitter.metaballIsoLevel;
                 frame.voxelSize = emitter.metaballVoxelSize;

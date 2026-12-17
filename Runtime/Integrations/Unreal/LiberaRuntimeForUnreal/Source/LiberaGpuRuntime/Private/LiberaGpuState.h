@@ -212,6 +212,8 @@ struct FLiberaGpuParticleResources
     // #250 fixed-step render interpolation (render thread, LiberaGpuParticleBlend.cpp): the particles copied just before
     // the last step of an advance, and the mix of that copy and Particles the draw-side passes read while bBlended.
     TRefCountPtr<FRDGPooledBuffer> PreviousParticles, BlendedParticles;
+    // #278: a pooled system's custom data copied beside BlendedParticles, so a draw reads both at base 0.
+    TRefCountPtr<FRDGPooledBuffer> BlendedCustom;
     bool bBlended = false;
     // The particle buffer drawn: the blended one of a fixed-step effect that interpolates, else Particles.
     auto DrawnParticles() const -> const TRefCountPtr<FRDGPooledBuffer>&
@@ -220,6 +222,11 @@ struct FLiberaGpuParticleResources
     }
     // The ParticleBase of DrawnParticles: the blended copy is the system's own.
     auto DrawnBase() const -> uint32 { return bBlended && BlendedParticles ? 0u : ParticleBase(); }
+    // The custom data drawn with DrawnParticles, at DrawnBase.
+    auto DrawnCustom() const -> const TRefCountPtr<FRDGPooledBuffer>&
+    {
+        return bBlended && BlendedParticles && PoolSlot && BlendedCustom ? BlendedCustom : CustomBuffer();
+    }
     TRefCountPtr<FRDGPooledBuffer> CustomData;
     TRefCountPtr<FRDGPooledBuffer> Registers;
     TRefCountPtr<FRDGPooledBuffer> ExecutionTrace;

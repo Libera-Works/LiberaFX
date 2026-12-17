@@ -60,6 +60,16 @@ void FLiberaGpuState::BlendRender(FRHICommandListImmediate& commandList, float a
         TShaderMapRef<FLiberaGpuParticleBlendCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), parameters,
         FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1));
     resources->BlendedParticles = graph.ConvertToExternalBuffer(drawn);
+    if (resources->PoolSlot) // #278: the slot's custom data beside the mix, so the draws read both at base 0
+    {
+        const auto words = uint64(resources->PoolSlot->Pool->CustomWords);
+        const auto custom = resources->BlendedCustom ? graph.RegisterExternalBuffer(resources->BlendedCustom)
+            : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(FMath::Max<uint64>(1, words))), TEXT("LiberaGpu.BlendedCustom"));
+        if (words > 0)
+            AddCopyBufferPass(graph, custom, 0, graph.RegisterExternalBuffer(resources->CustomBuffer()),
+                uint64(resources->PoolSlot->Slot) * words * 4, words * 4);
+        resources->BlendedCustom = graph.ConvertToExternalBuffer(custom);
+    }
     graph.Execute();
     resources->bBlended = true;
 }

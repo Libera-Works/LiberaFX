@@ -147,7 +147,8 @@ void releaseParticleSort(RenderingDevice& device, GpuParticleSortResources& sort
 // (effect space, the Render View).
 auto recordSortPasses(RenderingDevice& device, const GpuParticleSortPipelines& pipelines,
     const std::array<RID, GpuParticleSortPipelines::Count>& uniforms, std::uint32_t capacity, std::uint32_t stride,
-    std::uint32_t positionOffset, std::uint32_t mode, std::uint32_t size, const float camera[6], std::uint32_t digits = 0) -> bool
+    std::uint32_t positionOffset, std::uint32_t mode, std::uint32_t size, const float camera[6], std::uint32_t digits = 0,
+    std::uint32_t particleBase = 0) -> bool
 {
     auto push = PackedByteArray{};
     if (push.resize(kLbParticleSortPushBytes) != OK) return false;
@@ -155,6 +156,7 @@ auto recordSortPasses(RenderingDevice& device, const GpuParticleSortPipelines& p
     auto* data = push.ptrw();
     // Capacity; Info (stride, position offset, mode, table size); Pass (j, k); Camera[0] position, Camera[1] forward.
     putWord(data, capacity);
+    putWord(data + 4, particleBase); // #278 ParticleBase
     putWord(data + 16, stride);
     putWord(data + 20, positionOffset);
     putWord(data + 24, mode);
@@ -268,7 +270,8 @@ auto recordParticleSort(RenderingDevice& device, const GpuParticleSortPipelines&
         }
     }
     return recordSortPasses(device, pipelines, sort.uniforms, emitter.capacity, emitter.renderStride,
-        emitter.model ? emitter.modelSlots[0] : emitter.renderSlots[0], emitter.sortMode, sort.size, camera, digits);
+        emitter.model ? emitter.modelSlots[0] : emitter.renderSlots[0], emitter.sortMode, sort.size, camera, digits,
+        resourceOwner.drawBase());
 }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS

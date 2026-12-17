@@ -36,6 +36,7 @@ auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitt
     }
     // #109: Scalability / Quality Tier in the Render Graph follow the same tier as the simulation.
     putWord(data + 144, emitter.qualityTier);
+    putWord(data + 148, emitter.particleResources().drawBase()); // #278 ParticleBase
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, emitter.renderProjection[lane]);
     // #249: LodFade stored as 1 - fade, 1 - progress, direction, 0 (zero = fully shown).
     putFloat(data + kLbRenderLodFadeOffset, 1.0f - emitter.lodFade[0]);

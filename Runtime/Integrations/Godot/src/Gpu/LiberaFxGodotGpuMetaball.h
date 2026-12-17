@@ -51,6 +51,7 @@ struct GpuMetaballResources {
 // This frame's kernel constants (the gpu-metaball push constant block).
 struct GpuMetaballFrame {
     std::uint32_t capacity = 0, outputStride = 0;
+    std::uint32_t particleBase = 0; // #278: the drawn particles' first slot (a pooled system's)
     std::array<std::uint32_t, 4> slots{}; // position, radius, weight, color
     float isoLevel = 0.5f, voxelSize = 0.1f;
     std::uint32_t maxGridResolution = 48;

@@ -276,7 +276,7 @@ bool FLiberaGpuInterpreterReadbackTest::RunTest(const FString& parameters)
             FRHIGPUBufferReadback readback(TEXT("LiberaGpu.TestReadback"));
             FRDGBuilder graph(commandList);
             const auto resourceOwner = state->ParticleResources;
-            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), sizeof(FTestParticle));
+            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), sizeof(FTestParticle));
             graph.Execute();
             if (!WaitForLiberaGpuReadback(commandList, readback))
             {
@@ -347,7 +347,7 @@ bool FLiberaGpuSpawnIndexWrapTest::RunTest(const FString& parameters)
         state->Dispatch(commandList, frame);
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.TestReadback"));
         FRDGBuilder graph(commandList);
-        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->ParticleResources->Particles), sizeof(result));
+        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->ParticleResources->ParticleBuffer()), sizeof(result));
         graph.Execute();
         if (!WaitForLiberaGpuReadback(commandList, readback)) return;
         if (const auto* data = readback.Lock(sizeof(result)))
@@ -424,7 +424,7 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         {
             FRDGBuilder graph(commandList);
             // Unused custom placeholder and register lanes carry nonzero bits.
-            AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(source->CustomData)), 0x12345678u);
+            AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(source->CustomBuffer())), 0x12345678u);
             AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(source->Registers)), 0x9abcdef0u);
             graph.Execute();
         }
@@ -477,7 +477,7 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         }
         auto custom = TArray<uint8>{};
         auto registers = TArray<uint8>{};
-        if (!read(source->Particles, 3 * 80, before) || !read(source->CustomData, 4, custom) ||
+        if (!read(source->ParticleBuffer(), 3 * 80, before) || !read(source->CustomBuffer(), 4, custom) ||
             !read(source->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, registers))
         {
             return;
@@ -489,8 +489,8 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         {
             return;
         }
-        independent = pending->Particles.GetReference() != source->Particles.GetReference() &&
-            pending->CustomData.GetReference() != source->CustomData.GetReference() &&
+        independent = pending->Particles.GetReference() != source->ParticleBuffer().GetReference() &&
+            pending->CustomData.GetReference() != source->CustomBuffer().GetReference() &&
             pending->Registers.GetReference() != source->Registers.GetReference() &&
             &state->ParticleResources.Get() == &source.Get() &&
             state->Programs.Num() == programCount;
@@ -500,8 +500,8 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         auto pendingRegisters = TArray<uint8>{};
         auto afterCustom = TArray<uint8>{};
         auto afterRegisters = TArray<uint8>{};
-        if (!read(source->Particles, 3 * 80, after) ||
-            !read(source->CustomData, 4, afterCustom) || !read(source->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, afterRegisters) ||
+        if (!read(source->ParticleBuffer(), 3 * 80, after) ||
+            !read(source->CustomBuffer(), 4, afterCustom) || !read(source->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, afterRegisters) ||
             !read(pending->Particles, 3 * 80, pendingParticles) || !read(pending->CustomData, 4, pendingCustom) ||
             !read(pending->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, pendingRegisters))
         {
@@ -549,7 +549,7 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         state->TestTraceFirstOrdinal = 1; // Skip ordinal one on the REAL interpreter path.
         const auto invalid = state->RecordInactiveFrame(commandList, frame, error);
         state->TestTraceFirstOrdinal = 0;
-        if (invalid && read(invalid->ExecutionTrace, 4 * 8, trace) && read(source->Particles, 3 * 80, after))
+        if (invalid && read(invalid->ExecutionTrace, 4 * 8, trace) && read(source->ParticleBuffer(), 3 * 80, after))
         {
             auto failure = uint32{};
             FMemory::Memcpy(&failure, trace.GetData() + 3 * 8, 4);
@@ -563,7 +563,7 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
             state->ScopeEpoch->invalidate();
             auto retained = TArray<uint8>{};
             leased = weak.IsValid() && !consumer->IsCurrent() &&
-                read(consumer->Owner->Particles, 3 * 80, retained) && retained == pendingParticles;
+                read(consumer->Owner->ParticleBuffer(), 3 * 80, retained) && retained == pendingParticles;
             state->ScopeEpoch->close();
             leased = leased && !consumer->IsCurrent() &&
                 !state->RecordInactiveFrame(commandList, frame, error) && !error.IsEmpty();
@@ -616,7 +616,7 @@ bool FLiberaGpuBillboardReadbackTest::RunTest(const FString& parameters)
             AddClearRenderTargetPass(graph, target);
             auto draw = graph.AllocParameters<FLiberaGpuBillboardPassParameters>();
             const auto resourceOwner = renderState->ParticleResources;
-            draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->Particles));
+            draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()));
             draw->VS.ViewProjection = FMatrix44f::Identity;
             draw->VS.PreViewTranslation = FVector3f::ZeroVector;
             draw->PS.BillboardTexture = GWhiteTexture->TextureRHI;
@@ -800,7 +800,7 @@ bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, 
         FRDGBuilder graph(commandList);
         auto bytes = outputs.Num() * sizeof(FTestParticle);
         const auto resourceOwner = state->ParticleResources;
-        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), bytes);
+        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), bytes);
         graph.Execute();
         if (!WaitForLiberaGpuReadback(commandList, readback))
         {
@@ -871,10 +871,10 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         ENQUEUE_RENDER_COMMAND(LiberaGpuStarterParticle)([&copied, &first, state](FRHICommandListImmediate& commandList)
         {
             const auto resourceOwner = state->ParticleResources;
-            if (!resourceOwner->Particles) return;
+            if (!resourceOwner->ParticleBuffer()) return;
             FRHIGPUBufferReadback readback(TEXT("LiberaGpu.StarterParticle"));
             FRDGBuilder graph(commandList);
-            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), sizeof(first));
+            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), sizeof(first));
             graph.Execute();
             if (!WaitForLiberaGpuReadback(commandList, readback))
             {
@@ -910,7 +910,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
             AddClearRenderTargetPass(graph, target);
             auto draw = graph.AllocParameters<FLiberaGpuBillboardPassParameters>();
             const auto resourceOwner = state->ParticleResources;
-            draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->Particles));
+            draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()));
             // Perspective at 200 UE units, 90-degree FOV, Y-forward/Z-up: not an identity/huge-quad test.
             draw->VS.ViewProjection = FMatrix44f(
                 FPlane4f(1, 0, 0, 0), FPlane4f(0, 0, 0, 1),
@@ -2042,14 +2042,14 @@ bool FLiberaGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
             const auto state = consumer->State;
             ENQUEUE_RENDER_COMMAND(LiberaGpuFieldConsumerReadback)([state, &bytes, &copied](FRHICommandListImmediate& commands)
             {
-                if (!state || !state->ParticleResources->Particles)
+                if (!state || !state->ParticleResources->ParticleBuffer())
                 {
                     return;
                 }
                 FRHIGPUBufferReadback readback(TEXT("LiberaGpu.FieldConsumer"));
                 FRDGBuilder graph(commands);
                 const auto resourceOwner = state->ParticleResources;
-                AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), bytes.Num());
+                AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), bytes.Num());
                 graph.Execute();
                 if (WaitForLiberaGpuReadback(commands, readback))
                 {

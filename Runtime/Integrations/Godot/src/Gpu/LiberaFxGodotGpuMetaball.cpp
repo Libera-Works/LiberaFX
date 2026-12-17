@@ -235,6 +235,7 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     auto* bytes = push.ptrw();
     putWord(bytes, frame.capacity);
     putWord(bytes + 4, frame.outputStride);
+    putWord(bytes + 8, frame.particleBase);
     for (auto slot = 0u; slot < 4u; ++slot) putWord(bytes + 16 + slot * 4, frame.slots[slot]);
     putFloat(bytes + 32, frame.isoLevel);
     putFloat(bytes + 36, frame.voxelSize);

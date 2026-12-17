@@ -113,6 +113,7 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
     auto* data = parameters.ptrw();
     putWord(data, emitter.capacity);
     putWord(data + 4, emitter.renderStride);
+    putWord(data + 8, emitter.particleResources().drawBase()); // #278 ParticleBase
     // Slots: position, right, up; MoreSlots: size, color; SpriteInfo: parts, frame blending, has a timeline.
     for (auto slot = 0u; slot < 3; ++slot) putWord(data + 16 + slot * 4, emitter.renderSlots[slot]);
     putWord(data + 32, emitter.renderSlots[3]);

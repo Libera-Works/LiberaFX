@@ -234,7 +234,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RendererInstances");
         const auto featureLevel = GMaxRHIFeatureLevel;
         const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-        const auto customData = consumer->Owner->CustomBuffer() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomBuffer())) : nullptr;
+        const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
         const auto particleBase = consumer->Owner->DrawnBase(); // #278
         auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
         render.LodFade = state->LodFadeOfVariant(flowId, fadeVariant); // #249 this primitive's group of views
@@ -298,7 +298,7 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
         if (!consumer || !consumer->Owner->ParticleBuffer()) return false;
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RenderTargetSprites");
         const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-        const auto customData = consumer->Owner->CustomBuffer() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomBuffer())) : nullptr;
+        const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
         const auto particleBase = consumer->Owner->DrawnBase(); // #278
         // The Render Graph for this view's camera (a camera-facing quad faces every view it is drawn in).
         const auto render = state->RenderView(view, *step);

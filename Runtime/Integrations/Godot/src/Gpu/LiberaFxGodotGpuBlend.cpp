@@ -42,7 +42,9 @@ auto captureRenderPrevious(RenderingDevice& device, Emitter& emitter) -> bool
 {
     auto& resources = emitter.particleResources();
     if (!resources.previousParticles.is_valid() || !resources.particles.is_valid()) return true;
-    if (device.buffer_copy(resources.particles, resources.previousParticles, 0, 0, emitter.capacity * kLbParticleStride) != OK)
+    // #278: a pooled system's slot.
+    if (device.buffer_copy(resources.particles, resources.previousParticles, resources.particleBase * kLbParticleStride, 0,
+            emitter.capacity * kLbParticleStride) != OK)
         return false;
     resources.previousValid = true;
     return true;
@@ -53,8 +55,17 @@ auto recordRenderBlend(RenderingDevice& device, const GpuBlendPipeline& pipeline
     auto& resources = emitter.particleResources();
     if (!resources.drawnParticles.is_valid() || !resources.particles.is_valid()) return true;
     const auto bytes = emitter.capacity * kLbParticleStride;
+    // #278: a pooled system's custom data beside the drawn particles, so the draws read both from 0.
+    if (resources.drawnCustom.is_valid())
+    {
+        const auto customBytes = emitter.capacity * emitter.customFloatStride * 4u;
+        if (customBytes > 0 && device.buffer_copy(resources.customStorage, resources.drawnCustom,
+                resources.particleBase * emitter.customFloatStride * 4u, 0, customBytes) != OK)
+            return false;
+    }
     if (!(blend >= 0 && blend < 1) || !resources.previousValid || !pipeline.ready())
-        return device.buffer_copy(resources.particles, resources.drawnParticles, 0, 0, bytes) == OK;
+        return device.buffer_copy(resources.particles, resources.drawnParticles, resources.particleBase * kLbParticleStride, 0,
+            bytes) == OK;
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(gpu_runtime_detail::storageUniform(0, resources.particles));
     bindings.append(gpu_runtime_detail::storageUniform(1, resources.previousParticles));
@@ -62,11 +73,12 @@ auto recordRenderBlend(RenderingDevice& device, const GpuBlendPipeline& pipeline
     const auto uniforms = device.uniform_set_create(bindings, pipeline.shader, 0);
     if (!uniforms.is_valid()) return false;
     auto push = PackedByteArray{};
-    push.resize(8); // Capacity, Alpha (the reflected std430 size)
+    push.resize(12); // Capacity, Alpha, ParticleBase (#278; the reflected std430 size)
     const auto capacity = emitter.capacity;
     const auto alpha = static_cast<float>(blend);
     std::memcpy(push.ptrw(), &capacity, 4);
     std::memcpy(push.ptrw() + 4, &alpha, 4);
+    std::memcpy(push.ptrw() + 8, &resources.particleBase, 4);
     const auto list = device.compute_list_begin();
     if (list < 0)
     {
@@ -75,7 +87,7 @@ auto recordRenderBlend(RenderingDevice& device, const GpuBlendPipeline& pipeline
     }
     device.compute_list_bind_compute_pipeline(list, pipeline.pipeline);
     device.compute_list_bind_uniform_set(list, uniforms, 0);
-    device.compute_list_set_push_constant(list, push, 8);
+    device.compute_list_set_push_constant(list, push, 12);
     device.compute_list_dispatch(list, (capacity + 63) / 64, 1, 1);
     device.compute_list_end();
     device.free_rid(uniforms);

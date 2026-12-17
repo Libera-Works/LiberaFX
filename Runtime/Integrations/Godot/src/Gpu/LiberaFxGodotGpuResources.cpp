@@ -1,5 +1,6 @@
 // GPU resources of one emitter on the shared interpreter: uniform sets, flow maps, World Fields,
 // setup, and the recording of simulation, Render Graph and presentation passes.
+#include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuEventSpawn.h"
@@ -263,6 +264,7 @@ auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const 
     // The Render Graph output rows: floats per particle and RGBA32F texels per particle (0 = none).
     putWord(parameters.ptrw() + 16, resourceOwner.renderStorage.is_valid() ? emitter.renderStride : 0u);
     putWord(parameters.ptrw() + 20, (emitter.renderStride + 3u) / 4u);
+    putWord(parameters.ptrw() + 24, resourceOwner.drawBase()); // #278: the particles drawn start here
     device.compute_list_set_push_constant(list, parameters, 32);
     device.compute_list_dispatch(list, (emitter.capacity + 63) / 64, 1, 1);
     device.compute_list_end();
@@ -383,9 +385,28 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         return fail(error, "Could not allocate Godot GPU particle staging storage", Result::InsufficientWork);
     }
     initial.fill(0);
-    resourceOwner.particles = device.storage_buffer_create(bytes, initial);
-    if (!resourceOwner.particles.is_valid()) {
-        return fail(error, "Could not allocate Godot particle storage buffer", Result::NotReady);
+    // One SSA register file shared by the Spawn and Update packets (the larger one decides).
+    resourceOwner.registerCount = 1;
+    if (copySource)
+    {
+        resourceOwner.registerCount = copySource->registerCount;
+    }
+    else
+    {
+        for (const auto& kernel : emitter.kernels)
+        {
+            resourceOwner.registerCount = std::max(resourceOwner.registerCount, packetRegisters(kernel.packet));
+        }
+    }
+    // #278: a batchable system lives in a slot of the shared pool of its program content (LiberaFxGodotGpuPool.h).
+    const auto pooled = gpu_runtime_detail::canPoolEmitter(emitter, captureExecution, copySource != nullptr) &&
+        gpu_runtime_detail::allocateGpuPoolSlot(device, emitter, resourceOwner.registerCount, resourceOwner);
+    if (!pooled)
+    {
+        resourceOwner.particles = device.storage_buffer_create(bytes, initial);
+        if (!resourceOwner.particles.is_valid()) {
+            return fail(error, "Could not allocate Godot particle storage buffer", Result::NotReady);
+        }
     }
     // #250: a fixed-step effect's draws read their own copy (the mix of the last two steps); allocated before the
     // draw-side uniform sets bind it.
@@ -403,23 +424,20 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         return fail(error, "Could not stage custom particle storage", Result::InsufficientWork);
     }
     initial.fill(0);
-    resourceOwner.customStorage = device.storage_buffer_create(static_cast<std::uint32_t>(customBytes), initial);
-    if (!resourceOwner.customStorage.is_valid())
+    if (!pooled)
     {
-        return fail(error, "Could not allocate Godot custom particle storage", Result::InsufficientWork);
-    }
-    // One SSA register file shared by the Spawn and Update packets (the larger one decides).
-    resourceOwner.registerCount = 1;
-    if (copySource)
-    {
-        resourceOwner.registerCount = copySource->registerCount;
-    }
-    else
-    {
-        for (const auto& kernel : emitter.kernels)
+        resourceOwner.customStorage = device.storage_buffer_create(static_cast<std::uint32_t>(customBytes), initial);
+        if (!resourceOwner.customStorage.is_valid())
         {
-            resourceOwner.registerCount = std::max(resourceOwner.registerCount, packetRegisters(kernel.packet));
+            return fail(error, "Could not allocate Godot custom particle storage", Result::InsufficientWork);
         }
+    }
+    else if (emitter.renderBlend)
+    {
+        // #278: the drawn custom data beside drawnParticles (LiberaFxGodotGpuBlend.cpp), so the draws read both at 0.
+        resourceOwner.drawnCustom = device.storage_buffer_create(static_cast<std::uint32_t>(customBytes), initial);
+        if (!resourceOwner.drawnCustom.is_valid())
+            return fail(error, "Could not allocate the drawn custom particle data", Result::InsufficientWork);
     }
     const auto registerBytes = std::uint64_t{emitter.capacity} * resourceOwner.registerCount * 4; // #225: register words
     if (registerBytes > 512ull * 1024 * 1024)
@@ -526,7 +544,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         // gpu-render-graph@4: 0 Particles, 1 CustomData (#127, Render Particle Orientation), 2 Instructions,
         // 3 Registers, 4 Outputs, 5 Parameters. #250: the particles drawn.
         bindings.append(storageUniform(0, resourceOwner.drawParticles()));
-        bindings.append(storageUniform(1, resourceOwner.customStorage));
+        bindings.append(storageUniform(1, resourceOwner.drawCustom()));
         bindings.append(storageUniform(2, resourceOwner.renderStorage));
         bindings.append(storageUniform(3, resourceOwner.renderRegisters));
         bindings.append(storageUniform(4, resourceOwner.renderOutputs));
@@ -653,7 +671,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(storageUniform(0, resourceOwner.drawParticles())); // #250: the presentation materials read
     bindings.append(imageUniform(1, resourceOwner.output));
-    bindings.append(storageUniform(2, resourceOwner.customStorage));
+    bindings.append(storageUniform(2, resourceOwner.drawCustom()));
     bindings.append(storageUniform(5, resourceOwner.renderOutputs));
     bindings.append(imageUniform(6, resourceOwner.renderOutput));
     resourceOwner.publishUniforms = device.uniform_set_create(bindings, publishShader, 0);
@@ -665,9 +683,13 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     {
         // RenderingDevice tracks transfer/compute dependencies. These calls
         // record work; OK does not mean GPU completion or a topology receipt.
-        if (device.buffer_copy(copySource->particles, resourceOwner.particles, 0, 0, bytes) != OK ||
-            device.buffer_copy(copySource->customStorage, resourceOwner.customStorage, 0, 0,
-                static_cast<std::uint32_t>(customBytes)) != OK ||
+        // #278: a pooled source's slot.
+        const auto customSlotBytes = std::uint64_t{emitter.capacity} * emitter.customFloatStride * 4u;
+        if (device.buffer_copy(copySource->particles, resourceOwner.particles, copySource->particleBase * kLbParticleStride, 0,
+                bytes) != OK ||
+            device.buffer_copy(copySource->customStorage, resourceOwner.customStorage,
+                static_cast<std::uint32_t>(copySource->particleBase * std::uint64_t{emitter.customFloatStride} * 4u), 0,
+                static_cast<std::uint32_t>(copySource->pooled() ? std::max<std::uint64_t>(4, customSlotBytes) : customBytes)) != OK ||
             device.buffer_copy(copySource->fieldMappingStorage, resourceOwner.fieldMappingStorage, 0, 0, kLbFieldMappingBytes) != OK)
         {
             return fail(error, "Could not copy inactive particle payload", Result::NotReady);
@@ -950,6 +972,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     putWord(parameters + 24, step.spawnTotal);
     putWord(parameters + 28, resourceOwner.worldFieldWords);
     putWord(parameters + 40, emitter.qualityTier);
+    putWord(parameters + 44, resourceOwner.particleBase); // #278: ParticleBase, the pool slot's first particle
     const auto solve = constraints && constraints->ready() && emitter.constraints.enabled &&
         resourceOwner.constraintSolver.ready() && interpreterPipeline.is_valid();
     const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal,
@@ -1039,6 +1062,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
     auto* data = parameters.ptrw();
     putWord(data, emitter.capacity);
     putWord(data + 4, emitter.renderStride);
+    putWord(data + 8, resourceOwner.drawBase()); // #278 ParticleBase
     for (auto slot = 0u; slot < 4; ++slot) putWord(data + 16 + slot * 4, emitter.modelSlots[slot]);
     putWord(data + 32, emitter.modelSlots[4]);
     putWord(data + 36, emitter.modelSlots[5]);

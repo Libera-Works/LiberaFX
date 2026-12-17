@@ -190,6 +190,14 @@ struct GpuFadeVariant {
     bool metaball = false;
 };
 
+struct GpuPoolChunk; // LiberaFxGodotGpuPool.h
+// #278 (docs/design/gpu-children.md §8): a pooled system's place, its chunk of a shared pool and the slot in it (render
+// thread). Its particles and customStorage are then the chunk's buffers (not owned), its particles at particleBase.
+struct GpuPoolPlace {
+    GpuPoolChunk* chunk = nullptr;
+    std::uint32_t slot = 0;
+};
+
 struct EmitterResources {
     EmitterResources() : epoch(std::make_shared<gpu::GenerationEpoch>()),
         scopeEpoch(std::make_shared<gpu::GenerationEpoch>())
@@ -268,6 +276,9 @@ struct EmitterResources {
         swap(boundTrace, other.boundTrace);
         swap(fieldMappingData, other.fieldMappingData);
         swap(particles, other.particles);
+        swap(poolPlace, other.poolPlace);
+        swap(particleBase, other.particleBase);
+        swap(drawnCustom, other.drawnCustom);
         swap(previousParticles, other.previousParticles);
         swap(drawnParticles, other.drawnParticles);
         swap(previousValid, other.previousValid);
@@ -360,6 +371,14 @@ struct EmitterResources {
     godot::RID previousParticles, drawnParticles;
     bool previousValid = false;
     auto drawParticles() const -> const godot::RID& { return drawnParticles.is_valid() ? drawnParticles : particles; }
+    // #278: a pooled system (poolPlace.chunk set) reads its particles from particleBase; drawnParticles is its own (base
+    // 0), with drawnCustom, the slot's custom data copied beside it.
+    GpuPoolPlace poolPlace;
+    std::uint32_t particleBase = 0;
+    godot::RID drawnCustom;
+    auto pooled() const -> bool { return poolPlace.chunk != nullptr; }
+    auto drawBase() const -> std::uint32_t { return drawnParticles.is_valid() ? 0u : particleBase; }
+    auto drawCustom() const -> const godot::RID& { return drawnCustom.is_valid() ? drawnCustom : customStorage; }
     godot::RID output;
     godot::RID publishUniforms;
     godot::Ref<godot::Texture2DRD> outputTexture;
