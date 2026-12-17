@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace liberafx::noise_node_tests
 {
@@ -107,6 +108,43 @@ void runCurlMagnitude()
         }
 }
 
+// #270: curl walks the lattice once for its three FBMs. It must give the bits of the three separate fbmDerivative
+// calls it replaced, for every octave count, gain, seed and sign of the coordinates.
+void runCurlMatchesSeparateFbm()
+{
+    const auto reference = [](const noise::Float3& p, std::uint32_t seed, std::int32_t octaves, float gain) -> noise::Float3 {
+        if (!noise::fractalDomain(p, octaves, gain)) return {0, 0, 0};
+        const auto dx = noise::fbmDerivative(p, noise::hash(seed ^ 0xa511e9b3u), octaves, gain);
+        const auto dy = noise::fbmDerivative(p, noise::hash(seed ^ 0x63d83595u), octaves, gain);
+        const auto dz = noise::fbmDerivative(p, noise::hash(seed ^ 0xb8d4c729u), octaves, gain);
+        auto weight = 0.0f, frequencyWeight = 0.0f, amplitude = 1.0f, frequency = 1.0f;
+        for (auto octave = 0; octave < octaves; ++octave)
+        {
+            weight += amplitude;
+            frequencyWeight += amplitude * frequency * amplitude * frequency;
+            amplitude *= gain;
+            frequency *= 2.0f;
+        }
+        const auto scale = 0.4f * weight / std::sqrt(frequencyWeight);
+        return {(dz[2] - dy[3]) * scale, (dx[3] - dz[1]) * scale, (dy[1] - dx[2]) * scale};
+    };
+    auto state = 270u;
+    auto next = [&state](float range) {
+        state = noise::hash(state + 0x9e3779b9u);
+        return static_cast<float>(state) / 4294967296.0f * 2.0f * range - range;
+    };
+    for (auto i = 0; i < 20000; ++i)
+    {
+        const auto range = i % 3 == 0 ? 4.0f : i % 3 == 1 ? 300.0f : 4000.0f;
+        const noise::Float3 p{next(range), next(range), next(range)};
+        const auto octaves = 1 + i % 8;
+        const auto gain = i % 5 == 0 ? 1.0f : i % 5 == 1 ? 0.0f : (next(1.0f) + 1.0f) * 0.5f;
+        const auto seed = state;
+        const auto a = noise::curl(p, seed, octaves, gain), b = reference(p, seed, octaves, gain);
+        LIBERAFX_CHECK(std::memcmp(a.data(), b.data(), sizeof(a)) == 0);
+    }
+}
+
 void runGuards()
 {
     auto out = Outputs{};
@@ -155,6 +193,7 @@ int main()
     using namespace liberafx::noise_node_tests;
     runGpuValues();
     runCurlMagnitude();
+    runCurlMatchesSeparateFbm();
     runGuards();
     runRegistry();
     std::puts("noise node tests passed");

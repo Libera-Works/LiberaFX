@@ -127,16 +127,95 @@ inline float turbulence(const Float3 &p, std::uint32_t seed, std::int32_t octave
     return std::clamp(value / weight, 0.0f, 1.0f);
 }
 
+// #270: the three gradient derivatives curl needs (one FBM per seed) at one point, in one lattice walk. The cell, the
+// fade weights and the shared hashes are computed once; each seed's sums take exactly the float operations, in the
+// order, gradientDerivative gives it, so every lane is bit-identical to gradientDerivative(p, seeds[lane]).
+inline void gradientDerivatives3(const Float3 &p, const std::uint32_t seeds[3], Float4 out[3]) noexcept
+{
+    if (!domain(p))
+    {
+        for (auto lane = 0; lane < 3; ++lane) out[lane] = {0, 0, 0, 0};
+        return;
+    }
+    Float3 f{}, t{}, dt{};
+    std::int32_t cell[3];
+    for (auto k = 0; k < 3; ++k)
+    {
+        const auto base = std::floor(p[k]);
+        f[k] = p[k] - base;
+        cell[k] = static_cast<std::int32_t>(base);
+        t[k] = f[k] * f[k] * f[k] * (f[k] * (f[k] * 6.0f - 15.0f) + 10.0f);
+        dt[k] = 30.0f * f[k] * f[k] * (f[k] - 1.0f) * (f[k] - 1.0f);
+    }
+    std::uint32_t hy[2], hz[2], hs[3];
+    for (auto o = 0; o < 2; ++o)
+    {
+        hy[o] = hash(static_cast<std::uint32_t>(cell[1] + o) ^ 0x9e3779b9u);
+        hz[o] = hash(static_cast<std::uint32_t>(cell[2] + o) ^ 0x85ebca6bu);
+    }
+    for (auto lane = 0; lane < 3; ++lane) hs[lane] = hash(seeds[lane]);
+    float value[3]{};
+    Float3 gradient[3]{};
+    for (auto corner = 0; corner < 8; ++corner)
+    {
+        const std::int32_t o[3] = {corner & 1, (corner >> 1) & 1, (corner >> 2) & 1};
+        Float3 w{}, d{};
+        for (auto k = 0; k < 3; ++k)
+        {
+            w[k] = o[k] != 0 ? t[k] : 1.0f - t[k];
+            d[k] = o[k] != 0 ? dt[k] : -dt[k];
+        }
+        const auto weight = w[0] * w[1] * w[2];
+        const auto shared = static_cast<std::uint32_t>(cell[0] + o[0]) ^ hy[o[1]] ^ hz[o[2]];
+        for (auto lane = 0; lane < 3; ++lane)
+        {
+            // latticeGradient: hash(x ^ hash(y ^ ..) ^ hash(z ^ ..) ^ hash(seed)), XOR in the same grouping.
+            const auto h = hash(shared ^ hs[lane]);
+            const auto direction = h % 6u;
+            const auto sign = (direction & 1u) == 0u ? 1.0f : -1.0f;
+            const Float3 g = direction < 2u ? Float3{sign, 0, 0} : direction < 4u ? Float3{0, sign, 0} : Float3{0, 0, sign};
+            const auto v = g[0] * (f[0] - static_cast<float>(o[0])) + g[1] * (f[1] - static_cast<float>(o[1])) +
+                           g[2] * (f[2] - static_cast<float>(o[2]));
+            value[lane] += weight * v;
+            gradient[lane][0] += weight * g[0] + v * (d[0] * w[1] * w[2]);
+            gradient[lane][1] += weight * g[1] + v * (w[0] * d[1] * w[2]);
+            gradient[lane][2] += weight * g[2] + v * (w[0] * w[1] * d[2]);
+        }
+    }
+    for (auto lane = 0; lane < 3; ++lane) out[lane] = {value[lane], gradient[lane][0], gradient[lane][1], gradient[lane][2]};
+}
+
 inline Float3 curl(const Float3 &p, std::uint32_t seed, std::int32_t octaves, float gain) noexcept
 {
     if (!fractalDomain(p, octaves, gain)) return {0, 0, 0};
-    const auto dx = fbmDerivative(p, hash(seed ^ 0xa511e9b3u), octaves, gain);
-    const auto dy = fbmDerivative(p, hash(seed ^ 0x63d83595u), octaves, gain);
-    const auto dz = fbmDerivative(p, hash(seed ^ 0xb8d4c729u), octaves, gain);
-    auto weight = 0.0f, frequencyWeight = 0.0f, amplitude = 1.0f, frequency = 1.0f;
+    // The three FBMs of the former fbmDerivative(p, hash(seed ^ ..), octaves, gain) calls, octave by octave in one walk.
+    const std::uint32_t seeds[3] = {hash(seed ^ 0xa511e9b3u), hash(seed ^ 0x63d83595u), hash(seed ^ 0xb8d4c729u)};
+    float value[3]{}, weight = 0.0f, amplitude = 1.0f, frequency = 1.0f;
+    Float3 sums[3]{};
     for (auto octave = 0; octave < octaves; ++octave)
     {
+        std::uint32_t octaveSeeds[3];
+        for (auto lane = 0; lane < 3; ++lane) octaveSeeds[lane] = hash(seeds[lane] ^ static_cast<std::uint32_t>(octave));
+        Float4 n[3];
+        gradientDerivatives3({p[0] * frequency, p[1] * frequency, p[2] * frequency}, octaveSeeds, n);
+        for (auto lane = 0; lane < 3; ++lane)
+        {
+            value[lane] += amplitude * n[lane][0];
+            for (auto k = 0; k < 3; ++k) sums[lane][k] += amplitude * frequency * n[lane][1 + k];
+        }
         weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0f;
+    }
+    Float4 derivative[3];
+    for (auto lane = 0; lane < 3; ++lane)
+        derivative[lane] = {value[lane] / weight, sums[lane][0] / weight, sums[lane][1] / weight, sums[lane][2] / weight};
+    const auto &dx = derivative[0], &dy = derivative[1], &dz = derivative[2];
+    auto frequencyWeight = 0.0f;
+    amplitude = 1.0f;
+    frequency = 1.0f;
+    for (auto octave = 0; octave < octaves; ++octave)
+    {
         frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0f;
