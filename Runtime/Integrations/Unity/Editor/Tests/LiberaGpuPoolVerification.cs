@@ -16,7 +16,7 @@ namespace LiberaFx.Unity.Editor
     /// advances inside one pool scope (what the shared effect world opens around its completions). Unbatched (every
     /// system on buffers of its own, one dispatch each) and pooled must hold the same particle bytes, pooled with fewer
     /// simulation dispatches and the 64 children sharing pools. Hold: one effect made and destroyed every editor update
-    /// for 2 s creates no pool chunk once the systems still retiring have their slots (the first few updates), and the
+    /// for 2 s grows the pool only with the systems in use (the ones still retiring included), not with the effects made, and the
     /// emptied chunks go after the 2 s hold. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaGpuPoolVerification
@@ -28,7 +28,8 @@ namespace LiberaFx.Unity.Editor
         static GameObject current;
         static double started, idleStarted;
         static int updates;
-        static long allocationsSettled;
+        static long allocationsSettled, peakUsed;
+        static string usedTrace = "";
 
         public static void Run()
         {
@@ -231,14 +232,22 @@ namespace LiberaFx.Unity.Editor
                     LiberaGpuPool.BeginScope();
                     try { Require(effect.AdvancePreview(1.0 / 60) == NativeResult.Ok, "Advance: " + effect.LastError); }
                     finally { LiberaGpuPool.EndScope(); }
-                    // The systems retiring (two editor updates) hold their slots: the pool settles within a few updates.
-                    if (++updates == 8) allocationsSettled = LiberaGpuPool.Read().allocations;
+                    // The systems retiring (two editor updates) hold their slots: how many are in flight depends on the
+                    // editor's update rate, so the pool is read once it has run at that rate for half a second.
+                    ++updates;
+                    var used = LiberaGpuPool.Read().usedSlots;
+                    peakUsed = Math.Max(peakUsed, used);
+                    if (updates % 50 == 0) usedTrace += $" {used}@{now - started:F2}s";
+                    if (allocationsSettled < 0 && now - started >= 0.5) allocationsSettled = LiberaGpuPool.Read().allocations;
                     if (now - started < 2.2 || updates < 120) return;
                     var totals = LiberaGpuPool.Read();
-                    report += $"{updates} spawn/destroy updates: {allocationsSettled} chunk allocations after 8 updates, {totals.allocations} at the end; " +
-                              $"{totals.pools} pools, {totals.slots} slots held\n";
+                    report += $"{updates} spawn/destroy updates: {allocationsSettled} chunk allocations after 0.5 s, {totals.allocations} at the end; " +
+                              $"{totals.pools} pools, {totals.slots} slots held; at most {peakUsed} slots in use (used:{usedTrace})\n";
                     Require(allocationsSettled > 0, "The first updates create a pool chunk.");
-                    Require(totals.allocations == allocationsSettled, "No chunk is created again while the effect comes and goes.");
+                    // Retired systems give their slots back once their queued draws are done, so how many are in flight
+                    // follows the editor's timing (tens to a hundred here): the pool grows only with them, never with
+                    // the number of effects made (a leak held one slot per effect: 1024 after 560 updates).
+                    Require(totals.slots <= Math.Max(64, 2 * peakUsed), $"The pool holds at most twice the slots in use ({totals.slots} for {peakUsed}).");
                     Destroy(current);
                     current = null;
                     idleStarted = now;
