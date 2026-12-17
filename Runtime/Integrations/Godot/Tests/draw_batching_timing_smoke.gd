@@ -1,0 +1,128 @@
+extends SceneTree
+
+# #265 draw batching (docs/design/draw-batching.md), timing: N players of one fountain template (1, 100 and 500 players;
+# engine-fountain-sim-1 with about one live particle each, engine-fountain-sim-1k with about a thousand), stepped together
+# at 1/60 s (advance_together: the shared world, its completion and the batch build), with draw batching on and off,
+# alternating, three rounds. Wall-clock ms per frame (vsync off: the frame's CPU and GPU work, as the game sees it) and
+# the advance_together call (simulation, completions, the batch build). The milliseconds count only from a run under the
+# measure lock; outside it the smoke checks only that every case draws and batches as expected.
+const WARMUP := 60
+const FRAMES := 120
+const ROUNDS := 3
+var failures := 0
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(condition: bool, message: String) -> bool:
+	if not condition:
+		push_error("FAIL: " + message)
+		failures += 1
+	return condition
+
+
+func make_players(file: String, count: int) -> Array:
+	var bytes := FileAccess.get_file_as_bytes("res://%s" % file)
+	if not check(not bytes.is_empty(), "%s: fixture is missing" % file):
+		return []
+	var players: Array = []
+	var side := int(ceil(sqrt(float(count))))
+	for index in count:
+		var holder := Node3D.new()
+		# A grid in front of the camera, 1.5 units apart.
+		holder.position = Vector3((index % side - side / 2.0) * 1.5, 0, -(index / side) * 1.5)
+		root.add_child(holder)
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		holder.add_child(player)
+		if not check(player.play_package(bytes) == 0, "%s: plays" % file):
+			return []
+		player.set_process(false) # after play_package: only advance_together steps
+		players.append(player)
+	return players
+
+
+func free_players(players: Array) -> void:
+	for player in players:
+		player.stop()
+		player.get_parent().queue_free()
+	await process_frame
+	await process_frame
+
+
+# Mean wall-clock ms per frame and ms in advance_together over FRAMES frames after WARMUP.
+func measure(players: Array, batching: bool) -> Dictionary:
+	players[0]._test_set_draw_batching(batching)
+	var others: Array = players.slice(1)
+	for frame in WARMUP:
+		players[0].advance_together(others, 1.0 / 60.0)
+		await process_frame
+	var advance := 0
+	var start := Time.get_ticks_usec()
+	for frame in FRAMES:
+		var before := Time.get_ticks_usec()
+		players[0].advance_together(others, 1.0 / 60.0)
+		advance += Time.get_ticks_usec() - before
+		await process_frame
+	var frame_ms := (Time.get_ticks_usec() - start) / 1000.0 / FRAMES
+	var state: Dictionary = players[0]._test_draw_batching()
+	return {"frame": frame_ms, "advance": advance / 1000.0 / FRAMES, "batches": int(state.get("batches", 0)),
+		"members": int(state.get("members", 0))}
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if GDExtensionManager.load_extension(EXTENSION) != GDExtensionManager.LOAD_STATUS_OK:
+			push_error("FAIL: extension library not loaded")
+			quit(1)
+			return
+	if RenderingServer.get_rendering_device() == null:
+		print("PASS: draw batching timing (Compatibility: nothing batches, nothing to time)")
+		quit(0)
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.look_at_from_position(Vector3(0, 20, 30), Vector3(0, 0, -15))
+	camera.make_current()
+	for file in ["engine-fountain-sim-1.lfxp", "engine-fountain-sim-1k.lfxp"]:
+		for count in [1, 100, 500]:
+			var players := make_players(file, count)
+			if players.is_empty():
+				quit(1)
+				return
+			var sums := {false: [0.0, 0.0], true: [0.0, 0.0]}
+			var batched := {}
+			for round in ROUNDS:
+				# Alternating, the order swapped each round, so drift on the machine falls on both.
+				for batching in ([false, true] if round % 2 == 0 else [true, false]):
+					var result: Dictionary = await measure(players, batching)
+					sums[batching][0] += result.frame
+					sums[batching][1] += result.advance
+					if batching:
+						batched = result
+			var off: Array = sums[false]
+			var on: Array = sums[true]
+			print("draw_batching_timing: %s x %d: frame ms off %.3f on %.3f; advance_together ms off %.3f on %.3f; %d batches holding %d" %
+				[file.get_basename(), count, off[0] / ROUNDS, on[0] / ROUNDS, off[1] / ROUNDS, on[1] / ROUNDS,
+				int(batched.get("batches", 0)), int(batched.get("members", 0))])
+			# About a thousand live particles each: every player draws, all in one batch. One live particle: a player
+			# between particles draws nothing that frame, so only "one batch at most".
+			if file.contains("1k"):
+				check(int(batched.get("members", 0)) == count, "%s x %d: every player in a batch (%s)" % [file, count, batched])
+				check(int(batched.get("batches", 0)) == 1, "%s x %d: one batch (%s)" % [file, count, batched])
+			else:
+				check(int(batched.get("batches", 0)) <= 1, "%s x %d: one batch at most (%s)" % [file, count, batched])
+			await free_players(players)
+	players_reset()
+	if failures == 0:
+		print("PASS: draw batching timing")
+	quit(0 if failures == 0 else 1)
+
+
+func players_reset() -> void:
+	var probe: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	probe._test_set_draw_batching(true)
+	probe.free()

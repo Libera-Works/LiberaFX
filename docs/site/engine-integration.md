@@ -433,10 +433,23 @@ effect; choose 2 for dense patterns.
 
 ### Draw batching
 
-Each playing effect submits its own draws: Unreal one instanced mesh per draw
-batch per component, Unity one submission per renderer per component, Godot one
-MultiMesh per renderer per player. Draws of different playbacks that use the
-same card and material are not merged yet.
+CPU sprite cards drawn through the GPU sprite chain by different effects of one
+shared effect world are merged in all three engines (#265): effects that draw the
+same card (same compiled Render Graph, sort and sprite timeline) with the same
+mesh, material and parameter values, coordinate basis and draw order, within
+1 km of each other, share one engine draw (Unreal one primitive, Unity one
+indirect draw, Godot one MultiMesh) and one GPU pass. Inside a batch every effect
+keeps its own position, Draw Matrix, Draw scale, view, quality tier, LOD Fade,
+bounds and visibility; effects are drawn far to near. The picture is the same as
+with every effect drawn on its own. Other renderers (CPU path, models, ribbons,
+decals, GPU particles) still submit per effect: Unreal one instanced mesh per
+draw batch per component, Unity one submission per renderer per component, Godot
+one MultiMesh per renderer per player. Godot's Compatibility renderer has no
+GPU sprite chain, so nothing batches there.
+
+To draw every effect on its own: Unreal `libera.Render.BatchDraws 0`, Godot the
+project setting `libera_fx/render/batch_draws` = false, Unity the environment
+variable `LIBERAFX_BATCH_DRAWS=0`.
 
 Nested Spawnables and [procedural mesh emitters](cpu-particles.md) are supported.
 Parent/child Signal and retirement order is kept within each host. Memory also

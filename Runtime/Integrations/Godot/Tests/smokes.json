@@ -1489,6 +1489,30 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "draw_batching_timing_smoke": {
+      "$comment": "#265 timing: 1, 100 and 500 fountain players (about 1 and 1,000 live particles each) stepped together, draw batching off vs on alternating, wall-clock ms per frame and advance_together ms (timings only under the measure lock); checks that every case batches.",
+      "files": [
+        {
+          "from": "comparison/engine-fountain-sim-1.lfxp",
+          "to": "engine-fountain-sim-1.lfxp"
+        },
+        {
+          "from": "comparison/engine-fountain-sim-1k.lfxp",
+          "to": "engine-fountain-sim-1k.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "realTime": true,
+      "args": [],
+      "timeoutSeconds": 900,
+      "testHooks": true
+    },
     "gpu_particle_sort_smoke": {
       "files": [
         {
