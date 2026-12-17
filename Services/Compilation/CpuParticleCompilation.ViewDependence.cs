@@ -34,7 +34,7 @@ public static partial class CpuParticleCompilation
             var bits = ViewDependenceRules.Of(RenderGraphCompilation.Lower(node).Inputs, sorts ? ParticleSort.Resolve(node) : null);
             if ((bits & ViewDependenceRules.PerCamera) == 0) return null;
             if (definition.TypeId != SpriteDrawTypeId) return (label, bits, NoGpuChain(definition.TypeId));
-            var (program, fallback) = Gpu.GpuRenderGraph.CompileCpuSprite(node);
+            var (program, fallback) = Gpu.GpuRenderGraph.CompileCpuRenderer(node);
             return program is null ? (label, bits, fallback ?? "its Render Graph has no GPU form") : null;
         }
         catch (InvalidDataException)

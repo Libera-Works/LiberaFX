@@ -45,8 +45,10 @@ auto listText(LiberaRenderDescriptionHandle handle, uint32_t draw, uint32_t list
 
 // Reads everything a host would read from one draw.
 int cpuSpriteGpuPrograms = 0;
+int cpuModelGpuPrograms = 0; // #285 stage 2
 
-// #151 2b: a CPU sprite's GPU program, its packet and inputs, and the stateless pack and bounds calls on it.
+// #151 2b, #285 stage 2: a CPU sprite's or model's GPU program, its packet and inputs, and the stateless pack and
+// bounds calls on it.
 void readCpuSpriteGpu(LiberaRenderDescriptionHandle handle, uint32_t index, const LiberaDrawInfo& info)
 {
     auto gpu = LiberaDrawCpuSpriteGpu{};
@@ -60,8 +62,8 @@ void readCpuSpriteGpu(LiberaRenderDescriptionHandle handle, uint32_t index, cons
         require(packet == 0 && inputCount == 0);
         return;
     }
-    ++cpuSpriteGpuPrograms;
-    require(info.kind == LIBERA_DRAW_SPRITE && packet > 0 && inputCount == gpu.inputCount && gpu.stride > 0 &&
+    ++(info.kind == LIBERA_DRAW_MODEL ? cpuModelGpuPrograms : cpuSpriteGpuPrograms);
+    require((info.kind == LIBERA_DRAW_SPRITE || info.kind == LIBERA_DRAW_MODEL) && packet > 0 && inputCount == gpu.inputCount && gpu.stride > 0 &&
         gpu.positionSource <= LIBERA_CPU_SPRITE_GPU_POSITION_DRAWN_PARTICLE && gpu.sizeSource <= LIBERA_CPU_SPRITE_GPU_SIZE_CONSTANT);
     const auto boundsFallback = text(libera_render_description_draw_string, handle, index, LIBERA_DRAW_STRING_BOUNDS_FALLBACK);
     require(boundsFallback.empty() == (gpu.positionSource != LIBERA_CPU_SPRITE_GPU_POSITION_NONE));
@@ -260,8 +262,8 @@ void corpus(const std::filesystem::path& directory)
         }
         require(libera_spawnable_host_release(host) == LIBERA_OK);
     }
-    std::printf("C ABI: %d render configurations, %d draws read, %d CPU sprite GPU programs\n", descriptions, draws,
-        cpuSpriteGpuPrograms);
+    std::printf("C ABI: %d render configurations, %d draws read, %d CPU sprite and %d CPU model GPU programs\n",
+        descriptions, draws, cpuSpriteGpuPrograms, cpuModelGpuPrograms);
     require(descriptions > 0);
 }
 } // namespace

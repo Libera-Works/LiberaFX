@@ -167,7 +167,7 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 
    What still keeps a CPU sprite on the CPU path where compute exists (survey, 2026-12-17), each to close before the
    CPU instance build can go:
-   - **Compiler** (`GpuRenderGraph.CompileCpuSprite`, reason in `gpuRenderFallback`):
+   - **Compiler** (`GpuRenderGraph.CompileCpuRenderer`, reason in `gpuRenderFallback`):
      - a node not available in GPU Render Graphs (`NodeAvailability`, F-Curves excepted): needs that node's GPU form
        from the shared definition (#291); stays on the CPU path until then.
      - Render Particle Tangent (computed with the Draw Matrix on the CPU only): stays on the CPU path (#291).
@@ -191,6 +191,10 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      no-compute devices, the cases above and the parity reference.
 2. **CPU models.** Generalize `CompileCpuSprite` to every CPU renderer (`CompileCpuRenderer`: particle words uploaded,
    CPU-only inputs as custom attributes) and draw through the GPU model chain, by the route decided in §1.1.
+   - **Compiler: done** (2026-12-18). `GpuRenderGraph.CompileCpuRenderer` (was `CompileCpuSprite`) lowers a CPU
+     Model Renderer's graph as it does a sprite's; the model draw carries `gpuRenderGraph` / `gpuRenderFallback`, and
+     Core checks the packet against the model's output slots (position, X/Y/Z axes, scale, colour). No engine reads it
+     yet, and a camera-dependent CPU model is still a compile error until the engines draw it on the GPU.
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
    (`GpuTopologySurface`, generalized):
    - indexed, 2 vertices per point instead of 6 per quad;

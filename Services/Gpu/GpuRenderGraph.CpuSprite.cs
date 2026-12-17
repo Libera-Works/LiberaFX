@@ -39,13 +39,13 @@ public sealed record CpuSpriteGpuProgram(GpuRenderProgram Program, IReadOnlyList
 public static partial class GpuRenderGraph
 {
     /// <summary>
-    /// #151 2b: compiles a CPU Sprite Renderer's Render Graph for the GPU sprite path, keeping the CPU evaluator's
+    /// #151 2b, #285 stage 2: compiles a CPU Sprite or Model Renderer's Render Graph for the GPU chain, keeping the CPU evaluator's
     /// semantics (docs/design/cpu-particle-speed.md, "Fix 2b"): the particle words are uploaded as on GPU particles, and
     /// the CPU-only inputs (Seed, ID, Normalized Age, Orientation, Particle Custom) as custom attributes the runtime
     /// computes as the CPU evaluator does. A graph that cannot lower that way returns the reason instead; the draw then
     /// stays on the CPU path.
     /// </summary>
-    public static (CpuSpriteGpuProgram? Program, string? Fallback) CompileCpuSprite(GraphNodeSnapshot renderer)
+    public static (CpuSpriteGpuProgram? Program, string? Fallback) CompileCpuRenderer(GraphNodeSnapshot renderer)
     {
         // F-Curves are CPU-only in GPU particle Render Graphs; here they read the CPU VM's table (#270) or keys.
         if (renderer.ChildGraph is { } child &&
@@ -54,7 +54,7 @@ public static partial class GpuRenderGraph
             return (null, NodeAvailability.Describe(problem));
         try
         {
-            var (lowered, builder, kernel) = LowerCpuSprite(renderer);
+            var (lowered, builder, kernel) = LowerCpuRenderer(renderer);
             // Ops whose GPU meaning differs from the CPU VM's (a curve without the CPU VM's table, the GPU random stream).
             if (kernel.Nodes.FirstOrDefault(node => (node.Op == GpuOp.FCurve && node.CurveTable is null) || node.Op == GpuOp.Random) is { } differing)
                 return (null, $"'{differing.Op}' differs between the CPU and GPU Render Graph.");
@@ -131,7 +131,7 @@ public static partial class GpuRenderGraph
             ? ("particle", null) : (null, null);
     }
 
-    private static (RenderGraphCompilation.LoweredGraph Lowered, GpuRenderKernelBuilder Builder, KernelGraph Kernel) LowerCpuSprite(
+    private static (RenderGraphCompilation.LoweredGraph Lowered, GpuRenderKernelBuilder Builder, KernelGraph Kernel) LowerCpuRenderer(
         GraphNodeSnapshot renderer)
     {
         var lowered = RenderGraphCompilation.Lower(renderer, requireUsable: false);
@@ -140,5 +140,5 @@ public static partial class GpuRenderGraph
     }
 
     /// <summary>Tests: the CPU sprite's render kernel before register compilation (its nodes and output writes).</summary>
-    internal static KernelGraph CpuSpriteKernel(GraphNodeSnapshot renderer) => LowerCpuSprite(renderer).Kernel;
+    internal static KernelGraph CpuSpriteKernel(GraphNodeSnapshot renderer) => LowerCpuRenderer(renderer).Kernel;
 }

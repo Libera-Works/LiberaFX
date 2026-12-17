@@ -156,6 +156,7 @@ public static partial class CpuParticleCompilation
                                 ?? item.Scope.Take(item.Scope.Count - 1).ToArray(), draw.Id, flatIncoming)
                         : throw new InvalidDataException($"Model renderer '{draw.Name}' needs an Engine Model or a Procedural Model on its Model pin.");
                 var modelGraph = RenderGraphCompilation.Compile(draw, resources, options);
+                var (modelGpuGraph, modelGpuFallback) = CpuRendererGpuPayload(draw);
                 ViewDependenceRules.RequireGpu("Model Renderer", draw.Name, ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
                     NoGpuChain(ModelDrawTypeId));
                 return (object)new CpuParticleModelDescriptor(system.Id, "model",
@@ -173,7 +174,9 @@ public static partial class CpuParticleCompilation
                     ProceduralMaterial = material.Procedural,
                     Materials = material.Materials.Length > 0 ? material.Materials : null,
                     Textures = material.Textures.Length > 0 ? material.Textures : null,
-                    Inputs = material.Inputs.Length > 0 ? material.Inputs : null
+                    Inputs = material.Inputs.Length > 0 ? material.Inputs : null,
+                    GpuRenderGraph = modelGpuGraph,
+                    GpuRenderFallback = modelGpuFallback
                 };
             }
             JsonElement? OptionalParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
@@ -199,7 +202,7 @@ public static partial class CpuParticleCompilation
             var rows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                 ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
             var renderGraph = RenderGraphCompilation.Compile(draw, resources, options);
-            var (gpuRenderGraph, gpuRenderFallback) = CpuSpriteGpuPayload(draw);
+            var (gpuRenderGraph, gpuRenderFallback) = CpuRendererGpuPayload(draw);
             ViewDependenceRules.RequireGpu("Sprite Renderer", draw.Name, ViewDependenceRules.Of(renderGraph.Inputs, ParticleSort.Resolve(draw)),
                 gpuRenderGraph is null ? gpuRenderFallback ?? "its Render Graph has no GPU form" : null);
             return (object)new CpuParticleDrawDescriptor(
@@ -255,6 +258,12 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
         [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }
         [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
+        /// <summary>
+        /// #285 stage 2: the same Render Graph for the GPU model chain (as a CPU sprite's gpuRenderGraph); null when it
+        /// cannot keep the CPU semantics (gpuRenderFallback says why), and the draw stays on the CPU path.
+        /// </summary>
+        [JsonPropertyName("gpuRenderGraph"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object? GpuRenderGraph { get; init; }
+        [JsonPropertyName("gpuRenderFallback"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? GpuRenderFallback { get; init; }
     }
 
     /// <summary>#171 a Decal Renderer (docs/site/decal-renderer.md): its Render Graph places a box per particle.</summary>
@@ -429,10 +438,13 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("gpuRenderFallback"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? GpuRenderFallback { get; init; }
     }
 
-    /// <summary>#151 2b: the gpuRenderGraph payload of a CPU sprite (the GPU renderer's renderGraph object plus cpuInputs).</summary>
-    private static (object? Graph, string? Fallback) CpuSpriteGpuPayload(GraphNodeSnapshot draw)
+    /// <summary>
+    /// #151 2b, #285 stage 2: the gpuRenderGraph payload of a CPU sprite or model (the GPU renderer's renderGraph object
+    /// plus cpuInputs).
+    /// </summary>
+    private static (object? Graph, string? Fallback) CpuRendererGpuPayload(GraphNodeSnapshot draw)
     {
-        var (compiled, fallback) = GpuRenderGraph.CompileCpuSprite(draw);
+        var (compiled, fallback) = GpuRenderGraph.CompileCpuRenderer(draw);
         if (compiled is null) return (null, fallback);
         return (new
         {

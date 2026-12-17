@@ -220,9 +220,9 @@ struct Draw final {
     //             metres is width X, projection depth Y, length Z)
     // Ribbon graphs are checked by ribbon_adapter::loadRenderGraph (ribbon->renderGraph).
     std::array<std::int32_t, 6> renderSlots{-1, -1, -1, -1, -1, -1};
-    // #151 2b, Sprite: the same Render Graph as a GPU Render-stage packet for the GPU sprite path, with CPU semantics
-    // (docs/design/cpu-particle-speed.md, "Fix 2b"); null when the compiler could not lower it that way, and
-    // gpuRenderFallback says why (the draw stays on the CPU path).
+    // #151 2b, #285 stage 2, Sprite and Model: the same Render Graph as a GPU Render-stage packet for the GPU chain,
+    // with CPU semantics (docs/design/cpu-particle-speed.md, "Fix 2b"); null when the compiler could not lower it that
+    // way, and gpuRenderFallback says why (the draw stays on the CPU path).
     std::optional<CpuSpriteGpuProgram> gpuRenderGraph;
     std::string gpuRenderFallback;
     // #285 why the draw depends on the camera that draws it (ViewDependence bits, docs/design/camera-views.md

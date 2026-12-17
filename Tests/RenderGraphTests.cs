@@ -34,7 +34,7 @@ internal static class RenderGraphTests
     /// </summary>
     private static void VerifyCpuSpriteGpuProgram()
     {
-        var (billboard, none) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuSprite(FacingRenderer(0));
+        var (billboard, none) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(FacingRenderer(0));
         Require(billboard is not null && none is null && billboard.Inputs.Count == 0 && billboard.Program.Stride == 15,
             $"The default sprite graph runs on the GPU sprite path ({none}).");
         GraphNodeSnapshot ColorFrom(string attribute, params string[] conversions)
@@ -56,16 +56,26 @@ internal static class RenderGraphTests
         }
         foreach (var (attribute, source, width) in new[] { ("seed", "seed", 1), ("id", "id", 1), ("normalizedAge", "normalizedAge", 1) })
         {
-            var (program, reason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuSprite(ColorFrom(attribute, "ScalarToVector4", "Vector4ToColor"));
+            var (program, reason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(ColorFrom(attribute, "ScalarToVector4", "Vector4ToColor"));
             Require(program is not null && program.Inputs.Count == 1 && program.Inputs[0].Source == source &&
                 program.Inputs[0].Width == width && program.CustomStride == width,
                 $"Render Particle {attribute} is uploaded from the CPU particle ({reason}).");
         }
-        var (oriented, orientationReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuSprite(ColorFrom("orientation", "Vector4ToColor"));
+        var (oriented, orientationReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(ColorFrom("orientation", "Vector4ToColor"));
         Require(oriented is not null && oriented.Inputs.Single().Source == "orientation" && oriented.Inputs[0].Width == 4,
             $"Render Particle Orientation is uploaded normalized from the CPU particle ({orientationReason}).");
-        var (tangent, tangentReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuSprite(ColorFrom("tangent", "Vector3ToVector4", "Vector4ToColor"));
+        var (tangent, tangentReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(ColorFrom("tangent", "Vector3ToVector4", "Vector4ToColor"));
         Require(tangent is null && tangentReason is { Length: > 0 }, "Render Particle Tangent keeps a CPU sprite on the CPU path.");
+        // #285 stage 2: a CPU Model Renderer's default graph (Orient Axes from the Orientation and the Draw Matrix)
+        // compiles the same way, with the model's six output slots.
+        var modelDefinition = Definition("CpuParticleModelDraw");
+        var modelRenderer = new GraphNodeSnapshot(Guid.NewGuid(), modelDefinition.Kind, "Model", 0, 0, modelDefinition.PortType,
+            modelDefinition.PortCategory, ChildGraph: RenderGraphSchema.CreateDefault(modelDefinition.Kind));
+        var (model, modelReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(modelRenderer);
+        Require(model is not null && modelReason is null &&
+                model.Program.Outputs.Select(output => output.Id).SequenceEqual(["position", "xAxis", "yAxis", "zAxis", "scale", "color"]) &&
+                model.Inputs.Any(input => input.Source == "orientation"),
+            $"The default CPU model graph runs on the GPU chain with the model's output slots ({modelReason}).");
     }
 
     private static GraphNodeDefinition Definition(string typeName) =>

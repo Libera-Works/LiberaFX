@@ -239,8 +239,9 @@ arithmetic precision changes.** Model, decal, metaball and ribbon CPU renderers 
 (follow-ups).
 
 The CPU draw's Render Graph (LFRG, the Core VM) is not the GPU interpreter's bytecode (an LGPK Render-stage packet),
-so the compiler emits both. `GpuRenderGraph.CompileCpuSprite` lowers the CPU sprite's graph with a CPU-particle
-attribute map, and the package carries it as `gpuRenderGraph` on the sprite draw: the GPU renderer's `renderGraph`
+so the compiler emits both. `GpuRenderGraph.CompileCpuRenderer` (`CompileCpuSprite` before #285) lowers the CPU
+sprite's graph with a CPU-particle attribute map, and the package carries it as `gpuRenderGraph` on the sprite draw
+(on CPU model draws too since #285 stage 2): the GPU renderer's `renderGraph`
 object (`base64`, `stride`, `outputs`) plus `customStride` and `cpuInputs`. Core reads it into
 `draw::Draw::gpuRenderGraph` (`CpuSpriteGpuProgram`).
 

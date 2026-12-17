@@ -312,8 +312,10 @@ auto common(Reader& reader, const json::Value& item, const std::string& path, Dr
         sortMode(reader, item, path, draw);
 }
 
-// #151 2b: a CPU sprite's gpuRenderGraph (the GPU renderer's renderGraph object plus customStride and cpuInputs).
-auto cpuSpriteGpu(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+// #151 2b, #285 stage 2: a CPU sprite's or model's gpuRenderGraph (the GPU renderer's renderGraph object plus
+// customStride and cpuInputs), checked against that renderer's output slots.
+auto cpuRendererGpu(Reader& reader, const json::Value& item, const std::string& path, Draw& draw,
+    gpu_payload::RendererKind kind) -> bool
 {
     const auto& fallback = item["gpuRenderFallback"];
     if (!fallback.isNull())
@@ -330,7 +332,7 @@ auto cpuSpriteGpu(Reader& reader, const json::Value& item, const std::string& pa
     out.customStride = static_cast<std::uint32_t>(stride);
     // The packet reads the CPU values (seed, id, normalized age, Custom) as the CustomData attributes 12...
     auto program = std::make_shared<gpu_payload::RenderProgram>();
-    if (!gpu_payload::detail::renderProgram(reader, graph, where, gpu_payload::RendererKind::Sprite, false, *program,
+    if (!gpu_payload::detail::renderProgram(reader, graph, where, kind, false, *program,
             out.customStride))
         return false;
     const auto& inputs = graph["cpuInputs"];
@@ -410,7 +412,7 @@ auto sprite(Reader& reader, const json::Value& item, const std::string& path, Dr
         if (draw.material != "builtin:default-sprite-alpha" && draw.material != "builtin:default-sprite-additive")
             return reader.fail(path + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
     }
-    if (!reader.renderGraph(item["renderGraph"], path, Kind::Sprite, draw) || !cpuSpriteGpu(reader, item, path, draw) ||
+    if (!reader.renderGraph(item["renderGraph"], path, Kind::Sprite, draw) || !cpuRendererGpu(reader, item, path, draw, gpu_payload::RendererKind::Sprite) ||
         !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
         return false;
     const auto blend = item["blendMode"].string();
@@ -493,7 +495,8 @@ namespace draw_description_detail {
 auto model(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Model;
-    if (!common(reader, item, path, draw) || !reader.renderGraph(item["renderGraph"], path, Kind::Model, draw))
+    if (!common(reader, item, path, draw) || !reader.renderGraph(item["renderGraph"], path, Kind::Model, draw) ||
+        !cpuRendererGpu(reader, item, path, draw, gpu_payload::RendererKind::Model))
         return false;
     const auto& value = item["model"];
     const auto modelPath = path + ".model";

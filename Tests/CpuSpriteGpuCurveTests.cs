@@ -27,7 +27,7 @@ internal static class CpuSpriteGpuCurveTests
         foreach (var keys in new[] { cubic, single })
         {
             var renderer = CurveSprite(keys);
-            var (program, reason) = GpuRenderGraph.CompileCpuSprite(renderer);
+            var (program, reason) = GpuRenderGraph.CompileCpuRenderer(renderer);
             Require(program is not null, $"A CPU sprite with a table F-Curve runs on the GPU sprite path ({reason}).");
             var kernel = GpuRenderGraph.CpuSpriteKernel(renderer);
             var table = FCurveLut.Bake(new FCurveSnapshot(keys));
@@ -41,7 +41,7 @@ internal static class CpuSpriteGpuCurveTests
         foreach (var keys in new[] { cubic, single })
         {
             var renderer = CurveSprite(keys);
-            var (program, reason) = GpuRenderGraph.CompileCpuSprite(renderer);
+            var (program, reason) = GpuRenderGraph.CompileCpuRenderer(renderer);
             Require(program is not null && program.Inputs.Single().Source == "normalizedAge",
                 $"A CPU sprite with an F-Curve runs on the GPU sprite path ({reason}).");
             var kernel = GpuRenderGraph.CpuSpriteKernel(renderer);
@@ -76,7 +76,7 @@ internal static class CpuSpriteGpuCurveTests
         {
             foreach (var sprite in Sprites(LiberaFx.Services.Samples.ParticleSamples.Create(name)))
             {
-                var (program, reason) = GpuRenderGraph.CompileCpuSprite(sprite);
+                var (program, reason) = GpuRenderGraph.CompileCpuRenderer(sprite);
                 if (program is not null)
                 {
                     ++lowered;
@@ -97,13 +97,13 @@ internal static class CpuSpriteGpuCurveTests
     // Draw Matrix) and Local Position are the particle position; an offset is not (scene-wide box, with the reason).
     private static void PositionSources()
     {
-        var drawn = GpuRenderGraph.CompileCpuSprite(PositionSprite("position", offset: false)).Program;
+        var drawn = GpuRenderGraph.CompileCpuRenderer(PositionSprite("position", offset: false)).Program;
         Require(drawn is { PositionSource: "drawnParticle", BoundsFallback: null, SizeSource: "particle" },
             $"The default sprite's Position is the particle drawn by the Draw Matrix ({drawn?.PositionSource}).");
-        var local = GpuRenderGraph.CompileCpuSprite(PositionSprite("localPosition", offset: false)).Program;
+        var local = GpuRenderGraph.CompileCpuRenderer(PositionSprite("localPosition", offset: false)).Program;
         Require(local is { PositionSource: "particle", BoundsFallback: null },
             $"Local Position is the particle position ({local?.PositionSource}).");
-        var offset = GpuRenderGraph.CompileCpuSprite(PositionSprite("position", offset: true)).Program;
+        var offset = GpuRenderGraph.CompileCpuRenderer(PositionSprite("position", offset: true)).Program;
         Require(offset is { PositionSource: null, BoundsFallback: not null },
             $"An offset Position has no CPU bounds and says why ({offset?.PositionSource}).");
     }
