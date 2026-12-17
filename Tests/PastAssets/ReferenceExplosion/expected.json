@@ -15,13 +15,14 @@
     "warmupTime": 0,
     "render": {
       "cpuParticles": 6,
+      "ownerDrawRows": 1,
       "proceduralResources": 11,
       "sortGroups": 1
     }
   },
   "info": {
-    "packageBytes": 133846,
-    "packageSha256": "40d2ed95b87cfce2daccae2c9b986a20759d8a8f6140c093503768aa1352f8b5"
+    "packageBytes": 157314,
+    "packageSha256": "e8d3b53f8a16bd0d1a8235e32d829631a8e327524ebe202875555b02d4310fc1"
   },
   "play": {
     "step": "1/60",

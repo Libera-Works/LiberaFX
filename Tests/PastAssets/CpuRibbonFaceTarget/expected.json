@@ -19,8 +19,8 @@
     }
   },
   "info": {
-    "packageBytes": 11720,
-    "packageSha256": "803c7eb344fbea72cc794823c4ce4a4cd44a22381f4d368d647c5860c6ef7d28"
+    "packageBytes": 11745,
+    "packageSha256": "fee44a02c311e2bc1dbf5de39f0733bb667eaf6658e26a71a4a922f9f835d685"
   },
   "play": {
     "step": "1/60",

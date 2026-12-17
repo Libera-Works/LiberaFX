@@ -16,13 +16,14 @@
     "render": {
       "cpuParticles": 1,
       "gpuDrawTransforms": 1,
+      "ownerDrawRows": 1,
       "proceduralResources": 2,
       "sortGroups": 1
     }
   },
   "info": {
-    "packageBytes": 24402,
-    "packageSha256": "f4feb049a2805c01b705ab9a747c5df56fcfc36f8f100ec3e644a00475b01df9"
+    "packageBytes": 28107,
+    "packageSha256": "9e790727d56d3b992478e2ff5e9e77a45a9d8b6c7d84075cf1264a1328ed93b8"
   },
   "play": {
     "step": "1/60",

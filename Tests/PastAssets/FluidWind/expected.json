@@ -14,12 +14,13 @@
     "gameIoPorts": 1,
     "warmupTime": 0,
     "render": {
-      "gpuDrawTransforms": 1
+      "gpuDrawTransforms": 1,
+      "ownerDrawRows": 1
     }
   },
   "info": {
-    "packageBytes": 10959,
-    "packageSha256": "985f98cbbc154f27470219995e9dfaf6f5458ca205ce41e895aa46cf87c408c4"
+    "packageBytes": 11151,
+    "packageSha256": "9bbc31cd39b09947f4cb19610ac9592e389ee491f6fd30527b843966d9adef21"
   },
   "play": {
     "step": "1/60",

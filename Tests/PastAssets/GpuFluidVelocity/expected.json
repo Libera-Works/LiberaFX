@@ -17,13 +17,14 @@
       "gpuBurstTriggers": 1,
       "gpuDrawTransforms": 1,
       "gpuEmitterTransforms": 1,
+      "ownerDrawRows": 1,
       "proceduralResources": 2,
       "sortGroups": 1
     }
   },
   "info": {
-    "packageBytes": 73748,
-    "packageSha256": "f2b56555fc68dfa40b08e7d8958995d4c9580318e71f968d43375d7517d46983"
+    "packageBytes": 67461,
+    "packageSha256": "d1955486a2394dbe4a58a7a7a936612fb56d8709e8e01ff90b3b3e0f26416101"
   },
   "play": {
     "step": "1/60",
