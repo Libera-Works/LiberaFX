@@ -3,6 +3,7 @@
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuSort.h"
+#include "LiberaFxGodotGpuBatchUploads.h"
 #include "Shaders/LiberaGpuRenderGraphBatch.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbParticleSort.h"
@@ -41,46 +42,6 @@ namespace cpu_sprite_gpu_detail {
 
 constexpr auto kLbParticleBytes = static_cast<std::uint32_t>(kLbCpuSpriteGpuParticleWords * 4);
 constexpr auto kLbInstanceBytes = 64u;
-
-// #265 render thread: a batch's member arrays into one buffer at consecutive offsets. Each buffer update costs a call
-// and a copy command, so small members gather into one update; large ones go straight from their own arrays.
-class Uploads final {
-public:
-    void begin(RenderingDevice& device, const RID& buffer)
-    {
-        device_ = &device;
-        buffer_ = buffer;
-        bytes_ = 0;
-    }
-    void add(std::uint32_t offset, std::uint32_t bytes, const PackedByteArray& source)
-    {
-        if (bytes == 0) return;
-        if (bytes_ != 0 && offset != start_ + bytes_) end();
-        if (bytes >= kLbDirect)
-        {
-            end();
-            device_->buffer_update(buffer_, offset, bytes, source);
-            return;
-        }
-        if (bytes_ == 0) start_ = offset;
-        if (static_cast<std::uint64_t>(scratch_.size()) < std::uint64_t{bytes_} + bytes)
-            scratch_.resize(static_cast<std::int64_t>(std::max<std::uint64_t>(std::uint64_t{bytes_} + bytes, scratch_.size() * 2)));
-        std::memcpy(scratch_.ptrw() + bytes_, source.ptr(), bytes);
-        bytes_ += bytes;
-    }
-    void end()
-    {
-        if (bytes_ != 0) device_->buffer_update(buffer_, start_, bytes_, scratch_);
-        bytes_ = 0;
-    }
-
-private:
-    static constexpr std::uint32_t kLbDirect = 32u * 1024u;
-    RenderingDevice* device_ = nullptr;
-    RID buffer_;
-    PackedByteArray scratch_;
-    std::uint32_t start_ = 0, bytes_ = 0;
-};
 
 // The compute pipelines every CPU sprite shares; created and freed on the render thread.
 struct Pipelines final {
