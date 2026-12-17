@@ -65,3 +65,9 @@ cannot finish, explicitly report it as pending.
 - Keep site copy independent of the private repository: use site-local links and assets, and check links again against the staged site layout.
 - Publish from an explicit allowlist of reviewed public documents and images, never the repository root or all of `docs/` by default. Exclude source, internal handoff notes, private URLs, logs and user data.
 - Drafting is not publication. Get explicit approval for the public contents and deployment before enabling Pages or deploying. Do not change repository visibility or push unless explicitly requested.
+
+## Two published versions (decided with the user 2026-12-17, #288)
+
+- The Pages root is built from the latest release tag, so it matches what users downloaded; `/dev/` is built from `main` with an "unreleased" banner on every page, for reviewing and for people building from source.
+- Keep writing docs in the same commit as the code (`liberafx-docs-sync`): they appear under `/dev/` at once and at the root when a release is tagged. Never move documentation work to a separate branch to hold it back.
+- Until #288 lands, the root still follows `main`; say so if a reader asks why a page describes an unreleased feature.

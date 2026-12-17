@@ -46,6 +46,18 @@ The main session never waits for everything to finish. The parts that used to st
 - Small things from the conversation with the user that are quick: doc wording, issue triage, settings, skills, a one-line fix. Main edits on `main` directly (or on the batch branch when they touch batch files), runs the tests the selector picks, and pushes.
 - Something the user calls urgent (for example "今やる、いますぐ") may join the running batch as one extra issue instead of waiting.
 - Anything bigger goes into the next batch.
+
+### 1.4 Issue labels and order (user, 2026-12-14 and later)
+
+- Every open issue has exactly one label: **今やる** (now), **RC前** (before RC: format or ABI work) or **リリース後** (after release: ideas and extensions). Label each new issue when you create it.
+- Take work from 今やる; when it runs out, continue straight into RC前 without asking. Issues labelled after-RC may be done earlier when they do not break formats (2026-12-13).
+- When reporting progress, quote the 今やる count, not the total.
+- Runtime and missing features come before UI polish (2026-12-11): UI cleanup issues (for example #142) wait for a dedicated UI phase; functional UI changes stay minimal and follow existing conventions.
+- Engine builds and engine tests may be run whenever a change needs them, without asking (2026-12-13), within the engine lock slots.
+
+### 1.5 Close a batch when it gets long (user, 2026-12-17)
+
+A batch grows while it runs (bugs found on the way, new decisions). When it has run for about half a day or holds many more changes than it started with, close it: land only the items that are nearly done, move the rest (and new design work) to the next batch, run the full suite, push. A long batch delays every issue in it and makes the full run harder to read.
 ## 2. The agent brief
 
 Use `subagent_type: fork` so the agent inherits the conversation. The brief still states everything the agent must do, because the summary of a long session drops details. Template:
@@ -118,7 +130,21 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 - **Waiting on the user:** #199 (docs review) and #200 (screenshots, after #199) start only when the user says so. #243 is closed: the user decided not to report the Godot bug upstream (2026-12-16); keep the workaround.
 - An agent run of the editor can write its app data into the repo root (`LiberaFx/`, now ignored): look at `git show --stat` of each agent commit for files that are not source.
 
-## 6. Talking to the user
+## 6. Where decisions live
+
+Every decision the user makes is written into a skill the same day, so any session or agent applies it again without asking (user, 2026-12-17). Pass the relevant lines to agents in their briefs.
+
+| Kind of decision | Where |
+|---|---|
+| Product and design (drawing, runtime, domains, formats, engines' behaviour, samples, Pages) | `liberafx-design-decisions` and its references |
+| How a new feature must be shaped | `liberafx-new-feature` |
+| Engine targets, versions, Core vs engine split, coding rules | `liberafx-cross-engine-feature` (§0 engines) |
+| Tests, engine runs, locks, timings | `liberafx-local-test-suites` |
+| Docs content and the site | `liberafx-docs-sync`, `liberafx-documentation` |
+| Releases | `liberafx-distribution-ci` |
+| How the work is organised (batches, labels, landing, closing) | this skill |
+
+## 7. Talking to the user
 
 - Japanese, short. One line for "still waiting"; a short table or list when something lands.
 - Questions the user must answer go last, in their own paragraph, with options and a recommendation.

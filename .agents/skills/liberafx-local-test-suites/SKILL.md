@@ -64,6 +64,9 @@ Three false failures it avoids:
 
 ## Test impact selection
 
+Never cache test results or skip a test because an earlier run passed (user, 2026-12-10): caches give false passes and clean-build surprises. Speed comes from selection (below), parallel runs and faster tests.
+
+
 The full pass takes tens of minutes. During development, run only the suites a change needs:
 - `pwsh Tools/Select-Tests.ps1` lists them. It reads `git diff --name-only origin/main...HEAD` plus staged, unstaged and untracked files, then prints the suites grouped by tier with the paths that selected them.
   - `-Base <ref>` changes the base. `-Paths a,b` checks a hypothetical change. `-ShowCommands` prints the exact commands.
@@ -115,6 +118,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
 
 - **Engine.** Develop and test on UE 5.9 (`C:\Program Files\Epic Games\UE_5.9`, the default of `scripts/run-ue-tests.ps1` and `Tools/Select-Tests.ps1`); UE 5.8 runs the same tests before a release (the `unreal-5.8` suite, *Engine versions* above).
 - **Project.** Use an isolated copy of the test project in the workspace (for example `G:\libera_agent_test_work_space\ue59\p\MyProject28`, `EngineAssociation` `5.9`), never the user's own project. Its `Plugins/LiberaRuntimeForUnreal` is a junction to the plugin of the checkout or worktree under test, and that plugin folder holds the gitignored `.libera-core-source-path` (the checkout's `Runtime` folder). Junction `Tools/Benchmarks/Unreal/LiberaEngineComparison` there too when the change touches it.
+  - **Set the link up with the installer, not by hand** (2026-12-17): `pwsh Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1 -ProjectPath <uproject folder> -Link` run from the worktree under test (`-Update` replaces an installer-made copy). It makes the junction **and** writes `.libera-core-source-path`; a junction made by hand has no marker, and the build then cannot find the Core sources. The script refuses to repoint a link or marker that points at another checkout: remove the old junction first.
   - Builds of two engine versions share the plugin's `Binaries` and `Intermediate` through the junction. For UE 5.8 use a second project with a copy of the plugin, not the same junction: the `unreal-5.8` suite stages that copy with `scripts/stage-ue-plugin.ps1`.
 - **Build and run.**
   - Build with `Engine/Build/BatchFiles/Build.bat <Project>Editor Win64 Development -Project=<uproject> -WaitMutex -WarningsAsErrors`. Set `TEMP`/`TMP` and `UE-LocalDataCachePath` (local DDC and Zen data) to folders in the workspace first, so nothing lands on drive C.

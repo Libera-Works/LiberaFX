@@ -1,0 +1,36 @@
+# Authoring and format decisions
+
+## Versions and formats
+
+- **Before the first official release the tool and the runtimes ship together at the same version** (2026-12-07): no version suffixes in names (`_V2`, `dispatchSignalV9`), no readers or tests for old package or JSON formats. Change the tool and every runtime together and regenerate samples and fixtures.
+- **Every format version number stays 1 until RC**, even for breaking changes (2026-12-10).
+- After the first release: authoring files plus the runtime ABI are the compatibility contract; binaries are re-cooked on upgrade, ideally by a bulk converter. Old effects must keep working.
+- **RC gate**: no RC until every change that could touch the package format or ABI is done or has an extension point (chunked format, unknown chunks skipped, capability declarations, extensible ABI structs). After RC only extensions — never a change that forces a new binary or package format. Long-term preservation (#117: unknown nodes kept, dependency manifest, version drift tests) is part of this. Issues labelled after-RC may still be done earlier if they do not break formats (2026-12-13).
+- **One binary format** (`.lfxp`): see `.agents/rules/liberafx-architecture.md`.
+
+## Nodes and graphs
+
+- **Menus show only nodes that work in the current place** (#121, 2026-12-10): right-click, Add Node, search, wire-drop and MCP create all filter by it. A node that arrives anyway (paste, load) stays with a red frame and the reason. Where a node may be used lives in the node JSON, shared by editor, compiler, MCP and docs — never only in a compiler switch, and never left to a compile error.
+- A new node is a domain's entrance or exit, not a single-purpose effect node (`liberafx-new-feature` §1.7).
+- **Root of an effect is a card view** (2026-12-07): no Field / Topology / Effect tabs; navigation by breadcrumb; World Field → Effect Graph, World Field → World Topology → Effect Graph; every card that enters a graph has an "Edit Graph" button.
+- Connections can start from an input port as well as an output port; settings use a category tree on the left (2026-12-08).
+
+## Project and team data
+
+- **Team-shared project settings** (`project.lfxsettings`: render target slots, shared Point Set names, …) are found by a **user setting holding its file path** (#216, 2026-12-15). Not tied to the repository or the library folder; new team-shared settings go into that file.
+- **Engine resources** (#97, 2026-12-09): each resource (mesh, material, texture) is set from the engines connected to the editor (none connected = cannot be set). Export writes every enabled target engine, always with the engine in the file name (`Name.unreal.lfxp`, `.unity`, `.godot`), needs no engine connection; the package records its engine and an engine refuses another engine's package. Engines are JSON definitions (`Assets/Engines/*.json`): adding an engine needs only a definition file; browsing and asset data are the engine plugin's job.
+
+## Live editing
+
+- **Live Preview** = the editor preview, edited in place. **Live Game** = sending to a running game. Same experience, different destination; keep the wording consistent.
+- **Live asset override** (#141, 2026-12-11): the editor transfers the open asset; Core keeps it as an override; the next instance the game creates from that asset uses it. **Running instances are never modified** (*why:* changing live hosts cannot be made safe). Development builds only; the override lives until the game exits; the editor can revoke it; a marker shows it is active.
+
+## Names and terms
+
+- The product is **LIBERA FX** (2026-12-07); never "Libra FX" in UI or docs. Terms and UI wording: `docs/design/terminology.md`.
+- Say **domain** for Attribute, Field, Topology, Constraint, geometry, drawing, Game I/O, Matrix…; never "pillar" (2026-12-16).
+
+## Direction (not yet issues)
+
+- The product's value is carrying an effect to another engine without rework. Engine independence is promised in three tiers: same nodes and operations (holds), same motion and timing (numeric three-engine tests per reference effect), same look (engine-dependent — show where tuning is needed). Trust tests (reopen = same, replay = same, export = preview) come after the base features (2026-12-12).
+- "Where am I stuck" help (why not connected, why a value does not change, current scope, CPU vs GPU availability) is usability, not polish.

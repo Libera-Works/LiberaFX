@@ -1,0 +1,33 @@
+# Domain decisions
+
+The general rules for domains (one job each, connected only through explicit data, contract first) are in `liberafx-new-feature`. Call them **domains**, never "pillars" (2026-12-16).
+
+## Field
+
+- **No Field library files** (2026-12-06). System-provided category nodes (All Libera Particles / Draws / Ribbons / Fields / Fluids) merge every source loaded in the runtime, filtered by hierarchical tags on effects and nodes; no tag registry file. *Why:* effects placed anywhere should cooperate like actors (many actors feeding one central effect), without file and version management.
+- An effect may only use Fields added in its Field Graph. Fields are both published and collected. Start-of-frame snapshot.
+- **GPU → CPU read-back is opt-in only**: asynchronous, reduced on the GPU first, shown with a badge in the editor.
+- **Field kinds** (#104, 2026-12-09): Primitive (extends Publish Field), Composite (wires between Field nodes in the Field Graph, not names), Procedural, Derived, Simulation.
+- **Local Field scope**: a scope sees its own fields and its ancestors' fields (child reads parent: yes; parent reads child or siblings: no). Spawn events carry the parent instance id so a child resolves any ancestor (2026-12-07).
+- Scene depth is a Field (GPU only); Collide reads it (2026-12-08).
+- Full design: `docs/design/world-layers.md`, `docs/design/field-kinds.md`.
+
+## Topology
+
+- **Producers stay in the Effect graph** (2026-12-06). The Topology graph picks producers by name (Source), applies rules and outputs a named ◆ topology; ribbons read ◆ names. No value or math nodes in the Topology graph.
+- **All ribbons go through Topology + the ribbon renderer** (CPU: `libera_ribbon_topology`; GPU: SDK GpuTopology). Do not revive per-system CPU ribbon pipelines or private GPU ribbon shaders.
+- Rules restored and kept: Trail, Chain, Radial, Spatial, Shortest Path, Propagation, Merge, Filter, Sequential (2026-12-07).
+- **Custom Topology** runs once per point and outputs Link To (another point or none) plus segment width and colour; one bytecode on the CPU Topology VM and a GPU compute shader (2026-12-08). *Why:* a per-point link needs no GPU sort and covers chain, radial and custom patterns.
+
+## Point Sets and Attribute
+
+- Point Sets live in their own Attribute layer with a root card; attribute names are plain (`Position`, `Normal`, `UV0`). The four routes Attribute → Emission, → Field, → Topology, → Field → Topology must all compose (#103, 2026-12-09).
+- Moving (deforming) meshes are GPU-only.
+- **Splines** (#105): Bezier and Catmull-Rom from the start (a type enum the engine passes with the knots; graph-made curves default to Catmull-Rom); one slot may hold several splines told apart by set; fixed arc-length subdivisions per segment.
+- **Attribute Graph** uses the same top-down card flow as World Field / World Topology; per-point attribute computation is a card holding a value graph (#106).
+- **Shared Point Sets in engines**: `.lfxpts` assets linked by shape fit, never by search; auto-linking only when importing a `.lfxbundle` (#244, 2026-12-16).
+
+## Constraint and later domains
+
+- Constraint only corrects positions; links come from Topology (no Chain/Grid inside the solver) (#193, 2026-12-14).
+- **Motion graphics** (#138, after RC): no rewrite — cloners = Point Sets + renderer cards, effectors = Attribute card flow, falloffs = Fields; add Effector nodes, range/order selectors, per-index time offsets, Trim and a stateless (time-only) evaluation mode.

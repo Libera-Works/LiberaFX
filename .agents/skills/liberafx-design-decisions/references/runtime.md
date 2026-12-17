@@ -1,0 +1,43 @@
+# Runtime and speed decisions
+
+## Optimizations (#270)
+
+- **No hidden fast paths** (2026-12-16). Every speed-up must help every node and every way of building a graph equally. Not allowed: superinstructions or fused macro ops for particular node patterns, per-effect generated C++, JIT (consoles and iOS forbid it). *Why:* hidden fast paths turn into folklore ("don't use that node") and bloat the VM.
+- **Allowed and preferred**: converter-wide optimizations (constant folding, propagation, CSE, dead code, attribute-load merging, register allocation) in a converter-internal IR that is not stored in `.lfxp`; constant folding uses the native Core over the C ABI so it gives the runtime's exact bits; wider SIMD batches; batching across instances and effects; cost shown in statistics instead of advice about nodes to avoid.
+- **Instruction fusion only in the uniform form** (2026-12-17): run consecutive per-particle instructions tile by tile (about 8–32 particles) so intermediates stay in registers / L1. No new instructions, no bytecode or ABI change, the same for every op. *Why:* a general tool cannot know which patterns its users build.
+- **Measure before building**: the share of dispatch, arithmetic and memory per particle, and how many instructions an IR pass would remove, come before the IR or fusion work.
+- **F-Curves become tables at convert time** (2026-12-17): 8 / 16 / 24-bit samples, default 512 samples × 16 bit, exact integer interpolation so CPU and GPU give the same bits. Step keys snap to the nearest sample edge with a per-sample hold marker (no in-between values across a jump). Settings: the effect's Advanced card (default) with a per-node Advanced override; off = exact keys.
+
+## Batching and pools
+
+- **GPU children of one template are processed together**, not per instance (#274). A group of one goes straight to the plain path.
+- **One GPU pool across effects and packages, keyed by program content** (#278 stage 2, option B, 2026-12-17). No case may get slower than unbatched.
+- **Draws of the same template are batched across effects** (#265); no case may get slower, and statistics must keep counting batched draws.
+- **Stopping an effect or tearing down its world releases its GPU and render work at once**, not when garbage collection runs (#274 follow-up, 2026-12-17). A level change must not leak.
+
+## Values, determinism and time (#144)
+
+- VM values are float; Matrix 3×3 / 3×4 / 4×4 types, Quaternion = Float4; Owner/Draw matrices and Game I/O use 3×4.
+- **CPU results are bit-identical across platforms**: Core's own sin/cos/exp, no FMA contraction, golden-bits tests.
+- Double-precision origin fixed per instance; Game I/O has a "World Position" Float3 kind.
+- Accumulated time is kept exact (integer ticks), converted to float only at use; differences are taken before conversion.
+- **Bit-identical within the same LOD**; LOD, tier and switch times are inputs (#146).
+
+## Time steps (#250, #283)
+
+- Fixed-step simulation with **render interpolation on by default** (2026-12-17).
+- **Draws attached to the owner are drawn at the owner's present pose** between steps (#283): Core corrects the owner-derived Draw Matrix rows at draw-time reads; the simulation is untouched.
+- Camera cuts and owner switches (teleport, bone change) are a **generic owner-discontinuity signal** from Game I/O, handled by ordinary graph nodes (kill, offset by delta, prefill), not a per-effect policy enum (#128, 2026-12-11).
+
+## Threads (#251)
+
+- Engines provide threads; **Core never creates threads** (2026-12-16). Either the engine passes one parallel-for function, or engine-made workers call `libera_worker_main(i)`; neither = single thread.
+- One flat parallel-for over work units (an effect, or a particle range of a big system), no nesting; engines gather all effects into one advance per frame. Results are bit-identical for any thread count. *Why:* games run 100+ systems at once and want to own core assignment.
+
+## Spawning, budget, quality and LOD
+
+- **Emit ≠ instance** (#257): one `.lfxp` per element, components created at load or actor spawn, emission through Signals with values (position, timing). Creating components at fire time causes hitches; steer "spawn effect at location" requests to this pattern.
+- **Budget is opt-in and Unlimited by default** (#233, 2026-12-16); all limits unlimited = no ranking work, output identical to no budget. New scalability features default to off / unlimited / today's behaviour.
+- **LIBERA FX has its own quality setting**, passed by the game to Core; engines' own quality settings are not read (#146, 2026-12-12).
+- One effective level = min(quality, LOD, budget) with per-effect / per-instance overrides; LOD never changes the graph (no LOD wiring for authors); Stop keeps connections valid.
+- **Quality and LOD only change drawing**; spawn and simulation never stop by tier or LOD (#247, 2026-12-16). Per-tier simulation cost stays with the Scalability node. One unified table (Spawnable Group ▸ draw ▸ renderer card, parent wins), one LOD set per effect, no LOD by default.
