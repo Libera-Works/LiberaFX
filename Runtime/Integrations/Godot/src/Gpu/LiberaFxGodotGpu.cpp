@@ -716,9 +716,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             emitter.qualityTier = impl_->qualityTier;
             if (!emitter.qualityStopped) emitter.stopCleared = false;
         }
-        // #274: the systems of one template step in one pool (copied in here, back after the compute list). Stopped
-        // systems never join, so the clears below do not touch a pool member.
-        // #278 prototype B: in a world scope the joining systems step in pools across players (endGpuWorldBatch).
+        // #274 / #278: the pooled systems step together over their chunk's slots. Stopped systems never join. In the world
+        // scope (the shared effect world's advance) they step across players (endGpuWorldBatch).
         const auto acrossPlayers = gpuWorldBatchOpen() && !fixed;
         if (acrossPlayers)
         {
@@ -736,7 +735,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 });
         }
         else if (!prepareGpuBatches(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->standIns, impl_->emitters,
-                impl_->batchPools, elapsed, delta, spawnPerSecond, impl_->batchRounds, impl_->batchedEmitters))
+                elapsed, delta, spawnPerSecond, impl_->batchRounds, impl_->batchedEmitters))
             return fail(error, "Could not prepare the GPU template pools", Result::NotReady);
         for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
         {
@@ -773,7 +772,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters)
         {
             if (!emitter.qualityStopped || emitter.stopCleared) continue;
-            if (device.buffer_clear(emitter.particleResources().particles, 0, emitter.capacity * kLbParticleStride) != OK)
+            if (emitter.particleResources().pooled() ? !clearGpuPoolSlot(device, emitter) : // #278: its slot only
+                    device.buffer_clear(emitter.particleResources().particles, 0, emitter.capacity * kLbParticleStride) != OK)
                 return fail(error, "Could not clear a stopped GPU system", Result::NotReady);
             emitter.particleResources().previousValid = false; // #250: nothing left to mix with
             emitter.remainder = 0;
@@ -805,8 +805,6 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             }
         }
         device.compute_list_end();
-        if (!finishGpuBatches(device, impl_->batchRounds))
-            return fail(error, "Could not copy the GPU template pools back", Result::NotReady);
         if (acrossPlayers) return Result::Ok; // the rest runs after the world's pools (endGpuWorldBatch)
         return finishAdvanceOnRenderThread(elapsed, present, error);
     }, error);

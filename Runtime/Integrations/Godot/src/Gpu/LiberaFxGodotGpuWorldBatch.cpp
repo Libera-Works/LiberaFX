@@ -1,5 +1,6 @@
-// #278 prototype B: pools across the players of one package (LiberaFxGodotGpuWorldBatch.h).
+// #278: the world scope, pools stepped across players (LiberaFxGodotGpuWorldBatch.h).
 #include "LiberaFxGodotGpuWorldBatch.h"
+#include "LiberaFxGodotGpuPool.h"
 #include "liberafx/gpu/LbGpuBatch.h"
 
 namespace liberafx::godot_adapter::gpu_runtime_detail {
@@ -8,14 +9,11 @@ namespace
 {
 struct World
 {
-    bool across = false;
     int depth = 0;
     GpuWorldBatchContext context;
     std::vector<GpuBatchCandidate> candidates;
     std::vector<std::function<Result()>> rests;
-    std::deque<GpuBatchPool> pools;
     std::vector<GpuBatchRound> rounds;
-    GpuWorldBatchMemory memory;
 };
 
 World& world()
@@ -26,16 +24,6 @@ World& world()
 
 } // namespace
 
-void setGpuBatchAcrossPlayers(bool enabled) noexcept
-{
-    world().across = enabled;
-}
-
-auto gpuBatchAcrossPlayers() noexcept -> bool
-{
-    return world().across;
-}
-
 void beginGpuWorldBatch() noexcept
 {
     ++world().depth;
@@ -43,7 +31,7 @@ void beginGpuWorldBatch() noexcept
 
 auto gpuWorldBatchOpen() noexcept -> bool
 {
-    return world().across && world().depth > 0 && gpuBatching();
+    return world().depth > 0 && gpuBatching();
 }
 
 void addGpuWorldBatch(const GpuWorldBatchContext& context, std::vector<Emitter>& emitters, double elapsed, double delta,
@@ -54,7 +42,7 @@ void addGpuWorldBatch(const GpuWorldBatchContext& context, std::vector<Emitter>&
     batched.assign(emitters.size(), false);
     for (auto index = std::size_t{}; index < emitters.size(); ++index)
     {
-        if (!fitsGpuBatch(emitters[index])) continue;
+        if (!canJoinGpuBatch(emitters[index])) continue;
         batched[index] = true;
         state.candidates.push_back({&emitters[index], elapsed, delta, spawnPerSecond});
     }
@@ -69,10 +57,9 @@ auto endGpuWorldBatch() -> Result
     const auto result = state.context.run([&]() -> Result {
         auto& device = *state.context.device;
         state.rounds.clear();
-        for (auto& pool : state.pools) pool.used = false;
         auto batched = std::vector<bool>{};
         if (!prepareGpuBatchCandidates(device, state.context.shader, state.context.fieldSampler, state.context.emptyField,
-                state.context.standIns, state.candidates, 1, state.pools, state.rounds, batched))
+                state.context.standIns, state.candidates, 1, state.rounds, batched))
             return Result::NotReady;
         if (!state.rounds.empty())
         {
@@ -84,7 +71,6 @@ auto endGpuWorldBatch() -> Result
             parameters.resize(kLbPushConstantBytes);
             recordGpuBatches(device, list, parameters, state.rounds);
             device.compute_list_end();
-            if (!finishGpuBatches(device, state.rounds)) return Result::NotReady;
         }
         auto result = Result::Ok;
         for (auto& rest : state.rests)
@@ -92,38 +78,22 @@ auto endGpuWorldBatch() -> Result
             const auto part = rest();
             if (result == Result::Ok) result = part;
         }
-        state.memory = {};
-        for (const auto& pool : state.pools)
-        {
-            state.memory.bytes += gpuBatchPoolBytes(pool);
-            state.memory.slotsAllocated += pool.slots;
-            state.memory.pools += pool.particles.is_valid() ? 1 : 0;
-        }
-        for (const auto& round : state.rounds) state.memory.slotsUsed += round.members.size();
         return result;
     });
     state.candidates.clear();
     state.rests.clear();
     state.rounds.clear();
+    state.context = {}; // the next scope takes its first player's (this one's may be gone by then)
     return result;
-}
-
-auto gpuWorldBatchMemory() noexcept -> GpuWorldBatchMemory
-{
-    return world().memory;
 }
 
 void releaseGpuWorldBatch()
 {
     auto& state = world();
-    if (state.context.run && !state.pools.empty())
-        (void)state.context.run([&]() -> Result {
-            releaseGpuBatchPools(*state.context.device, state.pools);
-            return Result::Ok;
-        });
-    state.pools.clear();
+    state.candidates.clear();
+    state.rests.clear();
+    state.rounds.clear();
     state.context = {};
-    state.memory = {};
 }
 
 } // namespace liberafx::godot_adapter::gpu_runtime_detail

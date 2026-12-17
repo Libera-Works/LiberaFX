@@ -6,6 +6,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuBatch.h"
 #include "LiberaFxGodotGpuWorldBatch.h"
+#include "LiberaFxGodotGpuPool.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "../Render/LiberaFxGodotCpuSpriteBatches.h"
 
@@ -59,11 +60,6 @@ Dictionary LiberaEffectPlayer::_test_draw_batching()
     return out;
 }
 
-void LiberaEffectPlayer::_test_set_gpu_batch_across(bool enabled)
-{
-    gpu_runtime_detail::setGpuBatchAcrossPlayers(enabled);
-}
-
 void LiberaEffectPlayer::_test_begin_gpu_world_batch()
 {
     gpu_runtime_detail::beginGpuWorldBatch();
@@ -79,19 +75,17 @@ void LiberaEffectPlayer::_test_release_gpu_world_batch()
     gpu_runtime_detail::releaseGpuWorldBatch();
 }
 
-Dictionary LiberaEffectPlayer::_test_gpu_batch_memory(bool world)
+// #278: the shared GPU pools now (every player's): pools, chunks, allocated and used slots, their bytes.
+Dictionary LiberaEffectPlayer::_test_gpu_batch_memory()
 {
+    const auto totals = gpu_runtime_detail::gpuPoolTotals();
     auto out = Dictionary{};
-    if (world)
-    {
-        const auto memory = gpu_runtime_detail::gpuWorldBatchMemory();
-        out["bytes"] = static_cast<std::int64_t>(memory.bytes);
-        out["pools"] = static_cast<std::int64_t>(memory.pools);
-        out["slots"] = static_cast<std::int64_t>(memory.slotsAllocated);
-        out["used"] = static_cast<std::int64_t>(memory.slotsUsed);
-    }
-    else if (playback_ && playback_->gpu)
-        playback_->gpu->testBatchPoolMemory(out);
+    out["pools"] = static_cast<std::int64_t>(totals.pools);
+    out["chunks"] = static_cast<std::int64_t>(totals.chunks);
+    out["slots"] = static_cast<std::int64_t>(totals.slots);
+    out["used"] = static_cast<std::int64_t>(totals.usedSlots);
+    out["bytes"] = static_cast<std::int64_t>(totals.bytes);
+    out["used_bytes"] = static_cast<std::int64_t>(totals.usedBytes);
     return out;
 }
 

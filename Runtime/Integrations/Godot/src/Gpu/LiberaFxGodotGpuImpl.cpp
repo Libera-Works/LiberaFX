@@ -123,12 +123,13 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
                 *resource = RID{};
             }
         }
+        if (emitter.pooled()) gpu_runtime_detail::releaseGpuPoolSlot(*device, emitter); // #278: the chunk's, not ours
         if (emitter.particles.is_valid())
         {
             device->free_rid(emitter.particles);
             emitter.particles = RID{};
         }
-        for (auto* blend : {&emitter.previousParticles, &emitter.drawnParticles}) // #250
+        for (auto* blend : {&emitter.previousParticles, &emitter.drawnParticles, &emitter.drawnCustom}) // #250, #278
         {
             if (blend->is_valid()) device->free_rid(*blend);
             *blend = RID{};
@@ -309,7 +310,6 @@ PackageGpuRenderer::Impl::~Impl()
         {
             release(texture);
         }
-        releaseGpuBatchPools(*device, batchPools); // #274
         for (const auto& buffer : standIns)
         {
             release(buffer);

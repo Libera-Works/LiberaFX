@@ -50,6 +50,10 @@ void releaseGpuPoolSlot(godot::RenderingDevice& device, EmitterResources& resour
 // Zeroes the slot's particles (a quality-stopped system).
 auto clearGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter) -> bool;
 
+// A system's own particles / custom data (readbacks): its slot when pooled, else its whole buffer. Render thread.
+auto readOwnParticles(godot::RenderingDevice& device, const EmitterResources& resources) -> godot::PackedByteArray;
+auto readOwnCustom(godot::RenderingDevice& device, const EmitterResources& resources) -> godot::PackedByteArray;
+
 // The shared pools now (any thread): pools, chunks, allocated and used slots, their bytes (particles and custom data).
 struct GpuPoolTotals
 {

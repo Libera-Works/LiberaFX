@@ -3,6 +3,7 @@
 #pragma once
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuBatch.h"
+#include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotGpuEventSpawn.h"
 #include "LiberaFxGodotGpuBlend.h"
 #include "LiberaFxGodotGpuRenderTargets.h"
@@ -53,7 +54,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
 #endif
     std::vector<Emitter> emitters;
     // #274: the template pools (render thread) and this frame's rounds.
-    std::deque<GpuBatchPool> batchPools;
     std::vector<GpuBatchRound> batchRounds;
     std::vector<bool> batchedEmitters;
     GpuRenderTargetHandles renderTargetHandles; // #131: sprites under Render Texture targets (submitRenderTargets)

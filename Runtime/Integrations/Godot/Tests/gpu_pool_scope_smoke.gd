@@ -1,16 +1,16 @@
 extends SceneTree
 
-# #278 (docs/design/gpu-children.md §8.3): the GPU children pool scope, measured before stage 2 is built. Many players of
-# one package (gpu-children-small.lfxp: 256 particles a child; gpu-children.lfxp: 4,096) each start 1 / 4 / 16 children,
-# every player advanced by hand at 1/60 s a frame:
-# - unbatched: every system on its own dispatches (_test_set_gpu_batching(false));
-# - A: one pool per player and template (#274 stage 1);
-# - B (prototype): one pool per template across the players, one world scope a frame (_test_begin/_end_gpu_world_batch).
-# Per frame: compute lists, simulation dispatches, uploads, the pools' bytes and slots, and the wall-clock ms (only from a
-# run under the measure lock). Correctness: 16 players x 4 children hold the same particle bytes in all three.
+# #278 (docs/design/gpu-children.md §8): the shared GPU particle pools. Many players of one package
+# (gpu-children-small.lfxp: 256 particles a child; gpu-children.lfxp: 4,096) each start 1 / 4 / 16 children, every player
+# advanced by hand at 1/60 s a frame:
+# - unbatched: every system has buffers of its own and dispatches alone (_test_set_gpu_batching(false));
+# - pooled: every batchable system lives in the pool of its program content, and one world scope a frame (what the shared
+#   effect world opens, here _test_begin/_end_gpu_world_batch) steps each pool chunk once per kernel across the players.
+# Per frame: compute lists, simulation dispatches, uploads, the shared pools' bytes and slots, and the wall-clock ms (only
+# from a run under the measure lock). Correctness: 16 players x 4 children hold the same particle bytes both ways.
 const FRAMES := 60
 const WARMUP := 130
-const MODES := ["unbatched", "A within effect", "B across effects"]
+const MODES := ["unbatched", "pooled"]
 var failures := 0
 var probe: Variant
 
@@ -45,7 +45,7 @@ func run() -> void:
 	if OS.get_environment("LIBERAFX_POOL_SCOPE_TIMINGS") != "0":
 		for item in [["gpu-children.lfxp", 1], ["gpu-children.lfxp", 16], ["gpu-children-small.lfxp", 1],
 				["gpu-children-small.lfxp", 16], ["gpu-children-small.lfxp", 100], ["gpu-children-small.lfxp", 500]]:
-			for mode in 3:
+			for mode in 2:
 				await timings(item[0], item[1], mode)
 	set_mode(1)
 	probe.free()
@@ -54,7 +54,6 @@ func run() -> void:
 
 func set_mode(mode: int) -> void:
 	probe.call("_test_set_gpu_batching", mode != 0)
-	probe.call("_test_set_gpu_batch_across", mode == 2)
 
 
 func make_players(file: String, count: int) -> Array:
@@ -77,13 +76,13 @@ func make_players(file: String, count: int) -> Array:
 
 
 func frame(players: Array, mode: int) -> bool:
-	if mode == 2:
+	if mode == 1:
 		probe.call("_test_begin_gpu_world_batch")
 	var ok := true
 	for player in players:
 		if player.advance(1.0 / 60.0) != 0:
 			ok = check(false, "advance: %s" % player.get_gpu_error()) and ok
-	if mode == 2:
+	if mode == 1:
 		ok = check(int(probe.call("_test_end_gpu_world_batch")) == 0, "world batch") and ok
 	return ok
 
@@ -101,7 +100,7 @@ func fire(players: Array, from: int, to: int, mode: int) -> void:
 
 
 func free_players(players: Array, mode: int) -> void:
-	if mode == 2:
+	if mode == 1:
 		probe.call("_test_release_gpu_world_batch") # before the players whose queue it runs on
 	for player in players:
 		player.get_parent().queue_free()
@@ -120,6 +119,8 @@ func stepped_state(mode: int) -> Array:
 		if not frame(players, mode):
 			break
 	last_dispatches = int(probe.call("_test_gpu_dispatch_counts").dispatches)
+	if mode == 1:
+		pooled_memory = probe.call("_test_gpu_batch_memory")
 	for player in players:
 		for index in 64:
 			var read: Dictionary = player.call("_test_read_gpu_particles", index)
@@ -132,19 +133,23 @@ func stepped_state(mode: int) -> Array:
 
 
 var last_dispatches := 0
+var pooled_memory := {}
 
 
 func equality() -> void:
 	var states := []
 	var dispatches := []
-	for mode in 3:
+	for mode in 2:
 		states.append(await stepped_state(mode))
 		dispatches.append(last_dispatches)
-	print("gpu_pool_scope_smoke: 16 effects x 4 children, 90 frames: %d simulation dispatches unbatched, %d A within effect, %d B across effects" % dispatches)
-	for mode in 3:
+	print("gpu_pool_scope_smoke: 16 effects x 4 children, 90 frames: %d simulation dispatches unbatched, %d pooled; shared pools %s" %
+		[dispatches[0], dispatches[1], str(pooled_memory)])
+	for mode in 2:
 		check(states[mode].size() == 64, "%s: 64 systems read (%d)" % [MODES[mode], states[mode].size()])
-	check(dispatches[1] < dispatches[0] and dispatches[2] < dispatches[1], "B takes fewer dispatches than A, A fewer than unbatched")
-	for mode in [1, 2]:
+	check(dispatches[1] < dispatches[0], "pooled takes fewer dispatches than unbatched")
+	check(int(pooled_memory.get("used", 0)) >= 64 and int(pooled_memory.get("pools", 0)) * 16 <= int(pooled_memory.get("used", 0)),
+		"the 64 children share pools across the players")
+	for mode in [1]:
 		if states[mode].size() == states[0].size():
 			for index in states[0].size():
 				if not check(states[mode][index] == states[0][index], "%s, system %d: the same particles as unbatched" % [MODES[mode], index]):
@@ -172,18 +177,9 @@ func timings(file: String, effects: int, mode: int) -> void:
 			await process_frame
 		var ms := (Time.get_ticks_usec() - start) / 1000.0 / FRAMES
 		var counts: Dictionary = probe.call("_test_gpu_dispatch_counts")
-		var bytes := 0
-		var pools := 0
-		var slots := 0
-		var used := 0
-		var memories := [probe.call("_test_gpu_batch_memory", true)] if mode == 2 else players.map(func(player): return player.call("_test_gpu_batch_memory", false))
-		for memory in memories:
-			bytes += int(memory.get("bytes", 0))
-			pools += int(memory.get("pools", 0))
-			slots += int(memory.get("slots", 0))
-			used += int(memory.get("used", 0))
-		print("gpu_pool_scope_smoke: %s, %d effects x %d children, %s: per frame %.1f compute lists, %.1f simulation dispatches, %.1f uploads; pools %d, slots %d allocated / %d stepped, %.3f MiB pool storage; %.3f ms per frame" %
+		var memory: Dictionary = probe.call("_test_gpu_batch_memory")
+		print("gpu_pool_scope_smoke: %s, %d effects x %d children, %s: per frame %.1f compute lists, %.1f simulation dispatches, %.1f uploads; shared GPU pools %d (%d chunks), slots %d allocated / %d used, %.3f MiB (%.3f MiB used); %.3f ms per frame" %
 			[file, effects, count, MODES[mode], float(counts.lists) / FRAMES, float(counts.dispatches) / FRAMES, float(counts.uploads) / FRAMES,
-			pools, slots, used, bytes / 1048576.0, ms])
+			int(memory.pools), int(memory.chunks), int(memory.slots), int(memory.used), int(memory.bytes) / 1048576.0, int(memory.used_bytes) / 1048576.0, ms])
 		check(int(counts.dispatches) >= FRAMES, "%d x %d children simulate on the GPU" % [effects, count])
 	await free_players(players, mode)

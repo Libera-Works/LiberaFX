@@ -221,6 +221,22 @@ auto clearGpuPoolSlot(RenderingDevice& device, const Emitter& emitter) -> bool
                pool.capacity * kLbParticleStride) == OK;
 }
 
+auto readOwnParticles(RenderingDevice& device, const EmitterResources& resources) -> PackedByteArray
+{
+    if (!resources.poolPlace.chunk) return device.buffer_get_data(resources.particles);
+    const auto& pool = *resources.poolPlace.chunk->pool;
+    return device.buffer_get_data(resources.particles, resources.particleBase * kLbParticleStride, pool.capacity * kLbParticleStride);
+}
+
+auto readOwnCustom(RenderingDevice& device, const EmitterResources& resources) -> PackedByteArray
+{
+    if (!resources.poolPlace.chunk) return device.buffer_get_data(resources.customStorage);
+    const auto& pool = *resources.poolPlace.chunk->pool;
+    const auto words = std::max<std::uint64_t>(1, customWords(pool));
+    return device.buffer_get_data(resources.customStorage, static_cast<std::uint32_t>(resources.poolPlace.slot * customWords(pool) * 4u),
+        static_cast<std::uint32_t>(words * 4u));
+}
+
 auto gpuPoolTotals() noexcept -> GpuPoolTotals
 {
     return {totalPools.load(), totalChunks.load(), totalSlots.load(), totalUsed.load(), totalBytes.load(), totalUsedBytes.load()};

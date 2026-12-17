@@ -1,4 +1,5 @@
 // Verification only (LIBERAFX_GODOT_TEST_HOOKS): selected-frame staging, commit and readback.
+#include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotGpuImpl.h"
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
@@ -110,7 +111,7 @@ auto PackageGpuRenderer::Impl::stageFromExpectedSource(const SelectedFrame& expe
     auto tuple = std::array<std::uint32_t, 9>{};
     const auto inspected = runOnRenderThread([&]() -> Result
     {
-        const auto particles = device->buffer_get_data(source.particles);
+        const auto particles = gpu_runtime_detail::readOwnParticles(*device, source);
         if (particles.size() != source.capacity * kLbParticleStride)
         {
             return Result::NotReady;
@@ -209,7 +210,7 @@ auto PackageGpuRenderer::Impl::commitSelected(SelectedFrame& selected, FrameProp
         {
             const auto output = device->texture_get_data(candidate.output, 0);
             sourceParticles = device->buffer_get_data(selected->owner->particles);
-            candidateParticles = device->buffer_get_data(candidate.particles);
+            candidateParticles = gpu_runtime_detail::readOwnParticles(*device, candidate);
             identityBytes = device->buffer_get_data(candidate.identityIds);
             planBytes = device->buffer_get_data(candidate.expectedBirths);
             if (sourceParticles.size()!=candidate.capacity*80 || candidateParticles.size()!=candidate.capacity*80 ||
@@ -360,7 +361,7 @@ auto PackageGpuRenderer::Impl::readSelected(const SelectedLease& lease, PackedBy
                 return Result::NotReady;
             }
         }
-        readParticles = device->buffer_get_data(owner.particles);
+        readParticles = gpu_runtime_detail::readOwnParticles(*device, owner);
         readOutput = device->texture_get_data(snapshot.output, 0);
         return readParticles.size() == owner.capacity * kLbParticleStride &&
             selectedImageMatches(owner, readOutput, snapshot.receipt, snapshot.selector) ?

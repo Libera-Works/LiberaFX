@@ -1,4 +1,5 @@
 // Verification only: particle/fluid readback and fluid test controls.
+#include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotGpuImpl.h"
 #include "liberafx/LbGpuPointSetSource.h"
 
@@ -6,25 +7,6 @@
 namespace liberafx::godot_adapter {
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-void PackageGpuRenderer::testBatchPoolMemory(godot::Dictionary& fields) const
-{
-    auto bytes = std::uint64_t{}, slots = std::uint64_t{}, used = std::uint64_t{}, pools = std::uint64_t{};
-    if (impl_)
-    {
-        for (const auto& pool : impl_->batchPools)
-        {
-            bytes += gpu_runtime_detail::gpuBatchPoolBytes(pool);
-            slots += pool.particles.is_valid() ? pool.slots : 0u;
-            pools += pool.particles.is_valid() ? 1u : 0u;
-        }
-        for (const auto& round : impl_->batchRounds) used += round.members.size();
-    }
-    fields["bytes"] = static_cast<std::int64_t>(bytes);
-    fields["pools"] = static_cast<std::int64_t>(pools);
-    fields["slots"] = static_cast<std::int64_t>(slots);
-    fields["used"] = static_cast<std::int64_t>(used);
-}
-
 auto PackageGpuRenderer::testReadTopology(std::size_t emitterIndex, std::size_t topologyIndex,
     godot::Dictionary& fields, godot::String& error) -> Result
 {
@@ -224,7 +206,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     auto spawnState = PackedByteArray{}; // #212
     auto previous = PackedByteArray{}, drawn = PackedByteArray{}; // #250
     const auto result = impl_->runOnRenderThread([&]() {
-        bytes = impl_->device->buffer_get_data(resourceOwner.particles);
+        bytes = gpu_runtime_detail::readOwnParticles(*impl_->device, resourceOwner);
         if (resourceOwner.previousParticles.is_valid()) previous = impl_->device->buffer_get_data(resourceOwner.previousParticles);
         if (resourceOwner.drawnParticles.is_valid()) drawn = impl_->device->buffer_get_data(resourceOwner.drawnParticles);
         if (resourceOwner.spawnState.is_valid()) spawnState = impl_->device->buffer_get_data(resourceOwner.spawnState);
@@ -271,7 +253,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     auto beforeMappings = PackedByteArray{};
     auto contract = impl_->runOnRenderThread([&]() -> Result
     {
-        beforeCustom = impl_->device->buffer_get_data(resourceOwner.customStorage);
+        beforeCustom = gpu_runtime_detail::readOwnCustom(*impl_->device, resourceOwner);
         beforeMappings = impl_->device->buffer_get_data(resourceOwner.fieldMappingStorage);
         return beforeCustom.size() > 0 && beforeMappings.size() == static_cast<std::int64_t>(kLbFieldMappingBytes) ? Result::Ok : Result::NotReady;
     }, stageError) == Result::Ok;
@@ -311,8 +293,8 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
         {
             auto& device = *impl_->device;
             const auto& captured = *readLease.owner;
-            const auto staged = device.buffer_get_data(captured.particles);
-            const auto after = device.buffer_get_data(resourceOwner.particles);
+            const auto staged = gpu_runtime_detail::readOwnParticles(device, captured);
+            const auto after = gpu_runtime_detail::readOwnParticles(device, resourceOwner);
             const auto output = device.texture_get_data(captured.output, 0);
             const auto trace = device.buffer_get_data(captured.executionTrace);
             const auto sealed = device.buffer_get_data(captured.particleReceipt);
@@ -330,7 +312,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
             if (staged.size() != bytes.size() || after != bytes || output.size() != outputBytes ||
                 trace.size() != (std::uint64_t{emitter.capacity} + 1) * 8 ||
                 pending->executionPasses == 0 || resourceOwner.executionTrace.is_valid() ||
-                device.buffer_get_data(resourceOwner.customStorage) != beforeCustom ||
+                gpu_runtime_detail::readOwnCustom(device, resourceOwner) != beforeCustom ||
                 device.buffer_get_data(resourceOwner.fieldMappingStorage) != beforeMappings ||
                 device.buffer_get_data(pending->fieldMappingStorage) != pending->fieldMappingData)
             {
@@ -414,8 +396,8 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
             if (failed.size() == trace.size())
             {
                 std::memcpy(&failure, failed.ptr() + emitter.capacity * 8, 4);
-                failedClosed = failure != 0 && device.buffer_get_data(resourceOwner.particles) == bytes &&
-                    device.buffer_get_data(resourceOwner.customStorage) == beforeCustom &&
+                failedClosed = failure != 0 && gpu_runtime_detail::readOwnParticles(device, resourceOwner) == bytes &&
+                    gpu_runtime_detail::readOwnCustom(device, resourceOwner) == beforeCustom &&
                     device.buffer_get_data(resourceOwner.fieldMappingStorage) == beforeMappings;
             }
             return Result::Ok;
@@ -440,7 +422,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
             {
                 const auto data = impl_->device->buffer_get_data(retained.owner->particles);
                 return data.size() == bytes.size() && retained.owner->writeSealed &&
-                    impl_->device->buffer_get_data(resourceOwner.particles) == bytes ? Result::Ok : Result::NotReady;
+                    gpu_runtime_detail::readOwnParticles(*impl_->device, resourceOwner) == bytes ? Result::Ok : Result::NotReady;
             }, stageError) == Result::Ok;
         }
         const auto finalTicket = retained.ticket;

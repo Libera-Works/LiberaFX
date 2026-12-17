@@ -1,5 +1,6 @@
 // The shared effect world and the GDExtension entry point.
 #include <optional>
+#include "LiberaFxGodotGpuWorldBatch.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/project_settings.hpp>
@@ -95,6 +96,9 @@ void LiberaSharedEffectWorld::_process(double)
     // One effect has nothing to batch with: it draws as with batching off, and pays nothing for it.
     auto collect = std::optional<cpu_sprite_batches::Collect>{};
     collect.emplace(this, ready_.size() > 1);
+    // #278: the GPU systems these completions step share their pools across players: one world scope records them
+    // together (one dispatch per kernel and pool chunk) when it closes.
+    gpu_runtime_detail::beginGpuWorldBatch();
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
         const auto& next = ready_[entry];
         const auto index = frameIndices_[entry];
@@ -108,6 +112,7 @@ void LiberaSharedEffectWorld::_process(double)
             player->complete_shared(next.generation, next.time, result);
         }
     }
+    (void)gpu_runtime_detail::endGpuWorldBatch();
     collect.reset();
     ready_.clear();
 }
@@ -147,6 +152,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
     auto first = 0;
     auto collect = std::optional<cpu_sprite_batches::Collect>{}; // #265, as _process
     collect.emplace(this, entries.size() > 1);
+    gpu_runtime_detail::beginGpuWorldBatch(); // #278, as in _process
     for (const auto& entry : entries) {
         // Event handlers may stop/free/restart another player after the join.
         auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(entry.player));
@@ -158,6 +164,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
         const auto completed = player->complete_shared(entry.generation, entry.time, result);
         if (first == 0) first = completed;
     }
+    if (const auto batch = static_cast<int>(gpu_runtime_detail::endGpuWorldBatch()); first == 0) first = batch;
     collect.reset();
     for (const auto id : alone) {
         auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(id));
