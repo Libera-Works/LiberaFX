@@ -1213,13 +1213,13 @@ void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];
-        uvec4 second = _Instructions[5u + n * 2u];
+)LFX"
+R"LFX(        uvec4 second = _Instructions[5u + n * 2u];
         uint op = first.x & 0xffffu;
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uvec4 a = LiberaGpuLoadOperand(first.z, pc.Capacity, i);
-)LFX"
-R"LFX(        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
+        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, pc.Capacity, i);
         uvec4 d = LiberaGpuLoadOperand(second.y, pc.Capacity, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
