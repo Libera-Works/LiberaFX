@@ -215,6 +215,12 @@ void ULiberaSpawnableComponent::BeginDestroy()
 void ULiberaSpawnableComponent::OnUnregister()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    // #274: a world that is cleaned up or torn down (level unload, world destroyed) takes the effect's GPU buffers and
+    // render work with it now, not when garbage collection later reaches the component. An editor re-register keeps it.
+    const auto* world = GetWorld();
+    const auto* owner = GetOwner();
+    if ((world && (world->IsBeingCleanedUp() || world->bIsTearingDown)) || (owner && owner->IsActorBeingDestroyed()))
+        ReleaseHost();
     Super::OnUnregister();
 }
 

@@ -210,12 +210,16 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
         !State->Flow.ContainsByPredicate([&](const auto& step) { return step.Id == flowId && step.Kind == TEXT("RenderSprite"); }))
         return false;
-    auto state = State.ToSharedRef();
+    // #274: weak, so a stopped effect's state and particle buffers go at once; the scene runs the write when it next
+    // updates GPU Scene (a scene that is not drawn keeps it pending), which must not keep them alive.
+    auto weakState = TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>(State);
     PRAGMA_DISABLE_DEPRECATION_WARNINGS // Experimental since 5.6; Engine/Plugins/PCG uses it the same way.
     scene->UpdatePrimitiveInstancesFromCompute(primitive, FGPUSceneWriteDelegate::CreateLambda(
-        [state, flowId, cameraInverseView, cameraOrigin, cameraProjection, time, fadeVariant](FRDGBuilder& graph,
+        [weakState, flowId, cameraInverseView, cameraOrigin, cameraProjection, time, fadeVariant](FRDGBuilder& graph,
             const FGPUSceneWriteDelegateParams& params)
     {
+        const auto state = weakState.Pin();
+        if (!state) return;
         const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; });
         const auto count = state->Capacity;
         if (!step || count <= 0 || params.PersistentPrimitiveId == uint32(INDEX_NONE) ||

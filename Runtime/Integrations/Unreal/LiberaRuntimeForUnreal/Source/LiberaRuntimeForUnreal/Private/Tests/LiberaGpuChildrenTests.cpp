@@ -22,6 +22,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/UObjectGlobals.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 
@@ -239,6 +240,91 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
         for (auto index = 0; index < batched.Num(); ++index)
             if (!TestTrue(*FString::Printf(TEXT("Child %d: the same particle bytes batched and unbatched"), index), batched[index] == unbatched[index]))
                 break;
+    return !HasAnyErrors();
+}
+
+// #274: GPU particle buffers go with the effect, not with garbage collection. 8 placed effects of gpu-children.lfxp with 4
+// children each: 4 effects stop (the game's Stop, as EndPlay does), then the world is destroyed as a level unload does;
+// no garbage collection runs in between. A scene that is not drawn keeps its pending GPU Scene writes, which held the
+// stopped systems alive; a destroyed world never stopped its effects.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuChildrenReleaseTest, "Libera.Runtime.GpuChildren.ReleaseOnStop",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuChildrenReleaseTest::RunTest(const FString&)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
+    {
+        AddWarning(TEXT("Fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir> to run the GPU release test."));
+        return true;
+    }
+    TArray<uint8> bytes;
+    if (!TestTrue(TEXT("Read gpu-children.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-children.lfxp")))))
+        return false;
+    CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+    FlushRenderingCommands();
+    const auto before = LiberaGpuReadDispatchCounts().LiveParticleResources;
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    auto destroyed = false;
+    ON_SCOPE_EXIT
+    {
+        if (destroyed) return;
+        FlushRenderingCommands();
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    auto effects = TArray<ULiberaSpawnableComponent*>{};
+    for (auto index = 0; index < 8; ++index)
+    {
+        auto* package = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("Accept gpu-children.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        root->SetWorldLocation(FVector(index * 2000.0, 0, 0));
+        auto* camera = NewObject<UCameraComponent>(actor);
+        camera->RegisterComponent();
+        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        effect->EffectCameraOverride = camera;
+        effect->MemoryBudgetBytesPerTemplate = 64ll * 1024 * 1024;
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        if (!TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+        for (auto child = 0; child < 4; ++child)
+            if (!TestEqual(TEXT("Fire Child"), effect->FireGameSignalAtLocation(TEXT("Child"),
+                    actor->GetActorLocation() + FVector(child * 200.0, 0, 0)), ELiberaRuntimeResult::Ok))
+                return false;
+        effects.Add(effect);
+    }
+    for (auto frame = 0; frame < 10; ++frame)
+    {
+        world->TimeSeconds += 1.0 / 60;
+        for (auto* effect : effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        for (auto* effect : effects) effect->UpdateOwnerPresentation();
+        FlushRenderingCommands();
+    }
+    const auto playing = LiberaGpuReadDispatchCounts().LiveParticleResources;
+    TestEqual(TEXT("8 effects x 4 children hold their GPU particle resources while they play"), playing, before + 32);
+    for (auto index = 0; index < 4; ++index) effects[index]->Stop();
+    FlushRenderingCommands();
+    const auto stopped = LiberaGpuReadDispatchCounts().LiveParticleResources;
+    destroyed = true;
+    world->DestroyWorld(false);
+    GEngine->DestroyWorldContext(world);
+    FlushRenderingCommands();
+    const auto after = LiberaGpuReadDispatchCounts().LiveParticleResources;
+    AddInfo(FString::Printf(TEXT("GPU particle resource sets: %llu before, %llu playing, %llu after 4 of 8 effects stop, %llu after the ")
+        TEXT("world is destroyed (no garbage collection)"), before, playing, stopped, after));
+    TestEqual(TEXT("Stopped effects release their GPU particle resources at once"), stopped, before + 16);
+    TestEqual(TEXT("A destroyed world releases its effects' GPU particle resources at once"), after, before);
     return !HasAnyErrors();
 }
 #endif

@@ -82,6 +82,7 @@ void RetireRecordedParticleBuffers(TArray<TRefCountPtr<FRDGPooledBuffer>> buffer
 
 FLiberaGpuParticleResources::~FLiberaGpuParticleResources()
 {
+    LiberaGpuCountParticleResources(-1);
     RetirePhysical(); // Must NOT revoke the shared scope.
     if (ParticleReceipt || bStrictRetirement)
     {

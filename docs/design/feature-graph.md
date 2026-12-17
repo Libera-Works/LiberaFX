@@ -800,7 +800,7 @@ GPU particle compiler (LiberaGpu.Core), GPU editor workspace, program delivery a
 | --- | --- | --- |
 | Logic | .NET | `--statistics` (smoke) |
 | Native | ctest | `liberafx_interop_gpu_payload_tests` |
-| Engine | Unreal | `Libera.Runtime.GpuChildren.Batched` (smoke), `Libera.GPU.Compute.SpawnIndexAcrossWrap` |
+| Engine | Unreal | `Libera.Runtime.GpuChildren.Batched` (smoke), `Libera.Runtime.GpuChildren.ReleaseOnStop`, `Libera.GPU.Compute.SpawnIndexAcrossWrap` |
 
 #### GPU Emitter Delta Matrix (`gpu-emitter-delta`)
 

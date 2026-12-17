@@ -33,6 +33,8 @@ LIBERAGPURUNTIME_API uint64 LiberaGpuLodViewKey(const FSceneView& view);
 struct FLiberaGpuDispatchCounts
 {
     uint64 Graphs = 0, Passes = 0, Uploads = 0;
+    /// Particle resource sets alive now (not a running count): a stopped or destroyed effect's drop at once.
+    uint64 LiveParticleResources = 0;
 };
 LIBERAGPURUNTIME_API FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts();
 class ULiberaFluidOutputTexture;

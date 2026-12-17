@@ -175,12 +175,16 @@ void RetireRecordedParticleBuffers(TArray<TRefCountPtr<FRDGPooledBuffer>> buffer
     TArray<FGPUFenceRHIRef> consumers = {}, liberafx::gpu::VerificationHostFrame::Frame host = {},
     std::shared_ptr<void> physicalBudget = {}, std::shared_ptr<void> materialLifetime = {});
 
+// #274: particle resource sets alive (tests: a destroyed effect's GPU buffers are released, not left to GC).
+void LiberaGpuCountParticleResources(int64 change);
+
 struct FLiberaGpuParticleResources
 {
     explicit FLiberaGpuParticleResources(std::shared_ptr<liberafx::gpu::GenerationEpoch> scopeEpoch,
         liberafx::gpu::GenerationTicket sourceTicket = {})
         : ScopeEpoch(MoveTemp(scopeEpoch)), SourceTicket(MoveTemp(sourceTicket))
     {
+        LiberaGpuCountParticleResources(1);
     }
     void RetirePhysical() const
     {

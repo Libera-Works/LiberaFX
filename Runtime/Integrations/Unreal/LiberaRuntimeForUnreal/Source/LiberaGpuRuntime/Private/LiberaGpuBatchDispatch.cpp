@@ -219,6 +219,12 @@ void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, TArray<FLib
         }
         for (auto& group : groups)
         {
+            // A group of one has nothing to share: the plain dispatch, without the pool's inputs and admission.
+            if (group.Num() == 1)
+            {
+                group[0].State->Dispatch(commandList, *group[0].Frame);
+                continue;
+            }
             // Same shape and the same textures as the first member, else alone; then in pools that fit one dispatch.
             auto& leader = *group[0].State;
             auto leaderMappings = TArray<FVector4f>{};

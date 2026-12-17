@@ -1434,7 +1434,7 @@
       "tests": {
         "dotnet": ["--statistics"],
         "ctest": ["liberafx_interop_gpu_payload_tests"],
-        "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.GPU.Compute.SpawnIndexAcrossWrap"]
+        "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.GPU.Compute.SpawnIndexAcrossWrap"]
       },
       "smoke": {
         "dotnet": ["--statistics"],

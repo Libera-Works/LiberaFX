@@ -21,9 +21,17 @@ void LiberaGpuCountDispatch(uint64 graphs, uint64 passes, uint64 uploads)
     GLiberaGpuUploads += uploads;
 }
 
+std::atomic<int64> GLiberaGpuLiveResources{0};
+
+void LiberaGpuCountParticleResources(int64 change)
+{
+    GLiberaGpuLiveResources += change;
+}
+
 FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts()
 {
-    return {GLiberaGpuGraphs.load(), GLiberaGpuPasses.load(), GLiberaGpuUploads.load()};
+    return {GLiberaGpuGraphs.load(), GLiberaGpuPasses.load(), GLiberaGpuUploads.load(),
+        uint64(FMath::Max<int64>(0, GLiberaGpuLiveResources.load()))};
 }
 
 auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,

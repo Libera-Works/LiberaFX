@@ -1155,6 +1155,16 @@ void ULiberaGpuEffectRuntime::EndGpuBatch()
 {
     check(IsInGameThread() && GLiberaGpuBatchDepth > 0);
     if (--GLiberaGpuBatchDepth > 0 || GLiberaGpuBatchQueue.IsEmpty()) return;
+    if (GLiberaGpuBatchQueue.Num() == 1) // nothing to share: the plain dispatch, as without a batch scope
+    {
+        auto entry = MoveTemp(GLiberaGpuBatchQueue[0]);
+        GLiberaGpuBatchQueue.Reset();
+        ENQUEUE_RENDER_COMMAND(LiberaGpuTick)([state = MoveTemp(entry.State), frame = MoveTemp(entry.Frame)](FRHICommandListImmediate& commandList)
+        {
+            state->Dispatch(commandList, frame);
+        });
+        return;
+    }
     ENQUEUE_RENDER_COMMAND(LiberaGpuBatchTick)([entries = MoveTemp(GLiberaGpuBatchQueue)](FRHICommandListImmediate& commandList) mutable
     {
         LiberaGpuDispatchBatches(commandList, MoveTemp(entries));
