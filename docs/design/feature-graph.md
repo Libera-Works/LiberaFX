@@ -976,11 +976,15 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 
 - Depends on: `runtime-host`
 - Used by: nothing
-- Files: `Runtime/include/liberafx/LbGameTags.h`, `Runtime/include/liberafx/LbInteropGameTags.h`, `Runtime/Core/LbSpawnableHostGameTags.cpp`, `Runtime/Core/LbInteropGameTags.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostGameTags.cpp`, `Runtime/tests/GameTagTests.cpp`, `Runtime/tests/InteropGameTagTests.cpp`, `docs/design/instance-tags-and-time.md`
+- Files: `Runtime/include/liberafx/LbGameTags.h`, `Runtime/include/liberafx/LbInteropGameTags.h`, `Runtime/Core/LbSpawnableHostGameTags.cpp`, `Runtime/Core/LbInteropGameTags.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostGameTags.cpp`, `Runtime/tests/GameTagTests.cpp`, `Runtime/tests/InteropGameTagTests.cpp`, `docs/design/instance-tags-and-time.md`, `Models/Graph/GameTags.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.GameTags.cs`, `Services/Mcp/GameTagsMcpTools.cs`, `Tests/GameTagEditorTests.cs`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerGameTags.cpp`, `Runtime/Integrations/Godot/Tests/game_tags_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxGameTags.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGameTagVerification.cs`
+- Translations: `GameTags.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
+| Logic | .NET | `--game-tags` (smoke) |
 | Native | ctest | `liberafx_game_tag_tests`, `liberafx_interop_game_tag_tests` |
+| Engine | Godot | `game_tags_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGameTagVerification.Run` |
 
 #### Indirect GPU spawn (`gpu-event-spawn`)
 
@@ -1937,6 +1941,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `FixedStep` | `lifecycle-signals` |
 | `Fluid` | `fluid-2d` |
 | `Fluid3D` | `fluid-3d` |
+| `GameTags` | `game-tags` |
 | `Goal` | `particle-goal` |
 | `Gpu` | `gpu-particles` |
 | `History` | `graph-editor` |

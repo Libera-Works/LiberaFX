@@ -86,6 +86,7 @@ inline constexpr auto kLbTopologyBackendSetting = "libera_fx/runtime/topology_ba
 class LiberaEffectPlayer;
 // LiberaFieldSource / LiberaFieldReceiver (LiberaFxGodotFieldNodes.cpp).
 void registerFieldNodes();
+void registerGameTagClasses(); // #289 LiberaGameTags (LiberaFxGodotPlayerGameTags.cpp)
 void registerPointSourceNodes();
 // #203 stage C / #217: logs a package's dependency table the first time this process plays it, and warns about each
 // unresolved hard dependency (LiberaFxGodotPackageDependencies.cpp).
@@ -441,6 +442,15 @@ public:
     const std::optional<liberafx::profile::RuntimeProfile>& runtime_profile() const { return runtimeProfile_; }
     std::uint64_t runtime_profile_revision() const { return runtimeProfileRevision_; }
     void apply_budget_visibility(bool hidden);
+    // #289 (LiberaFxGodotPlayerGameTags.cpp, docs/design/instance-tags-and-time.md): the effect's game tags (the
+    // team's game rules) added when it starts playing, and the time source: the node's process_mode decides whether it
+    // runs while the tree is paused (Godot's own rule); ignore_time_scale advances it by real time instead of the
+    // process delta (which Engine.time_scale scales).
+    void set_game_tags(const godot::PackedStringArray& tags) { gameTags_ = tags; }
+    godot::PackedStringArray get_game_tags() const { return gameTags_; }
+    void set_ignore_time_scale(bool on) { ignoreTimeScale_ = on; }
+    bool get_ignore_time_scale() const { return ignoreTimeScale_; }
+    SpawnableHost* game_tag_host() const { return playback_ ? playback_->packageHost.get() : nullptr; }
     // #94 named camera views: "Game" is camera_path (or the viewport camera), "Menu" is menu_camera_path, other
     // names come from set_camera_view. A view moving farther than camera_cut_distance metres in a frame reports Cut.
     void set_menu_camera_path(const NodePath& path) { menuCameraPath_ = path; }
@@ -583,6 +593,13 @@ private:
     std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
     std::uint64_t runtimeProfileRevision_ = 0;
     bool budgetHidden_ = false;
+    // #289: game tags given to every playback, the time source, and the last real-time sample.
+    godot::PackedStringArray gameTags_;
+    bool ignoreTimeScale_ = false;
+    uint64_t lastProcessTicks_ = 0, lastProcessFrame_ = 0;
+    Result applyGameTags(SpawnableHost& host) const;
+    double timeSourceDelta(double processDelta);
+    static void registerGameTagPlayer(uint64_t id);
     NodePath menuCameraPath_;
     double cameraCutDistance_ = 10;
     std::map<std::string, NodePath> cameraViews_;

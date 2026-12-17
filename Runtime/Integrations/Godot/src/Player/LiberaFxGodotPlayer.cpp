@@ -190,6 +190,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     // #257: a prepared host keeps its pool's options; the profile's signalValuesPerFrame applies to it too.
     if (result == Result::Ok) result = candidate->packageHost->setValuedSignalFiringsPerFrame(options.valuedSignalFiringsPerFrame);
     if (result == Result::Ok) result = candidate->packageHost->setSeed(seed_); // #213: before the first advance
+    if (result == Result::Ok) result = applyGameTags(*candidate->packageHost); // #289
     if (result == Result::Ok && candidate->gpu) candidate->gpu->setRootSeed(candidate->packageHost->instanceSeed());
     if (result == Result::Ok && hasEffectOrigin_) {
         // NotReady: the effect reads no Owner Matrix and keeps O at the world origin.
@@ -212,6 +213,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         ++playbackGeneration_;
         completedCpuEventHost_.reset();
         playback_ = std::move(candidate);
+        registerGameTagPlayer(static_cast<uint64_t>(get_instance_id())); // #289
         set_process(true);
         // #224 (docs/design/time-determinism.md, "Start step"): Play runs Core's start step, a zero-delta advance at
         // effect time 0, as Unreal and Unity do. The t = 0 burst is born now (CPU and GPU) and no time passes; the
@@ -663,6 +665,7 @@ godot::Array LiberaEffectPlayer::get_draw_visibility() const
 
 void LiberaEffectPlayer::_process(double delta)
 {
+    delta = timeSourceDelta(delta); // #289
     const auto cpuPlayback = playback_ && playback_->packageHost &&
         hasCpuPrograms(playback_->packageHost->package());
     if (playback_ && playback_->packageHost && playback_->packageHost->supportsSharedExecution())

@@ -160,4 +160,29 @@ auto SpawnableHost::stopWithSignal(const char *signal, StopOutcome &outcome) noe
 
 void SpawnableHost::linkEffectWorld(EffectWorld *world) noexcept { impl_->effectWorld = world; }
 auto SpawnableHost::linkedEffectWorld() const noexcept -> EffectWorld * { return impl_->effectWorld; }
+Result SpawnableHost::applyGameTagOperation(GameTagOperation operation, const char* signal,
+                                           StopOutcome& outcome) noexcept
+{
+    outcome = StopOutcome::AlreadySignalled;
+    switch (operation)
+    {
+    case GameTagOperation::Hide:
+        return setHidden(true);
+    case GameTagOperation::HideAndFreeze:
+    {
+        const auto result = setHidden(true);
+        return result == Result::Ok ? setFrozen(true) : result;
+    }
+    case GameTagOperation::Show:
+    {
+        const auto result = setHidden(false);
+        return result == Result::Ok ? setFrozen(false) : result;
+    }
+    case GameTagOperation::Stop:
+        if (stopped() || rootFinished()) return Result::Ok; // already over: nothing to do
+        return stopWithSignal(signal, outcome);
+    }
+    return Result::InvalidArgument;
+}
+
 } // namespace liberafx

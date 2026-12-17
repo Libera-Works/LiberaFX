@@ -831,7 +831,7 @@ void PackageRenderRenderer::uploadCpuSpriteMaterialValues(const CpuParticleDraw&
 auto PackageRenderRenderer::cpuDrawOff(const SpawnableHost& host, const CpuParticleDraw& draw,
     const CpuParticleRenderInstance& renderable) const -> bool
 {
-    if (host.budgetHidden()) return true; // #233: an effect the budget hides builds nothing (it keeps simulating)
+    if (host.displayHidden()) return true; // #233: an effect the budget hides builds nothing (it keeps simulating)
     // Slot draws (submitted or layered) follow LOD in the slot themselves; a draw not placed yet builds.
     if (renderable.renderTarget || renderable.layer || !renderable.hasPlaced || !renderable.instance.isValid() || !draw.sort.levels.table ||
         draw.sort.levels.entry < 0)

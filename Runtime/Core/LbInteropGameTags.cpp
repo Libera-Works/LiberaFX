@@ -132,6 +132,38 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop_with_signal(LiberaSp
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_matches_game_tags(LiberaSpawnableHostHandle host,
+                                                                         const LiberaTagQuery* query, uint32_t* outMatches)
+{
+    if (!outMatches) return LIBERA_INVALID_ARGUMENT;
+    *outMatches = 0;
+    auto native = liberafx::GameTagQuery{};
+    if (!liberafx::interop_game_tags::readQuery(query, native)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        auto* instance = findSpawnableHost(host);
+        if (!instance) return LIBERA_INVALID_HANDLE;
+        *outMatches = instance->matchesGameTags(native) ? 1u : 0u;
+        return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_apply_game_tag_operation(LiberaSpawnableHostHandle host,
+                                                                                uint32_t operation, const char* signal,
+                                                                                uint32_t* outOutcome)
+{
+    if (outOutcome) *outOutcome = LIBERA_STOP_ALREADY_SIGNALLED;
+    if (operation > LIBERA_GAME_TAG_STOP) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        auto* native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        auto outcome = liberafx::StopOutcome::AlreadySignalled;
+        const auto result =
+            native->applyGameTagOperation(static_cast<liberafx::GameTagOperation>(operation), signal, outcome);
+        if (outOutcome) *outOutcome = static_cast<uint32_t>(outcome);
+        return toLiberaResult(result);
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_effect_world_find_by_game_tags(LiberaEffectWorldHandle world,
     const LiberaTagQuery* query, LiberaSpawnableHostHandle* outHosts, uint32_t capacity, uint32_t* outCount)
 {

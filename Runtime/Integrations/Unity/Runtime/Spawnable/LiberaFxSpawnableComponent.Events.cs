@@ -246,6 +246,7 @@ namespace LiberaFx.Unity
             {
                 host = null;
                 debugging = debugPending = false;
+                LiberaFxGameTags.Forget(this); // #289
             }
             ReleaseAllScopes();
             templateDefinitions.Clear();

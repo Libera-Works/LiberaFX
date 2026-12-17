@@ -72,6 +72,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_game_s
    such Signal -> killed. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop_with_signal(
     LiberaSpawnableHostHandle host, const char* signal, uint32_t* outOutcome);
+/* Whether this instance matches the query (an engine that keeps its own list of instances asks each). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_matches_game_tags(
+    LiberaSpawnableHostHandle host, const LiberaTagQuery* query, uint32_t* outMatches);
+/* One operation (LIBERA_GAME_TAG_*) on this instance, as libera_effect_world_apply_game_tags does to each match: Stop
+   on a stopped or finished instance does nothing (outcome LIBERA_STOP_ALREADY_SIGNALLED). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_apply_game_tag_operation(
+    LiberaSpawnableHostHandle host, uint32_t operation, const char* signal, uint32_t* outOutcome);
 /* Writes up to capacity handles; outCount = every match. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_find_by_game_tags(
     LiberaEffectWorldHandle world, const LiberaTagQuery* query, LiberaSpawnableHostHandle* outHosts, uint32_t capacity,

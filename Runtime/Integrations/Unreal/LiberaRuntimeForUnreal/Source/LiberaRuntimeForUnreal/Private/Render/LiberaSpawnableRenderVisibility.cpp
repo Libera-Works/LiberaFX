@@ -53,7 +53,7 @@ bool FLiberaSpawnableRenderState::FImpl::ShouldBuildDraw(const FInstance& instan
 bool FLiberaSpawnableRenderState::FImpl::BudgetHidden() const
 {
     const auto* host = Owner.GetNativeHostForFields();
-    return host && host->budgetHidden();
+    return host && host->displayHidden();
 }
 
 float FLiberaSpawnableRenderState::FImpl::LastRenderTime(const LiberaCpuParticleRendering::FBatch& batch)

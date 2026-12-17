@@ -828,30 +828,10 @@ Result EffectWorld::applyGameTagOperation(const GameTagQuery &query, GameTagOper
     {
         if (!host->matchesGameTags(query)) continue;
         ++out.matched;
-        auto result = Result::Ok;
-        switch (operation)
-        {
-        case GameTagOperation::Hide:
-            result = host->setHidden(true);
-            break;
-        case GameTagOperation::HideAndFreeze:
-            result = host->setHidden(true);
-            if (result == Result::Ok) result = host->setFrozen(true);
-            break;
-        case GameTagOperation::Show:
-            result = host->setHidden(false);
-            if (result == Result::Ok) result = host->setFrozen(false);
-            break;
-        case GameTagOperation::Stop:
-        {
-            if (host->stopped() || host->rootFinished()) break; // already over: nothing to do
-            auto outcome = StopOutcome::Killed;
-            result = host->stopWithSignal(signal, outcome);
-            if (result == Result::Ok && outcome == StopOutcome::Killed) ++out.killed;
-            if (result == Result::Ok && outcome == StopOutcome::Signalled) ++out.signalled;
-            break;
-        }
-        }
+        auto outcome = StopOutcome::AlreadySignalled;
+        const auto result = host->applyGameTagOperation(operation, signal, outcome);
+        if (result == Result::Ok && operation == GameTagOperation::Stop && outcome == StopOutcome::Killed) ++out.killed;
+        if (result == Result::Ok && operation == GameTagOperation::Stop && outcome == StopOutcome::Signalled) ++out.signalled;
         // One instance's failure never stops the others; the first failure is returned.
         if (result != Result::Ok && first == Result::Ok) first = result;
     }

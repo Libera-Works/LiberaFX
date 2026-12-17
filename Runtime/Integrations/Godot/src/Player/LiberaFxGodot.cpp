@@ -90,7 +90,7 @@ void LiberaSharedEffectWorld::_process(double)
         if (host && index < count && frames_[index].host == host) {
             player->record_shared_frame(count, world_->stats());
             const auto result = status == Result::Ok ? frames_[index].result : host->advance(next.time, next.delta);
-            player->apply_budget_visibility(host->budgetHidden()); // #233
+            player->apply_budget_visibility(host->displayHidden()); // #233, #289
             player->complete_shared(next.generation, next.time, result);
         }
     }
@@ -137,7 +137,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
         if (!host || frames[entry.frame].host != host) { continue; }
         player->record_shared_frame(frames.size(), world_->stats());
         const auto result = status == Result::Ok ? frames[entry.frame].result : host->advance(entry.time, delta);
-        player->apply_budget_visibility(host->budgetHidden()); // #233
+        player->apply_budget_visibility(host->displayHidden()); // #233, #289
         const auto completed = player->complete_shared(entry.generation, entry.time, result);
         if (first == 0) first = completed;
     }
@@ -188,6 +188,7 @@ void initialize(godot::ModuleInitializationLevel level)
         fluid_pool::registerClasses();
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
         godot::ClassDB::register_class<LiberaEffectPlayer>();
+        registerGameTagClasses(); // #289
         registerQualityClass();
         registerFieldNodes();
         registerPointSourceNodes();

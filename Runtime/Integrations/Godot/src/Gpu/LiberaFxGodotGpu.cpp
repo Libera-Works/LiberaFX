@@ -569,7 +569,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     const auto quality = host.hostQuality();
     placeSortedDraws(impl_->emitters, root, host, // sort-order.md, bounds.md: before any geometry
         lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
-    impl_->decideVisibility(root, host.budgetHidden()); // #135: which emitters build render data this frame; #233 Hidden builds none
+    impl_->decideVisibility(root, host.displayHidden()); // #135: which emitters build render data this frame; #233 Hidden builds none
     for (auto& emitter : impl_->emitters)
     {
         auto consumer = Transform3D{};

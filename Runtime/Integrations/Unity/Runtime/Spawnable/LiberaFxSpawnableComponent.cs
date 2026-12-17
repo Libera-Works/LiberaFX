@@ -22,6 +22,14 @@ namespace LiberaFx.Unity
         // #213: this placed effect's instance seed: the same seed plays the same random values (CPU and GPU alike);
         // the effect's Fixed Seed, when it has one, wins.
         [SerializeField] private uint seed;
+        [SerializeField, Tooltip("#289: this effect's game tags (the team's rules, e.g. Battle.Enemy), added to the asset's Game Tags when it starts playing. LiberaFxGameTags acts on effects by these tags.")]
+        private string[] gameTags = Array.Empty<string>();
+        [SerializeField, Tooltip("#289: advance by Time.unscaledDeltaTime: the effect ignores Time.timeScale (for example it keeps playing while the game is paused with timeScale 0).")]
+        private bool useUnscaledTime;
+        /// <summary>#289: game tags given when the effect starts playing (applies from the next Play).</summary>
+        public string[] GameTags { get => gameTags; set => gameTags = value ?? Array.Empty<string>(); }
+        /// <summary>#289: advance by unscaled time (Time.timeScale ignored).</summary>
+        public bool UseUnscaledTime { get => useUnscaledTime; set => useUnscaledTime = value; }
         [SerializeField, Tooltip("#204: where the effect's X, Y and Z point in this scene and how many units a metre is. Unity's default comes from Assets/Engines/unity.json; change it for a game with its own space. Applies from the next Play.")]
         private CoordinateBasis coordinateBasis = CoordinateBasis.Unity;
         /// <summary>#204: this game's coordinate basis (Unity's default: CoordinateBasis.Unity). Applies from the next
@@ -397,7 +405,7 @@ namespace LiberaFx.Unity
                 return;
             }
             if (debugging) { UpdateDebugger(current); return; }
-            var frameDelta = (double)Time.deltaTime;
+            var frameDelta = (double)(useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime); // #289 time source
             var rate = (double)playRate;
             if (double.IsNaN(rate) || double.IsInfinity(rate) || rate < 0)
             {
@@ -671,6 +679,7 @@ namespace LiberaFx.Unity
                     LiberaFxRuntimeProfile.SignalValuesPerFrame, profileTier, 256UL), 1UL, 65536UL)));
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
                 NativeInstance.Check(candidate.SetSeed(seed)); // #213: before the first advance
+                NativeInstance.Check(LiberaFxGameTags.SetTags(candidate, gameTags)); // #289
                 ApplyRenderInterpolation(candidate); // #250
                 NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));
                 // #162: the shared world converts Fields with its effects' basis from the start, not after the first tick.
@@ -687,6 +696,7 @@ namespace LiberaFx.Unity
                 var plan = Preflight(candidate, packageBytes, overridden);
 
                 host = candidate;
+                LiberaFxGameTags.Register(this); // #289
                 IsPlayingAssetOverride = overridden;
                 ownerThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
                 elapsed = 0;

@@ -203,6 +203,13 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_instance_seed"), &LiberaEffectPlayer::get_instance_seed);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "seed", godot::PROPERTY_HINT_RANGE, "0,4294967295,1"),
         "set_seed", "get_seed");
+    // #289: game tags (the team's rules) and the time source.
+    godot::ClassDB::bind_method(godot::D_METHOD("set_game_tags", "tags"), &LiberaEffectPlayer::set_game_tags);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_game_tags"), &LiberaEffectPlayer::get_game_tags);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::PACKED_STRING_ARRAY, "game_tags"), "set_game_tags", "get_game_tags");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_ignore_time_scale", "on"), &LiberaEffectPlayer::set_ignore_time_scale);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_ignore_time_scale"), &LiberaEffectPlayer::get_ignore_time_scale);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "ignore_time_scale"), "set_ignore_time_scale", "get_ignore_time_scale");
     godot::ClassDB::bind_method(godot::D_METHOD("get_effect_time"), &LiberaEffectPlayer::get_effect_time);
     godot::ClassDB::bind_method(godot::D_METHOD("set_coordinate_basis", "axis_x", "axis_y", "axis_z", "units_per_metre"), &LiberaEffectPlayer::set_coordinate_basis);
     godot::ClassDB::bind_method(godot::D_METHOD("convert_coordinates", "values", "kind", "to_host"), &LiberaEffectPlayer::convert_coordinates);

@@ -706,6 +706,27 @@
       "timeoutSeconds": 120,
       "$comment": "#233 budget: budgetEffects = 1 hides exactly one of two players, steadily; no budget or unlimited hides none."
     },
+    "game_tags_smoke": {
+      "files": [
+        {
+          "from": "draw-order/quality-lod.lfxp",
+          "to": "quality-lod.lfxp"
+        },
+        {
+          "from": "batch/CpuPool-gameio.lfxp",
+          "to": "gameio.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "$comment": "#289 game tags: hide / hide_and_freeze / show / find / stop with a Signal name on LiberaEffectPlayer, and the time source (ignore_time_scale, process_mode while paused)."
+    },
     "lod_view_smoke": {
       "files": [
         {

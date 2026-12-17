@@ -372,6 +372,10 @@ public:
     EffectWorld* linkedEffectWorld() const noexcept;
     // Stop with an optional Signal name (GameTagOperation::Stop): see StopOutcome. NotReady once stopped or finished.
     Result stopWithSignal(const char* signal, StopOutcome& outcome) noexcept;
+    // One game-tag operation on this instance (what EffectWorld::applyGameTagOperation does to each match, and what an
+    // engine does to a player it found): Hide hides, HideAndFreeze hides and freezes, Show shows and thaws, Stop is
+    // stopWithSignal (Ok with nothing done, outcome AlreadySignalled, once stopped or finished).
+    Result applyGameTagOperation(GameTagOperation operation, const char* signal, StopOutcome& outcome) noexcept;
     // What the instance costs the budget now: [0] 1, [1] live CPU particles of every scope, [2] the GPU particle slots
     // the engine last reported (EngineStatistics::gpuCapacity). Owner thread, between advances.
     std::array<std::uint64_t, kLbBudgetCostCount> budgetCosts() const noexcept;

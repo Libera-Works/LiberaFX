@@ -117,6 +117,7 @@
     "Asset": "engine-resources",
     "CurveLut": "vm-typed-math",
     "Dependencies": "dependency-graph",
+    "GameTags": "game-tags",
     "Bounds": "bounds",
     "ParticleSort": "particle-sort",
     "Camera": "camera-weather",
@@ -2122,13 +2123,18 @@
         "Models/Graph/GameTags.cs",
         "ViewModels/Panels/NodePropertiesPaneViewModel.GameTags.cs",
         "Services/Mcp/GameTagsMcpTools.cs",
-        "Assets/Translations/GameTags.*.json",
-        "Tests/GameTagEditorTests.cs"
+        "Tests/GameTagEditorTests.cs",
+        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerGameTags.cpp",
+        "Runtime/Integrations/Godot/Tests/game_tags_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxGameTags.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGameTagVerification.cs"
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
         "dotnet": ["--game-tags"],
-        "ctest": ["liberafx_game_tag_tests", "liberafx_interop_game_tag_tests"]
+        "ctest": ["liberafx_game_tag_tests", "liberafx_interop_game_tag_tests"],
+        "godot": ["game_tags_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGameTagVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--game-tags"]

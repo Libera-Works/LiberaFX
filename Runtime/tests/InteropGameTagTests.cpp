@@ -61,6 +61,20 @@ void run(const char *path)
     check(libera_effect_world_find_by_game_tags(world, &query, found, 4, &count), "find");
     require(count == 1 && found[0] == enemy, "Find by a parent tag returns the handle.");
 
+    // One instance at a time (an engine that keeps its own list of instances).
+    auto matches = uint32_t{};
+    check(libera_spawnable_host_matches_game_tags(enemy, &query, &matches), "matches");
+    require(matches == 1, "The enemy matches Battle.");
+    check(libera_spawnable_host_matches_game_tags(buff, &query, &matches), "matches");
+    require(matches == 0, "The buff does not match Battle.");
+    auto single = uint32_t{};
+    check(libera_spawnable_host_apply_game_tag_operation(enemy, LIBERA_GAME_TAG_HIDE, nullptr, &single), "hide one");
+    auto state = uint32_t{};
+    check(libera_spawnable_host_game_state(enemy, &state), "state");
+    require((state & 5u) == 5u && !(state & 2u), "Hide alone hides and keeps running.");
+    require(libera_spawnable_host_apply_game_tag_operation(enemy, 9, nullptr, &single) == LIBERA_INVALID_ARGUMENT,
+            "An unknown operation is refused.");
+
     auto result = LiberaGameTagResult{};
     auto everything = LiberaTagQuery{};
     check(libera_effect_world_apply_game_tags(world, &everything, LIBERA_GAME_TAG_HIDE_AND_FREEZE, nullptr, &result), "hide");

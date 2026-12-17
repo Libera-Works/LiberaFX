@@ -45,6 +45,12 @@ namespace LiberaFx.Unity
         internal NativeSpawnableHost PreviewHost => host;
         /// <summary>#261: the host the budget reads the hidden state of (null while none plays).</summary>
         internal NativeSpawnableHost BudgetHost => host;
+        // #289 (LiberaFxGameTags): the playing host, and the release after a Stop that killed it.
+        internal NativeSpawnableHost GameTagHost => host;
+        internal void ReleaseStoppedPlayback(NativeSpawnableHost stopped)
+        {
+            if (host == stopped) ReleasePlayback(stopped);
+        }
     }
 
     // #179 the editor preview's instances (the previewed effect and its Random scatter copies) step in one effect world,
