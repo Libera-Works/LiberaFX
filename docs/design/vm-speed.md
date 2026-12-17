@@ -235,6 +235,34 @@ Phase timers (fountain, 1 lane): Update 0.490 → 0.290 ms; Compose calls 252 �
 LifetimeColor after D (`CpuFountain-10000`, 1 lane, interleaved): fused 0.094 ms, fusion off 0.107 ms (+14 %). Not
 yet at least as fast; the fusion stays.
 
+#### Cost split and per-particle Calls (2026-12-17)
+
+Cost split on one thread at the default width: dispatch is 1–5 % of value and command time, attribute reads and writes
+30–50 % in the fountains, intermediate column traffic 11–20 %, and the matrix fixture is 94 % op arithmetic. Across the
+samples, 91 % of value time is per-particle Calls (World Field sampling alone 52 %), and 99 % of all value time is
+particle-class work. A static count over every sample program finds 27 % of particle-program instructions foldable,
+but those are already computed only when their parameters change, so folding gains little at run time.
+
+Two changes followed, both measured interleaved in one locked session (3 rounds, median ms per frame, 1 lane):
+
+- The F-Curve table kernel checks finiteness after its loop instead of returning from inside it.
+- Every per-particle Call runs through one block loop. `System::invoke`'s branches became one function per Core
+  particle operation (`System::ParticleOps`, found by `particleOperation()` once per block); the interpreter calls the
+  same functions, so both run the same code. Custom nodes without a batch entry go through the same loop.
+
+| Fixture | Before | Table check | Block loop |
+| --- | --- | --- | --- |
+| Fountain template | 0.326 | 0.327 | 0.325 |
+| Fountain sim 10k | 0.155 | 0.154 | 0.152 |
+| `CpuFountain-10000` | 0.094 | 0.095 | 0.093 |
+| `CpuMatrix-10000` | 2.926 | 2.949 | 2.917 |
+| `FieldVortexPuff` | 0.599 | 0.606 | 0.596 |
+| `FieldWebLines` | 0.530 | 0.530 | 0.533 |
+| `FieldImplodeExplode` | 0.363 | 0.359 | 0.361 |
+
+Both are within noise. The Calls' cost is in the operations themselves, not in calling them: World Field (Vector3)
+takes about 270 cycles per particle in `FieldVortexPuff` and 6,500 in `FieldWebLines`, Curl Noise about 1,780.
+
 ## Existing code these rules affect
 
 `VfxProgram.CpuOptimization.cs` folds one node pattern (the lifetime-colour chain) into an internal instruction,
