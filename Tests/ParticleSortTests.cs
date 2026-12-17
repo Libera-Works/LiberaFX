@@ -69,6 +69,38 @@ public static class ParticleSortTests
              ViewDependence.RibbonFacing) &&
             ViewDependenceRules.Of([new(Guid.Empty, RenderGraphInputSource.Particle, 3, 0)]) == ViewDependence.None,
             "Each view input maps to its view dependence bit; particle and draw inputs to none.");
+        Require(ViewDependenceRules.Of([new(Guid.Empty, RenderGraphInputSource.ViewRow, 4, 0, Live: false)]) == ViewDependence.None,
+            "A view input that reaches no Render Output slot adds no view dependence (#285).");
+        // #285: a CPU renderer that reads the camera is evaluated per camera on the GPU; without a GPU form it is an error.
+        GraphNodeSnapshot Renderer(string typeName)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
+            return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Card", 0, 0,
+                definition.PortType, definition.PortCategory));
+        }
+        GraphNodeSnapshot Sorted(GraphNodeSnapshot node, string mode) => node with
+        {
+            Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != ParticleSort.ParameterId),
+                new NodeParameterSnapshot(ParticleSort.ParameterId, "string", JsonSerializer.SerializeToElement(mode))]
+        };
+        var model = Renderer("CpuParticleModelDraw");
+        Require(CpuParticleCompilation.CameraProblem(model) is null, "A CPU model that does not read the camera has no camera problem.");
+        Require(CpuParticleCompilation.CameraProblem(Sorted(model, "ViewDepth")) is { } sortedModel &&
+            sortedModel.Bits.HasFlag(ViewDependence.Sort) && sortedModel.Reason.Contains("CPU models", StringComparison.Ordinal),
+            "A CPU model sorted by View Depth cannot be evaluated per camera: a camera problem naming why (#285).");
+        Require(CpuParticleCompilation.CameraProblem(Renderer("CpuParticleMetaballRenderer")) is null,
+            "The default metaball graph's unconnected Render View does not make it depend on the camera.");
+        Require(CpuParticleCompilation.CameraProblem(Renderer("CpuParticleSpriteDraw")) is null,
+            "A default CPU sprite faces the camera and runs per camera on its GPU chain: no camera problem.");
+        try
+        {
+            ViewDependenceRules.RequireGpu("Model Renderer", "Card", ViewDependence.Sort, "CPU models are placed on the CPU");
+            throw new InvalidOperationException("A camera-dependent draw without a GPU form compiled.");
+        }
+        catch (InvalidDataException exception)
+        {
+            Require(exception.Message.Contains("'Card'", StringComparison.Ordinal), "The camera error names the renderer.");
+        }
         try
         {
             Config(WithSort(cpu, "Random"));

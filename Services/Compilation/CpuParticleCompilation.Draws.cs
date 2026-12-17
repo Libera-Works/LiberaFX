@@ -86,6 +86,8 @@ public static partial class CpuParticleCompilation
                     ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
                 var metaballMaterial = RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
                 var metaballGraph = RenderGraphCompilation.Compile(draw, resources, options);
+                ViewDependenceRules.RequireGpu("Metaball Renderer", draw.Name, ViewDependenceRules.Of(metaballGraph.Inputs),
+                    NoGpuChain(MetaballDrawTypeId));
                 return (object)new CpuParticleMetaballDescriptor(system.Id, "metaball",
                     Convert.ToBase64String(metaballGraph.Binary), metaballRows,
                     isoLevel, voxelSize, maxGridResolution)
@@ -117,6 +119,8 @@ public static partial class CpuParticleCompilation
                 if (ParticleMaterialBindings.Read(draw.Parameters).Count > 0)
                     throw new InvalidDataException(DecalRenderer.MaterialLinksUnsupported);
                 var decalGraph = RenderGraphCompilation.Compile(draw, resources, options);
+                ViewDependenceRules.RequireGpu("Decal Renderer", draw.Name, ViewDependenceRules.Of(decalGraph.Inputs),
+                    NoGpuChain(DecalDrawTypeId));
                 return (object)new CpuParticleDecalDescriptor(system.Id, "decal",
                     Convert.ToBase64String(decalGraph.Binary), decalRows, maxAngle)
                 {
@@ -152,6 +156,8 @@ public static partial class CpuParticleCompilation
                                 ?? item.Scope.Take(item.Scope.Count - 1).ToArray(), draw.Id, flatIncoming)
                         : throw new InvalidDataException($"Model renderer '{draw.Name}' needs an Engine Model or a Procedural Model on its Model pin.");
                 var modelGraph = RenderGraphCompilation.Compile(draw, resources, options);
+                ViewDependenceRules.RequireGpu("Model Renderer", draw.Name, ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
+                    NoGpuChain(ModelDrawTypeId));
                 return (object)new CpuParticleModelDescriptor(system.Id, "model",
                     Convert.ToBase64String(modelGraph.Binary), modelRows, payload)
                 {
@@ -194,6 +200,8 @@ public static partial class CpuParticleCompilation
                 ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
             var renderGraph = RenderGraphCompilation.Compile(draw, resources, options);
             var (gpuRenderGraph, gpuRenderFallback) = CpuSpriteGpuPayload(draw);
+            ViewDependenceRules.RequireGpu("Sprite Renderer", draw.Name, ViewDependenceRules.Of(renderGraph.Inputs, ParticleSort.Resolve(draw)),
+                gpuRenderGraph is null ? gpuRenderFallback ?? "its Render Graph has no GPU form" : null);
             return (object)new CpuParticleDrawDescriptor(
                 system.Id, path, blend, scale, Convert.ToBase64String(renderGraph.Binary), rows,
                 spriteAnimation,

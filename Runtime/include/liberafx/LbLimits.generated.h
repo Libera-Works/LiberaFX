@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 29;
+inline constexpr std::uint32_t kLbLimitCount = 30;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
@@ -53,6 +53,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"gpu-particle-counts", LimitClass::Guard, "GPU particle live count", "Not read back"},
     {"gpu-time-per-effect", LimitClass::Guard, "GPU time per effect", "Engine-wide only"},
     {"rule-graph-tier", LimitClass::Guard, "Quality tier in rule graphs", "Reads High"},
+    {"godot-camera-view-layers", LimitClass::Constraint, "Godot cameras per camera-dependent draw", "8 cameras by default: the reserved LOD view layers (libera_fx/lod/first_view_layer 13, libera_fx/lod/view_layer_count 8; at most 20)"},
 };
 
 inline constexpr std::uint32_t kLbCounterCount = 9;

@@ -721,6 +721,11 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
         }
+        // #285: CPU renderers that read the camera but cannot be evaluated per camera on the GPU (a compile error too).
+        foreach (var (nodeId, message) in CameraProblems(snapshot))
+        {
+            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
+        }
         // #184: Effect nodes whose file could not be found (only their pins are known; the effect cannot be built).
         foreach (var node in snapshot.Nodes)
         {

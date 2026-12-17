@@ -19,7 +19,11 @@ public enum RenderGraphInputSource : byte
     LodFade = 5
 }
 
-public sealed record RenderGraphInputBinding(Guid NodeId, RenderGraphInputSource Source, int Width, int Index);
+/// <summary>
+/// One host-provided value of a Render Graph. <paramref name="Live"/>: some Render Output slot depends on it (#285: an
+/// unconnected Render View does not make the draw depend on the camera).
+/// </summary>
+public sealed record RenderGraphInputBinding(Guid NodeId, RenderGraphInputSource Source, int Width, int Index, bool Live = true);
 public sealed record RenderGraphOutputBinding(Guid NodeId, string Id, int Width, RenderGraphSpace Space, int Offset);
 
 /// <summary>
@@ -262,6 +266,18 @@ public static class RenderGraphCompilation
             }
         }
 
+        // #285: which inputs reach a Render Output slot (the rest are evaluated but change nothing).
+        var feeding = lowered.Graph.Connections.ToLookup(edge => edge.TargetNodeId, edge => edge.SourceNodeId);
+        var live = new HashSet<Guid>();
+        var pending = new Stack<Guid>(outputs.Select(output => output.NodeId));
+        while (pending.Count > 0)
+        {
+            var id = pending.Pop();
+            if (!live.Add(id)) continue;
+            foreach (var source in feeding[id]) pending.Push(source);
+        }
+        for (var index = 0; index < inputs.Count; index++)
+            if (!live.Contains(inputs[index].NodeId)) inputs[index] = inputs[index] with { Live = false };
         return new LoweredGraph(lowered.Graph, inputs.AsReadOnly(), outputs.AsReadOnly(), offset);
     }
 

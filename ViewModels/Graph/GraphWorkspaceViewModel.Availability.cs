@@ -55,6 +55,24 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     /// <summary>
+    /// #285 (camera-views.md, Per-view evaluation): the CPU renderers of <paramref name="level"/> that read the camera
+    /// but whose Render Graph cannot run on the GPU, where each camera evaluates it; the compile error says the same.
+    /// </summary>
+    internal static IEnumerable<(Guid NodeId, string Message)> CameraProblems(GraphSnapshot level)
+    {
+        foreach (var node in level.Nodes)
+        {
+            if (Services.Compilation.CpuParticleCompilation.CameraProblem(node) is not { } problem) continue;
+            var reads = new List<string>();
+            foreach (var (bit, key) in new[] { (Services.Compilation.ViewDependence.ViewRows, "ViewRows"),
+                         (Services.Compilation.ViewDependence.Projection, "Projection"), (Services.Compilation.ViewDependence.Sort, "Sort") })
+                if (problem.Bits.HasFlag(bit)) reads.Add(LocalizationService.Shared.Get("Camera.PerView.Reads." + key));
+            yield return (node.Id, LocalizationService.Shared.Get("Camera.PerView.NotOnGpu", node.Name,
+                string.Join(LocalizationService.Shared.Get("Camera.PerView.ReadsSeparator"), reads), problem.Reason));
+        }
+    }
+
+    /// <summary>
     /// A pasted node may stay where it is not usable (red frame, compile error) when the document stays valid:
     /// not for containers, stage-bound or boundary nodes, Game I/O or nodes of another graph layer.
     /// </summary>
