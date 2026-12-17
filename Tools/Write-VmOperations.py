@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Write the VM operation tables from Assets/Vm/Operations.json (#144): the C++ header
 Runtime/include/liberafx/LbVmOperations.generated.h and the C# table Services/Compilation/VmOperations.generated.cs.
+#291 (docs/design/shared-contracts.md): also the GPU packet instruction opcodes (the file's gpuInstructions part):
+Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Gpu/LiberaGpu.Core/GpuInstructionOpcode.generated.cs,
+and a scan of the GPU interpreter shaders: every number they compare `op` with must be a listed opcode, and every listed
+opcode must be handled by one of them.
 
 The VM opcode is (operation, types): the compiler picks one from the resolved port types and the runtime dispatches on
 it with no per-lane loop. docs/design/vm-typed-values.md, "Opcode x type specialisation". Run after editing
@@ -15,6 +19,18 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Assets" / "Vm" / "Operations.json"
 TARGET = ROOT / "Runtime" / "include" / "liberafx" / "LbVmOperations.generated.h"
 CSHARP_TARGET = ROOT / "Services" / "Compilation" / "VmOperations.generated.cs"
+GPU_TARGET = ROOT / "Runtime" / "include" / "liberafx" / "gpu" / "LbGpuInstructions.generated.h"
+GPU_CSHARP_TARGET = ROOT / "Gpu" / "LiberaGpu.Core" / "GpuInstructionOpcode.generated.cs"
+# The shaders that interpret LGPK instructions (WorldField.lsl has an `op` of its own: SDF combine modes).
+GPU_INTERPRETERS = [
+    "Runtime/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl",
+    "Runtime/Shared/Shaders/GpuParticle/GpuParticle.lsl",
+    "Runtime/Shared/Shaders/GpuRenderGraph/GpuRenderGraphEval.lsl",
+    "Runtime/Shared/Shaders/GpuTopologyCustom/GpuTopologyCustom.lsl",
+    "Runtime/Shared/Shaders/GpuTopologyRender/GpuTopologyRender.lsl",
+]
+OP_EQUALS = re.compile(r"\bop\s*==\s*(\d+)u")
+OP_RANGE = re.compile(r"\bop\s*>=\s*(\d+)u\s*&&\s*op\s*<=\s*(\d+)u")
 MAX_INPUTS = 4
 MAX_OUTPUTS = 4
 SIGNATURE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*:\s*([A-Z0-9, ]+?)\s*->\s*(.+?)\s*$")
@@ -189,8 +205,109 @@ def render_csharp() -> str:
     return "\n".join(lines)
 
 
+def parse_gpu(data):
+    """The GPU instruction opcodes, checked: unique numbers and ids, and a cpu link that names a CPU operation group
+    or operation id of the same file."""
+    types, operations, system = parse(data)
+    cpu = {operation["id"] for operation in operations} | {operation["operation"] for operation in operations}
+    entries = data["gpuInstructions"]["opcodes"]
+    numbers, ids = set(), set()
+    for entry in entries:
+        if entry["op"] in numbers or entry["id"] in ids:
+            raise SystemExit(f"duplicate GPU opcode {entry['op']} {entry['id']}")
+        numbers.add(entry["op"])
+        ids.add(entry["id"])
+        if "cpu" in entry and entry["cpu"] not in cpu:
+            raise SystemExit(f"GPU opcode {entry['id']}: unknown CPU operation {entry['cpu']}")
+    return sorted(entries, key=lambda entry: entry["op"])
+
+
+def render_gpu() -> str:
+    entries = parse_gpu(json.loads(SOURCE.read_text(encoding="utf-8")))
+    lines = [
+        "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "// #291 GPU packet (LGPK) instruction opcodes: the numbers the GPU interpreters dispatch on.",
+        "#pragma once",
+        "",
+        "#include <cstdint>",
+        "",
+        "namespace liberafx::gpu {",
+        "",
+        "enum class LbGpuInstruction : std::uint32_t {",
+    ]
+    for entry in entries:
+        lines.append(f"    {entry['id']} = {entry['op']},")
+    lines += ["};", "",
+              f"inline constexpr std::uint32_t kLbGpuInstructionLimit = {entries[-1]['op'] + 1};",
+              "",
+              "// The CPU VM operation (group or id in Assets/Vm/Operations.json) an instruction shares its meaning with.",
+              "struct LbGpuInstructionInfo final {",
+              "    LbGpuInstruction op;",
+              "    const char* id;",
+              "    const char* cpu; // empty when there is no CPU twin",
+              "};",
+              "",
+              f"inline constexpr LbGpuInstructionInfo kLbGpuInstructions[{len(entries)}] = {{"]
+    for entry in entries:
+        lines.append(f'    {{LbGpuInstruction::{entry["id"]}, "{entry["id"]}", "{entry.get("cpu", "")}"}},')
+    lines += ["};", "", "} // namespace liberafx::gpu", ""]
+    return "\n".join(lines)
+
+
+def render_gpu_csharp() -> str:
+    entries = parse_gpu(json.loads(SOURCE.read_text(encoding="utf-8")))
+    lines = [
+        "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "namespace LiberaGpu.Core;",
+        "",
+        "/// <summary>#291 GPU packet (LGPK) instruction opcodes, as the GPU interpreters dispatch on them",
+        "/// (Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h has the same numbers).</summary>",
+        "public enum GpuInstructionOpcode : uint",
+        "{",
+    ]
+    for entry in entries:
+        if "comment" in entry:
+            lines.append(f"    /// <summary>{entry['comment'].replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')}</summary>")
+        lines.append(f"    {entry['id']} = {entry['op']},")
+    lines += ["}", ""]
+    return "\n".join(lines)
+
+
+def scan_gpu_interpreters() -> list[str]:
+    """Problems between the opcode table and the interpreter shaders: an unlisted number, or a listed opcode no
+    interpreter handles."""
+    entries = parse_gpu(json.loads(SOURCE.read_text(encoding="utf-8")))
+    listed = {entry["op"]: entry["id"] for entry in entries}
+    handled = set()
+    problems = []
+    for relative in GPU_INTERPRETERS:
+        for number, line in enumerate((ROOT / relative).read_text(encoding="utf-8").splitlines(), start=1):
+            for match in OP_EQUALS.finditer(line):
+                value = int(match.group(1))
+                handled.add(value)
+                if value not in listed:
+                    problems.append(f"{relative}:{number}: op == {value}u is not a GPU opcode in {SOURCE.name}")
+            for match in OP_RANGE.finditer(line):
+                low, high = int(match.group(1)), int(match.group(2))
+                handled.update(range(low, high + 1))
+                for value in range(low, high + 1):
+                    if value not in listed:
+                        problems.append(f"{relative}:{number}: op {low}..{high} includes {value}, not a GPU opcode")
+    for entry in entries:
+        value, op_id = entry["op"], entry["id"]
+        if entry.get("inPackets", True) and value not in handled:
+            problems.append(f"GPU opcode {op_id} ({value}) is handled by no interpreter shader")
+    return problems
+
+
 def main() -> int:
-    outputs = [(TARGET, render()), (CSHARP_TARGET, render_csharp())]
+    outputs = [(TARGET, render()), (CSHARP_TARGET, render_csharp()),
+               (GPU_TARGET, render_gpu()), (GPU_CSHARP_TARGET, render_gpu_csharp())]
+    problems = scan_gpu_interpreters()
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if problems:
+        return 1
     if "--check" in sys.argv:
         stale = False
         for target, content in outputs:

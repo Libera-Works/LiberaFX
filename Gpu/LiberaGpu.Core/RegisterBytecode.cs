@@ -6,36 +6,7 @@ using System.Text;
 
 namespace LiberaGpu.Core;
 
-public enum GpuInstructionOpcode : uint
-{
-    Constant = 0, ReadAttribute = 1, ReadUniform = 2, Add = 3, Sub = 4, Mul = 5, Div = 6,
-    Sin = 7, Cos = 8, Clamp = 9, Min = 10, Max = 11, Normalize = 12, Length = 13,
-    Compose = 14, Select = 15, Random = 16, Component = 17, WriteAttribute = 18,
-    Abs = 19, Floor = 20, Ceil = 21, Round = 22, Frac = 23, Mod = 24, Sign = 25,
-    Pow = 26, Sqrt = 27, Exp = 28, Log = 29, Lerp = 30, Smoothstep = 31, Remap = 32,
-    Dot = 33, Cross = 34, Distance = 35, Saturate = 36,
-    GradientNoise3D = 37, Fbm = 38, Turbulence = 39, CurlNoise = 40, SampleFlowMap = 41,
-    GreaterThan = 42, LessThan = 43, Ease = 48,
-    // Aux = field texture slot; Integer0 = channel | outOfBounds << 4 | nearest << 8; immediate = default value.
-    SampleField = 52, FieldInside = 53,
-    // Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity).
-    WorldField = 54,
-    // Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c).
-    SceneDepth = 55, SceneCollide = 56,
-    // Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream.
-    PointSetSample = 57, PointSetRead = 58, PointSetCount = 59,
-    // #182: a, b, c, d = the four Float4 rows of a matrix; Aux = output (0 position, 1 rotation degrees, 2 scale,
-    // 3 valid, 4 quaternion), in the CPU Decompose Transform's port order.
-    DecomposeTransform = 66,
-    // #175: a = Float condition; records the particle into the Events buffer (header word 14).
-    EmitEvent = 69,
-    // #144 Fast math, per float lane (b broadcast for FAtan2 and FPow, as Pow).
-    FSin = 70, FCos = 71, FTan = 72, FExp = 73, FLog = 74, FAtan2 = 75, FPow = 76,
-    // #270 F-Curve table: a = time, immediate = (time min, steps per second, unit, bias); Aux = the kernel's table
-    // index, which the packet encoder turns into the first word of the table's samples in the constant pool;
-    // Integer0 = samples | bits << 16 | steps << 24 (step markers follow the levels).
-    CurveLut = 77
-}
+// GpuInstructionOpcode: GpuInstructionOpcode.generated.cs (from Assets/Vm/Operations.json, #291).
 public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
 public enum GpuUniformSlot : uint
 {

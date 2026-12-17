@@ -2,8 +2,12 @@
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/gpu/LbGpuGenerationEpoch.h"
 #include "liberafx/gpu/LbGpuEmitterDelta.h"
+#include "liberafx/gpu/LbGpuInstructions.generated.h"
+#include "liberafx/LbVmOperations.generated.h"
 #include "liberafx/math/LbMatrixMath.h"
 #include <cmath>
+#include <cstring>
+#include <iterator>
 #include "GpuVerificationHostTests.h"
 #include "GpuVerificationTopologyTests.h"
 #include <iostream>
@@ -133,6 +137,31 @@ int main() {
             std::cerr << "GPU Emitter Delta differs from the CPU Emitter Input delta (" << worst << ")\n";
             return 1;
         }
+    }
+    // #291: the GPU opcode table (generated from Assets/Vm/Operations.json) is in opcode order, and each CPU link names
+    // a CPU VM operation group or id of the same file.
+    for (auto index = 0u; index < std::size(kLbGpuInstructions); ++index)
+    {
+        const auto &instruction = kLbGpuInstructions[index];
+        if (index > 0u && static_cast<std::uint32_t>(kLbGpuInstructions[index - 1u].op) >= static_cast<std::uint32_t>(instruction.op))
+        {
+            std::cerr << "GPU opcode table out of order at " << instruction.id << "\n";
+            return 1;
+        }
+        if (instruction.cpu[0] == '\0') continue;
+        auto linked = false;
+        for (const auto &operation : liberafx::vm::kLbVmOperations)
+            linked = linked || std::strcmp(operation.id, instruction.cpu) == 0 || std::strcmp(operation.operation, instruction.cpu) == 0;
+        if (!linked)
+        {
+            std::cerr << "GPU opcode " << instruction.id << " links to no CPU operation " << instruction.cpu << "\n";
+            return 1;
+        }
+    }
+    if (static_cast<std::uint32_t>(LbGpuInstruction::WriteAttribute) != 18u || kLbGpuInstructionLimit != 78u)
+    {
+        std::cerr << "GPU opcode numbers changed\n";
+        return 1;
     }
     std::cout << "GPU contract parity checks passed.\n";
     return 0;

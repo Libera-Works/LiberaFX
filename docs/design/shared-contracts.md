@@ -49,10 +49,11 @@ both come from it. The `.lsl` table was planned for #144 stage 6 and was never b
 
 | Copy | What it holds | Kept equal by |
 |---|---|---|
-| `Gpu/LiberaGpu.Core/Model.cs` `enum GpuOp` (0..76) | GPU opcode numbers, including ops that are lowered away before packets (Spring, Arrive, Scalability, Collide Shape, Transform Point/Direction) | nothing but review |
-| `Runtime/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl` (`op == 19u` … `op >= 70u && op <= 76u`), `GpuParticle.lsl` (52–56), `GpuRenderGraphEval.lsl` | the same numbers as literals | engine GPU suites and `GpuMathParityTests` (math only) |
-| `Gpu/LiberaGpu.Core/GpuOperationRegistry.cs` | per-op input ports, defaults, type policy, display and DSL names | .NET tests |
-| `Assets/Vm/Operations.json` | CPU typed opcodes for the same operations under other names (`AddF3`, `FastFunction` …) | nothing links a GPU op to its CPU operation |
+| `Gpu/LiberaGpu.Core/RegisterBytecode.cs` `enum GpuInstructionOpcode` (63 opcodes, 0..77) | the **packet contract**: the numbers in LGPK instructions | nothing but review (until stage 1a) |
+| `Runtime/Shared/Shaders/` interpreters: `GpuShared/GpuInterpreterCore.lsl` (`op == 19u` … `op >= 70u && op <= 76u`), `GpuParticle.lsl` (18, 52–59, 69), `GpuRenderGraph/GpuRenderGraphEval.lsl`, `GpuTopologyCustom.lsl`, `GpuTopologyRender.lsl` (1, 2, 18) | the same numbers as literals | engine GPU suites and `GpuMathParityTests` (math only) |
+| `Gpu/LiberaGpu.Core/Model.cs` `enum GpuOp` (0..76) | authoring node kinds of the GPU graph. Where a node becomes one instruction the number is the same; Spring, Arrive, Scalability, Collide Shape, Transform Point / Direction, Emitter shapes, F-Curve and Reroute are lowered or replaced before packets | converter-internal; never read by a runtime |
+| `Gpu/LiberaGpu.Core/GpuOperationRegistry.cs` | per-node input ports, defaults, type policy, display and DSL names | .NET tests |
+| `Assets/Vm/Operations.json` | CPU typed opcodes for the same operations under other names (`AddF3`, `FastFunction` …) | nothing links a GPU instruction to its CPU operation |
 
 There is no table saying "GPU `Add` (3) is CPU `Add*`". The CPU and GPU sides each have their own number space, which is
 fine. What is missing is one record per **operation** that both number spaces hang from.
@@ -93,49 +94,46 @@ Godot and Unreal glue include `LbGpuParticleLayout.h` and so follow it; Unity's 
 
 ### 3.1 Operators: extend `Assets/Vm/Operations.json`
 
-One file stays the operator definition. It gains a `gpu` part; no second operator file.
+One file stays the operator definition. It gains a `gpuInstructions` part; there is no second operator file. Built in
+stage 1a:
 
 ```jsonc
-{
-  "types": [...],            // unchanged
-  "operations": [            // unchanged: CPU (operation, types) signatures → LbVmOp
-    { "operation": "Add", "signatures": [...], "gpu": "Add" }, ...
-  ],
-  "system": [...],           // unchanged
-  "gpu": {
-    // One entry per GPU opcode, in opcode order; the number is fixed by "op" (prerelease: may still be renumbered
-    // with the packet format, which stays version 1).
-    "operations": [
-      { "op": 3,  "id": "Add",  "operation": "Add",  "interpreter": true },
-      { "op": 60, "id": "Spring", "lowered": "GpuGoalLowering" },          // no interpreter opcode
-      { "op": 70, "id": "FSin", "operation": "FastFunction", "interpreter": true },
-      { "op": 52, "id": "SampleField", "system": true }                    // GPU-only instruction
-    ],
-    "reserved": [ { "op": 18, "why": "version-1 packet WriteAttribute" } ]
-  }
+"gpuInstructions": {
+  "comment": "...",
+  "opcodes": [            // one entry per LGPK instruction opcode; the number is the contract
+    { "op": 0,  "id": "Constant", "inPackets": false, "comment": "..." },  // the encoder moves constants to the pool
+    { "op": 3,  "id": "Add",  "cpu": "Add" },        // cpu: a CPU operation group or id of the same file
+    { "op": 18, "id": "WriteAttribute" },             // GPU-only instruction: no cpu link
+    { "op": 70, "id": "FSin", "cpu": "FSin", "comment": "#144 Fast math ..." },
+    { "op": 77, "id": "CurveLut", "comment": "#270 F-Curve table ..." }
+  ]
 }
 ```
 
-- `operation` links a GPU opcode to the CPU operation group it shares semantics with. The difference tests (§5) use
-  that link to run the same vectors on both.
-- `interpreter: true` means the `.lsl` interpreter must handle the opcode. `lowered` names the C# pass that removes it
-  before packets. `system` marks GPU-only instructions (attribute reads, fields, point sets …).
-- Port lists, defaults and type policies (`GpuOperationRegistry.cs`) stay in C# for now. They are converter
-  (authoring) data, not a runtime contract: the runtime never reads them. They move only if a second reader appears.
+- `cpu` links a GPU instruction to the CPU operation it shares meaning with. The difference tests (§5) use that link
+  to run the same vectors on both.
+- `GpuOp` (authoring node kinds) and `GpuOperationRegistry.cs` (ports, defaults, type policies) stay hand-written C#.
+  They are converter data, not a runtime contract: no runtime reads them.
+- A number may still change before the first release; the packet format stays version 1.
 
-Generated from it (one generator, `Tools/Write-VmOperations.py`, extended):
+Generated by the one generator, `Tools/Write-VmOperations.py`:
 
 | Output | Content |
 |---|---|
-| `LbVmOperations.generated.h` (existing) | unchanged, plus `kLbGpuOp*` constants and a `kLbGpuOperations` table (op, id, interpreter / lowered / system) |
-| `VmOperations.generated.cs` (existing) | unchanged |
-| `Gpu/<converter>/GpuOp.generated.cs` | `enum GpuOp` (replaces the hand-written enum in `Model.cs`; same numbers) |
-| `Runtime/Shared/Shaders/GpuShared/GpuOperations.generated.lsl` | `#define`-free named constants (`static const uint kLbGpuOpAdd = 3u;` in the `.lsl` dialect) imported by `GpuInterpreterCore.lsl`, `GpuParticle.lsl`, `GpuRenderGraphEval.lsl`; the `op == 19u` literals become names |
-| C ABI | `libera_vm_operation_info` / `libera_vm_evaluate` (§4); declarations are hand-written once, the table they serve is generated |
+| `LbVmOperations.generated.h`, `VmOperations.generated.cs` (existing) | unchanged |
+| `Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h` (stage 1a) | `enum class LbGpuInstruction`, `kLbGpuInstructionLimit`, `kLbGpuInstructions` (op, id, CPU link) |
+| `Gpu/LiberaGpu.Core/GpuInstructionOpcode.generated.cs` (stage 1a) | `enum GpuInstructionOpcode`; replaces the hand-written enum, with the same 63 numbers |
+| `Runtime/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` (stage 1b) | named constants imported by the interpreter shaders; the `op == 19u` literals become names |
+| C ABI (stage 1c) | `libera_vm_operation_info` / `libera_vm_evaluate` (§4). Their declarations are hand-written once; the table they serve is generated |
 
-`--check` fails when any output is stale (existing ctest). A new check fails when an `interpreter: true` opcode has no
-branch in the interpreter `.lsl` (a text scan for the generated name), and when a `lowered` op reaches a packet
-(existing encoder validation, made table-driven).
+Checks (stage 1a):
+
+- `--check` (ctest `liberafx_vm_operations_generated`) fails when an output is stale.
+- It scans the five interpreter shaders and fails in two cases:
+  - an `op == N` or `op >= A && op <= B` names a number the table does not list;
+  - a listed opcode with packets is handled by no interpreter.
+- `GpuContractParityTests` checks that the C++ table is in opcode order and that every `cpu` link names an entry of
+  `kLbVmOperations`.
 
 ### 3.2 GPU particle and packet layout: `Assets/Gpu/Layout.json`
 
@@ -310,8 +308,8 @@ Proposed `EffectWorld` split, with no rewrite and no behaviour change:
 | Stage | Content | Needs the naming decision | Tests |
 |---|---|---|---|
 | **0** | This note; decisions recorded | no | — |
-| **1a** | `Operations.json` `gpu` part; generator writes the GPU opcode table (C++ header, C# `GpuOp` replacing `Model.cs`'s enum, same numbers) | no | `--check`; .NET build proves the enum; a ctest compares the generated C++ table with the JSON |
-| **1b** | `GpuOperations.generated.lsl`, interpreter literals → names; `Assets/Gpu/Layout.json` and its outputs (C++, `.lsl` struct, C#, Unity C#) | no | `shaders --verify`; `GpuContractParityTests` reads the JSON; **engine GPU suites (3 engines)** because shader text changes |
+| **1a** (done) | `Operations.json` `gpuInstructions`; the generator writes the C++ table and the C# `GpuInstructionOpcode` (same 63 numbers as the hand-written enum) and scans the interpreter shaders | no | `--check` (shader scan included); .NET build; `GpuContractParityTests` (order, CPU links) |
+| **1b** | `GpuInstructions.generated.lsl`, interpreter literals → names; `Assets/Gpu/Layout.json` and its outputs (C++, `.lsl` struct, C#, Unity C#) | no | `shaders --verify`; `GpuContractParityTests` reads the JSON; **engine GPU suites (3 engines)** because shader text changes |
 | **1c** | C ABI `libera_vm_evaluate`, `libera_vm_operation_info`, `libera_math_evaluate` and the P/Invoke class; move the twin tests to it; delete the C# twins | no | ctest for the ABI; the moved .NET tests |
 | **2** | Rename per §6 (GPU half, then CPU half) | **yes** | full .NET; `shaders --verify`; engine run once |
 | **3** | Operator vectors and the CPU / GPU difference tests over every linked operation (§5); `FCurve.Evaluate` and the SDF bake decided | no | new ctest; engine GPU suites |

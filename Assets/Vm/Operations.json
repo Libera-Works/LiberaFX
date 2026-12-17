@@ -304,5 +304,290 @@
       "id": "Logical",
       "operands": "node, type, dst, inputs..."
     }
-  ]
+  ],
+  "gpuInstructions": {
+    "comment": "#291 GPU packet instruction opcodes (LGPK, docs/design/shared-contracts.md): the numbers the GPU interpreters (Runtime/Shared/Shaders) dispatch on. The number is the contract; gaps are authoring nodes the converter lowers away before packets (GpuOp in Gpu/LiberaGpu.Core/Model.cs). 'inPackets': false marks an instruction the packet encoder removes. 'cpu' links the instruction to the CPU VM operation (group or id above) it shares meaning with, for the CPU / GPU difference tests. Tools/Write-VmOperations.py writes Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Gpu/LiberaGpu.Core/GpuInstructionOpcode.generated.cs, and --check fails when a shader compares op with a number that is not listed here.",
+    "opcodes": [
+      {
+        "op": 0,
+        "id": "Constant",
+        "inPackets": false,
+        "comment": "The packet encoder moves every constant into the constant pool (operands with the constant bit), so no packet carries this instruction."
+      },
+      {
+        "op": 1,
+        "id": "ReadAttribute"
+      },
+      {
+        "op": 2,
+        "id": "ReadUniform"
+      },
+      {
+        "op": 3,
+        "id": "Add",
+        "cpu": "Add"
+      },
+      {
+        "op": 4,
+        "id": "Sub",
+        "cpu": "Subtract"
+      },
+      {
+        "op": 5,
+        "id": "Mul",
+        "cpu": "Multiply"
+      },
+      {
+        "op": 6,
+        "id": "Div",
+        "cpu": "Divide"
+      },
+      {
+        "op": 7,
+        "id": "Sin",
+        "cpu": "Sin"
+      },
+      {
+        "op": 8,
+        "id": "Cos",
+        "cpu": "Cos"
+      },
+      {
+        "op": 9,
+        "id": "Clamp"
+      },
+      {
+        "op": 10,
+        "id": "Min"
+      },
+      {
+        "op": 11,
+        "id": "Max"
+      },
+      {
+        "op": 12,
+        "id": "Normalize"
+      },
+      {
+        "op": 13,
+        "id": "Length"
+      },
+      {
+        "op": 14,
+        "id": "Compose"
+      },
+      {
+        "op": 15,
+        "id": "Select"
+      },
+      {
+        "op": 16,
+        "id": "Random"
+      },
+      {
+        "op": 17,
+        "id": "Component"
+      },
+      {
+        "op": 18,
+        "id": "WriteAttribute"
+      },
+      {
+        "op": 19,
+        "id": "Abs"
+      },
+      {
+        "op": 20,
+        "id": "Floor"
+      },
+      {
+        "op": 21,
+        "id": "Ceil"
+      },
+      {
+        "op": 22,
+        "id": "Round"
+      },
+      {
+        "op": 23,
+        "id": "Frac"
+      },
+      {
+        "op": 24,
+        "id": "Mod"
+      },
+      {
+        "op": 25,
+        "id": "Sign"
+      },
+      {
+        "op": 26,
+        "id": "Pow",
+        "cpu": "Pow"
+      },
+      {
+        "op": 27,
+        "id": "Sqrt",
+        "cpu": "Sqrt"
+      },
+      {
+        "op": 28,
+        "id": "Exp",
+        "cpu": "Exp"
+      },
+      {
+        "op": 29,
+        "id": "Log",
+        "cpu": "Log"
+      },
+      {
+        "op": 30,
+        "id": "Lerp"
+      },
+      {
+        "op": 31,
+        "id": "Smoothstep"
+      },
+      {
+        "op": 32,
+        "id": "Remap"
+      },
+      {
+        "op": 33,
+        "id": "Dot"
+      },
+      {
+        "op": 34,
+        "id": "Cross"
+      },
+      {
+        "op": 35,
+        "id": "Distance"
+      },
+      {
+        "op": 36,
+        "id": "Saturate"
+      },
+      {
+        "op": 37,
+        "id": "GradientNoise3D"
+      },
+      {
+        "op": 38,
+        "id": "Fbm"
+      },
+      {
+        "op": 39,
+        "id": "Turbulence"
+      },
+      {
+        "op": 40,
+        "id": "CurlNoise"
+      },
+      {
+        "op": 41,
+        "id": "SampleFlowMap"
+      },
+      {
+        "op": 42,
+        "id": "GreaterThan"
+      },
+      {
+        "op": 43,
+        "id": "LessThan"
+      },
+      {
+        "op": 48,
+        "id": "Ease"
+      },
+      {
+        "op": 52,
+        "id": "SampleField",
+        "comment": "Aux = field texture slot; Integer0 = channel | outOfBounds << 4 | nearest << 8; immediate = default value."
+      },
+      {
+        "op": 53,
+        "id": "FieldInside"
+      },
+      {
+        "op": 54,
+        "id": "WorldField",
+        "comment": "Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity)."
+      },
+      {
+        "op": 55,
+        "id": "SceneDepth",
+        "comment": "Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c)."
+      },
+      {
+        "op": 56,
+        "id": "SceneCollide"
+      },
+      {
+        "op": 57,
+        "id": "PointSetSample",
+        "comment": "Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream."
+      },
+      {
+        "op": 58,
+        "id": "PointSetRead"
+      },
+      {
+        "op": 59,
+        "id": "PointSetCount"
+      },
+      {
+        "op": 66,
+        "id": "DecomposeTransform",
+        "cpu": "DecomposeTransform",
+        "comment": "#182: a, b, c, d = the four Float4 rows of a matrix; Aux = output (0 position, 1 rotation degrees, 2 scale, 3 valid, 4 quaternion), in the CPU Decompose Transform's port order."
+      },
+      {
+        "op": 69,
+        "id": "EmitEvent",
+        "comment": "#175: a = Float condition; records the particle into the Events buffer (header word 14)."
+      },
+      {
+        "op": 70,
+        "id": "FSin",
+        "cpu": "FSin",
+        "comment": "#144 Fast math, per float lane (b broadcast for FAtan2 and FPow, as Pow)."
+      },
+      {
+        "op": 71,
+        "id": "FCos",
+        "cpu": "FCos"
+      },
+      {
+        "op": 72,
+        "id": "FTan",
+        "cpu": "FTan"
+      },
+      {
+        "op": 73,
+        "id": "FExp",
+        "cpu": "FExp"
+      },
+      {
+        "op": 74,
+        "id": "FLog",
+        "cpu": "FLog"
+      },
+      {
+        "op": 75,
+        "id": "FAtan2",
+        "cpu": "FAtan2"
+      },
+      {
+        "op": 76,
+        "id": "FPow",
+        "cpu": "FPow"
+      },
+      {
+        "op": 77,
+        "id": "CurveLut",
+        "comment": "#270 F-Curve table: a = time, immediate = (time min, steps per second, unit, bias); Aux = the kernel's table index, which the packet encoder turns into the first word of the table's samples in the constant pool; Integer0 = samples | bits << 16 | steps << 24 (step markers follow the levels)."
+      }
+    ]
+  }
 }
