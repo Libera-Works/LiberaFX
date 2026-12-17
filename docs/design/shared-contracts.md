@@ -303,7 +303,175 @@ Proposed `EffectWorld` split, with no rewrite and no behaviour change:
 - `EffectWorld` keeps the order of the phases.
 - Each new `.cpp` gets its Unreal wrapper.
 
-## 8. Stages
+## 8. Node packs: GPU operators as extensions (design, 2026-12-18)
+
+The user's request (2026-12-18):
+
+- Adding a GPU operator must not mean editing or rebuilding the converter.
+- A **node pack** is one definition JSON plus one C# DLL, not one DLL per node.
+- LIBERA FX ships all of its own GPU nodes as one pack.
+- A project adds its own pack the same way, as projects can already add nodes on the CPU side.
+
+Decision 2 still holds: a pack's C# does conversion and emission only, never value maths.
+
+### 8.1 What a project can add today (mirror this)
+
+| Piece | How it is added | Where it runs |
+|---|---|---|
+| Node definitions (ports, parameters, `places`, `runtime.kind`) | JSON files in the profile's **Project node definitions directory** (Settings → Projects). Saved projects record them under `nodes/`. Data only, with no editor rebuild | editor and converter (graph, Inspector, validation) |
+| CPU behaviour of a `custom` node | C++ against the custom node ABI v2 (`LbInteropCustomNodes.h`: `float` values, typed ports, up to 16 in and 8 out, an optional `functionBatch`). It is compiled into the **game** and registered through `FLiberaNativeNodes::Register` (Unreal) or `host::ProjectNodeRegistry` (Unity, Godot), with a `CustomNodePolicy`. The package calls it by type id (`CallParameter` / `CallSignal`) | game runtime, every platform: no runtime loading, because the game build links it |
+| Editor code | trusted extension packages (`liberafx-extension.json` + `IEditorExtension`, `docs/extension-sdk.txt`): commands, providers, Inspectors. Manifest first, explicit trust, the fingerprint is reset when contents change, restart to load | editor process only. Today it is **not** loaded by the headless converter or any runtime |
+| GPU operators | **not possible.** `GpuOp`, `GpuOperationRegistry`, the lowering passes, the node-kind switches and the interpreter `.lsl` are all inside the converter and the shipped shaders | — |
+
+A pack therefore combines three existing ideas:
+
+1. node JSON for the definitions;
+2. the extension loader, given a new `converter` target;
+3. the Shader SDK for the `.lsl`.
+
+The CPU side stays on the custom node ABI.
+
+### 8.2 Pack format
+
+```
+<pack>/
+  liberafx-node-pack.json   manifest: id, version, apiVersion range, assembly (optional), dependencies
+  nodes/*.json              node definitions (existing schema; + "gpu" block naming the pack operator)
+  operators.json            the pack's operators (below)
+  shaders/*.lsl             interpreter functions of the pack's operators (Shader SDK portable source)
+  cpu/                      optional C++ CPU twins for the game build (custom node ABI v2) — source, not loaded
+  <Pack>.dll                optional: handlers for operators that data cannot express
+```
+
+**Ids (proposed, waiting for the user).**
+
+- A pack id is `<owner>.nodes.<area>`, for example `libera.nodes.gpu` or `studio.nodes.gpu`.
+- The `libera.` prefix is reserved for packs that LIBERA FX ships. A project uses its own owner prefix.
+- An operator id is local to its pack, and the full name is `<pack id>/<operator id>` (`libera.nodes.gpu/Add`).
+  Graphs and packages store the full name, never a number, so two projects cannot collide.
+- The name "core" is not used for packs, because it already means the native runtime Core.
+
+**`operators.json`, one entry per operator:**
+
+- `id`;
+- `inputs`: id, type, default, optional, min, max — today's `GpuInputDescriptor`;
+- `outputs`: one or several, with types;
+- `typePolicy`: one of the built-in policies by name (`FloatUnary`, `ArithmeticBroadcast`, …), or `"handler"`;
+- `implementation`, one of:
+  - `{ "lsl": "StudioGpuMyOp" }`: an interpreter instruction that calls this `.lsl` function, element-wise over the
+    operand lanes;
+  - `{ "graph": [...] }`: lowered into other operators (of any loaded pack) by a data template, as Arrive is
+    written in C# today;
+  - `"handler"`: the DLL does it;
+- `cpu`: optional. Either the CPU VM operation it equals (built-in pack only), a custom node type id (C++ in `cpu/`),
+  or `"graph"` (the same template, run on the CPU).
+
+**The DLL contract** lives in a new UI-independent assembly next to `LiberaFx.Extensions.Abstractions`. The converter
+loads it through the extension host's trust and fingerprint rules, with the new `converter` target:
+
+```csharp
+public interface IGpuNodePack { void Register(IGpuOperatorRegistry registry); }
+public interface IGpuOperatorHandler
+{
+    GpuTypeResult InferTypes(IGpuTypeContext context);       // a type rule no built-in policy covers
+    void Lower(IGpuLoweringContext context);                  // replace the node by instructions or other operators;
+                                                              // several outputs (Decompose), helper nodes (Goal, Collide)
+    void DeclareResources(IGpuResourceContext context);       // texture / buffer slots (Fields, Point Sets, depth, flow maps)
+    void Encode(IGpuEncodingContext context);                 // aux / immediate / integer words, constant-pool data (CurveLut)
+    void Validate(IGpuValidationContext context);             // diagnostics with the existing codes
+}
+```
+
+Each context gives access to the graph node, the builder of built-in instructions and diagnostics. It gives **no**
+maths: a pack that needs a folded value asks the C ABI (`libera_vm_evaluate`), as the converter does. With these
+hooks, every operator that is "C# by nature" today becomes pack code instead of converter code:
+
+- Goal, Collide Shape, Scalability, Decompose;
+- CurveLut, flow maps;
+- Fields, Point Sets, Scene Depth.
+
+**Versioning.**
+
+- A pack has a semver `version`. Its `apiVersion` range follows the extension SDK rules.
+- A package records the pack id, the pack version and a content hash for each operator it uses.
+- A graph whose pack is missing keeps its nodes. They show as missing (as missing custom nodes do today) and conversion
+  fails with the pack's name.
+- The package format stays version 1.
+
+**Discovery and trust.**
+
+- The editor looks in two places: the profile's pack folders (next to the node definitions directory) and the bundled
+  `libera.*` packs.
+- The DLL loads only after explicit trust. The data parts (JSON and `.lsl`) need no trust.
+- The headless converter has no UI. It trusts what the project's `packs.lock.json` lists: id, version and DLL hash.
+  CI checks that file into the repository.
+- None of this is a sandbox: a trusted pack DLL is code in the converter process, as editor extensions are.
+
+### 8.3 Runtime side: no C# reaches a runtime
+
+Consoles and iOS forbid both JIT and loading code at run time. A pack therefore reaches the engines only as data and
+as shaders built offline.
+
+**GPU.**
+
+- The interpreter is one fixed shader today (`GpuParticle`, `GpuRenderGraph*`, `GpuTopology*`).
+- The built-in pack keeps instruction numbers 0..1023 (today 0..77, from `Operations.json`).
+- A project with `lsl` operators gets a **project interpreter variant**:
+  - The converter's `shaders` step composes the interpreter modules with the project packs' `.lsl`.
+  - It numbers the pack instructions from 1024, in a stable order: pack id, then operator id.
+  - It writes the variant's engine shader files into the game project: Unity `Assets/`, Unreal a project shader
+    directory, Godot a project folder.
+  - The engine cooks those files like any other shader.
+- Every packet records the hash of its instruction table. An engine whose interpreter variant has another hash
+  refuses the packet and names the pack, so instructions are never silently mis-dispatched.
+- A project still has **one** interpreter, so the GPU pool (#278) and batching (#274) stay as they are.
+- `graph` and `handler` operators that lower to existing instructions need no variant: they run on the stock
+  shaders.
+
+**CPU.**
+
+- The runtime cannot load a pack's code, but the game build can compile it. A pack's CPU twin is therefore C++ in
+  `cpu/`, registered as a custom node in the game, exactly like today's project nodes.
+- The editor's own preview uses the editor's native Core, which has no project C++. A node whose CPU twin is C++ is
+  either previewed in the engine (live preview) or marked "GPU only" in the editor preview.
+- Operators with `cpu: "graph"` (lowered to built-in operations) run everywhere with nothing compiled.
+- Allowed per operator: GPU-only operators (`places` without CPU places), graph-expressed operators (both CPU and
+  GPU), or a C++ twin.
+
+### 8.4 LIBERA's own operators as `libera.nodes.gpu`
+
+| Stage | Content | Engine runs |
+|---|---|---|
+| P1 | Contract assembly, the `converter` target in the extension host (editor and CLI), `packs.lock.json`. `libera.nodes.gpu` is built in the repo and registered through the interface | no (no shader change) |
+| P2 | Move today's built-ins into the pack: the `GpuOperationRegistry` data → `operators.json`; Goal, Collide, Scalability, Decompose, CurveLut and the resource operators → handlers; the node-kind switches (`GpuRenderGraph.cs`, 65 cases; `EffectLengthMeasurement.cs`, 16) → lookups by full name. Instruction numbers do not change | one run per engine (packets must be identical: compare the regenerated fixtures byte for byte first) |
+| P3 | Project interpreter variants: `.lsl` composition, numbering from 1024, the table hash in packets and the engine check, engine output folders | yes, three engines |
+| P4 | CPU twins: `cpu: "graph"` in Converter/Cpu, `cpu/` C++ through the custom node ABI, "GPU only" in the editor preview | yes |
+| P5 | A sample project pack, `docs/extension-sdk.txt`, a site page (EN and JA), MCP descriptions, operator skill | no |
+
+- Size: P1 and P2 are about 4–6 agent days; P3 and P4 together are about 4–6 more.
+- P1 starts after the batch-10 rename, so the pack code is written once under `Converter/Gpu`. The built-in pack's
+  assembly sits beside it (`Converter/Gpu.Nodes/`, assembly `Libera.Nodes.Gpu`).
+- Stage 1a (the instruction table from `Operations.json`) stays the built-in pack's numbering source. Stages 1b (the
+  shared layout) and 1c (the C ABI for values) are unchanged and come first: packs need both.
+
+### 8.5 Trade-offs and recommendation
+
+| | For | Against |
+|---|---|---|
+| Data-only operators (`lsl`, `graph`) | most new maths needs no C# at all; reviewable; safe | `lsl` operators need a project interpreter variant and a shader cook in each engine |
+| Handler DLLs | everything converter-side is extensible, the built-ins included | trusted code in the converter, and the CLI needs a lock file; a public API to keep stable from RC on |
+| CPU twin by C++ custom node | reuses an ABI every engine already supports; works on consoles | the editor preview cannot run it; the user's game must be rebuilt |
+| Graph-expressed CPU twin | runs everywhere, deterministic, no build | only operators that decompose into existing ones |
+
+Recommendation:
+
+1. Build P1 and P2 first. They move the built-ins behind the pack interface with identical packets, and they prove the
+   interface on the hardest real operators.
+2. Then P3 (project `.lsl` operators) and P4.
+3. Project packs start with `graph` and `lsl` operators. `handler` DLLs for projects come with the same release.
+   They use the same interface, so there is no extra cost; the cost is the public API.
+
+## 9. Stages
 
 | Stage | Content | Needs the naming decision | Tests |
 |---|---|---|---|
@@ -318,8 +486,16 @@ Proposed `EffectWorld` split, with no rewrite and no behaviour change:
 Stage 1b and stage 2 both regenerate the engine shaders. If the naming decision comes early, run them as one engine
 pass.
 
-## 9. Open questions
+## 10. Open questions
 
 1. ~~Naming~~: decided A, at the end of batch 10 (§6.3).
-2. `GpuOperationRegistry` port data (inputs, defaults, type policy) stays C# converter data. Recommendation: yes,
-   because the runtime never reads it.
+2. ~~`GpuOperationRegistry` port data~~: replaced by node packs (§8). The user wants extension without converter
+   changes.
+3. Pack ids `<owner>.nodes.<area>` with the reserved `libera.` prefix (§8.2): proposed, waiting for the user.
+4. Project `lsl` operators need a project interpreter variant cooked by each engine (§8.3). Is that acceptable, or
+   should project packs start with `graph` operators only? Recommendation: accept the variant, built in P3.
+5. CPU side of project operators: allow "GPU only" operators and C++ twins through the custom node ABI (§8.3)?
+   Recommendation: yes, both.
+6. The headless converter trusts pack DLLs through `packs.lock.json` in the project (§8.2). Recommendation: yes.
+7. One pack format for CPU and GPU nodes, replacing the bare "Project node definitions directory" over time?
+   Recommendation: yes, with that directory read as an implicit data-only pack.
