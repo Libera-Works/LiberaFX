@@ -133,8 +133,8 @@ public static class DecalRendererTests
                 var size = Marshal.ReadInt32(buffer, 0);
                 var kind = Marshal.ReadInt32(buffer, 4);
                 // decalMaxAngle is followed by the #219 sprite fields (softDistance, cameraFadeStart, cameraFadeLength) and
-                // #226 sortMethod, sortResolution.
-                var maxAngle = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(buffer, size - 40));
+                // #226 sortMethod, sortResolution, and #285 viewDependent, reserved1.
+                var maxAngle = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(buffer, size - 48));
                 Require(kind == 3 && maxAngle == angle, $"Core reads a decal renderer (kind 3, Max angle {angle}): kind {kind}, {maxAngle}.");
             }
             finally
