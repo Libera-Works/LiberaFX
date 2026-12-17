@@ -4,6 +4,7 @@
 #include "LiberaGpuFluid3D.h"
 #include "LiberaGpuSceneDepth.h"
 #include "LiberaGpuPointSetPublish.h"
+#include "LiberaGpuPool.h"
 #include "liberafx/gpu/LbGpuBatch.h"
 
 inline uint32 ComponentPacketWord(const TArray<uint8>& bytes, int32 offset)
@@ -195,7 +196,19 @@ struct FLiberaGpuParticleResources
     ~FLiberaGpuParticleResources();
     FLiberaGpuParticleResources(const FLiberaGpuParticleResources&) = delete;
     auto operator=(const FLiberaGpuParticleResources&) -> FLiberaGpuParticleResources& = delete;
+    // Own particles and custom data. A pooled system (#278, LiberaGpuPool.h) leaves both null and keeps them in its
+    // PoolSlot: read them through ParticleBuffer / CustomBuffer, at ParticleBase.
     TRefCountPtr<FRDGPooledBuffer> Particles;
+    TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe> PoolSlot;
+    auto ParticleBuffer() const -> const TRefCountPtr<FRDGPooledBuffer>&
+    {
+        return PoolSlot ? PoolSlot->Pool->Particles : Particles;
+    }
+    auto CustomBuffer() const -> const TRefCountPtr<FRDGPooledBuffer>&
+    {
+        return PoolSlot ? PoolSlot->Pool->CustomData : CustomData;
+    }
+    auto ParticleBase() const -> uint32 { return PoolSlot ? PoolSlot->ParticleBase() : 0u; }
     // #250 fixed-step render interpolation (render thread, LiberaGpuParticleBlend.cpp): the particles copied just before
     // the last step of an advance, and the mix of that copy and Particles the draw-side passes read while bBlended.
     TRefCountPtr<FRDGPooledBuffer> PreviousParticles, BlendedParticles;
@@ -203,8 +216,10 @@ struct FLiberaGpuParticleResources
     // The particle buffer drawn: the blended one of a fixed-step effect that interpolates, else Particles.
     auto DrawnParticles() const -> const TRefCountPtr<FRDGPooledBuffer>&
     {
-        return bBlended && BlendedParticles ? BlendedParticles : Particles;
+        return bBlended && BlendedParticles ? BlendedParticles : ParticleBuffer();
     }
+    // The ParticleBase of DrawnParticles: the blended copy is the system's own.
+    auto DrawnBase() const -> uint32 { return bBlended && BlendedParticles ? 0u : ParticleBase(); }
     TRefCountPtr<FRDGPooledBuffer> CustomData;
     TRefCountPtr<FRDGPooledBuffer> Registers;
     TRefCountPtr<FRDGPooledBuffer> ExecutionTrace;
@@ -346,6 +361,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // #274 (docs/design/gpu-children.md): the instances of one template (the same asset) with no fallback run their
     // simulation steps in one dispatch per step (LiberaGpuDispatchBatches). BatchKey 0: never batched.
     uint64 BatchKey = 0;
+    // #278: the system keeps its particles in a pool slot (set when the effect loads; batching on and no fallback).
+    bool bPooled = false;
     liberafx::gpu_batch::Fallback BatchFallback = liberafx::gpu_batch::Fallback::Disabled;
     // #108: the constraint solver (LiberaGpuConstraints.h) and the absolute spawn count it binds ids from.
     FLiberaGpuConstraints Constraints;
@@ -479,7 +496,15 @@ struct FLiberaGpuBatchEntry
 {
     TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
     FLiberaGpuFrame Frame;
+    // #278: a state whose steps are collected also queues its #250 copy (before its last step) and mix (after it), so
+    // they keep their place among its steps however late the scope records them. Step: a simulation step.
+    enum class EKind : uint8 { Step, CapturePrevious, Blend } Kind = EKind::Step;
+    float Alpha = -1;
 };
+// Game thread: queues a #250 copy or mix behind the state's collected steps; false when its steps are not collected
+// (no open batch scope, or the state never joins one), so the caller enqueues it at once.
+bool LiberaGpuQueueBatchedRenderStep(const TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& state,
+    FLiberaGpuBatchEntry::EKind kind, float alpha);
 // Render thread: the k-th steps of the systems of one template (BatchKey) with two or more members run in one dispatch
 // per kernel (their particles copied into one scratch pool and back); everything else dispatches as before, in order.
 void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, TArray<FLiberaGpuBatchEntry>&& entries);

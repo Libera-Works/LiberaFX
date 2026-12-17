@@ -63,7 +63,8 @@ LIBERA_GPU_SORT_KERNEL(Scatter)
 #undef LIBERA_GPU_SORT_KERNEL
 
 FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferRef outputs,
-    int32 count, const FLiberaGpuFlowStep& step, const FMatrix44f& view, bool& sorted, const uint32* planOverride)
+    int32 count, const FLiberaGpuFlowStep& step, const FMatrix44f& view, bool& sorted, const uint32* planOverride,
+    uint32 particleBase)
 {
     sorted = step.SortMode > 0 && step.SortMode < 5 && count > 1 && outputs;
     if (!sorted)
@@ -86,6 +87,7 @@ FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef p
         parameters->LiberaGpuParticleSortOutputs = outputsView;
         parameters->LiberaGpuParticleSortKeys = keysView;
         parameters->LiberaGpuParticleSortCapacity = uint32(count);
+        parameters->LiberaGpuParticleSortParticleBase = particleBase; // #278
         parameters->LiberaGpuParticleSortInfo = info;
         parameters->LiberaGpuParticleSortPass = FUintVector4(j, k, 0, 0);
         parameters->LiberaGpuParticleSortCamera[0] = camera;

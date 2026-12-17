@@ -158,7 +158,7 @@ FRDGBufferSRVRef LiberaGpuRenderGraphCustom(FRDGBuilder& graph, FRDGBufferSRVRef
 }
 
 FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
-    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName)
+    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName, uint32 particleBase)
 {
     const auto* step = render.Step;
     FRDGBufferRef program = nullptr, registers = nullptr, outputs = nullptr;
@@ -173,6 +173,7 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
     evaluate->LiberaGpuRenderRegisters = graph.CreateUAV(registers);
     evaluate->LiberaGpuRenderOutputs = graph.CreateUAV(outputs);
     evaluate->LiberaGpuRenderCapacity = uint32(count);
+    evaluate->LiberaGpuRenderParticleBase = particleBase; // #278
     evaluate->LiberaGpuRenderOutputStride = uint32(step->RenderStride);
     evaluate->LiberaGpuRenderTime = render.Time;
     evaluate->LiberaGpuRenderSizeScale = render.SizeScale;

@@ -63,10 +63,11 @@ bool ULiberaGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& b
     ENQUEUE_RENDER_COMMAND(LiberaGpuTestParticleReadback)([state, &bytes, &copied](FRHICommandListImmediate& commandList)
     {
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
-        if (!consumer || !consumer->CanSubmit() || !consumer->Owner->Particles) return;
+        if (!consumer || !consumer->CanSubmit() || !consumer->Owner->ParticleBuffer()) return;
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.TestParticles"));
         FRDGBuilder graph(commandList);
-        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(consumer->Owner->Particles), bytes.Num());
+        AddEnqueueCopyPass(graph, &readback, LiberaGpuOwnParticles(graph, consumer->Owner->ParticleBuffer(),
+            consumer->Owner->ParticleBase(), uint32(state->Capacity)), bytes.Num()); // #278: its pool slot
         graph.Execute();
         if (!WaitForLiberaGpuReadback(commandList, readback) || !consumer->IsCurrent()) return;
         if (const auto* data = readback.Lock(bytes.Num()))
@@ -207,10 +208,11 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
         else consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
         if (!consumer || !consumer->CanSubmit()) return;
         const auto resourceOwner = consumer->Owner;
-        if (!resourceOwner->Particles) return;
+        if (!resourceOwner->ParticleBuffer()) return;
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.DevelopmentSmoke"));
         FRDGBuilder graph(commandList);
-        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->Particles), bytes.Num());
+        AddEnqueueCopyPass(graph, &readback, LiberaGpuOwnParticles(graph, resourceOwner->ParticleBuffer(),
+            resourceOwner->ParticleBase(), uint32(state->Capacity)), bytes.Num()); // #278: its pool slot
         graph.Execute();
         if (!WaitForLiberaGpuReadback(commandList, readback))
         {
@@ -270,7 +272,7 @@ bool ULiberaGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
         if (!consumer) { reason = 1; return; }
         const auto resourceOwner = consumer->Owner;
-        if (!resourceOwner->Particles) { reason = 2; return; }
+        if (!resourceOwner->ParticleBuffer()) { reason = 2; return; }
         if (state->Textures.Num() != 1) { reason = 100 + state->Textures.Num(); return; }
         if (!state->Textures[0].bGenerated) { reason = 3; return; }
         auto owner = state->Textures[0].GeneratedOwner;
@@ -286,7 +288,8 @@ bool ULiberaGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
             TEXT("LiberaGpu.GeneratedFramebuffer"));
         AddClearRenderTargetPass(graph, target);
         auto draw = graph.AllocParameters<FLiberaGpuBillboardPassParameters>();
-        draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(resourceOwner->Particles));
+        draw->VS.ParticleData = graph.CreateSRV(LiberaGpuOwnParticles(graph, resourceOwner->ParticleBuffer(),
+            resourceOwner->ParticleBase(), uint32(state->Capacity))); // #278
         // Orthographic, sized to the billboard: a size-1 particle at the origin covers ~40% of the target
         // whatever the host units (0.008 per unit only fitted centimetre-scaled sizes).
         const auto zoom = .8f / FMath::Max(state->Flow.Last().SizeScale, 1.e-3f);

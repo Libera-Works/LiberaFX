@@ -12,7 +12,6 @@ namespace
 // #274: the steps collected between BeginGpuBatch and EndGpuBatch (game thread only).
 int32 GLiberaGpuBatchDepth = 0;
 bool GLiberaGpuBatching = true;
-bool GLiberaGpuBatchAcrossEffects = false; // #278 prototype B: the pool key leaves out the effect
 TArray<FLiberaGpuBatchEntry> GLiberaGpuBatchQueue;
 }
 
@@ -128,7 +127,7 @@ public:
         else consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(State->ParticleResources);
         if (!consumer) return output;
         const auto resourceOwner = consumer->Owner;
-        auto particles = resourceOwner->Particles ? graph.RegisterExternalBuffer(resourceOwner->Particles) : nullptr;
+        auto particles = resourceOwner->ParticleBuffer() ? graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()) : nullptr;
         // Sprite and model steps draw through engine instancing (LiberaGpuModelRenderer.cpp), not here.
         if (particles && consumer->Selector == 0)
         {
@@ -793,10 +792,12 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->Capacity = Effect->GetCapacity();
         state->CustomFloatStride = Effect->GetCustomFloatStride();
         state->BatchFallback = Effect->GetBatchFallback(); // #274
-        // #274: one pool per effect's program object; #278 prototype B: per program content (every effect of the package).
-        state->BatchKey = GLiberaGpuBatchAcrossEffects && !Effect->GetContentHash().IsEmpty()
+        // #278: one pool per program content, across effects and packages (the packets are compared too, LiberaGpuPool).
+        // Batching off (comparisons) keeps the system's own buffers.
+        state->BatchKey = !Effect->GetContentHash().IsEmpty()
             ? (CityHash64(reinterpret_cast<const char*>(*Effect->GetContentHash()), Effect->GetContentHash().Len() * sizeof(TCHAR)) | 1ull)
             : reinterpret_cast<uint64>(Effect.Get());
+        state->bPooled = GLiberaGpuBatching && state->BatchFallback == liberafx::gpu_batch::Fallback::None;
         state->Kernels = Effect->GetKernels();
         state->Flow = Effect->GetFlow();
         state->Constraints = Effect->GetConstraints();
@@ -1022,11 +1023,12 @@ bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
             ENQUEUE_RENDER_COMMAND(LiberaGpuClearStoppedParticles)(
                 [resources = State->ParticleResources](FRHICommandListImmediate& commands)
                 {
-                    if (!resources->Particles) return; // never dispatched: already empty
+                    if (!resources->ParticleBuffer()) return; // never dispatched: already empty
                     resources->PreviousParticles = nullptr; // #250: nothing to mix with any more
                     resources->bBlended = false;
                     FRDGBuilder graph(commands);
-                    AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(resources->Particles)), 0u);
+                    if (resources->PoolSlot) LiberaGpuClearPoolSlot(graph, *resources->PoolSlot); // #278: its slot only
+                    else AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(resources->Particles)), 0u);
                     graph.Execute();
                 });
             SpawnCursor = 0;
@@ -1138,8 +1140,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
     SpawnTotal += count;
     auto state = State;
-    if (GLiberaGpuBatchDepth > 0 && GLiberaGpuBatching && state->BatchKey != 0 &&
-        state->BatchFallback == liberafx::gpu_batch::Fallback::None)
+    if (GLiberaGpuBatchDepth > 0 && state->bPooled)
     {
         GLiberaGpuBatchQueue.Add({state, frame}); // #274: recorded by EndGpuBatch
         return;
@@ -1148,6 +1149,18 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     {
         state->Dispatch(commandList, frame);
     });
+}
+
+bool LiberaGpuQueueBatchedRenderStep(const TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& state,
+    FLiberaGpuBatchEntry::EKind kind, float alpha)
+{
+    check(IsInGameThread());
+    if (GLiberaGpuBatchDepth == 0 || !state || !state->bPooled) return false;
+    auto entry = FLiberaGpuBatchEntry{state, FLiberaGpuFrame{}};
+    entry.Kind = kind;
+    entry.Alpha = alpha;
+    GLiberaGpuBatchQueue.Add(MoveTemp(entry));
+    return true;
 }
 
 void ULiberaGpuEffectRuntime::BeginGpuBatch()
@@ -1160,7 +1173,7 @@ void ULiberaGpuEffectRuntime::EndGpuBatch()
 {
     check(IsInGameThread() && GLiberaGpuBatchDepth > 0);
     if (--GLiberaGpuBatchDepth > 0 || GLiberaGpuBatchQueue.IsEmpty()) return;
-    if (GLiberaGpuBatchQueue.Num() == 1) // nothing to share: the plain dispatch, as without a batch scope
+    if (GLiberaGpuBatchQueue.Num() == 1 && GLiberaGpuBatchQueue[0].Kind == FLiberaGpuBatchEntry::EKind::Step) // nothing to share
     {
         auto entry = MoveTemp(GLiberaGpuBatchQueue[0]);
         GLiberaGpuBatchQueue.Reset();
@@ -1183,10 +1196,14 @@ void ULiberaGpuEffectRuntime::SetGpuBatching(bool enabled)
     GLiberaGpuBatching = enabled;
 }
 
-void ULiberaGpuEffectRuntime::SetGpuBatchAcrossEffects(bool enabled)
+void ULiberaGpuEffectRuntime::ReadGpuPoolTotals(uint64& pools, uint64& slots, uint64& usedSlots, uint64& bytes, uint64& usedBytes)
 {
-    check(IsInGameThread());
-    GLiberaGpuBatchAcrossEffects = enabled;
+    const auto totals = LiberaGpuReadPoolTotals();
+    pools = totals.Pools;
+    slots = totals.Slots;
+    usedSlots = totals.UsedSlots;
+    bytes = totals.Bytes;
+    usedBytes = totals.UsedBytes;
 }
 
 bool ULiberaGpuEffectRuntime::IsGpuBatching()

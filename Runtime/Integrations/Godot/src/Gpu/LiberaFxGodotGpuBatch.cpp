@@ -152,6 +152,7 @@ void writeInstanceRows(std::uint8_t* rows, std::uint32_t slot, const Emitter& em
     putFloat(row + 16, step.delta);
     putFloat(row + 20, step.time);
     putWord(row + 24, emitter.qualityTier);
+    putFloat(row + 28, 1.0f); // #278: active
     // Row 2: EmitterPosition stays zero (simulation is emitter-local, as on the single path).
     for (auto i = 0u; i < 16u; ++i) putFloat(row + 48 + i * 4u, emitter.emitterTransform[i]);
     putWord(row + 112, slot * liberafx::gpu_batch::kLbFieldMappingRows);

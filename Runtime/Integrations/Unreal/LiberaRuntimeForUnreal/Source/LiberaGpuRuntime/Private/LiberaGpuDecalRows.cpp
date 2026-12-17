@@ -76,15 +76,15 @@ bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
             if (!readback->bPending[index]) free = index;
         if (free < 0) return; // never wait: a busy ring skips this frame
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
-        if (!consumer || !consumer->Owner->Particles) return;
+        if (!consumer || !consumer->Owner->ParticleBuffer()) return;
         FRDGBuilder graph(commandList);
         {
             RDG_EVENT_SCOPE(graph, "LiberaGpu.DecalRows");
             const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-            const auto customData = consumer->Owner->CustomData ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomData)) : nullptr;
+            const auto customData = consumer->Owner->CustomBuffer() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomBuffer())) : nullptr;
             const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
             if (const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,
-                    *state->ProfileName))
+                    *state->ProfileName, consumer->Owner->DrawnBase()))
             {
                 if (!readback->Readbacks[free]) readback->Readbacks[free] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.DecalRows"));
                 readback->Bytes[free] = uint32(count) * uint32(step->RenderStride) * 4u;

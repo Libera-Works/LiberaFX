@@ -28,20 +28,10 @@ void LiberaGpuCountParticleResources(int64 change)
     GLiberaGpuLiveResources += change;
 }
 
-std::atomic<uint64> GLiberaGpuPools{0}, GLiberaGpuPoolSlots{0}, GLiberaGpuPoolBytes{0};
-
-void LiberaGpuCountPool(uint64 slots, uint64 bytes)
-{
-    ++GLiberaGpuPools;
-    GLiberaGpuPoolSlots += slots;
-    GLiberaGpuPoolBytes += bytes;
-}
-
 FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts()
 {
     return {GLiberaGpuGraphs.load(), GLiberaGpuPasses.load(), GLiberaGpuUploads.load(),
-        uint64(FMath::Max<int64>(0, GLiberaGpuLiveResources.load())), GLiberaGpuPools.load(), GLiberaGpuPoolSlots.load(),
-        GLiberaGpuPoolBytes.load()};
+        uint64(FMath::Max<int64>(0, GLiberaGpuLiveResources.load()))};
 }
 
 auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
@@ -115,16 +105,25 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         };
         const auto customCount = FMath::Max(1u, uint32(Capacity) * CustomFloatStride);
         const auto registerCount = FMath::Max(1u, uint32(Capacity) * MaximumRegisters);
-        particles = copy(copySource->Particles, FRDGBufferDesc::CreateStructuredDesc(80, Capacity),
-            TEXT("LiberaGpu.InactiveParticles"), uint64(Capacity) * 80);
-        customData = copy(copySource->CustomData, FRDGBufferDesc::CreateStructuredDesc(4, customCount),
-            TEXT("LiberaGpu.InactiveCustom"), uint64(customCount) * 4);
+        // #278: a pooled source is read at its slot.
+        const auto copyAt = [&](const TRefCountPtr<FRDGPooledBuffer>& source, const FRDGBufferDesc& description,
+            const TCHAR* name, uint64 offset, uint64 bytes)
+        {
+            auto target = graph.CreateBuffer(description, name);
+            AddCopyBufferPass(graph, target, 0, graph.RegisterExternalBuffer(source), offset, bytes);
+            return target;
+        };
+        particles = copyAt(copySource->ParticleBuffer(), FRDGBufferDesc::CreateStructuredDesc(80, Capacity),
+            TEXT("LiberaGpu.InactiveParticles"), uint64(copySource->ParticleBase()) * 80, uint64(Capacity) * 80);
+        customData = copyAt(copySource->CustomBuffer(), FRDGBufferDesc::CreateStructuredDesc(4, customCount),
+            TEXT("LiberaGpu.InactiveCustom"), uint64(copySource->ParticleBase()) * CustomFloatStride * 4, uint64(customCount) * 4);
         registers = copy(copySource->Registers, FRDGBufferDesc::CreateStructuredDesc(4, registerCount),
             TEXT("LiberaGpu.InactiveRegisters"), uint64(registerCount) * 4);
         resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);
         resourceOwner->CustomData = graph.ConvertToExternalBuffer(customData);
         resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
-        sourceParticles = graph.RegisterExternalBuffer(copySource->Particles);
+        sourceParticles = copyAt(copySource->ParticleBuffer(), FRDGBufferDesc::CreateStructuredDesc(80, Capacity),
+            TEXT("LiberaGpu.InactiveSource"), uint64(copySource->ParticleBase()) * 80, uint64(Capacity) * 80);
         identityIds = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(8, Capacity), TEXT("LiberaGpu.IdentityIds"));
         expectedBirths = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, Capacity), TEXT("LiberaGpu.ExpectedBirths"));
         receipt = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 9), TEXT("LiberaGpu.ParticleReceipt"));
@@ -147,6 +146,24 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             sourceIds = CreateStructuredBuffer(graph, TEXT("LiberaGpu.EmptyIdentity"), 8, 1, &zeroId, 8);
             sourceReceipt = CreateStructuredBuffer(graph, TEXT("LiberaGpu.EmptyReceipt"), 4, 9, zeroReceipt.data(), 36);
         }
+    }
+    else if (resourceOwner->PoolSlot || (bPooled && !resourceOwner->Particles && !resourceOwner->PhysicalBudget
+#if WITH_DEV_AUTOMATION_TESTS
+        && TestInitialParticles.IsEmpty()
+#endif
+        && (resourceOwner->PoolSlot = LiberaGpuAllocatePoolSlot(graph, BatchKey, uint32(Capacity), CustomFloatStride, Kernels))))
+    {
+        // #278: particles and custom data in the pool slot; registers stay the system's own scratch.
+        particles = graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer());
+        customData = graph.RegisterExternalBuffer(resourceOwner->CustomBuffer());
+        if (!resourceOwner->Registers)
+        {
+            registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * MaximumRegisters)), TEXT("LiberaGpu.Registers"));
+            resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
+            resourceOwner->PreviousParticles = nullptr; // #250: new particles have no previous step
+            resourceOwner->bBlended = false;
+        }
+        else registers = graph.RegisterExternalBuffer(resourceOwner->Registers);
     }
     else
     {
@@ -345,6 +362,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuVolumeFields = graph.CreateSRV(volumeFields);
             parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
             parameters->LiberaGpuCapacity = Capacity;
+            parameters->LiberaGpuParticleBase = resourceOwner->ParticleBase(); // #278
             parameters->LiberaGpuSpawnStart = start;
             parameters->LiberaGpuSpawnCount = count;
             parameters->LiberaGpuDeltaTime = frame.Delta;

@@ -31,7 +31,8 @@ auto ReadLiberaGpuSelectedDiagnostic(FRHICommandListImmediate& commands,
     }
     const auto work = MakeShared<FLiberaGpuSelectedReadback, ESPMode::ThreadSafe>(selected->Owner);
     FRDGBuilder graph(commands);
-    AddEnqueueCopyPass(graph, &work->SourceData, graph.RegisterExternalBuffer(work->Source->Particles), bytes.Num());
+    AddEnqueueCopyPass(graph, &work->SourceData, LiberaGpuOwnParticles(graph, work->Source->ParticleBuffer(),
+        work->Source->ParticleBase(), uint32(bytes.Num() / 80)), bytes.Num()); // #278
     graph.Execute();
     work->Fence = RHICreateGPUFence(TEXT("LiberaGpu.SelectedDiagnostic"));
     if (work->Fence) commands.WriteGPUFence(work->Fence);
@@ -74,7 +75,8 @@ static auto CompleteLiberaGpuSelected(FRHICommandListImmediate& commands,
     work->Candidate = state->RecordInactiveFrame(commands, frame, error, source->Owner, next->Host);
     if (!work->Candidate) return false;
     FRDGBuilder graph(commands);
-    AddEnqueueCopyPass(graph, &work->SourceData, graph.RegisterExternalBuffer(work->Source->Particles), state->Capacity * 80);
+    AddEnqueueCopyPass(graph, &work->SourceData, LiberaGpuOwnParticles(graph, work->Source->ParticleBuffer(),
+        work->Source->ParticleBase(), uint32(state->Capacity)), state->Capacity * 80); // #278
     AddEnqueueCopyPass(graph, &work->Receipt, graph.RegisterExternalBuffer(work->Candidate->ParticleReceipt), 36);
     AddEnqueueCopyPass(graph, &work->Selector, graph.RegisterExternalBuffer(work->Candidate->FrameSelector), 4);
     AddEnqueueCopyPass(graph, &work->Particles, graph.RegisterExternalBuffer(work->Candidate->Particles), state->Capacity * 80);
@@ -251,7 +253,7 @@ bool ULiberaGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents,
             error=TEXT("Private empty initialization could not be recorded.");
             return; // No initialized root if producer/fence recording failed.
         }
-        if (!state->ParticleResources->Particles) return;
+        if (!state->ParticleResources->ParticleBuffer()) return;
         auto initial = std::make_shared<FLiberaGpuSelectedFrame>(state->ParticleResources);
         initial->Host = host;
         state->ParticleResources->VerificationHost = host;

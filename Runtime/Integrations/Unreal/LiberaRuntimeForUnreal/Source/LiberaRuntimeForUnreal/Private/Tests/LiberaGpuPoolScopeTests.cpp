@@ -1,12 +1,11 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-// #278 (docs/design/gpu-children.md §8.3): the GPU children pool scope, measured before stage 2 is built. Many placed effects
-// of one package (gpu-children-small.lfxp: 256 particles a child; gpu-children.lfxp: 4,096) each start 1 / 4 / 16 children:
-// - unbatched: every system on its own dispatches;
-// - A: one pool per (effect, template, system), today's #274 stage 1;
-// - B (prototype): one pool per (package content, template, system) across the effects, one batch scope around every
-//   effect's frame (ULiberaGpuEffectRuntime::SetGpuBatchAcrossEffects).
-// Libera.Runtime.GpuPoolScope.Timings: render graphs, simulation passes, uploads and ms per frame (measure lock only).
-// Libera.Runtime.GpuPoolScope.Equal: 16 effects x 4 children hold the same particle bytes in all three.
+// #278 (docs/design/gpu-children.md §8): the shared GPU particle pools. Many placed effects of one package
+// (gpu-children-small.lfxp: 256 particles a child; gpu-children.lfxp: 4,096) each start 1 / 4 / 16 children:
+// - unbatched: every system keeps buffers of its own and dispatches alone (SetGpuBatching(false));
+// - pooled: every batchable system lives in the pool of its program content, across effects; the shared effect world's
+//   advance is one batch scope (LiberaSharedEffectWorld.cpp), so a pool steps once per kernel.
+// Libera.Runtime.GpuPoolScope.Timings: render graphs, simulation passes, uploads, pools and ms per frame (measure lock only).
+// Libera.Runtime.GpuPoolScope.Equal: 16 effects x 4 children hold the same particle bytes both ways.
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -28,12 +27,11 @@
 
 namespace
 {
-enum class ELbPoolMode : uint8 { Unbatched, WithinEffect, AcrossEffects };
+enum class ELbPoolMode : uint8 { Unbatched, Pooled };
 
 const TCHAR* PoolModeName(ELbPoolMode mode)
 {
-    return mode == ELbPoolMode::Unbatched ? TEXT("unbatched") : mode == ELbPoolMode::WithinEffect ? TEXT("A within effect")
-        : TEXT("B across effects");
+    return mode == ELbPoolMode::Unbatched ? TEXT("unbatched") : TEXT("pooled");
 }
 
 // One isolated game world with `effects` placed effects of one package.
@@ -42,13 +40,12 @@ struct FLbPoolScopeScene
     UWorld* World = nullptr;
     TArray<ULiberaSpawnableComponent*> Effects;
     TArray<AActor*> Actors;
-    ELbPoolMode Mode = ELbPoolMode::WithinEffect;
+    ELbPoolMode Mode = ELbPoolMode::Pooled;
 
     bool Create(FAutomationTestBase& test, const TArray<uint8>& bytes, int32 effects, ELbPoolMode mode)
     {
         Mode = mode;
         ULiberaGpuEffectRuntime::SetGpuBatching(mode != ELbPoolMode::Unbatched);
-        ULiberaGpuEffectRuntime::SetGpuBatchAcrossEffects(mode == ELbPoolMode::AcrossEffects);
         auto* package = NewObject<ULiberaSpawnableAsset>();
         if (!test.TestEqual(TEXT("Accept the package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
@@ -97,18 +94,14 @@ struct FLbPoolScopeScene
         Effects.Reset();
         Actors.Reset();
         ULiberaGpuEffectRuntime::SetGpuBatching(true);
-        ULiberaGpuEffectRuntime::SetGpuBatchAcrossEffects(false);
     }
-    // One frame of every effect; B wraps them in one batch scope (where the shared effect world would put it).
+    // One frame of every effect; the shared effect world's advance (post actor tick) opens the batch scope itself.
     void Frame()
     {
         World->TimeSeconds += 1.0 / 60;
-        const auto across = Mode == ELbPoolMode::AcrossEffects;
-        if (across) ULiberaGpuEffectRuntime::BeginGpuBatch();
         for (auto* effect : Effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, 1.0f / 60);
         for (auto* effect : Effects) effect->UpdateOwnerPresentation();
-        if (across) ULiberaGpuEffectRuntime::EndGpuBatch();
     }
     bool Fire(FAutomationTestBase& test, int32 from, int32 to)
     {
@@ -153,8 +146,8 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
     auto cases = TArray<FCase>{{TEXT("gpu-children.lfxp"), 1}, {TEXT("gpu-children.lfxp"), 16}, {TEXT("gpu-children-small.lfxp"), 1},
         {TEXT("gpu-children-small.lfxp"), 16}, {TEXT("gpu-children-small.lfxp"), 100}, {TEXT("gpu-children-small.lfxp"), 500}};
     // A narrower run: -LiberaPoolScopeEffects=1,100,500 (small fixture), -LiberaPoolScopeChildren=1,
-    // -LiberaPoolScopeModes=1,0,1,0 (0 unbatched, 1 A, 2 B; repeats in this order).
-    auto modes = TArray<ELbPoolMode>{ELbPoolMode::Unbatched, ELbPoolMode::WithinEffect, ELbPoolMode::AcrossEffects};
+    // -LiberaPoolScopeModes=1,0,1,0 (0 unbatched, 1 pooled; repeats in this order).
+    auto modes = TArray<ELbPoolMode>{ELbPoolMode::Unbatched, ELbPoolMode::Pooled};
     auto childCounts = TArray<int32>{1, 4, 16};
     auto option = FString{};
     if (FParse::Value(FCommandLine::Get(), TEXT("LiberaPoolScopeEffects="), option, false))
@@ -171,7 +164,7 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
         auto parts = TArray<FString>{};
         option.ParseIntoArray(parts, TEXT(","));
         modes.Reset();
-        for (const auto& part : parts) modes.Add(static_cast<ELbPoolMode>(FMath::Clamp(FCString::Atoi(*part), 0, 2)));
+        for (const auto& part : parts) modes.Add(static_cast<ELbPoolMode>(FMath::Clamp(FCString::Atoi(*part), 0, 1)));
     }
     for (const auto& item : cases)
     {
@@ -212,12 +205,13 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
                     gpu += done - recorded;
                 }
                 const auto after = LiberaGpuReadDispatchCounts();
+                uint64 pools = 0, slots = 0, used = 0, poolBytes = 0, usedBytes = 0;
+                ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
                 AddInfo(FString::Printf(TEXT("pool scope: %s, %d effects x %d children, %s: per frame %.1f render graphs, %.1f simulation passes, ")
-                    TEXT("%.1f uploads, %.1f pools, %.1f pool slots, %.3f MiB pool storage; ms per frame: game %.3f, render thread %.3f, ")
-                    TEXT("GPU wait %.3f, total %.3f"), item.File, item.Effects, count,
+                    TEXT("%.1f uploads; shared GPU pools %llu, slots %llu (%llu used), %.3f MiB (%.3f MiB used); ms per frame: game %.3f, ")
+                    TEXT("render thread %.3f, GPU wait %.3f, total %.3f"), item.File, item.Effects, count,
                     PoolModeName(mode), double(after.Graphs - before.Graphs) / Frames, double(after.Passes - before.Passes) / Frames,
-                    double(after.Uploads - before.Uploads) / Frames, double(after.Pools - before.Pools) / Frames,
-                    double(after.PoolSlots - before.PoolSlots) / Frames, double(after.PoolBytes - before.PoolBytes) / Frames / (1024.0 * 1024.0),
+                    double(after.Uploads - before.Uploads) / Frames, pools, slots, used, poolBytes / (1024.0 * 1024.0), usedBytes / (1024.0 * 1024.0),
                     game * 1000 / Frames, render * 1000 / Frames, gpu * 1000 / Frames, (game + render + gpu) * 1000 / Frames));
                 TestTrue(TEXT("The children simulate on the GPU"), after.Passes > before.Passes);
             }
@@ -246,7 +240,7 @@ bool FLiberaGpuPoolScopeReleaseTest::RunTest(const FString&)
     FlushRenderingCommands();
     const auto before = LiberaGpuReadDispatchCounts().LiveParticleResources;
     auto scene = FLbPoolScopeScene{};
-    if (!scene.Create(*this, bytes, 8, ELbPoolMode::WithinEffect) || !scene.Fire(*this, 0, 4))
+    if (!scene.Create(*this, bytes, 8, ELbPoolMode::Pooled) || !scene.Fire(*this, 0, 4))
     {
         scene.Destroy();
         return false;
@@ -305,6 +299,7 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Read gpu-children.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-children.lfxp")))))
         return false;
     // 16 effects x 4 children, 90 frames on: every system's particle buffer, sorted (the systems differ by position).
+    uint64 sharedPools = 0, sharedUsed = 0;
     const auto run = [&](ELbPoolMode mode, TArray<TArray<uint8>>& particles, uint64& passes) -> bool
     {
         auto scene = FLbPoolScopeScene{};
@@ -317,6 +312,8 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
             FlushRenderingCommands();
         }
         passes = LiberaGpuReadDispatchCounts().Passes - before.Passes;
+        uint64 slots = 0, poolBytes = 0, usedBytes = 0;
+        if (mode == ELbPoolMode::Pooled) ULiberaGpuEffectRuntime::ReadGpuPoolTotals(sharedPools, slots, sharedUsed, poolBytes, usedBytes);
         for (auto* actor : scene.Actors)
         {
             auto objects = TArray<UObject*>{};
@@ -338,18 +335,19 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
         });
         return true;
     };
-    TArray<TArray<uint8>> results[3];
-    uint64 passes[3] = {};
-    const ELbPoolMode modes[] = {ELbPoolMode::Unbatched, ELbPoolMode::WithinEffect, ELbPoolMode::AcrossEffects};
-    for (auto index = 0; index < 3; ++index)
+    TArray<TArray<uint8>> results[2];
+    uint64 passes[2] = {};
+    const ELbPoolMode modes[] = {ELbPoolMode::Unbatched, ELbPoolMode::Pooled};
+    for (auto index = 0; index < 2; ++index)
         if (!run(modes[index], results[index], passes[index])) return false;
-    AddInfo(FString::Printf(TEXT("16 effects x 4 children, 90 frames: %llu simulation passes unbatched, %llu A within effect, %llu B across effects"),
-        passes[0], passes[1], passes[2]));
-    for (auto index = 0; index < 3; ++index)
+    AddInfo(FString::Printf(TEXT("16 effects x 4 children, 90 frames: %llu simulation passes unbatched, %llu pooled; %llu shared pools, ")
+        TEXT("%llu slots used"), passes[0], passes[1], sharedPools, sharedUsed));
+    for (auto index = 0; index < 2; ++index)
         TestEqual(*FString::Printf(TEXT("%s: 64 systems read"), PoolModeName(modes[index])), results[index].Num(), 64);
-    TestTrue(TEXT("A takes fewer passes than unbatched"), passes[1] < passes[0]);
-    TestTrue(TEXT("B takes fewer passes than A"), passes[2] < passes[1]);
-    for (auto mode = 1; mode < 3; ++mode)
+    TestTrue(TEXT("Pooled takes fewer passes than unbatched"), passes[1] < passes[0]);
+    // One pool per program content across the 16 effects: the 64 children share theirs.
+    TestTrue(TEXT("The 64 children share pools across the effects"), sharedUsed >= 64 && sharedPools * 16 <= sharedUsed);
+    for (auto mode = 1; mode < 2; ++mode)
         if (results[mode].Num() == results[0].Num())
             for (auto index = 0; index < results[0].Num(); ++index)
                 if (!TestTrue(*FString::Printf(TEXT("%s, system %d: the same particle bytes as unbatched"), PoolModeName(modes[mode]), index),

@@ -1,7 +1,7 @@
-// #274 (docs/design/gpu-children.md): the simulation steps of systems of one template run as one interpreter pass per
-// kernel. Stage 1: each member's particles and custom data are copied into a slice of one scratch pool, the pass runs
-// over slots x capacity with the per-instance values (counts, seed, delta, time, emitter rows) as data in the Instances
-// table, and the slices are copied back. Time, delta, seed and step count never split a batch.
+// #274 / #278 (docs/design/gpu-children.md): the simulation steps of the systems of one pool (one program content, in
+// any effect or package) run as one interpreter pass per kernel over a range of its slots, with the per-instance
+// values (counts, seed, delta, time, emitter rows) as data in the Instances table. The particles live in the pool, so
+// nothing is copied. Time, delta, seed and step count never split a batch.
 #include "LiberaGpuState.h"
 #include "LiberaGpuPointSetPublish.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
@@ -10,7 +10,6 @@
 
 // The same counters as LiberaGpuParticleDispatch.cpp.
 void LiberaGpuCountDispatch(uint64 graphs, uint64 passes, uint64 uploads);
-void LiberaGpuCountPool(uint64 slots, uint64 bytes);
 
 namespace
 {
@@ -29,7 +28,7 @@ bool CanJoin(const FLiberaGpuState& state)
 {
     const auto& owner = state.ParticleResources.Get();
     return state.BatchFallback == liberafx::gpu_batch::Fallback::None && !state.bFluid2D && !state.Volume &&
-        state.Capacity > 0 && owner.Particles && owner.CustomData && owner.Registers && !owner.PhysicalBudget &&
+        state.Capacity > 0 && owner.PoolSlot && owner.Registers && !owner.PhysicalBudget &&
         !owner.bWriteSealed && !owner.ExecutionTrace && !state.Programs.IsEmpty() &&
         state.Programs.Num() == state.Kernels.Num() && !state.Constraints.bEnabled && state.Topologies.IsEmpty() &&
         !state.FieldReadback && state.ParticleFields.IsEmpty() && state.EventSpawnPerEvent == 0 && !state.RecordsEvents();
@@ -65,7 +64,7 @@ void WriteInstanceRows(FVector4f* rows, uint32 slot, uint32 spawnStart, uint32 s
     auto* row = rows + slot * liberafx::gpu_batch::kLbInstanceRows;
     row[0] = FVector4f(FMath::AsFloat(spawnStart), FMath::AsFloat(spawnCount), FMath::AsFloat(spawnTotal),
         FMath::AsFloat(frame.Seed));
-    row[1] = FVector4f(frame.Delta, frame.Time, FMath::AsFloat(frame.QualityTier), 0.0f);
+    row[1] = FVector4f(frame.Delta, frame.Time, FMath::AsFloat(frame.QualityTier), 1.0f); // w: active (#278)
     row[2] = FVector4f(frame.Position, 0.0f);
     for (auto r = 0; r < 4; ++r)
         row[3 + r] = FVector4f(frame.EmitterTransform.M[r][0], frame.EmitterTransform.M[r][1],
@@ -73,46 +72,39 @@ void WriteInstanceRows(FVector4f* rows, uint32 slot, uint32 spawnStart, uint32 s
     row[7] = FVector4f(FMath::AsFloat(slot * liberafx::gpu_batch::kLbFieldMappingRows), 0.0f, 0.0f, 0.0f);
 }
 
-// One pool for the members (same template, same shape, same textures): copy in, one pass per kernel step, copy out.
-void DispatchPool(FRHICommandListImmediate& commandList, TArrayView<const FLbBatchMember> members,
-    const TArray<FRHITexture*>& textures, const TArray<FVector4f>& mappings)
+// One range of pool slots: one pass per kernel step over the slots [first, first + count) (#278: the particles live
+// there, nothing is copied). Rows of slots without a step in this round stay zero, so the shader leaves them alone.
+void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& pool, uint32 first, uint32 count,
+    TArrayView<const FLbBatchMember> members, TArrayView<const uint32> slots, const TArray<FRHITexture*>& textures,
+    const TArray<FVector4f>& memberMappings)
 {
     auto& leader = *members[0].State;
-    const auto count = uint32(members.Num());
-    const auto capacity = uint32(leader.Capacity);
-    const auto customWords = FMath::Max(1u, capacity * leader.CustomFloatStride);
+    const auto capacity = pool.Capacity;
     auto graphs = uint64(0), passes = uint64(0), uploads = uint64(0);
     FRDGBuilder graph(commandList);
-    auto particles = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, count * capacity),
-        TEXT("LiberaGpu.BatchParticles"));
-    auto customData = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, count * customWords),
-        TEXT("LiberaGpu.BatchCustom"));
+    auto particles = graph.RegisterExternalBuffer(pool.Particles);
+    auto customData = graph.RegisterExternalBuffer(pool.CustomData);
     auto maximumRegisters = uint32(0);
     for (const auto& member : members) maximumRegisters = FMath::Max(maximumRegisters, member.State->MaximumRegisters);
     auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4,
         FMath::Max(1u, count * capacity * maximumRegisters)), TEXT("LiberaGpu.BatchRegisters"));
-    auto sources = TArray<FRDGBufferRef>{}, customs = TArray<FRDGBufferRef>{};
-    for (auto slot = 0u; slot < count; ++slot)
-    {
-        auto& owner = members[slot].State->ParticleResources.Get();
-        sources.Add(graph.RegisterExternalBuffer(owner.Particles));
-        customs.Add(graph.RegisterExternalBuffer(owner.CustomData));
-        AddCopyBufferPass(graph, particles, uint64(slot) * capacity * 80, sources[slot], 0, uint64(capacity) * 80);
-        AddCopyBufferPass(graph, customData, uint64(slot) * customWords * 4, customs[slot], 0, uint64(customWords) * 4);
-        passes += 2;
-    }
     // Spawn rows (this step's range) and Update rows (no range); FieldMappings rows of every slot, once.
-    auto spawnRows = TArray<FVector4f>{}, updateRows = TArray<FVector4f>{};
+    auto spawnRows = TArray<FVector4f>{}, updateRows = TArray<FVector4f>{}, mappings = TArray<FVector4f>{};
     spawnRows.SetNumZeroed(count * liberafx::gpu_batch::kLbInstanceRows);
     updateRows.SetNumZeroed(count * liberafx::gpu_batch::kLbInstanceRows);
-    for (auto slot = 0u; slot < count; ++slot)
+    mappings.SetNumZeroed(count * liberafx::gpu_batch::kLbFieldMappingRows);
+    for (auto index = 0; index < members.Num(); ++index)
     {
-        const auto& frame = *members[slot].Frame;
+        const auto& frame = *members[index].Frame;
+        const auto slot = slots[index] - first;
         // The ring wrap is one range: the shader reads (local - start) mod capacity, ids continue across it.
         const auto spawnCount = FMath::Min(frame.SpawnCount, capacity);
         WriteInstanceRows(spawnRows.GetData(), slot, spawnCount ? frame.SpawnStart % capacity : 0u, spawnCount,
             frame.SpawnTotal, frame);
         WriteInstanceRows(updateRows.GetData(), slot, 0u, 0u, frame.SpawnTotal, frame);
+        FMemory::Memcpy(mappings.GetData() + slot * liberafx::gpu_batch::kLbFieldMappingRows,
+            memberMappings.GetData() + index * liberafx::gpu_batch::kLbFieldMappingRows,
+            sizeof(FVector4f) * liberafx::gpu_batch::kLbFieldMappingRows);
     }
     const auto upload = [&](const TCHAR* name, const TArray<FVector4f>& rows)
     {
@@ -159,6 +151,7 @@ void DispatchPool(FRHICommandListImmediate& commandList, TArrayView<const FLbBat
         parameters->LiberaGpuVolumeFields = graph.CreateSRV(volumeFields);
         parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
         parameters->LiberaGpuCapacity = capacity;
+        parameters->LiberaGpuParticleBase = first * capacity;
         parameters->LiberaGpuSpawnStart = count; // batched: the slot count
         parameters->LiberaGpuSpawnCount = liberafx::gpu_batch::kLbBatchedSpawnCount;
         parameters->LiberaGpuDeltaTime = 0;
@@ -172,20 +165,47 @@ void DispatchPool(FRHICommandListImmediate& commandList, TArrayView<const FLbBat
         parameters->LiberaGpuInstances = spawn ? spawnInstances : updateInstances;
         ++passes;
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Interpret.%s x%u", *leader.ProfileName,
-            *leader.Kernels[step.Index].Id, count), shader, parameters,
+            *leader.Kernels[step.Index].Id, members.Num()), shader, parameters,
             FIntVector(FMath::DivideAndRoundUp(count * capacity, 64u), 1, 1));
-    }
-    for (auto slot = 0u; slot < count; ++slot)
-    {
-        AddCopyBufferPass(graph, sources[slot], 0, particles, uint64(slot) * capacity * 80, uint64(capacity) * 80);
-        AddCopyBufferPass(graph, customs[slot], 0, customData, uint64(slot) * customWords * 4, uint64(customWords) * 4);
-        passes += 2;
     }
     ++graphs;
     graph.Execute();
     LiberaGpuCountDispatch(graphs, passes, uploads);
-    LiberaGpuCountPool(count, uint64(count) * (uint64(capacity) * (80 + 4ull * maximumRegisters) + 4ull * customWords +
-        16ull * (2 * liberafx::gpu_batch::kLbInstanceRows + liberafx::gpu_batch::kLbFieldMappingRows)));
+}
+
+// The members of one pool in this round, by slot: ranges that fit one dispatch and the register bound.
+void DispatchPool(FRHICommandListImmediate& commandList, TArray<FLbBatchMember>& members,
+    const TArray<FRHITexture*>& textures, TArray<FVector4f>& mappings)
+{
+    auto order = TArray<int32>{};
+    for (auto index = 0; index < members.Num(); ++index) order.Add(index);
+    const auto slotOf = [&](int32 index) { return members[index].State->ParticleResources->PoolSlot->Slot; };
+    order.Sort([&](int32 a, int32 b) { return slotOf(a) < slotOf(b); });
+    const auto& pool = *members[0].State->ParticleResources->PoolSlot->Pool;
+    auto maximumRegisters = uint32(1);
+    for (const auto& member : members) maximumRegisters = FMath::Max(maximumRegisters, member.State->MaximumRegisters);
+    const auto span = uint32(FMath::Max<uint64>(1, FMath::Min(kLbBatchMaximumThreads / pool.Capacity,
+        kLbBatchMaximumPoolBytes / (uint64(pool.Capacity) * 4ull * maximumRegisters))));
+    auto range = TArray<FLbBatchMember>{};
+    auto slots = TArray<uint32>{};
+    auto rows = TArray<FVector4f>{};
+    const auto flush = [&]
+    {
+        if (range.Num() == 1) range[0].State->DispatchParticles(commandList, *range[0].Frame, range[0].State->ParticleResources);
+        else if (range.Num() > 1) DispatchRange(commandList, pool, slots[0], slots.Last() - slots[0] + 1, range, slots, textures, rows);
+        range.Reset();
+        slots.Reset();
+        rows.Reset();
+    };
+    for (const auto index : order)
+    {
+        const auto slot = slotOf(index);
+        if (!slots.IsEmpty() && slot - slots[0] >= span) flush();
+        range.Add(members[index]);
+        slots.Add(slot);
+        rows.Append(mappings.GetData() + index * liberafx::gpu_batch::kLbFieldMappingRows, liberafx::gpu_batch::kLbFieldMappingRows);
+    }
+    flush();
 }
 }
 
@@ -204,51 +224,51 @@ void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, TArray<FLib
     }
     for (const auto& round : rounds)
     {
-        // Group by template in first-appearance order; members that cannot join dispatch alone, as before.
+        // Group by pool (#278: one per program content, across effects and packages) in first-appearance order;
+        // members that cannot join (no slot yet: their first step allocates it) dispatch alone, as before.
         auto groups = TArray<TArray<FLbBatchMember>>{};
-        auto groupOf = TMap<uint64, int32>{};
+        auto groupOf = TMap<const FLiberaGpuPool*, int32>{};
         for (const auto index : round)
         {
             auto& entry = entries[index];
             auto& state = *entry.State;
+            // #250 copies and mixes keep their place among the state's steps (its earlier steps ran in earlier rounds).
+            if (entry.Kind == FLiberaGpuBatchEntry::EKind::CapturePrevious)
+            {
+                state.CaptureRenderPrevious(commandList);
+                continue;
+            }
+            if (entry.Kind == FLiberaGpuBatchEntry::EKind::Blend)
+            {
+                state.BlendRender(commandList, entry.Alpha);
+                continue;
+            }
             if (!CanJoin(state))
             {
                 state.Dispatch(commandList, entry.Frame);
                 continue;
             }
-            const auto* found = groupOf.Find(state.BatchKey);
-            if (!found) found = &groupOf.Add(state.BatchKey, groups.AddDefaulted());
+            const auto* pool = state.ParticleResources->PoolSlot->Pool.Get();
+            const auto* found = groupOf.Find(pool);
+            if (!found) found = &groupOf.Add(pool, groups.AddDefaulted());
             groups[*found].Add({&state, &entry.Frame});
         }
         for (auto& group : groups)
         {
-            // A group of one has nothing to share: the plain dispatch, without the pool's inputs and admission.
+            // A group of one has nothing to share: the plain dispatch at its slot, without the batch's inputs.
             if (group.Num() == 1)
             {
                 group[0].State->Dispatch(commandList, *group[0].Frame);
                 continue;
             }
-            // Same shape and the same textures as the first member, else alone; then in pools that fit one dispatch.
+            // The same textures as the first member, else alone (a scene-depth capture of its own).
             auto& leader = *group[0].State;
             auto leaderMappings = TArray<FVector4f>{};
             leaderMappings.SetNumUninitialized(liberafx::gpu_batch::kLbFieldMappingRows);
             FRHITexture* leaderTextures[kLbLiberaGpuFlowMapTextureCount] = {};
             leader.PrepareSimulationInputs(*group[0].Frame, leaderMappings.GetData(), leaderTextures);
-            auto pool = TArray<FLbBatchMember>{};
+            auto members = TArray<FLbBatchMember>{};
             auto mappings = TArray<FVector4f>{};
-            const auto capacity = uint64(leader.Capacity);
-            const auto bytesPerMember = capacity * (80 + 4ull * FMath::Max(1u, leader.CustomFloatStride) +
-                4ull * leader.MaximumRegisters);
-            const auto poolMembers = FMath::Max<uint64>(1, FMath::Min(kLbBatchMaximumThreads / capacity,
-                kLbBatchMaximumPoolBytes / FMath::Max<uint64>(1, bytesPerMember)));
-            const auto flush = [&]
-            {
-                if (pool.Num() == 1) pool[0].State->DispatchParticles(commandList, *pool[0].Frame, pool[0].State->ParticleResources);
-                else if (pool.Num() > 1)
-                    DispatchPool(commandList, pool, TArray<FRHITexture*>(leaderTextures, kLbLiberaGpuFlowMapTextureCount), mappings);
-                pool.Reset();
-                mappings.Reset();
-            };
             for (const auto& member : group)
             {
                 auto& state = *member.State;
@@ -264,11 +284,11 @@ void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, TArray<FLib
                     continue;
                 }
                 if (!Admit(state, *member.Frame)) continue; // Stop/reset revoked this scope
-                pool.Add(member);
+                members.Add(member);
                 mappings.Append(rows);
-                if (uint64(pool.Num()) == poolMembers) flush();
             }
-            flush(); // a pool of one takes the plain path (admitted again there), as before
+            if (!members.IsEmpty())
+                DispatchPool(commandList, members, TArray<FRHITexture*>(leaderTextures, kLbLiberaGpuFlowMapTextureCount), mappings);
         }
     }
 }

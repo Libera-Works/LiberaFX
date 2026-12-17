@@ -194,7 +194,7 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
         if (!step || count <= 0) return;
         // Build only from the particles of the current scope; otherwise the surface keeps last frame's mesh.
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
-        if (!consumer || !consumer->Owner->Particles) return;
+        if (!consumer || !consumer->Owner->ParticleBuffer()) return;
         const auto featureLevel = GMaxRHIFeatureLevel;
         const auto maxVertices = target->MaxVertices;
         const auto resolution = uint32(FMath::Clamp(step->MetaballMaxGridResolution, 8, 96));
@@ -217,10 +217,12 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
             }
 
             const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-            const auto customData = consumer->Owner->CustomData ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomData)) : nullptr;
+            const auto customData = consumer->Owner->CustomBuffer() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomBuffer())) : nullptr;
             auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
             render.LodFade = state->LodFadeOfVariant(flowId, fadeVariant); // #249 this surface's group of views
-            const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, featureLevel, *state->ProfileName);
+            const auto particleBase = consumer->Owner->DrawnBase(); // #278
+            const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, featureLevel, *state->ProfileName,
+                particleBase);
             if (outputs)
             {
                 const auto bounds = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 16), TEXT("LiberaGpu.MetaballBounds"));
@@ -246,6 +248,7 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
                     parameters->LiberaGpuMetaballDrawArgs = drawArgsView;
                     parameters->LiberaGpuMetaballVertices = verticesView;
                     parameters->LiberaGpuMetaballCapacity = uint32(count);
+                    parameters->LiberaGpuMetaballParticleBase = particleBase;
                     parameters->LiberaGpuMetaballOutputStride = uint32(step->RenderStride);
                     parameters->LiberaGpuMetaballSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot,
                         step->RenderUpSlot, step->RenderColorSlot);

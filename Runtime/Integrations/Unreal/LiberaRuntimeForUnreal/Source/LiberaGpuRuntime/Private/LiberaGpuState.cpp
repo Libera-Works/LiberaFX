@@ -426,7 +426,7 @@ auto FLiberaGpuState::RecordInactiveFrame(FRHICommandListImmediate& commandList,
         (source->bWriteSealed && !source->ParticleReceipt) ||
         (source->SourceTicket.origin && source->SourceTicket.origin != ScopeEpoch) ||
         (source->SourceTicket.origin && !source->SourceTicket.isCurrent()) ||
-        bFluid2D || Volume || Capacity <= 0 || Capacity > 4096 || !source->Particles || !source->CustomData || !source->Registers ||
+        bFluid2D || Volume || Capacity <= 0 || Capacity > 4096 || !source->ParticleBuffer() || !source->CustomBuffer() || !source->Registers ||
         Programs.Num() != Kernels.Num() || Programs.IsEmpty() ||
         frame.SpawnStart > uint32(Capacity) || frame.SpawnCount > uint32(Capacity) ||
         (frame.SpawnStart == uint32(Capacity) && frame.SpawnCount != 0) ||

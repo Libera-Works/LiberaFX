@@ -17,6 +17,7 @@
 #include "Transport/LiberaSceneDepthForCpu.h"
 #include "Transport/LiberaHandoffTimings.h"
 #include "Render/LiberaCpuSpriteBatches.h"
+#include "Gpu/LiberaGpuEffectRuntime.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/Level.h"
 #include <atomic>
@@ -367,6 +368,10 @@ class FWorlds
         {
             // #265: the CPU sprites these completions draw join the world's draw batches, built once after them.
             const LiberaCpuSpriteBatches::FCollect batches(world);
+            // #278: the GPU systems these completions step share their pools across effects: one batch scope for the
+            // world's advance records them together (one pass per kernel and pool), when the scope closes.
+            ULiberaGpuEffectRuntime::BeginGpuBatch();
+            ON_SCOPE_EXIT { ULiberaGpuEffectRuntime::EndGpuBatch(); };
             for (auto i = 0; i < state->Ready.Num(); ++i)
             {
                 const auto next = state->Ready[i];

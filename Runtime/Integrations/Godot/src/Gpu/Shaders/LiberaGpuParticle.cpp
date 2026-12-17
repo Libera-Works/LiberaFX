@@ -2778,10 +2778,11 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the
 )LFX"
 R"LFX(// instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
-// their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, 0),
+// their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, 0, 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
-// dispatch's thread count.
+// dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
+// system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
 {
     uint spawnStart;
@@ -2794,6 +2795,7 @@ struct LiberaGpuStep
     uint mapBase;
     uint local;
     uint stride;
+    bool inStep;
     vec4 emitterPosition;
     vec4 emitterRow0;
     vec4 emitterRow1;
@@ -2824,6 +2826,7 @@ LiberaGpuStep LiberaGpuLoadStep(uint i)
         sim.deltaTime = times.x;
         sim.time = times.y;
         sim.qualityTier = asuint(times.z);
+        sim.inStep = times.w != 0.0;
         sim.emitterPosition = _Instances[row + 2u];
         sim.emitterRow0 = _Instances[row + 3u];
         sim.emitterRow1 = _Instances[row + 4u];
@@ -2841,6 +2844,7 @@ LiberaGpuStep LiberaGpuLoadStep(uint i)
     sim.deltaTime = pc.DeltaTime;
     sim.time = pc.Time;
     sim.qualityTier = pc.QualityTier;
+    sim.inStep = true;
     // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
     // which spawned some particles at garbage positions once an Emitter Matrix was connected.
     sim.emitterPosition = pc.EmitterPosition;
@@ -2881,7 +2885,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
 {
     uint capacity = pc.Capacity;
     uint local = sim.local;
-    if (local >= capacity || i >= sim.stride) return;
+    if (local >= capacity || i >= sim.stride || !sim.inStep) return;
     uint at = pc.ParticleBase + i;
     LiberaParticle p = _Particles[at];
     float deltaTime = sim.deltaTime;
@@ -3008,15 +3012,15 @@ void PrepareSpawnMain(uvec3 id)
     if (id.x != 0u) return;
     uint capacity = pc.Capacity;
     if (capacity == 0u) return;
-    uint host = pc.SpawnCount;
+)LFX"
+R"LFX(    uint host = pc.SpawnCount;
     uint events = 0u;
     if ((host & 0x80000000u) != 0u)
     {
         events = min(uint(max(LiberaPointSetCount(_SpawnState[6u], 0u), 0.0)), 65536u);
         _SpawnState[4u]=_SpawnState[4u] + 1u;
     }
-)LFX"
-R"LFX(    uint perEvent = min(_SpawnState[7u], 1024u);
+    uint perEvent = min(_SpawnState[7u], 1024u);
     uint want = events * perEvent + min(host & 0x7fffffffu, capacity);
     uint count = min(want, capacity);
     uint head = _SpawnState[0u] % capacity;
@@ -5822,10 +5826,11 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the
 )LFX"
 R"LFX(// instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
-// their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, 0),
+// their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, 0, 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
-// dispatch's thread count.
+// dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
+// system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
 {
     uint spawnStart;
@@ -5838,6 +5843,7 @@ struct LiberaGpuStep
     uint mapBase;
     uint local;
     uint stride;
+    bool inStep;
     vec4 emitterPosition;
     vec4 emitterRow0;
     vec4 emitterRow1;
@@ -5868,6 +5874,7 @@ LiberaGpuStep LiberaGpuLoadStep(uint i)
         sim.deltaTime = times.x;
         sim.time = times.y;
         sim.qualityTier = asuint(times.z);
+        sim.inStep = times.w != 0.0;
         sim.emitterPosition = _Instances[row + 2u];
         sim.emitterRow0 = _Instances[row + 3u];
         sim.emitterRow1 = _Instances[row + 4u];
@@ -5885,6 +5892,7 @@ LiberaGpuStep LiberaGpuLoadStep(uint i)
     sim.deltaTime = pc.DeltaTime;
     sim.time = pc.Time;
     sim.qualityTier = pc.QualityTier;
+    sim.inStep = true;
     // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
     // which spawned some particles at garbage positions once an Emitter Matrix was connected.
     sim.emitterPosition = pc.EmitterPosition;
@@ -5925,7 +5933,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
 {
     uint capacity = pc.Capacity;
     uint local = sim.local;
-    if (local >= capacity || i >= sim.stride) return;
+    if (local >= capacity || i >= sim.stride || !sim.inStep) return;
     uint at = pc.ParticleBase + i;
     LiberaParticle p = _Particles[at];
     float deltaTime = sim.deltaTime;
@@ -6052,15 +6060,15 @@ void PrepareSpawnMain(uvec3 id)
     if (id.x != 0u) return;
     uint capacity = pc.Capacity;
     if (capacity == 0u) return;
-    uint host = pc.SpawnCount;
+)LFX"
+R"LFX(    uint host = pc.SpawnCount;
     uint events = 0u;
     if ((host & 0x80000000u) != 0u)
     {
         events = min(uint(max(LiberaPointSetCount(_SpawnState[6u], 0u), 0.0)), 65536u);
         _SpawnState[4u]=_SpawnState[4u] + 1u;
     }
-)LFX"
-R"LFX(    uint perEvent = min(_SpawnState[7u], 1024u);
+    uint perEvent = min(_SpawnState[7u], 1024u);
     uint want = events * perEvent + min(host & 0x7fffffffu, capacity);
     uint count = min(want, capacity);
     uint head = _SpawnState[0u] % capacity;
@@ -8866,10 +8874,11 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the
 )LFX"
 R"LFX(// instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
-// their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, 0),
+// their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, 0, 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
-// dispatch's thread count.
+// dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
+// system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
 {
     uint spawnStart;
@@ -8882,6 +8891,7 @@ struct LiberaGpuStep
     uint mapBase;
     uint local;
     uint stride;
+    bool inStep;
     vec4 emitterPosition;
     vec4 emitterRow0;
     vec4 emitterRow1;
@@ -8912,6 +8922,7 @@ LiberaGpuStep LiberaGpuLoadStep(uint i)
         sim.deltaTime = times.x;
         sim.time = times.y;
         sim.qualityTier = asuint(times.z);
+        sim.inStep = times.w != 0.0;
         sim.emitterPosition = _Instances[row + 2u];
         sim.emitterRow0 = _Instances[row + 3u];
         sim.emitterRow1 = _Instances[row + 4u];
@@ -8929,6 +8940,7 @@ LiberaGpuStep LiberaGpuLoadStep(uint i)
     sim.deltaTime = pc.DeltaTime;
     sim.time = pc.Time;
     sim.qualityTier = pc.QualityTier;
+    sim.inStep = true;
     // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
     // which spawned some particles at garbage positions once an Emitter Matrix was connected.
     sim.emitterPosition = pc.EmitterPosition;
@@ -8969,7 +8981,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
 {
     uint capacity = pc.Capacity;
     uint local = sim.local;
-    if (local >= capacity || i >= sim.stride) return;
+    if (local >= capacity || i >= sim.stride || !sim.inStep) return;
     uint at = pc.ParticleBase + i;
     LiberaParticle p = _Particles[at];
     float deltaTime = sim.deltaTime;
@@ -9096,15 +9108,15 @@ void PrepareSpawnMain(uvec3 id)
     if (id.x != 0u) return;
     uint capacity = pc.Capacity;
     if (capacity == 0u) return;
-    uint host = pc.SpawnCount;
+)LFX"
+R"LFX(    uint host = pc.SpawnCount;
     uint events = 0u;
     if ((host & 0x80000000u) != 0u)
     {
         events = min(uint(max(LiberaPointSetCount(_SpawnState[6u], 0u), 0.0)), 65536u);
         _SpawnState[4u]=_SpawnState[4u] + 1u;
     }
-)LFX"
-R"LFX(    uint perEvent = min(_SpawnState[7u], 1024u);
+    uint perEvent = min(_SpawnState[7u], 1024u);
     uint want = events * perEvent + min(host & 0x7fffffffu, capacity);
     uint count = min(want, capacity);
     uint head = _SpawnState[0u] % capacity;
