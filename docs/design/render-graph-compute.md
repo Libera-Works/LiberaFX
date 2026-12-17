@@ -202,17 +202,30 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      A Procedural Model stays on the CPU path (the kernel does not take its pivot). Statistics: `cpu_model_gpu_draws`.
      Verified by `cpu_sprite_gpu_parity_smoke` (Direct Draw model, `_test_cpu_model_parity`) and
      `direct_model_mirror_smoke` (both sides, Draw Matrix and Render Graph mirroring).
-   - **Unity / Unreal: open question before building** (2026-12-18). Today a CPU model's Render Graph colour reaches
-     the material as per-instance custom data: Unity `_LiberaCustomData` (a property per submission), Unreal
-     `PerInstanceCustomData` 0-3 (ISM). Vertex expansion draws all instances as one mesh with one property set, so
-     a per-instance value can only travel in a vertex attribute (vertex colour, or a texture coordinate channel the
-     model does not use), which a material reads only if it was written for it: the documented contract
-     (engine-integration.md, "custom data") changes on the expansion route. Unity BRG (DOTS instancing) and Unreal
-     ISM keep a per-instance value, but only for shaders that declare it. Needs a decision (which channel; whether
-     the expansion route may drop the colour for materials that read `_LiberaCustomData`) before item 3 starts.
-     Status for a fresh agent: branch `feat/285-per-view` at the Godot commit; items 1-2 done and verified; the
-     Unity entry points are `LiberaFxCpuModelRenderer` (CPU path) and `LiberaGpuTopologySurface` (the Mesh raw
-     vertex buffer + `RenderMeshIndirect` pattern to copy).
+   - **Custom data on the expansion route (user decision, 2026-12-18).** The CPU model's four custom values (its
+     Render Graph colour) go, as they are, into the last free UV channel; never into the vertex colour, which often
+     carries packed 8-bit data a multiply would destroy. The material reads that channel itself.
+   - **Unity: built** (2026-12-18). `LiberaFxCpuModelRenderer.Gpu.cs`: the GPU chain (`LiberaFxCpuSpriteGpu` with the
+     model-instances kernel) then `LiberaFxCpuModelExpansion` + `LiberaCpuModelExpand.compute`: one Mesh with capacity
+     copies of the model (raw vertex and index buffers), positions and the tangent frame transformed (normals by the
+     cofactor matrix, mirrored instances wound the other way), UVs and vertex colour copied as they are, the colour as
+     a float4 in the highest unused TexCoord (TexCoord7 unless the model uses it). Drawn per material slot through the
+     usual submissions with an identity matrix. A model that is not readable, a Procedural Model or a device without
+     compute keeps the CPU path. The **BatchRendererGroup** route (§1.1 item 2) is not built yet: every Unity model
+     expands. Statistics: `cpuModelGpuDraws`, `cpuModelExpandedDraws`; `Route` / `CpuReason` / `CustomDataChannel` on
+     the renderer. Verified by `LiberaCpuModelGpuVerification.Run`.
+   - **Unreal: built** (2026-12-18). `LiberaSpawnableRenderCpuModelsGpu.cpp`: the GPU chain
+     (`FLiberaGpuCpuSprites` configured for a model) writes model instances. When every material already has the
+     instanced-static-mesh usage they go to the compute-written instanced primitive (colour in custom data 0-3, as
+     before); otherwise `FLiberaGpuModelExpansion` (`LiberaCpuModelExpand.usf`) expands LOD 0 into
+     `FLocalVertexFactory` buffers drawn by `FLiberaNativeExpandedModelPrimitive`, each section with its material as
+     it is. Unreal UV channels hold two values, so the four custom values take the last two: UV6 = xy, UV7 = zw (a
+     model with 7 or 8 UV channels gets none, with a warning). The CPU path (no GPU form, or `Libera.CpuModels.Gpu 0`)
+     follows the same rule (instanced-cpu / expanded-cpu). The plugin no longer calls `CheckMaterialUsage`. The
+     expansion copies LOD 0 from the mesh's CPU data, so a cooked build needs Allow CPU Access on a mesh whose
+     materials lack the usage; otherwise the draw fails with that message. `FLiberaNativeDrawInfo::Route` shows the
+     route; inspection reads the GPU instances back. Verified by `Libera.Editor.ModelDraw.CpuModelRoutes`.
+
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
    (`GpuTopologySurface`, generalized):
    - indexed, 2 vertices per point instead of 6 per quad;

@@ -15,7 +15,7 @@ class FMaterialRenderProxy;
 class FRDGBuilder;
 class FRHICommandListBase;
 class UStaticMesh;
-struct FRDGBuffer;
+class FRDGBuffer;
 
 class LIBERAGPURUNTIME_API FLiberaGpuModelExpansion final
 {

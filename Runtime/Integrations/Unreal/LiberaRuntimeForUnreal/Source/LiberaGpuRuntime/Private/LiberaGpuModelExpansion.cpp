@@ -88,7 +88,7 @@ struct FLiberaGpuModelExpansion::FState
     uint32 VertexCount = 0;
     uint32 IndicesPerInstance = 0;
     uint32 SrcTexCoords = 0;
-    uint32 TexCoords = 1;
+    uint32 TexCoordCount = 1;
     int32 CustomChannel = -1;
     bool bHasColors = false;
     // Render thread.
@@ -110,15 +110,15 @@ struct FLiberaGpuModelExpansion::FState
         data.TangentBasisComponents[1] = FVertexStreamComponent(&Tangents, 4, 8, VET_PackedNormal, EVertexStreamUsage::ManualFetch);
         data.TangentsSRV = Tangents.View;
         // One interleaved stream of TexCoords float2 a vertex, as FStaticMeshVertexBuffer lays out full-precision UVs.
-        const auto stride = uint32(sizeof(FVector2f)) * TexCoords;
-        for (auto channel = 0u; channel < (TexCoords + 1u) / 2u; ++channel)
+        const auto stride = uint32(sizeof(FVector2f)) * TexCoordCount;
+        for (auto channel = 0u; channel < (TexCoordCount + 1u) / 2u; ++channel)
         {
-            const auto pair = channel * 2u + 1u < TexCoords;
-            data.TextureCoordinates.Add(FVertexStreamComponent(&this->TexCoords, sizeof(FVector2f) * channel * 2u, stride,
+            const auto pair = channel * 2u + 1u < TexCoordCount;
+            data.TextureCoordinates.Add(FVertexStreamComponent(&TexCoords, sizeof(FVector2f) * channel * 2u, stride,
                 pair ? VET_Float4 : VET_Float2, EVertexStreamUsage::ManualFetch));
         }
-        data.TextureCoordinatesSRV = this->TexCoords.View;
-        data.NumTexCoords = TexCoords;
+        data.TextureCoordinatesSRV = TexCoords.View;
+        data.NumTexCoords = TexCoordCount;
         data.LightMapCoordinateIndex = 0;
         data.ColorComponent = FVertexStreamComponent(&Colors, 0, sizeof(FColor), VET_Color, EVertexStreamUsage::ManualFetch);
         data.ColorComponentsSRV = Colors.View;
@@ -175,7 +175,7 @@ TSharedPtr<FLiberaGpuModelExpansion, ESPMode::ThreadSafe> FLiberaGpuModelExpansi
     state->SrcTexCoords = vertices.GetNumTexCoords();
     state->bHasColors = colors.GetNumVertices() == vertexCount && colors.GetVertexData() != nullptr;
     state->CustomChannel = int32(state->SrcTexCoords) <= kLbExpandCustomChannel ? kLbExpandCustomChannel : -1;
-    state->TexCoords = state->CustomChannel >= 0 ? uint32(kLbExpandTexCoords) : FMath::Max(1u, state->SrcTexCoords);
+    state->TexCoordCount = state->CustomChannel >= 0 ? uint32(kLbExpandTexCoords) : FMath::Max(1u, state->SrcTexCoords);
     state->Source.SetNumUninitialized(int32(vertexCount) * 3);
     state->SourceTexCoords.SetNumZeroed(int32(vertexCount * FMath::Max(1u, state->SrcTexCoords)));
     if (state->bHasColors) state->SourceColors.SetNumUninitialized(int32(vertexCount));
@@ -222,7 +222,7 @@ int32 FLiberaGpuModelExpansion::CustomChannel() const { return State->CustomChan
 uint64 FLiberaGpuModelExpansion::Bytes() const
 {
     const auto vertices = uint64(State->VertexCount) * uint64(State->Capacity);
-    return vertices * (12u + 8u + 4u + 8u * State->TexCoords) + uint64(State->IndicesPerInstance) * State->Capacity * 4u;
+    return vertices * (12u + 8u + 4u + 8u * State->TexCoordCount) + uint64(State->IndicesPerInstance) * State->Capacity * 4u;
 }
 
 void FLiberaGpuModelExpansion::AddWritePasses(FRDGBuilder& graph, FRDGBuffer* instances, int32 count)
@@ -255,7 +255,7 @@ void FLiberaGpuModelExpansion::AddWritePasses(FRDGBuilder& graph, FRDGBuffer* in
     const auto vertices = state.VertexCount * capacity;
     const auto positions = retained(state.Positions.Pooled, vertexDesc(vertices * 3u, EBufferUsageFlags::VertexBuffer), TEXT("LiberaGpu.ExpandPositions"));
     const auto tangents = retained(state.Tangents.Pooled, vertexDesc(vertices * 2u, EBufferUsageFlags::VertexBuffer), TEXT("LiberaGpu.ExpandTangents"));
-    const auto texCoords = retained(state.TexCoords.Pooled, vertexDesc(vertices * 2u * state.TexCoords, EBufferUsageFlags::VertexBuffer), TEXT("LiberaGpu.ExpandTexCoords"));
+    const auto texCoords = retained(state.TexCoords.Pooled, vertexDesc(vertices * 2u * state.TexCoordCount, EBufferUsageFlags::VertexBuffer), TEXT("LiberaGpu.ExpandTexCoords"));
     const auto colors = retained(state.Colors.Pooled, vertexDesc(vertices, EBufferUsageFlags::VertexBuffer), TEXT("LiberaGpu.ExpandColors"));
     const auto indices = retained(state.Indices.Pooled, vertexDesc(FMath::Max(1u, state.IndicesPerInstance * capacity), EBufferUsageFlags::IndexBuffer), TEXT("LiberaGpu.ExpandIndices"));
     const auto source = uploaded(state.SourceBuffer, sizeof(FVector4f), state.Source.GetData(), uint32(state.Source.Num()), TEXT("LiberaGpu.ExpandSource"));
@@ -279,7 +279,7 @@ void FLiberaGpuModelExpansion::AddWritePasses(FRDGBuilder& graph, FRDGBuffer* in
         parameters->LiberaInstanceCount = drawn;
         parameters->LiberaVertexCount = state.VertexCount;
         parameters->LiberaSrcTexCoordCount = state.SrcTexCoords;
-        parameters->LiberaTexCoordCount = state.TexCoords;
+        parameters->LiberaTexCoordCount = state.TexCoordCount;
         parameters->LiberaCustomChannel = state.CustomChannel >= 0 ? uint32(state.CustomChannel) : 0xFFFFFFFFu;
         parameters->LiberaHasColors = state.bHasColors ? 1u : 0u;
         // 2D dispatches past 65535 groups a row.
@@ -366,7 +366,7 @@ bool FLiberaGpuModelExpansion::Read(int32 count, TArray<float>& positions, TArra
     check(IsInGameThread());
     auto state = State;
     count = FMath::Clamp(count, 0, state->Capacity);
-    texCoordCount = int32(state->TexCoords);
+    texCoordCount = int32(state->TexCoordCount);
     auto ok = false;
     ENQUEUE_RENDER_COMMAND(LiberaCpuModelExpansionRead)([state, count, &positions, &texCoords, &ok](FRHICommandListImmediate& commandList)
     {
@@ -376,7 +376,7 @@ bool FLiberaGpuModelExpansion::Read(int32 count, TArray<float>& positions, TArra
         FRHIGPUBufferReadback uvReadback(TEXT("LiberaGpu.ExpandUVsRead"));
         FRDGBuilder graph(commandList);
         AddEnqueueCopyPass(graph, &positionReadback, graph.RegisterExternalBuffer(state->Positions.Pooled), vertices * 12u);
-        AddEnqueueCopyPass(graph, &uvReadback, graph.RegisterExternalBuffer(state->TexCoords.Pooled), vertices * 8u * state->TexCoords);
+        AddEnqueueCopyPass(graph, &uvReadback, graph.RegisterExternalBuffer(state->TexCoords.Pooled), vertices * 8u * state->TexCoordCount);
         graph.Execute();
         commandList.BlockUntilGPUIdle();
         if (!positionReadback.IsReady() || !uvReadback.IsReady()) return;
@@ -385,9 +385,9 @@ bool FLiberaGpuModelExpansion::Read(int32 count, TArray<float>& positions, TArra
             positions.Append(data, int32(vertices * 3u));
             positionReadback.Unlock();
         }
-        if (const auto* data = static_cast<const float*>(uvReadback.Lock(vertices * 8u * state->TexCoords)))
+        if (const auto* data = static_cast<const float*>(uvReadback.Lock(vertices * 8u * state->TexCoordCount)))
         {
-            texCoords.Append(data, int32(vertices * 2u * state->TexCoords));
+            texCoords.Append(data, int32(vertices * 2u * state->TexCoordCount));
             uvReadback.Unlock();
         }
         ok = positions.Num() == int32(vertices * 3u);
