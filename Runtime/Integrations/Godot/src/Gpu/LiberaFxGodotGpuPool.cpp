@@ -17,6 +17,10 @@ namespace
 // A chunk stays within one dispatch (65535 x 64 threads) and 256 MiB of particles and custom data.
 constexpr std::uint64_t kLbPoolMaximumThreads = 65535ull * 64ull;
 constexpr std::uint64_t kLbPoolMaximumChunkBytes = 256ull * 1024ull * 1024ull;
+// The first chunk holds up to 32 slots within 8 MiB: chunks are dispatched one by one, so a pool that started at one slot
+// and doubled split 16 systems over 5 chunks (10 dispatches and uploads where one buffer takes 2).
+constexpr std::uint64_t kLbPoolFirstChunkSlots = 32;
+constexpr std::uint64_t kLbPoolFirstChunkBytes = 8ull * 1024ull * 1024ull;
 
 std::unordered_map<std::uint64_t, std::vector<std::unique_ptr<GpuPool>>>& registry()
 {
@@ -109,7 +113,7 @@ auto clearSlot(RenderingDevice& device, const GpuPoolChunk& chunk, std::uint32_t
             device.buffer_clear(chunk.custom, static_cast<std::uint32_t>(slot * custom), static_cast<std::uint32_t>(custom)) == OK);
 }
 
-// A new chunk as large as the pool so far (the first holds one slot), within one dispatch and the byte bound.
+// A new chunk as large as the pool so far (the first: up to 32 slots in 8 MiB), within one dispatch and the byte bound.
 auto addChunk(RenderingDevice& device, GpuPool& pool) -> GpuPoolChunk*
 {
     auto existing = std::uint64_t{};
@@ -117,7 +121,8 @@ auto addChunk(RenderingDevice& device, GpuPool& pool) -> GpuPoolChunk*
     const auto perSlot = std::max<std::uint64_t>(1, slotBytes(pool));
     const auto limit = std::max<std::uint64_t>(1, std::min(kLbPoolMaximumThreads / std::max<std::uint64_t>(1, pool.capacity),
         kLbPoolMaximumChunkBytes / perSlot));
-    const auto slots = static_cast<std::uint32_t>(std::min(std::max<std::uint64_t>(1, existing), limit));
+    const auto first = std::clamp<std::uint64_t>(kLbPoolFirstChunkBytes / perSlot, 1, kLbPoolFirstChunkSlots);
+    const auto slots = static_cast<std::uint32_t>(std::min(std::max(first, existing), limit));
     auto chunk = std::make_unique<GpuPoolChunk>();
     chunk->pool = &pool;
     chunk->slots = slots;

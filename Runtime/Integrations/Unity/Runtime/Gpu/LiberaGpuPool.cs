@@ -23,6 +23,10 @@ namespace LiberaFx.Unity
         internal const double HoldSeconds = 2.0;
         const long MaximumChunkBytes = 256L * 1024 * 1024;
         const int MaximumChunkThreads = 65535 * 64;
+        // The first chunk holds up to 32 slots within 8 MiB: chunks are dispatched one by one, so a pool that started at
+        // one slot and doubled split 16 systems over 5 chunks (10 dispatches and uploads where one buffer takes 2).
+        const int FirstChunkSlots = 32;
+        const long FirstChunkBytes = 8L * 1024 * 1024;
         const int InstanceRows = 8;
         const uint BatchedSpawnCount = 0xfffffffeu;
 
@@ -157,7 +161,8 @@ namespace LiberaFx.Unity
             {
                 var existing = 0;
                 foreach (var candidate in pool.chunks) existing += candidate.slots;
-                var slots = Math.Max(1, existing);
+                var first = (int)Math.Max(1, Math.Min(FirstChunkSlots, FirstChunkBytes / Math.Max(1, pool.SlotBytes)));
+                var slots = Math.Max(first, existing);
                 slots = Math.Min(slots, Math.Max(1, MaximumChunkThreads / pool.capacity));
                 slots = (int)Math.Min(slots, Math.Max(1, MaximumChunkBytes / pool.SlotBytes));
                 if ((long)slots * pool.capacity > MaximumChunkThreads)

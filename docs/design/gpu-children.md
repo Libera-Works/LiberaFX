@@ -182,7 +182,7 @@ runs the queued one first; #250 capture and blend keep their order.
 
 | | Unreal | Godot | Unity |
 |---|---|---|---|
-| Growth | one buffer, doubled with one copy of the used slots | chunks that never move: a full pool adds a chunk as large as all before it | as Godot (ComputeBuffers take no offsets; uniform bindings stay valid) |
+| Growth | one buffer, doubled with one copy of the used slots | chunks that never move: the first holds up to 32 slots in 8 MiB (each chunk is its own dispatch), then a full pool adds a chunk as large as all before it | as Godot (ComputeBuffers take no offsets; uniform bindings stay valid) |
 | Bound | 1 GiB a pool | 256 MiB and 65,535 × 64 threads a chunk | as Godot |
 | Free list | lowest free slot | lowest free slot of the first chunk with one | as Godot |
 | Empty | held 2 s, then freed | an emptied chunk held 2 s, then freed (and the pool with its last chunk) | as Godot |
