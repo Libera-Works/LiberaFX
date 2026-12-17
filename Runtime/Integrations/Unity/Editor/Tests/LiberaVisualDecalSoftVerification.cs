@@ -151,7 +151,8 @@ namespace LiberaFx.Unity.Editor
                         float Luminance(Vector3 point)
                         {
                             var screen = camera.WorldToScreenPoint(point);
-                            var colour = side.GetPixel((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight));
+                            // Read in linear light (#282): over the black ground the sRGB curve would squeeze the soft/hard ratio.
+                            var colour = side.GetPixel((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight)).linear;
                             return .2126f * colour.r + .7152f * colour.g + .0722f * colour.b;
                         }
                         // Measured right away, while the camera still looks this way.

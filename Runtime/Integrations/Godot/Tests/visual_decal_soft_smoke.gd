@@ -276,12 +276,13 @@ func footprint(image: Image, x0: int, x1: int, ground: Color) -> Dictionary:
 	return {"count": count, "angle": angle, "elongation": sqrt(long / short)}
 
 
-# How much brighter the pixel at a world point is than the ground at the same height in the middle (x = 0).
+# How much brighter the pixel at a world point is than the ground at the same height in the middle (x = 0), in linear
+# light (#282: over the black ground the sRGB curve would squeeze the soft/hard ratio).
 func lift(image: Image, camera: Camera3D, point: Vector3) -> float:
 	var at := camera.unproject_position(point)
 	var middle := camera.unproject_position(Vector3(0, point.y, point.z))
-	var value := image.get_pixelv(Vector2i(at)).get_luminance()
-	var ground := image.get_pixelv(Vector2i(middle)).get_luminance()
+	var value := image.get_pixelv(Vector2i(at)).srgb_to_linear().get_luminance()
+	var ground := image.get_pixelv(Vector2i(middle)).srgb_to_linear().get_luminance()
 	return value - ground
 
 
