@@ -107,4 +107,8 @@ void NoteView(const UWorld* world, const FSceneView& view);
 TSharedPtr<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> BuildFrame(TConstArrayView<TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>> members);
 // Tests: the batches of world that drew something at the last flush, and their members.
 void Stats(const UWorld* world, int32& batches, int32& members);
+// The batch primitives owner holds for its world (each batch primitive is held by one member's component): their
+// count, allocated instance capacity and submitted bytes, added to the outputs, so submission statistics count every
+// primitive once. Game thread.
+void AddOwnedStats(const ULiberaSpawnableComponent* owner, int32& primitives, int32& capacity, uint64& bytes);
 }

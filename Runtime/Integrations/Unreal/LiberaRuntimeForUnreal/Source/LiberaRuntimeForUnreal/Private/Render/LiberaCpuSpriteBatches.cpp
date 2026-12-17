@@ -535,6 +535,22 @@ void Flush(UWorld* world)
     }
 }
 
+void AddOwnedStats(const ULiberaSpawnableComponent* owner, int32& primitives, int32& capacity, uint64& bytes)
+{
+    if (!owner) return;
+    for (const auto& [key, value] : Registry().Worlds)
+    {
+        if (key.Get() != owner->GetWorld()) continue;
+        for (const auto& [batchKey, batch] : value.Batches)
+        {
+            if (!batch || !batch->Primitive || batch->PrimitiveOwner.Get() != owner) continue;
+            ++primitives;
+            capacity += batch->Primitive->GetAllocatedInstanceCapacity();
+            bytes += batch->Primitive->SubmittedBytes;
+        }
+    }
+}
+
 void Stats(const UWorld* world, int32& batches, int32& members)
 {
     batches = 0;

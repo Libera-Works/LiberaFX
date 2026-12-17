@@ -476,6 +476,12 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
             submittedBytes += plane->GetSubmittedBytes();
         }
     }
+    // #265: the world batch primitives this component holds (each is counted by the one component that holds it; the
+    // members' particles are counted above).
+    auto batchPrimitives = 0;
+    LiberaCpuSpriteBatches::AddOwnedStats(&Impl->Owner, batchPrimitives, allocatedInstanceCapacity, submittedBytes);
+    nativePrimitives += batchPrimitives;
+    cpuParticleBatches += batchPrimitives;
 }
 
 void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const
