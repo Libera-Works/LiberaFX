@@ -51,6 +51,11 @@ namespace LiberaFx.Unity
             internal string materialDescription;
             internal long serial;
             internal bool registered, shown = true;
+            // In: it drew itself this frame (enrolled only: a flush counts it but no batch draws it).
+            internal bool drew;
+            // Out (flush): its key had no other member at the last build (or it is new): it draws itself next frame (a
+            // batch of one costs more than the plain draw).
+            internal bool alone = true;
             // Out (flush): drawn by a batch at the last build, and the world box it was drawn with.
             internal bool drawn;
             internal Bounds drawnBounds;
@@ -87,6 +92,8 @@ namespace LiberaFx.Unity
         static readonly Dictionary<ulong, List<Member>> groups = new Dictionary<ulong, List<Member>>();
         static readonly Stack<List<Member>> spareLists = new Stack<List<Member>>();
         static readonly List<ulong> stale = new List<ulong>();
+        static readonly HashSet<ulong> claimed = new HashSet<ulong>();
+        static readonly Dictionary<ulong, ulong> assigned = new Dictionary<ulong, ulong>();
         static readonly Dictionary<ulong, List<Vector3>> origins = new Dictionary<ulong, List<Vector3>>();
         static long serial;
         static bool dirty;
@@ -222,9 +229,25 @@ namespace LiberaFx.Unity
                 list.Add(member);
             }
             origins.Clear();
+            // A group of one draws itself from the next frame on; the members that drew themselves this frame are only
+            // counted (they join the batch next frame).
+            stale.Clear();
+            foreach (var pair in groups)
+            {
+                var list = pair.Value;
+                var alone = list.Count == 1;
+                foreach (var member in list) member.alone = alone;
+                list.RemoveAll(member => member.drew);
+                if (list.Count == 0) stale.Add(pair.Key);
+            }
+            foreach (var key in stale)
+            {
+                spareLists.Push(groups[key]);
+                groups.Remove(key);
+            }
             // Batches keep their resources by slot (a group whose key changed with the frame's time keeps its batch).
-            var claimed = new HashSet<ulong>();
-            var assigned = new Dictionary<ulong, ulong>();
+            claimed.Clear();
+            assigned.Clear();
             foreach (var pair in groups)
             {
                 var slot = pair.Value[0].slot;

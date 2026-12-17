@@ -246,8 +246,9 @@ namespace LiberaFx.Unity.Editor
                 if (batching)
                 {
                     LiberaFxCpuSpriteBatches.Counts(out var batches, out var members);
-                    // About a thousand live particles each: every effect draws, all in one batch.
-                    if (file.Contains("1k"))
+                    // About a thousand live particles each: every effect draws, all in one batch. One effect draws alone.
+                    if (count == 1) Check(batches == 0, Path.GetFileName(file) + " x 1: an effect alone in its key draws itself (" + batches + ")");
+                    else if (file.Contains("1k"))
                     {
                         Check(members == count, Path.GetFileName(file) + " x " + count + ": every effect in a batch (" + members + ")");
                         Check(batches == 1, Path.GetFileName(file) + " x " + count + ": one batch (" + batches + ")");

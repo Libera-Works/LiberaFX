@@ -109,8 +109,10 @@ func run() -> void:
 				[file.get_basename(), count, off[0] / ROUNDS, on[0] / ROUNDS, off[1] / ROUNDS, on[1] / ROUNDS,
 				int(batched.get("batches", 0)), int(batched.get("members", 0))])
 			# About a thousand live particles each: every player draws, all in one batch. One live particle: a player
-			# between particles draws nothing that frame, so only "one batch at most".
-			if file.contains("1k"):
+			# between particles draws nothing that frame, so only "one batch at most". A single player draws alone.
+			if count == 1:
+				check(int(batched.get("batches", 0)) == 0, "%s x 1: a player alone in its key draws itself (%s)" % [file, batched])
+			elif file.contains("1k"):
 				check(int(batched.get("members", 0)) == count, "%s x %d: every player in a batch (%s)" % [file, count, batched])
 				check(int(batched.get("batches", 0)) == 1, "%s x %d: one batch (%s)" % [file, count, batched])
 			else:

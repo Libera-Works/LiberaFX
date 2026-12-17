@@ -395,9 +395,13 @@ private:
     // shared world is collecting, and nothing views hide per effect (LOD entry, LOD Fade, a group copy) and it is not
     // in a draw stack (scopeStacked_ or other cards of its Sort Group).
     auto batchesCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool;
+    // Whether a batch draws it this frame: it batches and its key had company at the last flush (a member alone in its
+    // key, or new, draws itself and only enrols, Member::alone).
+    auto batchDrawsCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool;
+    // Fills and submits the draw's member; alone: it draws itself this frame (only enrolled), else the batch draws it.
     auto submitCpuSpriteBatchMember(SpawnableHost& host, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
         std::size_t sourceCount, const godot::Transform3D& effectToInstance, double reachEstimate,
-        std::shared_ptr<gpu_detail::CpuSpriteGpuFrame> frame) -> Result;
+        std::shared_ptr<gpu_detail::CpuSpriteGpuFrame> frame, bool alone) -> Result;
     // #265: set by the callers of updateCpuParticles: the scope also draws ribbons or GPU draws (a draw stack).
     bool scopeStacked_ = false;
     // #265: the CPU draws of the scope being updated (Sort Group stacks) and the camera it is evaluated for (host).

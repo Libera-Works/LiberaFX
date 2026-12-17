@@ -441,7 +441,10 @@ mesh, material and parameter values, coordinate basis and draw order, within
 indirect draw, Godot one MultiMesh) and one GPU pass. Inside a batch every effect
 keeps its own position, Draw Matrix, Draw scale, view, quality tier, LOD Fade,
 bounds and visibility; effects are drawn far to near. The picture is the same as
-with every effect drawn on its own. Other renderers (CPU path, models, ribbons,
+with every effect drawn on its own. In Godot and Unity an effect that has no
+other effect to batch with draws on its own (a batch of one costs more than the
+plain draw); a new effect draws on its own for its first frame and joins a batch
+from the next. Other renderers (CPU path, models, ribbons,
 decals, GPU particles) still submit per effect: Unreal one instanced mesh per
 draw batch per component, Unity one submission per renderer per component, Godot
 one MultiMesh per renderer per player. Godot's Compatibility renderer has no

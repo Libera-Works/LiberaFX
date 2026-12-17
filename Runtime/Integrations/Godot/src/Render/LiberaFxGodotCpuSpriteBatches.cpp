@@ -118,6 +118,8 @@ struct Batch final {
     godot::Ref<godot::ShaderMaterial> material, materialSource;
     gpu_detail::CpuSpriteGpu::Bound bound;
     godot::Ref<godot::ImageTexture> values, extras;
+    // The packed values, kept: a new array every frame faults its pages in again (tens of MB for hundreds of members).
+    godot::PackedByteArray valueBytes;
     std::uint32_t capacity = 0; // MultiMesh instances
     std::uint64_t signature = 0;
     std::uint64_t owner = 0;
@@ -312,6 +314,16 @@ void flush(const void* worldKey)
         }
         groups = std::move(split);
     }
+    // A group of one draws itself from the next frame on (a batch of one costs more than the plain draw); the members
+    // that drew themselves this frame are only counted (they join the batch next frame).
+    for (auto it = groups.begin(); it != groups.end();)
+    {
+        auto& members = it->second;
+        const auto alone = members.size() == 1;
+        for (auto& member : members) member->alone = alone;
+        members.erase(std::remove_if(members.begin(), members.end(), [](const auto& member) { return member->drew; }), members.end());
+        it = members.empty() ? groups.erase(it) : std::next(it);
+    }
     // Each group's batch slot: its members' key without the per-frame parameters (and the 1 km part), so a batch keeps
     // its resources while its time advances; groups that share one take the next free slot.
     std::map<std::uint64_t, std::uint64_t> batchSlots;
@@ -487,7 +499,7 @@ void flush(const void* worldKey)
             if (!batch.bound.valid || batch.bound.sorted != gpu.sorted()) batch.material->set_shader_parameter(sortedName, gpu.sorted());
             batch.bound.slots = slotsRid;
             batch.bound.sorted = gpu.sorted();
-            auto bytes = godot::PackedByteArray{};
+            auto& bytes = batch.valueBytes;
             if (!packValues(members, total, parts, bytes))
             {
                 world.batches.erase(batchSlots[groupKey]);

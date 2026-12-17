@@ -102,12 +102,17 @@ namespace LiberaFx.Unity
                 if (procedural && LiberaFxCpuSpriteBatches.Diagnostics) member.materialDescription = spriteMaterial.procedural.FragmentDescription();
                 LiberaFxCpuSpriteBatches.Key(member, procedural ? spriteMaterial.procedural.FragmentKey()
                     : (ulong)(uint)spriteMaterial.material.ComputeCRC());
+                // A member alone in its key at the last build (or new) draws itself and only enrols.
+                member.drew = member.alone;
                 LiberaFxCpuSpriteBatches.Submit(member);
-                submission.enabled = false; // the batch draws it
-                drawnOnGpu = true;
-                return;
+                if (!member.drew)
+                {
+                    submission.enabled = false; // the batch draws it
+                    drawnOnGpu = true;
+                    return;
+                }
             }
-            LiberaFxCpuSpriteBatches.Leave(batchMember);
+            else LiberaFxCpuSpriteBatches.Leave(batchMember);
             gpuSprites.LodFade = renderGraph.ReadsLodFade ? FadeFor() : new Vector4(1, 1, 0, 0); // #249
             gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, procedural ? randoms : null, view, gpuProjection,
                 drawMatrix, definition.drawScale, tier, effectToWorld);

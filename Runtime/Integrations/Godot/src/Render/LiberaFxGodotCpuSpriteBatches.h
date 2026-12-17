@@ -59,6 +59,10 @@ struct Member final {
     bool visible = true;
     // Shown: false while its scope is hidden, outside the tree or exiting (synchronizeCpuScope).
     bool shown = true;
+    // In: it drew itself this frame (enrolled only: a flush counts it but no batch draws it).
+    bool drew = false;
+    // Out (flush): its key had no other member at the last flush (or it is new): it draws itself next frame.
+    bool alone = true;
     // Out (flush): drawn by a batch at the last flush, and the box it was drawn with (member's instance space).
     bool drawn = false;
     godot::AABB drawnBox;

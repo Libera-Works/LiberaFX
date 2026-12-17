@@ -572,7 +572,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         const auto toDraw = godot::Transform3D(godot::Basis(), placement.shift) * evalInverse;
         const auto effectToInstance = godot::Transform3D(placement.instance.basis, godot::Vector3()) * toDraw;
         // #265: a batched draw hands its particle values to the batch (one texture for every member) instead.
-        if (!draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid() && !batchesCpuSprite(draw, renderable))
+        if (!draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid() && !batchDrawsCpuSprite(draw, renderable))
             uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
         result = updateCpuSpriteOnGpu(host, draw, renderable, sourceCount, view.data(), projection, context, effectToInstance);
         if (result != Result::Ok) return result;

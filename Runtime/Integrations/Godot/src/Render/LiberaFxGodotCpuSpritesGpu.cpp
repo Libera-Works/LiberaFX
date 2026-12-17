@@ -118,13 +118,18 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
         }
     }
     // #265: in the shared world's completion the draw joins its world's batch instead of drawing alone.
+    // A member alone in its key at the last flush (or new) draws itself and only enrols: a batch of one would cost
+    // more than the plain draw (as #274's group of one).
+    if (batchDrawsCpuSprite(draw, renderable))
+        return submitCpuSpriteBatchMember(host, draw, renderable, sourceCount, effectToInstance, reachEstimate, frame, false);
+    if (renderable.batchMember && renderable.batchMember->drawn) gpu.bound.valid = false; // a batch drew it last frame
     if (batchesCpuSprite(draw, renderable))
-        return submitCpuSpriteBatchMember(host, draw, renderable, sourceCount, effectToInstance, reachEstimate, frame);
-    if (renderable.batchMember) // left its batch: drawn alone again
     {
-        renderable.batchMember.reset();
-        gpu.bound.valid = false;
+        const auto enrolled = submitCpuSpriteBatchMember(host, draw, renderable, sourceCount, effectToInstance, reachEstimate,
+            frame, true);
+        if (enrolled != Result::Ok) return enrolled;
     }
+    else renderable.batchMember.reset(); // drawn alone again
     const auto positions = frame->positions;
     gpu.submit(renderable.multiMesh.get(), frame);
     // #257: the parameters only when they change (each set looks the name up); the textures are replaced when the
@@ -215,9 +220,14 @@ auto PackageRenderRenderer::batchesCpuSprite(const CpuParticleDraw& draw, const 
     return true;
 }
 
+auto PackageRenderRenderer::batchDrawsCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
+{
+    return renderable.batchMember && !renderable.batchMember->alone && batchesCpuSprite(draw, renderable);
+}
+
 auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, const CpuParticleDraw& draw,
     CpuParticleRenderInstance& renderable, std::size_t sourceCount, const godot::Transform3D& effectToInstance,
-    double reachEstimate, std::shared_ptr<gpu_detail::CpuSpriteGpuFrame> frame) -> Result
+    double reachEstimate, std::shared_ptr<gpu_detail::CpuSpriteGpuFrame> frame, bool alone) -> Result
 {
     auto* server = godot::RenderingServer::get_singleton();
     if (!renderable.batchMember) renderable.batchMember = std::make_shared<cpu_sprite_batches::Member>();
@@ -253,8 +263,10 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
     }
     member.frame = std::move(frame);
     member.visible = true;
+    member.drew = alone;
     cpu_sprite_batches::keys(member);
     cpu_sprite_batches::submit(renderable.batchMember);
+    if (alone) return Result::Ok;
     // Its own MultiMesh draws nothing while the batch draws it; the #135 box is the one the batch drew it with.
     const auto parts = renderable.gpuSprites->parts();
     const auto instances = static_cast<std::uint32_t>(sourceCount) * parts;
