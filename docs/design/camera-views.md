@@ -332,6 +332,27 @@ the same for every node: no node patterns get special treatment.
 5. Order: compiler flag, C ABI, Godot and Unity first; the Unreal move of CPU sprites into the per-`FSceneView` pass
    after #265's Unreal part lands.
 
+### Status (2026-12-17)
+
+- **Package and ABI.** `viewDependent` bits on every CPU draw (sprite, model, decal, metaball, ribbon), every GPU
+  renderer binding and every GPU topology (ribbon) draw; Core reads and checks them (0..31); C ABI
+  `LiberaDrawInfo.viewDependent` (344 bytes), `LiberaGpuRendererInfo.viewDependent` (296),
+  `LiberaGpuTopologyInfo.viewDependent` (384), `LIBERA_VIEW_DEPENDENT_*`. Render Graph inputs that reach no Render
+  Output slot do not count (the default metaball graph's unconnected Render View).
+- **Compile error.** A CPU sprite, model, decal or metaball whose bits include view rows, projection or a View Depth /
+  Distance sort and that cannot run on the GPU (only CPU sprites have a GPU chain) fails to compile with its name and
+  the reason; the editor frames it red with the same text (`CpuParticleCompilation.CameraProblem`).
+- **Godot.** CPU sprites on the GPU chain, GPU sprites / models and GPU ribbons whose Render Graph reads the camera get
+  one copy per rendering camera on that camera's LOD view layer bit (the #249 / #258 copies, keyed per camera), each
+  evaluated and sorted with its camera's view rows and projection. One camera: no copy. Copies are culled by their
+  box, never ignore-culling (which also skips the cameras' layer test). A camera past the reserved layers is logged
+  once and counted (`get_effect_statistics()["cameras_without_view_layer"]`, overlay, limit `godot-camera-view-layers`).
+  Test: `per_view_smoke` (two SubViewport cameras, zero pixels of the other camera's colour in every frame).
+- **Unity.** CPU sprites on the GPU chain and GPU ribbons build one copy per camera group (`LiberaFxLodViews.CameraGroups`);
+  submissions are filtered per camera. Test: `LiberaPerViewVerification`.
+- **Open.** CPU ribbons (camera-facing side vector; decision 3 is being re-evaluated against a shared CPU / GPU
+  centerline-expansion path), Unreal per-`FSceneView` pass, one-camera ms-per-frame proof, user docs.
+
 ### Open questions (answered above)
 
 1. Name and storage of the flag: `viewDependent` with reason bits per draw in the package (recommended), or computed by
