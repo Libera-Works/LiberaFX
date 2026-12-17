@@ -29,7 +29,7 @@ bool EffectToHostLanes(const liberafx::CoordinateBasis& basis, double lanes[16])
 bool UsedWithInstances(const UMaterialInterface* material)
 {
     const auto* base = material ? material->GetMaterial_Concurrent() : nullptr;
-    return base && (base->bUsedWithInstancedStaticMeshes || base->IsDefaultMaterial());
+    return base && (base->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes) || base->IsDefaultMaterial());
 }
 }
 

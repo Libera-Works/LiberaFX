@@ -68,7 +68,7 @@ ENDCG } } }";
                 {
                     foreach (var fixture in new[] { "spawnable.adapter.lfxp", "spawnable.opaque-mirrored-local.lfxp",
                                  "spawnable.model-mirrored-render.lfxp" })
-                        Mirrors(Path.Combine(root, fixture), cube, material, camera);
+                        Mirrors(Path.Combine(root, "spawnable", fixture), cube, material, camera);
                 }
                 finally
                 {

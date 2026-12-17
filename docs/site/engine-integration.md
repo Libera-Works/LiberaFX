@@ -572,6 +572,19 @@ take any material.
 to the renderer. Model renderers send the Render Graph colour as per-instance
 custom data (Unreal `PerInstanceCustomData` 0–3, Unity `_LiberaCustomData`,
 Godot `INSTANCE_CUSTOM`); a material that ignores it draws without that tint.
+Where compute is available, a CPU Model Renderer draws through the GPU and picks
+its route from your materials, which LIBERA FX never changes:
+- **Unreal:** when every material already has *Used with Instanced Static
+  Meshes*, the models are instances as before. Otherwise their copies are
+  expanded into one mesh, and the four values arrive in UV6 (x, y) and UV7
+  (z, w). In a packaged game such a mesh needs *Allow CPU Access*.
+- **Unity:** the copies are always expanded into one mesh, and the four values
+  arrive in the highest texture coordinate the model does not use (TexCoord7 for
+  most models). A mesh needs *Read/Write* enabled; otherwise it stays on the CPU
+  path with `_LiberaCustomData`.
+
+The vertex colour is never written: it often carries packed data of your own.
+Statistics and the renderer's inspection show the route each draw took.
 A Procedural Model (CPU, GPU or Direct Model Renderer) draws with the Procedural
 Material on the Material pin, or white; the GPU Model Renderer refuses an Engine
 Material on a Procedural Model and a Procedural Material on an Engine Model.

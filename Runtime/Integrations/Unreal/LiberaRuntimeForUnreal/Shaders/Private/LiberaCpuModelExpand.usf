@@ -101,10 +101,10 @@ void WriteIndices(uint3 id : SV_DispatchThreadID)
     const uint i = id.y * LiberaRowThreads + id.x;
     if (i >= LiberaInstanceCount * LiberaTriangleCount) return;
     const uint instance = i / LiberaTriangleCount;
-    const uint triangle = i - instance * LiberaTriangleCount;
+    const uint face = i - instance * LiberaTriangleCount;
     const bool flip = determinant(LiberaLinear(instance)) < 0.0;
     const uint base = instance * LiberaVertexCount;
-    const uint s = LiberaSourceFirst + triangle * 3u;
+    const uint s = LiberaSourceFirst + face * 3u;
     const uint a = LiberaSourceIndex(s) + base;
     const uint b = LiberaSourceIndex(s + 1u) + base;
     const uint c = LiberaSourceIndex(s + 2u) + base;

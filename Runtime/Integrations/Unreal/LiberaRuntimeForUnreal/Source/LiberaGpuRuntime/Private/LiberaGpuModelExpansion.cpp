@@ -1,6 +1,7 @@
 // #285 stage 2: the vertex-expansion route of a CPU Model Renderer (Render/LiberaGpuModelExpansion.h).
 #include "LiberaGpuModelExpansion.h"
 #include "LiberaGpuSurfaceState.h"
+#include "LiberaGpuState.h"
 #include "Engine/StaticMesh.h"
 #include "GlobalShader.h"
 #include "LocalVertexFactory.h"
@@ -207,8 +208,12 @@ FLiberaGpuModelExpansion::~FLiberaGpuModelExpansion()
 {
     const auto state = State;
     if (!state) return;
-    if (IsInRenderingThread()) state->Release();
-    else ENQUEUE_RENDER_COMMAND(LiberaCpuModelExpansionRelease)([state](FRHICommandListImmediate&) { state->Release(); });
+    if (IsInRenderingThread())
+    {
+        state->Release();
+        return;
+    }
+    ENQUEUE_RENDER_COMMAND(LiberaCpuModelExpansionRelease)([state](FRHICommandListImmediate&) { state->Release(); });
 }
 
 int32 FLiberaGpuModelExpansion::GetCapacity() const { return State->Capacity; }
@@ -378,8 +383,7 @@ bool FLiberaGpuModelExpansion::Read(int32 count, TArray<float>& positions, TArra
         AddEnqueueCopyPass(graph, &positionReadback, graph.RegisterExternalBuffer(state->Positions.Pooled), vertices * 12u);
         AddEnqueueCopyPass(graph, &uvReadback, graph.RegisterExternalBuffer(state->TexCoords.Pooled), vertices * 8u * state->TexCoordCount);
         graph.Execute();
-        commandList.BlockUntilGPUIdle();
-        if (!positionReadback.IsReady() || !uvReadback.IsReady()) return;
+        if (!WaitForLiberaGpuReadback(commandList, positionReadback) || !WaitForLiberaGpuReadback(commandList, uvReadback)) return;
         if (const auto* data = static_cast<const float*>(positionReadback.Lock(vertices * 12u)))
         {
             positions.Append(data, int32(vertices * 3u));

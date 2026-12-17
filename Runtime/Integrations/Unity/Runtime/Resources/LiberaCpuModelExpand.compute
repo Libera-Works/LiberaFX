@@ -78,11 +78,11 @@ void Indices(uint3 id : SV_DispatchThreadID)
     uint i = id.y * _RowThreads + id.x;
     if (i >= _InstanceCount * _TriangleCount) return;
     uint instance = i / _TriangleCount;
-    uint triangle = i - instance * _TriangleCount;
+    uint face = i - instance * _TriangleCount;
     float3x3 m = Linear(_Instances[instance * 4u], _Instances[instance * 4u + 1u], _Instances[instance * 4u + 2u]);
     bool flip = determinant(m) < 0.0;
     uint base = instance * _VertexCount;
-    uint s = _SourceFirst + triangle * 3u;
+    uint s = _SourceFirst + face * 3u;
     uint a = _SourceIndices[s] + base;
     uint b = _SourceIndices[s + 1u] + base;
     uint c = _SourceIndices[s + 2u] + base;

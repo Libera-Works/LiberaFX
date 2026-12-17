@@ -2795,7 +2795,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData). Sort particles orders the models back to front or by age.
+`CpuParticleModelDraw` — Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData). When the models are expanded into one mesh (Unity, and Unreal materials without instanced use), the color arrives in the last free UV channel instead (Unity: the highest unused TexCoord; Unreal: UV6 and UV7). Sort particles orders the models back to front or by age.
 
 - **Inputs:** Model `model`: `Model`, Material `material`: `Material`
 - **Outputs:** None

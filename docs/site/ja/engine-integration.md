@@ -509,6 +509,17 @@ Godot が 1 回警告を出します。CPU と Direct の Metaball Renderer は�
 モデルのレンダラーは Render Graph の色をインスタンスごとのカスタムデータとして渡します
 （Unreal は `PerInstanceCustomData` 0〜3、Unity は `_LiberaCustomData`、Godot は `INSTANCE_CUSTOM`）。
 これを読まないマテリアルでは、その色は反映されません。
+コンピュートが使える環境では、CPU Model Renderer は GPU で描き、マテリアルに合わせて描き方を選びます
+（LIBERA FX はマテリアルを書き換えません）。
+- **Unreal：** すべてのマテリアルに *Used with Instanced Static Meshes* がすでに付いていれば、これまでどおりインスタンスで描きます。
+  付いていなければ、モデルのコピーを 1 つのメッシュに展開し、4 つの値を UV6（x, y）と UV7（z, w）に入れます。
+  パッケージしたゲームでは、そのメッシュに *Allow CPU Access* が必要です。
+- **Unity：** 常にコピーを 1 つのメッシュに展開し、4 つの値を、モデルが使っていない一番大きい番号のテクスチャ座標
+  （たいていのモデルでは TexCoord7）に入れます。メッシュは *Read/Write* を有効にしてください。
+  無効なメッシュは CPU の描き方のまま `_LiberaCustomData` を使います。
+
+頂点カラーには書き込みません。頂点カラーには、利用者が独自のデータを詰めていることが多いためです。
+どの描き方になったかは、統計とレンダラーの検査で確認できます。
 Procedural Model（CPU・GPU・Direct の Model Renderer）は、Material ピンの Procedural Material か白で描きます。
 GPU Model Renderer では、Procedural Model に Engine Material、Engine Model に Procedural Material はつなげません。
 

@@ -22,6 +22,7 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Misc/AutomationTest.h"
@@ -34,19 +35,20 @@
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
 
-// Unlit; emissive = the "Color" parameter (instanced) or the expansion's custom data UV6.xy, UV7.x (expanded).
+// Unlit; emissive = the "Color" parameter the graph drives (instanced), or that parameter times the expansion's custom
+// data UV6.xy, UV7.x (expanded).
 static UMaterial* NewRouteMaterial(UObject* outer, bool instanced)
 {
     auto material = NewObject<UMaterial>(outer, NAME_None, RF_Transient);
     material->SetShadingModel(MSM_Unlit);
     // The test's own material: it may carry the usage the route reads (the plugin never sets it on any material).
-    material->bUsedWithInstancedStaticMeshes = instanced;
+    if (instanced) material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
+    auto color = NewObject<UMaterialExpressionVectorParameter>(material);
+    color->ParameterName = TEXT("Color");
+    color->DefaultValue = FLinearColor::White;
+    material->GetExpressionCollection().AddExpression(color);
     if (instanced)
     {
-        auto color = NewObject<UMaterialExpressionVectorParameter>(material);
-        color->ParameterName = TEXT("Color");
-        color->DefaultValue = FLinearColor::White;
-        material->GetExpressionCollection().AddExpression(color);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
     }
     else
@@ -61,9 +63,12 @@ static UMaterial* NewRouteMaterial(UObject* outer, bool instanced)
         auto rgb = NewObject<UMaterialExpressionAppendVector>(material);
         rgb->A.Connect(0, uv6);
         rgb->B.Connect(0, blue);
-        for (auto* expression : TArray<UMaterialExpression*>{uv6, uv7, blue, rgb})
+        auto tinted = NewObject<UMaterialExpressionMultiply>(material);
+        tinted->A.Connect(0, rgb);
+        tinted->B.Connect(0, color);
+        for (auto* expression : TArray<UMaterialExpression*>{uv6, uv7, blue, rgb, tinted})
             material->GetExpressionCollection().AddExpression(expression);
-        material->GetEditorOnlyData()->EmissiveColor.Connect(0, rgb);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, tinted);
     }
     material->PostEditChange();
     return material;
@@ -105,7 +110,9 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
     if (!test.TestEqual(TEXT("Cube package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
     component->Package = asset;
     auto material = NewRouteMaterial(actor, instanced);
-    component->AssetBindings.Add({TEXT("/Game/LiberaFxSamples/Cube.Cube"), cube});
+    auto detail = FString{};
+    if (!test.TestTrue(*FString::Printf(TEXT("Cube override: %s"), *detail), asset->SetResourceOverride(
+        TEXT("/Game/LiberaFxSamples/Cube.Cube"), ELiberaPackageResourceKind::Model, cube, detail))) return false;
     component->AssetBindings.Add({TEXT("builtin:unlit-color"), material});
     if (!test.TestEqual(*FString::Printf(TEXT("Cube plays: %s"), *component->LastError), component->Play(),
         ELiberaRuntimeResult::Ok)) return false;
@@ -158,7 +165,7 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
     if (!test.TestEqual(TEXT("Camera pixels"), pixels.Num(), 128 * 128)) return false;
     const auto& center = pixels[64 * 128 + 64];
     result.Center = FLinearColor(center.R.GetFloat(), center.G.GetFloat(), center.B.GetFloat(), 1);
-    result.bFlagKept = material->bUsedWithInstancedStaticMeshes == instanced;
+    result.bFlagKept = material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes) == instanced;
     component->ForceTerminate();
     return true;
 }

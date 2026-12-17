@@ -262,7 +262,7 @@
   "Editor.Node.CpuParticleDecalRenderer": "CPU Decal Renderer",
   "Cpu.Help.DecalRenderer": "生きている CPU パーティクル（Direct Draw では 1 点）ごとに、デカールの箱をシーンに投影して貼ります。焦げ跡、地面の魔法陣、着弾の跡などに使います。Render Graph が箱を置きます。Position が中心、Y Axis が投影する面の法線（既定では地面へ下向きに投影）、X / Z Axis が貼る面の向き、Size（メートル）が幅（X）・投影の深さ（Y）・長さ（Z）、Color が色（アルファで薄くなる）です。Material には、各エンジンのデカール用のマテリアルを Engine Material でつなぎます（Unreal：Deferred Decal ドメイン、Unity：URP のデカールのシェーダー、Godot：Decal がアルベド・法線・エミッションのテクスチャを使う StandardMaterial3D）。Max angle で貼る面の傾きを制限します（180 ならすべての面）。エンジン自身のデカールで描くので、ライティングや制限はエンジンに従います（エンジンの違いを参照）。",
   "Decal.Parameter.MaxAngle": "最大の角度",
-  "Cpu.Help.ModelDraw": "生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。パーティクルの並べ替えで、モデルを奥から順や古い順・新しい順に描けます。",
+  "Cpu.Help.ModelDraw": "生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。モデルを 1 つのメッシュに展開して描くとき（Unity と、インスタンス用の設定がない Unreal のマテリアル）は、色は空いている最後の UV チャンネルに入ります（Unity は使われていない一番大きい TexCoord、Unreal は UV6 と UV7）。パーティクルの並べ替えで、モデルを奥から順や古い順・新しい順に描けます。",
   "Editor.Node.EngineTexture": "エンジンテクスチャ (Engine Texture)",
   "EngineTexture.Description": "エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。Engine Material や Renderer のマテリアルのテクスチャパラメーターのピンへ接続します。",
   "Editor.Node.CpuParticleEmitEvent": "イベントを発行",

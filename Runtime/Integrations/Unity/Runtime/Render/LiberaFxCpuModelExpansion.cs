@@ -39,6 +39,8 @@ namespace LiberaFx.Unity
 
         // The expanded Mesh (null until the first Expand).
         internal Mesh Mesh { get; private set; }
+        // The model the copies are made of.
+        internal Mesh Source { get; }
         internal int SubmeshCount => subFirst.Length;
         // The UV channel that carries the custom data (TexCoord index), -1 when the model uses all eight.
         internal int CustomChannel { get; }
@@ -62,6 +64,7 @@ namespace LiberaFx.Unity
         {
             var reason = Unsupported(model);
             if (reason != null) throw new NotSupportedException(reason);
+            Source = model;
             vertexCount = model.vertexCount;
             var normals = model.normals;
             var tangents = model.tangents;
