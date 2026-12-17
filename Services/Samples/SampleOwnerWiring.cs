@@ -8,7 +8,8 @@ namespace LiberaFx.Services.Samples;
 /// Bundled samples follow their owner explicitly (#92): nothing places an effect at its actor implicitly.
 /// Each scope that holds an unplaced system gets one Owner Matrix: particle systems emit from it in world
 /// space (Emitter Matrix), so World Fields and topologies see world positions; fluids and Direct Draws,
-/// which have no emitter, are placed by it (Draw Matrix). A Spawnable Group whose instances sit at the owner is anchored by
+/// which have no emitter, are placed by it (Draw Matrix), except a Direct Draw that draws only ◆ topologies of particle
+/// systems, whose points are already in effect world (#286: one Draw Matrix per point, the drawer's). A Spawnable Group whose instances sit at the owner is anchored by
 /// it too (#262 Instance Matrix pin: LOD distance, sort point, bounds centre). Pins that are already wired are left alone,
 /// so a sample whose instances start elsewhere (a hit position, a burst centre) wires its own anchor first.
 /// Fluids and Flow Map Fields are authored in a scope graph for brevity and moved into that scope's Local Field graph
@@ -23,7 +24,47 @@ public static class SampleOwnerWiring
         [GraphNodeKind.SpawnableGroup.Value] = InstanceMatrixLowering.PortId
     };
 
-    public static GraphSnapshot Wire(GraphSnapshot graph, string sample) => Scope(MoveProviders(graph), sample);
+    public static GraphSnapshot Wire(GraphSnapshot graph, string sample)
+    {
+        graph = MoveProviders(graph);
+        return Scope(graph, sample, WorldTopologies(graph));
+    }
+
+    // #286: one Draw Matrix per point, the drawer's. The ◆ topologies built only from particle systems: their points are
+    // already in effect world (the particles emit from the Owner Matrix), so a Direct Draw that draws only these keeps its
+    // Draw Matrix unconnected, or the owner would apply twice. A ◆ of Point Sets, Point Lists, History or Fields is
+    // placed by the Owner Matrix like any other Direct Draw.
+    private static HashSet<string> WorldTopologies(GraphSnapshot root)
+    {
+        static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) =>
+            graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? [node, .. All(child)] : new[] { node });
+        var nodes = All(root).ToArray();
+        var particles = nodes.Where(node => TopologyLayer.IsParticleProducer(node.Kind) || TopologyLayer.IsGpuParticleProducer(node.Kind))
+            .Select(node => TopologyLayer.Text(node, TopologyLayer.ProducerParameter)).Where(name => name.Length > 0)
+            .ToHashSet(StringComparer.Ordinal);
+        // A particle's own Topology Graph: its Sources are the particle itself.
+        var names = nodes.Where(node => node.Kind == GraphLayers.ParticleTopologyKind)
+            .SelectMany(node => node.ChildGraph?.Nodes ?? []).Where(node => node.Kind == TopologyLayer.OutputKind)
+            .Select(node => TopologyLayer.Text(node, TopologyLayer.OutputParameter)).ToHashSet(StringComparer.Ordinal);
+        if (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph is not { } world) return names;
+        var byId = world.Nodes.ToDictionary(node => node.Id);
+        bool Particles(Guid id, HashSet<Guid> seen)
+        {
+            if (!seen.Add(id) || !byId.TryGetValue(id, out var node)) return true;
+            if (node.Kind == TopologyLayer.SourceKind) return particles.Contains(TopologyLayer.Text(node, TopologyLayer.SourceParameter));
+            var inputs = world.Connections.Where(edge => edge.TargetNodeId == id).ToArray();
+            return inputs.Length > 0 && inputs.All(edge => Particles(edge.SourceNodeId, seen));
+        }
+        foreach (var output in world.Nodes.Where(node => node.Kind == TopologyLayer.OutputKind && Particles(node.Id, [])))
+            names.Add(TopologyLayer.Text(output, TopologyLayer.OutputParameter));
+        names.Remove("");
+        return names;
+    }
+
+    private static bool DrawsWorldPointsOnly(GraphNodeSnapshot node, HashSet<string> world) =>
+        DirectDrawSchema.IsNode(node.Kind) && node.ChildGraph?.Nodes.Where(card => RibbonRendererSchema.Is(card.Kind)).ToArray() is { Length: > 0 } cards &&
+        node.ChildGraph.Nodes.All(card => DirectDrawSchema.Card(card.Kind) is null || RibbonRendererSchema.Is(card.Kind)) &&
+        cards.All(card => world.Contains(TopologyLayer.Text(card, TopologyLayer.DrawParameter)));
 
     /// <summary>Moves the Fluid 2D / Fluid 3D / Flow Map Field nodes of each scope graph (the root, Spawnable Groups and the
     /// Graph Groups in them) into the scope's Local Field graph, adding it when needed.</summary>
@@ -47,13 +88,13 @@ public static class SampleOwnerWiring
         return rest with { Nodes = rest.Nodes.Select(node => node.Id == container.Id ? filled : node).ToArray() };
     }
 
-    private static GraphSnapshot Scope(GraphSnapshot graph, string scope)
+    private static GraphSnapshot Scope(GraphSnapshot graph, string scope, HashSet<string> world)
     {
         var nodes = graph.Nodes.Select(node => node.ChildGraph is { } child &&
                 (node.Kind == GraphNodeKind.SpawnableGroup || node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphLayers.LocalFieldKind)
-            ? node with { ChildGraph = Scope(child, scope + "/" + node.Id.ToString("N")) } : node).ToList();
+            ? node with { ChildGraph = Scope(child, scope + "/" + node.Id.ToString("N"), world) } : node).ToList();
         var edges = graph.Connections.ToList();
-        var targets = nodes.Where(node => Pins.TryGetValue(node.Kind.Value, out var pin) &&
+        var targets = nodes.Where(node => Pins.TryGetValue(node.Kind.Value, out var pin) && !DrawsWorldPointsOnly(node, world) &&
             !edges.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == pin)).ToArray();
         if (targets.Length == 0) return graph with { Nodes = nodes.ToArray() };
         var owner = nodes.FirstOrDefault(node => OwnerMatrixLowering.IsNode(node.Kind));

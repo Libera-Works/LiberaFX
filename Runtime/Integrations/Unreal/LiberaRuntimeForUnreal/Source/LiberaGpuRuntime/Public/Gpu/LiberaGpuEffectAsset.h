@@ -317,6 +317,8 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() bool bCrossRibbon = false;
     // #186: the renderer's Loop (Build closes every strip of three or more points).
     UPROPERTY() bool bLoop = false;
+    // #286: drawn by a Direct Draw's card: built with DrawRows alone (identity when empty), not on top of the system's.
+    UPROPERTY() bool bDirect = false;
     // #146/#185: the renderer's quality / LOD entry in its scope's drawLevels (-1 = every tier and band).
     UPROPERTY() int32 LodEntry = -1;
     UPROPERTY() FVector3f Up = FVector3f(0, 1, 0);

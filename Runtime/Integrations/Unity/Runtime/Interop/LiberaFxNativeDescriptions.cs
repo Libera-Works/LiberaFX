@@ -283,7 +283,8 @@ namespace LiberaFx.Unity
             TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8,
             TopologyPublishOnly = 1u << 9, TopologyHasProceduralMaterial = 1u << 10,
             TopologyLoop = 1u << 11, // #186: the renderer's Loop
-            TopologyLinks = 1u << 12, TopologyLinksBend = 1u << 13; // #193: a Constraint Solver link topology (Bend links)
+            TopologyLinks = 1u << 12, TopologyLinksBend = 1u << 13, // #193: a Constraint Solver link topology (Bend links)
+            TopologyDirect = 1u << 14; // #286: drawn by a Direct Draw's card (its own Draw Matrix alone)
         internal const uint FluidHasDrawMatrix = 1u << 0, FluidAutomaticPlane = 1u << 1, FluidHasFieldSource = 1u << 2;
         internal const uint StringRenderView = 0, StringProgramId = 1, StringContentHash = 2, StringKernelId = 4,
             StringResourceId = 6, StringResourcePath = 7, StringRendererMaterial = 10, StringRendererTargetSlot = 11,

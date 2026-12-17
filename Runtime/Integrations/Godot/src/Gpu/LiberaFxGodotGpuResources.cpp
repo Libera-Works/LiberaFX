@@ -841,8 +841,8 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
         resourceOwner.material->set_shader_parameter("draw_matrix", placedDraw);
         resourceOwner.material->set_shader_parameter("draw_is_world", true);
     }
-    // #92: topologies are built in effect world (each Ribbon renderer's own Draw Matrix x this system's)
-    // and drawn under the coordinate basis only.
+    // #92: topologies are built in effect world and drawn under the coordinate basis only. #286: one Draw Matrix per
+    // point, the drawer's: a Direct Draw's card builds with its own Draw Matrix alone, any other with this system's.
     for (auto index = std::size_t{}; index < resourceOwner.topologies.size() && index < emitter.topologyDraws.size(); ++index)
     {
         const auto& draw = emitter.topologyDraws[index];
@@ -867,7 +867,7 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
             for (auto column = 0u; column < 4; ++column)
             {
                 auto value = column == 3 ? own[row * 4 + 3] : 0.0;
-                for (auto k = 0u; k < 3; ++k) value += own[row * 4 + k] * matrix[k * 4 + column];
+                for (auto k = 0u; k < 3; ++k) value += own[row * 4 + k] * (draw.direct ? (k == column ? 1.0 : 0.0) : matrix[k * 4 + column]);
                 rows[row * 4 + column] = static_cast<float>(value);
             }
     }

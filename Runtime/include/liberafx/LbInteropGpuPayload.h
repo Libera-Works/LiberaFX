@@ -78,7 +78,10 @@ enum {
     /* #193: a Constraint Solver link topology (publish-only): build it with the identify bit (GpuTopology Rule bit 15,
        GpuTopologyCustom Layout.w bit 1) and Gather its segments into the solver's Links buffer; LINKS_BEND: Bend links */
     LIBERA_GPU_TOPOLOGY_LINKS = 1u << 12,
-    LIBERA_GPU_TOPOLOGY_LINKS_BEND = 1u << 13
+    LIBERA_GPU_TOPOLOGY_LINKS_BEND = 1u << 13,
+    /* #286: drawn by a Direct Draw's card: build it with the card's Draw Matrix (drawMatrixRows, identity without
+       HAS_DRAW_MATRIX) alone, in place of the system's Draw Matrix (one Draw Matrix per point, the drawer's) */
+    LIBERA_GPU_TOPOLOGY_DIRECT = 1u << 14
 };
 enum {
     LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1u << 0,

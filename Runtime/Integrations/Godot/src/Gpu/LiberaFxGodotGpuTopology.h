@@ -77,6 +77,8 @@ struct GpuTopologyDraw {
     // it applies on top of the system's Draw Matrix.
     std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
     bool hasDrawRows = false;
+    // #286: drawn by a Direct Draw's card: built with drawRows alone (identity without), not on top of the system's.
+    bool direct = false;
     draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
     render_targets::Target target; // Under a Render Texture target it draws through the slot's layer (#132).
     bounds::Box bounds; // Its package box (bounds.md): Fixed for GPU particles.

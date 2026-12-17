@@ -129,6 +129,7 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
         std::copy(in.drawMatrix->begin(), in.drawMatrix->end(), out.drawRows.begin());
         out.hasDrawRows = true;
     }
+    out.direct = in.direct;
     // Under a Render Texture target it draws through the slot's layer view (#132).
     if (const auto read = target(in.target, true, out.target, error); read != Result::Ok) return read;
     out.sort = draw_order::fromCore(in.target, view);

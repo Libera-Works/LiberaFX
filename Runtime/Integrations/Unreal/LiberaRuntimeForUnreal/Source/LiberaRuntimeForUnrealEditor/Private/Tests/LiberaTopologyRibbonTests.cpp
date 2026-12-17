@@ -60,8 +60,8 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
     material->PostEditChange();
 
     // topology-ops-restore T1: Spatial, Shortest Path, Neighbor Propagation, Sequential and a Merge (Spatial + Chain, filtered).
-    // chain-placed (#92): the fountain drawn at (1000, 0, 0) by its Draw Matrix, the Chain lifted by the Ribbon
-    // Draw's own Draw Matrix; the topology is built in effect world and drawn under the coordinate basis only.
+    // chain-placed (#92): the fountain drawn at (1000, 0, 0) by its Draw Matrix, its Chain drawn by a Direct Draw at
+    // (1000, 0, 500) (#286: the Direct Draw's matrix alone); built in effect world, drawn under the coordinate basis only.
     const TCHAR *names[] = {TEXT("plain"), TEXT("trail"), TEXT("chain"), TEXT("spatial"), TEXT("shortest-path"),
                             TEXT("propagation"), TEXT("sequential"), TEXT("merged"), TEXT("chain-placed"),
                             // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.

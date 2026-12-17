@@ -231,6 +231,9 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
         return reader.fail(path, "a Draw Matrix needs a Render Graph or a particle source");
     if (definition.hasSourceDrawRows && !definition.particles)
         return reader.fail(path, "a source Draw Matrix needs a particle source");
+    // #286: one Draw Matrix per point, the drawer's: a Direct Draw's card (drawRows) or the producer's (sourceDrawRows).
+    if (definition.hasDrawRows && definition.hasSourceDrawRows)
+        return reader.fail(path, "a ribbon point takes one Draw Matrix: the drawer's");
     if (!ribbon_adapter::validate(definition)) return reader.fail(path, "ribbon settings out of range");
     draw.renderGraph = definition.renderGraph;
     if (!graph.string().empty() && !reader.decodeBase64(graph.string(), draw.renderGraphBytes))

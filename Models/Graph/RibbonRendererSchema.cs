@@ -22,6 +22,17 @@ public static class RibbonRendererSchema
     /// <summary>The engine white texture the samples and tests give a ribbon (an engine asset identity).</summary>
     public const string WhiteTexture = "/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture";
 
+    /// <summary>
+    /// #286: set by <see cref="Lift"/> on a card lifted out of a Direct Draw. One Draw Matrix per point, the drawer's: such a
+    /// card places every point it draws (a list, a history, a Point Set, Field or particle ◆) with the Direct Draw's Draw
+    /// Matrix once; a particle ◆ reaches it in the producer's simulation space, without the producer's Draw Matrix.
+    /// </summary>
+    public const string DirectParameter = "liberafxDirectRibbon";
+
+    public static bool IsDirect(GraphNodeSnapshot card) =>
+        card.Parameters?.FirstOrDefault(parameter => parameter.Id == DirectParameter) is { } flag &&
+        flag.Value.ValueKind == System.Text.Json.JsonValueKind.True;
+
     public static bool Is(GraphNodeKind kind) => kind == CpuKind || kind == GpuKind;
     public static bool IsGpu(GraphNodeKind kind) => kind == GpuKind;
 
@@ -101,7 +112,15 @@ public static class RibbonRendererSchema
                     {
                         continue;
                     }
-                    nodes.Add(card with { X = node.X + 320, Y = node.Y + 160 * (index + 1) });
+                    // #286: a card lifted out of a Direct Draw draws with the Direct Draw's Draw Matrix alone (DirectParameter).
+                    nodes.Add(card with
+                    {
+                        X = node.X + 320, Y = node.Y + 160 * (index + 1),
+                        Parameters = direct
+                            ? [.. (card.Parameters ?? []).Where(parameter => parameter.Id != DirectParameter),
+                                new(DirectParameter, "bool", System.Text.Json.JsonSerializer.SerializeToElement(true))]
+                            : card.Parameters
+                    });
                     foreach (var feed in feeds.Where(edge => edge.TargetNodeId == card.Id))
                     {
                         connections.AddRange(scope.Connections

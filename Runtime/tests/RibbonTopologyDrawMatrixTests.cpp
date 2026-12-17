@@ -1,7 +1,7 @@
-// #92: particle topologies run in effect world. Each producer's simulation positions go through its
-// Draw Matrix (sourceDrawRows) and the Ribbon renderer's own Draw Matrix (drawRows) on top before the
-// rule runs, so two producers merged into one Ribbon renderer meet in effect world and a Trail keeps
-// the effect-world positions it recorded.
+// #92: particle topologies run in effect world: positions are placed before the rule runs, so two producers
+// merged into one Ribbon renderer meet in effect world and a Trail keeps the effect-world positions it recorded.
+// #286: one Draw Matrix per point, the drawer's: a particle's own card uses the producer's Draw Matrix
+// (sourceDrawRows), a Direct Draw's card its own (drawRows) on the producer's simulation positions.
 #include "liberafx/host/LbRibbonAdapter.h"
 #include <array>
 #include "TestCheck.h"
@@ -105,8 +105,8 @@ int main()
     const auto simulation = std::vector<std::array<float, 3>>{{0, 0, 0}, {1, 0, 0}};
     {
         // A Merge of two producers with different Draw Matrices: one Ribbon renderer per branch, both in effect world.
-        // Producer A: translated by (10, 0, 0). Producer B: a quarter turn about Z then (0, 5, 0), and the
-        // Ribbon renderer's own Draw Matrix (scale 2) on top.
+        // A: a particle's card, its producer translated by (10, 0, 0). B: a Direct Draw's card, a quarter turn about Z
+        // then (0, 5, 0) by its own Draw Matrix (the producer's Draw Matrix, scale 2, does not reach it).
         matrices.set(10, translate(10, 0, 0));
         matrices.set(20, {0, -1, 0, 0, 1, 0, 0, 5, 0, 0, 1, 0, 0, 0, 0, 1});
         matrices.set(30, {2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1});
@@ -114,9 +114,7 @@ int main()
         a.sourceDrawRows = rowsOf(10);
         a.hasSourceDrawRows = true;
         auto b = ribbon(LIBERA_RIBBON_TOPOLOGY_CHAIN, 2);
-        b.sourceDrawRows = rowsOf(20);
-        b.hasSourceDrawRows = true;
-        b.drawRows = rowsOf(30);
+        b.drawRows = rowsOf(20);
         b.hasDrawRows = true;
         LIBERAFX_CHECK(validate(a) && validate(b));
         auto history = HistoryScope{};
@@ -126,7 +124,7 @@ int main()
         const auto pa = centres(ga), pb = centres(gb);
         LIBERAFX_CHECK(pa.size() == 2 && pb.size() == 2);
         LIBERAFX_CHECK(contains(pa, 10, 0, 0) && contains(pa, 11, 0, 0));
-        LIBERAFX_CHECK(contains(pb, 0, 10, 0) && contains(pb, 0, 12, 0));
+        LIBERAFX_CHECK(contains(pb, 0, 5, 0) && contains(pb, 0, 6, 0));
         // Unreadable rows fail rather than draw in simulation space.
         auto missing = a;
         missing.sourceDrawRows = rowsOf(90);

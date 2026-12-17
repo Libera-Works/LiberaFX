@@ -100,11 +100,17 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LiberaFx.Services.Compilation.CustomTopologyCompilation.GpuProgram? Custom { get; init; }
     /// <summary>
-    /// #92: the Ribbon renderer's own Draw Matrix rows (RibbonRendererCompiler.BindDrawMatrices) when connected; it applies
-    /// on top of the system's Draw Matrix before the topology is built (effect world). Null: identity.
+    /// #92: a Direct Draw card's Draw Matrix rows (RibbonRendererCompiler.BindDrawMatrices) when connected; with
+    /// <see cref="Direct"/> the topology is built with them alone (#286). Null: identity.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid[]? DrawMatrixRowNodeIds { get; init; }
+    /// <summary>
+    /// #286: drawn by a Direct Draw's card: the topology is built with the card's own Draw Matrix alone (one Draw Matrix
+    /// per point, the drawer's), in place of the system's Draw Matrix.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Direct { get; init; }
     /// <summary>The Target this Ribbon renderer sits under (post-process.md §2.1).</summary>
     public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
     /// <summary>

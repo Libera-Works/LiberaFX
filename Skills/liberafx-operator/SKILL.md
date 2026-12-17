@@ -235,7 +235,8 @@ Graphs (they compile into ordinary vector and matrix nodes).
 **Owner Matrix**:
 
 - CPU and GPU particles: **Owner Matrix → Emitter Matrix**.
-- Direct Draw: **Owner Matrix → Draw Matrix**.
+- Direct Draw: **Owner Matrix → Draw Matrix**, except a Direct Draw that only draws a ◆ topology of
+  particles emitted from the owner (their points are already in the world): leave its Draw Matrix unconnected.
 - Fluid 2D and Fluid 3D: **Owner Matrix → Draw Matrix** inside the scope's
   Local Field graph (the fluid lives there).
 
@@ -244,8 +245,10 @@ number of times; the engine feeds it every frame. Every Spawnable Group has a
 built-in **Instance Matrix** pin (Capture at spawn by default, or Live) read
 inside by the **Instance Matrix** node; it is also the instance's LOD / sort /
 bounds anchor, so do not add a Spawn Input (Matrix) for the instance's place. When an effect "does not
-move with the actor", check this wiring first. World Field reads/writes and
-topologies use each system's own Draw Matrix. The owner is the engine object
+move with the actor", check this wiring first. World Field reads/writes use each system's own Draw
+Matrix. One Draw Matrix per point, the drawer's: a ◆ topology drawn by a particle system's own Ribbon
+renderer takes that system's Draw Matrix; drawn by a Direct Draw it takes only the Direct Draw's (the
+particle system's Draw Matrix does not reach it; wire the same matrix to the Direct Draw to match). The owner is the engine object
 that holds the effect: in Unreal the Libera Effect component itself (a scene
 component: attach it to a socket or bone, or use Spawn Libera Effect Attached),
 in Unity its Transform, in Godot the nearest Node3D ancestor of the player.

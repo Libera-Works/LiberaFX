@@ -59,7 +59,7 @@ playing package, including mixed or entirely GPU-rendered effects.
 |---|---|
 | Admit | Load the `.lfxp` via `loadSpawnablePackage`. Resolve its GPU payloads and binds, validate backend artifact versions, resources and limits, and prepare a replacement before retiring the current effect. |
 | Advance | Capture inputs on the host owner thread. Advance Core; once its job is complete, consume scope start/stop events and read root or child values from that same host. Key child state by `(containerId, instanceId)`, not only the authored GPU node ID. |
-| Submit | Advance each eligible scope on the engine's permitted thread. Submit simulation before rendering, with engine-owned barriers/lifetime. GPU draw Matrix, when present, changes draw placement and bounds, not spawn/update positions or FlowMap. |
+| Submit | Advance each eligible scope on the engine's permitted thread. Submit simulation before rendering, with engine-owned barriers/lifetime. GPU draw Matrix, when present, changes draw placement and bounds, not spawn/update positions or FlowMap. A topology draw builds its points in effect world with its own draw rows times the system's Draw Matrix, except one flagged `LIBERA_GPU_TOPOLOGY_DIRECT` (drawn by a Direct Draw): its own rows alone (one Draw Matrix per point, the drawer's). |
 | Retire | Stop issuing work for a retired scope. Retain buffers, bindings and materials until previously submitted GPU work can no longer reference them. Report errors to the host; never fall back to CPU or swallow a rejected GPU payload. |
 
 Unreal validates LGPK packets in `ULiberaGpuEffectAsset::ValidateProgram`,

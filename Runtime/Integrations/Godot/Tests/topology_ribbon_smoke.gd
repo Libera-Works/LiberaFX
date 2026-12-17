@@ -7,7 +7,7 @@ extends SceneTree
 # copy plain/trail/chain/akira/akira-plain/spatial/shortest-path/propagation/sequential/merged/chain-placed/
 # point-set-topology/point-set-topology-plain/point-set-rings .lfxp next to this script.
 # point-set-rings (#183): a Point Set joined by Point Order (closed) and drawn by four Direct Ribbons, no particles.
-# chain-placed (#92): the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon renderer's own.
+# chain-placed (#92): the Chain of a fountain drawn by a Direct Draw at its own Draw Matrix (#286: one per point).
 
 
 func _initialize() -> void:

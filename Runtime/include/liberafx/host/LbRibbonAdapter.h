@@ -232,7 +232,8 @@ class Geometry final {
         return LIBERA_OK;
     }
 
-    // drawRows x sourceDrawRows (the top three rows), or false when neither is connected.
+    // drawRows x sourceDrawRows (the top three rows; #286: descriptions carry one of them, the drawer's), or false when
+    // neither is connected.
     static auto placement(const Definition& definition, const Read& read, double m[12], bool& placed) -> LiberaResult
     {
         placed = definition.hasSourceDrawRows || definition.hasDrawRows;

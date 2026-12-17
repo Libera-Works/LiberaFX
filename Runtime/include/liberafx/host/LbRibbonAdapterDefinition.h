@@ -90,10 +90,10 @@ struct Definition {
     std::shared_ptr<const RenderGraphProgram> renderGraph;
     std::array<Id, 4> drawRows{};
     bool hasDrawRows = false;
-    // #92 particle / Field topologies: the producer CPU system's Draw Matrix rows (sourceDrawRows, when
-    // connected) map its simulation space to effect world; the Ribbon renderer's own Draw Matrix (drawRows,
-    // when connected) applies on top. Positions go through drawRows x sourceDrawRows
-    // before the rule runs, so strips, distances and Trail history are in effect world.
+    // #92 particle / Field topologies: positions are placed before the rule runs, so strips, distances and Trail
+    // history are in effect world. #286: one Draw Matrix per point, the drawer's: a Direct Draw's card uses its own
+    // (drawRows) on the producer's simulation positions; a particle's own card uses the producer CPU system's Draw
+    // Matrix (sourceDrawRows). Never both (the description reader rejects it).
     std::array<Id, 4> sourceDrawRows{};
     bool hasSourceDrawRows = false;
 };

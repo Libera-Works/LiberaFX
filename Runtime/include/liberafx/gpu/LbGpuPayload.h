@@ -201,6 +201,9 @@ struct TopologyDraw final {
     // #186 Loop: every strip of three or more points is closed (one more segment, last -> first; GpuTopology's Build
     // marks the strip closed in its points and adds a seam point).
     bool loop = false;
+    // #286: drawn by a Direct Draw's card: built with drawMatrix alone (identity when absent), not on top of the system's
+    // Draw Matrix (one Draw Matrix per point, the drawer's).
+    bool direct = false;
     // #181: the Material pin. "builtin:default-ribbon" draws with the fixed strip shader (white, Alpha / Additive);
     // "builtin:engine-material" (exactly one material) and "builtin:procedural-material" (proceduralMaterial) draw the
     // built strips as a surface with that material.

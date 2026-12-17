@@ -109,7 +109,7 @@ A ribbon of GPU particles uses the same pin; see [Ribbons of GPU particles](#rib
 
 Width is the full width, in the same units as the positions. Colors are linear RGBA.
 
-A Direct Ribbon Renderer uses the Direct Draw's **Draw Matrix**: it places a ribbon wired to a Point List or History (its points are in the matrix's space), moves a ◆ topology ribbon on top of its particle system's own Draw Matrix, and is the context of the card's Render Graph. Unconnected, it is the world origin; see [Place the effect in the world](authoring.md#world-placement).
+A Direct Ribbon Renderer uses the Direct Draw's **Draw Matrix**, and only that one: **one Draw Matrix per point, the drawer's**. Every point it receives (a Point List, a History, a Point Set, a Field, or a ◆ topology of a particle system) is placed by the Direct Draw's Draw Matrix exactly once, the same rule as particles, whose simulation points are placed by their own system's Draw Matrix. A ◆ topology built from a particle system reaches the Direct ribbon in that system's simulation space, without the system's Draw Matrix: to draw the ribbon where the system's sprites are, wire the same matrix to the Direct Draw. Particles emitted from **Owner Matrix** are already in the world, so a Direct Draw of their ◆ topology leaves its Draw Matrix unconnected. The Draw Matrix is also the context of the card's Render Graph. Unconnected, it is the world origin; see [Place the effect in the world](authoring.md#world-placement).
 
 ## Ribbons of GPU particles
 

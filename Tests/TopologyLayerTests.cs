@@ -603,8 +603,9 @@ public static partial class TopologyLayerTests
     private static bool RibbonDrawer(GraphNodeSnapshot node) => node.Kind == RibbonRendererSchema.CpuKind ||
         node.Kind == DirectDrawSchema.Kind && node.ChildGraph?.Nodes.Any(card => RibbonRendererSchema.Is(card.Kind)) == true;
 
-    // #92 fixtures: the producer drawn at (1000, 0, 0) by its Draw Matrix and the Ribbon renderer lifting it by
-    // (0, 0, 500) with its own: the topology is built (and its points read back) in effect world, offset by both.
+    // #92 fixtures: the producer drawn at (1000, 0, 0) by its Draw Matrix, and its topology drawn by a Direct Draw at
+    // (1000, 0, 500): the topology is built (and its points read back) in effect world, offset by the Direct Draw's
+    // matrix alone (#286: one Draw Matrix per point, the drawer's).
     private static GraphSnapshot PlacedTopology(GraphSnapshot graph)
     {
         var transform = GraphNodeDefinition.All.Single(item => item.TypeName == "Transform").Kind;
@@ -622,7 +623,9 @@ public static partial class TopologyLayerTests
         }
         var draw = nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
         var place = Node(transform, At(1000, 0));
-        var lift = Node(transform, At(0, 500));
+        // #286: one Draw Matrix per point, the drawer's: the Direct Draw places the producer's simulation positions alone,
+        // so it carries the producer's (1000, 0, 0) as well.
+        var lift = Node(transform, At(1000, 500));
         return graph with
         {
             Nodes = [.. nodes, place, lift],

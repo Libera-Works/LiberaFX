@@ -77,8 +77,8 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 var report = "";
-                // #92: mean built point (effect world) per fixture: gpu-chain-placed is gpu-chain drawn at
-                // (1000, 0, 0) by the system's Draw Matrix and lifted (0, 0, 500) by the Ribbon renderer's own.
+                // #92: mean built point (effect world) per fixture: gpu-chain-placed is gpu-chain drawn by a Direct
+                // Draw at (1000, 0, 500); the system's own Draw Matrix does not apply to it (#286).
                 var means = new Vector3[effects.Length];
                 for (var i = 0; i < effects.Length; ++i)
                 {

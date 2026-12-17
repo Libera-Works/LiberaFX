@@ -65,7 +65,7 @@ Because LIBERA FX separates calculation/scope from rendering, parent-child motio
 
 * A **model** turns and scales with the Draw Matrix: its default Render Graph takes the model axes from the Draw Matrix (**Render Context → Orient Axes → X/Y/Z Axis**, with the identity Orientation).
 * A **sprite** faces the camera and is 1 × 1 m by default (times **Draw scale**). Change **Size**, **Right** and **Up** in its Render Graph for another size or a fixed orientation. The Draw Matrix and the owner's scale move and turn sprites but do not resize them ([Units](engine-differences.md#units)).
-* A **ribbon** runs through the points wired to **Points** (a **Ribbon Point List** or **Ribbon Point History**); see [Ribbon](ribbon-renderer.md). Its Render Graph places each point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)), and the Direct Draw's Draw Matrix applies to it.
+* A **ribbon** runs through the points wired to **Points** (a **Ribbon Point List** or **Ribbon Point History**); see [Ribbon](ribbon-renderer.md). Its Render Graph places each point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)), and the Direct Draw's Draw Matrix applies to it once. It is the only Draw Matrix on those points: a ◆ topology of a particle system arrives without that system's Draw Matrix ([Ribbon](ribbon-renderer.md)).
 
 ## 3. Animate it in the Render Graph
 

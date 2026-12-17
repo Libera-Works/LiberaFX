@@ -6,11 +6,11 @@ using LiberaFx.Services.Preview;
 
 namespace LiberaFx.Tests;
 
-// #92: particle topologies are built in effect world. Two CPU producers with different Draw Matrices meet
-// in one Merge; each lowered Ribbon renderer names its producer's Draw Matrix rows (sourceDrawMatrixRowNodeIds)
-// and its own (drawMatrixRowNodeIds, applied on top). Natively, the rows read back place each producer's
-// particles where its sprites are drawn and the Chain built from them lies there. GPU topology draws name
-// the Ribbon renderer's own rows; the program applies them on top of the system's Draw Matrix.
+// #92: particle topologies are built in effect world. Two CPU producers with different Draw Matrices meet in one Merge,
+// drawn by a Direct Draw's Ribbon card. #286: one Draw Matrix per point, the drawer's: the card names only its own Draw
+// Matrix rows (drawMatrixRowNodeIds), never the producers' (sourceDrawMatrixRowNodeIds), so the producers' simulation
+// positions are placed by the Direct Draw's matrix once and the Chain built from them lies there. GPU topology draws of
+// a Direct Draw's card are marked direct: the program builds them with the card's matrix alone.
 internal static class TopologyDrawMatrixTests
 {
     public static void Run()
@@ -59,12 +59,10 @@ internal static class TopologyDrawMatrixTests
                 {
                     var system = ribbon.GetProperty("ribbon").GetProperty("sourceNodeId").GetGuid();
                     var name = systems[system];
-                    Require(ribbon.GetProperty("sourceDrawMatrixRowNodeIds").GetArrayLength() == 4 &&
+                    Require(ribbon.GetProperty("sourceDrawMatrixRowNodeIds").ValueKind == JsonValueKind.Null &&
                             ribbon.GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
-                        $"{name}: the Ribbon renderer names its producer's Draw Matrix rows and its own.");
-                    var source = Matrix(ribbon.GetProperty("sourceDrawMatrixRowNodeIds"));
-                    var own = Matrix(ribbon.GetProperty("drawMatrixRowNodeIds"));
-                    var placement = Multiply(own, source);
+                        $"{name}: the Direct Draw's card names its own Draw Matrix rows and not its producer's.");
+                    var placement = Matrix(ribbon.GetProperty("drawMatrixRowNodeIds"));
                     var key = system.ToByteArray(true);
                     Check(count(host, key, out var alive));
                     Require(alive == 2, $"{name}: both particles are alive ({alive}).");
@@ -76,10 +74,11 @@ internal static class TopologyDrawMatrixTests
                         read.x = (float)(placement[0] * x + placement[1] * y + placement[2] * z + placement[3]);
                         read.y = (float)(placement[4] * x + placement[5] * y + placement[6] * z + placement[7]);
                         read.z = (float)(placement[8] * x + placement[9] * y + placement[10] * z + placement[11]);
-                        // Particle k spawns at (k, 0, 0); Sparks are drawn at x + 100, Embers rotated a quarter turn
-                        // about Z at x - 100; the Ribbon renderer lifts both by 50 in y.
+                        // Particle k spawns at (k, 0, 0) in its producer's simulation space; the producers' own Draw
+                        // Matrices (x + 100, a quarter turn at x - 100) place their sprites only. The Direct Draw lifts
+                        // both by 50 in y, once.
                         var k = (double)read.id;
-                        var expected = name == "Sparks" ? (100 + k, 50d, 0d) : (-100d, 50 + k, 0d);
+                        var expected = (k, 50d, 0d);
                         Require(Near(read.x, expected.Item1) && Near(read.y, expected.Item2) && Near(read.z, expected.Item3),
                             $"{name}: particle {read.id} is placed in effect world at {expected}, not ({read.x}, {read.y}, {read.z}).");
                         snapshots[index] = read;
@@ -95,12 +94,12 @@ internal static class TopologyDrawMatrixTests
         }
         finally { NativeLibrary.Free(library); }
 
-        // Unconnected Ribbon renderer Matrix: no own rows (identity); the producer rows remain.
+        // Unconnected Direct Draw Matrix: no rows at all (identity); the producers' Draw Matrices still do not apply.
         using (var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Merged(ownMatrix: false))).RootRenderConfiguration))
             Require(scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Where(node => node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon")
                     .All(node => node.GetProperty("drawMatrixRowNodeIds").ValueKind == JsonValueKind.Null &&
-                        node.GetProperty("sourceDrawMatrixRowNodeIds").GetArrayLength() == 4),
-                "Without its own Draw Matrix a Ribbon renderer places particles by their producer's only.");
+                        node.GetProperty("sourceDrawMatrixRowNodeIds").ValueKind == JsonValueKind.Null),
+                "Without a Draw Matrix a Direct Draw's card draws its producers' simulation positions (one Draw Matrix per point).");
 
         // GPU: the topology draw names the Ribbon renderer's own rows when connected.
         var chain = Node(TopologyLayer.ChainKind);
@@ -115,8 +114,9 @@ internal static class TopologyDrawMatrixTests
             { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Where(item => !RibbonRendererSchema.Is(item.Kind)).ToArray() } }), draw] };
         var lift = Node("Transform", Parameter("position", "vector3", new[] { 0d, 50, 0 }));
         gpu = gpu with { Nodes = [.. gpu.Nodes, lift], Connections = [.. gpu.Connections, new(lift.Id, draw.Id, "drawMatrix", "value")] };
-        Require(TopologyLayerTests.GpuTopologyDraws(gpu, out _).EnumerateArray().Single().GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
-            "A connected GPU Ribbon renderer Matrix reaches the program (applied on top of the system's).");
+        var gpuDraw = TopologyLayerTests.GpuTopologyDraws(gpu, out _).EnumerateArray().Single();
+        Require(gpuDraw.GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4 && gpuDraw.GetProperty("direct").GetBoolean(),
+            "A Direct Draw's GPU card reaches the program with its own rows, built with them alone (direct).");
         // A Ribbon renderer wired straight to a Point List: a connected Draw Matrix places it through the default
         // Render Graph (world position = Draw Matrix x point); unconnected, no Render Graph and no rows.
         foreach (var connected in new[] { false, true })
@@ -133,7 +133,20 @@ internal static class TopologyDrawMatrixTests
                     : ribbon.GetProperty("drawMatrixRowNodeIds").ValueKind == JsonValueKind.Null && ribbon.GetProperty("renderGraph").ValueKind == JsonValueKind.Null,
                 $"A Point List Ribbon renderer follows its Draw Matrix only when connected ({connected}).");
         }
-        Console.WriteLine("Topology Draw Matrix: merged producers in effect world, own Draw Matrix on top, GPU rows passed.");
+        // Samples: a Direct Draw that draws only ◆ topologies of particles emitted from the owner gets no Owner Matrix
+        // (their points are already in the world); one of a Point Set is placed by it.
+        static IEnumerable<GraphSnapshot> Scopes(GraphSnapshot graph) =>
+            graph.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => Scopes(node.ChildGraph!)).Prepend(graph);
+        static bool[] OwnerOnDirect(string sample) => Scopes(LiberaFx.Services.Samples.ParticleSamples.Create(sample))
+            .SelectMany(scope => scope.Nodes.Where(node => DirectDrawSchema.IsNode(node.Kind) &&
+                    node.ChildGraph?.Nodes.Any(card => RibbonRendererSchema.Is(card.Kind)) == true)
+                .Select(draw => scope.Connections.Any(edge => edge.TargetNodeId == draw.Id && edge.TargetPortId == "drawMatrix")))
+            .ToArray();
+        Require(OwnerOnDirect("CpuTopologyRibbons") is { Length: > 0 } particles && particles.All(wired => !wired),
+            "CpuTopologyRibbons: Direct Draws of particle ◆ topologies keep their Draw Matrix unconnected.");
+        Require(OwnerOnDirect(LiberaFx.Services.Samples.ParticleSamples.PointSetRingsName) is { Length: > 0 } rings && rings.All(wired => wired),
+            "DirectPointSetRings: Direct Draws of a Point Set ◆ keep their Draw Matrix.");
+        Console.WriteLine("Topology Draw Matrix: one Draw Matrix per point (the Direct Draw's), CPU and GPU, passed.");
     }
 
     // Sparks (x + 100) and Embers (quarter turn about Z, then x - 100) chained and merged into one Ribbon renderer,
@@ -180,14 +193,6 @@ internal static class TopologyDrawMatrixTests
         return new GraphSnapshot(nodes, edges);
     }
 
-    private static double[] Multiply(double[] a, double[] b)
-    {
-        var result = new double[16];
-        for (var row = 0; row < 4; ++row)
-            for (var column = 0; column < 4; ++column)
-                for (var k = 0; k < 4; ++k) result[row * 4 + column] += a[row * 4 + k] * b[k * 4 + column];
-        return result;
-    }
 
     // The centres of the Chain's strip points the native topology builds from these snapshots.
     private static List<(double X, double Y, double Z)> Chain(nint library, Snapshot[] snapshots)

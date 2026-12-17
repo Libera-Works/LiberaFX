@@ -538,7 +538,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
         (draw->renderGraph ? LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH : 0u) | (draw->drawMatrix ? LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX : 0u) |
         (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u) | (draw->publishOnly ? LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY : 0u) |
         (draw->proceduralMaterial ? LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL : 0u) | (draw->loop ? LIBERA_GPU_TOPOLOGY_LOOP : 0u) |
-        (draw->links != 0 ? LIBERA_GPU_TOPOLOGY_LINKS : 0u) | (draw->links == 2 ? LIBERA_GPU_TOPOLOGY_LINKS_BEND : 0u);
+        (draw->links != 0 ? LIBERA_GPU_TOPOLOGY_LINKS : 0u) | (draw->links == 2 ? LIBERA_GPU_TOPOLOGY_LINKS_BEND : 0u) |
+        (draw->direct ? LIBERA_GPU_TOPOLOGY_DIRECT : 0u);
     if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);
     full.materialCount = static_cast<std::uint32_t>(draw->materials.size());
     full.textureCount = static_cast<std::uint32_t>(draw->textures.size());

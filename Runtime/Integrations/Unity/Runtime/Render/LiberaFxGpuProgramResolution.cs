@@ -309,6 +309,7 @@ namespace LiberaFx.Unity
                 cameraFacing = (info.flags & NativeDescriptions.TopologyCameraFacing) != 0,
                 crossRibbon = (info.flags & NativeDescriptions.TopologyCrossRibbon) != 0,
                 loop = (info.flags & NativeDescriptions.TopologyLoop) != 0,
+                direct = (info.flags & NativeDescriptions.TopologyDirect) != 0,
                 additive = (info.flags & NativeDescriptions.TopologyAdditive) != 0,
                 publishOnly = (info.flags & NativeDescriptions.TopologyPublishOnly) != 0,
                 links = (info.flags & NativeDescriptions.TopologyLinks) == 0 ? 0u : (info.flags & NativeDescriptions.TopologyLinksBend) != 0 ? 2u : 1u,

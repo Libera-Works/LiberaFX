@@ -80,13 +80,17 @@ To follow the actor, node or GameObject that plays the effect, wire
 
 - CPU and GPU particles: **Owner Matrix → Emitter Matrix**. Particles are then
   simulated in world space, so World Fields and topologies see world positions.
-- Fluid 2D, Fluid 3D and Direct Draw: **Owner Matrix → Draw Matrix**.
+- Fluid 2D, Fluid 3D and Direct Draw: **Owner Matrix → Draw Matrix**. A Direct Draw
+  that only draws a ◆ topology of such particles leaves its Draw Matrix unconnected:
+  their points are already in the world, and every point takes one Draw Matrix, its
+  drawer's ([Ribbon](ribbon-renderer.md)).
 
 You can place Owner Matrix anywhere (the effect graph, Graph Groups, Spawnable
 Groups at any depth) and as many times as you like; they all read the same
 owner. The engine updates it from the owner every frame, and inside
 a Spawnable Group it always reads the current value. World Field reads and
-writes and particle topologies use each system's own Draw Matrix. The bundled
+writes use each system's own Draw Matrix; a ◆ topology is placed by the Draw
+Matrix of whatever draws it (the system's own Ribbon renderer, or a Direct Draw). The bundled
 samples are wired this way.
 
 To pass any other matrix into a Spawnable Group, add a **Spawn Input (Matrix)**

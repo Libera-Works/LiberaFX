@@ -105,6 +105,7 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
     draw.bCameraFacing = source.cameraFacing;
     draw.bCrossRibbon = source.crossRibbon;
     draw.bLoop = source.loop;
+    draw.bDirect = source.direct;
     draw.Up = FVector3f(source.up[0], source.up[1], source.up[2]);
     draw.UvMode = source.uvMode;
     draw.Uv = FVector4f(source.uv[0], source.uv[1], source.uv[2], source.uv[3]);

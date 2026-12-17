@@ -134,8 +134,10 @@ namespace LiberaFx.Unity
             {
                 if (topology.PublishOnly || topologySlots.ContainsKey(topology)) continue; // #140: publish-only is never drawn
                 var placed = drawTransformConnected || !topology.OwnDraw.isIdentity;
+                // #286: a Direct Draw's card is placed by its own Draw Matrix alone.
                 var bounds = placed
-                    ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * topology.OwnDraw * drawRows)
+                    ? TransformBounds(new Bounds(Vector3.zero, boundsSize),
+                        topology.Direct ? effectToWorld * topology.OwnDraw : effectToWorld * topology.OwnDraw * drawRows)
                     : new Bounds(emitterPosition, boundsSize);
                 var sort = topology.Sort;
                 if (!LiberaFxLodViews.Draws(camera, sort, transform)) continue; // #146/#185 LOD per view

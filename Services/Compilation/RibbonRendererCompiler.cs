@@ -409,8 +409,10 @@ public static class RibbonRendererCompiler
         if ((renderGraph is not null || particles is not null) && hasDrawMatrix) drawMatrixRowNodeIds = drawRows;
         // #92: a particle topology is built in effect world: the producer CPU system's Draw Matrix rows (bound by
         // CpuParticleCompilation when its Draw Matrix is connected; identity otherwise) place its particles first.
+        // #286: one Draw Matrix per point, the drawer's. A Direct Draw's card applies only its own Draw Matrix, so the
+        // producer's simulation positions reach it without the producer's Draw Matrix (no double transform).
         Guid[]? sourceDrawMatrixRowNodeIds = null;
-        if (particles is { Field: < 0, Gpu: false })
+        if (particles is { Field: < 0, Gpu: false } && !RibbonRendererSchema.IsDirect(node))
         {
             var rows = CpuEmitterMatrixLowering.RowIds(particles.System, "draw");
             if (nodes.ContainsKey(rows[0])) sourceDrawMatrixRowNodeIds = rows;
@@ -515,7 +517,10 @@ public static class RibbonRendererCompiler
             RenderGraph = renderGraph,
             // #92: the Ribbon renderer's own Draw Matrix (BindDrawMatrices made its rows when connected) on top.
             DrawMatrixRowNodeIds = connections[CpuEmitterMatrixLowering.RowIds(node.Id, "draw")[0]].Any()
-                ? CpuEmitterMatrixLowering.RowIds(node.Id, "draw") : null
+                ? CpuEmitterMatrixLowering.RowIds(node.Id, "draw") : null,
+            // #286: a Direct Draw's card is built with its own Draw Matrix only (identity unconnected), not on top of the
+            // system's.
+            Direct = RibbonRendererSchema.IsDirect(node)
         };
     }
 }

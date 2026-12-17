@@ -18,6 +18,8 @@ namespace LiberaFx.Unity
         public float[] center, tint, up;
         public bool cameraFacing, crossRibbon, additive, includeSelf;
         public bool loop; // #186: the renderer's Loop (Build closes every strip of three or more points)
+        // #286: drawn by a Direct Draw's card: built with OwnDraw alone, not on top of the system's Draw Matrix.
+        public bool direct;
         // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
         public bool publishOnly;
         // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
@@ -103,6 +105,7 @@ namespace LiberaFx.Unity
             PointRowsId = Shader.PropertyToID("_PointRows");
 
         readonly LiberaGpuTopologyDrawPayload draw;
+        internal bool Direct => draw.direct; // #286
         // #181: the strip's texture (a Procedural Material's, else white) or, with an Engine Material, the surface it draws.
         Texture texture;
         readonly LiberaGpuTopologySurface surface;
@@ -183,7 +186,8 @@ namespace LiberaFx.Unity
             Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0)
         {
             if (particles == null || particleCapacity <= 0) return;
-            PointsToEffect = OwnDraw * systemDraw;
+            // #286: one Draw Matrix per point, the drawer's: a Direct Draw's card builds with its own alone.
+            PointsToEffect = draw.direct ? OwnDraw : OwnDraw * systemDraw;
             for (var row = 0; row < 3; ++row) pointRowValues[row] = PointsToEffect.GetRow(row);
             pointRows ??= Structured(3, 16);
             pointRows.SetData(pointRowValues);

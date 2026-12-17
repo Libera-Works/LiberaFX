@@ -396,11 +396,12 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     if (!copySource)
     {
-        // #92: topologies are built in effect world: the Ribbon renderer's Draw Matrix x this system's.
+        // #92: topologies are built in effect world. #286: one Draw Matrix per point, the drawer's: a Direct Draw's card
+        // builds with its own Draw Matrix alone, any other card with this system's.
         const auto systemDraw = EffectToHost.Inverse() * DrawTransform;
         for (auto& topology : Topologies)
         {
-            topology.PointsToEffect = topology.OwnDraw * systemDraw;
+            topology.PointsToEffect = topology.Draw.bDirect ? topology.OwnDraw : topology.OwnDraw * systemDraw;
             AddLiberaGpuTopologyBuildPasses(graph, topology, particles, Capacity, frame.Time, *ProfileName);
         }
         // #193: the link topologies just built become the link slots the next step solves with.

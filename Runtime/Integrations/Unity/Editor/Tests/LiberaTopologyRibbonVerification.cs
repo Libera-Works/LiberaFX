@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
         // 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
         static readonly string[] Names = { "plain", "trail", "chain", "akira-plain", "akira",
             "spatial", "shortest-path", "propagation", "sequential", "merged",
-            // #92: the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon renderer's own.
+            // #92: the Chain of a fountain drawn by a Direct Draw at its own Draw Matrix (#286: one per point).
             "chain-placed",
             // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
             "point-set-topology-plain", "point-set-topology",
