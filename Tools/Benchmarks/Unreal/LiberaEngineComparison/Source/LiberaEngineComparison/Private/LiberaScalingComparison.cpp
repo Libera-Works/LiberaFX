@@ -11,9 +11,12 @@
 //   "after" with both on. An empty scene is measured first and last (the engine's own cost).
 //
 // Run (a scratch project with both plugins and the Niagara assets; never in the automatic runs):
-//   UnrealEditor.exe <project> -game -windowed -ResX=1280 -ResY=720 -nosplash -unattended
+//   UnrealEditor.exe <project> -game -windowed -ResX=1280 -ResY=720 -nosplash -unattended -RenderOffscreen
+//     -ini:EditorPerProjectUserSettings:[/Script/UnrealEd.EditorPerformanceSettings]:bThrottleCPUWhenNotForeground=False
 //     -ExecCmds="libera.Comparison.Scaling" -LiberaComparisonFixtures=<dir> -LiberaComparisonOutput=<dir>
 //     [-LiberaScalingCounts=10,100,500] [-LiberaScalingWarmSeconds=4] [-LiberaScalingFrames=300]
+//     [-LiberaScalingColumns=niagara,effects,points] [-LiberaScalingLive=1,1000] [-LiberaScalingToggle=<cvar>]
+//     [-LiberaScalingSampleStartCmd=stat+dumpave+-start+-ms=0.05 -LiberaScalingSampleEndCmd=stat+dumpave+-stop]
 // Writes <output>/unreal-scaling.csv and logs "Scaling:" lines; the game quits when done.
 
 #include "Camera/CameraActor.h"
@@ -155,10 +158,27 @@ class FRunner
         return points;
     }
 
+    // -LiberaScalingSampleStartCmd= / -LiberaScalingSampleEndCmd= (profiling): a console command at the start and end
+    // of each sample window, e.g. "stat dumpave -start -ms=0.2" and "stat dumpave -stop"; '+' stands for a space.
+    static void SampleCommand(UWorld& world, const TCHAR* option)
+    {
+        auto command = FString{};
+        if (!FParse::Value(FCommandLine::Get(), option, command, false)) return;
+        command.ReplaceInline(TEXT("+"), TEXT(" "));
+        if (GEngine) GEngine->Exec(&world, *command);
+    }
+
     void SetLibera(bool after)
     {
+        // -LiberaScalingToggle=<console variable> (#265: libera.Render.BatchDraws): "before" and "after" switch only that
+        // variable off and on, with the #256 hand-off on in both.
+        auto toggle = FString{};
+        FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingToggle="), toggle);
         for (const auto* name : {TEXT("libera.Threads.PrepareRender"), TEXT("libera.Threads.AsyncAdvance")})
-            if (auto* variable = IConsoleManager::Get().FindConsoleVariable(name)) variable->Set(after ? 1 : 0, ECVF_SetByCode);
+            if (auto* variable = IConsoleManager::Get().FindConsoleVariable(name))
+                variable->Set(after || !toggle.IsEmpty() ? 1 : 0, ECVF_SetByCode);
+        if (!toggle.IsEmpty())
+            if (auto* variable = IConsoleManager::Get().FindConsoleVariable(*toggle)) variable->Set(after ? 1 : 0, ECVF_SetByCode);
     }
 
     ULiberaEffectComponent* SpawnLibera(UWorld& world, ULiberaSpawnableAsset* package, const FVector& location)
@@ -302,6 +322,7 @@ class FRunner
             ParticleSum = 0;
             Frame = 0;
             Phase = EPhase::Sample;
+            SampleCommand(*world, TEXT("LiberaScalingSampleStartCmd="));
             return true;
         case EPhase::Sample:
         {
@@ -312,6 +333,7 @@ class FRunner
             Frames.Add(FApp::GetDeltaTime() * 1000.0);
             if (Frame % 30 == 0) ParticleSum += Particles();
             if (++Frame < SampleFrames) return true;
+            SampleCommand(*world, TEXT("LiberaScalingSampleEndCmd="));
             auto result = FResult{Configs[Index]};
             const auto mean = [](const TArray<double>& values) {
                 auto sum = 0.0;

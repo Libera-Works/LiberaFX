@@ -16,6 +16,7 @@
 #include "liberafx/LbEffectWorld.h"
 #include "Transport/LiberaSceneDepthForCpu.h"
 #include "Transport/LiberaHandoffTimings.h"
+#include "Render/LiberaCpuSpriteBatches.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/Level.h"
 #include <atomic>
@@ -362,17 +363,21 @@ class FWorlds
             }
             PrepareRender(*state, count);
         }
-        for (auto i = 0; i < state->Ready.Num(); ++i)
         {
-            const auto next = state->Ready[i];
-            const auto index = state->Indices[i];
-            auto *component = next.Component.Get();
-            if (index < count && component && component->SharedFrameIsCurrent(next.Host, next.Generation))
+            // #265: the CPU sprites these completions draw join the world's draw batches, built once after them.
+            const LiberaCpuSpriteBatches::FCollect batches(world);
+            for (auto i = 0; i < state->Ready.Num(); ++i)
             {
-                const auto result = status == liberafx::Result::Ok ? state->Frames[index].result
-                                                                   : next.Host->advance(next.Time, next.Delta);
-                component->CompleteSharedFrame(next.Host, next.Generation, next.Delta, static_cast<uint8>(result),
-                                               static_cast<int32>(count));
+                const auto next = state->Ready[i];
+                const auto index = state->Indices[i];
+                auto *component = next.Component.Get();
+                if (index < count && component && component->SharedFrameIsCurrent(next.Host, next.Generation))
+                {
+                    const auto result = status == liberafx::Result::Ok ? state->Frames[index].result
+                                                                       : next.Host->advance(next.Time, next.Delta);
+                    component->CompleteSharedFrame(next.Host, next.Generation, next.Delta, static_cast<uint8>(result),
+                                                   static_cast<int32>(count));
+                }
             }
         }
         state->Ready.Reset();

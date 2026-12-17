@@ -17,6 +17,7 @@
 #include "Transport/LiberaNativeState.h"
 #include "Transport/LiberaTaskScheduler.h"
 #include "liberafx/platform/LbThreads.h"
+#include "LiberaCpuSpriteBatches.h"
 
 namespace
 {
@@ -692,7 +693,39 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
             return Fail(error.IsEmpty() ? FString(TEXT("CPU Sprite Render Graph input read failed.")) : error);
         packed = &own;
     }
-    if (procedural)
+    // #265: a batched draw hands its particle values to the batch (one texture for every member) instead.
+    // A card in a draw stack (#130: other cards of the scope in its Sort Group) stays on its own primitive too: a batch
+    // per card would interleave the stacks of overlapping effects (one effect's second card over another's first).
+    auto stacked = system.Placement.bSorted && (system.Placement.Order != 0 || !instance.Definition->Ribbons.IsEmpty() ||
+        !instance.Definition->Gpu.IsEmpty());
+    for (const auto& other : instance.Definition->CpuParticles)
+        stacked |= &other != &system && other.Placement.bSorted && system.Placement.bSorted && other.Placement.Group == system.Placement.Group;
+    // #262: the instance's own placement (its anchor and LOD scope), as a separate primitive would get.
+    const auto placement = InstancePlacement(system.Placement, instance);
+    const auto batching = LiberaCpuSpriteBatches::Collecting() && !stacked && LiberaLodViews::CurrentVariant() == 0 &&
+        !placement.LodToken.IsValid() && !placement.FadeToken.IsValid() && placement.Slot.IsNone();
+    if (batching && procedural)
+    {
+        if (!batch.BatchMember) batch.BatchMember = MakeShared<FLiberaCpuSpriteBatchMember>();
+        auto& member = *batch.BatchMember;
+        member.bProcedural = true;
+        member.ExtraCount = uint32(system.MaterialCustomSlots.Num() > 16 ? system.MaterialCustomSlots.Num() - 16 : 0);
+        member.Extras.Reset();
+        auto data = MakeShared<FLiberaCpuSpriteBatchMember::FMaterialData, ESPMode::ThreadSafe>();
+        data->Count = count;
+        member.MaterialData.Reset();
+        if (packed->MaterialBytes)
+            data->Bytes = MoveTemp(packed->MaterialBytes);
+        else if (packed->Materials.Num() == count)
+        {
+            data->Rows = MoveTemp(packed->Materials);
+            member.Extras = MoveTemp(packed->Extras);
+        }
+        else
+            return Fail(TEXT("CPU Sprite material values are missing."));
+        member.MaterialData = data;
+    }
+    else if (procedural)
     {
         // As on the CPU path: the particle values texture (row = particle index, channel 20) and the material random.
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_MaterialValues);
@@ -771,11 +804,58 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     LiberaHandoffTimings::MixDigest(&reachEstimate, sizeof(reachEstimate));
     if (packed != &own) LiberaHandoffTimings::GPreparedTaken.fetch_add(1, std::memory_order_relaxed);
     auto& sprites = *system.GpuSprites;
+    // #265 (docs/design/draw-batching.md): in the shared effect world's completion the draw joins its world's batch
+    // (one primitive and one chain per batch key), keeping its bounds, anchor, visibility and particle values as member
+    // data. A draw views hide per effect (a LOD / LOD Fade token) or a render target slot stays on its own primitive.
+    if (batching)
+    {
+        if (!batch.BatchMember) batch.BatchMember = MakeShared<FLiberaCpuSpriteBatchMember>();
+        auto& member = *batch.BatchMember;
+        if (!procedural)
+        {
+            member.bProcedural = false;
+            member.MaterialData.Reset();
+            member.Extras.Reset();
+            member.ExtraCount = 0;
+        }
+        member.Owner = &Owner;
+        member.Sprites = system.GpuSprites;
+        member.Mesh.Reset(system.Mesh.Get());
+        member.Material.Reset(batch.Material.Get());
+        member.Placement = placement;
+        member.bVisible = visible;
+        auto margin = 0.0;
+        member.Box = FBox(ForceInit);
+        member.Measured = FBox(ForceInit);
+        if (frame->Positions.valid && sprites.ReachMargin(reachEstimate, margin))
+        {
+            const auto low = FVector(frame->Positions.min[0], frame->Positions.min[1], frame->Positions.min[2]) - FVector(margin);
+            const auto high = FVector(frame->Positions.max[0], frame->Positions.max[1], frame->Positions.max[2]) + FVector(margin);
+            member.Measured = FBox(low, high).ShiftBy(frame->HostOrigin);
+            member.Box = placement.TrueBox(&Owner, member.Measured);
+        }
+        else if (placement.BoundsMode == ELiberaBoundsMode::Fixed)
+        {
+            member.Box = placement.TrueBox(&Owner, FBox(ForceInit));
+        }
+        // #262: the instance's anchor (effect-to-world x its instance translation), the sort point a separate
+        // primitive would use; the segment origin stays the effect origin the particles are relative to (HostOrigin).
+        auto effectToWorld = FMatrix::Identity;
+        if (!LiberaDrawPlacement::AnchorFrame(&Owner, placement.Anchor.Get(), member.Anchor, effectToWorld)) member.Anchor = frame->HostOrigin;
+        member.Frame = frame;
+        member.Key = LiberaCpuSpriteBatches::Key(member);
+        LiberaCpuSpriteBatches::Submit(batch.BatchMember.ToSharedRef());
+        batch.GpuSpritePrimitive.Reset();
+        batch.GpuSpriteCapacity = 0;
+        batch.Primitive.Reset();
+        return true;
+    }
+    batch.BatchMember.Reset();
     const auto needed = FMath::Max(sprites.InstanceCount(count), 1);
     if (!batch.GpuSpritePrimitive || batch.GpuSpriteCapacity < needed)
     {
-        // Grows by powers of two; the instances past this frame's particles are hidden by the scene writer.
-        const auto capacity = static_cast<int32>(FMath::RoundUpToPowerOfTwo(static_cast<uint32>(FMath::Max(needed, 64))));
+        // Grows by LiberaCpuSpriteBatches::Capacity; the instances past this frame's particles are hidden by the scene writer.
+        const auto capacity = LiberaCpuSpriteBatches::Capacity(needed);
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);

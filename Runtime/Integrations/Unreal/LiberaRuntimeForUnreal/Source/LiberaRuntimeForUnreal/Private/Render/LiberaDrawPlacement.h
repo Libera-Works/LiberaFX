@@ -68,6 +68,9 @@ struct FLiberaDrawPlacement
     // #249 (quality-lod.md §8.2.8): the token of the LOD Fade variant whose render data this primitive draws (variant 0
     // unless the draw builds one set per group of views; LiberaLodViews::FadeToken). Hidden in the other groups' views.
     FPrimitiveComponentId FadeToken;
+    // #265 draw batching: a batch of several effects' draws sorts at the centre of its members' anchors (each member
+    // keeps its own anchor for its order inside the batch). Unset = the owner's anchor.
+    TOptional<FVector> BatchAnchor;
 
     float SortDistanceOffset() const { return bSorted ? -static_cast<float>(Order) * Epsilon : 0.f; }
     int32 SortPriority() const { return FMath::Clamp(Priority, int32(MIN_int16), int32(MAX_int16)); }

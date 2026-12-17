@@ -1216,6 +1216,77 @@
       ]
     },
     {
+      "module": "gpu-render-graph-batch",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuRenderGraphBatch.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuRenderGraphBatch.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "CustomData",
+          "engineName": "_CustomData",
+          "slot": 1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "_Instructions",
+          "slot": 2
+        },
+        {
+          "name": "Registers",
+          "engineName": "_Registers",
+          "slot": 3
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": 4
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 5
+        },
+        {
+          "name": "SegmentOf",
+          "engineName": "_SegmentOf",
+          "slot": 6
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "pc.OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "pc.Time",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "pc.ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PositionSlot",
+          "engineName": "pc.PositionSlot",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-render-graph",
       "moduleVersion": 5,
       "profile": "compute",

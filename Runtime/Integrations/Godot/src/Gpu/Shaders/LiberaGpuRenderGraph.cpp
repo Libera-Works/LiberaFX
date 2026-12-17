@@ -1060,6 +1060,11 @@ R"LFX(        if (type == 1u)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPURENDERGRAPHEVAL
+#define LIBERA_IMPORT_GPURENDERGRAPHEVAL
+// The Render Graph interpreter body shared by GpuRenderGraph and GpuRenderGraphBatch (#265). The including module
+// declares Particles, CustomData, Instructions, Registers, Outputs and the constants Capacity, OutputStride, Time and
+// ViewProjection. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 {
@@ -1075,11 +1080,14 @@ uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
     return result;
 }
 
-
-void RenderMain(uvec3 id)
+// #265: one particle of the Render Graph with the draw's own globals: the draw rows (render uniforms 17-20), Draw
+// scale, quality tier + 1 and LOD Fade (stored as 1 - fade, 1 - progress, direction, 0). The view rows, time and
+// projection are the dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own
+// effect space. GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
+// segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
+void LiberaGpuRenderEvaluate(uint i, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier,
+    vec4 lodFade)
 {
-    uint i = id.x;
-    if (i >= pc.Capacity) return;
     LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u)
     {
@@ -1106,14 +1114,21 @@ void RenderMain(uvec3 id)
         else if (op == 2u)
         {
             if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
-            else if (aux >= 13u && aux <= 20u) result = asuint(pc.Rows[aux - 13u]);
-            else if (aux == 21u) result = asuint(vec4(pc.SizeScale, 0.0, 0.0, 0.0));
+            else if (aux == 13u) result = asuint(view0);
+            else if (aux == 14u) result = asuint(view1);
+            else if (aux == 15u) result = asuint(view2);
+            else if (aux == 16u) result = asuint(view3);
+            else if (aux == 17u) result = asuint(draw0);
+            else if (aux == 18u) result = asuint(draw1);
+            else if (aux == 19u) result = asuint(draw2);
+            else if (aux == 20u) result = asuint(draw3);
+            else if (aux == 21u) result = asuint(vec4(sizeScale, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High, as in GpuParticle.lsl.
-            else if (aux == 22u) result = asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+            else if (aux == 22u) result = asuint(vec4(qualityTier == 0u ? 2.0 : float(min(qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
             else if (aux == 23u) result = asuint(pc.ViewProjection);
             // #249: LOD Fade (fade, progress, direction, 0), stored as 1 - fade and 1 - progress.
-            else if (aux == 25u) result = asuint(vec4(1.0 - pc.LodFade.x, 1.0 - pc.LodFade.y, pc.LodFade.z, 0.0));
+            else if (aux == 25u) result = asuint(vec4(1.0 - lodFade.x, 1.0 - lodFade.y, lodFade.z, 0.0));
         }
         else if (op == 18u)
         {
@@ -1127,6 +1142,18 @@ void RenderMain(uvec3 id)
         }
         if (op != 18u) LiberaGpuStoreResult(first.y, type, pc.Capacity, i, result);
     }
+}
+#endif
+
+
+
+void RenderMain(uvec3 id)
+{
+    uint i = id.x;
+    if (i >= pc.Capacity) return;
+    LiberaGpuRenderEvaluate(i, pc.Rows[0], pc.Rows[1], pc.Rows[2], pc.Rows[3],
+        pc.Rows[4], pc.Rows[5], pc.Rows[6], pc.Rows[7],
+        pc.SizeScale, pc.QualityTier, pc.LodFade);
 }
 void main()
 {

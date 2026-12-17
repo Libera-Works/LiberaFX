@@ -62,6 +62,7 @@ void FLiberaSpawnableRenderState::GetPrimitiveSortInfo(TArray<FLiberaNativePrimi
             {
                 if (batch.Primitive) add(kind, system.Id, *batch.Primitive);
                 if (batch.GpuSpritePrimitive) add(kind, system.Id, *batch.GpuSpritePrimitive);
+                if (batch.BatchMember && batch.BatchMember->DrawnBy) add(kind, system.Id, *batch.BatchMember->DrawnBy); // #265
                 if (batch.MetaballPrimitive) add(kind, system.Id, *batch.MetaballPrimitive);
             });
         }

@@ -1152,6 +1152,74 @@
       ]
     },
     {
+      "module": "gpu-render-graph-batch",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuRenderGraphBatch.compute",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": -1
+        },
+        {
+          "name": "CustomData",
+          "engineName": "_CustomData",
+          "slot": -1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "_Instructions",
+          "slot": -1
+        },
+        {
+          "name": "Registers",
+          "engineName": "_Registers",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": -1
+        },
+        {
+          "name": "SegmentOf",
+          "engineName": "_SegmentOf",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "_OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "_Time",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "_ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PositionSlot",
+          "engineName": "_PositionSlot",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-render-graph",
       "moduleVersion": 5,
       "profile": "compute",

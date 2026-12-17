@@ -12,6 +12,7 @@
 #include "LiberaGpuFrameBoundary.h"
 #include "LiberaDebugDrawScope.h"
 #include "LiberaRibbonRenderer.h"
+#include "LiberaCpuSpriteBatches.h"
 #include "LiberaProceduralScope.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralGpu.h"
@@ -125,6 +126,9 @@ struct FBatch
     // the CPU path's Primitive is hidden meanwhile, and the other way round).
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> GpuSpritePrimitive;
     int32 GpuSpriteCapacity = 0;
+    // #265: this draw's place in its world's draw batch (LiberaCpuSpriteBatches.h); while set, the batch draws it and
+    // GpuSpritePrimitive is empty.
+    TSharedPtr<FLiberaCpuSpriteBatchMember> BatchMember;
     // #256: this draw took the GPU sprite path at its last update, so the shared effect world prepares its particles.
     bool bGpuSpritePrepared = false;
     // #256: the material and particle values texture the material parameters were last set to (set again only on change).

@@ -1,0 +1,24 @@
+// #265 draw batching (docs/design/draw-batching.md): the Render Graph of several effects' draws of one program, each
+// particle with its member's globals (GpuRenderGraphEval.lsl), then its position output moved by the member's origin
+// offset so it is relative to the batch origin. Portable Libera shader source: see docs/design/shader-sdk.md.
+
+LIBERA_DECLARATIONS
+
+LIBERA_KERNELS
+
+void RenderMain(uint3 id)
+{
+    uint i = id.x;
+    if (i >= LIBERA_CONST(Capacity)) return;
+    uint s = LIBERA_LOAD(SegmentOf, i) * 11u;
+    float4 offset = LIBERA_LOAD(Segments, s + 8u);
+    LiberaGpuRenderEvaluate(i, LIBERA_LOAD(Segments, s), LIBERA_LOAD(Segments, s + 1u), LIBERA_LOAD(Segments, s + 2u),
+        LIBERA_LOAD(Segments, s + 3u), LIBERA_LOAD(Segments, s + 4u), LIBERA_LOAD(Segments, s + 5u), LIBERA_LOAD(Segments, s + 6u),
+        LIBERA_LOAD(Segments, s + 7u), offset.w, asuint(LIBERA_LOAD(Segments, s + 10u).x), LIBERA_LOAD(Segments, s + 9u));
+    LiberaParticle p = LIBERA_LOAD(Particles, i);
+    if (p.seedAlive.y == 0u) return;
+    uint base = i * LIBERA_CONST(OutputStride) + LIBERA_CONST(PositionSlot);
+    LIBERA_STORE(Outputs, base, LIBERA_LOAD(Outputs, base) + offset.x);
+    LIBERA_STORE(Outputs, base + 1u, LIBERA_LOAD(Outputs, base + 1u) + offset.y);
+    LIBERA_STORE(Outputs, base + 2u, LIBERA_LOAD(Outputs, base + 2u) + offset.z);
+}

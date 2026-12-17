@@ -357,6 +357,12 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                 });
                 // #151 fix 2b: the GPU-written sprite instances follow the owner at the next write.
                 if (batch.GpuSpritePrimitive.IsValid()) batch.GpuSpritePrimitive->SetVisible(visible);
+                // #265: a batched draw leaves (or rejoins) its batch.
+                if (batch.BatchMember && batch.BatchMember->bVisible != visible)
+                {
+                    batch.BatchMember->bVisible = visible;
+                    LiberaCpuSpriteBatches::Touch(*batch.BatchMember);
+                }
                 if (batch.MetaballPrimitive.IsValid() && !visible) batch.MetaballPrimitive->SetVisible(false);
                 if (!updated) {
                     Impl->Fail(TEXT("Could not update cached CPU particle presentation after owner transform change."));
@@ -378,6 +384,12 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                     if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
                 });
                 if (batch.GpuSpritePrimitive.IsValid()) batch.GpuSpritePrimitive->SetVisible(visible);
+                // #265: a batched draw leaves (or rejoins) its batch.
+                if (batch.BatchMember && batch.BatchMember->bVisible != visible)
+                {
+                    batch.BatchMember->bVisible = visible;
+                    LiberaCpuSpriteBatches::Touch(*batch.BatchMember);
+                }
                 // A metaball surface hides with its owner; its next update shows it again only when visible.
                 if (batch.MetaballPrimitive.IsValid() && !visible) batch.MetaballPrimitive->SetVisible(false);
             }
@@ -444,6 +456,9 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
         for (const auto& batch : instance->CpuDraws)
         {
             LiberaCpuParticleRendering::ForEach(batch, [&](const auto& frameBatch) {
+                // #265: a draw in a world batch has no primitive of its own; its particles still count.
+                if (const auto& member = frameBatch.BatchMember; member && member->DrawnBy && member->Frame)
+                    liveCpuParticles += member->Frame->Count;
                 for (const auto* primitive : {frameBatch.Primitive.Get(), frameBatch.GpuSpritePrimitive.Get()})
                 {
                     if (!primitive) continue;

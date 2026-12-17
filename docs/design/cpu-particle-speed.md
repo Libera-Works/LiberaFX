@@ -280,7 +280,7 @@ Core packs the particles (`liberafx/LbCpuSpriteGpu.h`: `packCpuSpriteGpuParticle
 `FLiberaGpuCpuSprites` (LiberaGpuRuntime) turns the draw's `gpuRenderGraph` into a sprite flow step and, in the GPU
 Scene update, runs the GPU sprite chain on the uploaded particles: `AddLiberaGpuRenderGraphPass`,
 `AddLiberaGpuParticleSort`, `AddLiberaGpuSpriteInstancesBuild` (CPU flag) and the scene writer, into a compute-written
-instanced primitive (capacity grows by powers of two; the rest are hidden). `UpdateCpuSprite` takes this path when
+instanced primitive (capacity grows to the needed instances + 1/8 in steps of 64, #265; the rest are hidden). `UpdateCpuSprite` takes this path when
 the draw has `gpuRenderGraph`; `Libera.CpuSprites.Gpu 0` forces the CPU path. The view, draw context, projection and
 quality tier are the ones the CPU evaluator gets.
 

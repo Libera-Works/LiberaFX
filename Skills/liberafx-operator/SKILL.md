@@ -500,8 +500,10 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   places with few particles each (torches, candles, pickups), prefer ONE effect
   reading the places from a shared name over one effect per place: measured in
   Unreal (#256), 500 places cost about an empty scene as
-  one effect, against several times more as 500 effects (each effect is its own
-  draw on the render thread and the GPU). The registry and the
+  one effect, against several times more as 500 effects (each effect simulates
+  on its own). Since #265, Unreal draws CPU sprite cards on the GPU sprite path
+  of many effects of one template in one draw (any time dilation), so 500
+  effects no longer cost 500 draws there; the simulation cost per effect stays. The registry and the
   render target slots are saved in the project's Project settings file (#216):
   a full path anywhere (team share, repository); everyone who points at the same
   file reads the same lists. Read or change it with

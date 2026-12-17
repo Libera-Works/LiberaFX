@@ -1,4 +1,5 @@
 #include "LiberaPostProcessViewExtension.h"
+#include "LiberaCpuSpriteBatches.h"
 
 #include "LiberaGpuPostProcessPass.h"
 #include "LiberaNativeRenderTargets.h"
@@ -43,6 +44,8 @@ void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& V
         LiberaRenderViewSetup::Apply(owner->GetWorld(), View);
         // #146/#185: then hide every quality / LOD entry not drawn at this view's band.
         LiberaLodViews::Apply(owner->GetWorld(), View);
+        // #265: the views a batched draw's members are culled against for the #135 skip.
+        LiberaCpuSpriteBatches::NoteView(owner->GetWorld(), View);
     }
     float block[16];
     const bool active = MergeView(View, block);

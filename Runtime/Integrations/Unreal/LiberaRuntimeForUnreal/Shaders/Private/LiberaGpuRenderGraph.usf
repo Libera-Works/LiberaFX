@@ -997,6 +997,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPURENDERGRAPHEVAL
+#define LIBERA_IMPORT_GPURENDERGRAPHEVAL
+// The Render Graph interpreter body shared by GpuRenderGraph and GpuRenderGraphBatch (#265). The including module
+// declares Particles, CustomData, Instructions, Registers, Outputs and the constants Capacity, OutputStride, Time and
+// ViewProjection. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 {
@@ -1012,11 +1017,14 @@ uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
     return result;
 }
 
-
-void RenderMain(uint3 id)
+// #265: one particle of the Render Graph with the draw's own globals: the draw rows (render uniforms 17-20), Draw
+// scale, quality tier + 1 and LOD Fade (stored as 1 - fade, 1 - progress, direction, 0). The view rows, time and
+// projection are the dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own
+// effect space. GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
+// segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
+void LiberaGpuRenderEvaluate(uint i, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier,
+    float4 lodFade)
 {
-    uint i = id.x;
-    if (i >= LiberaGpuRenderCapacity) return;
     LiberaParticle p = LiberaGpuRenderParticles[i];
     if (p.seedAlive.y == 0u)
     {
@@ -1043,14 +1051,21 @@ void RenderMain(uint3 id)
         else if (op == 2u)
         {
             if (aux == 1u) result = asuint(float4(LiberaGpuRenderTime, 0.0, 0.0, 0.0));
-            else if (aux >= 13u && aux <= 20u) result = asuint(LiberaGpuRenderRows[aux - 13u]);
-            else if (aux == 21u) result = asuint(float4(LiberaGpuRenderSizeScale, 0.0, 0.0, 0.0));
+            else if (aux == 13u) result = asuint(view0);
+            else if (aux == 14u) result = asuint(view1);
+            else if (aux == 15u) result = asuint(view2);
+            else if (aux == 16u) result = asuint(view3);
+            else if (aux == 17u) result = asuint(draw0);
+            else if (aux == 18u) result = asuint(draw1);
+            else if (aux == 19u) result = asuint(draw2);
+            else if (aux == 20u) result = asuint(draw3);
+            else if (aux == 21u) result = asuint(float4(sizeScale, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High, as in GpuParticle.lsl.
-            else if (aux == 22u) result = asuint(float4(LiberaGpuRenderQualityTier == 0u ? 2.0 : float(min(LiberaGpuRenderQualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+            else if (aux == 22u) result = asuint(float4(qualityTier == 0u ? 2.0 : float(min(qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
             else if (aux == 23u) result = asuint(LiberaGpuRenderViewProjection);
             // #249: LOD Fade (fade, progress, direction, 0), stored as 1 - fade and 1 - progress.
-            else if (aux == 25u) result = asuint(float4(1.0 - LiberaGpuRenderLodFade.x, 1.0 - LiberaGpuRenderLodFade.y, LiberaGpuRenderLodFade.z, 0.0));
+            else if (aux == 25u) result = asuint(float4(1.0 - lodFade.x, 1.0 - lodFade.y, lodFade.z, 0.0));
         }
         else if (op == 18u)
         {
@@ -1064,6 +1079,18 @@ void RenderMain(uint3 id)
         }
         if (op != 18u) LiberaGpuStoreResult(first.y, type, LiberaGpuRenderCapacity, i, result);
     }
+}
+#endif
+
+
+
+void RenderMain(uint3 id)
+{
+    uint i = id.x;
+    if (i >= LiberaGpuRenderCapacity) return;
+    LiberaGpuRenderEvaluate(i, LiberaGpuRenderRows[0], LiberaGpuRenderRows[1], LiberaGpuRenderRows[2], LiberaGpuRenderRows[3],
+        LiberaGpuRenderRows[4], LiberaGpuRenderRows[5], LiberaGpuRenderRows[6], LiberaGpuRenderRows[7],
+        LiberaGpuRenderSizeScale, LiberaGpuRenderQualityTier, LiberaGpuRenderLodFade);
 }
 [numthreads(64,1,1)]
 void Render(uint3 id : SV_DispatchThreadID)

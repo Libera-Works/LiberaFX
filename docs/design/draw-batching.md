@@ -1,0 +1,200 @@
+# Draw batching across effects (#265)
+
+Status: design, batch 8 (2026-12-16). Phase 1 = CPU sprites drawn through the GPU sprite path (#151 fix 2b), the
+default CPU sprite path in every engine and the one the scaling benchmark measures. Later phases (below) bring the same
+rule to every other renderer, so no renderer is a "fast" one (no hidden fast paths).
+
+## 1. Why
+
+With N effects every engine does the CPU sprite chain N times per frame:
+
+| Engine | Per effect, per frame, today |
+|---|---|
+| Unreal | one `FLiberaNativeInstancedMeshPrimitive` (GPU Scene primitive), one `UpdatePrimitiveInstancesFromCompute` with ~6 RDG passes (clear, particle upload, Render Graph, sort, sprite instances, scene write, bounds download), one translucent draw. |
+| Godot | one MultiMesh + RenderingDevice compute chain per player (`updateCpuSpriteOnGpu`, readRender / readMaterial). |
+| Unity | one compute chain + one indirect draw per component (`LiberaFxCpuSpriteGpu`). |
+
+At N = 500 that is ~3,000 tiny passes and 500 primitives: the render thread and the GPU pay per effect, not per
+particle. Measured in #256 (Unreal, local results only): 500 one-particle effects cost several times the render thread
+and GPU of one effect that draws 500 places.
+
+## 2. The rule
+
+**Every CPU sprite draw in a shared effect world joins a batch.** A batch is keyed only by what makes the pixels
+of one draw call different:
+
+- the draw's compiled GPU sprite program (package content hash + Render Graph node id: same template, same draw node),
+- the material choice and its parameter values (engine material + inputs, procedural material id, soft-particle
+  settings, blend),
+- the view group (#249/#258: one batch per LOD Fade view group; group 0 = every view),
+- the draw-order key (#130: sort order value and sort group) and the render target slot (#112; slot draws batch per
+  slot),
+- the effect coordinate basis.
+
+Not in the key (each effect keeps its own value as **segment data**, read per particle inside the batch): the Draw
+Matrix / effect-to-host transform, the instance origin, Draw scale, quality tier, LOD Fade value, budget visibility,
+delta time and time scale (time dilation never splits a batch — the simulation already ran per effect; the render
+reads no delta), fixed-step count.
+
+An effect that does not run in the shared world (explicit `advance`, custom engine without a world) is a batch of
+one: the same code path, not a different one.
+
+### Members and anchors (#262)
+
+A batch **member** is one CPU sprite draw of one Spawnable instance (or of the root) of one effect — the unit that is a
+primitive today. Each member keeps everything that is per instance after #262: its anchor (effect-to-world × the
+instance matrix's translation; the root keeps the owner), its LOD scope / LOD Fade value (which view group it joins
+and its fade), its draw-order sort point and its bounds. The batch reads them from the same placement / LOD API the
+separate primitive reads (`LiberaSpawnableRenderPlacement`, `LiberaLodViews`); it never computes one anchor for the
+batch. So the batch code does not change those files: it only consumes them.
+
+## 3. Segments
+
+The batch owns one particle buffer that is the concatenation of every member's packed particles
+(`liberafx::kLbCpuSpriteGpuParticleWords` per particle, as today), one **segment table** (11 `float4` per member) and a
+per-particle member index (`SegmentOf`, written with the pack, so the kernel needs no search):
+
+| `float4` | Member value |
+|---|---|
+| 0-3 | view rows (render uniforms 13-16), in the member's effect space |
+| 4-7 | draw rows (render uniforms 17-20) |
+| 8 | xyz: the member's origin minus the batch origin, in effect space; w: Draw scale (uniform 21) |
+| 9 | LOD Fade (uniform 25, stored as the `LodFade` constant) |
+| 10 | x: quality tier + 1 as float bits (uniform 22) |
+
+`Runtime/Shared/Shaders/GpuRenderGraph/GpuRenderGraphEval.lsl` holds the Render Graph interpreter as one function
+that takes these values; `GpuRenderGraph` passes its constants (single draws, unchanged results) and the new module
+`GpuRenderGraphBatch` passes each particle's segment, then moves the particle's position output by the member's origin
+offset. Every position is then relative to the batch origin, and the sort and sprite-instance kernels run once for the
+batch, unchanged: the coordinate basis is part of the key, so the batch's instance rows are every member's. The view
+rows, projection and time stay batch constants where the shader reads them after the Render Graph (sort camera: the
+first member's view, the batch's own space).
+
+Precision: the batch origin is the first member's instance origin; offsets are computed in double and stored as float.
+A batch holds members within 1 km of its first member's origin (the precision rule of #144); a member farther away
+starts another batch of the same key. Distance, not a fixed world grid: a grid would split effects either side of a
+cell line (the first version used 1 km cells and split effects either side of the world origin). Precision never
+depends on how many effects batch.
+
+## 4. Draw order and sorting (#130, #168)
+
+Apart, each effect is its own translucent primitive: the engine sorts primitives by their sort point, and each draw
+sorts its own particles by its sort mode. A batch keeps that as far as one draw call can:
+
+1. **Between batches and other primitives:** the draw-order key (#130: sorted flag, order, Sort Group, Global Order) is
+   part of the batch key, so a batch never mixes orders. The batch primitive's sort point is the centre of its
+   members' anchors. Cards in a draw stack do not batch yet (see "What batches today"): a batch per card would draw
+   every effect's first card before any effect's second card, so overlapping effects' stacks would interleave.
+2. **Members inside a batch (Sort Mode None):** blocks in member order, far → near from the camera by each member's
+   own anchor (per instance after #262), as the engine would order the separate primitives.
+3. **Particles with a Sort Mode:** sorted together, in the batch's space (by distance, depth or age). Where members
+   overlap on screen, their particles interleave by depth instead of whole effect after whole effect — the order a
+   single effect gives its own particles. A sort box (#226 Cells / Buckets) is one member's, so a batch of several
+   sorts exactly.
+4. **Split screen:** one batch is one instance list, ordered from the first member's camera; the engine still sorts
+   the batch against other primitives per view.
+
+## 5. Bounds, culling and visibility
+
+- **Bounds:** each member resolves its own true box as its separate primitive would (measured position box + the
+  sprites' measured reach, then its placement: Auto padding, Fixed box at its own owner). The batch primitive's
+  bounds are the union (the scene-wide box while any member's box is unknown).
+- **Culling:** the engine culls the batch primitive by the union, then each instance by its own bounds on the GPU
+  (Unreal's GPU Scene instance culling), so an effect outside the view costs no pixels.
+- **Budget (#233), #236 off cards, owner hidden:** such a member is not drawn, so it leaves the batch (its particles are
+  not uploaded); the batch is rebuilt at the end of that frame.
+- **#135 skip:** a batched member counts as seen when its batch was drawn **and** its own box was in a view of the last
+  rendered frame (the views' frustums are noted at `SetupView`). Only "the batch was drawn" is not enough: a batch is drawn
+  when any member is seen, and the first version kept every off-screen effect building (more game-thread time with
+  many particles, found by the scaling benchmark).
+
+## 6. Per engine
+
+| Engine | Batch owner | What changes |
+|---|---|---|
+| Unreal | `LiberaCpuSpriteBatches` (one registry per `UWorld`, `Private/Render/LiberaCpuSpriteBatches.*`) | While the shared effect world completes its components (`FCollect`), each CPU sprite on the GPU path registers as a member (`FLiberaCpuSpriteBatchMember`, held by the draw's `FBatch`, released with it) instead of writing its own primitive. After the last completion, `Flush` builds one frame per batch (`BuildFrame`: segments and the members' frames as `Parts`, no particle copied on the game thread) and one `UpdatePrimitiveInstancesFromCompute`; the graph fills the batch's buffers straight from the parts when it uploads (`QueueBufferUpload` with a fill callback: one copy, as a separate draw's upload). A Procedural Material batch's particle values go the same way: each member's values (prepared on the game's threads, shared and never changed once set) are copied by the render thread into the batch's locked values texture, which keeps headroom rows so a changing particle count does not re-create it. A batch whose members did not change is not rewritten. The primitive belongs to a member's component (re-made when that member leaves). `libera.Render.BatchDraws 0` turns batching off. |
+| Godot | `LiberaSharedEffectWorld` | One MultiMesh + compute chain per batch, owned by the world node. Godot's GPU path places each player's instance at its anchor with the Draw Matrix in the instance rows, so a member's segment needs its full effect-to-instance rows (not only an origin offset): the batch kernel moves position, right and up into the batch instance's space. |
+| Unity | `LiberaFxSharedSimulation` | One compute chain + one `Graphics.RenderMeshIndirect` per batch, submitted per camera (the camera group filter as today). Needs the batched native read noted in thread-provider.md §10 (one call reads every member). |
+
+Engine Material sprites with per-component material instances key on the instance's parent and parameter values, so
+two components with the same values batch; different values are different batches — never a silent visual change.
+
+### What batches today (Unreal)
+
+| Draw | Batches |
+|---|---|
+| CPU sprite on the GPU sprite path, Engine or default material, Framebuffer target | yes |
+| … with a Procedural Material whose resources are constant (no connected inputs, no time) | yes. Constant procedural resources are shared by content (Core's static identity; inputs of width 1-3 count as constant since #265), so effects of one template bind the same program and textures. The batch builds one particle values texture for its members; channel 20 indexes the batch's rows. |
+| … with a Procedural Material that reads time or connected inputs | not yet (gap): each effect evaluates its own textures at its own local time, so the images really differ. Needs per-member Pixel Time in the segment data and a texture array (one layer per member) for animated textures. |
+| … in a draw stack (#130: other cards of its scope in its Sort Group, or a ribbon / GPU draw in the scope) | not yet (gap): one batch per card would draw every effect's first card before any effect's second card, so overlapping effects' stacks would interleave. Needs the batch unit to be the stack (one batch primitive per card, drawn per member in card order) or per-member sort keys across batches. |
+| … with a quality / LOD entry or LOD Fade (views hide it per effect, #146/#249) | not yet: own primitive |
+| … under a Render Texture target (#112) | not yet: slot draw |
+| CPU sprite on the CPU path, CPU / GPU models, GPU sprites, ribbons, decals | phases 2-3 |
+
+The goal is that every row says yes; until then the docs list them, so nobody learns "avoid renderer X".
+
+### Measured so far (Unreal, local)
+
+The scaling benchmark's fountain (`engine-fountain-sim-*`) uses a Procedural Material with constant inputs; those
+are shared by content, so its effects batch. Measured 2026-12-17 under the `measure` lock (N = 100 / 500, 1 and
+1,000 live particles per effect): with batching on, frame time, render thread and GPU are lower in every case. At
+1 live particle, render thread and GPU stay near the one-effect cost up to N = 500.
+
+What it took at 1,000 live particles (each one applies to every draw, batched or not):
+
+- **No gathered copy.** The batch's particle, custom and segment buffers are filled straight from the members'
+  arrays into the graph's mapped upload memory (`QueueBufferUpload` with a fill callback). There is one copy per
+  member, the same as a separate draw's upload.
+- **One instance-capacity rule.** A compute-written sprite primitive holds needed + 1/8 instances in steps of 64,
+  for a draw's own primitive and a batch's alike (`LiberaCpuSpriteBatches::Capacity`). The engine updates every
+  allocated instance each frame, so a power of two made a 100,000-instance batch carry 31% empty instances.
+- **Bounds reach in pieces.** The sprites' reach past the position box (Auto bounds) is read from the instance
+  download in pieces of 8,192 instances on the game's workers, and the largest piece's value is used (the same
+  bits as one pass). One big download had cost the render thread about three times the separate draws' total.
+
+The game thread's own time (`stat unit` Game) can read higher with batching while the frame is faster. The render
+thread finishes earlier, so the game thread waits less at frame sync, and the CPU sprite preparation then runs
+alongside the render thread's parallel work. With `r.OneFrameThreadLag 0` (no overlap) the game thread is faster
+with batching too (N = 100 and 500 at 1,000 live).
+
+Batching off → on, ms per frame (mean of 600 frames; game / render thread / GPU / frame; one machine, 30 workers,
+`-RenderOffscreen`, no background throttle):
+
+| Effects × live particles | Off | On |
+|---|---|---|
+| 100 × 1 | 2.98 / 7.31 / 5.99 / 7.31 | 2.42 / 5.69 / 4.82 / 5.69 |
+| 500 × 1 | 11.93 / 35.48 / 21.83 / 36.21 | 11.23 / 4.74 / 5.00 / 11.26 |
+| 100 × 1,000 | 5.57 / 15.08 / 8.95 / 15.08 | 7.01 / 9.54 / 6.69 / 10.06 |
+| 500 × 1,000 | 31.65 / 85.02 / 26.95 / 86.37 | 30.35 / 34.13 / 26.58 / 34.45 |
+
+With `r.OneFrameThreadLag 0` (the game thread waits for the render thread each frame, so they do not overlap):
+
+| Effects × live particles | Off | On |
+|---|---|---|
+| 100 × 1,000 | 5.97 / 16.55 / 12.13 / 23.35 | 4.86 / 10.63 / 6.62 / 16.44 |
+| 500 × 1,000 | 33.29 / 95.16 / 48.05 / 127.36 | 22.04 / 41.90 / 32.58 / 64.19 |
+
+The 100 × 1,000 "off" row varies between runs (frame 10.1–15.1 ms). Comparisons with other engines stay in
+`docs/private`.
+
+## 7. Tests
+
+- **Parity (native + each engine):** k effects of one template with different Draw Matrices, origins, scales, LOD
+  Fade values, quality tiers and time scales: the batch's instances (read back) equal each effect drawn alone, bit for
+  bit (the #151 `ReadInstances` pattern, per segment).
+- **Pixels (each engine):** a scene of mixed alpha and additive members, some culled, one budget-hidden, two view
+  groups: the frame equals the frame with batching off (`libera.Render.BatchDraws 0` / project setting / Godot
+  setting), within the existing pixel tolerance.
+- **Order:** overlapping alpha members at known depths: far drawn first.
+- **Timing (quiet machine, #269 measure lock; results local only):** Unreal scaling N = 100 / 500 with 1 and 1,000
+  live, render thread + GPU, batching off vs on; the same with time scales mixed 0.25–2×; Godot 1,000
+  CpuFountain-100 players.
+
+## 8. Phases
+
+1. CPU sprites on the GPU sprite path (this issue's first part, every engine).
+2. GPU particle sprites (the GPU particle runtime's sprite draws: same segment table, members' particle buffers bound
+   as a list or copied).
+3. CPU / GPU models (instanced meshes: the same key with the mesh), ribbons (strip batches), decals.
+Until a renderer is batched, the docs list which renderers batch — so nobody learns "avoid renderer X"; the goal is
+that all of them do.

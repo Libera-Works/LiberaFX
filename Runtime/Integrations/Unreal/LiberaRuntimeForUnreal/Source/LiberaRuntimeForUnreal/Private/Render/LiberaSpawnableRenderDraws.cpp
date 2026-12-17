@@ -6,6 +6,14 @@
 UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture(bool radial)
 {
     if (radial && RadialGlow.IsValid()) return RadialGlow.Get();
+    // #265: every effect shares one radial glow (each keeps it alive), so their default sprite materials have the same
+    // parameter values and their draws batch.
+    static TWeakObjectPtr<UTexture2D> shared;
+    if (radial && shared.IsValid())
+    {
+        RadialGlow.Reset(shared.Get());
+        return RadialGlow.Get();
+    }
     const auto size = radial ? 64 : 1;
     auto* texture = UTexture2D::CreateTransient(size, size, PF_B8G8R8A8);
     if (!texture || !texture->GetPlatformData() || texture->GetPlatformData()->Mips.IsEmpty())
@@ -24,7 +32,11 @@ UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture(bool radial)
     }
     mip.BulkData.Unlock();
     texture->UpdateResource();
-    if (radial) RadialGlow.Reset(texture);
+    if (radial)
+    {
+        RadialGlow.Reset(texture);
+        shared = texture;
+    }
     return texture;
 }
 

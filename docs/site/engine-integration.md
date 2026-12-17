@@ -335,6 +335,14 @@ so the results arrive in the same frame. Any call on a Libera component, Point S
 time waits for the advance first. Values the game sets after the advance started count from the next frame. An
 effect whose callbacks must run on the game thread keeps that frame on the game thread.
 
+**Unreal: draw batching (#265).** CPU sprites drawn through the GPU sprite chain by different effects of one world
+share one engine primitive and one GPU pass per batch, so 500 effects of one template with one live particle each cost about as
+much render-thread and GPU time as one. Effects batch when they draw the same card (same compiled Render Graph, sort and sprite timeline),
+with the same mesh, material and parameter values, coordinate basis and draw order, within 1 km of each other.
+Everything else stays per effect inside the batch: position, Draw Matrix, Draw scale, view, quality tier, LOD Fade,
+bounds, visibility and time scale (effects at different time dilations batch together). The effects inside a batch are
+drawn far to near; particles with a Sort Mode are sorted together. Today this covers CPU sprite cards drawn through the GPU sprite chain; the other renderers and cases each still draw with their own primitive, and batching is being extended to them. `libera.Render.BatchDraws 0` draws every effect on its own.
+
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
 | Unity | Assigned scene effects prepare in `Awake`; call `PrewarmEffect()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |

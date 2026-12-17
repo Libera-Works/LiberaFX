@@ -1,0 +1,194 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Camera/CameraComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "Render/LiberaCpuSpriteBatches.h"
+#include "RenderingThread.h"
+
+// #265 draw batching (docs/design/draw-batching.md) in pixels, for two effects beside the -LiberaDrawOrderFixtures=<dir>
+// folder: direct-sprite.lfxp (one Direct Draw sprite, a CPU sprite card on the GPU sprite path) and
+// samples/CpuFountain.lfxp (a Procedural Material: its own pixel program and Pixel Time per effect). Eight effects of
+// each at different places, some overlapping on screen, at different time dilations (0.25x to 2x: they still batch),
+// one of them hidden. The shared effect world batches them (fewer batches than drawn effects); then time stops (0x) and
+// the capture with batching on must equal the capture of the same frame with libera.Render.BatchDraws 0 (each effect
+// its own primitive) within the pixel tolerance, the hidden effect drawn in neither. Needs a real RHI.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaDrawBatchPixelTest, "Libera.Runtime.DrawBatching",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace
+{
+bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path);
+}
+
+bool FLiberaDrawBatchPixelTest::RunTest(const FString&)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
+    {
+        AddError(TEXT("Pass -LiberaDrawOrderFixtures=<dir>."));
+        return false;
+    }
+    if (GUsingNullRHI)
+    {
+        AddError(TEXT("Draw batching pixels need a real RHI."));
+        return false;
+    }
+    LiberaDrawBatchPixels(*this, FPaths::Combine(directory, TEXT(".."), TEXT("direct-sprite.lfxp")));
+    LiberaDrawBatchPixels(*this, FPaths::Combine(directory, TEXT(".."), TEXT("samples"), TEXT("CpuFountain.lfxp")));
+    return !HasAnyErrors();
+}
+
+namespace
+{
+bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path)
+{
+    const auto name = FPaths::GetCleanFilename(path);
+    TArray<uint8> bytes;
+    if (!test.TestTrue(*(TEXT("Read ") + name), FFileHelper::LoadFileToArray(bytes, *path)))
+        return false;
+    auto* package = NewObject<ULiberaSpawnableAsset>();
+    if (!test.TestEqual(*(TEXT("Accept ") + name), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    auto* batching = IConsoleManager::Get().FindConsoleVariable(TEXT("libera.Render.BatchDraws"));
+    if (!test.TestNotNull(TEXT("libera.Render.BatchDraws"), batching)) return false;
+    const auto previous = batching->GetInt();
+    ON_SCOPE_EXIT { batching->Set(previous, ECVF_SetByCode); };
+
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!test.TestNotNull(TEXT("Isolated game world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+
+    const auto eye = FVector(-900, 0, 0);
+    auto* cameraActor = world->SpawnActor<AActor>();
+    auto* camera = NewObject<UCameraComponent>(cameraActor);
+    cameraActor->SetRootComponent(camera);
+    camera->RegisterComponent();
+    camera->SetWorldLocationAndRotation(eye, FRotator::ZeroRotator);
+    constexpr int32 kLbEffects = 8;
+    const float dilations[kLbEffects]{1, 0.25f, 2, 0.5f, 1.5f, 1, 0.75f, 1.25f};
+    TArray<ULiberaSpawnableComponent*> effects;
+    TArray<AActor*> actors;
+    for (auto index = 0; index < kLbEffects; ++index)
+    {
+        // Two rows; neighbours overlap a little on screen, the second row sits behind the first.
+        const auto location = FVector(index >= 4 ? 120.0 : 0.0, (index % 4 - 1.5) * 90.0 + (index >= 4 ? 30.0 : 0.0), index >= 4 ? 40.0 : -20.0);
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        actor->SetActorLocation(location);
+        actor->CustomTimeDilation = dilations[index];
+        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        effect->EffectCameraOverride = camera;
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        if (!test.TestEqual(*FString::Printf(TEXT("Play %d: %s"), index, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
+            return false;
+        effects.Add(effect);
+        actors.Add(actor);
+    }
+    ON_SCOPE_EXIT { for (auto* effect : effects) effect->Stop(); };
+    actors[5]->SetActorHiddenInGame(true);
+
+    auto* capture = world->SpawnActor<ASceneCapture2D>(eye, FRotator::ZeroRotator);
+    auto* view = capture->GetCaptureComponent2D();
+    auto* target = NewObject<UTextureRenderTarget2D>(capture);
+    target->ClearColor = FLinearColor::Black;
+    target->InitCustomFormat(128, 128, PF_FloatRGBA, true);
+    target->UpdateResourceImmediate();
+    view->TextureTarget = target;
+    view->bCaptureEveryFrame = false;
+    view->bCaptureOnMovement = false;
+    view->FOVAngle = 50;
+    view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
+    view->ShowFlags.SetTemporalAA(false);
+    view->ShowFlags.SetAntiAliasing(false);
+    view->ShowFlags.SetEyeAdaptation(false);
+    view->ShowFlags.SetMotionBlur(false);
+    view->ShowFlags.SetBloom(false);
+    view->ShowFlags.SetFog(false);
+    view->ShowFlags.SetAtmosphere(false);
+    view->ShowFlags.SetLensFlares(false);
+    view->ShowFlags.SetGrain(false);
+
+    // frozen: no time passes (the same frame drawn again).
+    const auto frames = [&](int32 count, bool frozen)
+    {
+        for (auto index = 0; index < count; ++index)
+        {
+            if (!frozen) world->TimeSeconds += 1.0 / 60;
+            for (auto* effect : effects)
+            {
+                const auto dilation = frozen ? 0.0f : effect->GetOwner()->CustomTimeDilation;
+                effect->TickComponent(dilation / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+                effect->UpdateOwnerPresentation();
+            }
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, frozen ? 0.0f : 1.0f / 60);
+            world->SendAllEndOfFrameUpdates();
+            FlushRenderingCommands();
+        }
+        view->CaptureScene();
+        FlushRenderingCommands();
+    };
+    const auto read = [&](TArray<FFloat16Color>& pixels)
+    {
+        return target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) && pixels.Num() == 128 * 128;
+    };
+
+    batching->Set(1, ECVF_SetByCode);
+    frames(30, false);
+    frames(2, true);
+    auto batches = 0, members = 0;
+    LiberaCpuSpriteBatches::Stats(world, batches, members);
+    test.AddInfo(FString::Printf(TEXT("%s, batching on: %d batches draw %d effect draws"), *name, batches, members));
+    test.TestTrue(*(name + TEXT(": the effects share batches")), batches > 0 && members >= 2 * batches);
+    test.TestTrue(*(name + TEXT(": the hidden effect is not a member")), members <= kLbEffects - 1);
+    TArray<FFloat16Color> on;
+    if (!test.TestTrue(TEXT("Read the batched capture"), read(on))) return false;
+
+    batching->Set(0, ECVF_SetByCode);
+    frames(2, true);
+    LiberaCpuSpriteBatches::Stats(world, batches, members);
+    test.TestEqual(*(name + TEXT(": batching off, no batch draws")), batches, 0);
+    TArray<FFloat16Color> off;
+    if (!test.TestTrue(TEXT("Read the separate capture"), read(off))) return false;
+
+    auto lit = 0, different = 0;
+    auto worst = 0.0f;
+    for (auto index = 0; index < on.Num(); ++index)
+    {
+        const auto a = FLinearColor(on[index]), b = FLinearColor(off[index]);
+        if (b.R + b.G + b.B > 0.02f) ++lit;
+        const auto difference = FMath::Max3(FMath::Abs(a.R - b.R), FMath::Abs(a.G - b.G), FMath::Abs(a.B - b.B));
+        worst = FMath::Max(worst, difference);
+        if (difference > 0.02f) ++different;
+    }
+    test.AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d differ (worst %.4f)"), *name, lit, different, worst));
+    test.TestTrue(*(name + TEXT(": the effects are drawn")), lit > 40);
+    test.TestTrue(*(name + TEXT(": batched and separate draws look the same")), different <= on.Num() / 500);
+    return true;
+}
+}
+#endif

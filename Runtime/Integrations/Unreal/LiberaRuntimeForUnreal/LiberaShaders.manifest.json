@@ -1235,6 +1235,74 @@
       ]
     },
     {
+      "module": "gpu-render-graph-batch",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuRenderGraphBatch.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuRenderBatchParticles",
+          "slot": -1
+        },
+        {
+          "name": "CustomData",
+          "engineName": "LiberaGpuRenderBatchCustomData",
+          "slot": -1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "LiberaGpuRenderBatchInstructions",
+          "slot": -1
+        },
+        {
+          "name": "Registers",
+          "engineName": "LiberaGpuRenderBatchRegisters",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "LiberaGpuRenderBatchOutputs",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuRenderBatchSegments",
+          "slot": -1
+        },
+        {
+          "name": "SegmentOf",
+          "engineName": "LiberaGpuRenderBatchSegmentOf",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuRenderBatchCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "LiberaGpuRenderBatchOutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LiberaGpuRenderBatchTime",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LiberaGpuRenderBatchViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PositionSlot",
+          "engineName": "LiberaGpuRenderBatchPositionSlot",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-render-graph",
       "moduleVersion": 5,
       "profile": "compute",

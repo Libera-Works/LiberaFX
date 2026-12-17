@@ -350,6 +350,33 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
     }
 };
 
+// #265 (docs/design/draw-batching.md): the Render Graph of a draw batch, several effects' draws of one program in one
+// dispatch, each particle with its member's segment (LiberaGpuCpuSpriteSegmentVectors float4 per member).
+class FLiberaGpuRenderGraphBatchCS : public FGlobalShader
+{
+    DECLARE_GLOBAL_SHADER(FLiberaGpuRenderGraphBatchCS);
+    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRenderGraphBatchCS, FGlobalShader);
+    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
+        // Generated from Runtime/Shared/Shaders/GpuRenderGraphBatch (gpu-render-graph-batch).
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuRenderBatchParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderBatchCustomData)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderBatchInstructions)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRenderBatchRegisters)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuRenderBatchOutputs)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuRenderBatchSegments)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderBatchSegmentOf)
+        SHADER_PARAMETER(uint32, LiberaGpuRenderBatchCapacity)
+        SHADER_PARAMETER(uint32, LiberaGpuRenderBatchOutputStride)
+        SHADER_PARAMETER(float, LiberaGpuRenderBatchTime)
+        SHADER_PARAMETER(FVector4f, LiberaGpuRenderBatchViewProjection)
+        SHADER_PARAMETER(uint32, LiberaGpuRenderBatchPositionSlot)
+    END_SHADER_PARAMETER_STRUCT()
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
+    {
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
+    }
+};
+
 /// Per-view inputs of a GPU renderer's Render Graph. View and Draw are row-major
 /// column-vector matrices in effect world space; EffectToHost converts the outputs.
 struct FLiberaGpuRenderView
@@ -447,6 +474,13 @@ auto RegisterLiberaGpuSelectedConsumer(
 /// a one-word stand-in, which is only right for graphs that read no custom attribute.
 FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
     const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName);
+
+/// #265: the batch form of AddLiberaGpuRenderGraphPass: segments (11 float4 per member) and segmentOf (one member index
+/// per particle) give each particle its member's view and draw rows, Draw scale, quality tier and LOD Fade; render
+/// gives the time and projection. Positions come out relative to the batch origin (the first member's).
+FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData,
+    FRDGBufferSRVRef segments, FRDGBufferSRVRef segmentOf, int32 count, const FLiberaGpuRenderView& render,
+    ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName);
 
 void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPassParameters *parameters,
                                            FIntRect rect, int32 count, ERHIFeatureLevel::Type featureLevel,

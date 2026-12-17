@@ -1,5 +1,6 @@
 // #151 fix 2b: CPU sprites through the GPU sprite chain (Gpu/LiberaGpuCpuSprites.h).
 #include "Gpu/LiberaGpuCpuSprites.h"
+#include "Async/ParallelFor.h"
 #include "LiberaGpuState.h"
 #include "GPUSceneWriter.h"
 #include "PrimitiveSceneDesc.h"
@@ -44,7 +45,27 @@ struct FLiberaGpuCpuSpriteBounds
                 auto reach = -1.0;
                 if (const auto* data = static_cast<const float*>(Readbacks[slot]->Lock(bytes)))
                 {
-                    reach = liberafx::cpuSpriteGpuReach(data, Instances[slot], centre, extent, Positions[slot]);
+                    // #265/#266: a big download (a batch of many effects' sprites) is measured in pieces of 8,192
+                    // instances on the game's workers, one rule for every draw (one piece measures here). The reach is
+                    // the largest of the pieces', the same bits as one pass.
+                    static constexpr uint32 kLbReachPiece = 8192;
+                    const auto pieces = int32((Instances[slot] + kLbReachPiece - 1) / kLbReachPiece);
+                    if (pieces <= 1)
+                        reach = liberafx::cpuSpriteGpuReach(data, Instances[slot], centre, extent, Positions[slot]);
+                    else
+                    {
+                        TArray<double, TInlineAllocator<64>> reaches;
+                        reaches.SetNumUninitialized(pieces);
+                        const auto total = Instances[slot];
+                        const auto& positions = Positions[slot];
+                        ParallelFor(pieces, [&](int32 piece)
+                        {
+                            const auto first = uint32(piece) * kLbReachPiece;
+                            reaches[piece] = liberafx::cpuSpriteGpuReach(data + SIZE_T(first) * 16,
+                                FMath::Min(kLbReachPiece, total - first), centre, extent, positions);
+                        });
+                        for (const auto value : reaches) reach = FMath::Max(reach, value);
+                    }
                     Readbacks[slot]->Unlock();
                 }
                 bPending[slot] = false;
@@ -112,6 +133,19 @@ int32 FLiberaGpuCpuSprites::Parts() const
     return Step && Step->bSpriteAnimation ? FMath::Max(Step->SpritePartCount, 1) : 1;
 }
 
+bool FLiberaGpuCpuSpriteFrame::HasParticles() const
+{
+    const auto words = int32(liberafx::kLbCpuSpriteGpuParticleWords);
+    if (Parts.IsEmpty()) return Particles.Num() == Count * words;
+    auto count = 0;
+    for (const auto& part : Parts)
+    {
+        if (!part || part->Particles.Num() != part->Count * words) return false;
+        count += part->Count;
+    }
+    return count == Count;
+}
+
 namespace LiberaGpuCpuSpriteChain
 {
 // The chain on one frame's particles: Render Graph, sort, sprite instances (CPU flag). Fills instances (capacity
@@ -123,13 +157,68 @@ FRDGBufferRef Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpu
     AddClearUAVFloatPass(graph, graph.CreateUAV(instances), 0.0f);
     const auto count = frame.Count;
     if (count <= 0) return nullptr;
-    const auto particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteParticles"),
-        sizeof(uint32) * liberafx::kLbCpuSpriteGpuParticleWords, count, frame.Particles.GetData(),
-        frame.Particles.Num() * sizeof(uint32));
+    const auto words = int32(liberafx::kLbCpuSpriteGpuParticleWords);
+    FRDGBufferRef particleBuffer = nullptr, customBuffer = nullptr, segmentOfBuffer = nullptr;
+    if (frame.Parts.IsEmpty())
+    {
+        particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteParticles"), sizeof(uint32) * words, count,
+            frame.Particles.GetData(), SIZE_T(count) * words * sizeof(uint32));
+        if (!frame.Custom.IsEmpty())
+            customBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteCustom"), sizeof(float), frame.Custom.Num(),
+                frame.Custom.GetData(), frame.Custom.Num() * sizeof(float));
+        if (frame.SegmentOf.Num() == count)
+            segmentOfBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteSegmentOf"), sizeof(uint32), count,
+                frame.SegmentOf.GetData(), count * sizeof(uint32));
+    }
+    else
+    {
+        // #265: no gathered copy. Each member's range of the batch buffers is reserved and filled straight from the
+        // member's own arrays into the mapped upload memory when the graph uploads (one copy, as a separate draw's
+        // upload), so neither the game thread nor this thread copies the members' particles first.
+        using FParts = TArray<TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>>;
+        const auto members = MakeShared<FParts, ESPMode::ThreadSafe>(frame.Parts);
+        const auto& head = *frame.Parts[0];
+        const auto customStride = head.Count > 0 ? head.Custom.Num() / head.Count : 0;
+        particleBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32) * words, count),
+            TEXT("LiberaGpu.CpuSpriteParticles"));
+        graph.QueueBufferUpload(particleBuffer, [members](void* data, uint32)
+        {
+            auto* out = static_cast<uint8*>(data);
+            for (const auto& part : *members)
+            {
+                const auto bytes = SIZE_T(part->Particles.Num()) * sizeof(uint32);
+                FMemory::Memcpy(out, part->Particles.GetData(), bytes);
+                out += bytes;
+            }
+        });
+        if (customStride > 0)
+        {
+            customBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(float), count * customStride),
+                TEXT("LiberaGpu.CpuSpriteCustom"));
+            graph.QueueBufferUpload(customBuffer, [members, customStride](void* data, uint32)
+            {
+                auto* out = static_cast<float*>(data);
+                for (const auto& part : *members)
+                {
+                    if (part->Custom.Num() == part->Count * customStride)
+                        FMemory::Memcpy(out, part->Custom.GetData(), part->Custom.Num() * sizeof(float));
+                    else
+                        FMemory::Memzero(out, SIZE_T(part->Count) * customStride * sizeof(float));
+                    out += SIZE_T(part->Count) * customStride;
+                }
+            });
+        }
+        segmentOfBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), count),
+            TEXT("LiberaGpu.CpuSpriteSegmentOf"));
+        graph.QueueBufferUpload(segmentOfBuffer, [members](void* data, uint32)
+        {
+            auto* out = static_cast<uint32*>(data);
+            for (auto index = 0; index < members->Num(); ++index)
+                for (auto i = 0; i < (*members)[index]->Count; ++i) *out++ = uint32(index);
+        });
+    }
     const auto particles = graph.CreateSRV(particleBuffer);
-    const auto customData = frame.Custom.IsEmpty() ? nullptr : graph.CreateSRV(CreateStructuredBuffer(graph,
-        TEXT("LiberaGpu.CpuSpriteCustom"), sizeof(float), frame.Custom.Num(), frame.Custom.GetData(),
-        frame.Custom.Num() * sizeof(float)));
+    const auto customData = customBuffer ? graph.CreateSRV(customBuffer) : nullptr;
     auto render = FLiberaGpuRenderView{};
     render.Step = &step;
     render.View = frame.View;
@@ -141,13 +230,31 @@ FRDGBufferRef Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpu
     render.QualityTier = frame.QualityTier;
     render.Projection = frame.Projection;
     render.LodFade = frame.LodFade; // #249
-    const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,
-        TEXT("LiberaCpuSprite"));
+    const auto batch = !frame.Segments.IsEmpty();
+    FRDGBufferRef outputs = nullptr;
+    if (!batch)
+    {
+        outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,
+            TEXT("LiberaCpuSprite"));
+    }
+    else if (segmentOfBuffer)
+    {
+        // #265: every member's particles in one dispatch, positions relative to the batch origin.
+        const auto segments = graph.CreateSRV(CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteSegments"),
+            sizeof(FVector4f), frame.Segments.Num(), frame.Segments.GetData(), frame.Segments.Num() * sizeof(FVector4f)));
+        const auto segmentOf = graph.CreateSRV(segmentOfBuffer);
+        outputs = AddLiberaGpuRenderGraphBatchPass(graph, particles, customData, segments, segmentOf, count, render,
+            GMaxRHIFeatureLevel, TEXT("LiberaCpuSprite"));
+    }
     if (!outputs) return nullptr;
     FVector4f rows[6];
     LiberaGpuInstanceRows(render, true, rows);
     auto sorted = false;
-    const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, step, render.View, sorted);
+    // #265: a batch sorts every member's particles together in the first member's view (the batch's space); a sort box
+    // is one member's, so a batch of several sorts exactly (an all-zero plan).
+    static const uint32 kLbExactPlan[528]{};
+    const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, step, render.View, sorted,
+        frame.Segments.Num() > FLiberaGpuCpuSpriteFrame::kLbSegmentVectors ? kLbExactPlan : nullptr);
     FRDGBufferRef timeline = nullptr;
     if (step.bSpriteAnimation && !step.SpriteValues.IsEmpty())
     {
@@ -166,7 +273,7 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
 {
     check(IsInGameThread());
     if (!Step || !scene || !primitive || !primitive->GetSceneProxy() || capacity < InstanceCount(frame->Count) ||
-        frame->Particles.Num() != frame->Count * int32(liberafx::kLbCpuSpriteGpuParticleWords))
+        !frame->HasParticles())
         return false;
     auto step = Step.ToSharedRef();
     auto resources = Resources.ToSharedRef();
@@ -199,7 +306,7 @@ bool FLiberaGpuCpuSprites::ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, 
     channels.Reset();
     slots.Reset();
     const auto count = InstanceCount(frame.Count);
-    if (!Step || count <= 0 || frame.Particles.Num() != frame.Count * int32(liberafx::kLbCpuSpriteGpuParticleWords)) return false;
+    if (!Step || count <= 0 || !frame.HasParticles()) return false;
     auto ok = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuCpuSpritesRead)([&](FRHICommandListImmediate& commandList)
     {
@@ -237,6 +344,49 @@ bool FLiberaGpuCpuSprites::ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, 
     });
     FlushRenderingCommands();
     return ok;
+}
+
+bool LiberaGpuCpuSpriteSegment(const FLiberaGpuCpuSpriteFrame& member, const FVector& batchOrigin, TArray<FVector4f>& segments)
+{
+    // The member's origin offset in host units, then in effect space through the basis (rows 0-2, no translation).
+    const auto offset = member.HostOrigin - batchOrigin;
+    auto basis = FMatrix::Identity;
+    for (auto row = 0; row < 3; ++row)
+        for (auto column = 0; column < 3; ++column) basis.M[row][column] = member.EffectToHost.M[row][column];
+    if (FMath::Abs(basis.Determinant()) < UE_SMALL_NUMBER) return false;
+    const auto inverse = basis.Inverse();
+    FVector effect;
+    for (auto row = 0; row < 3; ++row)
+        effect[row] = inverse.M[row][0] * offset.X + inverse.M[row][1] * offset.Y + inverse.M[row][2] * offset.Z;
+    for (auto row = 0; row < 4; ++row)
+        segments.Add(FVector4f(member.View.M[row][0], member.View.M[row][1], member.View.M[row][2], member.View.M[row][3]));
+    for (auto row = 0; row < 4; ++row)
+        segments.Add(FVector4f(member.Draw.M[row][0], member.Draw.M[row][1], member.Draw.M[row][2], member.Draw.M[row][3]));
+    segments.Add(FVector4f(float(effect.X), float(effect.Y), float(effect.Z), member.SizeScale));
+    segments.Add(member.LodFade);
+    segments.Add(FVector4f(FMath::AsFloat(member.QualityTier), 0, 0, 0));
+    return true;
+}
+
+bool FLiberaGpuCpuSprites::SameChain(const FLiberaGpuCpuSprites& other) const
+{
+    if (!Step || !other.Step) return false;
+    if (Step == other.Step) return true;
+    const auto& a = *Step;
+    const auto& b = *other.Step;
+    return a.RenderPacket == b.RenderPacket && a.RenderStride == b.RenderStride && a.RenderPositionSlot == b.RenderPositionSlot &&
+        a.SortMode == b.SortMode && a.SortMethod == b.SortMethod && a.SortResolution == b.SortResolution &&
+        a.bSortBox == b.bSortBox && a.SortBoxCenter == b.SortBoxCenter && a.SortBoxExtent == b.SortBoxExtent &&
+        a.bSpriteAnimation == b.bSpriteAnimation && a.SpritePartCount == b.SpritePartCount && a.SpriteValues == b.SpriteValues;
+}
+
+uint32 FLiberaGpuCpuSprites::ChainHash() const
+{
+    if (!Step) return 0;
+    auto hash = FCrc::MemCrc32(Step->RenderPacket.GetData(), Step->RenderPacket.Num());
+    hash = FCrc::MemCrc32(Step->SpriteValues.GetData(), Step->SpriteValues.Num() * sizeof(float), hash);
+    const int32 values[]{Step->RenderStride, Step->SortMode, Step->SortMethod, Step->SpritePartCount};
+    return FCrc::MemCrc32(values, sizeof values, hash);
 }
 
 bool FLiberaGpuCpuSprites::ReachMargin(double estimate, double& margin) const

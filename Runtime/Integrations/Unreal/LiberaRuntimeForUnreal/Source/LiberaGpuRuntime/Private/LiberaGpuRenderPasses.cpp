@@ -119,13 +119,15 @@ FLiberaGpuRenderView LiberaGpuDiagnosticView(const FVector3f& right, const FVect
     return render;
 }
 
-FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
-    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName)
+namespace
 {
-    const auto* step = render.Step;
-    if (!step || step->RenderPacket.Num() < 64 || step->RenderStride <= 0 || count <= 0 || !particles)
+// The program, registers and cleared outputs of a Render Graph dispatch (false when the step has no valid graph).
+bool LiberaGpuRenderGraphBuffers(FRDGBuilder& graph, const FLiberaGpuFlowStep* step, int32 count, FRDGBufferRef& program,
+    FRDGBufferRef& registers, FRDGBufferRef& outputs)
+{
+    if (!step || step->RenderPacket.Num() < 64 || step->RenderStride <= 0 || count <= 0)
     {
-        return nullptr;
+        return false;
     }
     const auto word = [&](int32 offset)
     {
@@ -135,25 +137,38 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
     const auto registerCount = word(16);
     if (registerCount == 0 || uint64(count) * registerCount * 4ull > 1024ull * 1024 * 1024)
     {
-        return nullptr;
+        return false;
     }
-    auto shaderMap = GetGlobalShaderMap(featureLevel);
-    RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuRenderGraph, "LiberaGpu.RenderGraph");
-    auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphProgram"), 16,
+    program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphProgram"), 16,
         step->RenderPacket.Num() / 16, step->RenderPacket.GetData(), step->RenderPacket.Num());
-    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(count) * registerCount), // #225: words
+    registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(count) * registerCount), // #225: words
         TEXT("LiberaGpu.RenderGraphRegisters"));
-    auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(count) * uint32(step->RenderStride)),
+    outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(count) * uint32(step->RenderStride)),
         TEXT("LiberaGpu.RenderGraphOutputs"));
     AddClearUAVFloatPass(graph, graph.CreateUAV(outputs), 0.0f);
+    return true;
+}
+
+FRDGBufferSRVRef LiberaGpuRenderGraphCustom(FRDGBuilder& graph, FRDGBufferSRVRef customData)
+{
+    if (customData) return customData;
+    const auto zero = 0u;
+    return graph.CreateSRV(CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphNoCustom"), 4, 1, &zero, sizeof(zero)));
+}
+}
+
+FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
+    const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName)
+{
+    const auto* step = render.Step;
+    FRDGBufferRef program = nullptr, registers = nullptr, outputs = nullptr;
+    if (!particles) return nullptr;
+    RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuRenderGraph, "LiberaGpu.RenderGraph");
+    if (!LiberaGpuRenderGraphBuffers(graph, step, count, program, registers, outputs)) return nullptr;
+    auto shaderMap = GetGlobalShaderMap(featureLevel);
     auto evaluate = graph.AllocParameters<FLiberaGpuRenderGraphCS::FParameters>();
     evaluate->LiberaGpuRenderParticles = particles;
-    if (!customData)
-    {
-        const auto zero = 0u;
-        customData = graph.CreateSRV(CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphNoCustom"), 4, 1, &zero, sizeof(zero)));
-    }
-    evaluate->LiberaGpuRenderCustomData = customData;
+    evaluate->LiberaGpuRenderCustomData = LiberaGpuRenderGraphCustom(graph, customData);
     evaluate->LiberaGpuRenderInstructions = graph.CreateSRV(program);
     evaluate->LiberaGpuRenderRegisters = graph.CreateUAV(registers);
     evaluate->LiberaGpuRenderOutputs = graph.CreateUAV(outputs);
@@ -171,6 +186,34 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
     }
     TShaderMapRef<FLiberaGpuRenderGraphCS> evaluator(shaderMap);
     FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.RenderGraph", profileName), evaluator, evaluate,
+        FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
+    return outputs;
+}
+
+FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData,
+    FRDGBufferSRVRef segments, FRDGBufferSRVRef segmentOf, int32 count, const FLiberaGpuRenderView& render,
+    ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName)
+{
+    const auto* step = render.Step;
+    FRDGBufferRef program = nullptr, registers = nullptr, outputs = nullptr;
+    if (!particles || !segments || !segmentOf) return nullptr;
+    RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuRenderGraph, "LiberaGpu.RenderGraphBatch");
+    if (!LiberaGpuRenderGraphBuffers(graph, step, count, program, registers, outputs)) return nullptr;
+    auto evaluate = graph.AllocParameters<FLiberaGpuRenderGraphBatchCS::FParameters>();
+    evaluate->LiberaGpuRenderBatchParticles = particles;
+    evaluate->LiberaGpuRenderBatchCustomData = LiberaGpuRenderGraphCustom(graph, customData);
+    evaluate->LiberaGpuRenderBatchInstructions = graph.CreateSRV(program);
+    evaluate->LiberaGpuRenderBatchRegisters = graph.CreateUAV(registers);
+    evaluate->LiberaGpuRenderBatchOutputs = graph.CreateUAV(outputs);
+    evaluate->LiberaGpuRenderBatchSegments = segments;
+    evaluate->LiberaGpuRenderBatchSegmentOf = segmentOf;
+    evaluate->LiberaGpuRenderBatchCapacity = uint32(count);
+    evaluate->LiberaGpuRenderBatchOutputStride = uint32(step->RenderStride);
+    evaluate->LiberaGpuRenderBatchTime = render.Time;
+    evaluate->LiberaGpuRenderBatchViewProjection = render.Projection;
+    evaluate->LiberaGpuRenderBatchPositionSlot = uint32(step->RenderPositionSlot);
+    TShaderMapRef<FLiberaGpuRenderGraphBatchCS> evaluator(GetGlobalShaderMap(featureLevel));
+    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.RenderGraphBatch", profileName), evaluator, evaluate,
         FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
     return outputs;
 }

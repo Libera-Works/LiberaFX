@@ -40,7 +40,25 @@ struct FLiberaGpuCpuSpriteFrame
     liberafx::CpuSpriteGpuBox Positions;
     FVector MeshCentre = FVector::ZeroVector;
     FVector MeshExtent = FVector(0.5, 0.5, 0);
+    // #265 draw batching (docs/design/draw-batching.md): a batch frame holds several effects' draws of one program.
+    // Empty for one draw. Else Segments holds kLbSegmentVectors float4 per member (LiberaGpuCpuSpriteSegment) and
+    // SegmentOf each particle's member; View, Draw, QualityTier, LodFade and SizeScale above are the first member's,
+    // HostOrigin is the batch origin (the first member's) and Positions the members' boxes relative to it.
+    static constexpr int32 kLbSegmentVectors = 11;
+    TArray<FVector4f> Segments;
+    TArray<uint32> SegmentOf;
+    // A batch frame may leave Particles, Custom and SegmentOf empty and name its members' frames here instead: the
+    // render thread then gathers them straight into the upload (no copy on the game thread). Count is their sum.
+    TArray<TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>> Parts;
+    // Whether Particles (or Parts) hold Count particles.
+    bool HasParticles() const;
 };
+
+// #265: appends member's segment of a batch whose origin is batchOrigin (host world): its view and draw rows, its origin
+// offset in effect space (EffectToHost is the batch's shared coordinate basis) with its Draw scale, its LOD Fade and
+// quality tier. False when the basis cannot be inverted.
+LIBERAGPURUNTIME_API bool LiberaGpuCpuSpriteSegment(const FLiberaGpuCpuSpriteFrame& member, const FVector& batchOrigin,
+    TArray<FVector4f>& segments);
 
 class LIBERAGPURUNTIME_API FLiberaGpuCpuSprites
 {
@@ -67,6 +85,11 @@ public:
     // units): measured from the downloads, else estimate (liberafx::cpuSpriteGpuSizeReach; negative when there is
     // none); false without either.
     bool ReachMargin(double estimate, double& margin) const;
+    // #265: whether two configured writers run the same chain (same Render Graph packet, sort and sprite timeline), so
+    // their draws can share one batch.
+    bool SameChain(const FLiberaGpuCpuSprites& other) const;
+    // #265: a hash of the chain SameChain compares (0 when not configured).
+    uint32 ChainHash() const;
 
 private:
     TSharedPtr<const FLiberaGpuFlowStep, ESPMode::ThreadSafe> Step;

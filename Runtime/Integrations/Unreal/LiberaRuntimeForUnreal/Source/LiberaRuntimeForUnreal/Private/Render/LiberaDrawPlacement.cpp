@@ -132,6 +132,7 @@ FBoxSphereBounds FLiberaDrawPlacement::Resolve(const UObject* owner, const FBoxS
     const auto box = TrueBox(owner, measured.GetBox());
     auto anchor = FVector::ZeroVector;
     auto effectToWorld = FMatrix::Identity;
+    if (bSorted && BatchAnchor.IsSet()) return LiberaDrawPlacement::Anchored(*BatchAnchor, box); // #265
     if (!bSorted || !LiberaDrawPlacement::AnchorFrame(owner, Anchor.Get(), anchor, effectToWorld)) return FBoxSphereBounds(box);
     return LiberaDrawPlacement::Anchored(anchor, box);
 }

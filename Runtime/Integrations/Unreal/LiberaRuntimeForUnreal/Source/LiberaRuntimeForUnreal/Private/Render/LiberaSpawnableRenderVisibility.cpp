@@ -63,6 +63,8 @@ float FLiberaSpawnableRenderState::FImpl::LastRenderTime(const LiberaCpuParticle
     {
         if (part.Primitive) last = FMath::Max(last, part.Primitive->GetLastDrawnTime());
         if (part.GpuSpritePrimitive) last = FMath::Max(last, part.GpuSpritePrimitive->GetLastDrawnTime());
+        // #265: a batched draw is seen when its batch was drawn and its own box was in a view.
+        if (part.BatchMember && part.BatchMember->DrawnBy && part.BatchMember->bOnScreen) last = FMath::Max(last, part.BatchMember->DrawnBy->GetLastDrawnTime());
         if (part.MetaballPrimitive) last = FMath::Max(last, part.MetaballPrimitive->GetLastDrawnTime());
     });
     return last;
