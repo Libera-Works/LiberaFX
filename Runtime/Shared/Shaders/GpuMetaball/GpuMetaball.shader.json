@@ -4,7 +4,7 @@
   // Marching Cubes with zero CPU readback.
   "schemaVersion": 1,
   "id": "gpu-metaball",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuMetaball",
   "source": "GpuMetaball.lsl",
   "resources": [
@@ -25,6 +25,9 @@
   "constants": [
     { "name": "Capacity", "type": "uint" },
     { "name": "OutputStride", "type": "uint" },
+    // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Fills the
+    // padding before Slots.
+    { "name": "ParticleBase", "type": "uint" },
     // x: position, y: radius, z: weight, w: color.
     { "name": "Slots", "type": "uint4" },
     { "name": "IsoLevel", "type": "float" },

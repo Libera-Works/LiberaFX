@@ -5,7 +5,7 @@
   // of Particles; the simulation never reads it.
   "schemaVersion": 1,
   "id": "gpu-particle-blend",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuParticleBlend",
   "source": "GpuParticleBlend.lsl",
   "resources": [
@@ -16,7 +16,10 @@
   "constants": [
     { "name": "Capacity", "type": "uint" },
     // fixedStepInfo().alpha, 0 to < 1.
-    { "name": "Alpha", "type": "float" }
+    { "name": "Alpha", "type": "float" },
+    // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Previous
+    // and Drawn stay the system's own.
+    { "name": "ParticleBase", "type": "uint" }
   ],
   "kernels": [
     { "name": "Blend", "threads": [64, 1, 1] }

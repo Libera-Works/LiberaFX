@@ -12,7 +12,7 @@ void RenderMain(uint3 id)
     if (i >= LIBERA_CONST(Capacity)) return;
     uint s = LIBERA_LOAD(SegmentOf, i) * 11u;
     float4 offset = LIBERA_LOAD(Segments, s + 8u);
-    LiberaGpuRenderEvaluate(i, LIBERA_LOAD(Segments, s), LIBERA_LOAD(Segments, s + 1u), LIBERA_LOAD(Segments, s + 2u),
+    LiberaGpuRenderEvaluate(i, i, LIBERA_LOAD(Segments, s), LIBERA_LOAD(Segments, s + 1u), LIBERA_LOAD(Segments, s + 2u),
         LIBERA_LOAD(Segments, s + 3u), LIBERA_LOAD(Segments, s + 4u), LIBERA_LOAD(Segments, s + 5u), LIBERA_LOAD(Segments, s + 6u),
         LIBERA_LOAD(Segments, s + 7u), offset.w, asuint(LIBERA_LOAD(Segments, s + 10u).x), LIBERA_LOAD(Segments, s + 9u));
     LiberaParticle p = LIBERA_LOAD(Particles, i);

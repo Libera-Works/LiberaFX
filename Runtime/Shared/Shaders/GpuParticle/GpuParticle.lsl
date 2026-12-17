@@ -385,13 +385,15 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 3u) - LIBERA_LOAD(SpawnState, 2u) : sim.spawnTotal;
 }
 
-// i: the particle's index in Particles (and CustomData); sim.local its index in its own ring.
+// i: the thread (its register words); at = ParticleBase + i its particle in Particles (and CustomData, #278 pools);
+// sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
 {
     uint capacity = LIBERA_CONST(Capacity);
     uint local = sim.local;
     if (local >= capacity || i >= sim.stride) return;
-    LiberaParticle p = LIBERA_LOAD(Particles, i);
+    uint at = LIBERA_CONST(ParticleBase) + i;
+    LiberaParticle p = LIBERA_LOAD(Particles, at);
     float deltaTime = sim.deltaTime;
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (LIBERA_LOAD(Instructions, 1u).y == 0u)
@@ -410,7 +412,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         uint systemSeed = LiberaInstanceSystemSeed(LIBERA_LOAD(Instructions, 3u).w, sim.seed);
         p.seedAlive = uint4(LiberaParticleSeed(systemSeed, LiberaGpuRangeBornBefore(sim) + birth + 1u), 1u, 0u, 0u);
         uint customCount = LiberaGpuCustomCount();
-        for (uint c = 0u; c < customCount; ++c) LIBERA_STORE(CustomData, i * customCount + c, 0u);
+        for (uint c = 0u; c < customCount; ++c) LIBERA_STORE(CustomData, at * customCount + c, 0u);
     }
     else
     {
@@ -418,7 +420,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         if (!LiberaGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0))
         {
             p.seedAlive.y = 0u;
-            LIBERA_STORE(Particles, i, p);
+            LIBERA_STORE(Particles, at, p);
             // A death with its last values (the publisher skips a copy that is not finite, as the CPU does).
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
@@ -442,7 +444,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         uint4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuAttribute(p, aux, i, type);
+        else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
         else if (op == 2u)
         {
             if (aux == 0u) result = asuint(float4(deltaTime, 0.0, 0.0, 0.0));
@@ -467,7 +469,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             }
             else if (aux >= 27u && aux <= 31u) result = asuint(LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u));
         }
-        else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, i, type);
+        else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, at, type);
         else if (op == 41u) result = LiberaGpuFlowMap(type, aux, integer >> 16u, d, asfloat(a));
         else if (op == 52u || op == 53u) result = LiberaGpuField(sim.mapBase, op, type, aux, d, integer, asfloat(a).xyz);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
@@ -493,7 +495,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     if (!LiberaGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0) || p.positionAge.w >= p.velocityLifetime.w)
         p.seedAlive.y = 0u;
     p.seedAlive.y = p.seedAlive.y != 0u ? 1u : 0u;
-    LIBERA_STORE(Particles, i, p);
+    LIBERA_STORE(Particles, at, p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (p.seedAlive.y == 0u && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
 }

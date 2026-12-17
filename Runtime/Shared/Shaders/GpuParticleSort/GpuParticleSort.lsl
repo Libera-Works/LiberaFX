@@ -27,7 +27,7 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = LIBERA_LOAD(Plan, 1u);
-    LiberaSortParticle p = LIBERA_LOAD(Particles, slot);
+    LiberaSortParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
     if (p.seedAlive.y == 0u) return digits;
     uint4 info = LIBERA_CONST(Info);
     uint row = slot * info.x + info.y;
@@ -68,7 +68,7 @@ void KeysMain(uint3 id)
         LIBERA_STORE(Keys, i, uint2(last, i));
         return;
     }
-    LiberaSortParticle p = LIBERA_LOAD(Particles, i);
+    LiberaSortParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
     if (p.seedAlive.y == 0u)
     {
         LIBERA_STORE(Keys, i, uint2(last, i));

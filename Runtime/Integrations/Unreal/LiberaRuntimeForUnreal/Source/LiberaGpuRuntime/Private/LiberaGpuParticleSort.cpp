@@ -18,6 +18,7 @@ class FLiberaGpuParticleSortKeysCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuParticleSortDigits)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuParticleSortCounts)
         SHADER_PARAMETER(uint32, LiberaGpuParticleSortCapacity)
+        SHADER_PARAMETER(uint32, LiberaGpuParticleSortParticleBase) // #278: the system's first particle in its pool
         SHADER_PARAMETER(FUintVector4, LiberaGpuParticleSortInfo)
         SHADER_PARAMETER(FUintVector4, LiberaGpuParticleSortPass)
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuParticleSortCamera, [2])

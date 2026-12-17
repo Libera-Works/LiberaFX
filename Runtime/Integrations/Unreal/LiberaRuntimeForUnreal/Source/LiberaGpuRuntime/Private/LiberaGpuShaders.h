@@ -104,6 +104,7 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         LIBERA_GPU_FLOWMAP_PARAMETER(3)
         SHADER_PARAMETER_SAMPLER(SamplerState, LiberaGpuFlowMapSampler)
         SHADER_PARAMETER(uint32, LiberaGpuCapacity)
+        SHADER_PARAMETER(uint32, LiberaGpuParticleBase) // #278: the system's first particle in its pool
         SHADER_PARAMETER(uint32, LiberaGpuSpawnStart)
         SHADER_PARAMETER(uint32, LiberaGpuSpawnCount)
         SHADER_PARAMETER(float, LiberaGpuDeltaTime)
@@ -336,6 +337,7 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRenderRegisters)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuRenderOutputs)
         SHADER_PARAMETER(uint32, LiberaGpuRenderCapacity)
+        SHADER_PARAMETER(uint32, LiberaGpuRenderParticleBase) // #278: the system's first particle in its pool
         SHADER_PARAMETER(uint32, LiberaGpuRenderOutputStride)
         SHADER_PARAMETER(float, LiberaGpuRenderTime)
         SHADER_PARAMETER(float, LiberaGpuRenderSizeScale)

@@ -21,10 +21,12 @@ uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 // projection are the dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own
 // effect space. GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
 // segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
-void LiberaGpuRenderEvaluate(uint i, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier,
+// i: the particle's row in Outputs and its register words; at: the particle in Particles and CustomData (#278: its
+// pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
+void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier,
     float4 lodFade)
 {
-    LiberaParticle p = LIBERA_LOAD(Particles, i);
+    LiberaParticle p = LIBERA_LOAD(Particles, at);
     if (p.seedAlive.y == 0u)
     {
         // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)
@@ -46,7 +48,7 @@ void LiberaGpuRenderEvaluate(uint i, float4 view0, float4 view1, float4 view2, f
         uint4 d = LiberaGpuLoadOperand(second.y, LIBERA_CONST(Capacity), i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuRenderAttribute(p, aux, i, type);
+        else if (op == 1u) result = LiberaGpuRenderAttribute(p, aux, at, type);
         else if (op == 2u)
         {
             if (aux == 1u) result = asuint(float4(LIBERA_CONST(Time), 0.0, 0.0, 0.0));

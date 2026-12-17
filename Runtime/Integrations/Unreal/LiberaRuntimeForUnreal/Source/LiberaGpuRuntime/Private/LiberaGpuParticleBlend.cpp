@@ -15,6 +15,7 @@ class FLiberaGpuParticleBlendCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaBlendParticle>, LiberaGpuParticleBlendPrevious)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaBlendParticle>, LiberaGpuParticleBlendDrawn)
         SHADER_PARAMETER(uint32, LiberaGpuParticleBlendCapacity)
+        SHADER_PARAMETER(uint32, LiberaGpuParticleBlendParticleBase) // #278: the system's first particle in its pool
         SHADER_PARAMETER(float, LiberaGpuParticleBlendAlpha)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)

@@ -618,7 +618,7 @@
     },
     {
       "module": "gpu-metaball",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuMetaball.h",
       "sources": [
@@ -671,6 +671,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleBase",
+          "engineName": "pc.ParticleBase",
+          "slot": -1
+        },
+        {
           "name": "Slots",
           "engineName": "pc.Slots",
           "slot": -1
@@ -704,7 +709,7 @@
     },
     {
       "module": "gpu-model-instances",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuModelInstances.h",
       "sources": [
@@ -747,6 +752,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleBase",
+          "engineName": "pc.ParticleBase",
+          "slot": -1
+        },
+        {
           "name": "Slots",
           "engineName": "pc.Slots",
           "slot": -1
@@ -765,7 +775,7 @@
     },
     {
       "module": "gpu-particle-blend",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticleBlend.h",
       "sources": [
@@ -796,12 +806,17 @@
           "name": "Alpha",
           "engineName": "pc.Alpha",
           "slot": -1
+        },
+        {
+          "name": "ParticleBase",
+          "engineName": "pc.ParticleBase",
+          "slot": -1
         }
       ]
     },
     {
       "module": "gpu-particle-sort",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticleSort.h",
       "sources": [
@@ -844,6 +859,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleBase",
+          "engineName": "pc.ParticleBase",
+          "slot": -1
+        },
+        {
           "name": "Info",
           "engineName": "pc.Info",
           "slot": -1
@@ -862,7 +882,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 6,
+      "moduleVersion": 7,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
       "sources": [
@@ -997,6 +1017,11 @@
         {
           "name": "QualityTier",
           "engineName": "pc.QualityTier",
+          "slot": -1
+        },
+        {
+          "name": "ParticleBase",
+          "engineName": "pc.ParticleBase",
           "slot": -1
         },
         {
@@ -1288,7 +1313,7 @@
     },
     {
       "module": "gpu-render-graph",
-      "moduleVersion": 5,
+      "moduleVersion": 6,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuRenderGraph.h",
       "sources": [
@@ -1356,6 +1381,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleBase",
+          "engineName": "pc.ParticleBase",
+          "slot": -1
+        },
+        {
           "name": "ViewProjection",
           "engineName": "pc.ViewProjection",
           "slot": -1
@@ -1369,7 +1399,7 @@
     },
     {
       "module": "gpu-sprite-instances",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuSpriteInstances.h",
       "sources": [
@@ -1424,6 +1454,11 @@
         {
           "name": "OutputStride",
           "engineName": "pc.OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "ParticleBase",
+          "engineName": "pc.ParticleBase",
           "slot": -1
         },
         {

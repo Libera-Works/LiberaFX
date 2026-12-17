@@ -55,7 +55,7 @@ void InstancesMain(uint3 id)
     uint slot = info.w != 0u ? LIBERA_LOAD(Order, rank).y : rank;
     LIBERA_STORE(DrawnSlots, i, slot);
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
-    LiberaSpriteParticle p = LIBERA_LOAD(Particles, slot);
+    LiberaSpriteParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
     if (p.seedAlive.y == 0u)
     {
         LiberaGpuSpriteStore(i, zero, zero, zero, zero, zero, zero, zero, zero);

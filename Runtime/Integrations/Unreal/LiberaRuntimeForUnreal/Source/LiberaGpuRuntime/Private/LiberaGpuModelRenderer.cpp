@@ -23,6 +23,7 @@ class FLiberaGpuModelInstancesCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuModelInstances)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaGpuModelOrder)
         SHADER_PARAMETER(uint32, LiberaGpuModelCapacity)
+        SHADER_PARAMETER(uint32, LiberaGpuModelParticleBase) // #278: the system's first particle in its pool
         SHADER_PARAMETER(uint32, LiberaGpuModelOutputStride)
         SHADER_PARAMETER(FUintVector4, LiberaGpuModelSlots)
         SHADER_PARAMETER(FUintVector4, LiberaGpuModelMoreSlots)
@@ -49,6 +50,7 @@ class FLiberaGpuSpriteInstancesCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaGpuSpriteOrder)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuSpriteDrawnSlots)
         SHADER_PARAMETER(uint32, LiberaGpuSpriteCapacity)
+        SHADER_PARAMETER(uint32, LiberaGpuSpriteParticleBase) // #278: the system's first particle in its pool
         SHADER_PARAMETER(uint32, LiberaGpuSpriteOutputStride)
         SHADER_PARAMETER(FUintVector4, LiberaGpuSpriteSlots)
         SHADER_PARAMETER(FUintVector4, LiberaGpuSpriteMoreSlots)

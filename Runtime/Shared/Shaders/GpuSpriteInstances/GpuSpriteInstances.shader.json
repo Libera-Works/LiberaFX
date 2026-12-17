@@ -9,7 +9,7 @@
   // never from the instance index.
   "schemaVersion": 1,
   "id": "gpu-sprite-instances",
-  "version": 2,
+  "version": 3,
   "prefix": "LiberaGpuSprite",
   "source": "GpuSpriteInstances.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/InstanceRows.lsl", "../ParticleSprite/ParticleSprite.lsl" ],
@@ -29,6 +29,9 @@
   "constants": [
     { "name": "Capacity", "type": "uint" },
     { "name": "OutputStride", "type": "uint" },
+    // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Slots
+    // (DrawnSlots, Order, Outputs rows) stay the system's own. Fills the padding before Slots.
+    { "name": "ParticleBase", "type": "uint" },
     // Output offsets: x position, y right, z up.
     { "name": "Slots", "type": "uint4" },
     // Output offsets: x size (2 floats), y color; z non-zero: a CPU sprite (#151 fix 2b: part-major instances, the

@@ -5,7 +5,7 @@
   // every engine and GPU gets the same order. The instance kernels then read Order[rank] as the slot to draw.
   "schemaVersion": 1,
   "id": "gpu-particle-sort",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuParticleSort",
   "source": "GpuParticleSort.lsl",
   "resources": [
@@ -22,6 +22,9 @@
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
+    // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Slots stay
+    // the system's own (0..Capacity); only the particle reads add it. Fills the padding before Info.
+    { "name": "ParticleBase", "type": "uint" },
     // x OutputStride, y the position output offset, z the mode (1 view depth, 2 distance, 3 oldest, 4 youngest
     // first), w the table size (a power of two >= Capacity).
     { "name": "Info", "type": "uint4" },

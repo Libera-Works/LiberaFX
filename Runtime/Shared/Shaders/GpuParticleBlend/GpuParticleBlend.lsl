@@ -19,7 +19,7 @@ void BlendMain(uint3 id)
 {
     uint i = id.x;
     if (i >= LIBERA_CONST(Capacity)) return;
-    LiberaBlendParticle p = LIBERA_LOAD(Particles, i);
+    LiberaBlendParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
     LiberaBlendParticle q = LIBERA_LOAD(Previous, i);
     if (p.seedAlive.y != 0u && q.seedAlive.y != 0u && q.seedAlive.x == p.seedAlive.x &&
         q.positionAge.w <= p.positionAge.w)

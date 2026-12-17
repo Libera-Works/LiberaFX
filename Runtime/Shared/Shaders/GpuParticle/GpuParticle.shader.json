@@ -11,7 +11,7 @@
   // A buffer the kernel only reads is a "buffer" (SRV); only buffers it writes are "rwBuffer" (UAV).
   "schemaVersion": 1,
   "id": "gpu-particle",
-  "version": 6,
+  "version": 7,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
@@ -76,6 +76,11 @@
     // #109: the live quality tier + 1 (1 Low .. 5 Cinematic); 0 = not provided, read as High. Fills the
     // padding before EmitterPosition, so the block stays 128 bytes.
     { "name": "QualityTier", "type": "uint" },
+    // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Thread i
+    // handles particle ParticleBase + i; registers stay indexed by i. Instances mode: the dispatch covers the slots
+    // from ParticleBase / Capacity on, row table and FieldMappings relative to the dispatch. The last word of the
+    // padding before EmitterPosition (the block stays 128 bytes).
+    { "name": "ParticleBase", "type": "uint" },
     { "name": "EmitterPosition", "type": "float4" },
     { "name": "EmitterRows", "type": "float4", "arrayLength": 4 }
   ],

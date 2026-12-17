@@ -25,6 +25,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuMetaballParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuMetaballDrawArgs)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaMetaballVertex>, LiberaGpuMetaballVertices)
     SHADER_PARAMETER(uint32, LiberaGpuMetaballCapacity)
+    SHADER_PARAMETER(uint32, LiberaGpuMetaballParticleBase) // #278: the system's first particle in its pool
     SHADER_PARAMETER(uint32, LiberaGpuMetaballOutputStride)
     SHADER_PARAMETER(FUintVector4, LiberaGpuMetaballSlots)
     SHADER_PARAMETER(float, LiberaGpuMetaballIsoLevel)

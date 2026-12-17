@@ -1192,10 +1192,12 @@ uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 // projection are the dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own
 // effect space. GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
 // segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
-void LiberaGpuRenderEvaluate(uint i, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier,
+// i: the particle's row in Outputs and its register words; at: the particle in Particles and CustomData (#278: its
+// pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
+void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier,
     vec4 lodFade)
 {
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = _Particles[at];
     if (p.seedAlive.y == 0u)
     {
         // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)
@@ -1218,7 +1220,7 @@ R"LFX(        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
         uvec4 d = LiberaGpuLoadOperand(second.y, pc.Capacity, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuRenderAttribute(p, aux, i, type);
+        else if (op == 1u) result = LiberaGpuRenderAttribute(p, aux, at, type);
         else if (op == 2u)
         {
             if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
@@ -1261,7 +1263,7 @@ void RenderMain(uvec3 id)
     if (i >= pc.Capacity) return;
     uint s = _SegmentOf[i] * 11u;
     vec4 offset = _Segments[s + 8u];
-    LiberaGpuRenderEvaluate(i, _Segments[s], _Segments[s + 1u], _Segments[s + 2u],
+    LiberaGpuRenderEvaluate(i, i, _Segments[s], _Segments[s + 1u], _Segments[s + 2u],
         _Segments[s + 3u], _Segments[s + 4u], _Segments[s + 5u], _Segments[s + 6u],
         _Segments[s + 7u], offset.w, asuint(_Segments[s + 10u].x), _Segments[s + 9u]);
     LiberaParticle p = _Particles[i];
@@ -1273,7 +1275,8 @@ void RenderMain(uvec3 id)
 }
 void main()
 {
-    RenderMain(gl_GlobalInvocationID);
+)LFX"
+R"LFX(    RenderMain(gl_GlobalInvocationID);
 }
 )LFX"
 ;
