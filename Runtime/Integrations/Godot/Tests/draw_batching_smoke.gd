@@ -161,10 +161,11 @@ func run() -> void:
 		check(lit(off) > 20, "the effects draw (%d lit samples)" % lit(off))
 		check(int(difference.differing) * 1000 <= int(difference.samples),
 				"batched picture equals the picture drawn alone (%s)" % difference)
-		# Back on: the batches return.
+		# Back on: the batches return (the first frame only enrols the members, which draw themselves; the next one batches).
 		players[0]._test_set_draw_batching(true)
-		players[0].advance_together(others, 0.0)
-		await process_frame
+		for step in 2:
+			players[0].advance_together(others, 0.0)
+			await process_frame
 		var again := await picture()
 		check(int(players[0]._test_draw_batching().get("batches", 0)) == 2, "batches return")
 		var back := compare(on, again)
