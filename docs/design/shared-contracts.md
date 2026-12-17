@@ -266,8 +266,8 @@ names must not make the CLI ambiguous.
 - `LiberaGpu.Core` → `LiberaGpu.Converter`; `Services/Compilation` unchanged.
 - Cost: lowest (182 files). It does not give one naming rule across CPU and GPU, so it does not meet decision 1.
 
-Recommendation: **A**, the GPU half first, the CPU half right after, both before RC. Run them as separate commits
-from any functional change, so the diff of a stage stays readable.
+**Decided (user, 2026-12-18): A.** The rename is done in one go at the end of batch 10, after the batch's other branches
+land, then the full batch run. It stays in commits separate from any functional change.
 
 ## 7. GPU side and `EffectWorld`: who owns what
 
@@ -320,6 +320,6 @@ pass.
 
 ## 9. Open questions
 
-1. Naming: option A, B or C (§6.3)? Recommendation: A.
+1. ~~Naming~~: decided A, at the end of batch 10 (§6.3).
 2. `GpuOperationRegistry` port data (inputs, defaults, type policy) stays C# converter data. Recommendation: yes,
    because the runtime never reads it.
