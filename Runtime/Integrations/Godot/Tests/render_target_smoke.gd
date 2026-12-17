@@ -119,7 +119,7 @@ func distortion(name: String, game_texture: bool) -> bool:
 		return false
 	var after: Image = load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), "scene-viewport")
 	# #285 stage 1: with compute, a CPU sprite under a Render Texture target draws through the GPU sprite chain.
-	if name == "cpu-distortion" and rd != null:
+	if (name == "cpu-distortion" or name == "direct-distortion") and rd != null:
 		var gpu_draws: int = player.get_render_stats().get("cpu_sprite_gpu_draws", 0)
 		if not check(gpu_draws > 0, label + ": the CPU sprite under the target is built on the GPU (%d)" % gpu_draws):
 			return false
@@ -227,8 +227,12 @@ func layer(name: String, occluded: bool) -> bool:
 			texels += 1
 		if r < -0.1:
 			negative += 1
-	print("OBS ", label, ": slot texels ", texels, " negative ", negative, " tinted ", tinted, " gpu-built CPU sprites ",
-			player.get_render_stats().get("cpu_sprite_gpu_draws", 0))
+	var gpu_draws: int = player.get_render_stats().get("cpu_sprite_gpu_draws", 0)
+	print("OBS ", label, ": slot texels ", texels, " negative ", negative, " tinted ", tinted, " gpu-built CPU sprites ", gpu_draws)
+	# #285 stage 1: the Engine Material sprite on the slot's layer is built on the GPU sprite chain too.
+	if name == "slot-engine-material" and not check(gpu_draws > 0, label + ": the sprite is built on the GPU (%d)" % gpu_draws):
+		finish(scene, player)
+		return false
 	finish(scene, player)
 	ClassDB.class_call_static("LiberaRenderTargets", "unregister_render_target", SLOT)
 	ClassDB.class_call_static("LiberaRenderTargets", "register_render_target_format", SLOT, 0, 1.0)
