@@ -294,6 +294,81 @@ Measured but not changed:
   `std::fmod`, checked bitwise on two million inputs) was 10 % slower than MSVC's `fmod` in `sinCosDegrees`, so it was
   not kept.
 
+#### Width sweep, plain build (2026-12-17)
+
+A plain Release build (no phase timers; `LIBERAFX_BATCH_WIDTH_KNOB` lets `LIBERAFX_BATCH_MAX_WIDTH` cap the Update
+plan) on batch/9 after the allocation fix (the plan widens to the reserved slots in `reserveSlots`, never inside a
+frame). One locked session, 4 fixtures × 6 widths × 3 rounds, 300 warm-up + 600 frames, 1 lane; median ms per frame
+(rounds within about ±1.5 %):
+
+| Fixture | 32 | 64 | 128 | 256 | 512 | 1024 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fountain template (15,834) | 0.420 | 0.370 | 0.347 | 0.336 | 0.328 | 0.330 |
+| Fountain sim 10k | 0.197 | 0.174 | 0.160 | 0.162 | 0.156 | 0.155 |
+| `CpuFountain-10000` | 0.103 | 0.095 | 0.094 | 0.097 | 0.094 | 0.095 |
+| `CpuMatrix-10000` | 3.028 | 2.957 | 2.928 | 2.940 | 2.909 | 2.929 |
+
+- Wider is faster or equal up to 1024; there is no cache cliff inside the 256 KiB chunk budget. 32 → 1024 gains
+  21–22 % on the fountains, 8 % on `CpuFountain-10000` and 3 % on the matrix fixture (bound by its op arithmetic).
+- The gain is nearly all in by 256–512 (512 → 1024 within noise). The default (widest that fits, up to 1024) stays.
+- Running 32 wide costs the fountain template +27 % against 1024. That is the dispatch and per-step setup a
+  32-particle unit pays, and it is the price any design pays that goes back to small units.
+
+## Tile fusion and the converter IR (design, 2026-12-17; not built)
+
+What the numbers say, before building either (Rules: measure first; one uniform form; bit-identical):
+
+| Cost (1 thread, default width) | Share | Which work could remove it |
+| --- | --- | --- |
+| Instruction dispatch | 1–5 % of value and command time | already divided by the chunk (D) |
+| Attribute reads and writes | 30–50 % in the fountains | IR: merge repeated reads of one attribute |
+| Intermediate column traffic | 11–20 % | tile fusion; IR column allocation |
+| Op arithmetic and Calls | the rest; 94 % in `CpuMatrix`, 91 % of sample value time is Calls | operation bodies only |
+
+Static counts over every sample program (from the cost split above):
+
+| Program set | Instructions | Foldable | Common values | Repeated attribute reads | Unused results (upper bound) |
+| --- | --- | --- | --- | --- | --- |
+| Particle programs | 6,472 | 1,731 | 21 | 113 of 573 reads | 132 |
+| Other programs (root, Render Graph, Field) | 2,836 | 1,242 | 114 | — | 1,065 |
+
+### Tile fusion: do not build now
+
+Tile fusion runs every value step of a chunk over a tile of 8–32 particles before moving to the next tile, so the
+intermediates stay in registers or L1. The sweep is the evidence against it today:
+
+- Its upper bound is the intermediate traffic, 11–20 %, and only the part that misses L1 (the chunk's columns already
+  fit L2 by construction).
+- It brings back per-tile dispatch: every step runs once per tile instead of once per chunk. At 32 particles that
+  costs the fountain +27 % (table above), more than the most it could save.
+- It would only pay with a dispatch far cheaper than today's (a pre-decoded kernel table with no per-step setup),
+  and then it would have to be measured again. Recheck it only if the IR below leaves intermediate traffic as the
+  largest remaining share.
+
+### Converter IR: build in this order
+
+A converter-internal IR (never stored in `.lfxp`; the format version stays 1) between the graph and the bytecode
+writer. Every pass works on the data flow, never on node patterns, so it applies the same way to every graph. The output
+runs on today's VM unchanged; results stay bit-identical (the passes only remove or reuse work that gives the same bits).
+
+1. **Repeated attribute reads merged** (113 of 573 particle reads). Attribute traffic is the largest share in the
+   fountains (30–50 %), so this is the pass with the clearest run-time gain. Expected: up to about 6–10 % on the
+   fountains; measured before and after on the four fixtures above plus the samples.
+2. **Unused results removed** (up to 132 particle and 1,065 other instructions) and **common values shared** (21 / 114).
+   Small in particle programs; larger in root, Render Graph and Field programs, which run every frame.
+3. **Column allocation**: values whose lifetimes do not overlap share a column. Fewer columns let more particles fit
+   the 256 KiB chunk and shrink the intermediate traffic without tiles.
+4. **Constant folding through Core** (`libera_vm_fold_constants`, C ABI; the converter never computes values in C#,
+   #291). 27 % of particle instructions are foldable, but they already run only when their parameters change, so the
+   run-time gain is small. It shrinks the compiled weight (#251) and the non-particle programs, and it is the
+   prerequisite for B (segments by change frequency).
+
+Each pass lands on its own, with: bit-identity against the current runtime (fixed step, lanes 1/2/8, error order),
+the four fixtures and the samples in ms per frame under the measure lock, and the compiled weight before and after.
+
+Naming (#291): the IR and its passes belong to the CPU converter, named by the same rule as the GPU converter
+(`Gpu/LiberaGpu.Core` today). The rename is #291's; the IR code should not pick a third name in the meantime.
+
 ## Existing code these rules affect
 
 `VfxProgram.CpuOptimization.cs` folds one node pattern (the lifetime-colour chain) into an internal instruction,
