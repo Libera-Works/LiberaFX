@@ -32,6 +32,14 @@ foreach ($name in @('LiberaGpu.Core', 'LiberaGpu.Core.Tests')) {
         Copy-Item -LiteralPath $file.FullName -Destination $destination
     }
 }
+# #291: the tests read their expected values from Core (liberafx_native). The copied project imports the checkout's
+# native build rule, so the library is built (incrementally, under its lock) in the checkout and copied beside the tests.
+$testsProject = Join-Path $managed 'LiberaGpu.Core.Tests/LiberaGpu.Core.Tests.csproj'
+$nativeTargets = Join-Path $root 'Tools/Packaging/Native/LiberaFxNative.targets'
+$projectText = [IO.File]::ReadAllText($testsProject)
+$relativeImport = '..\..\Tools\Packaging\Native\LiberaFxNative.targets'
+if (-not $projectText.Contains($relativeImport)) { throw "LiberaGpu.Core.Tests.csproj no longer imports $relativeImport" }
+[IO.File]::WriteAllText($testsProject, $projectText.Replace($relativeImport, $nativeTargets))
 $settings = @{
     LIBERAFX_DATA_ROOT = Join-Path $data 'liberafx'
     DOTNET_CLI_HOME = Join-Path $data 'dotnet'
