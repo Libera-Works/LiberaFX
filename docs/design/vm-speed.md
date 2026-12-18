@@ -417,6 +417,30 @@ programs by ±10–17 %); the fixtures are the same bytes three times, as the co
 The gain is where the passes remove work (2–4 % on the samples that change), and nothing elsewhere. The other
 Reference effects end or hold fewer than 100 particles in the measured frames and read as noise.
 
+### Pass 3 (column allocation): measured, not built (2026-12-18)
+
+The CPU batch decode (`decodeBatch`) gives every step's result fresh columns; the converter's shared value words
+(`ShareValues`) do not reach it, so column reuse would be a runtime change in the decode, not a converter pass. A static
+estimate over the 232 + 76 distribution stage programs: reuse about halves the columns (median 65 → about 32) and lets
+139 of 308 programs run one width step wider (71 from 512 to 1024, 65 from 256 to 512). The width part of that gain was
+measured directly: the same packages on a build whose chunk budget is 512 KiB instead of 256 KiB (the widths reuse
+would allow; same session, 5 interleaved rounds, 1 lane):
+
+| Package | 256 KiB | 512 KiB | Change |
+| --- | --- | --- | --- |
+| Fountain template | 0.334 | 0.331 | −0.9 % |
+| Fountain sim 10k | 0.156 | 0.154 | −0.8 % |
+| `CpuFountain-10000` | 0.096 | 0.095 | −0.2 % |
+| `CpuMatrix-10000` | 2.983 | 3.147 | +5.5 % |
+| `ReferenceRainSnow` | 0.245 | 0.246 | +0.4 % |
+| `FieldActorSwarm` | 0.055 | 0.054 | −1.3 % |
+| `CpuDriftHome` | 0.196 | 0.194 | −1.3 % |
+
+At most about 1 %, as the width sweep above predicted (512 → 1024 within noise). Reuse would also keep the footprint
+at 256 KiB, which avoids the matrix fixture's loss, but the footprint does not limit the others (no cache cliff in
+the sweep). By the rule "a pass that shows no gain stops there", pass 3 is not built. Recheck it if a later change
+makes the per-step cost small next to memory traffic.
+
 ### Later: constant moves in root and child programs
 
 Root, child Effect Graph and Render Graph programs (not optimized) hold 10,646 instructions in the samples, templates
