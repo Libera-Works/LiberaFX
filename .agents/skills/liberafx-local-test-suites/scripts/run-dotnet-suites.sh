@@ -24,11 +24,12 @@ mkdir -p "$out"
 rm -rf -- "${out:?}/data" "${out:?}/samples"
 rm -f -- "${out:?}"/*.log "${out:?}/summary.txt" "${out:?}/parallel.txt"
 
+# --vm-ir-* are measurement tools (#270) that write into a folder they are given; they are not tests.
 # The live-game suites that take an isolated artifacts directory (suite_args passes one); the other live-game
 # switches write fixtures for engine runs.
 dir_switches="--live-game-asset-override --live-game-editor-ui"
 all=$( (grep -o '"--[a-z0-9-]*"' Tests/Program.cs | tr -d '"' |
-    grep -v "fixture\|save-sample\|godot\|unity\|unreal\|viewer-discovery\|real-rhi\|live-game\|write-authoring\|inspector-plugins-\|breakpoint\|engine-parity\|ui-review\|audit\|crash-report-extension\|regenerate\|past-assets-\|^--shader-sdk$\|^--all-documentation$";
+    grep -v "fixture\|save-sample\|godot\|unity\|unreal\|viewer-discovery\|real-rhi\|live-game\|write-authoring\|inspector-plugins-\|breakpoint\|engine-parity\|ui-review\|audit\|crash-report-extension\|regenerate\|past-assets-\|^--vm-ir-\|^--shader-sdk$\|^--all-documentation$";
     printf '%s\n' $dir_switches) | sort -u)
 if [ $# -gt 0 ]; then
   selected=$(printf '%s\n' "$@" | sort -u)
