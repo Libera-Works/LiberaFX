@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
     ///   gpu-constraint-rules: a rope of 4 pinned at particle 0 with 4 substeps (links within 8%), and particle 4
     ///                         without a live link (InvMass 0, drifting +X at 1 m/s, Damping 0.5): after 30 steps its
     ///                         velocity is still (1, 0, 0), as the CPU solver leaves it.
-    /// The managed twin in Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs computes the same numbers.
+    /// The managed twin in Converter/Gpu.Tests/ConstraintTests.cs computes the same numbers.
     /// Fixtures: CommentImageSmokeTests --gpu-constraint-fixtures DIR; set LIBERAFX_UNITY_GPU_CONSTRAINT_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run in a dedicated project (no -quit); it exits the
     /// Editor and writes gpu-constraint-verification.txt beside Assets.

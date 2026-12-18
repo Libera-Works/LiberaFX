@@ -98,11 +98,11 @@ internal static class ScalabilityTests
         }
         finally { QualityLevels.Tiers = savedTiers; }
         // GPU programs: the Scalability op lowers to the qualityTier uniform (slot 22), and the MCP description lists both.
-        var gpuUpdate = LiberaGpu.Core.GpuDsl.Compile("@Custom0 = scalability(1, 2, 3, 4, 5);", "update", LiberaGpu.Core.KernelStage.Update);
-        var gpuSample = LiberaGpu.Core.GpuSamples.CreateEmitter();
-        var gpuCompiled = LiberaGpu.Core.GpuCompiler.Compile(gpuSample with { Kernels = [gpuSample.Kernels[0], gpuUpdate] });
-        if (!gpuCompiled.RegisterKernels.Single(k => k.Stage == LiberaGpu.Core.KernelStage.Update).Instructions.Any(i =>
-                i.Opcode == LiberaGpu.Core.GpuInstructionOpcode.ReadUniform && i.Aux == (uint)LiberaGpu.Core.GpuUniformSlot.QualityTier))
+        var gpuUpdate = LiberaFx.Converter.Gpu.GpuDsl.Compile("@Custom0 = scalability(1, 2, 3, 4, 5);", "update", LiberaFx.Converter.Gpu.KernelStage.Update);
+        var gpuSample = LiberaFx.Converter.Gpu.GpuSamples.CreateEmitter();
+        var gpuCompiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(gpuSample with { Kernels = [gpuSample.Kernels[0], gpuUpdate] });
+        if (!gpuCompiled.RegisterKernels.Single(k => k.Stage == LiberaFx.Converter.Gpu.KernelStage.Update).Instructions.Any(i =>
+                i.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.ReadUniform && i.Aux == (uint)LiberaFx.Converter.Gpu.GpuUniformSlot.QualityTier))
             throw new Exception("GPU Scalability must read the quality tier uniform.");
         var describe = GpuParticleMcpTools.Describe();
         if (!describe.Contains("\"Scalability\"", StringComparison.Ordinal) || !describe.Contains("qualityTier", StringComparison.Ordinal))
@@ -161,9 +161,9 @@ internal static class ScalabilityTests
 
         var gpu = GpuRenderGraph.Compile(ScalableRenderer(GpuRenderGraph.SpriteRendererKind), new GpuEditorState());
         var packet = Convert.FromBase64String(gpu.Base64);
-        var reads = LiberaGpu.Core.GpuPacketReader.Instructions(packet).Count(instruction =>
-            instruction.Opcode == LiberaGpu.Core.GpuInstructionOpcode.ReadUniform &&
-            instruction.Aux == (uint)LiberaGpu.Core.GpuUniformSlot.QualityTier);
+        var reads = LiberaFx.Converter.Gpu.GpuPacketReader.Instructions(packet).Count(instruction =>
+            instruction.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.ReadUniform &&
+            instruction.Aux == (uint)LiberaFx.Converter.Gpu.GpuUniformSlot.QualityTier);
         if (reads != 1) throw new Exception("A GPU Render Graph Scalability must read render uniform 22 once.");
     }
 

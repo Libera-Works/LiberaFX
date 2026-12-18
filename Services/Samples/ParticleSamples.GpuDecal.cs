@@ -1,5 +1,5 @@
 using System.Text.Json;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Samples;

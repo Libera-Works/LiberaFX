@@ -253,7 +253,7 @@ LIBERA FX はシミュレーション用のスレッドを自分では作りま�
 - 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。
 - **最小アダプターのログ**：`LIBERAFX_RUNTIME_FIXTURE_ROOT` を設定すると、`ctest` が最小アダプターでフィクスチャを再生し、ログを `Runtime/examples/MinimalAdapter/expected/*.log` と比べます（スコープごとの描画、プロシージャルのリソース、GPU のプログラム・レンダラー・リソース・流体、そしてフレームごとのイベント、スコープ、パーティクルの数）。あなたのアダプターから同じ値をログに書けば、これと比べられます。意図した変更のあとは、`CompareLog.cmake -DUPDATE=1` で期待するログを書き直します。
 - **フィクスチャ**：テストプログラムが機能ごとにパッケージを書き出します（`--spawnable-adapter-fixtures`、`--cpu-particle-fixture`、`--draw-order-fixtures`、`--bounds-fixtures`、`--point-set-fixtures`、`--render-target-fixtures` など。`Tests/Program.cs`）。3 つのアダプターは同じフィクスチャを再生し、同じ期待値と比べています。あなたのアダプターも同じことができます。
-- **GPU の基準テスト**（`Gpu/LiberaGpu.Core.Tests`）が、インタープリターの出すべき結果を決めています。
+- **GPU の基準テスト**（`Converter/Gpu.Tests`）が、インタープリターの出すべき結果を決めています。
 - `Tools/test-features.json` は、機能ごとに各エンジンのどのテストが確かめているかを対応づけています。チェックリストとして使ってください。
 
 立ち上げの順番の目安：Core のテスト → CPU スプライトのフィクスチャを再生 → 持ち主の行列と座標 → Game I/O とイベント → ソートとバウンズ → モデルとリボン → エンジンのメッシュ → 自分のバックエンドでシェーダー → GPU パーティクル → ライブプレビュー。

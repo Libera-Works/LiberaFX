@@ -17,8 +17,8 @@ $project = Join-Path $artifact 'godot-project'
 $data = Join-Path $artifact 'user-data'
 New-Item -ItemType Directory -Path $managed, $project, $data | Out-Null
 # Copy sources, not bin/obj: this keeps all restore/build outputs session-local.
-foreach ($name in @('LiberaGpu.Core', 'LiberaGpu.Core.Tests')) {
-    $src = Join-Path $root "Gpu/$name"
+foreach ($name in @('Gpu', 'Gpu.Tests')) {
+    $src = Join-Path $root "Converter/$name"
     $dst = Join-Path $managed $name
     New-Item -ItemType Directory -Path $dst | Out-Null
     foreach ($file in Get-ChildItem -LiteralPath $src -File -Recurse) {
@@ -34,11 +34,11 @@ foreach ($name in @('LiberaGpu.Core', 'LiberaGpu.Core.Tests')) {
 }
 # #291: the tests read their expected values from Core (liberafx_native). The copied project imports the checkout's
 # native build rule, so the library is built (incrementally, under its lock) in the checkout and copied beside the tests.
-$testsProject = Join-Path $managed 'LiberaGpu.Core.Tests/LiberaGpu.Core.Tests.csproj'
+$testsProject = Join-Path $managed 'Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj'
 $nativeTargets = Join-Path $root 'Tools/Packaging/Native/LiberaFxNative.targets'
 $projectText = [IO.File]::ReadAllText($testsProject)
 $relativeImport = '..\..\Tools\Packaging\Native\LiberaFxNative.targets'
-if (-not $projectText.Contains($relativeImport)) { throw "LiberaGpu.Core.Tests.csproj no longer imports $relativeImport" }
+if (-not $projectText.Contains($relativeImport)) { throw "LiberaFx.Converter.Gpu.Tests.csproj no longer imports $relativeImport" }
 [IO.File]::WriteAllText($testsProject, $projectText.Replace($relativeImport, $nativeTargets))
 $settings = @{
     LIBERAFX_DATA_ROOT = Join-Path $data 'liberafx'
@@ -66,7 +66,7 @@ config/name="LiberaFX GPU canonical verification"
 [rendering]
 renderer/rendering_method="mobile"
 "@)
-    & dotnet run --project (Join-Path $managed 'LiberaGpu.Core.Tests/LiberaGpu.Core.Tests.csproj') -- --export $project
+    & dotnet run --project $testsProject -- --export $project
     if ($LASTEXITCODE -ne 0) { throw "Core reference export failed: $LASTEXITCODE" }
     & $GodotExecutable --console --path $project --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy --script res://gpu_canonical.gd
     if ($LASTEXITCODE -ne 0) { throw "Godot GPU canonical verification failed: $LASTEXITCODE" }

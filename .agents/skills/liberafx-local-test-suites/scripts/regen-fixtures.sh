@@ -105,8 +105,8 @@ mkdir -p "$S/ribbon" "$S/clock"
 check "ribbon fixture" pwsh -NoProfile -File "$REPO/Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.ps1" -BasePackage "$S/spawnable/spawnable.adapter.lfxp" -OutputPackage "$S/ribbon/ribbon.lfxp"
 check "camera-failure-plane fixture" pwsh -NoProfile -File "$REPO/Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.ps1" -BasePackage "$S/spawnable/spawnable.adapter.lfxp" -OutputPackage "$S/ribbon/camera-failure-plane.lfxp" -CameraFacing -IncludeModel
 check "converter: clock" dotnet run --project "$REPO/Tools/Converter" -- convert "$REPO/Runtime/Integrations/Godot/Tests/clock.lfxproj" "$S/clock/clock.lfxp"
-check "gpu-core export" dotnet run --project "$REPO/Gpu/LiberaGpu.Core.Tests" -- --export "$S/gpu-core"
-check "gpu-fluid export" dotnet run --project "$REPO/Gpu/LiberaGpu.Core.Tests" -- --export-fluid "$S/gpu-fluid"
+check "gpu-core export" dotnet run --project "$REPO/Converter/Gpu.Tests" -- --export "$S/gpu-core"
+check "gpu-fluid export" dotnet run --project "$REPO/Converter/Gpu.Tests" -- --export-fluid "$S/gpu-fluid"
 if [ "${#FAILED[@]}" -ne 0 ]; then
   echo "regen-fixtures: ${#FAILED[@]} step(s) failed; the fixtures in $S are incomplete:" >&2
   printf '  - %s\n' "${FAILED[@]}" >&2

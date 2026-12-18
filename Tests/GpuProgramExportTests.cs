@@ -6,7 +6,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.ViewModels.Graph;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaGpu.UnrealExport;
 
 // #139: a standalone .lfxgpu file is one GPU program delivery. The bytes LiberaGpu.UnrealExport writes, the committed

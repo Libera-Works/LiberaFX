@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaGpu.UnrealExport;
 

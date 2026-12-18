@@ -231,7 +231,7 @@ void runRandomTests()
     }
     LIBERAFX_CHECK(exercisedRejection);
     // #213 shared rule (docs/design/shared-random.md): the same known answers are checked over the C ABI
-    // (Gpu/LiberaGpu.Core.Tests/GpuRandomTests.cs) and, through GPU runs, by the engines.
+    // (Converter/Gpu.Tests/GpuRandomTests.cs) and, through GPU runs, by the engines.
     LIBERAFX_CHECK(math::randomWord(0, 0, 0) == 0xa53296b4u && math::randomWord(1, 1000, 0) == 0x8958ec7fu &&
            math::randomWord(12345, 17, 2) == 0x788ba90bu && math::randomWord(0xdeadbeefu, 0xffffff01u, 1) == 0xceb3f855u);
     LIBERAFX_CHECK(math::randomUnit(1, 1000) == 9001196.0 / 16777216.0 &&

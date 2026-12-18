@@ -1,5 +1,5 @@
 using LiberaFx.Services.Compilation;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Services.Gpu;
 

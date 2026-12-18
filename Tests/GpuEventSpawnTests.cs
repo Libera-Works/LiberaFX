@@ -5,7 +5,7 @@ using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
 

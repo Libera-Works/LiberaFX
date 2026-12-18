@@ -1158,7 +1158,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     - Every place that offers Sin offers the F nodes too (`places` as Sin).
     - The Fast algorithms are the same in Core, `.lsl` and C#:
       - `liberafx_gpu_math_parity_tests`: the shim gives 0 mismatches over 65,536 inputs per function.
-      - The `LiberaGpu.Core.Tests` twin test: the C# digests equal Core's per-function digests.
+      - The `LiberaFx.Converter.Gpu.Tests` twin test: the C# digests equal Core's per-function digests.
       - The determinism check (`libera_math_determinism_check`) covers them. Its golden digests were re-recorded once
         for the added functions and the bounded large-angle reduction; the 17 accurate digests did not change.
     - Accuracy, from `liberafx_deterministic_math_tests`, against the double C library:

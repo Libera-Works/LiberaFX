@@ -202,9 +202,9 @@ internal static class RenderGraphTests
             "Render View Projection samples one Float4.");
         var gpu = LiberaFx.Services.Gpu.GpuRenderGraph.Compile(ProjectionRenderer("GpuParticleSpriteRenderer"), new LiberaFx.Services.Gpu.GpuEditorState());
         var packet = Convert.FromBase64String(gpu.Base64);
-        Require(LiberaGpu.Core.GpuPacketReader.Instructions(packet).Count(instruction =>
-                instruction.Opcode == LiberaGpu.Core.GpuInstructionOpcode.ReadUniform &&
-                instruction.Aux == (uint)LiberaGpu.Core.GpuUniformSlot.ViewProjection) == 1,
+        Require(LiberaFx.Converter.Gpu.GpuPacketReader.Instructions(packet).Count(instruction =>
+                instruction.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.ReadUniform &&
+                instruction.Aux == (uint)LiberaFx.Converter.Gpu.GpuUniformSlot.ViewProjection) == 1,
             "A GPU Render Graph reads the projection from render uniform 23.");
     }
 

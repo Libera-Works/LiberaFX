@@ -1334,7 +1334,7 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
-      "$comment": "Uses a local RenderingDevice and does not load the extension. gpu-core is LiberaGpu.Core.Tests --export (math/noise references and .lgpk packets). RunGpuCanonical.ps1 runs it on the mobile renderer."
+      "$comment": "Uses a local RenderingDevice and does not load the extension. gpu-core is LiberaFx.Converter.Gpu.Tests --export (math/noise references and .lgpk packets). RunGpuCanonical.ps1 runs it on the mobile renderer."
     },
     "gpu_constraint_smoke": {
       "files": [

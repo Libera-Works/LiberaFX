@@ -168,15 +168,15 @@ internal static class CollideShapeTests
             // 3. GPU: Collide Shape leaves only existing opcodes.
             var gpu = ParticleSamples.Create("GpuCollideDebris").Nodes.Single(node => node.Kind.Value == "GpuParticle");
             var state = GpuParticleEditorService.ReadState(gpu)!;
-            var compiled = LiberaGpu.Core.GpuCompiler.Compile(state.Program);
+            var compiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(state.Program);
             Require(compiled.RegisterKernels.All(kernel => kernel.Instructions.All(instruction => (uint)instruction.Opcode < 60u)) &&
-                state.Program.Kernels.Any(kernel => kernel.Nodes.Count(node => node.Op == LiberaGpu.Core.GpuOp.CollideShape) == 4),
+                state.Program.Kernels.Any(kernel => kernel.Nodes.Count(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.CollideShape) == 4),
                 "GpuCollideDebris collides with existing opcodes only.");
 
             // 4. #175 GpuCollideSplash: the GPU Hit fires Emit Event (op 69); the Drops publish their Emit Events.
             var splash = ParticleSamples.Create("GpuCollideSplash");
             var dropState = GpuParticleEditorService.ReadState(splash.Nodes.Single(node => node.Kind.Value == "GpuParticle"))!;
-            var splashKernels = LiberaGpu.Core.GpuCompiler.Compile(dropState.Program).RegisterKernels;
+            var splashKernels = LiberaFx.Converter.Gpu.GpuCompiler.Compile(dropState.Program).RegisterKernels;
             Require(splashKernels.Any(kernel => kernel.Instructions.Count(instruction => (uint)instruction.Opcode == 69u) == 1),
                 "GpuCollideSplash's Update runs Emit Event once.");
             var table = PointSetTable.Extract(splash);

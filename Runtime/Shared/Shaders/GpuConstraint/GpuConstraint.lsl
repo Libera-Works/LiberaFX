@@ -1,7 +1,7 @@
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies built this step into each particle's link slots for the next step.
-// The C# twin in Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
+// The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 struct LiberaConstraintParticle
 {
     float4 positionAge;

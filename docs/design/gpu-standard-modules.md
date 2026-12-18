@@ -6,7 +6,7 @@ the same modules reach GPU particles.
 
 ## Decisions
 
-**(a) DSL snippets, no format change.** `Gpu/LiberaGpu.Core/GpuModuleLibrary.cs` holds one kernel-text snippet per
+**(a) DSL snippets, no format change.** `Converter/Gpu/GpuModuleLibrary.cs` holds one kernel-text snippet per
 module, for its stage (Spawn or Update), with named settings and the same math as the CPU module. A snippet is ordinary
 kernel text: `GpuDsl` compiles it like text the user typed. There is no runtime change, no new opcode, no new group
 format and no new package field.

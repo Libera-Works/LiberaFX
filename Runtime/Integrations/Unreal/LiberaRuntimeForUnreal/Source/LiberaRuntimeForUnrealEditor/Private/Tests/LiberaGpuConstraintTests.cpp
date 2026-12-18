@@ -15,7 +15,7 @@
 #include "UObject/UObjectHash.h"
 
 // Constraint System on GPU particles (#108, #193, docs/design/constraints.md) on a real RHI. The fixtures
-// (`CommentImageSmokeTests --gpu-constraint-fixtures <new dir>`, GpuConstraintSamples in LiberaGpu.Core) spawn
+// (`CommentImageSmokeTests --gpu-constraint-fixtures <new dir>`, GpuConstraintSamples in LiberaFx.Converter.Gpu) spawn
 // every particle in one burst (slot = spawn id) and step at 1/60 s through LiberaGpuConstraint.usf, their links from
 // the particle's Topology Graph (link topology draws: the topology built at the end of a step links the next):
 //   gpu-constraint-rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned,
@@ -25,7 +25,7 @@
 //                         after 120 steps.
 //   gpu-constraint-break: 4 pairs, linked from step 2, the second of each pushed +X at 6 m/s from step 3; the link
 //                         breaks in step 3 and after 11 steps the pushed particle is at x = 1.0.
-// The managed twin in Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs computes the same numbers.
+// The managed twin in Converter/Gpu.Tests/ConstraintTests.cs computes the same numbers.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuConstraintTest, "Libera.Runtime.GpuConstraints",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

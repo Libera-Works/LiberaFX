@@ -26,7 +26,7 @@ public sealed record CurveLutSettings(bool Enabled = true, int Samples = FCurveL
         var previous = CurrentValue.Value;
         CurrentValue.Value = settings ?? Default;
         // GPU particle F-Curves always bake a table, at the effect's resolution and precision.
-        var gpu = LiberaGpu.Core.GpuCurveTable.UseResolution((settings ?? Default).Samples, (settings ?? Default).Bits);
+        var gpu = LiberaFx.Converter.Gpu.GpuCurveTable.UseResolution((settings ?? Default).Samples, (settings ?? Default).Bits);
         return new Scope(() =>
         {
             gpu.Dispose();

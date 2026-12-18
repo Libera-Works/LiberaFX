@@ -11,13 +11,13 @@ using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Gpu;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
 
 // Constraint System on GPU particles (#108, #193 stage C, docs/design/constraints.md): the editor service edits the
 // Constraints section, the package carries the solver metadata and the link topology draws, and the engine fixtures. Numeric checks of the
-// solver live in Gpu/LiberaGpu.Core.Tests (ConstraintTests, a managed twin of the GpuConstraint kernels).
+// solver live in Converter/Gpu.Tests (ConstraintTests, a managed twin of the GpuConstraint kernels).
 public static class GpuConstraintTests
 {
     private static void Require(bool condition, string message)

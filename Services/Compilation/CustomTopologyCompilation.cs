@@ -62,7 +62,7 @@ public static class CustomTopologyCompilation
     /// </summary>
     public sealed record GpuProgram(string Packet, int Stride, int LinkTo, int Width, int Color, bool Wrap, double[] Inputs);
 
-    public static GpuProgram CompileGpu(GraphNodeSnapshot custom, IReadOnlyList<LiberaGpu.Core.AttributeDeclaration> attributes)
+    public static GpuProgram CompileGpu(GraphNodeSnapshot custom, IReadOnlyList<LiberaFx.Converter.Gpu.AttributeDeclaration> attributes)
     {
         var (rule, slots) = Rewrite(custom);
         var lowered = RenderGraphCompilation.Lower(rule);

@@ -59,9 +59,9 @@ public static partial class QualityLodTests
         Require(plain.Inputs.All(item => item.Source != RenderGraphInputSource.LodFade),
             "A Render Graph without LOD Fade samples none (it switches at once).");
         var gpu = GpuRenderGraph.Compile(FadeRenderer(GpuRenderGraph.SpriteRendererKind), new GpuEditorState());
-        Require(LiberaGpu.Core.GpuPacketReader.Instructions(Convert.FromBase64String(gpu.Base64)).Count(instruction =>
-                instruction.Opcode == LiberaGpu.Core.GpuInstructionOpcode.ReadUniform &&
-                instruction.Aux == (uint)LiberaGpu.Core.GpuUniformSlot.LodFade) == 1,
+        Require(LiberaFx.Converter.Gpu.GpuPacketReader.Instructions(Convert.FromBase64String(gpu.Base64)).Count(instruction =>
+                instruction.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.ReadUniform &&
+                instruction.Aux == (uint)LiberaFx.Converter.Gpu.GpuUniformSlot.LodFade) == 1,
             "A GPU Render Graph reads LOD Fade from render uniform 25.");
 
         // The effect's transition: stored, validated, and in the package only when not the default.

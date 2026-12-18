@@ -12,7 +12,7 @@
   <!-- #291: the converter ships liberafx_native beside it and loads it, as the editor does, so both convert to the same bits. -->
   <Import Project="..\Packaging\Native\LiberaFxNative.targets" />
   <ItemGroup>
-    <ProjectReference Include="..\..\Gpu\LiberaGpu.Core\LiberaGpu.Core.csproj" />
+    <ProjectReference Include="..\..\Converter\Gpu\LiberaFx.Converter.Gpu.csproj" />
     <ProjectReference Include="..\..\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
     <Compile Include="..\..\Models\Commands\UndoHistoryArchive.cs" Link="Models\Commands\UndoHistoryArchive.cs" />
     <Compile Include="..\..\Models\Commands\UndoRedoManager.Archives.cs" Link="Models\Commands\UndoRedoManager.Archives.cs" />

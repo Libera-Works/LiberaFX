@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;

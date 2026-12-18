@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Sprite;
 

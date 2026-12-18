@@ -376,7 +376,7 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 - Unreal（`.usf` / `.ush`）と Unity（`.compute` / `.hlsl`）でそれぞれ約 30 ファイル、合わせて約 9,000 行（2026-12-05 計測）。
 - Godot は GLSL を C++ に埋め込んでいる（例: `src/Gpu/Shaders/*.glsl.inc`、`src/Fluid2D/LiberaFluid2DShaderSource.h`）。
 
-対応エンジンが増えるほど、この作業が増える。一方で、生成されるカーネルは C# の `Gpu/LiberaGpu.Core/ShaderEmitter.cs` がすでに複数の形式（`ShaderFormat.Usf` / `UnityCompute` / `HlslInclude`）に出し分けている。
+対応エンジンが増えるほど、この作業が増える。一方で、生成されるカーネルは C# の `Converter/Gpu/ShaderEmitter.cs` がすでに複数の形式（`ShaderFormat.Usf` / `UnityCompute` / `HlslInclude`）に出し分けている。
 
 ### 9.2 方針
 

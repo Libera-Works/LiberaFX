@@ -9,7 +9,7 @@ namespace LiberaFx.Unity.Editor
     /// #168/#175 GPU per-particle sort (docs/design/particle-sort.md): every case of gpu-particle-sort.json (View depth,
     /// Distance, Oldest and Youngest first; dead slots, ties and a capacity that is not a power of two) goes through the
     /// production Keys and Step dispatches (LiberaGpuParticleRuntime.RunSortForVerification), and the slots in draw order
-    /// must equal the fixture's, which the CPU twin (LiberaGpu.Core.GpuParticleSort) computed. Same cases as Unreal's
+    /// must equal the fixture's, which the CPU twin (LiberaFx.Converter.Gpu.GpuParticleSort) computed. Same cases as Unreal's
     /// Libera.Runtime.GpuParticleSort and Godot's gpu_particle_sort_smoke.gd, so the three engines draw the same order.
     /// Fixture: dotnet run --project Tests -- --gpu-particle-sort-fixture PATH; set LIBERAFX_GPU_PARTICLE_SORT_FIXTURE=PATH.
     /// Edit mode; returns on success (run with -quit), throws on failure.

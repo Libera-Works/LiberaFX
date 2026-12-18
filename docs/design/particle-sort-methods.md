@@ -93,7 +93,7 @@ Four dispatches instead of ~log²N; the scatter reads at most 255 words per slot
 memory, so the design uses global counts only. Buffers per renderer: Digits (Capacity), Counts ((D + 1) × blocks),
 Totals (D + 1), CellRanks (≤ 512, uploaded with the plan).
 
-The C# twin (`LiberaGpu.Core.GpuParticleBucketSort`) computes the same order; the engines check a fixture against it.
+The C# twin (`LiberaFx.Converter.Gpu.GpuParticleBucketSort`) computes the same order; the engines check a fixture against it.
 
 ## 6. Tests
 

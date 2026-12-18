@@ -199,12 +199,12 @@ internal static class PreviewRangeTests
         Require(longLived.Kind == EffectLengthKind.NeverEnds, $"GpuGlowTrails never ends ({longLived}).");
         var fluid = EffectLengthMeasurement.Measure(ParticleSamples.Create("FluidSmoke"), library, 60);
         Require(fluid.Kind == EffectLengthKind.NeverEnds && fluid.Reason!.Contains("fluid"), $"A fluid has no lifetime ({fluid}).");
-        LiberaGpu.Core.GpuProgram Program(string spawn, string? update = null) => new()
+        LiberaFx.Converter.Gpu.GpuProgram Program(string spawn, string? update = null) => new()
         {
             Kernels = update is null
-                ? [LiberaGpu.Core.GpuDsl.Compile(spawn, "spawn", LiberaGpu.Core.KernelStage.Spawn)]
-                : [LiberaGpu.Core.GpuDsl.Compile(spawn, "spawn", LiberaGpu.Core.KernelStage.Spawn),
-                    LiberaGpu.Core.GpuDsl.Compile(update, "update", LiberaGpu.Core.KernelStage.Update)]
+                ? [LiberaFx.Converter.Gpu.GpuDsl.Compile(spawn, "spawn", LiberaFx.Converter.Gpu.KernelStage.Spawn)]
+                : [LiberaFx.Converter.Gpu.GpuDsl.Compile(spawn, "spawn", LiberaFx.Converter.Gpu.KernelStage.Spawn),
+                    LiberaFx.Converter.Gpu.GpuDsl.Compile(update, "update", LiberaFx.Converter.Gpu.KernelStage.Update)]
         };
         Require(EffectLengthMeasurement.MaxLifetime(Program("@Lifetime = 2 + random(@Seed) * 3;")) is { } bounded &&
                 Math.Abs(bounded - 5) < 1e-12, "A random lifetime is bounded by its range.");

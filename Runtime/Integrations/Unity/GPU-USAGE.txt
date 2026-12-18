@@ -224,7 +224,7 @@ point/repeat texture to verify that those texture settings do not affect the
 result. It runs each probe's LGPK packets on the shared interpreter through
 LiberaGpuInterpreterProbe. Generate those fixtures with:
 
-  dotnet run --project Gpu\LiberaGpu.Core.Tests -- --export <output-directory>
+  dotnet run --project Converter\Gpu.Tests -- --export <output-directory>
 
 Copy the *.lgpk, *.metadata.json and *.reference.json files (noise,
 noiseguards, math, flowmap) into Assets\LiberaFXGPUValidation\Fixtures, then

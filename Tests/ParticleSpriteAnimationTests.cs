@@ -213,12 +213,12 @@ internal static class ParticleSpriteAnimationTests
                 if (gpu)
                 {
                     var state = GpuParticleEditorService.ReadState(node);
-                    var program = LiberaGpu.Core.GpuSamples.CreateEmitter(32) with
+                    var program = LiberaFx.Converter.Gpu.GpuSamples.CreateEmitter(32) with
                     {
                         SpawnRate = 1,
                         Kernels = [
-                        LiberaGpu.Core.GpuDsl.Compile("@Position=emitterPosition; @Velocity=float3(0,0,0); @Lifetime=5; @Size=float2(0.8,0.4); @Color=float4(1,1,1,1);","spawn",LiberaGpu.Core.KernelStage.Spawn),
-                        LiberaGpu.Core.GpuDsl.Compile("@Position+=@Velocity*dt; @Color=float4(1,1,1,1);","update",LiberaGpu.Core.KernelStage.Update)]
+                        LiberaFx.Converter.Gpu.GpuDsl.Compile("@Position=emitterPosition; @Velocity=float3(0,0,0); @Lifetime=5; @Size=float2(0.8,0.4); @Color=float4(1,1,1,1);","spawn",LiberaFx.Converter.Gpu.KernelStage.Spawn),
+                        LiberaFx.Converter.Gpu.GpuDsl.Compile("@Position+=@Velocity*dt; @Color=float4(1,1,1,1);","update",LiberaFx.Converter.Gpu.KernelStage.Update)]
                     };
                     var parameters = new[] {new NodeParameterSnapshot(GpuParticleEditorService.ParameterId,"gpuState",
                         JsonSerializer.SerializeToElement(state with {Program=program},GpuParticleEditorService.Json))};
@@ -314,7 +314,7 @@ internal static class ParticleSpriteAnimationTests
                 }
                 if (gpu)
                 {
-                    var flow = GpuParticleEditorService.ReadState(graph.GetNode(id)).Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
+                    var flow = GpuParticleEditorService.ReadState(graph.GetNode(id)).Program.Flow.Single(f => f.Kind == LiberaFx.Converter.Gpu.FlowKind.RenderSprite);
                     // Sprite data stays on the GPU Sprite renderer; the texture went into the wired material.
                     Require(GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.Sprite &&
                         GpuRenderGraph.Renderer(graph.GetNode(id).ChildGraph, flow.Id)?.Kind == GpuRenderGraph.SpriteRendererKind,

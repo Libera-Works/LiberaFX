@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 
 /// <summary>#270: the F-Curve table (FCurveLut): the integer round to float, sample reads, the clamp, the error bound per

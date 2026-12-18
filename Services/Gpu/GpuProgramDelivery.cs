@@ -1,4 +1,4 @@
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models;
 using LiberaFx.Models.Graph;
 using System.Text.Json;
@@ -389,9 +389,9 @@ public static class GpuProgramDeliveryService
             if (field.Provider is not { } provider) continue;
             if (!states.TryGetValue(provider.ProducerNodeId, out var producer) || !producer.IsFluid)
                 errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' needs a Fluid 2D or Fluid 3D provider in its scope or an ancestor scope.")));
-            else if (producer.Fluid2D is not null && !LiberaGpu.Core.Fields.FieldProviders.Fluid2D.Any(output => output.OutputId == provider.OutputId))
+            else if (producer.Fluid2D is not null && !LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D.Any(output => output.OutputId == provider.OutputId))
                 errors.Add(new(id, new("FieldProvider", $"Fluid 2D does not publish field output '{provider.OutputId}'.")));
-            else if (producer.Fluid3D is not null && !LiberaGpu.Core.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId))
+            else if (producer.Fluid3D is not null && !LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId))
                 errors.Add(new(id, new("FieldProvider", $"Fluid 3D does not publish field output '{provider.OutputId}'.")));
             else if (provider.ProducerNodeId == id)
                 errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' cannot be provided by its own node.")));
@@ -788,7 +788,7 @@ public static class GpuProgramDeliveryService
         foreach (var field in state.Program.Fields ?? [])
             if (field.Provider is { } provider)
                 bindings[field.Name] = new(provider.ProducerNodeId,
-                    LiberaGpu.Core.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId) ? "VolumeOutput" : "FieldOutput");
+                    LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId) ? "VolumeOutput" : "FieldOutput");
         return bindings.Count > 0 ? bindings : null;
     }
 

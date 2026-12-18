@@ -133,7 +133,7 @@ public static class GpuConstraintLinks
     public static ulong OwnedBytes(GraphNodeSnapshot node, uint capacity)
     {
         if (Read(node) is not { Length: > 0 } pending) return 0;
-        var bytes = (ulong)(LiberaGpu.Core.GpuConstraints.LinkHeaderWords + LiberaGpu.Core.GpuConstraints.LinkWordsPerParticle * (long)capacity) * 4;
+        var bytes = (ulong)(LiberaFx.Converter.Gpu.GpuConstraints.LinkHeaderWords + LiberaFx.Converter.Gpu.GpuConstraints.LinkWordsPerParticle * (long)capacity) * 4;
         foreach (var item in pending) bytes += GpuProgramDeliveryService.GpuTopologyBytes(Decode(item) with { FilterLength = 0 }, capacity);
         return bytes;
     }

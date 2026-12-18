@@ -5,7 +5,7 @@ extends SceneTree
 # first; dead slots, ties and a capacity that is not a power of two; #226 Cells and Buckets with their Core plan) goes
 # through the production passes (Keys and Step, or Clear, Digits, Offsets, Bases and Scatter)
 # on a local RenderingDevice, and the slots in draw order must equal the fixture's, which the CPU twin
-# (LiberaGpu.Core.GpuParticleSort) computed. Fixture: CommentImageSmokeTests --gpu-particle-sort-fixture PATH; copy
+# (LiberaFx.Converter.Gpu.GpuParticleSort) computed. Fixture: CommentImageSmokeTests --gpu-particle-sort-fixture PATH; copy
 # gpu-particle-sort.json next to this script. Needs a real RenderingDevice and test hooks.
 
 

@@ -244,7 +244,7 @@ never uploads per-particle updates or performs readback.
 
 Regenerate owned canonical fixtures after a Core helper/contract change (each
 <name>.kernels.json is a list of packets evaluated one by one, not a program):
-  dotnet run --project Gpu\LiberaGpu.Core.Tests\LiberaGpu.Core.Tests.csproj
+  dotnet run --project Converter\Gpu.Tests\LiberaFx.Converter.Gpu.Tests.csproj
     -- --export Gpu\LiberaGpu.UnrealExport.Tests\GeneratedCore
   dotnet run --project Gpu\LiberaGpu.UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
     -- --ue-fixtures Gpu\LiberaGpu.UnrealExport.Tests\GeneratedCore

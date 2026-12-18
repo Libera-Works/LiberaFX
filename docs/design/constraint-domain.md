@@ -238,7 +238,7 @@ draw geometry (Points, Segments), driven from the ribbon draw in each engine.
    buffer to the constraint dispatch: Unreal (`LiberaGpuConstraints.*`, RDG), Godot (`LiberaFxGodotGpuConstraints.*`),
    Unity (`LiberaGpuConstraints.cs`, `LiberaGpuParticleRuntime.Constraints.cs`). A system whose constraint names a
    topology that no draw builds needs the topology built anyway (the constraint is a reader).
-5. **Tests.** The C# twin (`Gpu/LiberaGpu.Core.Tests` ConstraintTests) reads links instead of the pattern; the
+5. **Tests.** The C# twin (`Converter/Gpu.Tests` ConstraintTests) reads links instead of the pattern; the
    GpuConstraintSamples rope/cloth use a Chain / Custom GPU topology; `--gpu-constraints`; engine tests
    `Libera.Runtime.GpuConstraints`, `gpu_constraint_smoke`, `LiberaGpuConstraintVerification` (Unity batch:
    `Time.captureFramerate = 60`); CPU/GPU parity within float precision on the rope.

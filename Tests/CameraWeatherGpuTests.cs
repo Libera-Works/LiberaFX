@@ -57,7 +57,7 @@ internal static partial class CameraWeatherTests
     private static void RequireReads(GraphSnapshot sample, string uniform)
     {
         var gpu = Flatten(sample).Single(node => node.Kind.Value == "GpuParticle");
-        var update = GpuParticleEditorService.ReadState(gpu).Program.Kernels.Single(kernel => kernel.Stage == LiberaGpu.Core.KernelStage.Update);
+        var update = GpuParticleEditorService.ReadState(gpu).Program.Kernels.Single(kernel => kernel.Stage == LiberaFx.Converter.Gpu.KernelStage.Update);
         Require(update.Nodes.Any(node => node.Uniform == uniform), $"The GPU Update reads '{uniform}'.");
     }
 

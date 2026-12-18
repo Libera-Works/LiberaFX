@@ -9,7 +9,7 @@ using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Services.Compilation;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 internal static class SpawnablePackageBinaryTests
 {

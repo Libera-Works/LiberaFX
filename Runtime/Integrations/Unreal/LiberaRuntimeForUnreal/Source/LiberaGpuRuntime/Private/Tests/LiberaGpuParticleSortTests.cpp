@@ -1,7 +1,7 @@
 // #168/#175 GPU per-particle sort (docs/design/particle-sort.md): every case of gpu-particle-sort.json (View depth,
 // Distance, Oldest and Youngest first; dead slots, ties and a capacity that is not a power of two) goes through the
 // production sort passes (AddLiberaGpuParticleSort), and the slots in draw order must equal the fixture's, which the CPU
-// twin (LiberaGpu.Core.GpuParticleSort) computed. Same cases as Godot's gpu_particle_sort_smoke.gd and Unity's
+// twin (LiberaFx.Converter.Gpu.GpuParticleSort) computed. Same cases as Godot's gpu_particle_sort_smoke.gd and Unity's
 // LiberaGpuParticleSortVerification, so the three engines draw the same order.
 // Fixture: CommentImageSmokeTests --gpu-particle-sort-fixture PATH; pass -LiberaGpuParticleSortFixture=<absolute PATH>.
 #include "../LiberaGpuState.h"

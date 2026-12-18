@@ -29,9 +29,9 @@ public static class FormatVersions
     public const int CpuParticlePackage = 1;
     /// <summary>CPU particle render configuration JSON ("cpuParticleVersion").</summary>
     public const int CpuParticleRenderConfiguration = 1;
-    /// <summary>GPU particle program metadata JSON (mirrors LiberaGpu.Core GpuExportMetadata.CurrentVersion).</summary>
+    /// <summary>GPU particle program metadata JSON (mirrors LiberaFx.Converter.Gpu GpuExportMetadata.CurrentVersion).</summary>
     public const int GpuMetadata = 1;
-    /// <summary>LGPK GPU register packet header (mirrors LiberaGpu.Core CompiledRegisterKernel.PacketVersion).</summary>
+    /// <summary>LGPK GPU register packet header (mirrors LiberaFx.Converter.Gpu CompiledRegisterKernel.PacketVersion).</summary>
     public const int GpuPacket = 1;
     /// <summary>GPU renderer bindings JSON.</summary>
     public const int GpuRendererBindings = 1;

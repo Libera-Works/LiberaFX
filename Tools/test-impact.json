@@ -60,9 +60,9 @@
     },
     "gpu-core": {
       "tier": "L0",
-      "title": "LiberaGpu.Core and Unreal export contract tests",
+      "title": "LiberaFx.Converter.Gpu and Unreal export contract tests",
       "steps": [
-        { "run": ["dotnet", "run", "--project", "Gpu/LiberaGpu.Core.Tests/LiberaGpu.Core.Tests.csproj"] },
+        { "run": ["dotnet", "run", "--project", "Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj"] },
         { "run": ["dotnet", "run", "--project", "Gpu/LiberaGpu.UnrealExport.Tests/LiberaGpu.UnrealExport.Tests.csproj"] }
       ]
     },
@@ -253,7 +253,7 @@
         "Services/Assets/EnginePackageExport.cs", "Services/Assets/EngineResourceBindings.cs", "Services/Assets/ResourceIdentity*.cs",
         "Models/Graph/**", "Models/Resources/**", "Models/Dependencies/**", "Services/Dependencies/**",
         "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**",
-        "Gpu/LiberaGpu.Core/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**",
+        "Converter/Gpu/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**",
         "Assets/Vm/**", "Tools/Write-VmOperations.py", "Services/Native/**", "Tools/Packaging/Native/**"
       ],
       "exclude": ["**/*.txt", "**/*.md"],
@@ -314,7 +314,7 @@
     },
     {
       "name": "GPU contract tests",
-      "globs": ["Gpu/LiberaGpu.Core.Tests/**"],
+      "globs": ["Converter/Gpu.Tests/**"],
       "suites": ["gpu-core"]
     },
     {
@@ -457,7 +457,7 @@
       "name": "Notes, agent procedures and other tools (no automated check)",
       "globs": ["Tools/Measure-VmBaseline.ps1", "Tools/Benchmarks/*.ps1",
         ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "GPU-EDITOR-USAGE.txt",
-        "Runtime/*.md", "Runtime/*.txt", "Runtime/Core/**/*.md", "Runtime/include/**/*.md", "Runtime/Integrations/**/*.txt", "Runtime/Integrations/**/*.md", "Gpu/**/*.txt", "Gpu/**/*.md", "Assets/**/*.txt", "Assets/**/*.md",
+        "Runtime/*.md", "Runtime/*.txt", "Runtime/Core/**/*.md", "Runtime/include/**/*.md", "Runtime/Integrations/**/*.txt", "Runtime/Integrations/**/*.md", "Gpu/**/*.txt", "Gpu/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Assets/**/*.txt", "Assets/**/*.md",
         "Tools/Capture-PrivateDocumentation.ps1", "Tools/Generate-ProjectIcon.py"
       ],
       "suites": []

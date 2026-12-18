@@ -150,11 +150,11 @@ public static class ParticleSortTests
                 particles[slot * 16 + 7] = 4f;
                 for (var lane = 0; lane < 3; ++lane) outputs[slot * stride + positionSlot + lane] = position[lane];
                 outputs[slot * stride] = slot; // unrelated outputs around the position
-                keys[slot] = LiberaGpu.Core.GpuParticleSort.Key(mode, position, age, new(camera[0], camera[1], camera[2]),
+                keys[slot] = LiberaFx.Converter.Gpu.GpuParticleSort.Key(mode, position, age, new(camera[0], camera[1], camera[2]),
                     new(camera[4], camera[5], camera[6]));
             }
             cases.Add(new SortCase(name, mode, capacity, stride, positionSlot, camera, particles, alive, outputs,
-                LiberaGpu.Core.GpuParticleSort.Order(keys, live)));
+                LiberaFx.Converter.Gpu.GpuParticleSort.Order(keys, live)));
         }
         // #226: Cells 4 (capacity 300, two blocks) and Buckets 64 (capacity 700, three blocks) over the Fixed box ±2.5 m.
         // Forward is +Z and positions are on a 0.25 m grid, so every key and digit is exact in binary32 on any GPU.
@@ -165,7 +165,7 @@ public static class ParticleSortTests
             var random = new Random((int)(capacity * 7 + method));
             var camera = new[] { 0.5f, -1.25f, -6f, 0f, 0f, 0f, 1f, 0f };
             var view = new double[] { 1, 0, 0, camera[0], 0, 1, 0, camera[1], 0, 0, 1, camera[2], 0, 0, 0, 1 };
-            var plan = new uint[LiberaGpu.Core.GpuParticleBucketSort.PlanWords];
+            var plan = new uint[LiberaFx.Converter.Gpu.GpuParticleBucketSort.PlanWords];
             if (libera_gpu_particle_sort_plan(mode, method, resolution, view, [0, 0, 0], [2.5, 2.5, 2.5], plan) != 0)
                 throw new InvalidOperationException($"Core refused the {name} sort plan.");
             var particles = new float[capacity * 16];
@@ -180,11 +180,11 @@ public static class ParticleSortTests
                 alive[slot] = live ? 1u : 0u;
                 particles[slot * 16 + 7] = 4f;
                 for (var lane = 0; lane < 3; ++lane) outputs[slot * stride + positionSlot + lane] = position[lane];
-                digits[slot] = LiberaGpu.Core.GpuParticleBucketSort.Digit(plan, mode, live, position,
+                digits[slot] = LiberaFx.Converter.Gpu.GpuParticleBucketSort.Digit(plan, mode, live, position,
                     new(camera[0], camera[1], camera[2]), new(camera[4], camera[5], camera[6]));
             }
             cases.Add(new SortCase(name, mode, capacity, stride, positionSlot, camera, particles, alive, outputs,
-                LiberaGpu.Core.GpuParticleBucketSort.Order(digits, plan[1]), method, plan));
+                LiberaFx.Converter.Gpu.GpuParticleBucketSort.Order(digits, plan[1]), method, plan));
         }
         return cases;
     }

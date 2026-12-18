@@ -24,7 +24,7 @@ using LiberaFx.ViewModels.Main;
 using LiberaFx.Views.Assets;
 using LiberaFx.Views.Graph;
 using LiberaFx.Views.Windows;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
 
@@ -221,7 +221,7 @@ public static class ResourceWorkspaceTests
             var graph = main.RequireGraph();
             var gpu = GpuParticleEditorService.Create(graph);
             // Two texture resources (e.g. sampled in kernels): the browser must ask which one to bind.
-            var resource = new LiberaGpu.Core.ResourceDeclaration { Id = "firstTexture", Kind = LiberaGpu.Core.ResourceKind.Texture2D };
+            var resource = new LiberaFx.Converter.Gpu.ResourceDeclaration { Id = "firstTexture", Kind = LiberaFx.Converter.Gpu.ResourceKind.Texture2D };
             GpuParticleEditorService.Apply(graph, gpu.Id, [
                 new() { Action = "resource", Resource = resource, AssetPath = "builtin:white" },
                 new() { Action = "resource", Resource = resource with { Id = "otherTexture" }, AssetPath = "builtin:white" }]);

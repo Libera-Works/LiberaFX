@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Compilation;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 internal static class ParticleSamplesTests
 {

@@ -65,7 +65,7 @@ namespace LiberaFx.Unity.Editor
             Require(text != null, "Missing " + name);
             return text;
         }
-        // The probe's LGPK packets, exported by LiberaGpu.Core.Tests --export as <probe>.<kernel>.lgpk.
+        // The probe's LGPK packets, exported by LiberaFx.Converter.Gpu.Tests --export as <probe>.<kernel>.lgpk.
         static byte[] Packet(string probe, string kernel)
         {
             var path = Fixture(probe + "." + kernel + ".lgpk");

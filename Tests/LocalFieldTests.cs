@@ -259,7 +259,7 @@ internal static class LocalFieldTests
             ]
         };
         var flow = FlowMap(path);
-        var consumer = Consumer(factory, LiberaGpu.Core.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind"));
+        var consumer = Consumer(factory, LiberaFx.Converter.Gpu.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind"));
         var groupId = Guid.NewGuid();
         GraphSnapshot Document(GraphNodeSnapshot map, GraphNodeSnapshot reader) =>
             new GraphSnapshot([spawn, LocalFieldTestGraphs.Container(map), Spawnable("A", new GraphSnapshot([reader], [])) with { Id = groupId }],
@@ -272,24 +272,24 @@ internal static class LocalFieldTests
         var package = SpawnableGroupPackage.Compile(document);
         var lowered = GpuParticleEditorService.ReadState(package.Templates.Single().GpuContainers.Single());
         var resource = lowered.Program.Resources.SingleOrDefault(item => item.Id == "wind");
-        Require(resource is { Kind: LiberaGpu.Core.ResourceKind.FlowMap2D, FlowMap: { WorldMinimumU: -5, WorldMaximumV: 5 } } &&
+        Require(resource is { Kind: LiberaFx.Converter.Gpu.ResourceKind.FlowMap2D, FlowMap: { WorldMinimumU: -5, WorldMaximumV: 5 } } &&
             lowered.ResourceAssetPaths["wind"] == path && lowered.Program.Fields is null &&
-            lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaGpu.Core.GpuOp.SampleFlowMap && node.Resource == "wind") &&
-            !lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaGpu.Core.GpuOp.SampleField),
+            lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.SampleFlowMap && node.Resource == "wind") &&
+            !lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.SampleField),
             "The child's field becomes a FlowMap2D resource 'wind' with the texture and world rectangle, read by Sample Flow Map.");
         var scaled = SpawnableGroupPackage.Compile(Document(flow with
         {
             Parameters = [.. flow.Parameters!, new NodeParameterSnapshot("scale", "float", JsonSerializer.SerializeToElement(2.5))]
         }, consumer));
         var scaledNodes = GpuParticleEditorService.ReadState(scaled.Templates.Single().GpuContainers.Single()).Program.Kernels.SelectMany(kernel => kernel.Nodes).ToArray();
-        Require(scaledNodes.Any(node => node.Op == LiberaGpu.Core.GpuOp.Constant && node.Value.SequenceEqual([2.5])) &&
-            scaledNodes.Any(node => node.Op == LiberaGpu.Core.GpuOp.Mul && node.Inputs.Any(input => scaledNodes.Any(n => n.Id == input && n.Op == LiberaGpu.Core.GpuOp.SampleFlowMap))) &&
-            !lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaGpu.Core.GpuOp.Mul && node.Id.EndsWith(".flowMapScale")),
+        Require(scaledNodes.Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.Constant && node.Value.SequenceEqual([2.5])) &&
+            scaledNodes.Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.Mul && node.Inputs.Any(input => scaledNodes.Any(n => n.Id == input && n.Op == LiberaFx.Converter.Gpu.GpuOp.SampleFlowMap))) &&
+            !lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.Mul && node.Id.EndsWith(".flowMapScale")),
             "A Flow Map Field's Scale multiplies the sampled flow (Scale 1 adds nothing).");
         using (var payload = JsonDocument.Parse(package.Templates.Single().GpuPrograms))
             Require(!payload.RootElement.TryGetProperty("ancestorProducers", out _), "A lowered flow map needs no runtime ancestor lookup.");
         Require(Throws(() => SpawnableGroupPackage.Compile(Document(FlowMap(""), consumer))), "A Flow Map Field without a texture is an error.");
-        var rootReadsChild = new GraphSnapshot([spawn, Consumer(factory, LiberaGpu.Core.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind")),
+        var rootReadsChild = new GraphSnapshot([spawn, Consumer(factory, LiberaFx.Converter.Gpu.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind")),
             Spawnable("A", new GraphSnapshot([LocalFieldTestGraphs.Container(flow)], []))], []) { AutoDestroyWhenIdle = false };
         Require(Throws(() => SpawnableGroupPackage.Compile(rootReadsChild)), "The root cannot read a child scope's Flow Map Field.");
 
@@ -308,16 +308,16 @@ internal static class LocalFieldTests
     private static GraphNodeSnapshot Snapshot(GraphWorkspaceViewModel graph, Guid id) => LocalFieldTestGraphs.Find(graph, id);
 
     private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, params (Guid Producer, string Name)[] fields) =>
-        Consumer(graph, LiberaGpu.Core.Fields.FieldProviders.Fluid2D[0], fields);
+        Consumer(graph, LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D[0], fields);
 
-    private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, LiberaGpu.Core.Fields.FieldProviderOutput output,
+    private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, LiberaFx.Converter.Gpu.Fields.FieldProviderOutput output,
         params (Guid Producer, string Name)[] fields)
     {
         graph.EnterScopeGraph([]);
         var consumer = GpuParticleEditorService.Create(graph, 420, 80);
         var edits = new List<GpuEdit> { new() { Action = "capacity", Capacity = 1 } };
         foreach (var (producer, name) in fields)
-            edits.Add(new() { Action = "field-add", Field = LiberaGpu.Core.Fields.FieldProviders.Describe(output, producer, name) });
+            edits.Add(new() { Action = "field-add", Field = LiberaFx.Converter.Gpu.Fields.FieldProviders.Describe(output, producer, name) });
         edits.Add(new() { Action = "text", KernelId = "spawn", Text =
             "@Position = float3(0,0,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" });
         edits.Add(new() { Action = "text", KernelId = "update", Text = $"@Velocity = sampleField(\"{fields[0].Name}\", @Position);" });
@@ -337,7 +337,7 @@ internal static class LocalFieldTests
     private static bool Throws(Action action)
     {
         try { action(); return false; }
-        catch (Exception ex) when (ex is InvalidDataException or LiberaGpu.Core.GpuValidationException or ArgumentException) { return true; }
+        catch (Exception ex) when (ex is InvalidDataException or LiberaFx.Converter.Gpu.GpuValidationException or ArgumentException) { return true; }
     }
 
     private static void Pump(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }

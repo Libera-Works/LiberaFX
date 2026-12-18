@@ -306,7 +306,7 @@
     }
   ],
   "gpuInstructions": {
-    "comment": "#291 GPU packet instruction opcodes (LGPK, docs/design/shared-contracts.md): the numbers the GPU interpreters (Runtime/Shared/Shaders) dispatch on. The number is the contract; gaps are authoring nodes the converter lowers away before packets (GpuOp in Gpu/LiberaGpu.Core/Model.cs). 'inPackets': false marks an instruction the packet encoder removes. 'cpu' links the instruction to the CPU VM operation (group or id above) it shares meaning with, for the CPU / GPU difference tests. Tools/Write-VmOperations.py writes Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Gpu/LiberaGpu.Core/GpuInstructionOpcode.generated.cs, and --check fails when a shader compares op with a number that is not listed here.",
+    "comment": "#291 GPU packet instruction opcodes (LGPK, docs/design/shared-contracts.md): the numbers the GPU interpreters (Runtime/Shared/Shaders) dispatch on. The number is the contract; gaps are authoring nodes the converter lowers away before packets (GpuOp in Converter/Gpu/Model.cs). 'inPackets': false marks an instruction the packet encoder removes. 'cpu' links the instruction to the CPU VM operation (group or id above) it shares meaning with, for the CPU / GPU difference tests. Tools/Write-VmOperations.py writes Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs, and --check fails when a shader compares op with a number that is not listed here.",
     "opcodes": [
       {
         "op": 0,

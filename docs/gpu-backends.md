@@ -99,7 +99,7 @@ Generated shaders can use an engine shader compiler to optimize each program,
 but their metadata and shaders must come from the same validated IR and preserve
 its typed math and sampling policies. In either case, link the portable Core,
 connect scope start/stop to the host GPU adapter, and run the canonical fixtures
-in `Gpu\LiberaGpu.Core.Tests` before comparing readback on the intended engine and
+in `Converter\Gpu.Tests` before comparing readback on the intended engine and
 graphics backend. Distribute the Core package and engine-imported artifacts
 together; do not require the authoring project's paths or source files at
 runtime. Package format, LGPK or shader-metadata ABI, and engine build

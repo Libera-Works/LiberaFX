@@ -5,7 +5,7 @@
 
 // #167 Collide Plane / Sphere / Box: collision without a Field for CPU particles. The response is the GPU
 // Collide's (Scene Depth, GpuParticle.lsl op 56) and the shapes are the GPU Collide Shape operation's, which
-// LiberaGpu.Core/GpuCollideLowering.cs lowers to existing GPU math with the same steps as collideShape below.
+// LiberaFx.Converter.Gpu/GpuCollideLowering.cs lowers to existing GPU math with the same steps as collideShape below.
 namespace liberafx::collide_node_detail
 {
 constexpr auto kLbCollideNodeCount = 3;

@@ -4,7 +4,7 @@
 #include <cstring>
 
 // #270 F-Curve tables (LUT): the CLUT block (Runtime/BYTECODE.md). The editor bakes each F-Curve into 8, 16 or 24 bit
-// levels (Gpu/LiberaGpu.Core/GpuCurveTable.cs); the interpreter, the CPU particle batch, the Render Graph batch and the GPU
+// levels (Converter/Gpu/GpuCurveTable.cs); the interpreter, the CPU particle batch, the Render Graph batch and the GPU
 // interpreter (GpuInterpreterCore.lsl LiberaGpuCurveLut) read them with the same operations, so the bits match on
 // every platform: an integer interpolation in 256 steps, an integer round to float, an exact multiply by a power of
 // two and one add.

@@ -6,7 +6,7 @@ using LiberaFx.Services.Procedural;
 using LiberaFx.Services.Settings;
 using LiberaFx.Views.Gpu;
 using LiberaFx.Views.Graph;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
 

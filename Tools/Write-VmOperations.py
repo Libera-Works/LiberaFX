@@ -2,7 +2,7 @@
 """Write the VM operation tables from Assets/Vm/Operations.json (#144): the C++ header
 Runtime/include/liberafx/LbVmOperations.generated.h and the C# table Services/Compilation/VmOperations.generated.cs.
 #291 (docs/design/shared-contracts.md): also the GPU packet instruction opcodes (the file's gpuInstructions part):
-Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Gpu/LiberaGpu.Core/GpuInstructionOpcode.generated.cs,
+Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs,
 and a scan of the GPU interpreter shaders: every number they compare `op` with must be a listed opcode, and every listed
 opcode must be handled by one of them.
 
@@ -20,7 +20,7 @@ SOURCE = ROOT / "Assets" / "Vm" / "Operations.json"
 TARGET = ROOT / "Runtime" / "include" / "liberafx" / "LbVmOperations.generated.h"
 CSHARP_TARGET = ROOT / "Services" / "Compilation" / "VmOperations.generated.cs"
 GPU_TARGET = ROOT / "Runtime" / "include" / "liberafx" / "gpu" / "LbGpuInstructions.generated.h"
-GPU_CSHARP_TARGET = ROOT / "Gpu" / "LiberaGpu.Core" / "GpuInstructionOpcode.generated.cs"
+GPU_CSHARP_TARGET = ROOT / "Converter" / "Gpu" / "GpuInstructionOpcode.generated.cs"
 # The shaders that interpret LGPK instructions (WorldField.lsl has an `op` of its own: SDF combine modes).
 GPU_INTERPRETERS = [
     "Runtime/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl",
@@ -258,7 +258,7 @@ def render_gpu_csharp() -> str:
     entries = parse_gpu(json.loads(SOURCE.read_text(encoding="utf-8")))
     lines = [
         "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
-        "namespace LiberaGpu.Core;",
+        "namespace LiberaFx.Converter.Gpu;",
         "",
         "/// <summary>#291 GPU packet (LGPK) instruction opcodes, as the GPU interpreters dispatch on them",
         "/// (Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h has the same numbers).</summary>",

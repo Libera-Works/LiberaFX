@@ -6,8 +6,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
-using LiberaGpu.Core;
-using LiberaGpu.Core.Fields;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Converter.Gpu.Fields;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;
 

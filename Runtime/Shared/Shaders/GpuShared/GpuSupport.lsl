@@ -1,5 +1,5 @@
 // GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
-// compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
+// compute the same values; Converter/Gpu.Tests holds the canonical references).
 // Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules, after Random.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 

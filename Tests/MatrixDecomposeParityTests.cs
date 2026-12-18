@@ -58,7 +58,7 @@ internal static class MatrixDecomposeParityTests
                         var particle = new byte[160];
                         BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
                         Require(evaluate(graph, particle, 1, IntPtr.Zero, 0, values) == 0, "evaluate");
-                        var selector = LiberaGpu.Core.GpuOperationRegistry.DecomposeOutputs.ToList().IndexOf(output);
+                        var selector = LiberaFx.Converter.Gpu.GpuOperationRegistry.DecomposeOutputs.ToList().IndexOf(output);
                         var expected = CoreValues.DecomposeOutput(row0, row1, row2, selector);
                         var lanes = output == "valid" ? 1 : 3;
                         for (var lane = 0; lane < lanes; lane++)
@@ -72,7 +72,7 @@ internal static class MatrixDecomposeParityTests
                     // which keeps the node's id.
                     var gpu = GpuRenderGraph.Compile(Renderer("GpuParticleModelRenderer", row0, row1, row2, output), new GpuEditorState());
                     var bytes = Convert.FromBase64String(gpu.Base64);
-                    var decomposes = LiberaGpu.Core.GpuPacketReader.Instructions(bytes).Count(instruction => (uint)instruction.Opcode == 66u);
+                    var decomposes = LiberaFx.Converter.Gpu.GpuPacketReader.Instructions(bytes).Count(instruction => (uint)instruction.Opcode == 66u);
                     Require(decomposes == (output == "position" ? 2 : 3), $"The GPU Render Graph runs Decompose Transform as opcode 66 ({decomposes}).");
                 }
             }

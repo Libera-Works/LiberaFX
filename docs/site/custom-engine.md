@@ -269,7 +269,7 @@ Give neither and everything runs on the calling thread. Results are bit-identica
 - **Native tests** (`ctest`) on your compiler and platform.
 - **Logs of the minimal adapter**: with `LIBERAFX_RUNTIME_FIXTURE_ROOT` set, `ctest` plays fixtures through the minimal adapter and compares each log with `Runtime/examples/MinimalAdapter/expected/*.log` (each scope's draws, procedural resources and GPU programs, renderers, resources and fluids; then events, scopes and particle counts per frame). Log the same values from your adapter to compare with it; after an intended change, rewrite the expected log with `CompareLog.cmake -DUPDATE=1`.
 - **Fixtures**: the test program writes packages for every feature (`--spawnable-adapter-fixtures`, `--cpu-particle-fixture`, `--draw-order-fixtures`, `--bounds-fixtures`, `--point-set-fixtures`, `--render-target-fixtures` and more; `Tests/Program.cs`). The three adapters play the same fixtures and compare against the same expectations, so yours can too.
-- **GPU canonical tests** (`Gpu/LiberaGpu.Core.Tests`) define what the interpreter must produce.
+- **GPU canonical tests** (`Converter/Gpu.Tests`) define what the interpreter must produce.
 - `Tools/test-features.json` maps every feature to the tests that cover it in each engine; use it as a checklist.
 
 A practical bring-up order: Core tests → play a CPU sprite fixture → owner matrix and coordinates → Game I/O and events → sorting and bounds → models and ribbons → engine meshes → shaders through your backend → GPU particles → live preview.

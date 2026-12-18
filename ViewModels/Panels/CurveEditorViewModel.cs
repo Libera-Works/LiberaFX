@@ -159,7 +159,7 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
             channel.Brush)).ToArray();
     public FCurveSnapshot? Curve => _preview ?? _node?.Curve;
 
-    private sealed record BakedCurve(CurveLutSettings Settings, LiberaGpu.Core.GpuCurveTable Lut);
+    private sealed record BakedCurve(CurveLutSettings Settings, LiberaFx.Converter.Gpu.GpuCurveTable Lut);
     private readonly ConditionalWeakTable<FCurveSnapshot, BakedCurve> _tables = new();
 
     /// <summary>

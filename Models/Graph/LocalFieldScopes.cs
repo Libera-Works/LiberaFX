@@ -75,10 +75,10 @@ public static class LocalFieldScopes
     public static bool IsProvider(GraphNodeKind kind) => GpuParticleEditorService.IsFluid(kind) || FlowMapFieldSchema.Is(kind);
 
     /// <summary>The field outputs a Local Field provider publishes.</summary>
-    public static IReadOnlyList<LiberaGpu.Core.Fields.FieldProviderOutput> Outputs(GraphNodeKind kind) =>
-        FlowMapFieldSchema.Is(kind) ? LiberaGpu.Core.Fields.FieldProviders.FlowMap
-        : GpuParticleEditorService.IsFluid3D(kind) ? LiberaGpu.Core.Fields.FieldProviders.Fluid3D
-        : LiberaGpu.Core.Fields.FieldProviders.Fluid2D;
+    public static IReadOnlyList<LiberaFx.Converter.Gpu.Fields.FieldProviderOutput> Outputs(GraphNodeKind kind) =>
+        FlowMapFieldSchema.Is(kind) ? LiberaFx.Converter.Gpu.Fields.FieldProviders.FlowMap
+        : GpuParticleEditorService.IsFluid3D(kind) ? LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D
+        : LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D;
 
     public static LocalFieldScope Build(GraphSnapshot root, string rootName)
     {

@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using LiberaFx.Models;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 
 // #117 §3: the format versions in the editor (Models/FormatVersions.cs), the GPU core mirrors, the C++ runtime

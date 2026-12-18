@@ -8,7 +8,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
@@ -456,10 +456,10 @@ internal static class Fluid2DAuthoringTests
     private static GraphNodeViewModel CreateGeneratedFieldConsumer(GraphWorkspaceViewModel graph, Guid producer, bool mask)
     {
         var consumer = GpuParticleEditorService.Create(graph, 420, 80);
-        var output = LiberaGpu.Core.Fields.FieldProviders.Fluid2D[mask ? 1 : 0];
+        var output = LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D[mask ? 1 : 0];
         GpuParticleEditorService.Apply(graph, consumer.Id, [
             new() { Action = "capacity", Capacity = 1 },
-            new() { Action = "field-add", Field = LiberaGpu.Core.Fields.FieldProviders.Describe(output, producer, "generatedField") },
+            new() { Action = "field-add", Field = LiberaFx.Converter.Gpu.Fields.FieldProviders.Describe(output, producer, "generatedField") },
             new() { Action = "text", KernelId = "spawn", Text =
                 "@Position = float3(0,-30,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" },
             new() { Action = "text", KernelId = "update", Text = mask
@@ -491,7 +491,7 @@ internal static class Fluid2DAuthoringTests
         var consumer = CreateGeneratedFieldConsumer(graph, producer.Id, mask: false);
         var state = GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id));
         var field = state.Program.Fields!.Single();
-        Require(field.Semantic == LiberaGpu.Core.Fields.FieldSemantic.Velocity && field.Provider!.ProducerNodeId == producer.Id &&
+        Require(field.Semantic == LiberaFx.Converter.Gpu.Fields.FieldSemantic.Velocity && field.Provider!.ProducerNodeId == producer.Id &&
             GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Count == 0, "A GPU Particle declares a valid Fluid 2D velocity field.");
         var snapshot = graph.CreateSnapshot();
         using (var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(snapshot)))
@@ -506,9 +506,9 @@ internal static class Fluid2DAuthoringTests
                 "The package carries the field contract and binds its slot to the provider's field texture.");
         }
         GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-update",
-            Field = field with { OutOfBounds = LiberaGpu.Core.Fields.FieldOutOfBounds.Zero } }], requireValid: true);
+            Field = field with { OutOfBounds = LiberaFx.Converter.Gpu.Fields.FieldOutOfBounds.Zero } }], requireValid: true);
         Require(GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id)).Program.Fields!.Single().OutOfBounds ==
-            LiberaGpu.Core.Fields.FieldOutOfBounds.Zero, "Field policy edits apply.");
+            LiberaFx.Converter.Gpu.Fields.FieldOutOfBounds.Zero, "Field policy edits apply.");
         GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-update", Field = field with { Name = "flow" } }], requireValid: true);
         Require(GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id)).Program.Kernels
             .SelectMany(kernel => kernel.Nodes).Single(node => node.Op == GpuOp.SampleField).Resource == "flow",
@@ -524,7 +524,7 @@ internal static class Fluid2DAuthoringTests
         try
         {
             GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-add",
-                Field = field with { Id = Guid.NewGuid(), Name = "bad", Unit = LiberaGpu.Core.Fields.FieldUnit.Metres } }]);
+                Field = field with { Id = Guid.NewGuid(), Name = "bad", Unit = LiberaFx.Converter.Gpu.Fields.FieldUnit.Metres } }]);
             throw new InvalidOperationException("A field with a mismatched unit was accepted.");
         }
         catch (ArgumentException) { }

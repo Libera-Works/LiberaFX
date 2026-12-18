@@ -3,13 +3,13 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
 
 // Particle Goal (#99, docs/design/particle-goal.md): CPU Target / Target Color / Home channels, Spring and
 // Arrive lowering, and the GPU ops through the editor service. Numeric GPU checks live in
-// Gpu/LiberaGpu.Core.Tests (GoalTests); CPU runtime checks in Runtime/tests/ParticleGoalTests.cpp.
+// Converter/Gpu.Tests (GoalTests); CPU runtime checks in Runtime/tests/ParticleGoalTests.cpp.
 public static class ParticleGoalTests
 {
     // The first system's custom channel count in a CPU payload: version, system count, then the system
@@ -129,7 +129,7 @@ public static class ParticleGoalTests
     private static void VerifyGpuEditor()
     {
         try { VerifyGpuEditorCore(); }
-        catch (LiberaGpu.Core.GpuValidationException error)
+        catch (LiberaFx.Converter.Gpu.GpuValidationException error)
         {
             throw new InvalidOperationException("GPU goal program: " + string.Join("; ", error.Diagnostics.Select(d => d.ToString())), error);
         }

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Constraint System on GPU particles (#108, #193, docs/design/constraints.md; links from the particle's Topology Graph), same expectations as Unreal's
-# Libera.Runtime.GpuConstraints and the managed twin Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs. Fixtures:
+# Libera.Runtime.GpuConstraints and the managed twin Converter/Gpu.Tests/ConstraintTests.cs. Fixtures:
 # CommentImageSmokeTests --gpu-constraint-fixtures <dir>; copy gpu-constraint-rope.lfxp, gpu-constraint-cloth.lfxp
 # gpu-constraint-break.lfxp and gpu-constraint-rules.lfxp next to this script. Every particle spawns in one burst (slot = spawn id); the
 # player steps manually at 1/60 s and the particle buffer (simulation = effect space) is read back.

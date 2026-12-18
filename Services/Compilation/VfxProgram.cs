@@ -74,7 +74,7 @@ public readonly record struct VfxTableOutput(VmType Type, int Field, int AliasIn
 public readonly record struct VfxTableInstruction(Guid NodeId, VmOp Op, VfxTableInput[] Inputs, VfxTableOutput[] Outputs);
 
 // #270: a curve evaluates its Keys exactly, or, when Lut is set, reads that table (and Keys is empty).
-public readonly record struct VfxCurveInstruction(Guid NodeId, FCurveKey[] Keys, LiberaGpu.Core.GpuCurveTable? Lut = null);
+public readonly record struct VfxCurveInstruction(Guid NodeId, FCurveKey[] Keys, LiberaFx.Converter.Gpu.GpuCurveTable? Lut = null);
 
 public sealed partial class VfxProgram
 {

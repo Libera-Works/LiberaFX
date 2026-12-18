@@ -1,6 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Models.Commands;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;

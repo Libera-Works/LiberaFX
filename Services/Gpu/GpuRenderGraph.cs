@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 
@@ -412,7 +412,7 @@ public static partial class GpuRenderGraph
                 "normalizedAge" => Emit(GpuOp.Div, GpuType.Float, [Attribute("Age", GpuType.Float), Attribute("Lifetime", GpuType.Float)]),
                 // #213: the particle's random value, the CPU's Render Particle Seed for the same particle.
                 "seed" => Emit(GpuOp.Random, GpuType.Float, [Attribute("Seed", GpuType.UInt),
-                    Constant(GpuType.UInt, LiberaGpu.Core.GpuRandom.ParticleSample)]),
+                    Constant(GpuType.UInt, LiberaFx.Converter.Gpu.GpuRandom.ParticleSample)]),
                 // #127: Rotation is the built-in roll; Orientation is the custom Float4 attribute "Orientation" when the
                 // program declares it (normalized; a zero quaternion reads identity), else the identity.
                 "rotation" => Attribute("Rotation", GpuType.Float),

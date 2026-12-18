@@ -243,7 +243,7 @@
       "draws": true,
       "timeoutSeconds": 1200,
       "forceD3d11": true,
-      "$comment": "Runs every Fluid 2D sub-verification; gpu-fluid is LiberaGpu.Core.Tests --export-fluid (fluid-settings.json, fluid-vorticity-settings.json)."
+      "$comment": "Runs every Fluid 2D sub-verification; gpu-fluid is LiberaFx.Converter.Gpu.Tests --export-fluid (fluid-settings.json, fluid-vorticity-settings.json)."
     },
     "LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run": {
       "env": {
@@ -749,7 +749,7 @@
           "directory": true
         }
       ],
-      "$comment": "Reads references, metadata and .lgpk packets from the project folder (LiberaGpu.Core.Tests --export)."
+      "$comment": "Reads references, metadata and .lgpk packets from the project folder (LiberaFx.Converter.Gpu.Tests --export)."
     },
     "LiberaFx.Unity.Editor.LiberaGpuParticleSortVerification.Run": {
       "env": {

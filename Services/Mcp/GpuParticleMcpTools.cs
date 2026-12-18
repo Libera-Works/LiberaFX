@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using Avalonia.Threading;
-using LiberaGpu.Core;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.ViewModels.Graph;
@@ -115,10 +115,10 @@ public sealed class GpuParticleMcpTools
         fields = new
         {
             summary = "Fields (#82) are spatial data with a semantic, unit and out-of-bounds policy. A GPU Particle declares the fields it reads (field-add) and samples them with sampleField(\"name\", position) or fieldInside(\"name\", position); no Flow Map is involved.",
-            fluid2DOutputs = LiberaGpu.Core.Fields.FieldProviders.Fluid2D,
-            fluid3DOutputs = LiberaGpu.Core.Fields.FieldProviders.Fluid3D,
-            semantics = Enum.GetNames<LiberaGpu.Core.Fields.FieldSemantic>(), units = Enum.GetNames<LiberaGpu.Core.Fields.FieldUnit>(),
-            outOfBounds = Enum.GetNames<LiberaGpu.Core.Fields.FieldOutOfBounds>(),
+            fluid2DOutputs = LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D,
+            fluid3DOutputs = LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D,
+            semantics = Enum.GetNames<LiberaFx.Converter.Gpu.Fields.FieldSemantic>(), units = Enum.GetNames<LiberaFx.Converter.Gpu.Fields.FieldUnit>(),
+            outOfBounds = Enum.GetNames<LiberaFx.Converter.Gpu.Fields.FieldOutOfBounds>(),
             engines = "Unreal first. Unity and Godot reject packages with fields until they gain support.",
             cpuReadback = false
         },

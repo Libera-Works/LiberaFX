@@ -1,6 +1,6 @@
 # GPU resource plan compiler
 
-`LiberaGpu.Core` provides `GpuResourcePlanCompiler` as a portable source
+`LiberaFx.Converter.Gpu` provides `GpuResourcePlanCompiler` as a portable source
 compiler contract. The existing Fluid2D source metadata uses it. It does not
 execute arbitrary passes in Unity, Unreal or Godot, and is not a replacement
 for the existing particle program or effect package format. General user-defined runtime passes remain separate work. Fluid output consumers
@@ -109,7 +109,7 @@ output has an explicit storage-write to sampled-read transition.
 Run the focused source-contract tests with:
 
 ```powershell
-dotnet run --project Gpu/LiberaGpu.Core.Tests --no-restore
+dotnet run --project Converter/Gpu.Tests --no-restore
 ```
 
 These tests establish compilation and persistence behavior, not GPU playback

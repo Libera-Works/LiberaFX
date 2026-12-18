@@ -502,7 +502,7 @@ node keeps its record. It needs the dirty-flag refresh (pure refresh skips nodes
 follow parameter words, not only producer nodes. #276 measured these moves as most of a child instance's ~21 nodes.
 
 Naming (#291): the IR and its passes belong to the CPU converter, named by the same rule as the GPU converter
-(`Gpu/LiberaGpu.Core` today). The rename is #291's; the IR code should not pick a third name in the meantime.
+(`Converter/Gpu` today). The rename is #291's; the IR code should not pick a third name in the meantime.
 
 ## Existing code these rules affect
 

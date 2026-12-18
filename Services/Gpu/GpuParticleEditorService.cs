@@ -1,8 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using LiberaGpu.Core;
-using LiberaGpu.Core.Fields;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Converter.Gpu.Fields;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Sprite;
 #if !LIBERAFX_CONVERTER
