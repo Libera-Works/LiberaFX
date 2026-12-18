@@ -616,7 +616,7 @@ With nothing on the pin each engine draws its built-in ribbon:
 |---|---|---|---|
 | Material | The shipped vertex-colored `LiberaGeneratedTextureMaterial` (vertex colors are floats, so colors brighter than white stay bright); nothing to bind. | The shipped `M_LiberaRibbon` (unlit, translucent, two-sided: its global `Texture` parameter times the ribbon color); nothing to bind. Bind your own material to `builtin:ribbon` to replace it; it needs a global `Texture` parameter. The exact color, including brighter than white (HDR), is in **UV2** (`TexCoord[2]`: red, green) and **UV3** (`TexCoord[3]`: blue, alpha); the 8-bit vertex color holds the same color clamped to 0–1. | A built-in unshaded, transparent shader reads the exact color from `CUSTOM0`. A `ShaderMaterial` you bind reads it there too (`CUSTOM0` in `vertex()`); `COLOR` holds the same color clamped to 0–1. |
 
-Camera-facing ribbons use `Camera.main` (Unity), the camera override or player camera (Unreal), or the current viewport camera (Godot). Under an orthographic camera they face the view direction instead of the camera position.
+Camera-facing ribbons face each camera that draws them: in split screen every view gets its own strip, while the trail is simulated once. They need at least one enabled camera to start in Unity; it does not have to be the Main Camera. Under an orthographic camera they face the view direction instead of the camera position.
 
 <a id="cpu-particle-events"></a>
 

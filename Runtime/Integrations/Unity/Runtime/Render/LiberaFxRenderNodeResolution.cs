@@ -124,7 +124,7 @@ namespace LiberaFx.Unity
                     ValidateMappedPropertyType(planeMaterial, unityPropertyName, input.materialParameter.name, propertyKind);
                     planeMatPropNames.Add(unityPropertyName);
                 }
-                var ribbon = LiberaFxPreparedRibbon.Prepare(node, planeTexture, planeMaterial, "_MainTex", Camera.main,
+                var ribbon = LiberaFxPreparedRibbon.Prepare(node, planeTexture, planeMaterial, "_MainTex", LiberaFxRibbonRenderer.AnyCamera(),
                     useProceduralShader, planeTexParams.ToArray(), planeMatPropNames.ToArray());
                 ribbon.sort = node.sort ?? LiberaFxDrawSort.None;
                 return new LiberaFxPreparedRenderNode

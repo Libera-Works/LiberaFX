@@ -66,7 +66,17 @@ namespace LiberaFx.Unity
                     if (own) return own;
                 }
             // #128: a scope in another Render View faces the camera that draws that view.
-            return LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, definition.camera);
+            return LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, definition.camera ? definition.camera : AnyCamera());
+        }
+
+        /// <summary>
+        /// The camera a ribbon starts with: Camera.main, else any enabled camera (split screen without the MainCamera tag). Each
+        /// camera that draws the ribbon then gets its own strip.
+        /// </summary>
+        internal static Camera AnyCamera()
+        {
+            if (Camera.main || Camera.allCamerasCount == 0) return Camera.main;
+            return Camera.allCameras[0];
         }
 
         /// <summary>After the first camera's strip: one mesh per further camera, each shown only to its own.</summary>
