@@ -342,7 +342,8 @@ the same for every node: no node patterns get special treatment.
 - **LOD Fade** can be read by the material as a per-view constant (quality-lod.md §8.2.9); the particles are then shared.
 - **C ABI.** Nothing more was needed: `viewDependent` says which draws to evaluate per camera,
   `libera_render_graph_set_view` takes each camera, and the sort takes the same view.
-- **Limits.** CPU ribbons and metaballs are evaluated for one camera. At most 16 views get their own evaluation in
+- **Limits.** CPU ribbons are evaluated for one camera; a CPU metaball or decal whose Render Graph reads the camera
+  does not compile (below). At most 16 views get their own evaluation in
   Unreal, and as many as there are reserved LOD layers in Godot. A Render Texture slot is one texture for every view.
 
 ### Status (2026-12-17)
