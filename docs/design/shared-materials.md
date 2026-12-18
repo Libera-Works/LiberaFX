@@ -229,8 +229,9 @@ edited. MCP reads and appends through the same service.
 2. Unity shared cache; pixel programs in property blocks, the local time per instance.
 3. Unreal shared cache for constant sets; Godot shared cache (models, priority copies, non-shader sprites).
 4. `Unmerged` and `materials` in the statistics of the three engines, the editor and MCP.
-5. Parameter lists (LIBERA's JSON, project settings, editor list, MCP) and the converter's `parameters` command.
-6. Helper files and nodes per engine; channels 32-159 from the Render Graph.
+5. The project's parameter list (project settings, MCP) and the converter's `parameters` command.
+6. LIBERA's own list (JSON), helper files and nodes per engine; channels 32-159 from the Render Graph; the list in the
+   editor's settings window (not before values reach the engines, or it would edit something without effect).
 7. Unreal and Godot procedural materials (program per template, time in channel 21; regenerate the shipped masters with
    the oldest supported Unreal). Godot per-world channel texture. Unity decals: a material per colour.
 8. Measurement for every stage (no case slower), docs EN/JA.

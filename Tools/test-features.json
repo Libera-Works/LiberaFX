@@ -3982,7 +3982,7 @@
       ],
       "dependsOn": ["render-targets", "shared-point-sets"],
       "tests": {
-        "dotnet": ["--project-settings", "--effect-binary", "--render-targets", "--shared-chandelier", "--project-archive", "--dependency-graph"]
+        "dotnet": ["--project-settings", "--render-targets", "--shared-chandelier", "--project-archive", "--dependency-graph"]
       },
       "smoke": {
         "dotnet": ["--project-settings"]

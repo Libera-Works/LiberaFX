@@ -24,15 +24,7 @@ internal static class Converter
                 return 1;
             }
         }
-        if (args is ["parameters", .. var parameterOptions])
-        {
-            try { return ParametersCommand.Run(parameterOptions); }
-            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
-            {
-                Console.Error.WriteLine(exception.Message);
-                return 1;
-            }
-        }
+        if (args is ["parameters", .. var parameterOptions]) return ParametersCommand.Run(parameterOptions);
         if (args is ["bake", var bakeInput, var bakeOutput, .. var bakeOptions])
         {
             try { return await BakeAsync(Path.GetFullPath(bakeInput), Path.GetFullPath(bakeOutput), bakeOptions); }

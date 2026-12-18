@@ -9,6 +9,16 @@ internal static class ParametersCommand
 {
     public static int Run(IReadOnlyList<string> args)
     {
+        try { return Write(args); }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    private static int Write(IReadOnlyList<string> args)
+    {
         string? project = null, plugin = null, directory = null;
         var verify = false;
         for (var index = 0; index < args.Count; index++)

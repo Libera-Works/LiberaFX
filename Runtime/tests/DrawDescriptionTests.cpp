@@ -219,7 +219,7 @@ void unmerged()
     require(detail::unmergedReason(draw).empty());
     draw.model->inputs[0].source = Id{};
     const auto reason = detail::unmergedReason(draw);
-    require(reason.starts_with("/M1: ") && reason.find("parameter Glow:") != std::string::npos);
+    require(reason.rfind("/M1: ", 0) == 0 && reason.find("parameter Glow:") != std::string::npos);
     draw.kind = Kind::Metaball;
     require(detail::unmergedReason(draw).empty());
     auto sprite = Draw{};
@@ -229,7 +229,7 @@ void unmerged()
     glow.parameter->slot = 0;
     sprite.inputs = {glow, glow};
     sprite.inputs[1].parameter->name = "Rim";
-    require(detail::unmergedReason(sprite).starts_with("/Sprite: animated material parameter Glow, Rim"));
+    require(detail::unmergedReason(sprite).rfind("/Sprite: animated material parameter Glow, Rim", 0) == 0);
 }
 
 // ---- procedural resources ----

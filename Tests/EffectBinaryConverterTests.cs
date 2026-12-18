@@ -35,7 +35,6 @@ internal static class EffectBinaryConverterTests
                 new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
                 File.WriteAllBytes(input, stream.ToArray());
             }
-            LiberaFx.Tests.MaterialParameterTests.RunConverter(executable, Path.Combine(directory, "parameters"));
             var source = File.ReadAllBytes(input);
             Invoke(executable, ["convert", input, output], expectedSuccess: true);
             var bytes = File.ReadAllBytes(output);

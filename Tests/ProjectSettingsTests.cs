@@ -29,6 +29,7 @@ internal static class ProjectSettingsTests
             BadFile(root);
             QualityAndLod(root);
             MaterialParameterTests.Run(root);
+            MaterialParameterTests.RunCommand(root);
         }
         finally
         {

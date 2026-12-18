@@ -73,8 +73,25 @@ internal static class MaterialParameterTests
         }
     }
 
-    // The published command: exit codes, --verify, unchanged files, nothing else touched.
-    public static void RunConverter(string converter, string root)
+    // The converter's command: exit codes, --verify, unchanged files, nothing else touched. Run in this process, and once more
+    // through the published program when LIBERAFX_CONVERTER_EXE names it.
+    public static void RunCommand(string root)
+    {
+        Command(Path.Combine(root, "command"), arguments => (ParametersCommand.Run(arguments[1..]), ""));
+        if (Environment.GetEnvironmentVariable("LIBERAFX_CONVERTER_EXE") is not { Length: > 0 } converter) return;
+        Command(Path.Combine(root, "program"), arguments =>
+        {
+            var start = new ProcessStartInfo(converter) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+            foreach (var argument in arguments) start.ArgumentList.Add(argument);
+            using var process = Process.Start(start)!;
+            var error = process.StandardError.ReadToEndAsync();
+            _ = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            return (process.ExitCode, error.Result);
+        });
+    }
+
+    private static void Command(string root, Func<string[], (int Code, string Error)> run)
     {
         Directory.CreateDirectory(root);
         var settings = Path.Combine(root, "project.lfxsettings");
@@ -83,13 +100,8 @@ internal static class MaterialParameterTests
         string[] Arguments(string plugin, params string[] more) => ["parameters", "--project", settings, "--plugin", plugin, "--outdir", output, .. more];
         void Exits(int code, string label, params string[] arguments)
         {
-            var start = new ProcessStartInfo(converter) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
-            foreach (var argument in arguments) start.ArgumentList.Add(argument);
-            using var process = Process.Start(start)!;
-            var error = process.StandardError.ReadToEndAsync();
-            _ = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
-            Require(process.ExitCode == code, $"{label}: exit code {process.ExitCode}, expected {code}. {error.Result}");
+            var (actual, error) = run(arguments);
+            Require(actual == code, $"{label}: exit code {actual}, expected {code}. {error}");
         }
 
         Exits(1, "--verify without files", Arguments("unity", "--verify"));

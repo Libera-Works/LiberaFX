@@ -10,6 +10,8 @@
     <Compile Include="..\Runtime\Integrations\Unity\Runtime\Render\LiberaFxParticleSpriteAnimation.cs" Link="Contracts\LiberaFxParticleSpriteAnimation.cs" />
     <!-- #139: the Unity sprite timeline samples through Core (liberafx_native); its P/Invoke declarations come along. -->
     <Compile Include="..\Runtime\Integrations\Unity\Runtime\Interop\LiberaFxNativeParticleSprite.cs" Link="Contracts\LiberaFxNativeParticleSprite.cs" />
+    <!-- #300: the converter's "parameters" command, run in the test process (exit codes). -->
+    <Compile Include="..\Tools\Converter\ParametersCommand.cs" Link="Contracts\ParametersCommand.cs" />
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- #117 past assets: read from the repository when run there, else from this copy (docs/design/past-assets.md). -->
     <None Update="PastAssets\**\*" CopyToOutputDirectory="PreserveNewest" />
