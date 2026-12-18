@@ -286,6 +286,7 @@ namespace LiberaFx.Unity
             var maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
             var extent = 0f;
             var written4 = 0;
+            var programTime = procedural ? spriteMaterial.procedural.FragmentTime : 0f; // one per effect: read outside the loop
             // Part-major instances preserve the Sprite editor's layer order; each part's particles in the draw order (#168).
             for (var part = 0; part < parts; ++part)
             for (var rank = 0; rank < total; ++rank)
@@ -346,7 +347,7 @@ namespace LiberaFx.Unity
                     materialData[m + 1] = Vector(values.custom1);
                     materialData[m + 2] = Vector(values.custom2);
                     materialData[m + 3] = Vector(values.custom3);
-                    materialData[m + 4] = new Vector4(index, spriteMaterial.procedural.FragmentTime, 0, 0);
+                    materialData[m + 4] = new Vector4(index, programTime, 0, 0);
                 }
                 written4 += 4;
             }

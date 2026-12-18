@@ -396,6 +396,8 @@ namespace LiberaFx.Unity
                 var row = 0;
                 for (var part = 0; part < (sorted ? 1 : parts); ++part)
                     foreach (var member in list)
+                    {
+                        var programTime = member.fragment.FragmentTime; // one per effect: read outside the loop
                         for (var index = 0; index < member.count; ++index, ++row)
                         {
                             var values = member.materialValues[index];
@@ -404,8 +406,9 @@ namespace LiberaFx.Unity
                             batch.materialData[m + 1] = new Vector4(values.custom1.x, values.custom1.y, values.custom1.z, values.custom1.w);
                             batch.materialData[m + 2] = new Vector4(values.custom2.x, values.custom2.y, values.custom2.z, values.custom2.w);
                             batch.materialData[m + 3] = new Vector4(values.custom3.x, values.custom3.y, values.custom3.z, values.custom3.w);
-                            batch.materialData[m + 4] = new Vector4(index, member.fragment.FragmentTime, 0, 0);
+                            batch.materialData[m + 4] = new Vector4(index, programTime, 0, 0);
                         }
+                    }
                 batch.materialBuffer.SetData(batch.materialData, 0, 0, rows * 5);
             }
             block.SetBuffer(LiberaFxCpuParticleRenderInstance.MaterialValuesId, batch.materialBuffer);
