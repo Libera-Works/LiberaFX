@@ -155,7 +155,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_sample(const Li
 {
     if ((keyCount != 0 && !keys) || keyCount > 10000u || (count != 0 && (!times || !values))) return LIBERA_INVALID_ARGUMENT;
     for (auto index = 0u; index < keyCount; ++index)
-        if (keys[index].interpolation > 2u || !std::isfinite(keys[index].time) || (index > 0 && !(keys[index].time > keys[index - 1].time)))
+        if (keys[index].interpolation > 2u || !std::isfinite(keys[index].time) || (index > 0 && !(keys[index].time >= keys[index - 1].time)))
             return LIBERA_INVALID_ARGUMENT;
     for (auto index = 0u; index < count; ++index)
         values[index] = liberafx::interop_curve_detail::sample(keys, keyCount, times[index]);

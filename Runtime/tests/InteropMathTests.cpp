@@ -110,8 +110,15 @@ int main()
             "weighted cubic stays monotonic between flat ends");
         previous = value;
     }
-    const LiberaCurveKey unsorted[] = {{1, 0, 0, 0, 1.0 / 3, 1.0 / 3, 1, 0}, {1, 1, 0, 0, 1.0 / 3, 1.0 / 3, 1, 0}};
-    require(libera_curve_sample(unsorted, 2, times, values, 1) == LIBERA_INVALID_ARGUMENT, "keys must increase");
+    const LiberaCurveKey unsorted[] = {{1, 0, 0, 0, 1.0 / 3, 1.0 / 3, 1, 0}, {0.5, 1, 0, 0, 1.0 / 3, 1.0 / 3, 1, 0}};
+    require(libera_curve_sample(unsorted, 2, times, values, 1) == LIBERA_INVALID_ARGUMENT, "keys must be in time order");
+    // A jump: two keys at one time. The segment ending there gives the value at that time; after it the next one.
+    const LiberaCurveKey jump[] = {{0, 0, 0, 0, 1.0 / 3, 1.0 / 3, 1, 0}, {1, 2, 0, 0, 1.0 / 3, 1.0 / 3, 1, 0},
+        {1, 5, 0, 0, 1.0 / 3, 1.0 / 3, 1, 0}, {2, 5, 0, 0, 1.0 / 3, 1.0 / 3, 1, 0}};
+    const double jumpTimes[] = {0.5, 1.0, 1.5};
+    double jumpValues[3]{};
+    require(libera_curve_sample(jump, 4, jumpTimes, jumpValues, 3) == LIBERA_OK && jumpValues[0] == 1 && jumpValues[1] == 2 &&
+        jumpValues[2] == 5, "two keys at one time");
     double empty = 7;
     require(libera_curve_sample(nullptr, 0, times, &empty, 1) == LIBERA_OK && empty == 0, "no keys gives zero");
     // Built-in nodes: Saturate (…37) and Lerp (…15) as the VM calls them; an unknown type is refused.

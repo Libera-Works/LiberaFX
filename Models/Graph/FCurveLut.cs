@@ -4,8 +4,8 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>
 /// #270: an F-Curve baked into a table (LUT) when a package is converted (<see cref="GpuCurveTable"/>, the one bake and
-/// lookup the CPU VM, the GPU interpreter and the editor share). Samples come from the editor's own evaluator
-/// (<see cref="FCurve.Evaluate"/>, weighted tangents included) over the keys' time range; outside it the end samples hold.
+/// lookup the CPU VM, the GPU interpreter and the editor share). Samples come from Core's evaluation of the
+/// authored curve (<see cref="CoreCurve"/>, weighted tangents included, #291) over the keys' time range; outside it the end samples hold.
 /// </summary>
 public static class FCurveLut
 {
@@ -24,7 +24,7 @@ public static class FCurveLut
     public static GpuCurveTable Bake(FCurveSnapshot curve, int samples = DefaultSamples, int bits = DefaultBits)
     {
         var keys = curve.Keys;
-        return GpuCurveTable.Bake(time => FCurve.Evaluate(curve, time), keys.Count == 0 ? 0 : keys[0].TimeSeconds,
+        return GpuCurveTable.Bake(CoreCurve.Of(curve).Evaluate, keys.Count == 0 ? 0 : keys[0].TimeSeconds,
             keys.Count == 0 ? 1 : keys[^1].TimeSeconds, samples, bits, Steps(keys));
     }
 

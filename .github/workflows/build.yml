@@ -250,13 +250,17 @@ jobs:
           cmake @nativeArgs
           if ($env:TARGET_RID -eq 'win-x64') {
               cmake --build $nativeBuild --config Release --target liberafx_native --parallel 2
-              Copy-Item -LiteralPath (Join-Path $nativeBuild 'Release/liberafx_native.dll') -Destination $editor
+              $nativeLibrary = Join-Path $nativeBuild 'Release/liberafx_native.dll'
           } else {
               cmake --build $nativeBuild --target liberafx_native --parallel 2
               $nativeFile = if ($env:TARGET_RID -eq 'osx-arm64') { 'libliberafx_native.dylib' } else { 'libliberafx_native.so' }
-              Copy-Item -LiteralPath (Join-Path $nativeBuild $nativeFile) -Destination $editor
+              $nativeLibrary = Join-Path $nativeBuild $nativeFile
           }
-          dotnet publish Tools/Converter/LiberaFx.Converter.csproj -c Release -r $env:TARGET_RID --self-contained true -o (Join-Path $package 'Converter') @versionProperties
+          Copy-Item -LiteralPath $nativeLibrary -Destination $editor
+          $converter = Join-Path $package 'Converter'
+          dotnet publish Tools/Converter/LiberaFx.Converter.csproj -c Release -r $env:TARGET_RID --self-contained true -o $converter @versionProperties
+          # #291: the converter computes values through Core as the editor does (the same bits): the same library beside it.
+          Copy-Item -LiteralPath $nativeLibrary -Destination $converter
           Copy-Item -LiteralPath 'LICENSE', 'THIRD-PARTY-NOTICES.txt' -Destination $package
           # #222: the self-contained runtimes' own notices, from the exact runtime packs this publish bundled.
           ./Tools/Copy-DotnetRuntimeNotices.ps1 -PublishDirectory $editor -RuntimeIdentifier $env:TARGET_RID -Destination $package

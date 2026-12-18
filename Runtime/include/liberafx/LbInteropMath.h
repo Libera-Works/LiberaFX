@@ -68,7 +68,8 @@ typedef struct LiberaCurveKey {
     uint32_t reserved;
 } LiberaCurveKey;
 
-/* The authored curve's value at each of `count` times (keys sorted by time, at most 10000). Before the first key the
+/* The authored curve's value at each of `count` times (keys in time order, at most 10000; two keys may share a
+   time, a jump: the segment that ends there gives the value at that time). Before the first key the
    first value, after the last the last value; a constant segment holds its left value up to (not including) the right
    key's time. This is the evaluation the editor bakes F-Curve tables (LUT) from and previews with. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_sample(const LiberaCurveKey* keys, uint32_t keyCount,

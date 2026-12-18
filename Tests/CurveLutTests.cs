@@ -27,13 +27,17 @@ internal static class CurveLutTests
     [DllImport("liberafx_native", CallingConvention = CallingConvention.Cdecl)]
     private static extern int libera_curve_sample(NativeCurveKey[] keys, uint keyCount, double[] times, [Out] double[] values, uint count);
 
-    /// <summary>#291: Core's authored-curve sample (libera_curve_sample) gives FCurve.Evaluate's bits, so the editor can
-    /// bake tables and preview through Core instead of its own copy. Random curves of every interpolation, weighted and
-    /// unweighted, sampled at the keys, between them and outside them; then whole tables baked both ways.</summary>
+    /// <summary>#291: the editor evaluates and bakes F-Curves through Core (libera_curve_sample), and C# keeps no copy of
+    /// the evaluation. Random curves of every interpolation, weighted and unweighted, sampled at the keys, between them
+    /// and outside them, and their whole tables, must give the bits the editor's own C# evaluator gave before #291 moved
+    /// it to Core (the digest below), and FCurve.Evaluate must give Core's bits.</summary>
+    private const string CurveDigest = "C9284060E236DA7F5AAE42145B44D93D3679A938AB79D30A44B2065A8C83246C";
+
     private static void VerifyCoreCurveSample()
     {
         var random = new Random(291);
         var interpolations = new[] { CurveInterpolation.Constant, CurveInterpolation.Linear, CurveInterpolation.Cubic };
+        using var digest = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
         for (var curveIndex = 0; curveIndex < 400; curveIndex++)
         {
             var keys = new List<FCurveKey>();
@@ -57,14 +61,16 @@ internal static class CurveLutTests
             {
                 var expected = FCurve.Evaluate(curve, times[i]);
                 if (BitConverter.DoubleToInt64Bits(expected) != BitConverter.DoubleToInt64Bits(values[i]))
-                    throw new InvalidOperationException($"Core curve sample at {times[i]:R} gave {values[i]:R}, the editor {expected:R} (curve {curveIndex}).");
+                    throw new InvalidOperationException($"Core curve sample at {times[i]:R} gave {values[i]:R}, FCurve.Evaluate {expected:R} (curve {curveIndex}).");
+                digest.AppendData(BitConverter.GetBytes(values[i]));
             }
-            var baked = FCurveLut.Bake(curve);
-            var viaCore = GpuCurveTable.Bake(t => CoreSample(keys, [t])[0], keys[0].TimeSeconds, keys[^1].TimeSeconds,
-                FCurveLut.DefaultSamples, FCurveLut.DefaultBits, FCurveLut.Steps(keys));
-            if (!baked.SameAs(viaCore))
-                throw new InvalidOperationException($"An F-Curve table baked through Core differs from the editor's (curve {curveIndex}).");
+            var table = FCurveLut.Bake(curve);
+            foreach (var header in new[] { table.TimeMin, table.StepsPerSecond, table.Unit, table.Bias }) digest.AppendData(BitConverter.GetBytes(header));
+            foreach (var word in table.Words) digest.AppendData(BitConverter.GetBytes(word));
         }
+        var actual = Convert.ToHexString(digest.GetHashAndReset());
+        if (actual != CurveDigest)
+            throw new InvalidOperationException($"F-Curve samples and tables changed: digest {actual}, expected {CurveDigest}.");
     }
 
     private static double[] CoreSample(IReadOnlyList<FCurveKey> keys, double[] times)

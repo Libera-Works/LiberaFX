@@ -1,0 +1,34 @@
+<Project>
+  <!-- #291: the native Core (liberafx_native) beside the program, for the editor (LiberaFx.csproj) and the command-line
+       converter (Tools/Converter) alike: both compute values through it, so both convert to the same bits. One build
+       directory serves both; BuildNativeLibrary.cmake locks it, so a solution build never builds it twice at once. -->
+  <PropertyGroup>
+    <NativeRuntimeSourceDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\Runtime'))</NativeRuntimeSourceDir>
+    <NativeRuntimeBuildDir Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeSourceDir)\build-native</NativeRuntimeBuildDir>
+    <NativeRuntimeBuildDir Condition="!$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeSourceDir)\build-native\$(Configuration)</NativeRuntimeBuildDir>
+    <NativePreviewLibraryFileName Condition="$([MSBuild]::IsOSPlatform('Windows'))">liberafx_native.dll</NativePreviewLibraryFileName>
+    <NativePreviewLibraryFileName Condition="$([MSBuild]::IsOSPlatform('Linux'))">libliberafx_native.so</NativePreviewLibraryFileName>
+    <NativePreviewLibraryFileName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libliberafx_native.dylib</NativePreviewLibraryFileName>
+    <NativePreviewLibraryPath Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeBuildDir)\$(Configuration)\$(NativePreviewLibraryFileName)</NativePreviewLibraryPath>
+    <NativePreviewLibraryPath Condition="!$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeBuildDir)\$(NativePreviewLibraryFileName)</NativePreviewLibraryPath>
+  </PropertyGroup>
+
+  <Target Name="BuildNativePreviewRuntime" BeforeTargets="AssignTargetPaths"
+          Condition="'$(SkipNativeRuntimeBuild)' != 'true' and '$(DesignTimeBuild)' != 'true' and '$(NativePreviewLibraryPath)' != ''">
+    <!-- #145: CMake's incremental build runs on every build (a no-op when nothing changed), so an edited native runtime
+         is rebuilt even when the library already exists. Without CMake an existing library is used as it is. -->
+    <Exec Command="cmake --version" IgnoreExitCode="true" StandardOutputImportance="Low" StandardErrorImportance="Low">
+      <Output TaskParameter="ExitCode" PropertyName="CmakeCheckExitCode" />
+    </Exec>
+    <Warning Text="CMake was not found in PATH; skipping native runtime build ($(NativePreviewLibraryPath))."
+             Condition="!Exists('$(NativePreviewLibraryPath)') and '$(CmakeCheckExitCode)' != '0'" />
+    <Message Importance="High" Text="CMake was not found in PATH; using the existing native runtime without rebuilding it ($(NativePreviewLibraryPath))."
+             Condition="Exists('$(NativePreviewLibraryPath)') and '$(CmakeCheckExitCode)' != '0'" />
+    <Exec Command="cmake -DSOURCE_DIR=&quot;$(NativeRuntimeSourceDir)&quot; -DBUILD_DIR=&quot;$(NativeRuntimeBuildDir)&quot; -DCONFIG=$(Configuration) -P &quot;$(MSBuildThisFileDirectory)BuildNativeLibrary.cmake&quot;"
+          Condition="'$(CmakeCheckExitCode)' == '0'" />
+    <ItemGroup Condition="Exists('$(NativePreviewLibraryPath)')">
+      <None Remove="$(NativePreviewLibraryPath);$(NativeRuntimeSourceDir)\build-native\Release\liberafx_native.dll;$(NativeRuntimeSourceDir)\build-native\Debug\liberafx_native.dll;$(NativeRuntimeSourceDir)\build-native\libliberafx_native.so;$(NativeRuntimeSourceDir)\build-native\libliberafx_native.dylib" />
+      <None Include="$(NativePreviewLibraryPath)" Link="$(NativePreviewLibraryFileName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

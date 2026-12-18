@@ -178,29 +178,43 @@ Not generated, cross-checked instead: the C++ structs that mirror particle words
 
 ## 4. C# calls the native Core (decision 2)
 
-New C ABI (in `LbInteropMath.h`, `Runtime/Core/LbInteropMath.cpp`):
+The C ABI as built (stage 1c, `LbInteropMath.h`, `Runtime/Core/LbInteropMath.cpp`):
 
 ```c
-/* One VM table operation over `lanes` values in columns (as liberafx::vm::columnKernel). Ok, Invalid or NonFinite. */
-LiberaResult libera_vm_evaluate(uint16_t op, const float* const* inputs, uint32_t inputCount,
-                                float* result, uint32_t lanes, uint32_t stride, uint8_t* status);
-/* The generated table row for `op` (types, offsets, batch). */
+/* The generated VM table: its size and one row (types, offsets, batch). */
+uint32_t     libera_vm_operation_count(void);
 LiberaResult libera_vm_operation_info(uint16_t op, LiberaVmOperationInfo* info);
-/* Fast and accurate scalar functions (LbFastMath, LbDeterministicMath) by id, over arrays. */
-LiberaResult libera_math_evaluate(uint32_t function, const float* a, const float* b, float* out, uint32_t count);
-/* GPU-policy guarded ops (zero for non-finite), Decompose, noise and random streams, as the GPU contract states. */
+/* One VM table operation over `lanes` lanes, inputs packed per lane; evaluateReference's bits.
+   LIBERA_ARITHMETIC_OVERFLOW (and the lane) for an Int32 error. */
+LiberaResult libera_vm_evaluate(uint16_t op, const float* inputs, uint32_t inputWords, float* result,
+                                uint32_t resultWords, uint32_t lanes, uint32_t* failedLane);
+/* The authored F-Curve (weighted tangents included) at `count` times: what the editor previews and bakes from. */
+LiberaResult libera_curve_sample(const LiberaCurveKey* keys, uint32_t keyCount, const double* times,
+                                 double* values, uint32_t count);
+/* A stateless built-in node of Core's own table, called once as the VM calls it. */
+LiberaResult libera_builtin_node_evaluate(const uint8_t typeId[16], const float* inputs, uint32_t inputWords,
+                                          float* outputs, uint32_t outputWords);
+/* The shared random rule. */
+uint32_t libera_random_word(uint32_t seed, uint32_t sampleIndex, uint32_t stream);
+double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream);
 ```
 
-- The converter and its tests reach these through one P/Invoke class next to the existing native bindings
-  (`Services/Preview` already loads `liberafx_native`).
-- Constant folding in the #270 converter IR uses `libera_vm_evaluate` (already the #270 rule).
+- **The editor and the command-line converter both ship `liberafx_native` beside the program and load it** (user
+  2026-12-18). Both convert through the same Core, so a package converted by either has the same bits. The build rule
+  is shared: `Tools/Packaging/Native/LiberaFxNative.targets` (imported by `LiberaFx.csproj` and
+  `Tools/Converter/LiberaFx.Converter.csproj`) runs CMake's incremental build through `BuildNativeLibrary.cmake`, which
+  locks the build directory so a solution build never builds it twice at once, and copies the library to the output
+  and publish folders. The release workflow copies the same library into `Editor` and `Converter`.
+- C# reaches Core through `Services/Native/CoreLibrary.cs` (it finds the library as the preview does:
+  `LIBERAFX_PREVIEW_NATIVE_LIBRARY`, beside the program, or `Runtime/build-native` in a checkout).
+- `FCurve.Evaluate` and the table bake (`FCurveLut.Bake`) call `libera_curve_sample` (`Models/Graph/CoreCurve.cs`);
+  the C# evaluator is gone. `Tests/CurveLutTests.cs` holds the digest of 400 random curves' samples and tables as the
+  C# evaluator gave them, so the move kept every bit. `ExpandWeightedCurves` (splitting weighted segments for the
+  package) still computes in C#; it moves next.
+- Constant folding in the #270 converter IR (pass 4) uses `libera_vm_evaluate`, in the editor and in the CLI alike.
 - C# twins (`GpuMath`, `GpuShaderMath`, `GpuDecompose`, `GpuNoise`, the value functions of `GpuRandom`) are deleted
   once their callers move. The `.lsl` stays checked by the C++ shim (`GpuMathParityTests`) and the engine GPU suites,
-  which now compare against Core directly.
-- `FCurve.Evaluate`: the LUT bake calls Core's curve evaluation (new `libera_curve_sample`) so table and exact-keys mode
-  share one implementation. Curve editor drawing may keep its own sampling (display only) until stage 3 decides.
-- `LiberaGpu.Core.Tests` then needs the native library. It is built in every CI job that runs .NET tests; the test
-  project copies it as `LiberaFx.csproj` does.
+  which compare against Core directly.
 
 ## 5. CPU / GPU difference tests over the whole operator set
 
@@ -492,9 +506,9 @@ Recommendation:
 | **0** | This note; decisions recorded | no | — |
 | **1a** (done) | `Operations.json` `gpuInstructions`; the generator writes the C++ table and the C# `GpuInstructionOpcode` (same 63 numbers as the hand-written enum) and scans the interpreter shaders | no | `--check` (shader scan included); .NET build; `GpuContractParityTests` (order, CPU links) |
 | **1b** | `GpuInstructions.generated.lsl`, interpreter literals → names; `Assets/Gpu/Layout.json` and its outputs (C++, `.lsl` struct, C#, Unity C#) | no | `shaders --verify`; `GpuContractParityTests` reads the JSON; **engine GPU suites (3 engines)** because shader text changes |
-| **1c** | C ABI `libera_vm_evaluate`, `libera_vm_operation_info`, `libera_math_evaluate` and the P/Invoke class; move the twin tests to it; delete the C# twins | no | ctest for the ABI; the moved .NET tests |
+| **1c** | C ABI (§4) and `CoreLibrary`; the converter CLI ships and loads Core; `FCurve` through Core; move the twin tests to the ABI; delete the C# twins | no | ctest for the ABI; the moved .NET tests; fixtures-regen; packaging-verify |
 | **2** | Rename per §6 (GPU half, then CPU half) | **yes** | full .NET; `shaders --verify`; engine run once |
-| **3** | Operator vectors and the CPU / GPU difference tests over every linked operation (§5); `FCurve.Evaluate` and the SDF bake decided | no | new ctest; engine GPU suites |
+| **3** | Operator vectors and the CPU / GPU difference tests over every linked operation (§5); `ExpandWeightedCurves` and the SDF bake through Core | no | new ctest; engine GPU suites |
 | **4** | `EffectWorld` phase files (§7) | no | full ctest; engine runs |
 
 Stage 1b and stage 2 both regenerate the engine shaders. If the naming decision comes early, run them as one engine
@@ -507,3 +521,4 @@ pass.
 3. ~~Pack ids~~: decided, `<owner>.nodes.<area>` with the reserved `libera.` prefix (§8.2).
 4. ~~Project interpreter variants, CPU sides, pack selection~~: decided (§8, top). The contract goes in #294, the rest in
    #293.
+5. ~~Does the command-line converter load Core?~~ Yes, always, shipped beside it (user 2026-12-18, §4).

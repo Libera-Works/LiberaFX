@@ -140,86 +140,8 @@ public static class FCurve
         }
     }
 
-    public static double Evaluate(FCurveSnapshot curve, double timeSeconds)
-    {
-        var keys = curve.Keys;
-        if (keys.Count == 0) return 0;
-        if (timeSeconds <= keys[0].TimeSeconds) return keys[0].Value;
-        if (timeSeconds >= keys[^1].TimeSeconds) return keys[^1].Value;
-        var low = 0;
-        var high = keys.Count - 1;
-        while (high - low > 1)
-        {
-            var middle = low + (high - low) / 2;
-            if (timeSeconds <= keys[middle].TimeSeconds) high = middle;
-            else low = middle;
-        }
-        {
-            var left = keys[low];
-            var right = keys[high];
-            var span = right.TimeSeconds - left.TimeSeconds;
-            var t = (timeSeconds - left.TimeSeconds) / span;
-            return left.Interpolation switch
-            {
-                CurveInterpolation.Constant => timeSeconds < right.TimeSeconds ? left.Value : right.Value,
-                CurveInterpolation.Linear => left.Value + (right.Value - left.Value) * t,
-                CurveInterpolation.Cubic => EvaluateCubic(left, right, span, t),
-                _ => throw new InvalidDataException("Unknown interpolation.")
-            };
-        }
-
-    }
-
-    private static double EvaluateCubic(FCurveKey left, FCurveKey right, double span, double t)
-    {
-        if (Math.Abs(left.OutWeight - DefaultTangentWeight) < 1e-9 &&
-            Math.Abs(right.InWeight - DefaultTangentWeight) < 1e-9)
-        {
-            return (2 * t * t * t - 3 * t * t + 1) * left.Value +
-                   (t * t * t - 2 * t * t + t) * span * left.OutSlope +
-                   (-2 * t * t * t + 3 * t * t) * right.Value +
-                   (t * t * t - t * t) * span * right.InSlope;
-        }
-
-        var w0 = Math.Clamp(left.OutWeight, 0.01, 0.99);
-        var w1 = Math.Clamp(right.InWeight, 0.01, 0.99);
-        var x1 = w0;
-        var x2 = 1.0 - w1;
-        var lo = 0.0;
-        var hi = 1.0;
-        var u = t;
-        for (var iter = 0; iter < 8; iter++)
-        {
-            var inv = 1.0 - u;
-            var x = 3 * inv * inv * u * x1 + 3 * inv * u * u * x2 + u * u * u;
-            var err = x - t;
-            if (Math.Abs(err) < 1e-9)
-            {
-                break;
-            }
-            if (err < 0)
-            {
-                lo = u;
-            }
-            else
-            {
-                hi = u;
-            }
-            var dx = 3 * inv * inv * x1 + 6 * inv * u * (x2 - x1) + 3 * u * u * (1.0 - x2);
-            var next = dx > 1e-9 ? u - err / dx : (lo + hi) * 0.5;
-            u = next > lo && next < hi ? next : (lo + hi) * 0.5;
-        }
-
-        var oneMinusU = 1.0 - u;
-        var y0 = left.Value;
-        var y1 = left.Value + w0 * span * left.OutSlope;
-        var y2 = right.Value - w1 * span * right.InSlope;
-        var y3 = right.Value;
-        return oneMinusU * oneMinusU * oneMinusU * y0 +
-               3 * oneMinusU * oneMinusU * u * y1 +
-               3 * oneMinusU * u * u * y2 +
-               u * u * u * y3;
-    }
+    /// <summary>The curve's value at a time, evaluated by Core (<see cref="CoreCurve"/>, #291).</summary>
+    public static double Evaluate(FCurveSnapshot curve, double timeSeconds) => CoreCurve.Of(curve).Evaluate(timeSeconds);
 
     public static IReadOnlyList<FCurveKey> ExpandWeightedCurves(IReadOnlyList<FCurveKey> keys)
     {
