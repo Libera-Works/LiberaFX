@@ -537,7 +537,7 @@ Fields (`field_capture` is 0.0003–0.12 ms). Two steps on grids took the time, 
   grids with a one-cell border at rest, and the working grids are reused.
 
 Both are the steps themselves, so every Field with Linger and every Simulation Field gains, whatever feeds it. Release
-builds, one lane, 300 frames after no warm-up, five interleaved rounds under the measure lock, median ms per frame
+builds, one lane, the first 300 frames, five interleaved rounds under the measure lock, median ms per frame
 (2026-12-18):
 
 | Sample | Before | After | What ran |
@@ -548,6 +548,12 @@ builds, one lane, 300 frames after no warm-up, five interleaved rounds under the
 | `FieldParticleVortex` | 0.385 | 0.398 | neither |
 | `FieldWebLines` | 0.740 | 0.738 | neither |
 | `CpuFountain` | 0.013 | 0.013 | no Field |
+
+These numbers are higher than the 0.60–0.68 ms of `FieldVortexPuff` (and 0.36 ms of `FieldImplodeExplode`) elsewhere on
+this page. The sample, the one lane and the 700 live particles are the same; the frames are not. Those runs average 600
+frames after 300 warm-up frames, and the puff ends inside that window (0 live particles at its end), so frames with
+nothing to do lower the mean. The table here averages the first 300 frames, all of them while the puff plays. The same
+two builds in the 300 + 600 window, without the measure lock: 0.637 before, 0.277 after.
 
 Bits: the checksum of every frame of all 94 sample packages is unchanged (plain, fixed step 30 Hz, changing time scale;
 1, 2 and 8 lanes). The lingering wind used to add neighbours in the order of the standard library's hash map, which
