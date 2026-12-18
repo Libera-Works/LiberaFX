@@ -201,7 +201,7 @@ internal static partial class ShaderSdkTests
                             "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint smoothing; uint end; uint right;\n" +
                                 "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),uint(1),segment,plane,smoothing,end,right);\n    vec3 d;\n" +
                                 "    vec3 p=LiberaTopologyStripCurve(vec3(0.0),vec3(1.0),vec3(2.0),vec3(3.0),0.5,d);\n" +
-                                "    VERTEX=p+LiberaTopologyStripSide(LiberaTopologyStripSafeNormal(d,vec3(1.0,0.0,0.0)),vec3(0.0,1.0,0.0),vec3(0.0),d,plane)*float(right);\n}\n",
+                                "    VERTEX=p+LiberaTopologyStripSide(LiberaTopologyStripSafeNormal(d,vec3(1.0,0.0,0.0)),vec3(0.0,1.0,0.0),vec3(0.0),plane)*float(right);\n}\n",
                             _ => "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
                                 "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n" +
                                 "    p.spriteCurrent=vec4(0.0); p.spriteNext=vec4(0.0); p.spriteTime=vec4(0.0);\n" +

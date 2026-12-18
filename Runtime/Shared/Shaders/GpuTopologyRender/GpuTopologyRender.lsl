@@ -187,7 +187,7 @@ void FrameMain(uint3 id)
             if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
             if (length(side) <= 0.000000000001 && hasPrevious)
                 side = LiberaTopologyStripSafeNormal(previousSide - tangent * dot(previousSide, tangent), float3(0.0, 0.0, 0.0));
-            if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, float3(0.0, 0.0, 0.0), float3(0.0, 0.0, 0.0), tangent, 0u);
+            if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, float3(0.0, 0.0, 0.0), float3(0.0, 0.0, 0.0), 0u);
             if (hasPrevious && dot(side, previousSide) < 0.0) side = -side;
             // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
             float3 reference = cross(side, tangent);

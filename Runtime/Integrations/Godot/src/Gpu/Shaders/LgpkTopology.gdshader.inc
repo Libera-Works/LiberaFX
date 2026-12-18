@@ -82,8 +82,10 @@ void vertex() {
             if (LiberaTopologyStripParallel(tangent, reference))
                 spare = (sim_to_world * vec4(LiberaTopologyStripSpare(floatBitsToUint(strip.y),
                     floatBitsToUint(topology_point(b, 2u).y), t), 0.0)).xyz;
-            vec3 side = LiberaTopologyStripSide(tangent, reference, spare,
-                (sim_to_world * vec4(LiberaTopologyStripGuide(before, point_a.xyz, point_b.xyz, after, t), 0.0)).xyz, plane);
+            vec3 side = LiberaTopologyStripSide(tangent, reference, spare, plane);
+            if (t > 0.0 && t < 1.0)
+                side = LiberaTopologyStripHold(side, tangent, reference,
+                    (sim_to_world * vec4(LiberaTopologyStripGuide(before, point_a.xyz, point_b.xyz, after, t), 0.0)).xyz, plane);
             float half_width = 0.5 * width * topology_width_to_host;
             vec3 corner = host + side * (right != 0u ? half_width : -half_width);
             vec4 projected = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(corner, 1.0));

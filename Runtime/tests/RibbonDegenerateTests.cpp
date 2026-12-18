@@ -225,9 +225,12 @@ void checkGpu(const Case& c, const std::vector<V3>& cpuSides)
                         const auto reference = c.facing == 1 ? gr::float3(float(c.camera.x), float(c.camera.y), float(c.camera.z)) - host
                             : c.facing == 2 ? gr::float3(float(c.camera.x), float(c.camera.y), float(c.camera.z))
                                             : gr::float3(float(c.up.x), float(c.up.y), float(c.up.z));
-                        const auto side = gr::LiberaTopologyStripSide(tangent, reference,
-                            gr::LiberaTopologyStripSpare(spareBits(a), spareBits(b), t),
-                            gr::LiberaTopologyStripGuide(p0, position(a), position(b), p3, t), plane);
+                        const auto spare = gr::LiberaTopologyStripParallel(tangent, reference)
+                            ? gr::LiberaTopologyStripSpare(spareBits(a), spareBits(b), t) : gr::float3(0, 0, 0);
+                        auto side = gr::LiberaTopologyStripSide(tangent, reference, spare, plane);
+                        if (t > 0 && t < 1)
+                            side = gr::LiberaTopologyStripHold(side, tangent, reference,
+                                gr::LiberaTopologyStripGuide(p0, position(a), position(b), p3, t), plane);
                         sideAt[end] = side;
                         const auto half = 0.5f * width;
                         const auto left = v3(host - side * half);

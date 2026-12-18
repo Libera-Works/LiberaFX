@@ -62,8 +62,10 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     float3 spare = float3(0.0, 0.0, 0.0);
     if (LiberaTopologyStripParallel(tangent, reference))
         spare = LIBERA_TRANSFORM(SimToHost, float4(LiberaTopologyStripSpare(asuint(strip.y), asuint(LIBERA_LOAD(Points, b * 3u + 2u).y), t), 0.0)).xyz;
-    float3 side = LiberaTopologyStripSide(tangent, reference, spare,
-        LIBERA_TRANSFORM(SimToHost, float4(LiberaTopologyStripGuide(p0, p1, p2, p3, t), 0.0)).xyz, plane);
+    float3 side = LiberaTopologyStripSide(tangent, reference, spare, plane);
+    if (t > 0.0 && t < 1.0)
+        side = LiberaTopologyStripHold(side, tangent, reference,
+            LIBERA_TRANSFORM(SimToHost, float4(LiberaTopologyStripGuide(p0, p1, p2, p3, t), 0.0)).xyz, plane);
     float halfWidth = 0.5 * width * LIBERA_CONST(WidthToHost);
     float3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     float4 projected = LIBERA_TRANSFORM(ViewProjection, float4(corner3, 1.0));

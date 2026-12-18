@@ -128,7 +128,8 @@ float3 LiberaTopologyStripCurve(float3 p0, float3 p1, float3 p2, float3 p3, floa
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(float3 tangent, float3 reference)
 {
-    return !(length(cross(tangent, reference)) > 0.00001 * length(reference));
+    float3 side = cross(tangent, reference);
+    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
@@ -152,13 +153,12 @@ float3 LiberaTopologyStripGuide(float3 p0, float3 p1, float3 p2, float3 p3, floa
 
 // The unit direction across the strip in host space: across the host tangent and the reference
 // (towards the camera, or the fixed up). Where the reference is parallel to the strip the point's spare direction
-// (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. The side
-// keeps the sign the guide direction (host space, LiberaTopologyStripGuide) gives. Plane 1 of a cross ribbon is turned a
-// quarter about the tangent.
-float3 LiberaTopologyStripSide(float3 tangent, float3 reference, float3 spare, float3 guide, uint plane)
+// (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. Plane 1 of a cross ribbon
+// is turned a quarter about the tangent.
+float3 LiberaTopologyStripSide(float3 tangent, float3 reference, float3 spare, uint plane)
 {
     float3 side = cross(tangent, reference);
-    if (length(spare) > 0.000001 && LiberaTopologyStripParallel(tangent, reference))
+    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
@@ -167,10 +167,19 @@ float3 LiberaTopologyStripSide(float3 tangent, float3 reference, float3 spare, f
         side = cross(tangent, axis);
     }
     side = LiberaTopologyStripSafeNormal(side, float3(0.0, 0.0, 1.0));
-    float3 steady = LiberaTopologyStripSafeNormal(guide, float3(0.0, 0.0, 0.0));
-    if (!LiberaTopologyStripParallel(steady, reference) && dot(side, cross(steady, reference)) < 0.0) side = -side;
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
+}
+
+// The side inside a smoothed segment (0 < t < 1) with the sign the guide direction (host space,
+// LiberaTopologyStripGuide) gives it.
+float3 LiberaTopologyStripHold(float3 side, float3 tangent, float3 reference, float3 guide, uint plane)
+{
+    float3 steady = LiberaTopologyStripSafeNormal(guide, float3(0.0, 0.0, 0.0));
+    if (LiberaTopologyStripParallel(steady, reference)) return side;
+    float3 across = cross(steady, reference);
+    if (plane == 1u) across = cross(tangent, across);
+    return dot(side, across) < 0.0 ? -side : side;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -306,8 +315,10 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     float3 spare = float3(0.0, 0.0, 0.0);
     if (LiberaTopologyStripParallel(tangent, reference))
         spare = mul(_SimToHost,float4(LiberaTopologyStripSpare(asuint(strip.y), asuint(_Points[b * 3u + 2u].y), t), 0.0)).xyz;
-    float3 side = LiberaTopologyStripSide(tangent, reference, spare,
-        mul(_SimToHost,float4(LiberaTopologyStripGuide(p0, p1, p2, p3, t), 0.0)).xyz, plane);
+    float3 side = LiberaTopologyStripSide(tangent, reference, spare, plane);
+    if (t > 0.0 && t < 1.0)
+        side = LiberaTopologyStripHold(side, tangent, reference,
+            mul(_SimToHost,float4(LiberaTopologyStripGuide(p0, p1, p2, p3, t), 0.0)).xyz, plane);
     float halfWidth = 0.5 * width * _WidthToHost;
     float3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     float4 projected = mul(_ViewProjection,float4(corner3, 1.0));
