@@ -107,6 +107,13 @@ internal static partial class CameraWeatherTests
             Require(Close(Draw([3, 2.5, -4], [100, 0, 0]).Position, [103, 2.5, -4]), "Inside the box nothing changes but the cell.");
             Require(Close(Draw([0, 3.5, 0], [100, 0, 0]).Position, [100, -0.5, 0]), "Above the top face it comes back from below.");
             Require(Close(Draw([7, 0, 0], [0, 0, 0]).Position, [-3, 0, 0]), "Beyond +x it comes back at -x.");
+            // #285: two cameras that draw one effect take turns on one graph; each gets its own wrap, and the first one's
+            // is unchanged after the second.
+            var first = Draw([1, 0, 2], [100, 0, 0]);
+            var second = Draw([1, 0, 2], [-50, 0, 30]);
+            var again = Draw([1, 0, 2], [100, 0, 0]);
+            Require(Close(first.Position, [101, 0, 2]) && Close(second.Position, [-49, 0, 32]), "Each camera evaluates its own wrap.");
+            Require(first.Position.SequenceEqual(again.Position) && first.Fade == again.Fade, "A second camera must not change the first one's result.");
             // Edge Fade: 1 deep inside, 0.5 half a metre from a face (fade 1 m), 0 at the face.
             Require(Math.Abs(Draw([0, 1, 0], [0, 0, 0]).Fade - 1) < 1e-9, "Edge Fade is 1 inside.");
             Require(Math.Abs(Draw([4.5, 1, 0], [0, 0, 0]).Fade - 0.5) < 1e-9, "Edge Fade is 0.5 half a metre from a face.");
