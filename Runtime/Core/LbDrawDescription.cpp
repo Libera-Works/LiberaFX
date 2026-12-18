@@ -255,17 +255,27 @@ auto Reader::renderGraph(const json::Value& value, std::string_view where, Kind 
     return true;
 }
 
-// #285 the draw's view dependence (absent = 0); only the defined bits.
+auto viewDependenceBits(const json::Value& item, bool ribbon, std::uint32_t& out) -> const char*
+{
+    if (!item.has("viewDependent")) return nullptr;
+    const auto& value = item["viewDependent"];
+    const auto number = value.number();
+    if (!value.isNumber() || !(number >= 0 && number <= kLbViewDependentAll) ||
+        number != static_cast<double>(static_cast<std::uint32_t>(number)))
+        return "must be a whole number of ViewDependence bits (0..15); compile the package again if another version wrote it";
+    const auto bits = static_cast<std::uint32_t>(number);
+    const auto sort = item["sortMode"].string();
+    if (((bits & kLbViewDependentSort) && (ribbon || (sort != "viewDepth" && sort != "distance"))) ||
+        ((bits & kLbViewDependentRibbonFacing) && !ribbon))
+        return "does not fit this draw; another version compiled the package: compile it again";
+    out = bits;
+    return nullptr;
+}
+
 auto viewDependence(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
 {
-    if (!item.has("viewDependent")) return true;
-    const auto& value = item["viewDependent"];
-    const auto bits = value.number();
-    if (!value.isNumber() || !(bits >= 0 && bits <= kLbViewDependentAll) ||
-        bits != static_cast<double>(static_cast<std::uint32_t>(bits)))
-        return reader.fail(path + ".viewDependent", "must be a whole number of ViewDependence bits (0..15)");
-    draw.viewDependent = static_cast<std::uint32_t>(bits);
-    return true;
+    const auto* problem = viewDependenceBits(item, draw.kind == Kind::Ribbon, draw.viewDependent);
+    return !problem || reader.fail(path + ".viewDependent", problem);
 }
 
 } // namespace liberafx::draw::detail

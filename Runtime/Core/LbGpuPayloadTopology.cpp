@@ -1,5 +1,6 @@
 // #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): a program's topology draws (GPU Ribbon Renderers with their Custom
 // Topology and Ribbon Render Graph packets), World Field source and Particle Field rows.
+#include "LbDrawDescriptionDetail.h"
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/gpu/LbGpuEventSpawn.h"
@@ -84,15 +85,8 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
     if (entry.has("publishOnly") && !flag("publishOnly", draw.publishOnly)) return reader.fail(where + ".publishOnly", "expected a boolean");
     if (entry.has("loop") && !flag("loop", draw.loop)) return reader.fail(where + ".loop", "expected a boolean");
     if (entry.has("direct") && !flag("direct", draw.direct)) return reader.fail(where + ".direct", "expected a boolean");
-    if (entry.has("viewDependent")) // #285
-    {
-        const auto& value = entry["viewDependent"];
-        const auto bits = value.number();
-        if (!value.isNumber() || !(bits >= 0 && bits <= draw::kLbViewDependentAll) ||
-            bits != static_cast<double>(static_cast<std::uint32_t>(bits)))
-            return reader.fail(where + ".viewDependent", "must be a whole number of ViewDependence bits (0..15)");
-        draw.viewDependent = static_cast<std::uint32_t>(bits);
-    }
+    if (const auto* problem = draw::detail::viewDependenceBits(entry, true, draw.viewDependent)) // #285
+        return reader.fail(where + ".viewDependent", problem);
     if (entry.has("links") && !whole("links", 2, draw.links)) return reader.fail(where + ".links", "expected 0, 1 (Stretch) or 2 (Bend)");
 
     if (entry.has("texture")) return reader.fail(where + ".texture", "a ribbon takes its texture through its material");

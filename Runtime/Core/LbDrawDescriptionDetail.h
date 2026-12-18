@@ -44,7 +44,10 @@ void mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials, std::ve
 
 // A Ribbon renderer entry of cpuParticles[] (LbDrawDescriptionRibbon.cpp).
 auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
-// #285 the draw's "viewDependent" bits (absent = 0).
+// #285 "viewDependent" of a CPU or GPU draw (absent = 0). Null, or why it is refused: a bit that does not fit the draw
+// (Sort without a View Depth / Distance sort, RibbonFacing on anything but a ribbon) means the package was compiled
+// before the bits were renumbered, which would otherwise load and be evaluated for the wrong reason.
+auto viewDependenceBits(const json::Value& item, bool ribbon, std::uint32_t& out) -> const char*;
 auto viewDependence(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
 
 // The configuration's proceduralResources (LbDrawDescriptionProcedural.cpp): out.procedural and proceduralBytes.

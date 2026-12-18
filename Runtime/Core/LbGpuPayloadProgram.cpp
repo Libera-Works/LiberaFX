@@ -1,5 +1,6 @@
 // #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): one GPU particle program's delivery: metadata, kernels and their
 // packets, resources (FlowMap, Field, Scene Depth and generated slots), constraints and renderer bindings.
+#include "LbDrawDescriptionDetail.h"
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbParticleSprite.h"
@@ -289,15 +290,8 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
             !validParticleSortSettings({out.sortMode, out.sortMethod, out.sortResolution}))
             return reader.fail(where + ".sortMethod", "must be exact, cells (sortResolution 2..8) or buckets (16..512), with sortMode viewDepth or distance (#226)");
     }
-    if (item.has("viewDependent")) // #285
-    {
-        const auto& value = item["viewDependent"];
-        const auto bits = value.number();
-        if (!value.isNumber() || !(bits >= 0 && bits <= draw::kLbViewDependentAll) ||
-            bits != static_cast<double>(static_cast<std::uint32_t>(bits)))
-            return reader.fail(where + ".viewDependent", "must be a whole number of ViewDependence bits (0..15)");
-        out.viewDependent = static_cast<std::uint32_t>(bits);
-    }
+    if (const auto* problem = draw::detail::viewDependenceBits(item, false, out.viewDependent)) // #285
+        return reader.fail(where + ".viewDependent", problem);
     if (!spriteAnimation(reader, item["spriteAnimation"], where + ".spriteAnimation", out.spriteAnimation) ||
         !renderProgram(reader, item["renderGraph"], where + ".renderGraph", out.kind, false, out.renderGraph) ||
         !reader.target(item["target"], where, out.target) || !bounds(reader, item, where, out.bounds))

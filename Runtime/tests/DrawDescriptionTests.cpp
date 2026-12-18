@@ -440,15 +440,21 @@ void corpus(const std::filesystem::path& directory)
 }
 } // namespace
 
-// #285 "viewDependent": absent = 0, the defined bits pass through, anything else is rejected.
+// #285 "viewDependent": absent = 0, the bits that fit the draw pass through, anything else is rejected.
 void viewDependenceRules()
 {
     auto description = RenderDescription{};
     require(describe(config(""), description) == Result::Ok && description.draws[0].viewDependent == 0);
     const auto with = [](const std::string& bits) { return config(R"({"kind":"framebuffer"},"viewDependent":)" + bits); };
-    require(describe(with("9"), description) == Result::Ok &&
-        description.draws[0].viewDependent == (kLbViewDependentViewRows | kLbViewDependentRibbonFacing));
-    require(describe(with("15"), description) == Result::Ok && description.draws[0].viewDependent == kLbViewDependentAll);
+    const auto sorted = [&](const std::string& bits) { return with(bits + R"(,"sortMode":"viewDepth")"); };
+    require(describe(with("3"), description) == Result::Ok &&
+        description.draws[0].viewDependent == (kLbViewDependentViewRows | kLbViewDependentProjection));
+    require(describe(sorted("5"), description) == Result::Ok &&
+        description.draws[0].viewDependent == (kLbViewDependentViewRows | kLbViewDependentSort));
+    // A package from before the renumbering (4 = LOD Fade, 8 = Sort, 16 = RibbonFacing) is refused, not misread.
+    rejects(with("4"));
+    rejects(sorted("8"));
+    rejects(sorted("12"));
     rejects(with("16"));
     rejects(with("-1"));
     rejects(with("1.5"));

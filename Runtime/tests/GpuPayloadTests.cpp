@@ -503,7 +503,7 @@ void rendererRules()
         auto plainPayload = ScopePayload{};
         require(read(withPrograms(R"("filterLength":0}])", R"("filterLength":0}])"), plainPayload) == Result::Ok &&
             plainPayload.programs[0].topologyDraws[0].viewDependent == 0);
-        for (const auto* bad : {"16", "-1", "1.5", "\"1\""})
+        for (const auto* bad : {"4", "16", "-1", "1.5", "\"1\""})
             rejects(withPrograms(R"("filterLength":0}])", std::string(R"("filterLength":0,"viewDependent":)") + bad + "}]"), "viewDependent");
     }
     rejects(withPrograms(R"("uvMode":0)", R"("uvMode":4)"));

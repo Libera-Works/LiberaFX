@@ -356,7 +356,9 @@ the same for every node: no node patterns get special treatment.
 ### Status (2026-12-17)
 
 - **Package and ABI.** `viewDependent` bits on every CPU draw (sprite, model, decal, metaball, ribbon), every GPU
-  renderer binding and every GPU topology (ribbon) draw; Core reads and checks them (0..31, since 2026-12-18 0..15 without LOD Fade); C ABI
+  renderer binding and every GPU topology (ribbon) draw; Core reads and checks them (0..31, since 2026-12-18 0..15
+  without LOD Fade: Sort 4, RibbonFacing 8; a bit that does not fit the draw is refused with "compile it again", so a
+  package with the old values is never misread); C ABI
   `LiberaDrawInfo.viewDependent` (344 bytes), `LiberaGpuRendererInfo.viewDependent` (296),
   `LiberaGpuTopologyInfo.viewDependent` (384), `LIBERA_VIEW_DEPENDENT_*`. Render Graph inputs that reach no Render
   Output slot do not count (the default metaball graph's unconnected Render View).

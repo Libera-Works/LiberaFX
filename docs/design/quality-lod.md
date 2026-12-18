@@ -428,7 +428,8 @@ the switch has gone, so an artist can fade one, the other, both or neither. It r
   once (Unreal GPU sprites and models still run their Render Graph in the copy's write). CPU sprites, models and metaballs
   are still built once more per group. A CPU ribbon shares its strip. All of it only while a window runs.
 - **Reads 1 (fully shown):** decals in every engine (user decision 2026-12-16, option b, for Unreal and Unity; Godot's
-  faded through the Render Graph node and stopped with it), render-target slots, and ribbons with a Procedural Material
+  faded per camera through the Render Graph node (#249) and stopped with it: **pending the user's confirmation**,
+  2026-12-18), render-target slots, and ribbons with a Procedural Material
   (they draw its baked texture).
 - #254 build skip: decals (Unreal CPU/GPU, Godot CPU, Unity) and Unreal GPU ribbon surfaces build nothing while no view
   draws them. CPU ribbons (#258, every engine): `Geometry::setBuildMesh(false)` keeps the Trail history, the topology
