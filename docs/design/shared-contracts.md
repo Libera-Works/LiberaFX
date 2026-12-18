@@ -550,11 +550,16 @@ is always one of them). Core compares it with its own; a package that does not m
 the pack whose `table` differs or is missing. The hash covers the contract (numbers, names, layout), not the maths: a
 shader bug fix does not refuse packages.
 
-**Owner prefix.** A project's pack ids use the same owner as its material parameters (#300): `materialParameters.owner`
-in `project.lfxsettings` is the one setting. #293 must read it, not add a second one.
+**Room for #225.** #225 replaces the fixed 80-byte particle record with a declared layout, whose stride differs per
+program. It must then take the stride out of the hashed text and store it in header byte 8 (the instruction size, always
+32, which the hash already covers).
 
-**Existing files.** Format versions stay 1 and a bare name (`"Add"`) is not read. Bundled samples and frozen past assets
-hold bare names, so a tool rewrites only the `op` values, byte for byte otherwise; `expected.json` must not change.
+**Owner prefix.** A project's pack ids use the same owner as its material parameters (#300): the top-level `owner` in
+`project.lfxsettings` is the one setting. #293 must read it, not add a second one.
+
+**Existing files.** Format versions stay 1 and a bare name (`"Add"`) is not read: the error gives the node, the name and
+how to convert the file. A tool rewrites only the `op` values of GPU nodes and keeps every other byte; bundled samples are
+converted with it. Frozen past assets are never edited, so what happens to them waits for the user's decision.
 
 ## 9. Stages
 
