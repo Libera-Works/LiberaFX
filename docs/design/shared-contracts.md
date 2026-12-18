@@ -522,6 +522,40 @@ Recommendation:
 3. Project packs start with `graph` and `lsl` operators. `handler` DLLs for projects come with the same release.
    They use the same interface, so there is no extra cost; the cost is the public API.
 
+### 8.6 #294: names, numbers and the table hash (design, 2026-12-18)
+
+**Where a name is written and read.** The full name is `<pack id>/<operator id>`; `libera.nodes.gpu` is the pack of
+every operator LIBERA FX ships (by name only; moving the code is #293).
+
+| Place | Form |
+|---|---|
+| Graph JSON: a GPU node's `op` (projects, undo history, the program's `canonicalJson` in a package) | `"libera.nodes.gpu/Add"`, written and read by `GpuNode.Op`'s JSON converter. A name without a pack, or of a pack that is not there, is an error that names it |
+| Package: every JSON object that carries an LGPK packet (a program's kernels, GPU and CPU renderer Render Graphs, ribbon Render Graphs, Custom Topology) | `operators`: `[{ "op": 3, "name": "libera.nodes.gpu/Add" }]`, one entry per operator the packet uses; `operatorPacks`: `[{ "id": "libera.nodes.gpu", "table": "<8 hex digits>" }]` |
+| LGPK packet | the low 16 bits of an instruction are a key into `operators`, and byte 24 of the header is the **instruction table hash** (it held the particle stride, always 80, which the hash now covers) |
+
+**Resolved once, at load.** Core looks each name up in the engine's table while it validates the packet and, only if the
+engine's number differs from the key, writes the engine's number into the loaded copy. The converter uses the engine
+numbers as keys, so for the built-in pack nothing is rewritten. The GPU sees numbers only: no cost per frame, and no
+shader change.
+
+**Numbers.** 0..1023 belong to `libera.nodes.gpu`: a number in `Assets/Vm/Operations.json` is never reused or changed,
+a new operator takes the next free one, and `Tools/Write-VmOperations.py` refuses one outside the range. Packs start at
+1024, numbered by pack id, then operator id (ordinal order), up to 65535 (the packet's 16 bits). A pack's numbers may
+therefore change when a project adds another pack; names make packages survive that.
+
+**The hash.** A pack's table hash is the first 32 bits of the SHA-256 of a text: the pack id, the instruction size, the
+particle stride, then `number id` per instruction. The built-in one is generated into C++ and C# beside the table. The
+header's hash is FNV-1a (32 bits) over `id=table` lines of the packs the packet uses, in ordinal order (the built-in pack
+is always one of them). Core compares it with its own; a package that does not match is refused, and the message names
+the pack whose `table` differs or is missing. The hash covers the contract (numbers, names, layout), not the maths: a
+shader bug fix does not refuse packages.
+
+**Owner prefix.** A project's pack ids use the same owner as its material parameters (#300): `materialParameters.owner`
+in `project.lfxsettings` is the one setting. #293 must read it, not add a second one.
+
+**Existing files.** Format versions stay 1 and a bare name (`"Add"`) is not read. Bundled samples and frozen past assets
+hold bare names, so a tool rewrites only the `op` values, byte for byte otherwise; `expected.json` must not change.
+
 ## 9. Stages
 
 | Stage | Content | Needs the naming decision | Tests |
