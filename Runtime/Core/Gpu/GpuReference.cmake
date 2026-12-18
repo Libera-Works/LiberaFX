@@ -2,6 +2,13 @@
 # (libera_gpu_pure_operation, LbInteropGpuReference.cpp): the values the converter's tests and the engine GPU references
 # expect, with no hand-written copy of the shader maths. The shader text becomes C++ at configure time (see LbLslCpp.h):
 # float literals get an f suffix, a swizzle .xyz becomes the call .xyz(), and `inout T name` becomes `T& name`.
+# A tools-only function: an exported engine SDK holds no .lsl sources (its shaders are generated), so it builds Core
+# without it and LIBERAFX_GPU_REFERENCE stays OFF.
+set(LIBERAFX_GPU_REFERENCE OFF)
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl")
+    return()
+endif()
+set(LIBERAFX_GPU_REFERENCE ON)
 set(LIBERAFX_GPU_REFERENCE_SHADERS LiberaMath Random GpuSupport GpuInterpreterCore)
 set(LIBERAFX_GPU_REFERENCE_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated/gpu-reference")
 foreach(shader IN LISTS LIBERAFX_GPU_REFERENCE_SHADERS)
