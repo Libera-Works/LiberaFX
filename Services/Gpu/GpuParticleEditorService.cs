@@ -201,18 +201,20 @@ public static class GpuParticleEditorService
         var value = parameters?.FirstOrDefault(p => p.Id == ParameterId)?.Value;
         if (value is null || value.Value.GetRawText() == "{}")
             return InitialState(id, kind ?? Kind);
-        if (!IsStateValue(value.Value)) throw new InvalidDataException("Invalid GPU workspace state.");
-        try { return value.Value.Deserialize<GpuEditorState>(Json)!; }
-        catch (JsonException exception) when (value.Value.TryGetProperty("program", out var program) &&
-            GpuOperatorNames.Problem(program) is not null)
-        {
-            throw new JsonException($"GPU Particle {id:D}: {GpuOperatorNames.Problem(program)}", exception);
-        }
+        if (!IsStateValue(value.Value))
+            throw new InvalidDataException(OperatorProblem(value.Value) is { } problem
+                ? $"GPU Particle {id:D}: {problem}" : "Invalid GPU workspace state.");
+        return value.Value.Deserialize<GpuEditorState>(Json)!;
     }
 #if !LIBERAFX_CONVERTER
     public static GpuProgram ReadProgram(GraphNodeViewModel node) => ReadState(node).Program;
 #endif
     public static GpuProgram ReadProgram(GraphNodeSnapshot node) => ReadState(node).Program;
+
+    /// <summary>#294: the first GPU node of a saved state whose operator name cannot be read; null when all can.</summary>
+    public static string? OperatorProblem(JsonElement state) =>
+        state.ValueKind == JsonValueKind.Object && state.TryGetProperty("program", out var program)
+            ? GpuOperatorNames.Problem(program) : null;
 
     public static bool IsStateValue(JsonElement value)
     {

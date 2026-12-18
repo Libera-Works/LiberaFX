@@ -103,6 +103,8 @@ internal static class GpuProgramExportTests
                 unsafe { Check(new Guid(new ReadOnlySpan<byte>(info.NodeId, 16), bigEndian: true) == node.Id, "the delivery's nodeId"); }
             });
 
+        OperatorNames(repositoryRoot, program, bytes);
+
         // The old source bundle envelope (kernels[].packet, textures[].objectPath) is not a program delivery.
         var old = JsonNode.Parse(bytes)!.AsObject();
         old["kernels"] = new JsonArray(bundle.RegisterKernels.Select(kernel => (JsonNode)new JsonObject
@@ -115,6 +117,43 @@ internal static class GpuProgramExportTests
         var result = libera_gpu_payload_read_program(oldBytes, (ulong)oldBytes.Length, out var rejected, message, (ulong)message.Length);
         Check(result != Ok && rejected == IntPtr.Zero, "the old SourceExport bundle envelope is rejected");
         Console.WriteLine("GPU program export: exported, white and gpu_export_bundle deliveries read through Core; the old bundle envelope is rejected.");
+    }
+
+    // #294: names in graphs and packages, and the refusals a user sees.
+    private static void OperatorNames(string repositoryRoot, GpuProgram program, byte[] delivery)
+    {
+        foreach (var op in Enum.GetValues<GpuOp>())
+            Check(GpuOperatorNames.TryParse(GpuOperatorNames.FullName(op), out var read, out _) && read == op, $"{op} has a full name");
+        // An instruction and an authoring operator of one name are one operator: one number.
+        foreach (var op in Enum.GetValues<GpuInstructionOpcode>())
+            Check((uint)op < GpuBuiltInPack.Numbers && (!Enum.TryParse<GpuOp>(op.ToString(), out var authored) || (uint)authored == (uint)op),
+                $"{op} keeps its number");
+        var canonical = GpuCompiler.Serialize(program);
+        Check(canonical.Contains("\"op\": \"libera.nodes.gpu/Constant\"", StringComparison.Ordinal), "graphs store full names");
+        Check(!GpuOperatorNames.TryParse("studio.nodes.fx/Add", out _, out var problem) && problem.Contains("'studio.nodes.fx'", StringComparison.Ordinal),
+            "a missing pack is named");
+
+        // A package compiled against another instruction table is refused by Core, which names the pack.
+        var table = GpuOperatorNames.Packs.Single().Table;
+        var other = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(delivery).Replace($"\"table\":\"{table}\"", "\"table\":\"00000000\"", StringComparison.Ordinal));
+        var message = new byte[1024];
+        Check(libera_gpu_payload_read_program(other, (ulong)other.Length, out _, message, (ulong)message.Length) != Ok &&
+            Encoding.UTF8.GetString(message).Contains("'libera.nodes.gpu' does not match this engine's shaders", StringComparison.Ordinal),
+            "another instruction table is refused by pack name");
+
+        // A project saved with bare names: the error gives the GPU Particle, its node, the name and the command.
+        var sample = File.ReadAllText(Path.Combine(repositoryRoot, "Assets", "Samples", "GpuCurl100k.lfxproj"))
+            .Replace("\"libera.nodes.gpu/", "\"", StringComparison.Ordinal);
+        var shown = "";
+        try
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(sample));
+            LiberaFx.Services.Project.ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+        }
+        catch (InvalidDataException exception) { shown = exception.Message; }
+        Check(shown.Contains("GPU Particle ", StringComparison.Ordinal) && shown.Contains("GPU node '", StringComparison.Ordinal) &&
+            shown.Contains("has no pack name", StringComparison.Ordinal) && shown.Contains(GpuOperatorNames.ConvertCommand, StringComparison.Ordinal),
+            $"a project with bare names says how to convert it: {shown}");
     }
 
     private static void ReadAndCheck(string what, byte[] bytes, Action<IntPtr> check)

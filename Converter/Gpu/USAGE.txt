@@ -3,7 +3,7 @@ LiberaFx.Converter.Gpu - standalone .NET 10, no engine or package dependencies.
 Public frontend contract (namespace LiberaFx.Converter.Gpu):
   GpuProgram: Version (1), Id, Capacity, Attributes, Resources, Kernels, Flow.
   KernelGraph: Id, Stage (Spawn/Update), Nodes, Writes.
-  GpuNode: Id, Op, Type, Inputs (node IDs), Value (literal components),
+  GpuNode: Id, Op (JSON: the full name, "libera.nodes.gpu/Add"), Type, Inputs (node IDs), Value (literal components),
     Attribute, Uniform, Resource, ComponentIndex, SourceSpan (optional UTF-16 offset/length).
   Each node has one typed output. Writes require exact attribute types.
   Graph reads evaluate against the incoming particle snapshot; stores occur last.
@@ -97,9 +97,13 @@ Fixed-interpreter export:
   RegisterKernels contain immutable typed SSA instructions. There is no
   interpreter in the managed compiler; Unreal has an engine-side interpreter.
   CompiledRegisterKernel.SerializeLittleEndian() exports bounded POD packets.
-  Header64: LGPK@0, version1@4, instructionStride64@8, count@12,
-    registers@16, stage@20, particleStride80@24, uniformSize48@28,
-    kernelKey GUID big-endian@32, defaultAgeFlag@48, zeros@52..63.
+  Header64: LGPK@0, version1@4, instructionStride32@8, count@12,
+    registerWords@16, stage@20, instructionTableHash@24, constantWords@28,
+    kernelKey GUID big-endian@32, defaultAgeFlag@48, customFloatStride@52,
+    recordsEvents@56, systemSeed@60.
+  Beside every packet, its JSON object lists operators (number, full name such as
+    libera.nodes.gpu/Add) and operatorPacks (pack id, table hash): GpuOperatorNames.
+    Core resolves the names at load and refuses another table by pack name.
   KernelKey preserves GUID IDs, otherwise SHA256(UTF8 ID) first16 canonical bytes.
   Instruction64: uint opcode@0,dst@4,a@8,b@12,c@16,type@20,aux@24,d@28;
     float4 immediate@32; uint4 exact integer/bool payload@48.

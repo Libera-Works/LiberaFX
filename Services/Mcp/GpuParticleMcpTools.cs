@@ -75,7 +75,7 @@ public sealed class GpuParticleMcpTools
         editSchema = new
         {
             action = "required string", kernelId = "kernel ID for node/text/write actions",
-            node = "{id,op,type,inputs:string[],value:number[],attribute?,uniform?,componentIndex?}",
+            node = "{id,op (full name as in operations, e.g. libera.nodes.gpu/Add),type,inputs:string[],value:number[],attribute?,uniform?,componentIndex?}",
             nodeId = "node / write / flow ID", sourceId = "connection source node ID", input = "zero-based input / flow index",
             position = "{x,y}", write = "{id,attribute,value}", text = "DSL, or version-1 resource plan JSON for resource-plan",
             flow = "{id,kind,kernel?,resource?}", capacity = "uint", seed = "uint below 2^24: the system Seed (#213; particle Seeds and random values match a CPU Particle of the same Seed)",

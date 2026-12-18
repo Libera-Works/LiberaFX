@@ -61,6 +61,10 @@ All of these follow the same rule.
   - per system: rate source, emission byte, stages, tags, Draw Matrix rows, then the Rotation and Orientation channels (u32 each, `0xffffffff` = not stored; #127)
   - after the systems: the World Field table and the Point Set table, each possibly empty
 - **GPU metadata** always carries `customFloatStride`, `hasSpawnRate` and `dynamicSpawnRate`. LGPK offset 52 always holds the custom float stride.
+- **GPU operators (#294)** are stored by full name (`libera.nodes.gpu/Add`) in GPU graphs, and beside every LGPK packet in
+  `operators` and `operatorPacks`. LGPK offset 24 holds the instruction table hash; a runtime whose table differs refuses
+  the package and names the node pack. Rules: [shared-contracts.md](shared-contracts.md) §8.6. A project with bare names
+  is converted with `python Tools/Convert-GpuOperatorNames.py <project or folder>`.
 - **Topology settings** name their feature with `kind`; the version does not encode it.
 - **Render configuration** carries `renderView` per scope (absent = `Game`; #127).
 - **Reserved `properties` section (#127 step 8).** The GPU executable payload and the render configuration may later gain a top-level `properties` member: inputs from external Properties to GPU Spawn / Update. Its shape is not fixed before RC. Today no package writes it, and every reader looks members up by name, so a package that carries it stays readable by these readers; adding it later does not change the version.

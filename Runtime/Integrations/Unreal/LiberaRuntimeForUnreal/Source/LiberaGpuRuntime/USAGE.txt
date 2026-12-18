@@ -86,13 +86,18 @@ fallback for a sprite step without a Render Graph:
   "rendererBindings": [
     {"flowId":"renderStep","renderer":"builtin:sprite",
      "material":"builtin:unlit-alpha","sizeScale":100,
-     "renderGraph":{"base64":"<LGPK stage 2>","stride":15,"outputs":[
+     "renderGraph":{"base64":"<LGPK stage 2>",
+       "operators":[{"op":3,"name":"libera.nodes.gpu/Add"}, ...],
+       "operatorPacks":[{"id":"libera.nodes.gpu","table":"<8 hex digits>"}],
+       "stride":15,"outputs":[
        {"id":"position","offset":0,"width":3,"space":"Position"},
        {"id":"right","offset":3,"width":3,"space":"Direction"},
        {"id":"up","offset":6,"width":3,"space":"Direction"},
        {"id":"size","offset":9,"width":2,"space":"Length"},
        {"id":"color","offset":11,"width":4,"space":"None"}]}}
   ]
+Every packet (registerKernels[] too) lists its operators and node packs; a pack
+whose table hash differs from this plugin's is refused by name.
 Supply exactly one entry for each metadata.flow RenderSprite id, and no
 unknown/duplicate flow entries. renderGraph is the renderer's compiled Render
 Graph: a Render-stage register packet (stage 2) that reads particles, time,

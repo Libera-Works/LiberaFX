@@ -98,7 +98,11 @@ public static class GraphValidator
             if (node.KindDomain == "GpuParticle" && node.Parameters?.Any(p =>
                     p is not null && p.Id == Services.Gpu.GpuParticleEditorService.ParameterId &&
                     (p.Type != "gpuState" || !Services.Gpu.GpuParticleEditorService.IsStateValue(p.Value))) == true)
-                throw new InvalidDataException("The GPU workspace parameter has an invalid type or authoring shape.");
+                throw new InvalidDataException(node.Parameters
+                    .Where(p => p?.Id == Services.Gpu.GpuParticleEditorService.ParameterId)
+                    .Select(p => Services.Gpu.GpuParticleEditorService.OperatorProblem(p.Value)).FirstOrDefault(p => p is not null) is { } problem
+                        ? $"GPU Particle \"{node.Name}\" ({node.Id:D}): {problem}"
+                        : "The GPU workspace parameter has an invalid type or authoring shape.");
             if (node.Parameters is { } parameters)
             {
                 var ids = new HashSet<string>(StringComparer.Ordinal);

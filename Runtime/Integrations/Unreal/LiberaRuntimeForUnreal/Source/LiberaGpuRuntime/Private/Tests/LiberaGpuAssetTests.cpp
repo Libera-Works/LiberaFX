@@ -145,6 +145,12 @@ bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
     reject(renderer([](FJsonObject& item) { item.SetNumberField(TEXT("sizeScale"), 0); }), TEXT("sizeScale"));
     reject(renderer([](FJsonObject& item) { item.SetNumberField(TEXT("sizeScale"), 1e-100); }), TEXT("sizeScale"));
     reject(renderer([](FJsonObject& item) { item.SetNumberField(TEXT("sizeScale"), 10001); }), TEXT("sizeScale"));
+    // #294: a package compiled against another instruction table names the node pack; the valid bundle above matches.
+    reject(renderer([](FJsonObject& item)
+    {
+        item.GetObjectField(TEXT("renderGraph"))->GetArrayField(TEXT("operatorPacks"))[0]->AsObject()
+            ->SetStringField(TEXT("table"), TEXT("00000000"));
+    }), TEXT("'libera.nodes.gpu' does not match this engine's shaders"));
     reject(Edited([](FJsonObject& root) { root.SetNumberField(TEXT("rendererBindingsVersion"), 2); }),
         TEXT("renderer bindings version"));
     // Prerelease: a sprite step without a Render Graph binding is not drawable.

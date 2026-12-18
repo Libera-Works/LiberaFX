@@ -15,7 +15,7 @@ public enum TypePolicy
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
-public sealed record GpuOperationDescriptor(GpuOp Op, int MinInputs, int MaxInputs, TypePolicy Policy)
+public sealed record GpuOperationDescriptor([property: System.Text.Json.Serialization.JsonConverter(typeof(GpuOpJsonConverter))] GpuOp Op, int MinInputs, int MaxInputs, TypePolicy Policy)
 {
     public string DisplayName { get; init; } = "";
     public string DslName { get; init; } = "";

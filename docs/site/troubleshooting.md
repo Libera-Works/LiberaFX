@@ -75,7 +75,13 @@ See [time and lifetime](glossary.md#time).
 Use the editor, converter and SDK from the same release. Export an executable
 `.lfxp`, then import/load it and assign engine resources. A `.lfxrm` is a Resource
 Identity diagnostic manifest, not a playable effect. Keep the original `.lfxproj`
-when investigating an export failure. See [release notes](release-notes.md) and [batch conversion](batch-conversion.md).
+when investigating an export failure.
+
+If the message says that GPU node pack `libera.nodes.gpu` does not match the engine's
+shaders, the package and the plugin come from different versions. Export the effect
+again with the editor or converter of the plugin's version.
+
+See [release notes](release-notes.md) and [batch conversion](batch-conversion.md).
 
 ## An engine cannot connect, or its resource list is empty
 
@@ -123,6 +129,21 @@ node's name, position and the parameters that match; wires follow ports with
 the same id or name, and the wires that find no port are listed (you can also ask AI Chat or an MCP client to replace it).
 
 <span id="missing-asset"></span>
+
+## A GPU operator "has no pack name" {#gpu-operator-names}
+
+Projects store GPU Particle operators with the name of their node pack
+(`libera.nodes.gpu/Add`). A project saved by an older preview version has only `Add`,
+and the message names the GPU Particle, the node and the operator. Convert the project
+with the script in the LIBERA FX repository (Python 3):
+
+```
+python Tools/Convert-GpuOperatorNames.py --dry-run "C:\FX\Source"
+python Tools/Convert-GpuOperatorNames.py "C:\FX\Source"
+```
+
+It takes files or folders and changes only these names. `--dry-run` lists the changes
+and writes nothing. Keep a copy of your projects before you convert them.
 
 ## An asset shows "Missing asset"
 

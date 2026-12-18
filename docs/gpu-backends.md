@@ -24,7 +24,10 @@ aggregate usage.
 
 - LGPK (version 1) is little-endian: a 64-byte header, 32-byte instructions and a
   constant pool (#225; the format is in `docs/design/vm-typed-values.md`, "#225: the
-  concrete GPU format"). Registers are 32-bit words, word-major in a `uint` buffer
+  concrete GPU format"). An instruction number is a key into the `operators` list beside
+  the packet (full names, `libera.nodes.gpu/Add`), and the header's word 6 is the hash of the
+  instruction tables it was compiled against. Core turns names into the engine's numbers
+  once, at load, and refuses a package whose table differs, naming the node pack (#294). Registers are 32-bit words, word-major in a `uint` buffer
   of capacity × register words. `CompiledRegisterKernel` and `GpuEncodedKernel` are
   the authoritative encoder; do not marshal host-language structs directly. The shared particle stride is 80 bytes
   (`ParticleAbi`), and the exported dispatch width is 64 threads.

@@ -35,14 +35,15 @@ namespace LiberaFx.Unity.Editor
         }
 
         // Core reads the delivery (libera_gpu_payload_read_program) and rejects it.
-        static void RequireDeliveryRejection(string json, string message)
+        static void RequireDeliveryRejection(string json, string message, string reason = "")
         {
             try
             {
                 LiberaGpuProgram.Parse(json);
             }
-            catch (ArgumentException)
+            catch (ArgumentException exception)
             {
+                Require(exception.Message.Contains(reason), message + " for another reason: " + exception.Message);
                 return;
             }
             throw new Exception(message);
@@ -70,6 +71,10 @@ namespace LiberaFx.Unity.Editor
                     "Update followed by Spawn was accepted");
                 RequireDeliveryRejection(Mutated(orangeDelivery, UpdateStep, UpdateStep.Replace("\"Update\"", "\"Spawn\"").Replace("\"update\"", "\"spawn\"")),
                     "Two Spawn dispatches were accepted");
+                // #294: the deliveries above match this engine's instruction table; another table names the node pack.
+                RequireDeliveryRejection(System.Text.RegularExpressions.Regex.Replace(orangeDelivery,
+                    "\"table\":\\s*\"[0-9a-f]{8}\"", "\"table\":\"00000000\""), "Another instruction table was accepted",
+                    "'libera.nodes.gpu' does not match this engine's shaders");
                 material = new Material(shader) { enableInstancing = true };
                 emitter = new GameObject("GPU verification emitter");
                 var runtime = emitter.AddComponent<LiberaGpuParticleRuntime>();

@@ -1137,7 +1137,9 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   split the GPU Particle.
 - `gpu_describe` first: operation arities, attributes, limits and the edit
   schema. Then `gpu_read_program`, and `gpu_apply_plan` with
-  `requireValid: true` for one undoable edit.
+  `requireValid: true` for one undoable edit. A node's `op` is the full name
+  `gpu_describe` lists (`libera.nodes.gpu/Add`), never `Add`; kernel text keeps
+  its function names.
 - `gpu_modules` lists the GPU standard modules (the CPU standard modules as
   kernel text: same math, same setting names); with `moduleIds` and
   `settingsJson` it returns one joined text for a `gpu_apply_plan` text edit

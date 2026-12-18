@@ -809,7 +809,7 @@ This fixes the open details of the two sections above. It is built in two parts 
 | 12 | instruction count |
 | 16 | register **words** (at most 512, limit `gpu-registers`) |
 | 20 | stage (0 Spawn, 1 Update, 2 Render) |
-| 24 | particle stride in bytes (80 until part B; then the layout's stride) |
+| 24 | instruction table hash (#294, [shared-contracts.md](shared-contracts.md) §8.6; it covers the 80-byte particle stride, so part B must store the layout's stride elsewhere) |
 | 28 | constant words |
 | 32 | kernel GUID (big-endian) |
 | 48, 52, 56, 60 | default-age flag, custom float stride, records-events flag, system Seed (unchanged) |

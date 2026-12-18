@@ -71,7 +71,13 @@ Spawnableなら、生成のSignalと寿命が必要です。[時刻と寿命の�
 エディター・コンバーター・SDKを同じリリースでそろえます。
 実行用の `.lfxp` を出力し、エンジンで読み込んで素材を割り当ててください。
 `.lfxrm` はResource Identityの診断用マニフェストで、そのまま再生するエフェクトではありません。
-編集元の `.lfxproj` も残します。[リリースノート](release-notes.md)・[一括変換](batch-conversion.md)で対応条件を確認できます。
+編集元の `.lfxproj` も残します。
+
+GPU のノードパック `libera.nodes.gpu` がエンジンのシェーダーと一致しない、というメッセージが出たときは、
+パッケージとプラグインのバージョンが違います。プラグインと同じバージョンのエディターかコンバーターで、
+エフェクトを書き出し直してください。
+
+[リリースノート](release-notes.md)・[一括変換](batch-conversion.md)で対応条件を確認できます。
 
 ## 接続できない、素材の一覧が空になる
 
@@ -116,6 +122,20 @@ Spawnableなら、生成のSignalと寿命が必要です。[時刻と寿命の�
 つなぎ先のない配線は一覧で示されます（AI チャットや MCP クライアントに差し替えを依頼することもできます）。
 
 <span id="missing-asset"></span>
+
+## GPU の演算に「has no pack name」と出る {#gpu-operator-names}
+
+プロジェクトは、GPU パーティクルの演算をノードパックの名前つき（`libera.nodes.gpu/Add`）で保存します。
+以前のプレビュー版で保存したプロジェクトには `Add` だけが入っています。メッセージには、GPU パーティクル、
+ノード、演算の名前が出ます。LIBERA FX のリポジトリにあるスクリプトで変換してください（Python 3 が必要です）。
+
+```
+python Tools/Convert-GpuOperatorNames.py --dry-run "C:\FX\Source"
+python Tools/Convert-GpuOperatorNames.py "C:\FX\Source"
+```
+
+ファイルでもフォルダーでも指定でき、変わるのはこの名前だけです。`--dry-run` は変更の一覧を出すだけで、
+何も書き込みません。変換する前に、プロジェクトのコピーを取っておいてください。
 
 ## 「見つからないアセット」と出る
 

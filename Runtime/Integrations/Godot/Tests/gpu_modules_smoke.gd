@@ -42,6 +42,8 @@ func run() -> void:
 	holder.add_child(player)
 	if not check(player.play_package(bytes) == 0, "Play gpu-modules: " + player.get_gpu_error()):
 		return
+	if not check(refuses_another_table(bytes), "Another instruction table is refused and names the node pack"):
+		return
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)
@@ -96,6 +98,29 @@ func run() -> void:
 		return
 	print("GPU standard modules: the GPU row matches the CPU row")
 	quit(0)
+
+
+# #294: the package played above matches this engine's instruction table; with another table hash it must not play.
+func refuses_another_table(bytes: PackedByteArray) -> bool:
+	var other := bytes.duplicate()
+	var key := "\"table\":\"".to_ascii_buffer()
+	var changed := 0
+	var at := other.find(key[0])
+	while at >= 0 and at + key.size() + 8 <= other.size():
+		if other.slice(at, at + key.size()) == key:
+			for digit in 8:
+				other[at + key.size() + digit] = 48
+			changed += 1
+		at = other.find(key[0], at + 1)
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	holder.add_child(player)
+	var result: int = player.play_package(other)
+	var error: String = player.get_gpu_error()
+	print("OBS: %d table hashes changed; result %d: %s" % [changed, result, error])
+	holder.queue_free()
+	return changed > 0 and result != 0 and error.contains("'libera.nodes.gpu' does not match this engine's shaders")
 
 
 func check(condition: bool, label: String) -> bool:

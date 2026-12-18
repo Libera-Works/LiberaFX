@@ -32,7 +32,7 @@ public static class GpuCompiler
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = limits.MaxJsonDepth });
             Inspect(doc.RootElement, limits);
-            if (GpuOperatorNames.Problem(doc.RootElement) is { } unknown) throw Error("UnknownOperator", unknown);
+            if (GpuOperatorNames.Problem(doc.RootElement) is { } unknown) throw Error("InvalidJson", unknown);
             var program = JsonSerializer.Deserialize<GpuProgram>(json, Json)
                 ?? throw Error("JsonNull", "A program object is required.");
             var diagnostics = Validate(program, limits);
