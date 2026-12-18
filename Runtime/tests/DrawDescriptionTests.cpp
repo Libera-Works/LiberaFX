@@ -446,15 +446,23 @@ void viewDependenceRules()
     auto description = RenderDescription{};
     require(describe(config(""), description) == Result::Ok && description.draws[0].viewDependent == 0);
     const auto with = [](const std::string& bits) { return config(R"({"kind":"framebuffer"},"viewDependent":)" + bits); };
-    const auto sorted = [&](const std::string& bits) { return with(bits + R"(,"sortMode":"viewDepth")"); };
-    require(describe(with("3"), description) == Result::Ok &&
-        description.draws[0].viewDependent == (kLbViewDependentViewRows | kLbViewDependentProjection));
-    require(describe(sorted("5"), description) == Result::Ok &&
-        description.draws[0].viewDependent == (kLbViewDependentViewRows | kLbViewDependentSort));
-    // A package from before the renumbering (4 = LOD Fade, 8 = Sort, 16 = RibbonFacing) is refused, not misread.
-    rejects(with("4"));
-    rejects(sorted("8"));
-    rejects(sorted("12"));
+    require(describe(with("11"), description) == Result::Ok && description.draws[0].viewDependent ==
+        (kLbViewDependentViewRows | kLbViewDependentProjection | kLbViewDependentRibbonFacing));
+    // A package from before the renumbering (4 = LOD Fade, 8 = Sort, 16 = RibbonFacing) is refused with a message, never
+    // misread: Sort needs a View Depth / Distance sort, RibbonFacing a ribbon.
+    const auto oldPackage = [](const std::string& json) {
+        auto out = RenderDescription{};
+        auto error = DescribeError{};
+        return describe(json, out, &error) != Result::Ok && error.message.find("compile it again") != std::string::npos;
+    };
+    const auto sprite = [](const std::string& sortMode, const std::string& bits) {
+        return std::string(R"({"type":"render_config","renderView":"Minimap","cpuParticleVersion":1,"cpuParticles":[{"nodeId":")") +
+            id1 + R"(","sortMode":")" + sortMode + R"(","viewDependent":)" + bits + "}]}";
+    };
+    for (const auto* bits : {"4", "12", "15"}) require(oldPackage(with(bits)));
+    for (const auto* bits : {"8", "9", "12"}) require(oldPackage(sprite("viewDepth", bits)));
+    for (const auto* sortMode : {"none", "oldestFirst"}) require(oldPackage(sprite(sortMode, "4")));
+    for (const auto* sortMode : {"viewDepth", "distance"}) require(!oldPackage(sprite(sortMode, "7")));
     rejects(with("16"));
     rejects(with("-1"));
     rejects(with("1.5"));
