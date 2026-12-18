@@ -12,7 +12,7 @@ project files ("past assets") and compares what the current build makes of them 
 
 ```
 Tests/PastAssets/<Name>/
-  <Name>.lfxproj   the project exactly as it was saved; never edited or re-saved
+  <Name>.lfxproj   the project exactly as it was saved; never edited or re-saved (one exception, below)
   asset.json       where it came from (source, frozen date, commit) and what it covers; never rewritten
   expected.json    the recorded summary; rewritten only by --past-assets-update
 ```
@@ -43,6 +43,16 @@ Added later (each frozen at the commit that added the sample):
   topology ribbon sample by the Trail's `maxLength` field (info only).
 - 2026-12-15: `ReferenceLandingDust`, `ReferenceSplash`, `ReferenceAura` and `ReferenceBeam` (#163; the rest of the
   reference list, Effect Graph only: ground bounce with Collide Plane, a procedural Cylinder beam; frozen at f6a5b8fd).
+
+### The one exception: GPU operator names (2026-12-19, #294)
+
+On 2026-12-19 the 18 frozen projects with GPU Particles were converted once, by the user's decision, with
+`python Tools/Convert-GpuOperatorNames.py Tests/PastAssets`. Graphs now store a GPU operator by its full name
+(`libera.nodes.gpu/Add` instead of `Add`), and before the first release no reader for an older form is kept, so the
+projects would no longer have opened. Only the `op` values changed (1,848 of them); every other byte, `asset.json` and
+`expected.json` stayed, and the recorded summaries still match. This is not a precedent: another edit of a frozen
+project needs its own decision.
+
 ## What one run does
 
 For each folder, `--past-assets`:

@@ -562,7 +562,8 @@ program. It must then take the stride out of the hashed text and store it in hea
 
 **Existing files.** Format versions stay 1 and a bare name (`"Add"`) is not read: the error gives the node, the name and
 how to convert the file. `Tools/Convert-GpuOperatorNames.py` (file or folder, `--dry-run`) rewrites only the `op` values of GPU nodes and keeps every other byte; bundled samples are
-converted with it. Frozen past assets are never edited, so what happens to them waits for the user's decision.
+converted with it. The 18 frozen past assets with GPU Particles were converted once too, by the user's decision of 2026-12-19
+([past-assets.md](past-assets.md)).
 
 ## 9. Stages
 

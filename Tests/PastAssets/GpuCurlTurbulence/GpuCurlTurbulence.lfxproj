@@ -440,7 +440,7 @@
                   "nodes": [
                     {
                       "id": "text_000000",
-                      "op": "ReadUniform",
+                      "op": "libera.nodes.gpu/ReadUniform",
                       "type": "Float3",
                       "inputs": [],
                       "value": [],
@@ -455,7 +455,7 @@
                     },
                     {
                       "id": "text_000001",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float3",
                       "inputs": [],
                       "value": [
@@ -474,7 +474,7 @@
                     },
                     {
                       "id": "text_000002",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -491,7 +491,7 @@
                     },
                     {
                       "id": "text_000003",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float2",
                       "inputs": [],
                       "value": [
@@ -509,7 +509,7 @@
                     },
                     {
                       "id": "text_000004",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float4",
                       "inputs": [],
                       "value": [
@@ -582,7 +582,7 @@
                   "nodes": [
                     {
                       "id": "text_000000",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -599,7 +599,7 @@
                     },
                     {
                       "id": "text_000001",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -616,7 +616,7 @@
                     },
                     {
                       "id": "text_000002",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float3",
                       "inputs": [],
                       "value": [
@@ -635,7 +635,7 @@
                     },
                     {
                       "id": "text_000003",
-                      "op": "ReadAttribute",
+                      "op": "libera.nodes.gpu/ReadAttribute",
                       "type": "Float3",
                       "inputs": [],
                       "value": [],
@@ -650,7 +650,7 @@
                     },
                     {
                       "id": "text_000004",
-                      "op": "Mul",
+                      "op": "libera.nodes.gpu/Mul",
                       "type": "Float3",
                       "inputs": [
                         "text_000003",
@@ -668,7 +668,7 @@
                     },
                     {
                       "id": "text_000005",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -685,7 +685,7 @@
                     },
                     {
                       "id": "text_000006",
-                      "op": "ReadUniform",
+                      "op": "libera.nodes.gpu/ReadUniform",
                       "type": "Float",
                       "inputs": [],
                       "value": [],
@@ -700,7 +700,7 @@
                     },
                     {
                       "id": "text_000007",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -717,7 +717,7 @@
                     },
                     {
                       "id": "text_000008",
-                      "op": "Mul",
+                      "op": "libera.nodes.gpu/Mul",
                       "type": "Float",
                       "inputs": [
                         "text_000006",
@@ -735,7 +735,7 @@
                     },
                     {
                       "id": "text_000009",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -752,7 +752,7 @@
                     },
                     {
                       "id": "text_000010",
-                      "op": "Compose",
+                      "op": "libera.nodes.gpu/Compose",
                       "type": "Float3",
                       "inputs": [
                         "text_000005",
@@ -771,7 +771,7 @@
                     },
                     {
                       "id": "text_000011",
-                      "op": "Add",
+                      "op": "libera.nodes.gpu/Add",
                       "type": "Float3",
                       "inputs": [
                         "text_000004",
@@ -789,7 +789,7 @@
                     },
                     {
                       "id": "text_000012",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "UInt",
                       "inputs": [],
                       "value": [
@@ -806,7 +806,7 @@
                     },
                     {
                       "id": "text_000013",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Int",
                       "inputs": [],
                       "value": [
@@ -823,7 +823,7 @@
                     },
                     {
                       "id": "text_000014",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -840,7 +840,7 @@
                     },
                     {
                       "id": "text_000015",
-                      "op": "Turbulence",
+                      "op": "libera.nodes.gpu/Turbulence",
                       "type": "Float",
                       "inputs": [
                         "text_000011",
@@ -860,7 +860,7 @@
                     },
                     {
                       "id": "text_000016",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "UInt",
                       "inputs": [],
                       "value": [
@@ -877,7 +877,7 @@
                     },
                     {
                       "id": "text_000017",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Int",
                       "inputs": [],
                       "value": [
@@ -894,7 +894,7 @@
                     },
                     {
                       "id": "text_000018",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -911,7 +911,7 @@
                     },
                     {
                       "id": "text_000019",
-                      "op": "CurlNoise",
+                      "op": "libera.nodes.gpu/CurlNoise",
                       "type": "Float3",
                       "inputs": [
                         "text_000011",
@@ -931,7 +931,7 @@
                     },
                     {
                       "id": "text_000020",
-                      "op": "Mul",
+                      "op": "libera.nodes.gpu/Mul",
                       "type": "Float3",
                       "inputs": [
                         "text_000019",
@@ -949,7 +949,7 @@
                     },
                     {
                       "id": "text_000021",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -966,7 +966,7 @@
                     },
                     {
                       "id": "text_000022",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -983,7 +983,7 @@
                     },
                     {
                       "id": "text_000023",
-                      "op": "Mul",
+                      "op": "libera.nodes.gpu/Mul",
                       "type": "Float",
                       "inputs": [
                         "text_000022",
@@ -1001,7 +1001,7 @@
                     },
                     {
                       "id": "text_000024",
-                      "op": "Add",
+                      "op": "libera.nodes.gpu/Add",
                       "type": "Float",
                       "inputs": [
                         "text_000021",
@@ -1019,7 +1019,7 @@
                     },
                     {
                       "id": "text_000025",
-                      "op": "Mul",
+                      "op": "libera.nodes.gpu/Mul",
                       "type": "Float3",
                       "inputs": [
                         "text_000020",
@@ -1037,7 +1037,7 @@
                     },
                     {
                       "id": "text_000026",
-                      "op": "Add",
+                      "op": "libera.nodes.gpu/Add",
                       "type": "Float3",
                       "inputs": [
                         "text_000025",
@@ -1055,7 +1055,7 @@
                     },
                     {
                       "id": "text_000027",
-                      "op": "ReadUniform",
+                      "op": "libera.nodes.gpu/ReadUniform",
                       "type": "Float",
                       "inputs": [],
                       "value": [],
@@ -1070,7 +1070,7 @@
                     },
                     {
                       "id": "text_000028",
-                      "op": "Mul",
+                      "op": "libera.nodes.gpu/Mul",
                       "type": "Float3",
                       "inputs": [
                         "text_000026",
@@ -1088,7 +1088,7 @@
                     },
                     {
                       "id": "text_000029",
-                      "op": "Add",
+                      "op": "libera.nodes.gpu/Add",
                       "type": "Float3",
                       "inputs": [
                         "text_000003",
@@ -1106,7 +1106,7 @@
                     },
                     {
                       "id": "text_000030",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -1123,7 +1123,7 @@
                     },
                     {
                       "id": "text_000031",
-                      "op": "ReadAttribute",
+                      "op": "libera.nodes.gpu/ReadAttribute",
                       "type": "Float",
                       "inputs": [],
                       "value": [],
@@ -1138,7 +1138,7 @@
                     },
                     {
                       "id": "text_000032",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -1155,7 +1155,7 @@
                     },
                     {
                       "id": "text_000033",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -1172,7 +1172,7 @@
                     },
                     {
                       "id": "text_000034",
-                      "op": "Clamp",
+                      "op": "libera.nodes.gpu/Clamp",
                       "type": "Float",
                       "inputs": [
                         "text_000031",
@@ -1191,7 +1191,7 @@
                     },
                     {
                       "id": "text_000035",
-                      "op": "Mul",
+                      "op": "libera.nodes.gpu/Mul",
                       "type": "Float",
                       "inputs": [
                         "text_000030",
@@ -1209,7 +1209,7 @@
                     },
                     {
                       "id": "text_000036",
-                      "op": "ReadAttribute",
+                      "op": "libera.nodes.gpu/ReadAttribute",
                       "type": "Float",
                       "inputs": [],
                       "value": [],
@@ -1224,7 +1224,7 @@
                     },
                     {
                       "id": "text_000037",
-                      "op": "Sub",
+                      "op": "libera.nodes.gpu/Sub",
                       "type": "Float",
                       "inputs": [
                         "text_000036",
@@ -1242,7 +1242,7 @@
                     },
                     {
                       "id": "text_000038",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -1259,7 +1259,7 @@
                     },
                     {
                       "id": "text_000039",
-                      "op": "Constant",
+                      "op": "libera.nodes.gpu/Constant",
                       "type": "Float",
                       "inputs": [],
                       "value": [
@@ -1276,7 +1276,7 @@
                     },
                     {
                       "id": "text_000040",
-                      "op": "Clamp",
+                      "op": "libera.nodes.gpu/Clamp",
                       "type": "Float",
                       "inputs": [
                         "text_000037",
@@ -1295,7 +1295,7 @@
                     },
                     {
                       "id": "text_000041",
-                      "op": "Mul",
+                      "op": "libera.nodes.gpu/Mul",
                       "type": "Float",
                       "inputs": [
                         "text_000035",
@@ -1313,7 +1313,7 @@
                     },
                     {
                       "id": "text_000042",
-                      "op": "ReadAttribute",
+                      "op": "libera.nodes.gpu/ReadAttribute",
                       "type": "Float4",
                       "inputs": [],
                       "value": [],
@@ -1328,7 +1328,7 @@
                     },
                     {
                       "id": "text_000043",
-                      "op": "Component",
+                      "op": "libera.nodes.gpu/Component",
                       "type": "Float",
                       "inputs": [
                         "text_000042"
@@ -1345,7 +1345,7 @@
                     },
                     {
                       "id": "text_000044",
-                      "op": "Component",
+                      "op": "libera.nodes.gpu/Component",
                       "type": "Float",
                       "inputs": [
                         "text_000042"
@@ -1362,7 +1362,7 @@
                     },
                     {
                       "id": "text_000045",
-                      "op": "Component",
+                      "op": "libera.nodes.gpu/Component",
                       "type": "Float",
                       "inputs": [
                         "text_000042"
@@ -1379,7 +1379,7 @@
                     },
                     {
                       "id": "text_000046",
-                      "op": "Compose",
+                      "op": "libera.nodes.gpu/Compose",
                       "type": "Float4",
                       "inputs": [
                         "text_000043",
@@ -2022,7 +2022,7 @@
                           "nodes": [
                             {
                               "id": "text_000000",
-                              "op": "ReadUniform",
+                              "op": "libera.nodes.gpu/ReadUniform",
                               "type": "Float3",
                               "inputs": [],
                               "value": [],
@@ -2037,7 +2037,7 @@
                             },
                             {
                               "id": "text_000001",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float3",
                               "inputs": [],
                               "value": [
@@ -2056,7 +2056,7 @@
                             },
                             {
                               "id": "text_000002",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2073,7 +2073,7 @@
                             },
                             {
                               "id": "text_000003",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float2",
                               "inputs": [],
                               "value": [
@@ -2091,7 +2091,7 @@
                             },
                             {
                               "id": "text_000004",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float4",
                               "inputs": [],
                               "value": [
@@ -2164,7 +2164,7 @@
                           "nodes": [
                             {
                               "id": "text_000000",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2181,7 +2181,7 @@
                             },
                             {
                               "id": "text_000001",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2198,7 +2198,7 @@
                             },
                             {
                               "id": "text_000002",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float3",
                               "inputs": [],
                               "value": [
@@ -2217,7 +2217,7 @@
                             },
                             {
                               "id": "text_000003",
-                              "op": "ReadAttribute",
+                              "op": "libera.nodes.gpu/ReadAttribute",
                               "type": "Float3",
                               "inputs": [],
                               "value": [],
@@ -2232,7 +2232,7 @@
                             },
                             {
                               "id": "text_000004",
-                              "op": "Mul",
+                              "op": "libera.nodes.gpu/Mul",
                               "type": "Float3",
                               "inputs": [
                                 "text_000003",
@@ -2250,7 +2250,7 @@
                             },
                             {
                               "id": "text_000005",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2267,7 +2267,7 @@
                             },
                             {
                               "id": "text_000006",
-                              "op": "ReadUniform",
+                              "op": "libera.nodes.gpu/ReadUniform",
                               "type": "Float",
                               "inputs": [],
                               "value": [],
@@ -2282,7 +2282,7 @@
                             },
                             {
                               "id": "text_000007",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2299,7 +2299,7 @@
                             },
                             {
                               "id": "text_000008",
-                              "op": "Mul",
+                              "op": "libera.nodes.gpu/Mul",
                               "type": "Float",
                               "inputs": [
                                 "text_000006",
@@ -2317,7 +2317,7 @@
                             },
                             {
                               "id": "text_000009",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2334,7 +2334,7 @@
                             },
                             {
                               "id": "text_000010",
-                              "op": "Compose",
+                              "op": "libera.nodes.gpu/Compose",
                               "type": "Float3",
                               "inputs": [
                                 "text_000005",
@@ -2353,7 +2353,7 @@
                             },
                             {
                               "id": "text_000011",
-                              "op": "Add",
+                              "op": "libera.nodes.gpu/Add",
                               "type": "Float3",
                               "inputs": [
                                 "text_000004",
@@ -2371,7 +2371,7 @@
                             },
                             {
                               "id": "text_000012",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "UInt",
                               "inputs": [],
                               "value": [
@@ -2388,7 +2388,7 @@
                             },
                             {
                               "id": "text_000013",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Int",
                               "inputs": [],
                               "value": [
@@ -2405,7 +2405,7 @@
                             },
                             {
                               "id": "text_000014",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2422,7 +2422,7 @@
                             },
                             {
                               "id": "text_000015",
-                              "op": "Turbulence",
+                              "op": "libera.nodes.gpu/Turbulence",
                               "type": "Float",
                               "inputs": [
                                 "text_000011",
@@ -2442,7 +2442,7 @@
                             },
                             {
                               "id": "text_000016",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "UInt",
                               "inputs": [],
                               "value": [
@@ -2459,7 +2459,7 @@
                             },
                             {
                               "id": "text_000017",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Int",
                               "inputs": [],
                               "value": [
@@ -2476,7 +2476,7 @@
                             },
                             {
                               "id": "text_000018",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2493,7 +2493,7 @@
                             },
                             {
                               "id": "text_000019",
-                              "op": "CurlNoise",
+                              "op": "libera.nodes.gpu/CurlNoise",
                               "type": "Float3",
                               "inputs": [
                                 "text_000011",
@@ -2513,7 +2513,7 @@
                             },
                             {
                               "id": "text_000020",
-                              "op": "Mul",
+                              "op": "libera.nodes.gpu/Mul",
                               "type": "Float3",
                               "inputs": [
                                 "text_000019",
@@ -2531,7 +2531,7 @@
                             },
                             {
                               "id": "text_000021",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2548,7 +2548,7 @@
                             },
                             {
                               "id": "text_000022",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2565,7 +2565,7 @@
                             },
                             {
                               "id": "text_000023",
-                              "op": "Mul",
+                              "op": "libera.nodes.gpu/Mul",
                               "type": "Float",
                               "inputs": [
                                 "text_000022",
@@ -2583,7 +2583,7 @@
                             },
                             {
                               "id": "text_000024",
-                              "op": "Add",
+                              "op": "libera.nodes.gpu/Add",
                               "type": "Float",
                               "inputs": [
                                 "text_000021",
@@ -2601,7 +2601,7 @@
                             },
                             {
                               "id": "text_000025",
-                              "op": "Mul",
+                              "op": "libera.nodes.gpu/Mul",
                               "type": "Float3",
                               "inputs": [
                                 "text_000020",
@@ -2619,7 +2619,7 @@
                             },
                             {
                               "id": "text_000026",
-                              "op": "Add",
+                              "op": "libera.nodes.gpu/Add",
                               "type": "Float3",
                               "inputs": [
                                 "text_000025",
@@ -2637,7 +2637,7 @@
                             },
                             {
                               "id": "text_000027",
-                              "op": "ReadUniform",
+                              "op": "libera.nodes.gpu/ReadUniform",
                               "type": "Float",
                               "inputs": [],
                               "value": [],
@@ -2652,7 +2652,7 @@
                             },
                             {
                               "id": "text_000028",
-                              "op": "Mul",
+                              "op": "libera.nodes.gpu/Mul",
                               "type": "Float3",
                               "inputs": [
                                 "text_000026",
@@ -2670,7 +2670,7 @@
                             },
                             {
                               "id": "text_000029",
-                              "op": "Add",
+                              "op": "libera.nodes.gpu/Add",
                               "type": "Float3",
                               "inputs": [
                                 "text_000003",
@@ -2688,7 +2688,7 @@
                             },
                             {
                               "id": "text_000030",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2705,7 +2705,7 @@
                             },
                             {
                               "id": "text_000031",
-                              "op": "ReadAttribute",
+                              "op": "libera.nodes.gpu/ReadAttribute",
                               "type": "Float",
                               "inputs": [],
                               "value": [],
@@ -2720,7 +2720,7 @@
                             },
                             {
                               "id": "text_000032",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2737,7 +2737,7 @@
                             },
                             {
                               "id": "text_000033",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2754,7 +2754,7 @@
                             },
                             {
                               "id": "text_000034",
-                              "op": "Clamp",
+                              "op": "libera.nodes.gpu/Clamp",
                               "type": "Float",
                               "inputs": [
                                 "text_000031",
@@ -2773,7 +2773,7 @@
                             },
                             {
                               "id": "text_000035",
-                              "op": "Mul",
+                              "op": "libera.nodes.gpu/Mul",
                               "type": "Float",
                               "inputs": [
                                 "text_000030",
@@ -2791,7 +2791,7 @@
                             },
                             {
                               "id": "text_000036",
-                              "op": "ReadAttribute",
+                              "op": "libera.nodes.gpu/ReadAttribute",
                               "type": "Float",
                               "inputs": [],
                               "value": [],
@@ -2806,7 +2806,7 @@
                             },
                             {
                               "id": "text_000037",
-                              "op": "Sub",
+                              "op": "libera.nodes.gpu/Sub",
                               "type": "Float",
                               "inputs": [
                                 "text_000036",
@@ -2824,7 +2824,7 @@
                             },
                             {
                               "id": "text_000038",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2841,7 +2841,7 @@
                             },
                             {
                               "id": "text_000039",
-                              "op": "Constant",
+                              "op": "libera.nodes.gpu/Constant",
                               "type": "Float",
                               "inputs": [],
                               "value": [
@@ -2858,7 +2858,7 @@
                             },
                             {
                               "id": "text_000040",
-                              "op": "Clamp",
+                              "op": "libera.nodes.gpu/Clamp",
                               "type": "Float",
                               "inputs": [
                                 "text_000037",
@@ -2877,7 +2877,7 @@
                             },
                             {
                               "id": "text_000041",
-                              "op": "Mul",
+                              "op": "libera.nodes.gpu/Mul",
                               "type": "Float",
                               "inputs": [
                                 "text_000035",
@@ -2895,7 +2895,7 @@
                             },
                             {
                               "id": "text_000042",
-                              "op": "ReadAttribute",
+                              "op": "libera.nodes.gpu/ReadAttribute",
                               "type": "Float4",
                               "inputs": [],
                               "value": [],
@@ -2910,7 +2910,7 @@
                             },
                             {
                               "id": "text_000043",
-                              "op": "Component",
+                              "op": "libera.nodes.gpu/Component",
                               "type": "Float",
                               "inputs": [
                                 "text_000042"
@@ -2927,7 +2927,7 @@
                             },
                             {
                               "id": "text_000044",
-                              "op": "Component",
+                              "op": "libera.nodes.gpu/Component",
                               "type": "Float",
                               "inputs": [
                                 "text_000042"
@@ -2944,7 +2944,7 @@
                             },
                             {
                               "id": "text_000045",
-                              "op": "Component",
+                              "op": "libera.nodes.gpu/Component",
                               "type": "Float",
                               "inputs": [
                                 "text_000042"
@@ -2961,7 +2961,7 @@
                             },
                             {
                               "id": "text_000046",
-                              "op": "Compose",
+                              "op": "libera.nodes.gpu/Compose",
                               "type": "Float4",
                               "inputs": [
                                 "text_000043",
