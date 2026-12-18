@@ -374,7 +374,7 @@ namespace LiberaFx.Unity.Editor
                 var path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
                 if (!path.EndsWith("LiberaParams/LodFade.shadersubgraph", StringComparison.Ordinal)) continue;
                 var graph = UnityEditor.AssetDatabase.LoadMainAssetAtPath(path);
-                var valid = graph ? graph.GetType().GetProperty("isValid")?.GetValue(graph) as bool? : null;
+                var valid = graph ? graph.GetType().GetField("isValid")?.GetValue(graph) as bool? : null;
                 Debug.Log($"OBS: {path}: {(graph ? graph.GetType().Name : "none")}, valid {valid}");
                 if (graph && graph.GetType().Name == "SubGraphAsset") Check(valid == true, path + " is a valid sub graph.");
                 return;
