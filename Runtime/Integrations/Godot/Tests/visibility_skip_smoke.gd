@@ -4,6 +4,9 @@ extends SceneTree
 # around the owner. With the camera looking at the owner the cards build every frame; looking away, after the 2 grace
 # frames their render data is skipped ("skipped (not visible)" in get_draw_visibility, draw_skips grows) while the
 # simulation keeps running; looking back they build again at once. skip_unseen_draws = false always builds.
+# #285: a metaball surface that reads the camera has one surface per camera and one box for the skip (per-view-metaball.lfxp:
+# a ball for a camera at X >= 0, nothing below). With both cameras looking away: an empty surface of either camera keeps
+# the draw building (it may appear anywhere), two balls out of view skip it.
 var failures := 0
 
 
@@ -87,12 +90,55 @@ func run() -> void:
 	check(int(forced.draw_skips) == int(back.draw_skips), "switch off: nothing skipped")
 	check(int(forced.draw_builds) - int(back.draw_builds) == 12, "switch off: built every frame")
 
+	player.stop()
+	owner.queue_free()
+	viewport.queue_free()
+	await process_frame
+	await metaball_views()
+
 	if failures == 0:
 		print("PASS: Godot skips render data of draws outside the camera's view and resumes when seen")
 		quit(0)
 	else:
 		push_error("FAIL: %d visibility skip checks failed" % failures)
 		quit(1)
+
+
+func metaball_views() -> void:
+	var world := World3D.new()
+	var cameras := []
+	for index in 2:
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(160, 120)
+		viewport.world_3d = world
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(viewport)
+		var camera := Camera3D.new()
+		camera.far = 100.0
+		viewport.add_child(camera)
+		camera.make_current()
+		cameras.append(camera)
+	var owner := Node3D.new()
+	cameras[0].get_viewport().add_child(owner)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	owner.add_child(player)
+	if player.play_package(FileAccess.get_file_as_bytes("res://per-view-metaball.lfxp")) != 0 or not player.is_playing():
+		check(false, "per-view-metaball.lfxp plays")
+		return
+	player.set_process(false)
+	# [camera 0's X, camera 1's X, skipped when both look away]: X >= 0 sees a ball, X < 0 an empty surface.
+	for view in [[3.0, 3.0, true], [3.0, -3.0, false], [-3.0, 3.0, false], [3.0, 3.0, true]]:
+		for index in 2:
+			cameras[index].look_at_from_position(Vector3(view[index], 0, 6), Vector3.ZERO)
+		await frames(player, 6)
+		check(states(player) == ["drawn"], "metaball, cameras at X %s: in view: drawn (%s)" % [view, states(player)])
+		for index in 2:
+			cameras[index].look_at_from_position(Vector3(view[index], 0, 6), Vector3(view[index], 0, 20))
+		await frames(player, 8)
+		print("metaball, cameras at X ", view.slice(0, 2), " looking away: ", states(player))
+		check(states(player) == ["skipped (not visible)" if view[2] else "drawn"],
+			"metaball, cameras at X %s looking away: %s" % [view, states(player)])
+	player.stop()
 
 
 func frames(player: Variant, count: int) -> void:

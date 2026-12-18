@@ -922,6 +922,10 @@
         {
           "from": "draw-order/draw-order.lfxp",
           "to": "draw-order.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-metaball.lfxp",
+          "to": "per-view-metaball.lfxp"
         }
       ],
       "repoFiles": [],
@@ -932,7 +936,7 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 120,
-      "$comment": "#135 visibility skip (docs/design/sort-order.md §4): draws outside the camera frustum skip their render data after 2 frames and build again when seen."
+      "$comment": "#135 visibility skip (docs/design/sort-order.md §4): draws outside the camera frustum skip their render data after 2 frames and build again when seen; a metaball with one surface per camera looks at all of them (#285)."
     },
     "fluid_2d_draw_consumers_smoke": {
       "files": [
