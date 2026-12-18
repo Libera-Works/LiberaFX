@@ -52,7 +52,9 @@ try {
 
     Import-Module $module -Force
     $stopped = @(Stop-EngineLockWaiters -ProcessId @($waiter.Id, $runner.Id))
-    Start-Sleep -Milliseconds 500
+    # Stopped processes take a moment to end, longer on a busy machine (#292). One that was missed sleeps for 600 s.
+    $ended = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $ended -and (-not $waiter.HasExited -or ($grandchild -and (Get-Process -Id $grandchild -ErrorAction SilentlyContinue)))) { Start-Sleep -Milliseconds 200 }
     if ($stopped -notcontains $waiter.Id) { $failures.Add('The waiter was not reported as stopped.') }
     if ($stopped -contains $runner.Id) { $failures.Add('The runner holding the godot lock was stopped.') }
     if (-not $waiter.HasExited) { $failures.Add('The waiter is still running.') }
