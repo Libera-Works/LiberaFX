@@ -327,6 +327,10 @@ public:
     // Tests: copies the first `count` 80-byte particles (position/age, velocity/lifetime,
     // color, size/rotation, seed/alive) of the live buffer to the CPU.
     bool ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report);
+    // #296 tests: the pool and slot this system's particles live in (Pool 0 and Slot -1 when it has none).
+    bool ReadPoolSlotForTest(uint64& pool, int32& slot);
+    // #296 tests: the steps this system was given (game thread) and the steps recorded for it (render thread).
+    void ReadStepCountsForTest(uint32& given, uint32& recorded);
     // #250 tests: the previous-step copy and the particles drawn (the blend of the copy and the live buffer while
     // blended, else the live buffer), the first `count` 80-byte particles of each.
     bool ReadRenderBlendForTest(int32 count, TArray<uint8>& previous, TArray<uint8>& drawn, bool& blended, FString& report);

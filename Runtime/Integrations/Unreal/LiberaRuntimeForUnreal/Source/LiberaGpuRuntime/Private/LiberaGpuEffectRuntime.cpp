@@ -59,7 +59,7 @@ bool ULiberaGpuEffectRuntime::SetProceduralMaterial(const FLiberaProceduralMater
     }
     InvalidateParticleScope();
     ENQUEUE_RENDER_COMMAND(LiberaGpuMaterialBinding)([state, binding, flowId, retained=MoveTemp(retained)](FRHICommandListImmediate&) {
-        if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent()) return;
+        if (!liberafx::gpu::generationOpen(state->ScopeEpoch)) return;
         state->ScopeEpoch->invalidate();
         // Transient textures may still have queued InitRHI work. Resolve their
         // references on this queue after initialization, retaining the UObjects.
@@ -648,7 +648,7 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
         ENQUEUE_RENDER_COMMAND(LiberaGpuSetDrawTransform)([state, nextTransform](FRHICommandListImmediate&)
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_ApplyDrawTransform);
-            if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent()) return;
+            if (!liberafx::gpu::generationOpen(state->ScopeEpoch)) return;
             state->ScopeEpoch->invalidate();
             state->DrawTransform = nextTransform;
         });
@@ -676,7 +676,7 @@ bool ULiberaGpuEffectRuntime::SetTopologyDrawTransforms(const TArray<FMatrix44f>
         auto state = State;
         ENQUEUE_RENDER_COMMAND(LiberaGpuSetTopologyDrawTransforms)([state, transforms](FRHICommandListImmediate&)
         {
-            if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent()) return;
+            if (!liberafx::gpu::generationOpen(state->ScopeEpoch)) return;
             for (auto index = 0; index < state->Topologies.Num() && index < transforms.Num(); ++index)
                 state->Topologies[index].OwnDraw = transforms[index];
         });

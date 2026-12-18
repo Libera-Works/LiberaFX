@@ -301,7 +301,7 @@ struct FLiberaGpuParticleConsumerLease final
     {
         if (!owner->bWriteSealed || owner->SourceTicket.origin != owner->ScopeEpoch ||
             !owner->SourceTicket.isCurrent() ||
-            !liberafx::gpu::captureGeneration(owner->Epoch).isCurrent())
+            !liberafx::gpu::generationOpen(owner->Epoch))
         {
             return nullptr;
         }
@@ -370,6 +370,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     uint64 BatchKey = 0;
     // #278: the system keeps its particles in a pool slot (set when the effect loads; batching on and no fallback).
     bool bPooled = false;
+    std::atomic<uint32> StepsRecorded{0}; // #296: simulation steps recorded (render thread); tests compare it with the steps given
     liberafx::gpu_batch::Fallback BatchFallback = liberafx::gpu_batch::Fallback::Disabled;
     // #108: the constraint solver (LiberaGpuConstraints.h) and the absolute spawn count it binds ids from.
     FLiberaGpuConstraints Constraints;

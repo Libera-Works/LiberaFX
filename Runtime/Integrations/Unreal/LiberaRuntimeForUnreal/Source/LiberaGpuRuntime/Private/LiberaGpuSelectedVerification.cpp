@@ -207,7 +207,7 @@ bool ULiberaGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents,
     state->PrivateSelection.store(true); // RT must not publish the empty root via legacy rendering.
     ENQUEUE_RENDER_COMMAND(LiberaGpuBeginSelected)([state, host, physicalBudget, &accepted, &error](FRHICommandListImmediate& commands)
     {
-        if (!liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent() || state->Capacity <= 0 ||
+        if (!liberafx::gpu::generationOpen(state->ScopeEpoch) || state->Capacity <= 0 ||
             state->Capacity > 4096 || state->CustomFloatStride != 0 || state->PixelCount != 0 ||
             !state->RendererMaterials.IsEmpty() || state->Flow.IsEmpty() || state->DrawTransform != FMatrix44f::Identity)
         {
@@ -262,7 +262,7 @@ bool ULiberaGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents,
         accepted = true;
     });
     FlushRenderingCommands(); // CPU queue drain only. Root selector remains zero.
-    if (!accepted || State.Get() != &state.Get() || !liberafx::gpu::captureGeneration(state->ScopeEpoch).isCurrent())
+    if (!accepted || State.Get() != &state.Get() || !liberafx::gpu::generationOpen(state->ScopeEpoch))
     {
         state->PrivateSelection.store(false);
         if (physicalBudget)
@@ -285,7 +285,7 @@ static auto ClaimLiberaSelectedHost(const TSharedRef<FLiberaGpuState, ESPMode::T
     check(IsInGameThread());
     const auto selected = LiberaLoadSelected(*state);
     if (!selected || !selected->Host || !selected->Scope.isCurrent() ||
-        !liberafx::gpu::captureGeneration(selected->Admission).isCurrent())
+        !liberafx::gpu::generationOpen(selected->Admission))
     {
         return liberafx::Result::NotReady;
     }
@@ -298,7 +298,7 @@ static auto AcknowledgeLiberaSelectedHost(const TSharedRef<FLiberaGpuState, ESPM
     check(IsInGameThread());
     const auto selected = LiberaLoadSelected(*state);
     if (!selected || !selected->Host || !selected->Scope.isCurrent() ||
-        !liberafx::gpu::captureGeneration(selected->Admission).isCurrent())
+        !liberafx::gpu::generationOpen(selected->Admission))
     {
         return liberafx::Result::NotReady;
     }
@@ -312,7 +312,7 @@ static auto CopyLiberaSelectedRibbon(const TSharedRef<FLiberaGpuState, ESPMode::
     const auto selected = LiberaLoadSelected(*state);
     if (!selected || !selected->Host || !selected->Topology || selected->Host->terminal() ||
         !selected->Host->isCurrent() || !selected->Scope.isCurrent() ||
-        !liberafx::gpu::captureGeneration(selected->Admission).isCurrent())
+        !liberafx::gpu::generationOpen(selected->Admission))
     {
         return liberafx::Result::NotReady;
     }

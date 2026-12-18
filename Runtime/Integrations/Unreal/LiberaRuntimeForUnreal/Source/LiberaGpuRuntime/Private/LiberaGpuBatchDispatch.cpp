@@ -48,14 +48,14 @@ bool SameShape(const FLiberaGpuState& a, const FLiberaGpuState& b)
 bool Admit(FLiberaGpuState& state, const FLiberaGpuFrame& frame)
 {
     auto& owner = state.ParticleResources.Get();
-    if (owner.ScopeEpoch != state.ScopeEpoch || !liberafx::gpu::captureGeneration(state.ScopeEpoch).isCurrent() ||
-        !liberafx::gpu::captureGeneration(owner.Epoch).isCurrent())
+    if (owner.ScopeEpoch != state.ScopeEpoch || !liberafx::gpu::generationOpen(state.ScopeEpoch) ||
+        !liberafx::gpu::generationOpen(owner.Epoch))
         return false;
     state.QualityTier = frame.QualityTier;
     state.ScopeEpoch->invalidate();
     owner.Epoch->invalidate();
-    return liberafx::gpu::captureGeneration(state.ScopeEpoch).isCurrent() &&
-        liberafx::gpu::captureGeneration(owner.Epoch).isCurrent();
+    return liberafx::gpu::generationOpen(state.ScopeEpoch) &&
+        liberafx::gpu::generationOpen(owner.Epoch);
 }
 
 void WriteInstanceRows(FVector4f* rows, uint32 slot, uint32 spawnStart, uint32 spawnCount, uint32 spawnTotal,
@@ -170,6 +170,7 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
     }
     ++graphs;
     graph.Execute();
+    for (const auto& member : members) ++member.State->StepsRecorded;
     LiberaGpuCountDispatch(graphs, passes, uploads);
 }
 

@@ -421,8 +421,8 @@ auto FLiberaGpuState::RecordInactiveFrame(FRHICommandListImmediate& commandList,
     }
     const auto source = sourceOverride ? sourceOverride.ToSharedRef() : ParticleResources;
     if (source->ScopeEpoch != ScopeEpoch ||
-        !liberafx::gpu::captureGeneration(ScopeEpoch).isCurrent() ||
-        !liberafx::gpu::captureGeneration(source->Epoch).isCurrent() ||
+        !liberafx::gpu::generationOpen(ScopeEpoch) ||
+        !liberafx::gpu::generationOpen(source->Epoch) ||
         (source->bWriteSealed && !source->ParticleReceipt) ||
         (source->SourceTicket.origin && source->SourceTicket.origin != ScopeEpoch) ||
         (source->SourceTicket.origin && !source->SourceTicket.isCurrent()) ||

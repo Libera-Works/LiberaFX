@@ -39,11 +39,11 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     const FLiberaGpuParticleResources* copySource) -> bool
 {
     if (resourceOwner->ScopeEpoch != ScopeEpoch ||
-        !liberafx::gpu::captureGeneration(ScopeEpoch).isCurrent())
+        !liberafx::gpu::generationOpen(ScopeEpoch))
     {
         return false; // Stop/reset revoked this scope, including queued dispatches.
     }
-    if (resourceOwner->bWriteSealed || !liberafx::gpu::captureGeneration(resourceOwner->Epoch).isCurrent() ||
+    if (resourceOwner->bWriteSealed || !liberafx::gpu::generationOpen(resourceOwner->Epoch) ||
         (!copySource && resourceOwner->ExecutionTrace))
     {
         UE_LOG(LogTemp, Error, TEXT("Cannot mutate an evidence-bearing Libera GPU candidate through legacy dispatch."));
@@ -68,8 +68,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         }
     }
     resourceOwner->Epoch->invalidate();
-    if (!liberafx::gpu::captureGeneration(ScopeEpoch).isCurrent() ||
-        !liberafx::gpu::captureGeneration(resourceOwner->Epoch).isCurrent())
+    if (!liberafx::gpu::generationOpen(ScopeEpoch) ||
+        !liberafx::gpu::generationOpen(resourceOwner->Epoch))
     {
         return false; // Epoch exhaustion is terminal, never reopen admission.
     }
@@ -463,6 +463,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     ++GLiberaGpuGraphs;
     graph.Execute();
+    ++StepsRecorded;
     return true; // Command recording only, NOT GPU completion.
 }
 

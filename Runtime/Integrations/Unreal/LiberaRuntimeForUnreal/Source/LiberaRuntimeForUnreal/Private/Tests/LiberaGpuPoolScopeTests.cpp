@@ -302,10 +302,24 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
         return false;
     // 16 effects x 4 children, 90 frames on: every system's particle buffer, sorted (the systems differ by position).
     uint64 sharedPools = 0, sharedUsed = 0;
-    const auto run = [&](ELbPoolMode mode, TArray<TArray<uint8>>& particles, uint64& passes) -> bool
+    // #296: each system's particles with where they came from (effect, runtime, pool slot), sorted by the particles.
+    struct FLbSystemRead
+    {
+        TArray<uint8> Particles;
+        FString Origin;
+    };
+    const auto run = [&](ELbPoolMode mode, TArray<FLbSystemRead>& particles, uint64& passes) -> bool
     {
         auto scene = FLbPoolScopeScene{};
         ON_SCOPE_EXIT { scene.Destroy(); };
+        {
+            uint64 pools = 0, slots = 0, used = 0, poolBytes = 0, usedBytes = 0;
+            ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
+            AddInfo(FString::Printf(TEXT("%s, before: %llu pools, %llu slots, %llu used, %llu pool buffers made so far"),
+                PoolModeName(mode), pools, slots, used, ULiberaGpuEffectRuntime::ReadGpuPoolAllocations()));
+        }
+        const auto allocationsBefore = ULiberaGpuEffectRuntime::ReadGpuPoolAllocations();
+        const auto started = FPlatformTime::Seconds();
         if (!scene.Create(*this, bytes, 16, mode) || !scene.Fire(*this, 0, 4)) return false;
         const auto before = LiberaGpuReadDispatchCounts();
         for (auto frame = 0; frame < 90; ++frame)
@@ -314,8 +328,11 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
             FlushRenderingCommands();
         }
         passes = LiberaGpuReadDispatchCounts().Passes - before.Passes;
+        AddInfo(FString::Printf(TEXT("%s: %.2f s, %llu pool buffers made during the run"), PoolModeName(mode),
+            FPlatformTime::Seconds() - started, ULiberaGpuEffectRuntime::ReadGpuPoolAllocations() - allocationsBefore));
         uint64 slots = 0, poolBytes = 0, usedBytes = 0;
         if (mode == ELbPoolMode::Pooled) ULiberaGpuEffectRuntime::ReadGpuPoolTotals(sharedPools, slots, sharedUsed, poolBytes, usedBytes);
+        auto holders = TMap<TPair<uint64, int32>, int32>{};
         for (auto* actor : scene.Actors)
         {
             auto objects = TArray<UObject*>{};
@@ -323,21 +340,47 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
             for (auto* object : objects)
                 if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && !runtime->IsFluid3D())
                 {
-                    auto& read = particles.AddDefaulted_GetRef();
+                    auto& entry = particles.AddDefaulted_GetRef();
+                    entry.Origin = FString::Printf(TEXT("effect %d %s, emitter seed %08x"), scene.Actors.IndexOfByKey(actor),
+                        *runtime->GetName(), uint32(runtime->EmitterSeed));
                     auto report = FString{};
-                    if (!TestTrue(*(TEXT("Read particles: ") + report), runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), read, report)))
+                    if (!TestTrue(*(TEXT("Read particles: ") + report),
+                            runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), entry.Particles, report)))
                         return false;
+                    // #296: every pooled system owns a slot of its own.
+                    uint64 pool = 0;
+                    int32 slot = -1;
+                    if (mode == ELbPoolMode::Pooled && runtime->ReadPoolSlotForTest(pool, slot) && slot >= 0)
+                    {
+                        auto& count = holders.FindOrAdd({pool, slot});
+                        if (++count == 2)
+                            AddError(FString::Printf(TEXT("Two pooled systems hold slot %d of one pool"), slot));
+                    }
+                    uint32 given = 0, recorded = 0;
+                    runtime->ReadStepCountsForTest(given, recorded);
+                    // #296: no step is lost between the game thread and the render thread (a racing scope check dropped one).
+                    TestEqual(*FString::Printf(TEXT("%s, %s: every step given is recorded"), PoolModeName(mode),
+                        *runtime->GetName()), recorded, given);
+                    entry.Origin += FString::Printf(TEXT(", pool slot %d, steps given %u, recorded %u"), slot, given, recorded);
                 }
         }
-        particles.Sort([](const TArray<uint8>& a, const TArray<uint8>& b)
+        particles.Sort([](const FLbSystemRead& left, const FLbSystemRead& right)
         {
+            const auto& a = left.Particles;
+            const auto& b = right.Particles;
             const auto common = FMath::Min(a.Num(), b.Num());
             const auto order = FMemory::Memcmp(a.GetData(), b.GetData(), common);
             return order != 0 ? order < 0 : a.Num() < b.Num();
         });
         return true;
     };
-    TArray<TArray<uint8>> results[2];
+    // #296: -LiberaPoolScopeEqualRepeat=N runs the comparison N times in one session (to reproduce a rare mismatch).
+    auto repeat = 1;
+    FParse::Value(FCommandLine::Get(), TEXT("LiberaPoolScopeEqualRepeat="), repeat);
+    for (auto round = 0; round < FMath::Max(1, repeat); ++round)
+    {
+    if (repeat > 1) AddInfo(FString::Printf(TEXT("round %d of %d"), round + 1, repeat));
+    TArray<FLbSystemRead> results[2];
     uint64 passes[2] = {};
     const ELbPoolMode modes[] = {ELbPoolMode::Unbatched, ELbPoolMode::Pooled};
     for (auto index = 0; index < 2; ++index)
@@ -353,8 +396,52 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
         if (results[mode].Num() == results[0].Num())
             for (auto index = 0; index < results[0].Num(); ++index)
                 if (!TestTrue(*FString::Printf(TEXT("%s, system %d: the same particle bytes as unbatched"), PoolModeName(modes[mode]), index),
-                        results[mode][index] == results[0][index]))
+                        results[mode][index].Particles == results[0][index].Particles))
+                {
+                    // #296: where they differ, to tell a stale slot, a missed step or a different value apart.
+                    const auto& a = results[0][index].Particles;
+                    const auto& b = results[mode][index].Particles;
+                    const auto liveCount = [](const TArray<uint8>& particles) {
+                        auto live = 0;
+                        for (auto at = 0; at + 80 <= particles.Num(); at += 80)
+                            for (auto word = 0; word < 80; ++word)
+                                if (particles[at + word] != 0) { ++live; break; }
+                        return live;
+                    };
+                    auto differing = 0, first = -1;
+                    for (auto at = 0; at + 80 <= FMath::Min(a.Num(), b.Num()); at += 80)
+                        if (FMemory::Memcmp(a.GetData() + at, b.GetData() + at, 80) != 0)
+                        {
+                            ++differing;
+                            if (first < 0) first = at / 80;
+                        }
+                    AddError(FString::Printf(TEXT("System %d: %d / %d bytes, %d / %d non-zero particles, %d particles differ, first %d"),
+                        index, a.Num(), b.Num(), liveCount(a), liveCount(b), differing, first));
+                    if (first >= 0)
+                        for (const auto* side : {&a, &b})
+                        {
+                            const auto* words = reinterpret_cast<const float*>(side->GetData() + first * 80);
+                            auto line = FString{};
+                            for (auto word = 0; word < 20; ++word) line += FString::Printf(TEXT(" %g"), words[word]);
+                            AddError(FString::Printf(TEXT("  %s:%s"), side == &a ? TEXT("unbatched") : TEXT("pooled"), *line));
+                        }
+                    // Every system of each run that the other run has nowhere, with its origin and first particle.
+                    for (auto side = 0; side < 2; ++side)
+                        for (const auto& entry : results[side == 0 ? 0 : mode])
+                        {
+                            const auto& other = results[side == 0 ? mode : 0];
+                            if (other.ContainsByPredicate([&](const FLbSystemRead& read) { return read.Particles == entry.Particles; }))
+                                continue;
+                            const auto* words = reinterpret_cast<const float*>(entry.Particles.GetData());
+                            auto line = FString{};
+                            for (auto word = 0; word < 20; ++word) line += FString::Printf(TEXT(" %g"), words[word]);
+                            AddError(FString::Printf(TEXT("  only %s: %s; first particle%s"),
+                                side == 0 ? TEXT("unbatched") : TEXT("pooled"), *entry.Origin, *line));
+                        }
                     break;
+                }
+    if (HasAnyErrors()) break;
+    }
     return !HasAnyErrors();
 }
 

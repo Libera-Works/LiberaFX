@@ -70,4 +70,12 @@ inline auto captureGeneration(const std::shared_ptr<GenerationEpoch>& epoch) noe
     return {epoch, epoch ? epoch->value() : 0};
 }
 
+// Whether the epoch is still open (Stop and reset close it; invalidate only moves it on). Use it, not
+// captureGeneration(epoch).isCurrent(), to ask "not revoked" now: the latter also fails when another thread invalidates
+// between its read and its compare, which dropped GPU steps under load (#296).
+inline auto generationOpen(const std::shared_ptr<GenerationEpoch>& epoch) noexcept -> bool
+{
+    return epoch && epoch->value() != 0;
+}
+
 } // namespace liberafx::gpu

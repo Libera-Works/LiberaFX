@@ -82,6 +82,32 @@ bool ULiberaGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& b
     return copied;
 }
 
+bool ULiberaGpuEffectRuntime::ReadPoolSlotForTest(uint64& pool, int32& slot)
+{
+    pool = 0;
+    slot = -1;
+    if (!State) return false;
+    auto state = State;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuTestPoolSlot)([state, &pool, &slot](FRHICommandListImmediate&)
+    {
+        const auto& owner = state->ParticleResources;
+        if (owner->PoolSlot)
+        {
+            pool = reinterpret_cast<uint64>(owner->PoolSlot->Pool.Get());
+            slot = int32(owner->PoolSlot->Slot);
+        }
+    });
+    FlushRenderingCommands();
+    return true;
+}
+
+void ULiberaGpuEffectRuntime::ReadStepCountsForTest(uint32& given, uint32& recorded)
+{
+    FlushRenderingCommands();
+    given = uint32(FrameIndex);
+    recorded = State ? State->StepsRecorded.load() : 0u;
+}
+
 bool ULiberaGpuEffectRuntime::ReadSpawnStateForTest(TArray<uint32>& words, FString& report)
 {
     words.Reset();
