@@ -488,7 +488,7 @@ each engine would otherwise repeat; engines keep objects, threads and spelling.
 
 ## 5. Questions for the user
 
-**Answered by the user on 2026-12-19:** 1 (a) `Finish`, 3 (a) no seek, 4 (a) kept until cleared. Question 2 is still open.
+**Answered by the user on 2026-12-19:** 1 (a) `Finish`, 3 (a) no seek, 4 (a) kept until cleared. 2 (a) wait for the longest lifetime; particles that live forever are ended with Stop.
 
 1. **The name of the soft end** (stop emitting, let the rest finish).
    (a) `Finish`; (b) `StopEmitting`; (c) keep `RequestNaturalEnd`.

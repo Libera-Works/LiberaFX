@@ -66,4 +66,4 @@
   - The soft end (stop emitting, let the rest end) is called **`Finish`** in every engine; it replaces `RequestNaturalEnd`.
   - **No seek.** Forward only, plus "play as if started *t* seconds ago". Scrubbing inside the engines' editors is a separate issue with the cutscene tracks.
   - **Values set from code stay after Restart or Stop and Play** until they are cleared (`ClearProperty`).
-  - Open: what Finish does with GPU particles at the effect root (question 2).
+  - **Finish with GPU particles at the effect root**: emission stops (the CPU decides it, also for GPU particles), the drawing stays for the longest lifetime the particles can have, then the effect ends. With no known upper bound (particles that live forever) the converter says so and the effect ends at once; a game is expected to call Stop for those.
