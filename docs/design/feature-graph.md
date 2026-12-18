@@ -935,7 +935,7 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | UI | .NET | `--quality-lod` |
 | Logic | .NET | `--scalability` (smoke), `--authored-quality`, `--project-settings`, `--quality-stop`, `--draw-order`, `--preview-protocol` |
 | Native | ctest | `liberafx_draw_levels_tests`, `liberafx_draw_description_tests`, `liberafx_host_signal_context_tests`, `liberafx_draw_visibility_tests` |
-| Engine | Unreal | `Libera.Runtime.Quality.AuthoredComponent`, `Libera.Runtime.Quality.GameThreadSnapshot` (smoke), `Libera.Runtime.LodViews` |
+| Engine | Unreal | `Libera.Runtime.Quality.AuthoredComponent`, `Libera.Runtime.Quality.GameThreadSnapshot` (smoke), `Libera.Runtime.LodViews`, `Libera.Runtime.LodFadeMaterial` |
 | Engine | Godot | `package_preview_smoke`, `lod_view_smoke`, `lod_renderers_smoke`, `quality_branch_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke), `LiberaFx.Unity.Editor.LiberaLodViewVerification.Run` |
 

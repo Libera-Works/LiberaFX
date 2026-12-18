@@ -389,7 +389,7 @@ ParticleMaterialValues MakeParticle()
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard; particle.index=0.0;
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
     particle.view=float4(65504.0,65504.0,0,0);
-    return particle;
+    particle.lodFade=float4(0,0,0,0); return particle;
 }
 """;
             var compiles = new List<(string Backend, string Variant, string Source, string Entry, string Profile, string Version)>();
