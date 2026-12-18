@@ -161,7 +161,7 @@ void step(const Definition &definition, const Grid &grid, const View &world, dou
             for (std::size_t x = 0; x < width; ++x)
             {
                 const double c[3] = {cx[x], cy[static_cast<std::size_t>(y)], cz[static_cast<std::size_t>(z)]};
-                const auto s = sample(world, definition.source, c);
+                const auto s = sample(world, definition.source, c, NeedForce);
                 for (auto k = 0; k < 3; ++k) v[at + x * 3 + k] += static_cast<float>(s.force[k] * dt);
             }
         });
