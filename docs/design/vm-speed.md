@@ -351,9 +351,9 @@ A converter-internal IR (never stored in `.lfxp`; the format version stays 1) be
 writer. Every pass works on the data flow, never on node patterns, so it applies the same way to every graph. The output
 runs on today's VM unchanged; results stay bit-identical (the passes only remove or reuse work that gives the same bits).
 
-1. **Repeated attribute reads merged** (113 of 573 particle reads). Attribute traffic is the largest share in the
-   fountains (30–50 %), so this is the pass with the clearest run-time gain. Expected: up to about 6–10 % on the
-   fountains; measured before and after on the four fixtures above plus the samples.
+1. **Repeated attribute reads merged** (113 of 573 particle reads). The earlier expectation (6–10 % on the fountains)
+   was wrong: the four fixtures have no repeated read, so the pass leaves them unchanged. Their attribute cost is the
+   reads themselves. Measured results are in "Converter IR: built" below.
 2. **Unused results removed** (up to 132 particle and 1,065 other instructions) and **common values shared** (21 / 114).
    Small in particle programs; larger in root, Render Graph and Field programs, which run every frame.
 3. **Column allocation**: values whose lifetimes do not overlap share a column. Fewer columns let more particles fit
@@ -365,6 +365,68 @@ runs on today's VM unchanged; results stay bit-identical (the passes only remove
 
 Each pass lands on its own, with: bit-identity against the current runtime (fixed step, lanes 1/2/8, error order),
 the four fixtures and the samples in ms per frame under the measure lock, and the compiled weight before and after.
+
+### Converter IR: built (2026-12-18, passes 1 and 2)
+
+`VfxProgram.Encode` is `BuildIr` → passes → `WriteIr` (`VfxProgram.Ir.cs`, `VfxProgram.IrPasses.cs`). With no pass
+the writer gives the old encoder's bytes for every program (checked program by program over every sample, game
+template, benchmark and comparison fixture). The passes run on distribution CPU particle stages
+(`VfxEncodeOptions.Optimize`; bound inputs pinned); live preview and the debugger keep every node. A node a pass
+removes becomes an alias (of the earlier value, or of a zero constant when nothing reads it), so node ids, indices
+and the metadata tails never move. `LIBERAFX_IR_PASSES` limits the passes for measurement.
+
+- Pass 1: a particle attribute read (operations 0x10–0x19) or the evaluation time that an earlier node already read,
+  with the same inputs and branch guard, becomes an alias. Writes are Signal commands, which run after every value,
+  so every read in one evaluation sees the same particle.
+- Pass 2: a table operation equal to an earlier one (sources seen through aliases, constants by value) becomes an
+  alias; an unread table operation that only moves words (Move, Broadcast, Extend / Truncate, Mask, matrix rows and
+  axes, Int32 to Float) gives up its instruction. An unread operation that may stop evaluation with an error stays
+  (user decision, 2026-12-18): errors stay where they were.
+
+Counts (`--vm-ir-report`; 94 samples, 232 distribution stage programs):
+
+| | Before | After |
+| --- | --- | --- |
+| Instructions | 13,384 | 13,016 (−368: 116 reads merged, 193 shared, 59 unused removed; 63 unused kept, they may fail) |
+| CODE words | 52,358 | 51,135 (−2.3 %) |
+| Value words | 45,428 | 44,796 |
+| Attribute reads | 610 | 494 |
+| Package bytes | 1,593,672 | 1,585,156 (−0.5 %) |
+
+The game templates lose 3 instructions; the benchmark and comparison fixtures none. 35 of 94 samples change, most of
+all the module-built Reference effects (about 5 % fewer instructions).
+
+Bit identity: every sample, benchmark and comparison package compiled with passes 0, 1 and all, run 90 + 90 frames
+(`liberafx_particle_phase_benchmarks --checksum`: a hash of every CPU system's particle snapshots) at 1, 2 and 8
+lanes and on the interpreter: 435 comparisons over 109 packages, none differ.
+
+Timings: ms per frame, 1 lane, 300 warm-up + 600 frames at 1/60 s, median of 5 interleaved rounds in one locked
+session. Each sample's three packages come from one graph (separate compiles draw new ids and moved even identical
+programs by ±10–17 %); the fixtures are the same bytes three times, as the control.
+
+| Package | Live | Passes 0 | Pass 1 | Passes 1–2 | Change |
+| --- | --- | --- | --- | --- | --- |
+| Fountain template (control) | 15,822 | 0.333 | 0.335 | 0.335 | +0.6 % |
+| Fountain sim 10k (control) | 10,055 | 0.157 | 0.156 | 0.156 | −0.6 % |
+| `CpuFountain-10000` (control) | 10,000 | 0.096 | 0.095 | 0.095 | −0.6 % |
+| `CpuMatrix-10000` (control) | 10,000 | 2.969 | 2.949 | 2.981 | +0.4 % |
+| `ReferenceRainSnow` | 1,080 | 0.250 | 0.247 | 0.244 | −2.5 % |
+| `FieldActorSwarm` | 120 | 0.056 | 0.054 | 0.055 | −2.0 % |
+| `CpuDriftHome` | 400 | 0.207 | 0.195 | 0.200 | −3.8 % |
+
+The gain is where the passes remove work (2–4 % on the samples that change), and nothing elsewhere. The other
+Reference effects end or hold fewer than 100 particles in the measured frames and read as noise.
+
+### Later: constant moves in root and child programs
+
+Root, child Effect Graph and Render Graph programs (not optimized) hold 10,646 instructions in the samples, templates
+and fixtures, 2,861 of them constant moves (a Float / Vector / Color node copying its parameter). Run there, passes 1–2
+would remove at most 3,130 instructions and 801 of the moves (an upper bound: it ignores readers outside the program).
+They do not run there: games edit those programs' parameters by node (PMAP, `setParameter`) and hosts read values by
+node, so merging or dropping a node would drop its parameter record. The step that fits these programs is **constant
+move forwarding**: readers of a constant move read its parameter words directly, so an edit still reaches them and the
+node keeps its record. It needs the dirty-flag refresh (pure refresh skips nodes whose inputs did not change) to
+follow parameter words, not only producer nodes. #276 measured these moves as most of a child instance's ~21 nodes.
 
 Naming (#291): the IR and its passes belong to the CPU converter, named by the same rule as the GPU converter
 (`Gpu/LiberaGpu.Core` today). The rename is #291's; the IR code should not pick a third name in the meantime.
