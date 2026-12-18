@@ -137,6 +137,7 @@ namespace LiberaFx.Unity.Editor
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);
             CheckSubGraph();
+            CheckSharedMaterials();
             // #249/#285 (§8.2.9) the Procedural Material reads each camera's LOD Fade: CPU and GPU sprites
             FadePerView(directory, near, far, "quality-lod-fade.lfxp");
             FadePerView(directory, near, far, "quality-lod-fade-gpu.lfxp");
@@ -377,6 +378,21 @@ namespace LiberaFx.Unity.Editor
                 return;
             }
             Check(false, "LiberaParams/LodFade.shadersubgraph is missing.");
+        }
+
+        // #300: programs that read LOD Fade and programs that do not never share a material: the last one bound would
+        // decide for both. Each kind has one, whatever the number of effects.
+        static void CheckSharedMaterials()
+        {
+            var shader = Resources.Load<Shader>("LiberaProcedural");
+            Material Make(bool reads) => LiberaFxSharedMaterials.Of(shader, "LOD Fade check", null, LiberaFxLodFade.ReadsConstant(reads));
+            var before = LiberaFxSharedMaterials.Count;
+            var made = new[] { Make(true), Make(false), Make(true), Make(false) };
+            Check(made[0] == made[2] && made[1] == made[3] && made[0] != made[1] && LiberaFxSharedMaterials.Count == before + 2,
+                "One shared material per use of LOD Fade.");
+            Check(LiberaFxLodFade.Reads(made[0]) && !LiberaFxLodFade.Reads(made[1]), "Each material says whether its program reads LOD Fade.");
+            foreach (var material in made) LiberaFxSharedMaterials.Release(material);
+            Check(LiberaFxSharedMaterials.Count == before, "The last user frees a shared material.");
         }
 
         static (int red, int yellow) RedYellow(Texture2D image)

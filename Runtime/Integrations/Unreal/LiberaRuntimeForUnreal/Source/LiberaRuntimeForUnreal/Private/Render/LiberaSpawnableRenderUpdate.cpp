@@ -330,6 +330,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 }
                 if (system.bModel)
                 {
+                    // #300: a model's materials hold nothing of a view, so every view's copy draws with the first one's.
+                    if (variant > 0) drawn.ModelMaterials = batch.ModelMaterials;
                     if (!UpdateCpuModel(*instance, drawnSystem, drawn, static_cast<int32>(particleCount))) return false;
                     continue;
                 }

@@ -32,7 +32,7 @@ material as the reason they cannot.
 | `MakeDecalMaterial` | constant only (the colour is the component's `DecalColor`) | shared |
 | `MakeMetaballMaterial` (metaballs, ribbon surfaces) | constant, wired inputs, procedural | as sprites / models |
 | `FLiberaRibbonRenderer::Create` | texture, wired inputs, procedural | as metaballs |
-| `FLiberaProceduralScope::PresentModel` | one instance **per particle**: tint, emission, program | goes away with #285 (CPU procedural models to ISM): not done here |
+| `UpdateCpuProceduralModel` (CPU Procedural Models, instanced since #285) | per effect: program, time, texture | stage 7; one per effect, shared by its views |
 | `LiberaCpuSpriteBatches` | one per batch: the members' values texture | stays: per batch, not per effect |
 
 ### Unity (`new Material`)
@@ -78,6 +78,13 @@ The pixel program, its textures and its time are per effect today.
   package, so it becomes one per template (key: the operation bytes), and the local time goes to system channel **21**
   too (22-31 stay reserved). Vector 5 is (particle index, local time, 0, 0): every writer fills all of it.
 - In every engine, a texture another node generates per effect still keeps the draw apart, with the reason shown.
+
+**Views and LOD Fade** (#285, quality-lod.md §8.2.9) never make a material. The value of a view is outside it: Unity the
+draw's property block, Unreal Custom Primitive Data, Godot the instance uniform. A view's own copy of a draw uses the same
+material: constant ones come out of the cache, and a model's wired or procedural one is the first view's. Whether a pixel
+program *reads* LOD Fade is a constant of the program, so it is in the key (Unity) or in the shader (Godot): at most two
+materials for equal other values. Left for stage 7: an Unreal CPU sprite with a Procedural Material, whose particle values
+texture is a material parameter and differs per view.
 
 **Which Unity draws merge after stage 2**
 
