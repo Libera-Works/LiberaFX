@@ -216,7 +216,7 @@ Spawnable GPU integration verification:
   fixtures. Set these environment variables to the corresponding absolute
   fixture paths/values:
   LIBERAFX_UNITY_GPU_SCOPE_PACKAGE, LIBERAFX_UNITY_GPU_SCOPE_IDS,
-  LIBERAFX_UNITY_GPU_ROOT_PACKAGE, LIBERAFX_UNITY_GPU_ROOT_AUTOIDLE_PACKAGE,
+  LIBERAFX_UNITY_GPU_ROOT_PACKAGE,
   LIBERAFX_UNITY_GPU_LEGACY_PACKAGE, LIBERAFX_UNITY_GPU_ROOT_NODE_ID.
   GPU programs come from each package's delivery on the shared interpreter;
   no compute shader or metadata asset is supplied. Not re-run since the move
@@ -225,8 +225,7 @@ Spawnable GPU integration verification:
   with -batchmode -force-d3d11 -enable-builtin-rp-fallback and no -quit.
   Unity 7000.0.0a16 on Direct3D11
   passed finite GPU Spawnable dispatch, billboard draw and particle readback;
-  root GPU Play/Tick/readback/RequestNaturalEnd cleanup; actionable root GPU +
-  AutoDestroyWhenIdle rejection; and pre-OnStart rejection of legacy authored
+  root GPU Play/Tick/readback/Finish cleanup; and pre-OnStart rejection of legacy authored
   GPU snapshots without executable payload. Result file:
   spawnable-gpu-integration-verification.txt.
 

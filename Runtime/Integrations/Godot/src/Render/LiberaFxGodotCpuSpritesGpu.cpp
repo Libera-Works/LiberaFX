@@ -83,6 +83,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     frame->sizeScale = static_cast<float>(draw.drawScale);
     const auto quality = host.hostQuality();
     frame->qualityTier = quality.availability == HostQualityAvailability::Known ? static_cast<std::uint32_t>(quality.tier) + 1u : 0u;
+    frame->finish = {quality.finish.shaderTime(), quality.finish.shaderProgress()};
     for (auto row = 0; row < 3; ++row)
     {
         for (auto column = 0; column < 3; ++column)

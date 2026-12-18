@@ -398,6 +398,7 @@ void flush(const void* worldKey)
             frame->projection = head.projection;
             frame->sizeScale = head.sizeScale;
             frame->qualityTier = head.qualityTier;
+            frame->finish = head.finish;
             frame->instanceRows = head.instanceRows;
             frame->members.reserve(members.size());
             frame->segments.reserve(members.size() * gpu_detail::kLbSegmentVectors * 4);

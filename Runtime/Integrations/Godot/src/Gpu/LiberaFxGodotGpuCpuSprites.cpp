@@ -259,6 +259,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         putFloat(data + 12, frame.sizeScale);
         for (auto index = 0u; index < frame.renderRows.size(); ++index) putFloat(data + 16 + index * 4, frame.renderRows[index]);
         putWord(data + 144, frame.qualityTier);
+        for (auto lane = 0u; lane < 2u; ++lane) putFloat(data + 152 + lane * 4, frame.finish[lane]);
         for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, frame.projection[lane]);
         device->buffer_update(renderParameters, 0, kLbRenderParameterBytes, parameters);
         auto list = device->compute_list_begin();

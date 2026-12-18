@@ -184,7 +184,7 @@ namespace LiberaFx.Unity
         /// Graph's view and tier, as the sprite Render Graph takes them.
         /// </summary>
         internal void Build(ComputeBuffer particles, int particleCapacity, float time, Matrix4x4 systemDraw,
-            Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0)
+            Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0, Vector2 finish = default)
         {
             if (particles == null || particleCapacity <= 0) return;
             // #286: one Draw Matrix per point, the drawer's: a Direct Draw's card builds with its own alone.
@@ -266,8 +266,8 @@ namespace LiberaFx.Unity
             // its copies and arguments are not made, and its Render Graph only while a link reads the built points.
             var skipped = DrawSkipped && !PublishOnly;
             if (skipped && draw.links == 0) return;
-            if (!skipped) RunFurtherViews(pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity); // #285
-            renderPass?.Run(points, counters, pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity);
+            if (!skipped) RunFurtherViews(pointCapacity, time, qualityTier, finish, camera, effectToWorld ?? Matrix4x4.identity); // #285
+            renderPass?.Run(points, counters, pointCapacity, time, qualityTier, finish, camera, effectToWorld ?? Matrix4x4.identity);
             if (skipped) return;
             Dispatch(argsKernel, particles, 1);
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).

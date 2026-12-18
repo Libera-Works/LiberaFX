@@ -17,7 +17,6 @@ namespace LiberaFx.Unity.Editor
         private const string AssetFolder = "Assets/LiberaFxGpuIntegrationCheck";
         private const string ScopePackagePath = AssetFolder + "/FiniteGpu.lfxp";
         private const string RootPackagePath = AssetFolder + "/RootGpu.lfxp";
-        private const string RootAutoIdlePackagePath = AssetFolder + "/RootGpuAutoIdle.lfxp";
 
         private static readonly List<SpawnableHostEvent> hostEvents = new List<SpawnableHostEvent>();
         private static readonly List<string> proof = new List<string>();
@@ -53,10 +52,9 @@ namespace LiberaFx.Unity.Editor
                 var scopePackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_SCOPE_PACKAGE");
                 var scopeIds = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_SCOPE_IDS");
                 var rootPackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_PACKAGE");
-                var rootAutoIdlePackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_AUTOIDLE_PACKAGE");
                 var rootNodeId = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_NODE_ID");
                 foreach (var path in new[] { scopePackage, scopeIds, rootPackage,
-                    rootAutoIdlePackage, rootNodeId })
+                    rootNodeId })
                     Require(File.Exists(path), "GPU verification input is missing: " + path);
 
                 var ids = JsonUtility.FromJson<GpuFixtureIdentities>(File.ReadAllText(scopeIds));
@@ -74,13 +72,11 @@ namespace LiberaFx.Unity.Editor
                 Directory.CreateDirectory(AssetFolder);
                 CopyFixture(scopePackage, ScopePackagePath);
                 CopyFixture(rootPackage, RootPackagePath);
-                CopyFixture(rootAutoIdlePackage, RootAutoIdlePackagePath);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                foreach (var path in new[] { ScopePackagePath, RootPackagePath, RootAutoIdlePackagePath })
+                foreach (var path in new[] { ScopePackagePath, RootPackagePath })
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
                 Require(AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(ScopePackagePath) &&
-                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(RootPackagePath) &&
-                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(RootAutoIdlePackagePath),
+                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(RootPackagePath),
                     "Unity did not import all GPU Spawnable packages.");
                 WriteResult("STARTED\n");
                 EditorSettings.enterPlayModeOptionsEnabled = false;
@@ -231,7 +227,7 @@ namespace LiberaFx.Unity.Editor
                             "Root GPU completed before an explicit natural end request.");
                         rootGpuRuntimeAtEnd = runtimes[0];
                         rootGpuDispatchCountBeforeEnd = rootGpuRuntimeAtEnd.DispatchCount;
-                        Require(component.Finish() == NativeResult.Ok,
+                        Require(component.Finish(0f) == NativeResult.Ok,
                             "Finish failed for the root GPU effect.");
                         requestedFinish = true;
                         Next(2);
@@ -245,26 +241,11 @@ namespace LiberaFx.Unity.Editor
                             "Root GPU scope/resources did not retire before any post-completion dispatch.");
                         proof.Add("PASS: Root GPU Play/Tick/readback/Finish cleanup.");
                         proof.Add("PASS: Root completion was queried before GPU update; no post-completion dispatch occurred.");
-                        VerifyPreflightRejections();
                         Finish(null);
                         break;
                 }
             }
             catch (Exception error) { Finish(error); }
-        }
-
-        private static void VerifyPreflightRejections()
-        {
-            var eventCount = hostEvents.Count;
-            SetEffect(RootAutoIdlePackagePath);
-            var autoIdle = component.Play();
-            Require(autoIdle == NativeResult.UnsupportedBinary &&
-                component.LastError != null && component.LastError.Contains("AutoDestroyWhenIdle=false") &&
-                component.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out _) == NativeResult.NotReady &&
-                hostEvents.Count == eventCount,
-                "Root GPU with AutoDestroyWhenIdle was not clearly rejected before native OnStart: Play " + autoIdle +
-                ", events " + (hostEvents.Count - eventCount) + ", LastError " + component.LastError);
-            proof.Add("PASS: Root GPU + AutoDestroyWhenIdle rejected with actionable policy diagnostic.");
         }
 
         private static void VerifyGpuReadback(LiberaGpuParticleRuntime runtime)

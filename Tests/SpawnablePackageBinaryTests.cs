@@ -54,9 +54,10 @@ internal static class SpawnablePackageBinaryTests
                 rootGpuPackage.DynamicEmissionKeepAlive == !autoDestroy &&
                 rootGpuPackage.RootGpuContainers.Select(node => node.Id).SequenceEqual([rootGpuNode.Id]),
                 "The root GPU fixture must hold exactly its one root GPU particle.");
-            File.WriteAllBytes(Path.ChangeExtension(outputPath, autoDestroy ? ".root-gpu-autoidle.lfxp" : ".root-gpu.lfxp"),
-                Verify(rootGpuPackage));
-            if (!autoDestroy) File.WriteAllText(Path.ChangeExtension(outputPath, ".root-gpu.node.txt"), rootGpuNode.Id.ToString());
+            var rootGpuBytes = Verify(rootGpuPackage);
+            if (autoDestroy) continue;
+            File.WriteAllBytes(Path.ChangeExtension(outputPath, ".root-gpu.lfxp"), rootGpuBytes);
+            File.WriteAllText(Path.ChangeExtension(outputPath, ".root-gpu.node.txt"), rootGpuNode.Id.ToString());
         }
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-flow-map.lfxp"), Verify(CreateGodotFlowMapFixture()));
         var batchVariants = new List<(string Name, SpawnableGroupPackage Package)>();

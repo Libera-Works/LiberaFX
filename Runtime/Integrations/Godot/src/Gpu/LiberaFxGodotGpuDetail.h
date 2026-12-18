@@ -97,7 +97,7 @@ inline constexpr auto& kLbRenderGraphSource = liberafx::gpu::shaders::kLbGpuRend
 constexpr auto kLbFlowMapBinding = 10;
 constexpr auto kLbPushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8] at 16,
-// QualityTier at 144 (#109, tier + 1, 0 = not provided), ViewProjection at 160 (#124, effect space),
+// QualityTier at 144 (#109, tier + 1, 0 = not provided), ParticleBase at 148, FinishTime and FinishProgress at 152 (#290), ViewProjection at 160 (#124, effect space),
 // 176 bytes.
 constexpr auto kLbRenderParameterBytes = 176u;
 inline constexpr auto& kLbModelInstancesSource = liberafx::gpu::shaders::kLbGpuModelInstances;

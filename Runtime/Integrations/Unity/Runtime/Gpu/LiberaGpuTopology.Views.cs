@@ -22,7 +22,7 @@ namespace LiberaFx.Unity
             viewOwner = owner;
         }
 
-        void RunFurtherViews(uint pointCapacity, float time, int qualityTier, Camera camera, Matrix4x4 effectToWorld)
+        void RunFurtherViews(uint pointCapacity, float time, int qualityTier, Vector2 finish, Camera camera, Matrix4x4 effectToWorld)
         {
             var wanted = renderPass == null ? 0 : furtherCameras.Count;
             while (viewPoints.Count > wanted)
@@ -36,7 +36,7 @@ namespace LiberaFx.Unity
                     viewPoints.Add(new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopyDestination,
                         points.count, points.stride));
                 Graphics.CopyBuffer(points, viewPoints[index]);
-                renderPass.Run(viewPoints[index], counters, pointCapacity, time, qualityTier,
+                renderPass.Run(viewPoints[index], counters, pointCapacity, time, qualityTier, finish,
                     furtherCameras[index] ? furtherCameras[index] : camera, effectToWorld);
             }
         }

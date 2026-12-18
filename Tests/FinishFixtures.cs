@@ -13,7 +13,7 @@ namespace LiberaFx.Tests;
 //   finish-auto.lfxp     a GPU burst of 0.5 s with End automatically when idle on
 // and finish.txt ("<role> <node id>"). In every effect the Update program of each system writes what the particle reads
 // from Finish State into its position, (side + Is Finishing, Time Since Finish, Progress) with side = -3 (CPU) or 3
-// (GPU), and the Render Graph fades the colour by Progress: at the end nothing is visible. Owner Destroy of the
+// (GPU), and the Render Graph shows white x (1 - Progress) in colour and alpha: at the end nothing is visible. Owner Destroy of the
 // instance sends the Output Signal "ownerEnded", On Destroy of the root sends "finished".
 internal static class FinishFixtures
 {
@@ -85,9 +85,13 @@ internal static class FinishFixtures
         state = state with { Program = program, ResourceAssetPaths = program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var id = Guid.NewGuid();
         var definition = Definition("GpuParticle");
+        // The card keeps the parameters that tie it to the program's draw step.
+        var child = GpuRenderGraph.Synchronize(new GraphSnapshot([ParticleEmission.Create(id, rate, Burst)], []), state, id);
+        child = child with { Nodes = child.Nodes.Select(node => node.Kind == GpuRenderGraph.SpriteRendererKind
+            ? node with { ChildGraph = Faded(node.Kind).ChildGraph } : node).ToArray() };
         return new GraphNodeSnapshot(id, definition.Kind, "gpu", 0, 0, definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
-            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, rate, Burst), Faded(GpuRenderGraph.SpriteRendererKind)], []));
+            ChildGraph: child);
     }
 
     internal static GraphNodeSnapshot Cpu()
@@ -148,13 +152,13 @@ internal static class FinishFixtures
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var finish = Node("FinishState");
         var fade = Node("Subtract", Parameter("a", "float", 1d));
-        var color = Node("ComposeVector4", Parameter("r", "float", 1d), Parameter("g", "float", 1d), Parameter("b", "float", 1d));
+        var color = Node("ComposeVector4");
         var typed = Node("Vector4ToColor");
         return new GraphNodeSnapshot(Guid.NewGuid(), kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, ChildGraph: graph with
         {
             Nodes = [.. graph.Nodes, finish, fade, color, typed],
             Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "color"),
-                new(finish.Id, fade.Id, "b", "progress"), new(fade.Id, color.Id, "a", null), new(color.Id, typed.Id, "a", "value"),
+                new(finish.Id, fade.Id, "b", "progress"), .. new[] { "r", "g", "b", "a" }.Select(lane => new GraphConnectionSnapshot(fade.Id, color.Id, lane, null)), new(color.Id, typed.Id, "a", "value"),
                 new(typed.Id, output.Id, "color", null)]
         });
     }

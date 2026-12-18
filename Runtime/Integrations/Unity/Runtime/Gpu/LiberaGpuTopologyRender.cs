@@ -19,7 +19,8 @@ namespace LiberaFx.Unity
             InstructionsId = Shader.PropertyToID("_Instructions"), RegistersId = Shader.PropertyToID("_Registers"),
             OutputsId = Shader.PropertyToID("_Outputs"), PointCapacityId = Shader.PropertyToID("_PointCapacity"),
             OutputStrideId = Shader.PropertyToID("_OutputStride"), TimeId = Shader.PropertyToID("_Time"),
-            QualityTierId = Shader.PropertyToID("_QualityTier"), ViewRowsId = Shader.PropertyToID("_ViewRows"),
+            QualityTierId = Shader.PropertyToID("_QualityTier"), FinishTimeId = Shader.PropertyToID("_FinishTime"),
+            FinishProgressId = Shader.PropertyToID("_FinishProgress"), ViewRowsId = Shader.PropertyToID("_ViewRows"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection");
 
         readonly ComputeShader shader;
@@ -48,7 +49,7 @@ namespace LiberaFx.Unity
         /// and writes them back. camera / effectToWorld give the view in effect world, as the sprite Render Graph.
         /// </summary>
         internal void Run(GraphicsBuffer points, GraphicsBuffer counters, uint pointCapacity, float time, int qualityTier,
-            Camera camera, Matrix4x4 effectToWorld)
+            Vector2 finish, Camera camera, Matrix4x4 effectToWorld)
         {
             if (points == null || counters == null || pointCapacity == 0) return;
             if (outputs == null || capacity != pointCapacity)
@@ -70,6 +71,8 @@ namespace LiberaFx.Unity
             shader.SetFloat(TimeId, time);
             // #109: the same tier + 1 as the simulation and the sprite Render Graph (0 = not provided).
             shader.SetInt(QualityTierId, qualityTier);
+            shader.SetFloat(FinishTimeId, finish.x); // #290
+            shader.SetFloat(FinishProgressId, finish.y);
             shader.SetVectorArray(ViewRowsId, viewRows);
             shader.SetVector(ViewProjectionId, new Vector4((float)projection[0], (float)projection[1], (float)projection[2], (float)projection[3]));
             var groups = Mathf.CeilToInt(pointCapacity / 64f);

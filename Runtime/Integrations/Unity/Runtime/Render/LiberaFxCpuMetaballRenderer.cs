@@ -129,7 +129,7 @@ namespace LiberaFx.Unity
                 // #285: the camera this copy is built for, when the card is split per camera; else the Render View's (#128).
                 var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
                 renderGraph.SetView(own ? own : LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld);
-                renderGraph.SetQuality(host.HostQuality);
+                renderGraph.SetHost(host);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
                 var stride = renderGraph.Stride;
                 for (var index = 0; index < total; ++index)

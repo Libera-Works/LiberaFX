@@ -203,6 +203,7 @@ void releaseCustom(godot::RenderingDevice& device, GpuTopologyResources& topolog
 struct GpuTopologyRenderFrame {
     float time = 0;
     std::uint32_t qualityTier = 0;
+    std::array<float, 2> finish{}; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
     std::array<float, 16> viewRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     std::array<float, 4> projection{0.0f, 1.5707964f, 1.0f, 0.1f};
 };

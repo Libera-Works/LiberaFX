@@ -169,8 +169,8 @@ void appendSegment(const CpuSpriteGpuFrame& frame, const std::array<double, 3>& 
     auto tier = 0.0f;
     std::memcpy(&tier, &frame.qualityTier, sizeof tier);
     segments.push_back(tier);
-    segments.push_back(0.0f);
-    segments.push_back(0.0f);
+    segments.push_back(frame.finish[0]);
+    segments.push_back(frame.finish[1]);
     segments.push_back(0.0f);
 }
 

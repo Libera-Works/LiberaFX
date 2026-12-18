@@ -82,6 +82,14 @@ namespace LiberaFx.Unity
         // #109: the host quality Scalability / Quality Tier nodes read (a tier that is not Known reads High).
         public void SetQuality(HostQualitySnapshot quality) => Check(Native.libera_render_graph_set_quality(Handle,
             (byte)quality.Availability, (byte)quality.Tier, (byte)quality.Source, quality.FrameSerial), "quality");
+        // The quality and (#290) the Finish State of the effect this graph draws.
+        internal void SetHost(NativeInstance.NativeSpawnableHostBase host)
+        {
+            SetQuality(host.HostQuality);
+            var finish = host.FinishState;
+            var values = stackalloc double[] { finish.Finishing ? 1 : 0, finish.Time, finish.Progress };
+            Check(Native.libera_render_graph_set_finish_state(Handle, values), "finish state");
+        }
 
         NativeResult Apply(Matrix4x4 matrix, double? scale, double* lens = null)
         {

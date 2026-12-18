@@ -1570,6 +1570,48 @@
       }
     },
     {
+      "id": "finish",
+      "title": "Finish (the soft end)",
+      "group": "core",
+      "summary": "Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifetime of GPU particles at the effect root, the automatic end with them, and the Finish State node (finishing, time, progress) for CPU and GPU particles.",
+      "paths": [
+        "Runtime/tests/cmake/finish.cmake",
+        "Runtime/Core/LbSpawnableHostFinish.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostFinish.cpp",
+        "Runtime/include/liberafx/LbHostSignalContext.h",
+        "Runtime/tests/FinishTests.cpp",
+        "Runtime/tests/ScopedPackageFixture.h",
+        "Assets/Nodes/FinishState*.json",
+        "Converter/Gpu/GpuFinishUniforms.cs",
+        "Converter/Gpu/GpuLifetimeBound.cs",
+        "Converter/Gpu.Tests/FinishUniformTests.cs",
+        "Converter/Gpu.Tests/LifetimeBoundTests.cs",
+        "Services/Gpu/GpuRootLifetime.cs",
+        "Services/Preview/EditorNativeHostSession.Finish.cs",
+        "Tests/FinishTests.cs",
+        "Tests/FinishFixtures.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFinishTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFinishTestListener.h",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFinishVerification.cs",
+        "Runtime/Integrations/Godot/Tests/finish_smoke.gd"
+      ],
+      "dependsOn": ["lifecycle-signals", "runtime-host", "cpu-particles", "gpu-particles", "render-graph"],
+      "tests": {
+        "dotnet": ["--finish", "--lifecycle-authoring-ui"],
+        "ctest": ["liberafx_finish_tests"],
+        "unreal": ["Libera.Runtime.Finish"],
+        "godot": ["finish_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFinishVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--finish"],
+        "ctest": ["liberafx_finish_tests"],
+        "unreal": ["Libera.Runtime.Finish"],
+        "godot": ["finish_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFinishVerification.Run"]
+      }
+    },
+    {
       "id": "thread-provider",
       "title": "Threads from the game (parallel-for or engine workers)",
       "group": "core",
@@ -5259,6 +5301,7 @@
     }
   ],
   "unassigned": [
+    {"kind": "dotnet", "name": "--finish-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--preview-range-lengths", "reason": "diagnostic listing of every sample's measured length"},
     {"kind": "dotnet", "name": "--constraint-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--cpu-particle-fixture", "reason": "fixture writer"},

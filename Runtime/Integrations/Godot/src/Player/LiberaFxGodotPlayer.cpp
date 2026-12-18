@@ -413,6 +413,7 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                     const auto hostQuality = playback_->packageHost->hostQuality();
                     playback_->gpu->setQualityTier(hostQuality.availability == liberafx::HostQualityAvailability::Known
                         ? static_cast<int>(hostQuality.tier) : -1);
+                    playback_->gpu->setFinish(hostQuality.finish);
                     playback_->gpu->setSkipUnseenDraws(skipUnseenDraws_);
                     result = playback_->gpu->advanceFrame(*playback_->packageHost, clock.effectTime, clock.effectDelta, gpuError_,
                         gpuSpawnPerSecond_);

@@ -278,7 +278,7 @@ namespace LiberaFx.Unity
             if (renderOutputs.Length < total * renderGraph.Stride) renderOutputs = new double[checked(total * renderGraph.Stride)];
             renderGraph.SetContext(drawMatrix, definition.drawScale);
             renderGraph.SetView(cam, effectToWorld);
-            renderGraph.SetQuality(host.HostQuality);
+            renderGraph.SetHost(host);
             renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             renderGraph.Sort(definition.sortMode, definition.sortMethod, definition.sortResolution, renderParticles, total, positionSlot, renderOutputs, ref drawOrder); // #168
             var stride = renderGraph.Stride;

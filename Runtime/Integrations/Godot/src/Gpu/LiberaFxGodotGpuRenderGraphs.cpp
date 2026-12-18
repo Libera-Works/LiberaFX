@@ -37,6 +37,8 @@ auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitt
     // #109: Scalability / Quality Tier in the Render Graph follow the same tier as the simulation.
     putWord(data + 144, emitter.qualityTier);
     putWord(data + 148, emitter.particleResources().drawBase()); // #278 ParticleBase
+    putFloat(data + 152, emitter.finish[0]); // #290 FinishTime, FinishProgress
+    putFloat(data + 156, emitter.finish[1]);
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, emitter.renderProjection[lane]);
     if (device.buffer_update(resourceOwner.renderParameters, 0, kLbRenderParameterBytes, parameters) != OK)
     {
@@ -63,8 +65,8 @@ using namespace godot;
 namespace {
 
 // gpu-topology-render push constants (std430): PointCapacity, OutputStride, Time, QualityTier, ViewRows[4] at 16,
-// ViewProjection at 80. Godot requires the exact reflected size.
-constexpr auto renderPushBytes = 96u;
+// ViewProjection at 80, FinishTime and FinishProgress at 96 (#290). Godot requires the exact reflected size.
+constexpr auto renderPushBytes = 112u;
 // The Ribbon output row (GpuRenderKernel.RibbonOutputs): position 0-2, size 3-4, color 5-8, normal 9-11.
 constexpr auto ribbonStride = 12u;
 
@@ -75,6 +77,7 @@ auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame
     auto frame = GpuTopologyRenderFrame{};
     frame.time = emitter.renderTime;
     frame.qualityTier = emitter.qualityTier;
+    frame.finish = emitter.finish;
     std::copy_n(emitter.renderRows.begin(), frame.viewRows.size(), frame.viewRows.begin());
     frame.projection = emitter.renderProjection;
     return frame;
@@ -134,6 +137,7 @@ void recordTopologyRender(RenderingDevice& device, std::int64_t list, const GpuT
     putWord(bytes + 12, frame.qualityTier);
     for (auto lane = 0u; lane < 16u; ++lane) putFloat(bytes + 16 + lane * 4, frame.viewRows[lane]);
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 80 + lane * 4, frame.projection[lane]);
+    for (auto lane = 0u; lane < 2u; ++lane) putFloat(bytes + 96 + lane * 4, frame.finish[lane]);
     for (auto kernel = 0u; kernel < 2u; ++kernel)
     {
         device.compute_list_bind_compute_pipeline(list, pipelines.renderPipelines[kernel]);

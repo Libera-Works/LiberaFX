@@ -4,6 +4,25 @@ namespace LiberaFx.Unity
     public enum HostQualityTier : byte { Low, Medium, High, Ultra, Cinematic }
     public enum HostQualitySource : byte { HostPolicy, EngineEffects, PlatformPolicy }
 
+    /// <summary>#290: what Finish State nodes read now: whether the effect is finishing, effect seconds since
+    /// Finish (or the automatic end) and progress 0..1.</summary>
+    public readonly struct HostFinishState
+    {
+        public readonly bool Finishing;
+        public readonly double Time;
+        public readonly double Progress;
+
+        internal HostFinishState(bool finishing, double time, double progress)
+        {
+            Finishing = finishing;
+            Time = time;
+            Progress = progress;
+        }
+
+        /// <summary>As shaders take it: (time + 1 while finishing, else 0; progress). Zero reads "not finishing".</summary>
+        internal UnityEngine.Vector2 ShaderValues => new UnityEngine.Vector2(Finishing ? (float)(Time + 1) : 0f, (float)Progress);
+    }
+
     public readonly struct HostQualitySnapshot
     {
         public readonly HostQualityAvailability Availability;

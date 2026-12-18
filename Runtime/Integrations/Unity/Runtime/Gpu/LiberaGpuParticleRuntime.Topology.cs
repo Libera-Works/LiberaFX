@@ -125,7 +125,7 @@ namespace LiberaFx.Unity
                     if (topology.DrawSkipped) drawVisibility.MarkOff(key, "gpuRibbon", label);
                     else drawVisibility.Build(key, true, SkipUnseenDraws, "gpuRibbon", label);
                 }
-                topology.Build(state.particles, program.capacity, time, drawRows, ownView, effectToWorld, qualityTier);
+                topology.Build(state.particles, program.capacity, time, drawRows, ownView, effectToWorld, qualityTier, finish);
             }
         }
 

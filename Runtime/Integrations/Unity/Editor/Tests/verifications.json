@@ -177,6 +177,13 @@
       },
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaFinishVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_FINISH_FIXTURES": "{fixtures}/finish"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run": {
       "timed": true,
       "env": {
@@ -682,13 +689,12 @@
         "LIBERAFX_UNITY_GPU_SCOPE_PACKAGE": "{fixtures}/spawnable/spawnable.gpu.lfxp",
         "LIBERAFX_UNITY_GPU_SCOPE_IDS": "{fixtures}/spawnable/spawnable.gpu.ids.json",
         "LIBERAFX_UNITY_GPU_ROOT_PACKAGE": "{fixtures}/spawnable/spawnable.root-gpu.lfxp",
-        "LIBERAFX_UNITY_GPU_ROOT_AUTOIDLE_PACKAGE": "{fixtures}/spawnable/spawnable.root-gpu-autoidle.lfxp",
         "LIBERAFX_UNITY_GPU_ROOT_NODE_ID": "{fixtures}/spawnable/spawnable.root-gpu.node.txt"
       },
       "draws": true,
       "timeoutSeconds": 600,
       "forceD3d11": true,
-      "$comment": "Fixtures: CommentImageSmokeTests --spawnable-package-binary <dir>/spawnable.lfxp (the finite GPU Spawnable, and the root GPU particle with AutoDestroyWhenIdle off and on)."
+      "$comment": "Fixtures: CommentImageSmokeTests --spawnable-package-binary <dir>/spawnable.lfxp (the finite GPU Spawnable, and the root GPU particle with AutoDestroyWhenIdle off)."
     },
     "LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run": {
       "env": {

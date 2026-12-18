@@ -105,6 +105,7 @@ namespace LiberaFx.Unity
         float elapsed, spawnFraction;
         double dynamicSpawnFraction;
         int qualityTier;
+        Vector2 finish;
         bool running, spawnableStepMode;
         public bool IsConfigured => resources != null;
         public bool IsRunning => running;
@@ -122,6 +123,7 @@ namespace LiberaFx.Unity
             WorldFieldWordsId = Shader.PropertyToID("_WorldFieldWordCount"),
             TracePassId = Shader.PropertyToID("_TracePass"), TraceCountId = Shader.PropertyToID("_TraceCount"),
             QualityTierId = Shader.PropertyToID("_QualityTier"),
+            FinishTimeId = Shader.PropertyToID("_FinishTime"), FinishProgressId = Shader.PropertyToID("_FinishProgress"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
             PositionId = Shader.PropertyToID("_EmitterPosition"), EmitterRowsId = Shader.PropertyToID("_EmitterRows"),
             ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
@@ -403,6 +405,10 @@ namespace LiberaFx.Unity
         // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that Scalability
         // and Quality Tier read in GPU programs. The shader constant is tier + 1, so 0 means not provided.
         internal void SetQualityTier(int tier) => qualityTier = tier < 0 ? 0 : Math.Min(tier, 4) + 1;
+
+        // #290: what Finish State reads in the Render Graph (HostFinishState.ShaderValues). Spawn and Update read it
+        // from their effect value rows.
+        internal void SetFinish(Vector2 value) => finish = value;
 
         static bool IsFiniteAffine(Matrix4x4 matrix)
         {
@@ -764,6 +770,8 @@ namespace LiberaFx.Unity
             render.SetVectorArray(RowsId, renderRows);
             // #109: Scalability / Quality Tier in the Render Graph read the same tier + 1 as the simulation.
             render.SetInt(QualityTierId, qualityTier);
+            render.SetFloat(FinishTimeId, finish.x); // #290
+            render.SetFloat(FinishProgressId, finish.y);
             // #124: Render View Projection (render uniform 23), effect space.
             render.SetVector(ViewProjectionId, new Vector4((float)renderProjection[0], (float)renderProjection[1],
                 (float)renderProjection[2], (float)renderProjection[3]));

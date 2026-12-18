@@ -721,6 +721,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters)
         {
             emitter.qualityTier = impl_->qualityTier;
+            emitter.finish = impl_->finish;
             if (!emitter.qualityStopped) emitter.stopCleared = false;
         }
         // #274 / #278: the pooled systems step together over their chunk's slots. Stopped systems never join. In the world
@@ -897,6 +898,11 @@ void PackageGpuRenderer::setRootSeed(std::uint32_t seed) noexcept
 void PackageGpuRenderer::setQualityTier(int tier) noexcept
 {
     impl_->qualityTier = tier < 0 ? 0u : static_cast<std::uint32_t>(std::min(tier, 4)) + 1u;
+}
+
+void PackageGpuRenderer::setFinish(const EffectFinishState& finish) noexcept
+{
+    impl_->finish = {finish.shaderTime(), finish.shaderProgress()};
 }
 
 } // namespace liberafx::godot_adapter

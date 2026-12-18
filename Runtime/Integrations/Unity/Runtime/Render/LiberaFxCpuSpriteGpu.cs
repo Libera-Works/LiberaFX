@@ -53,7 +53,8 @@ namespace LiberaFx.Unity
             OutputsId = Shader.PropertyToID("_Outputs"), CapacityId = Shader.PropertyToID("_Capacity"),
             OutputStrideId = Shader.PropertyToID("_OutputStride"), TimeId = Shader.PropertyToID("_Time"),
             SizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
-            QualityTierId = Shader.PropertyToID("_QualityTier"), ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
+            QualityTierId = Shader.PropertyToID("_QualityTier"), FinishTimeId = Shader.PropertyToID("_FinishTime"),
+            FinishProgressId = Shader.PropertyToID("_FinishProgress"), ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
             InstancesId = Shader.PropertyToID("_Instances"), CustomId = Shader.PropertyToID("_Custom"),
             DrawnSlotsId = Shader.PropertyToID("_DrawnSlots"), TimelineId = Shader.PropertyToID("_Timeline"),
             OrderId = Shader.PropertyToID("_Order"), SlotsId = Shader.PropertyToID("_Slots"),
@@ -238,7 +239,7 @@ namespace LiberaFx.Unity
         // its projection, drawMatrix and drawScale the draw context, effectToWorld the instances' placement in Unity world.
         // randoms (may be null): a Procedural Material sprite's instance random per particle (material standard.w).
         internal void Draw(NativeRenderParticle[] source, int count, double[] customValues, int customSlots, float[] randoms,
-            Matrix4x4 view, double[] projection, Matrix4x4 drawMatrix, float drawScale, int qualityTier, Matrix4x4 effectToWorld)
+            Matrix4x4 view, double[] projection, Matrix4x4 drawMatrix, float drawScale, int qualityTier, Vector2 finish, Matrix4x4 effectToWorld)
         {
             Reserve(count);
             fixed (NativeCpuSpriteGpuInput* inputs = program.inputs)
@@ -269,6 +270,8 @@ namespace LiberaFx.Unity
             render.SetFloat(SizeScaleId, drawScale);
             render.SetVectorArray(RowsId, renderRows);
             render.SetInt(QualityTierId, qualityTier);
+            render.SetFloat(FinishTimeId, finish.x); // #290
+            render.SetFloat(FinishProgressId, finish.y);
             render.SetVector(ViewProjectionId, new Vector4((float)projection[0], (float)projection[1], (float)projection[2],
                 (float)projection[3]));
             render.Dispatch(renderKernel, (count + 63) / 64, 1, 1);
@@ -334,7 +337,7 @@ namespace LiberaFx.Unity
                     segmentData[s + 4 + row] = member.drawMatrix.GetRow(row);
                 }
                 segmentData[s + 8] = new Vector4(offset.x, offset.y, offset.z, member.drawScale);
-                segmentData[s + 9] = new Vector4(BitConverter.Int32BitsToSingle(member.tier), 0, 0, 0);
+                segmentData[s + 9] = new Vector4(BitConverter.Int32BitsToSingle(member.tier), member.finish.x, member.finish.y, 0);
                 for (var particle = 0; particle < count; ++particle) segmentOfData[first + particle] = (uint)index;
                 first += count;
             }

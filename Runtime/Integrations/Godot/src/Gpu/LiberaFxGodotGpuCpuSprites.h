@@ -64,6 +64,7 @@ struct CpuSpriteGpuFrame final {
     std::array<float, 4> projection{};
     float sizeScale = 1;
     std::uint32_t qualityTier = 0; // tier + 1, 0 when the game has not provided one
+    std::array<float, 2> finish{}; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
     // Effect world to the MultiMesh instance's space, affine rows.
     std::array<float, 12> instanceRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     // #285 stage 2, models: the host mesh axes in effect space (gpu-model-instances Rows 3-5, one row per effect axis:

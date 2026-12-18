@@ -35,6 +35,9 @@ internal static class FinishTests
         Require(SpawnableGroupPackageBinary.Deserialize(bytes).RootGpuLifetime == automatic.RootGpuLifetime, "The bound survives the package.");
         var configuration = System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration);
         Require(configuration.Contains("\"gpuDiscontinuity\":[{", StringComparison.Ordinal), "A GPU program that reads Finish State gets its rows.");
+        using var programs = System.Text.Json.JsonDocument.Parse(package.RootGpuPrograms);
+        Require(programs.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("renderGraph")
+            .GetProperty("base64").GetString() is { } packet && ReadsProgress(packet), "The packed GPU sprite draws with its Render Graph's Finish State.");
     }
 
     // CPU particles, the rows the GPU reads, and the host agree on every frame; a timed Finish runs Progress over its time.
@@ -184,10 +187,11 @@ internal static class FinishTests
         }
         finally { NativeLibrary.Free(library); }
         var gpu = GpuRenderGraph.Compile(FinishFixtures.Faded(GpuRenderGraph.SpriteRendererKind), new GpuEditorState());
-        Require(Converter.Gpu.GpuPacketReader.Instructions(Convert.FromBase64String(gpu.Base64)).Any(item =>
-            item.Opcode == Converter.Gpu.GpuInstructionOpcode.ReadUniform && item.Aux == (uint)Converter.Gpu.GpuUniformSlot.FinishProgress),
-            "The GPU Render Graph reads render uniform 66.");
+        Require(ReadsProgress(gpu.Base64), "The GPU Render Graph reads render uniform 66.");
     }
+
+    private static bool ReadsProgress(string packet) => Converter.Gpu.GpuPacketReader.Instructions(Convert.FromBase64String(packet)).Any(item =>
+        item.Opcode == Converter.Gpu.GpuInstructionOpcode.ReadUniform && item.Aux == (uint)Converter.Gpu.GpuUniformSlot.FinishProgress);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);

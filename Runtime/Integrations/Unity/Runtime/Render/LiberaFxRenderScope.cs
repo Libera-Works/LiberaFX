@@ -406,7 +406,12 @@ namespace LiberaFx.Unity
             {
                 if (fixedSteps == 0) RefreshGpuEmissionWindow(host, localTime);
                 // #109: the live tier GPU Scalability reads (set by the owning component before each update).
-                foreach (var gpu in gpuPrograms) gpu.SetQualityTier(QualityTier);
+                var finish = host != null ? host.FinishState.ShaderValues : Vector2.zero; // #290 the Render Graphs' Finish State
+                foreach (var gpu in gpuPrograms)
+                {
+                    gpu.SetQualityTier(QualityTier);
+                    gpu.SetFinish(finish);
+                }
                 // W6-1/W8: the World Fields this scope's GPU particles read, as of this frame's advance
                 // (none without a host, as in the package verifications).
                 if (host != null)

@@ -326,11 +326,11 @@ compiled Render Graph; packages from other tool revisions must be re-exported.
 GPU buffers and simulation age are per root/Spawnable scope. Root seed comes
 from the binding asset; a Spawnable scope starts from its native instance seed.
 Each GPU node GUID is mixed into that scope seed. GPU resources
-end with their CPU owner on Stop/natural finalization. Root GPU together with
-`AutoDestroyWhenIdle` is rejected, unless the root's emission can continue and
-so keeps it alive, because this adapter cannot truthfully drain GPU work after
-CPU idle; use `AutoDestroyWhenIdle=false`, then call `RequestNaturalEnd` or
-`Stop`. Play reads both flags through Core (`libera_package_read_info`). Packages containing authored GPU snapshots but without executable GPU
+end with their CPU owner on Stop/natural finalization. Finish and the automatic
+end wait for root GPU particles as long as they can live (the package holds
+that bound). Root GPU without a bound together with `AutoDestroyWhenIdle` is
+rejected, unless the root's emission can continue and so keeps it alive; use
+`AutoDestroyWhenIdle=false`, then call `Finish(seconds)` or `Stop`. Play reads both flags through Core (`libera_package_read_info`). Packages containing authored GPU snapshots but without executable GPU
 programs must be re-exported. CPU-only `.lfxp` packages remain supported.
 
 The host event callbacks run synchronously on Unity's main thread. Use their
@@ -347,7 +347,7 @@ Setting playRate to zero or pausing Unity time holds lifecycle and GPU scope
 time. Explicit Stop retires scopes without natural Destroy. Host callbacks and
 render updates run on Unity's main thread. Emitted game-I/O events include
 their port name. `SetGameProperty`, `FireGameSignal`, `DispatchSignal`,
-`SetOwnerMatrix` and `RequestNaturalEnd` are available on the component.
+`SetOwnerMatrix` and `Finish` are available on the component.
 The component feeds a package's Owner Matrix every frame from its Transform.
 Nothing is placed at the owner implicitly: an unconnected Draw or Emitter
 Matrix is the world origin, so an effect follows its owner only through a

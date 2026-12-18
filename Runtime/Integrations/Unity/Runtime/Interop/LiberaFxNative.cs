@@ -97,6 +97,17 @@ namespace LiberaFx.Unity
                 // Scalability / Quality Tier follow the same tier as the simulation (LiberaFxRenderGraph.SetQuality).
                 internal HostQualitySnapshot HostQuality { get; private set; }
 
+                /// <summary>#290: what the effect's Finish State nodes read, as of the last advance.</summary>
+                public HostFinishState FinishState
+                {
+                    get
+                    {
+                        var values = stackalloc double[3];
+                        NativeInstance.Check(Native.libera_spawnable_host_finish_state(Alive, values));
+                        return new HostFinishState(values[0] != 0, values[1], values[2]);
+                    }
+                }
+
                 public NativeResult SetHostQuality(HostQualitySnapshot snapshot)
                 {
                     var result = Native.libera_spawnable_host_set_quality(Alive, (byte)snapshot.Availability,

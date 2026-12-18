@@ -460,6 +460,7 @@ struct EmitterFrame {
     bool eventSpawnTake = false;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     std::uint32_t qualityTier = 0; // also the gpu-render-graph QualityTier constant
+    std::array<float, 2> finish{}; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
     // #128: this frame's Owner Discontinuity rows (FieldMappings rows 16-21): (Happened, Kind, Distance, 0), (Offset, 0), Delta Matrix rows 0-3.
     std::array<float, 24> effectValueRows{0,0,0,0, 0,0,0,0, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     // #182: the Emitter Delta Matrix rows and (Delta Position, 0) of this step (FieldMappings rows 22-26).

@@ -531,6 +531,26 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "finish_smoke": {
+      "$comment": "#290 Finish: waits for GPU particles at the root, its time, Finish State on CPU and GPU, the fade, automatic end, Finish(0) against Stop.",
+      "files": [
+        {
+          "from": "finish",
+          "to": ".",
+          "directory": true
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "spawn_timing_smoke": {
       "timed": true,
       "files": [

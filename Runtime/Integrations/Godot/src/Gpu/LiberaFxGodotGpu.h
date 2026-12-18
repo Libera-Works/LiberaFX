@@ -85,6 +85,8 @@ public:
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
     // Scalability and Quality Tier read in GPU programs from the next advance on.
     void setQualityTier(int tier) noexcept;
+    // #290: what Finish State reads in GPU Render Graphs (Spawn and Update read it from their effect value rows).
+    void setFinish(const EffectFinishState& finish) noexcept;
     // #213: the root instance's seed (EmitterSeed of the root's programs): SpawnableHost::instanceSeed().
     void setRootSeed(std::uint32_t seed) noexcept;
     // #135 (LiberaFxGodotGpuVisibility.cpp): skip the Render Graph and instance writes of emitters whose bounds are
