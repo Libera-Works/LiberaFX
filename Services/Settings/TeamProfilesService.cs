@@ -139,6 +139,26 @@ public sealed class TeamProfilesService : ObservableObject
     }
 
     /// <summary>
+    /// #300: saves a project's material parameters. The file is read again first: entries another person appended since stay,
+    /// and a list that would renumber, rename or delete one is refused (MaterialParameterList.RequireAppendOnly).
+    /// </summary>
+    public bool SaveMaterialParameters(Guid id, MaterialParameterList list)
+    {
+        try
+        {
+            MaterialParameterList.Validate(list);
+            if (Profiles.FirstOrDefault(item => item.Id == id) is { } profile)
+                MaterialParameterList.RequireAppendOnly(ProjectSettingsFile.Load(ProjectSettingsFile.PathOf(profile, _localRoot)).MaterialParameters, list);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            SetStatus("Messages.MaterialParametersInvalid", ex.Message);
+            return false;
+        }
+        return SaveProjectSettings(id, settings => settings with { MaterialParameters = list }, "Messages.MaterialParametersSaved");
+    }
+
+    /// <summary>
     /// #146/#185: replaces a project's quality tier slots (names, used), default tier and LOD presets
     /// (QualityLevels.ValidateTiers / ValidatePresets). Effects referencing a preset pick up its bands on their next compile.
     /// </summary>

@@ -73,6 +73,7 @@ public sealed class McpHost
             mcp.WithTools<GraphDocumentationMcpTools>();
             mcp.WithTools<DependencyMcpTools>();
             mcp.WithTools<SharedPointMcpTools>();
+            mcp.WithTools<MaterialParameterMcpTools>();
             mcp.WithTools<LibraryMcpTools>();
         }
 

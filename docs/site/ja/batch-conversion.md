@@ -132,6 +132,36 @@ if ($LASTEXITCODE -ne 0) {
 .\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Points.lfxbake" --point-set "PointSetName"
 ```
 
+## マテリアルパラメーターのファイルを書き出す {#material-parameters}
+
+プロジェクトは、自分のマテリアルパラメーターに名前を付けられます（最大 32 個、1 つにつき Float 4 つ）。
+一覧はプロジェクト設定ファイル（`project.lfxsettings`）に入っています。
+`parameters` コマンドは、その名前にチャンネル番号と既定値を結び付けるシェーダーファイルを、エンジンごとに書き出します。
+
+| オプション | 意味 |
+|---|---|
+| `--project <file>` | プロジェクト設定ファイル。 |
+| `--plugin unreal\|unity\|godot` | 対象のエンジンプラグイン。`<owner>.ush`、`<owner>.hlsl`、`<owner>.gdshaderinc` のどれかを書き出します。 |
+| `--outdir <directory>` | 出力先のフォルダー。このフォルダーの外には何も書きません。 |
+| `--verify` | 何も書かず、ファイルが無いか古いときに失敗します。 |
+
+書き出したファイルをコミットし、CI で確認します。
+
+```powershell
+.\LiberaFxConverter.exe parameters --project "C:\FX\project.lfxsettings" `
+    --plugin unity --outdir "C:\Game\Assets\Shaders\LiberaParameters" --verify
+if ($LASTEXITCODE -ne 0) {
+    throw "The material parameter files are out of date."
+}
+```
+
+終了コードは、**0＝書き出した、または最新だった、1＝`--verify` で古いファイルが見つかった、または処理に失敗した、2＝オプションの誤り**です。
+同じ一覧からは、いつも同じ内容のファイルができます。最新のファイルは書き直しません。
+このコマンドが書いたものではない同名のファイルがあるときは、そのまま残して失敗します。
+
+一覧は増えるだけです。並び順がそのまま番号なので、パラメーターは削除せず「引退」にし、そのチャンネルは二度と使いません。
+エンジンプラグインは、まだこのチャンネルへ値を渡しません。今は名前と番号を決めておくためのファイルです。
+
 ## Resource Identity の診断用マニフェスト
 
 エンジンごとに設定したアセットは、上の通常の `convert`・`batch` で書き出されます。

@@ -142,6 +142,41 @@ Use `bake` from the command line to generate baked `.lfxbake` data or Flow Map P
 .\LiberaFxConverter.exe bake "C:\FX\Effect.lfxproj" "C:\FX\Baked\Points.lfxbake" --point-set "PointSetName"
 ```
 
+## Write the material parameter files {#material-parameters}
+
+A project can name its own material parameters, at most 32, four floats each.
+The list is in the Project settings file (`project.lfxsettings`). The
+`parameters` command writes the shader file that gives these names their
+channel numbers and default values in one engine:
+
+| Option | Meaning |
+|---|---|
+| `--project <file>` | The Project settings file. |
+| `--plugin unreal\|unity\|godot` | The engine plugin the file is for: `<owner>.ush`, `<owner>.hlsl` or `<owner>.gdshaderinc`. |
+| `--outdir <directory>` | Where the file goes. Nothing outside this directory is touched. |
+| `--verify` | Writes nothing; fails when a file is missing or out of date. |
+
+Commit the written files, and let the CI check them:
+
+```powershell
+.\LiberaFxConverter.exe parameters --project "C:\FX\project.lfxsettings" `
+    --plugin unity --outdir "C:\Game\Assets\Shaders\LiberaParameters" --verify
+if ($LASTEXITCODE -ne 0) {
+    throw "The material parameter files are out of date."
+}
+```
+
+Exit codes are **0** when the files were written or are up to date, **1** when
+`--verify` finds an old file or the command fails, and **2** for wrong options.
+The same list always gives the same bytes, and a file that is already up to
+date is not written again. A file of the same name that this command did not
+write is left as it is, and the command fails.
+
+The list only grows: a parameter's place is its number, so a parameter is
+retired instead of deleted, and its channels are not used again.
+The engine plugins do not pass values to these channels yet; the files only
+reserve the names and numbers.
+
 ## Resource Identity manifest: not a playable asset
 
 Engine assets set per engine are exported by the normal `convert` and `batch`

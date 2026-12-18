@@ -511,7 +511,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   a full path anywhere (team share, repository); everyone who points at the same
   file reads the same lists. Read or change it with
   `libera_project_settings_file` (`path` omitted reads; `""` = the local
-  default, which nobody else sees). An unregistered name is an
+  default, which nobody else sees). The same file holds the project's material
+  parameters (#300): `libera_material_parameters` (`list` / `append` / `retire`,
+  at most 32, never renamed, moved or deleted); afterwards the shader files are
+  written with `LiberaFxConverter parameters`. Engines do not pass values to
+  them yet. An unregistered name is an
   `UnregisteredName` dependency warning and stops the compile. The game
   publishes with a Libera Point Source (Unreal `ULiberaPointSourceComponent`,
   Unity `LiberaFxPointSource`, Godot `LiberaPointSource`) on the owning object;

@@ -21,7 +21,9 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     // #249: the LOD transition window in seconds every effect uses unless it overrides it (null = 0.5).
     double? LodTransition = null,
     // #233: the budget group names effects pick (their limits are per platform and tier in the .lfxprofile).
-    IReadOnlyList<string>? BudgetGroups = null)
+    IReadOnlyList<string>? BudgetGroups = null,
+    // #300: the parameters the project passes to its materials per particle (append-only, at most 32).
+    MaterialParameterList? MaterialParameters = null)
 {
     public static readonly ProjectSettings Empty = new();
     /// <summary>null means the shipped default list (Distortion).</summary>
@@ -46,9 +48,11 @@ public static class ProjectSettingsFile
         WriteIndented = true
     };
 
+#if !LIBERAFX_CONVERTER
     /// <summary>The file a project uses: its Project settings file, else the local default in <paramref name="localRoot"/>.</summary>
     public static string PathOf(TeamProfile profile, string localRoot) =>
         profile.SettingsFile is { Length: > 0 } path ? path : DefaultPath(localRoot);
+#endif
 
     /// <summary>The one local default file (used while no Project settings file is set; not shared).</summary>
     public static string DefaultPath(string localRoot) => Path.Combine(localRoot, DefaultFileName);
@@ -73,9 +77,11 @@ public static class ProjectSettingsFile
         QualityLevels.ValidatePresets(stored.LodPresets);
         DrawLevels.ValidateTransition(stored.LodTransition);
         QualityLevels.ValidateBudgetGroups(stored.BudgetGroups);
+        try { MaterialParameterList.Validate(stored.MaterialParameters); }
+        catch (InvalidDataException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
         return new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly(),
             stored.QualityTiers?.AsReadOnly(), stored.DefaultQualityTier, stored.LodPresets?.AsReadOnly(), stored.LodTransition,
-            stored.BudgetGroups?.AsReadOnly());
+            stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters);
     }
 
     /// <summary>Writes the whole file atomically (temporary file, then move), indented for readable diffs.</summary>
@@ -87,6 +93,7 @@ public static class ProjectSettingsFile
         QualityLevels.ValidatePresets(settings.LodPresets);
         DrawLevels.ValidateTransition(settings.LodTransition);
         QualityLevels.ValidateBudgetGroups(settings.BudgetGroups);
+        MaterialParameterList.Validate(settings.MaterialParameters);
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, $".libera-project-{Guid.NewGuid():N}.tmp");
@@ -94,7 +101,8 @@ public static class ProjectSettingsFile
         {
             File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(Version, settings.RenderTargetSlots?.ToList(),
                 settings.SharedPointNames?.ToList(), settings.QualityTiers?.ToList(), settings.DefaultQualityTier,
-                settings.LodPresets?.ToList(), settings.LodTransition, settings.BudgetGroups?.ToList()), Options) + "\n");
+                settings.LodPresets?.ToList(), settings.LodTransition, settings.BudgetGroups?.ToList(),
+                settings.MaterialParameters), Options) + "\n");
             File.Move(temporary, path, true);
             temporary = null;
         }
@@ -111,5 +119,5 @@ public static class ProjectSettingsFile
     private sealed record Stored(int Version, List<RenderTargetSlot>? RenderTargetSlots, List<SharedPointName>? SharedPointNames,
         List<QualityTierSlot>? QualityTiers = null, int? DefaultQualityTier = null, List<LodPreset>? LodPresets = null,
         double? LodTransition = null,
-        List<string>? BudgetGroups = null);
+        List<string>? BudgetGroups = null, MaterialParameterList? MaterialParameters = null);
 }

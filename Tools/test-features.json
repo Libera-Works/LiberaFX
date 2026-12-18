@@ -3972,12 +3972,17 @@
       "summary": "#216: the render target slots and the shared Point Set names live in the project settings file whose full path the user sets (Project settings file: a team share, a repository, anywhere); everyone who points at the same file sees the same lists; unset, one local default file (not shared). The per-user team profile keeps names, folders and that path only.",
       "paths": [
         "Services/Settings/ProjectSettingsFile.cs",
+        "Models/Graph/MaterialParameters.cs",
+        "Services/Materials/MaterialParameterFiles.cs",
+        "Services/Mcp/MaterialParameterMcpTools.cs",
+        "Tools/Converter/ParametersCommand.cs",
+        "Tests/MaterialParameterTests.cs",
         "Services/Settings/TeamProfilesService.cs",
         "Tests/ProjectSettingsTests.cs"
       ],
       "dependsOn": ["render-targets", "shared-point-sets"],
       "tests": {
-        "dotnet": ["--project-settings", "--render-targets", "--shared-chandelier", "--project-archive", "--dependency-graph"]
+        "dotnet": ["--project-settings", "--effect-binary", "--render-targets", "--shared-chandelier", "--project-archive", "--dependency-graph"]
       },
       "smoke": {
         "dotnet": ["--project-settings"]

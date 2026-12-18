@@ -24,6 +24,15 @@ internal static class Converter
                 return 1;
             }
         }
+        if (args is ["parameters", .. var parameterOptions])
+        {
+            try { return ParametersCommand.Run(parameterOptions); }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+            {
+                Console.Error.WriteLine(exception.Message);
+                return 1;
+            }
+        }
         if (args is ["bake", var bakeInput, var bakeOutput, .. var bakeOptions])
         {
             try { return await BakeAsync(Path.GetFullPath(bakeInput), Path.GetFullPath(bakeOutput), bakeOptions); }
@@ -232,6 +241,8 @@ internal static class Converter
         writer.WriteLine("Mapped .lfxrm: [--resource-map <file>] --binding-snapshot <file> --target-engine <engine> --target-project <guid>");
         writer.WriteLine("The project identity document is used unless an identical --resource-map is supplied. Snapshot assertions are not live verification.");
         writer.WriteLine("       LiberaFxConverter shaders [--verify] [--root <repository>] [--plugins <directory>]");
+        writer.WriteLine("       LiberaFxConverter parameters --project <project.lfxsettings> --plugin unreal|unity|godot --outdir <directory> [--verify]");
+        writer.WriteLine("Parameters: write the shader files of the project's material parameters; --verify writes nothing and exits with 1 when they are stale.");
         writer.WriteLine("Shaders: generate engine shaders from Runtime/Shared/Shaders modules (Libera Shader SDK); --verify only reports stale files.");
     }
 

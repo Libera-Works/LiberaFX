@@ -28,6 +28,7 @@ internal static class ProjectSettingsTests
             OldProfileFieldsIgnored(root);
             BadFile(root);
             QualityAndLod(root);
+            MaterialParameterTests.Run(root);
         }
         finally
         {

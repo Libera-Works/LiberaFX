@@ -50,6 +50,9 @@
     <Compile Include="..\..\Models\Graph\FlowMapFieldSchema.cs" Link="Models\FlowMapFieldSchema.cs" />
     <Compile Include="..\..\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />
     <Compile Include="..\..\Models\Graph\SharedPointNames.cs" Link="Models\SharedPointNames.cs" />
+    <Compile Include="..\..\Models\Graph\MaterialParameters.cs" Link="Models\MaterialParameters.cs" />
+    <Compile Include="..\..\Services\Materials\MaterialParameterFiles.cs" Link="Services\MaterialParameterFiles.cs" />
+    <Compile Include="..\..\Services\Settings\ProjectSettingsFile.cs" Link="Services\ProjectSettingsFile.cs" />
     <Compile Include="..\..\Models\Graph\DrawOrder.cs" Link="Models\DrawOrder.cs" />
     <Compile Include="..\..\Models\Graph\QualityLevels.cs" Link="Models\QualityLevels.cs" />
     <Compile Include="..\..\Models\Graph\DrawLevels.cs" Link="Models\DrawLevels.cs" />
