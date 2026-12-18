@@ -45,6 +45,48 @@ inline auto tangentAt(const LiberaRibbonPoint* points, uint32_t previous, uint32
     return normalized(direction);
 }
 
+// What the side at current is taken across: the point's normal when it has one, else the options' facing.
+inline auto referenceAt(const LiberaRibbonPoint* points, uint32_t current, const LiberaRibbonOptions& options,
+    const float* normals) -> Vec3
+{
+    if (normals)
+    {
+        const auto normal = Vec3{normals[current * 3], normals[current * 3 + 1], normals[current * 3 + 2]};
+        if (length(normal) > 1e-12) return normal;
+    }
+    return options.facing == 0 ? Vec3{options.upX, options.upY, options.upZ}
+        : options.facing == 2 ? Vec3{options.cameraX, options.cameraY, options.cameraZ}
+        : subtract(Vec3{options.cameraX, options.cameraY, options.cameraZ}, position(points[current]));
+}
+
+// #301: whether the reference gives the strip no side: zero, or parallel to the unit tangent up to the points' float
+// rounding (GpuTopologyStrip.lsl LiberaTopologyStripParallel, the same limit).
+inline auto parallel(Vec3 tangent, Vec3 reference) -> bool
+{
+    return !(length(cross(tangent, reference)) > 1e-5 * length(reference));
+}
+
+// #301: the side to start a strip with when its first point has none of its own (pass it as the first point's
+// previousSide): that of the strip's first turn, so the straight run before the turn lies as the strip does after it
+// (GpuRibbonSpare.lsl, the GPU twin). Zero when the first point has a side or the strip never turns. tangent(k) is the
+// direction at the strip's k-th distinct point.
+template <class TangentOf>
+inline auto leadingSide(uint32_t count, Vec3 reference, const TangentOf& tangentOf) -> Vec3
+{
+    const auto first = tangentOf(0u);
+    if (length(first) <= 1e-12 || !parallel(first, reference)) return {};
+    for (auto k = 1u; k < count; ++k)
+    {
+        const auto next = tangentOf(k);
+        const auto along = frameDot(next, first);
+        const auto turn = subtract(next, Vec3{first.x * along, first.y * along, first.z * along});
+        if (length(turn) <= 1e-5) continue;
+        const auto side = normalized(cross(turn, first));
+        return frameDot(reference, first) < 0 ? Vec3{-side.x, -side.y, -side.z} : side;
+    }
+    return {};
+}
+
 // normals (#127, 3 floats per point, may be null): a nonzero normal is the ribbon surface's normal at that point and
 // replaces the facing reference (side = tangent x normal). previousSide (#128, may be null or zero): the side of the
 // previous point of the strip. With it the side keeps its sign along the strip (a side that would turn more than 90
@@ -54,18 +96,10 @@ inline auto frame(const LiberaRibbonPoint* points, uint32_t previous, uint32_t c
     uint32_t next, const LiberaRibbonOptions& options, const float* normals = nullptr,
     const Vec3* previousSide = nullptr) -> Frame
 {
-    auto p = position(points[current]);
     auto tangent = tangentAt(points, previous, current, next);
-    auto reference = options.facing == 0 ? Vec3{options.upX, options.upY, options.upZ}
-        : options.facing == 2 ? Vec3{options.cameraX, options.cameraY, options.cameraZ}
-        : subtract(Vec3{options.cameraX, options.cameraY, options.cameraZ}, p);
-    if (normals)
-    {
-        const auto normal = Vec3{normals[current * 3], normals[current * 3 + 1], normals[current * 3 + 2]};
-        if (length(normal) > 1e-12) reference = normal;
-    }
-    auto side = normalized(cross(tangent, reference));
+    const auto reference = referenceAt(points, current, options, normals);
     const auto hasPrevious = previousSide && length(*previousSide) > 1e-12;
+    auto side = hasPrevious && parallel(tangent, reference) ? Vec3{} : normalized(cross(tangent, reference));
     if (length(side) <= 1e-12 && hasPrevious)
     {
         const auto along = frameDot(*previousSide, tangent);

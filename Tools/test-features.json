@@ -3080,6 +3080,7 @@
         "Runtime/Shared/Shaders/GpuTopologyCustom/**",
         "Runtime/Shared/Shaders/GpuTopologyPublish/**",
         "Runtime/Shared/Shaders/GpuTopologyStrip/**",
+        "Runtime/Shared/Shaders/GpuShared/GpuRibbonSpare.lsl",
         "Views/Graph/ParticleTopologyEditorView.cs",
         "Views/Graph/LayerFlowView.cs",
         "ViewModels/Graph/GraphWorkspaceViewModel.Layers.cs",

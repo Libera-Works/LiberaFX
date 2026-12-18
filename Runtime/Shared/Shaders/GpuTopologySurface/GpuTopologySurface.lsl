@@ -68,9 +68,11 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     }
     float t = float(smoothing + end) / float(steps);
     float3 derivative;
-    float3 position = LiberaTopologyStripCurve(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(a, first, last, closed)),
-        LiberaTopologySurfacePosition(a), LiberaTopologySurfacePosition(b),
-        LiberaTopologySurfacePosition(LiberaTopologyStripAfter(b, first, last, closed)), t, derivative);
+    float3 p0 = LiberaTopologySurfacePosition(LiberaTopologyStripBefore(a, first, last, closed));
+    float3 p1 = LiberaTopologySurfacePosition(a);
+    float3 p2 = LiberaTopologySurfacePosition(b);
+    float3 p3 = LiberaTopologySurfacePosition(LiberaTopologyStripAfter(b, first, last, closed));
+    float3 position = LiberaTopologyStripCurve(p0, p1, p2, p3, t, derivative);
     float4 pointA = LIBERA_LOAD(Points, a * 3u);
     float4 pointB = LIBERA_LOAD(Points, b * 3u);
     float width = lerp(pointA.w, pointB.w, t);
@@ -84,7 +86,12 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     float3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(asuint(strip.y)),
         LiberaTopologyStripUnpackNormal(asuint(LIBERA_LOAD(Points, b * 3u + 2u).y)), t, float3(0.0, 0.0, 0.0));
     if (length(normal) > 0.000001) reference = LIBERA_TRANSFORM(SimToHost, float4(normal, 0.0)).xyz;
-    float3 side = LiberaTopologyStripSide(tangent, reference, plane);
+    // #301: the strip runs along its reference: the points' spare direction gives the side.
+    float3 spare = float3(0.0, 0.0, 0.0);
+    if (LiberaTopologyStripParallel(tangent, reference))
+        spare = LIBERA_TRANSFORM(SimToHost, float4(LiberaTopologyStripSpare(asuint(strip.y), asuint(LIBERA_LOAD(Points, b * 3u + 2u).y), t), 0.0)).xyz;
+    float3 side = LiberaTopologyStripSide(tangent, reference, spare,
+        LIBERA_TRANSFORM(SimToHost, float4(LiberaTopologyStripGuide(p0, p1, p2, p3, t), 0.0)).xyz, plane);
     float halfWidth = 0.5 * width * LIBERA_CONST(WidthToHost);
     float4 corner3 = float4(host + side * (right != 0u ? halfWidth : -halfWidth), 1.0);
     // The surface normal: across the side and along the tangent, toward the reference side.

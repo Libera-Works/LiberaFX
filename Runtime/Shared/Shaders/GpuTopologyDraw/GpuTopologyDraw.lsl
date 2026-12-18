@@ -39,9 +39,11 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     if (LiberaTopologyStripSegmentEmpty(LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b))) return o; // #301
     float t = float(smoothing + end) / float(steps);
     float3 derivative;
-    float3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed)),
-        LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b),
-        LiberaTopologyDrawPosition(LiberaTopologyStripAfter(b, first, last, closed)), t, derivative);
+    float3 p0 = LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed));
+    float3 p1 = LiberaTopologyDrawPosition(a);
+    float3 p2 = LiberaTopologyDrawPosition(b);
+    float3 p3 = LiberaTopologyDrawPosition(LiberaTopologyStripAfter(b, first, last, closed));
+    float3 position = LiberaTopologyStripCurve(p0, p1, p2, p3, t, derivative);
     float4 pointA = LIBERA_LOAD(Points, a * 3u);
     float4 pointB = LIBERA_LOAD(Points, b * 3u);
     float width = lerp(pointA.w, pointB.w, t);
@@ -56,7 +58,12 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     float3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(asuint(strip.y)),
         LiberaTopologyStripUnpackNormal(asuint(LIBERA_LOAD(Points, b * 3u + 2u).y)), t, float3(0.0, 0.0, 0.0));
     if (length(normal) > 0.000001) reference = LIBERA_TRANSFORM(SimToHost, float4(normal, 0.0)).xyz;
-    float3 side = LiberaTopologyStripSide(tangent, reference, plane);
+    // #301: the strip runs along its reference: the points' spare direction gives the side.
+    float3 spare = float3(0.0, 0.0, 0.0);
+    if (LiberaTopologyStripParallel(tangent, reference))
+        spare = LIBERA_TRANSFORM(SimToHost, float4(LiberaTopologyStripSpare(asuint(strip.y), asuint(LIBERA_LOAD(Points, b * 3u + 2u).y), t), 0.0)).xyz;
+    float3 side = LiberaTopologyStripSide(tangent, reference, spare,
+        LIBERA_TRANSFORM(SimToHost, float4(LiberaTopologyStripGuide(p0, p1, p2, p3, t), 0.0)).xyz, plane);
     float halfWidth = 0.5 * width * LIBERA_CONST(WidthToHost);
     float3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     float4 projected = LIBERA_TRANSFORM(ViewProjection, float4(corner3, 1.0));

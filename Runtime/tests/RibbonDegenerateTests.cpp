@@ -20,6 +20,15 @@
 namespace liberafx::gpu_reference
 {
 #include "GpuTopologyStrip.lsl.inl"
+// The built points as GpuTopology's Points buffer (3 float4 per point), for the spare side directions Build stores.
+std::vector<float4> Points;
+#define LIBERA_LOOP
+#define LIBERA_LOAD(resource, index) resource.at(index)
+#define LIBERA_STORE(resource, index, value) (resource.at(index) = (value))
+#include "GpuRibbonSpare.lsl.inl"
+#undef LIBERA_LOOP
+#undef LIBERA_LOAD
+#undef LIBERA_STORE
 }
 #endif
 
@@ -43,12 +52,10 @@ struct Case
     uint32_t facing = 1; // 0 up, 1 camera position, 2 camera direction
     V3 camera{0, 0, -10};
     V3 up{0, 1, 0};
-    bool knownGpuTwist = false; // #301: see checkGpu
 };
 
 int failures = 0;
 int notes = 0;
-int known = 0;
 void fail(const Case& c, const char* where, const std::string& what)
 {
     ++failures;
@@ -181,6 +188,20 @@ void checkGpu(const Case& c, const std::vector<V3>& cpuSides)
     const auto count = uint32_t(points.size());
     if (count < 2) return;
     auto position = [&](uint32_t i) { return gr::float3(points[i].x, points[i].y, points[i].z); };
+    // As BuildMain: the points, then the strip's spare side directions (each a unit direction across the strip, or none).
+    gr::Points.assign(count * 3, gr::float4());
+    for (auto i = 0u; i < count; ++i) gr::Points[i * 3] = gr::float4(position(i), points[i].width);
+    gr::LiberaRibbonStoreSpares(0, count - 1, false);
+    auto spareBits = [&](uint32_t i) { return gr::asuint(gr::Points[i * 3 + 2].y); };
+    for (auto i = 0u; i < count; ++i)
+    {
+        const auto spare = gr::LiberaTopologyStripUnpackSpare(spareBits(i));
+        if (spareBits(i) == 0) continue;
+        if (std::abs(len(v3(spare)) - 1.0) > 1e-4 ||
+            std::abs(dot(v3(spare), v3(gr::LiberaRibbonSpareTangent(i, 0, count - 1, false)))) > 2e-3 ||
+            gr::LiberaTopologyStripHasNormal(spareBits(i)))
+            fail(c, ("gpu point " + std::to_string(i)).c_str(), "spare side direction not a unit direction across the strip");
+    }
     for (auto steps = 1u; steps <= 4u; steps += 3u)
     {
         for (auto plane = 0u; plane < 2u; ++plane)
@@ -196,15 +217,17 @@ void checkGpu(const Case& c, const std::vector<V3>& cpuSides)
                     {
                         const auto t = float(smoothing + end) / float(steps);
                         gr::float3 derivative;
-                        const auto host = gr::LiberaTopologyStripCurve(
-                            position(gr::LiberaTopologyStripBefore(a, 0, count - 1, false)), position(a), position(b),
-                            position(gr::LiberaTopologyStripAfter(b, 0, count - 1, false)), t, derivative);
+                        const auto p0 = position(gr::LiberaTopologyStripBefore(a, 0, count - 1, false));
+                        const auto p3 = position(gr::LiberaTopologyStripAfter(b, 0, count - 1, false));
+                        const auto host = gr::LiberaTopologyStripCurve(p0, position(a), position(b), p3, t, derivative);
                         const auto width = gr::lerp(points[a].width, points[b].width, t);
                         const auto tangent = gr::LiberaTopologyStripSafeNormal(derivative, gr::float3(1.0f, 0.0f, 0.0f));
                         const auto reference = c.facing == 1 ? gr::float3(float(c.camera.x), float(c.camera.y), float(c.camera.z)) - host
                             : c.facing == 2 ? gr::float3(float(c.camera.x), float(c.camera.y), float(c.camera.z))
                                             : gr::float3(float(c.up.x), float(c.up.y), float(c.up.z));
-                        const auto side = gr::LiberaTopologyStripSide(tangent, reference, plane);
+                        const auto side = gr::LiberaTopologyStripSide(tangent, reference,
+                            gr::LiberaTopologyStripSpare(spareBits(a), spareBits(b), t),
+                            gr::LiberaTopologyStripGuide(p0, position(a), position(b), p3, t), plane);
                         sideAt[end] = side;
                         const auto half = 0.5f * width;
                         const auto left = v3(host - side * half);
@@ -237,19 +260,33 @@ void checkGpu(const Case& c, const std::vector<V3>& cpuSides)
                             }
                         }
                     }
-                    if (dot(v3(sideAt[0]), v3(sideAt[1])) < 0 && c.knownGpuTwist)
-                    {
-                        // #301 known gap: the GPU strip has no previous point, so where the reference is exactly parallel
-                        // to the strip it falls back to a fixed axis whose sign may oppose the next point's side.
-                        ++known;
-                    }
-                    else if (dot(v3(sideAt[0]), v3(sideAt[1])) < 0)
+                    if (dot(v3(sideAt[0]), v3(sideAt[1])) < 0)
                         fail(c, ("gpu steps " + std::to_string(steps) + " plane " + std::to_string(plane) + " segment " +
                                     std::to_string(a)).c_str(), "bow-tie: the side turns more than 90 degrees within one quad");
                 }
             }
         }
     }
+}
+#endif
+
+#if defined(LIBERAFX_RIBBON_GPU_STRIP)
+// A ring's seam (its last point, the first again) holds the first point's spare direction, and a point with a Render
+// Graph Normal keeps it.
+void checkRing()
+{
+    const Case c{"ring"};
+    const V3 ring[] = {{0, 0, 0}, {0, 1, 0}, {0, 2, 0}, {1, 3, 1}, {2, 1, 0}, {0, 0, 0}};
+    gr::Points.assign(18, gr::float4());
+    for (auto i = 0u; i < 6; ++i) gr::Points[i * 3] = gr::float4(float(ring[i].x), float(ring[i].y), float(ring[i].z), 1);
+    const auto normal = gr::asfloat(gr::LiberaTopologyStripPackNormal(gr::float3(0, 0, 1)));
+    gr::Points[2 * 3 + 2].y = normal;
+    gr::LiberaRibbonStoreSpares(0, 5, true);
+    for (auto i = 0u; i < 6; ++i)
+        if (i != 2 && len(v3(gr::LiberaTopologyStripUnpackSpare(gr::asuint(gr::Points[i * 3 + 2].y)))) < 0.99)
+            fail(c, ("gpu point " + std::to_string(i)).c_str(), "no spare side direction");
+    if (gr::asuint(gr::Points[2].y) != gr::asuint(gr::Points[17].y)) fail(c, "gpu seam", "not the first point's spare direction");
+    if (gr::asuint(gr::Points[8].y) != gr::asuint(normal)) fail(c, "gpu point 2", "its Normal was replaced");
 }
 #endif
 
@@ -318,9 +355,41 @@ std::vector<Case> cases()
         c.facing = 0;
         all.push_back(c);
         c.name = "up parallel then turning";
-        c.knownGpuTwist = true;
         c.points.push_back(point({1, 6, 0}, 1));
         c.points.push_back(point({2, 6, 0}, 1));
+        all.push_back(c);
+        // The same strip built the other way round, turning to another side, with a down reference, and off the axes
+        // (where a parallel reference leaves only float rounding).
+        std::reverse(c.points.begin(), c.points.end());
+        c.name = "turning then up parallel";
+        all.push_back(c);
+        c.up = {0, -1, 0};
+        c.name = "turning then down parallel";
+        all.push_back(c);
+        c.up = {0, 1, 0};
+        c.points = line({0, -5, 0}, {0, 5, 0}, 6, 1);
+        c.points.push_back(point({0, 6, 1}, 1));
+        c.points.push_back(point({0, 6, 2}, 1));
+        c.name = "up parallel then turning to z";
+        all.push_back(c);
+        c.up = {0.3, 0.7, -0.2};
+        c.points = line({0, 0, 0}, V3{0.3, 0.7, -0.2} * 7.0, 8, 1);
+        c.points.push_back(point({3, 5, 1}, 1));
+        c.points.push_back(point({4, 5, 2}, 1));
+        c.name = "oblique up parallel then turning";
+        all.push_back(c);
+        std::reverse(c.points.begin(), c.points.end());
+        c.name = "turning then oblique up parallel";
+        all.push_back(c);
+    }
+    // #301: the strip runs straight at the camera, then turns away (and the other way round).
+    {
+        Case c{"toward camera then turning", line({0, 0, 30}, {0, 0, 0}, 6, 1)};
+        c.points.push_back(point({1, 1, -2}, 1));
+        c.points.push_back(point({3, 2, -2}, 1));
+        all.push_back(c);
+        std::reverse(c.points.begin(), c.points.end());
+        c.name = "turning then away from camera";
         all.push_back(c);
     }
     // Two cameras (#285 per view): only the second sees the strip end-on.
@@ -347,10 +416,11 @@ int main()
         (void)sides;
 #endif
     }
-    std::fprintf(stderr, "%d failures, %d notes, %d known GPU twists\n", failures, notes, known);
+#if defined(LIBERAFX_RIBBON_GPU_STRIP)
+    checkRing();
+#endif
+    std::fprintf(stderr, "%d failures, %d notes\n", failures, notes);
     LIBERAFX_CHECK(failures == 0);
-    // The known gap still shows (4 quads: plane 0 and 1, smoothing 1 and 4). When the GPU strip keeps its side's sign
-    // along the strip as the CPU strip does, this becomes 0: drop knownGpuTwist then.
-    LIBERAFX_CHECK(known == 4);
+    LIBERAFX_CHECK(notes == 0); // the GPU strip lies as the CPU strip does at every built point
     return 0;
 }

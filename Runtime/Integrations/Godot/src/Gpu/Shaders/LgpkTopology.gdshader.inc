@@ -54,15 +54,16 @@ void vertex() {
         uint last = floatBitsToUint(strip.w);
         bool closed = LiberaTopologyStripClosed(strip); // #186: a ring wraps its curve over the seam
         // 0xffffffff: a segment the Filter removed.
-        if (a != 0xffffffffu && a >= first && a < last) {
+        if (a != 0xffffffffu && a >= first && a < last && // and, #301, one between two points at the same place
+            !LiberaTopologyStripSegmentEmpty(topology_point(a, 0u).xyz, topology_point(a + 1u, 0u).xyz)) {
             uint b = a + 1u;
             float t = float(smoothing + end) / float(steps);
             vec3 derivative;
-            vec3 position = LiberaTopologyStripCurve(topology_point(LiberaTopologyStripBefore(a, first, last, closed), 0u).xyz,
-                topology_point(a, 0u).xyz, topology_point(b, 0u).xyz,
-                topology_point(LiberaTopologyStripAfter(b, first, last, closed), 0u).xyz, t, derivative);
             vec4 point_a = topology_point(a, 0u);
             vec4 point_b = topology_point(b, 0u);
+            vec3 before = topology_point(LiberaTopologyStripBefore(a, first, last, closed), 0u).xyz;
+            vec3 after = topology_point(LiberaTopologyStripAfter(b, first, last, closed), 0u).xyz;
+            vec3 position = LiberaTopologyStripCurve(before, point_a.xyz, point_b.xyz, after, t, derivative);
             float width = mix(point_a.w, point_b.w, t);
             vec4 color = mix(topology_point(a, 1u), topology_point(b, 1u), t);
             float u = mix(strip.x, topology_point(b, 2u).x, t);
@@ -76,7 +77,13 @@ void vertex() {
             vec3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(floatBitsToUint(strip.y)),
                 LiberaTopologyStripUnpackNormal(floatBitsToUint(topology_point(b, 2u).y)), t, vec3(0.0));
             if (length(normal) > 0.000001) reference = (sim_to_world * vec4(normal, 0.0)).xyz;
-            vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
+            // #301: the strip runs along its reference: the points' spare direction gives the side.
+            vec3 spare = vec3(0.0);
+            if (LiberaTopologyStripParallel(tangent, reference))
+                spare = (sim_to_world * vec4(LiberaTopologyStripSpare(floatBitsToUint(strip.y),
+                    floatBitsToUint(topology_point(b, 2u).y), t), 0.0)).xyz;
+            vec3 side = LiberaTopologyStripSide(tangent, reference, spare,
+                (sim_to_world * vec4(LiberaTopologyStripGuide(before, point_a.xyz, point_b.xyz, after, t), 0.0)).xyz, plane);
             float half_width = 0.5 * width * topology_width_to_host;
             vec3 corner = host + side * (right != 0u ? half_width : -half_width);
             vec4 projected = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(corner, 1.0));

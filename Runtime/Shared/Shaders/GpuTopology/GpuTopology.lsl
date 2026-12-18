@@ -21,7 +21,7 @@
 // 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
 // 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
 // Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
-// source slot goes into lane y of its third vector (the packed Normal, otherwise 0) for the readback, as a float
+// source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
 // value (exact below 2^24): small slot bits would be denormals, which some compilers flush on the way to memory.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
 // blend, filter length); History holds per slot 16 vectors of neighbour slots
@@ -577,6 +577,8 @@ void BuildMain(uint3 id)
         LIBERA_STORE(Points, index + 1u, color);
         LIBERA_STORE(Points, index + 2u, float4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u)));
     }
+    // #301: lane y holds the spare side direction, unless it identifies the source slot (a readback, not drawn here).
+    if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed);
 }
 
 // Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).

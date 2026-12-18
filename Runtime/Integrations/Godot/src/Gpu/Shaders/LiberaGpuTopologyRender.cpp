@@ -1247,11 +1247,42 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
     return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
 }
 
+// #301: whether the reference gives the strip no side: it is zero or parallel to the (unit) tangent, up to the
+// points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
+bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
+{
+    return !(length(cross(tangent, reference)) > 0.00001 * length(reference));
+}
+
+// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
+// direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
+// one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
+// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
+{
+    vec3 turn = before - tangent * dot(before, tangent);
+    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
+    return length(turn) > 0.00001 ? turn / length(turn) : vec3(0.0, 0.0, 0.0);
+}
+
+// #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
+// way, which can carry it through a reference parallel to the strip and turn the side over inside the segment. Equal to
+// the curve's derivative at both ends.
+vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
+{
+    return 0.5 * mix(p2 - p0, p3 - p1, t);
+}
+
 // The unit direction across the strip in host space: across the host tangent and the reference
-// (towards the camera, or the fixed up). Plane 1 of a cross ribbon is turned a quarter about the tangent.
-vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
+// (towards the camera, or the fixed up). Where the reference is parallel to the strip the point's spare direction
+// (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. The side
+// keeps the sign the guide direction (host space, LiberaTopologyStripGuide) gives. Plane 1 of a cross ribbon is turned a
+// quarter about the tangent.
+vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, vec3 guide, uint plane)
 {
     vec3 side = cross(tangent, reference);
+    if (length(spare) > 0.000001 && LiberaTopologyStripParallel(tangent, reference))
+        side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
@@ -1259,6 +1290,8 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
         side = cross(tangent, axis);
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
+    if (!LiberaTopologyStripParallel(steady, reference) && dot(side, cross(steady, reference)) < 0.0) side = -side;
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
 }
@@ -1266,6 +1299,7 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
+// #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
 {
     return value >= 0.0 ? 1.0 : -1.0;
@@ -1288,9 +1322,19 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     return 1065353216u | (qx << 11u) | qy;
 }
 
-vec3 LiberaTopologyStripUnpackNormal(uint bits)
+bool LiberaTopologyStripHasNormal(uint bits)
 {
-    if (bits == 0u) return vec3(0.0, 0.0, 0.0);
+    return (bits >> 23u) == 127u;
+}
+
+uint LiberaTopologyStripPackSpare(vec3 spare)
+{
+    uint bits = LiberaTopologyStripPackNormal(spare);
+    return bits == 0u ? 0u : (1073741824u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackDirection(uint bits)
+{
     float x = float((bits >> 11u) & 4095u) / 4095.0 * 2.0 - 1.0;
     float y = float(bits & 2047u) / 2047.0 * 2.0 - 1.0;
     float z = 1.0 - abs(x) - abs(y);
@@ -1303,12 +1347,93 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripSafeNormal(vec3(x, y, z), vec3(0.0, 0.0, 0.0));
 }
 
+vec3 LiberaTopologyStripUnpackNormal(uint bits)
+{
+    if (!LiberaTopologyStripHasNormal(bits)) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+vec3 LiberaTopologyStripUnpackSpare(uint bits)
+{
+    if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
+vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
+{
+    return mix(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
+}
+
 // The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
 // has one, else the draw's facing reference.
 vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
 {
     vec3 normal = mix(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
+}
+#endif
+
+#ifndef LIBERA_IMPORT_GPURIBBONSPARE
+#define LIBERA_IMPORT_GPURIBBONSPARE
+// #301: the spare side directions of a built strip. A strip whose direction is parallel to its facing reference has no
+// side of its own there (the cross product is zero); the draw then takes the direction the strip turns in, stored with
+// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
+// the rule itself is GpuTopologyStrip's (LiberaTopologyStripSpareStep), the CPU strip's is LbRibbonFrame.h.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The strip direction the draw uses at a built point (the derivative of LiberaTopologyStripCurve there).
+vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed)
+{
+    uint before = LiberaTopologyStripBefore(i, first, last, closed);
+    uint after = LiberaTopologyStripAfter(i, first, last, closed);
+    vec3 here = _Points[i * 3u].xyz;
+    vec3 direction = _Points[after * 3u].xyz - _Points[before * 3u].xyz;
+    if (length(direction) <= 0.000000000001) direction = _Points[after * 3u].xyz - here; // a fold back
+    return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
+}
+
+// A point with a Render Graph Normal keeps it: its side is already settled.
+void LiberaRibbonSpareStore(uint i, vec3 spare)
+{
+    vec4 strip = _Points[i * 3u + 2u];
+    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
+}
+
+// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+// none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
+void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
+{
+    if (last < first + 2u) return; // two points: one direction, no turn
+    vec3 spare = vec3(0.0, 0.0, 0.0);
+    vec3 before = vec3(0.0, 0.0, 0.0);
+    if (closed) before = LiberaRibbonSpareTangent(last - 1u, first, last, closed);
+    bool found = false;
+    uint end = closed ? last - 1u : last;
+    for (uint k = first; k <= end; ++k)
+    {
+        vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed);
+        if (length(tangent) > 0.0)
+        {
+            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
+            if (!found && length(spare) > 0.0)
+            {
+                found = true;
+                for (uint j = first; j < k; ++j)
+                    LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), tangent,
+                        LiberaRibbonSpareTangent(j, first, last, closed)));
+            }
+            before = tangent;
+        }
+        LiberaRibbonSpareStore(k, spare);
+    }
+    if (closed)
+    {
+        // The seam is the first point again (#186).
+        vec4 seam = _Points[last * 3u + 2u];
+        _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
+    }
 }
 #endif
 
@@ -1355,7 +1480,8 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
     bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
-    if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
+)LFX"
+R"LFX(    if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
@@ -1485,12 +1611,12 @@ void FrameMain(uvec3 id)
         if (length(normal) > 0.000000000001)
         {
             vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
-            vec3 side = LiberaTopologyStripSafeNormal(cross(tangent, normal), vec3(0.0, 0.0, 0.0));
-)LFX"
-R"LFX(            bool hasPrevious = length(previousSide) > 0.000000000001;
+            bool hasPrevious = length(previousSide) > 0.000000000001;
+            vec3 side = vec3(0.0, 0.0, 0.0);
+            if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
             if (length(side) <= 0.000000000001 && hasPrevious)
                 side = LiberaTopologyStripSafeNormal(previousSide - tangent * dot(previousSide, tangent), vec3(0.0, 0.0, 0.0));
-            if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, vec3(0.0, 0.0, 0.0), 0u);
+            if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), tangent, 0u);
             if (hasPrevious && dot(side, previousSide) < 0.0) side = -side;
             // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
             vec3 reference = cross(side, tangent);
@@ -1506,6 +1632,8 @@ R"LFX(            bool hasPrevious = length(previousSide) > 0.000000000001;
         _Points[k * 3u + 1u]=color;
         _Points[k * 3u + 2u]=vec4(strip.x, asfloat(bits), strip.z, strip.w);
     }
+    // #301: the points may have moved, so the spare directions Build stored are made again (points without a Normal).
+    LiberaRibbonStoreSpares(first, last, closed);
     if (closed && last > first)
     {
         // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
@@ -2767,11 +2895,42 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
     return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
 }
 
+// #301: whether the reference gives the strip no side: it is zero or parallel to the (unit) tangent, up to the
+// points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
+bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
+{
+    return !(length(cross(tangent, reference)) > 0.00001 * length(reference));
+}
+
+// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
+// direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
+// one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
+// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
+{
+    vec3 turn = before - tangent * dot(before, tangent);
+    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
+    return length(turn) > 0.00001 ? turn / length(turn) : vec3(0.0, 0.0, 0.0);
+}
+
+// #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
+// way, which can carry it through a reference parallel to the strip and turn the side over inside the segment. Equal to
+// the curve's derivative at both ends.
+vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
+{
+    return 0.5 * mix(p2 - p0, p3 - p1, t);
+}
+
 // The unit direction across the strip in host space: across the host tangent and the reference
-// (towards the camera, or the fixed up). Plane 1 of a cross ribbon is turned a quarter about the tangent.
-vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
+// (towards the camera, or the fixed up). Where the reference is parallel to the strip the point's spare direction
+// (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. The side
+// keeps the sign the guide direction (host space, LiberaTopologyStripGuide) gives. Plane 1 of a cross ribbon is turned a
+// quarter about the tangent.
+vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, vec3 guide, uint plane)
 {
     vec3 side = cross(tangent, reference);
+    if (length(spare) > 0.000001 && LiberaTopologyStripParallel(tangent, reference))
+        side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
@@ -2779,6 +2938,8 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
         side = cross(tangent, axis);
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
+    if (!LiberaTopologyStripParallel(steady, reference) && dot(side, cross(steady, reference)) < 0.0) side = -side;
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
 }
@@ -2786,6 +2947,7 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
+// #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
 {
     return value >= 0.0 ? 1.0 : -1.0;
@@ -2808,9 +2970,19 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     return 1065353216u | (qx << 11u) | qy;
 }
 
-vec3 LiberaTopologyStripUnpackNormal(uint bits)
+bool LiberaTopologyStripHasNormal(uint bits)
 {
-    if (bits == 0u) return vec3(0.0, 0.0, 0.0);
+    return (bits >> 23u) == 127u;
+}
+
+uint LiberaTopologyStripPackSpare(vec3 spare)
+{
+    uint bits = LiberaTopologyStripPackNormal(spare);
+    return bits == 0u ? 0u : (1073741824u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackDirection(uint bits)
+{
     float x = float((bits >> 11u) & 4095u) / 4095.0 * 2.0 - 1.0;
     float y = float(bits & 2047u) / 2047.0 * 2.0 - 1.0;
     float z = 1.0 - abs(x) - abs(y);
@@ -2823,12 +2995,93 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripSafeNormal(vec3(x, y, z), vec3(0.0, 0.0, 0.0));
 }
 
+vec3 LiberaTopologyStripUnpackNormal(uint bits)
+{
+    if (!LiberaTopologyStripHasNormal(bits)) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+vec3 LiberaTopologyStripUnpackSpare(uint bits)
+{
+    if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// #301: the spare direction at a vertex between two points (topology space), from their third vectors' .y.
+vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
+{
+    return mix(LiberaTopologyStripUnpackSpare(bitsA), LiberaTopologyStripUnpackSpare(bitsB), t);
+}
+
 // The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
 // has one, else the draw's facing reference.
 vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
 {
     vec3 normal = mix(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
+}
+#endif
+
+#ifndef LIBERA_IMPORT_GPURIBBONSPARE
+#define LIBERA_IMPORT_GPURIBBONSPARE
+// #301: the spare side directions of a built strip. A strip whose direction is parallel to its facing reference has no
+// side of its own there (the cross product is zero); the draw then takes the direction the strip turns in, stored with
+// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
+// the rule itself is GpuTopologyStrip's (LiberaTopologyStripSpareStep), the CPU strip's is LbRibbonFrame.h.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The strip direction the draw uses at a built point (the derivative of LiberaTopologyStripCurve there).
+vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed)
+{
+    uint before = LiberaTopologyStripBefore(i, first, last, closed);
+    uint after = LiberaTopologyStripAfter(i, first, last, closed);
+    vec3 here = _Points[i * 3u].xyz;
+    vec3 direction = _Points[after * 3u].xyz - _Points[before * 3u].xyz;
+    if (length(direction) <= 0.000000000001) direction = _Points[after * 3u].xyz - here; // a fold back
+    return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
+}
+
+// A point with a Render Graph Normal keeps it: its side is already settled.
+void LiberaRibbonSpareStore(uint i, vec3 spare)
+{
+    vec4 strip = _Points[i * 3u + 2u];
+    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
+}
+
+// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+// none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
+void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
+{
+    if (last < first + 2u) return; // two points: one direction, no turn
+    vec3 spare = vec3(0.0, 0.0, 0.0);
+    vec3 before = vec3(0.0, 0.0, 0.0);
+    if (closed) before = LiberaRibbonSpareTangent(last - 1u, first, last, closed);
+    bool found = false;
+    uint end = closed ? last - 1u : last;
+    for (uint k = first; k <= end; ++k)
+    {
+        vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed);
+        if (length(tangent) > 0.0)
+        {
+            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
+            if (!found && length(spare) > 0.0)
+            {
+                found = true;
+                for (uint j = first; j < k; ++j)
+                    LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), tangent,
+                        LiberaRibbonSpareTangent(j, first, last, closed)));
+            }
+            before = tangent;
+        }
+        LiberaRibbonSpareStore(k, spare);
+    }
+    if (closed)
+    {
+        // The seam is the first point again (#186).
+        vec4 seam = _Points[last * 3u + 2u];
+        _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
+    }
 }
 #endif
 
@@ -2875,7 +3128,8 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
     bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
-    if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
+)LFX"
+R"LFX(    if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
@@ -3005,12 +3259,12 @@ void FrameMain(uvec3 id)
         if (length(normal) > 0.000000000001)
         {
             vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
-            vec3 side = LiberaTopologyStripSafeNormal(cross(tangent, normal), vec3(0.0, 0.0, 0.0));
-)LFX"
-R"LFX(            bool hasPrevious = length(previousSide) > 0.000000000001;
+            bool hasPrevious = length(previousSide) > 0.000000000001;
+            vec3 side = vec3(0.0, 0.0, 0.0);
+            if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
             if (length(side) <= 0.000000000001 && hasPrevious)
                 side = LiberaTopologyStripSafeNormal(previousSide - tangent * dot(previousSide, tangent), vec3(0.0, 0.0, 0.0));
-            if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, vec3(0.0, 0.0, 0.0), 0u);
+            if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), tangent, 0u);
             if (hasPrevious && dot(side, previousSide) < 0.0) side = -side;
             // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
             vec3 reference = cross(side, tangent);
@@ -3026,6 +3280,8 @@ R"LFX(            bool hasPrevious = length(previousSide) > 0.000000000001;
         _Points[k * 3u + 1u]=color;
         _Points[k * 3u + 2u]=vec4(strip.x, asfloat(bits), strip.z, strip.w);
     }
+    // #301: the points may have moved, so the spare directions Build stored are made again (points without a Normal).
+    LiberaRibbonStoreSpares(first, last, closed);
     if (closed && last > first)
     {
         // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.

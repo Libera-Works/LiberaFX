@@ -99,7 +99,10 @@ namespace LiberaFx.Unity.Editor
                         Require(float.IsFinite(position.x) && float.IsFinite(position.y) && float.IsFinite(position.z) && position.w >= 0,
                             names[i] + " points are finite with nonnegative widths (point " + p + " of " + built + ": position " +
                             position.ToString("R") + ", along " + along.ToString("R") + "; " + report.TrimEnd() + ").");
-                        Require(along.x >= -1e-4f && along.y >= -1e-4f && along.y <= 1 + 1e-4f, names[i] + " u and the taper run along the strips.");
+                        Require(along.x >= -1e-4f, names[i] + " u runs along the strips (point " + p + ": along " + along.ToString("R") + ").");
+                        // #301: lane y is the spare side direction, packed as a float in [2, 4), or 0 (no turn).
+                        Require(along.y == 0 || (along.y >= 2 && along.y < 4), names[i] + " keeps a spare side direction or none (point " + p +
+                            ": along " + along.ToString("R") + ").");
                     }
                     var shown = (int)Math.Min(built, (uint)(points.Length / 3));
                     if (names[i] == "gpu-chain-loop") report += CheckLoop(points, shown, names[i]);

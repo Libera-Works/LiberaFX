@@ -7,7 +7,7 @@
   "version": 2,
   "prefix": "LiberaGpuTopology",
   "source": "GpuTopology.lsl",
-  "imports": [ "../GpuShared/GpuRibbonUv.lsl" ],
+  "imports": [ "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaTopologyParticle" },
     // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, (width, emitted, 0, 0)).
@@ -18,7 +18,8 @@
     // ring slot before x still holds the last point Max Age dropped).
     { "name": "Meta", "kind": "rwBuffer", "type": "uint4" },
     // Per point 3 float4: position + width, color, (u, packed Normal, first, last of its strip as bits). The packed
-    // Normal (#128) is 0 here; GpuTopologyRender writes a ribbon Render Graph's Normal (GpuTopologyStrip.lsl). With
+    // Normal (#128) is written by GpuTopologyRender for a ribbon Render Graph's Normal (GpuTopologyStrip.lsl); Build
+    // puts the spare side direction there (#301, strips of three or more points; 0 none). With
     // Rule bit 15 (#88, a CPU particle topology read back) it holds the point's source slot instead (as a float value).
     { "name": "Points", "kind": "rwBuffer", "type": "float4" },
     // Per segment: the point it starts at (the next point ends it).

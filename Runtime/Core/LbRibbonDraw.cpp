@@ -100,7 +100,15 @@ auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32
     auto emitPlane = [&](uint32_t planeIndex, uint32_t vertexOffset, uint32_t indexOffset) -> bool
     {
         auto distance = 0.0;
-        auto previousSide = Vec3{};
+        auto tangentOf = [&](uint32_t k)
+        {
+            return tangentAt(points, k > 0 ? order[k - 1] : ring ? order[count - 1] : order[0], order[k],
+                k + 1 < count ? order[k + 1] : ring ? order[0] : order[k]);
+        };
+        // A Normal settles its own side (as GpuTopologyRender's Frame does), so only a facing reference looks ahead.
+        const auto firstNormal = normals ? Vec3{normals[order[0] * 3], normals[order[0] * 3 + 1], normals[order[0] * 3 + 2]} : Vec3{};
+        auto previousSide = length(firstNormal) > 1e-12 ? Vec3{}
+            : leadingSide(count, referenceAt(points, order[0], options, nullptr), tangentOf);
         auto previousPlaneSide = Vec3{}; // #301: this plane's side at the previous point
         for (auto k = 0u; k < rings; ++k)
         {

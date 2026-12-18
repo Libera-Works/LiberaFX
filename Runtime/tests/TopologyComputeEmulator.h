@@ -28,6 +28,17 @@ struct float3 {
 };
 inline float3 operator+(float3 a, float3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 inline float3 operator-(float3 a, float3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+template <class S, class = std::enable_if_t<std::is_arithmetic_v<S>>>
+inline float3 operator*(float3 a, S s) { return {a.x * float(s), a.y * float(s), a.z * float(s)}; }
+template <class S, class = std::enable_if_t<std::is_arithmetic_v<S>>>
+inline float3 operator*(S s, float3 a) { return a * s; }
+template <class S, class = std::enable_if_t<std::is_arithmetic_v<S>>>
+inline float3 operator/(float3 a, S s) { return {a.x / float(s), a.y / float(s), a.z / float(s)}; }
+inline float3 operator-(float3 a) { return {-a.x, -a.y, -a.z}; }
+inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline float length(float3 a) { return std::sqrt(dot(a, a)); }
+inline float3 cross(float3 a, float3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+inline double round(double v) { return std::nearbyint(v); }
 struct float4 {
     union {
         float3 xyz;
@@ -91,8 +102,6 @@ inline uint asuint(double v) { return asuint(float(v)); }
 #define LIBERA_UNROLL
 #define LIBERA_SPLAT4(v) float4((v), (v), (v), (v))
 #define LIBERA_CONST(name) (g->name)
-#define LIBERA_LOAD(resource, index) (g->resource.at(index))
-#define LIBERA_STORE(resource, index, value) (g->resource.at(index) = (value))
 #define LIBERA_ATOMIC_ADD(resource, index, value) lfx_topology_lsl::atomicAdd(g->resource.at(index), (value))
 #define LIBERA_ATOMIC_COMPARE_EXCHANGE(resource, index, compare, value)                                     \
     lfx_topology_lsl::atomicCompareExchange(g->resource.at(index), (compare), (value))
@@ -103,8 +112,21 @@ inline uint atomicCompareExchange(uint& target, uint compare, uint value)
     if (old == compare) target = value;
     return old;
 }
+#define out // out parameters: only functions the kernels do not call have them
 #include "../Shared/Shaders/GpuShared/GpuRibbonUv.lsl"
+#include "../Shared/Shaders/GpuTopologyStrip/GpuTopologyStrip.lsl"
+// The SDK puts imports after the declarations; here the context follows them, so Points goes through a function.
+inline float4& pointsAt(uint index);
+#define LIBERA_LOAD(resource, index) pointsAt(index)
+#define LIBERA_STORE(resource, index, value) (pointsAt(index) = (value))
+#include "../Shared/Shaders/GpuShared/GpuRibbonSpare.lsl"
+#undef LIBERA_LOAD
+#undef LIBERA_STORE
+#define LIBERA_LOAD(resource, index) (g->resource.at(index))
+#define LIBERA_STORE(resource, index, value) (g->resource.at(index) = (value))
 #include "../Shared/Shaders/GpuTopology/GpuTopology.lsl"
+inline float4& pointsAt(uint index) { return g->Points.at(index); }
+#undef out
 #undef LIBERA_DECLARATIONS
 #undef LIBERA_KERNELS
 #undef LIBERA_LOOP

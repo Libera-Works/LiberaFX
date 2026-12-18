@@ -200,7 +200,9 @@ auto ribbonCrossPass(const LiberaRibbonPoint* points, std::uint32_t pointCount,
     const LiberaRibbonOptions& options, LiberaSpriteVertex* vertices) noexcept -> bool
 {
     using namespace liberafx::ribbon;
-    auto previousSide = Vec3{};
+    // As LbRibbonDraw's generatePass starts the first plane (#301).
+    auto previousSide = pointCount == 0 ? Vec3{} : leadingSide(pointCount, referenceAt(points, 0, options, nullptr),
+        [&](uint32_t k) { return tangentAt(points, k ? k - 1 : k, k, k + 1 < pointCount ? k + 1 : k); });
     for (auto i = 0u; i < pointCount; ++i)
     {
         auto f = frame(points, i ? i - 1 : i, i, i + 1 < pointCount ? i + 1 : i, options, nullptr, &previousSide);

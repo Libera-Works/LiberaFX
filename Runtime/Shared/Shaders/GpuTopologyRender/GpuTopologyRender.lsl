@@ -182,11 +182,12 @@ void FrameMain(uint3 id)
         if (length(normal) > 0.000000000001)
         {
             float3 tangent = LiberaRenderTangent(k, first, last, closed, true);
-            float3 side = LiberaTopologyStripSafeNormal(cross(tangent, normal), float3(0.0, 0.0, 0.0));
             bool hasPrevious = length(previousSide) > 0.000000000001;
+            float3 side = float3(0.0, 0.0, 0.0);
+            if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
             if (length(side) <= 0.000000000001 && hasPrevious)
                 side = LiberaTopologyStripSafeNormal(previousSide - tangent * dot(previousSide, tangent), float3(0.0, 0.0, 0.0));
-            if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, float3(0.0, 0.0, 0.0), 0u);
+            if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, float3(0.0, 0.0, 0.0), float3(0.0, 0.0, 0.0), tangent, 0u);
             if (hasPrevious && dot(side, previousSide) < 0.0) side = -side;
             // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
             float3 reference = cross(side, tangent);
@@ -202,6 +203,8 @@ void FrameMain(uint3 id)
         LIBERA_STORE(Points, k * 3u + 1u, color);
         LIBERA_STORE(Points, k * 3u + 2u, float4(strip.x, asfloat(bits), strip.z, strip.w));
     }
+    // #301: the points may have moved, so the spare directions Build stored are made again (points without a Normal).
+    LiberaRibbonStoreSpares(first, last, closed);
     if (closed && last > first)
     {
         // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
