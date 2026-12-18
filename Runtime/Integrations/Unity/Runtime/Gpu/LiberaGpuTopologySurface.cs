@@ -39,6 +39,7 @@ namespace LiberaFx.Unity
         internal int MaxVertices { get; }
         internal int DrawCount { get; private set; }
         internal Material Material => material?.material;
+        internal MaterialPropertyBlock Properties => properties;
 
         // maxVertices: the payload's surface vertex capacity (TopologyDraw::surfaceVertices), whole quads.
         internal LiberaGpuTopologySurface(int maxVertices, LiberaFxMetaballMaterialInstance material)

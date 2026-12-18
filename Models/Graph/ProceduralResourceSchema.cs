@@ -102,20 +102,24 @@ public static class ProceduralResourceSchema
         "OutputChannels", "DistortionRing",
         // 48-49: soft particles (soft-particles.md): fade where the scene's depth is near behind the pixel, and fade
         // near the camera. 1 where the engine cannot see the scene (CPU preview, texture bakes, render targets).
-        "DepthFade", "CameraFade"];
+        "DepthFade", "CameraFade",
+        // 50: the draw's LOD transition in the view it is drawn in (quality-lod.md 8.2.9): fade, progress, direction, 0.
+        // 1, 1, 0 where nothing switches (CPU preview, texture bakes, render targets).
+        "LodFade"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
     public const uint CameraFadeKind = 49;
+    public const uint LodFadeKind = 50;
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
     public static readonly Guid OutputChannelsId = new("89e9b18d-9ea2-48c0-bb26-a890000000f0");
     /// <summary>Operations a user can add from the palette (the compiler's Output Channels is not one).</summary>
     public static bool IsAuthorable(uint kind) => kind != OutputChannelsKind;
     /// <summary>Pixel operations that read particle or sprite data: Procedural Material only.</summary>
-    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind;
+    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind or LodFadeKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
-    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind;
+    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind;
     public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind == 41 ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.

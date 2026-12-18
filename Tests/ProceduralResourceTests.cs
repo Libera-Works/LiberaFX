@@ -49,6 +49,18 @@ internal static class ProceduralResourceTests
         Require(ProceduralResourceSchema.SamplesTexture(43) && !ProceduralResourceSchema.SamplesTexture(44) &&
             ProceduralResourceSchema.IsMaterialOnly(45), "Sprite Flipbook samples a texture slot; all three are material only.");
         SceneFades();
+        LodFade();
+    }
+    // #285: LOD Fade is a material-only source (quality-lod.md 8.2.9).
+    private static void LodFade()
+    {
+        var fade = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.LodFadeKind, 0);
+        Require(ProceduralResourceSchema.PixelNames[50] == "LodFade" && ProceduralResourceSchema.IsMaterialOnly(fade.Kind) &&
+            ProceduralResourceSchema.IsPixelSource(fade.Kind) && ProceduralResourceSchema.PixelInputCount(fade.Kind) == 0, "LOD Fade is a material source.");
+        var recipe = new ProceduralRecipe { Operations = [fade], OutputRegister = 1 };
+        ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
+        try { ProceduralResourceSchema.Validate(recipe, "ProceduralTexture"); throw new Exception("A texture accepted LOD Fade."); }
+        catch (InvalidDataException) { }
     }
     // Soft particles (#169): Depth Fade / Camera Fade are material-only, default on when added, and bounded.
     private static void SceneFades()

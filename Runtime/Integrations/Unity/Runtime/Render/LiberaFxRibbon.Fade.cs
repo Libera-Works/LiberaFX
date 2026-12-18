@@ -45,6 +45,7 @@ namespace LiberaFx.Unity
             var sort = definition.sort;
             var slot = !string.IsNullOrEmpty(sort.slot); // a slot is one texture for every camera: it follows LOD itself
             if (readsLodFade == 1 && !slot) LiberaFxLodViews.MarkFades(sort);
+            if (!slot) LiberaFxLodFade.Mark(submission?.material, sort); // #285
             // #254: asked of the rendering cameras (Builds), not of the cameras that checked a submission lately
             // (DrawnAnywhere): a ribbon with no strip submits nothing, so it would never be seen again.
             var builds = slot || LiberaFxLodViews.Builds(sort, parent);

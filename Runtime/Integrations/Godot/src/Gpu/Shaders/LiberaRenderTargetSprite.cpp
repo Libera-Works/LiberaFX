@@ -592,6 +592,9 @@ struct ParticleMaterialValues
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
     vec4 view;
+    // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
+    // direction. Zero (nothing set) reads fully shown.
+    vec4 lodFade;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -743,6 +746,7 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
     // Camera Fade from values[0] metres over values[1] metres.
     case 48u: v=vec4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
     case 49u: v=vec4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
+    case 50u: v=vec4(1.0-particle.lodFade.x,1.0-particle.lodFade.y,particle.lodFade.z,0); break;
     default: break;
     }
     return v;
@@ -828,14 +832,14 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     o.valid = 0u;
     uvec4 info = pc.Info;
     uint quad = vertexId / 6u;
-    uint corner = vertexId % 6u;
+)LFX"
+R"LFX(    uint corner = vertexId % 6u;
     if (quad >= info.x || quad * 4u + 3u >= uint(_Instances.length())) return o;
     vec4 r0 = _Instances[quad * 4u];
     vec4 r1 = _Instances[quad * 4u + 1u];
     vec4 r2 = _Instances[quad * 4u + 2u];
     // A dead or invalid slot is all zeros.
-)LFX"
-R"LFX(    if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
+    if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
         dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
     // Two triangles: (0,0) (1,0) (0,1) (0,1) (1,0) (1,1) in quad uv.
     float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
@@ -911,6 +915,7 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.spriteTime = varyings.timing;
     // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
     particle.view = vec4(65504.0, 65504.0, 0.0, 0.0);
+    particle.lodFade = vec4(0.0, 0.0, 0.0, 0.0);
     particle.custom0 = vec4(0.0);
     particle.custom1 = vec4(0.0);
     particle.custom2 = vec4(0.0);
@@ -1520,6 +1525,9 @@ struct ParticleMaterialValues
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
     vec4 view;
+    // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
+    // direction. Zero (nothing set) reads fully shown.
+    vec4 lodFade;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -1671,6 +1679,7 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
     // Camera Fade from values[0] metres over values[1] metres.
     case 48u: v=vec4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
     case 49u: v=vec4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
+    case 50u: v=vec4(1.0-particle.lodFade.x,1.0-particle.lodFade.y,particle.lodFade.z,0); break;
     default: break;
     }
     return v;
@@ -1756,14 +1765,14 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     o.valid = 0u;
     uvec4 info = pc.Info;
     uint quad = vertexId / 6u;
-    uint corner = vertexId % 6u;
+)LFX"
+R"LFX(    uint corner = vertexId % 6u;
     if (quad >= info.x || quad * 4u + 3u >= uint(_Instances.length())) return o;
     vec4 r0 = _Instances[quad * 4u];
     vec4 r1 = _Instances[quad * 4u + 1u];
     vec4 r2 = _Instances[quad * 4u + 2u];
     // A dead or invalid slot is all zeros.
-)LFX"
-R"LFX(    if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
+    if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
         dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
     // Two triangles: (0,0) (1,0) (0,1) (0,1) (1,0) (1,1) in quad uv.
     float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
@@ -1841,6 +1850,7 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.spriteTime = varyings.timing;
     // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
     particle.view = vec4(65504.0, 65504.0, 0.0, 0.0);
+    particle.lodFade = vec4(0.0, 0.0, 0.0, 0.0);
     particle.custom0 = vec4(0.0);
     particle.custom1 = vec4(0.0);
     particle.custom2 = vec4(0.0);

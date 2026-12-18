@@ -162,11 +162,12 @@ namespace LiberaFx.Unity
         // Draws the surface built last for camera; worldBounds bounds every vertex.
         // sort (#130, #133): Global Order on a material copy; resolve maps the material to the bounds to draw with.
         internal void Draw(Camera camera, int layer, Bounds worldBounds, LiberaFxDrawSort sort = null,
-            Func<Material, Bounds> resolve = null)
+            Func<Material, Bounds> resolve = null, Transform owner = null)
         {
             if (disposed || mesh == null) return;
             material.Refresh();
             if (resolve != null) worldBounds = resolve(material.material);
+            LiberaFxLodFade.Apply(properties, material.material, camera, sort, owner); // #285
             var parameters = new RenderParams((sort ?? LiberaFxDrawSort.None).Prioritized(material.material))
             {
                 camera = camera,

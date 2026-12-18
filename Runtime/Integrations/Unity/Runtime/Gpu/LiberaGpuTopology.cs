@@ -323,9 +323,11 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>One indirect draw for camera. effectToWorld places the points (effect world, #92) in Unity world: the basis only.</summary>
-        internal void Draw(Camera camera, Matrix4x4 effectToWorld, Bounds bounds, int layer, Material drawMaterial = null)
+        internal void Draw(Camera camera, Matrix4x4 effectToWorld, Bounds bounds, int layer, Material drawMaterial = null,
+            Transform owner = null)
         {
             if (!built || !camera) return;
+            LiberaFxLodFade.Apply(surface != null ? surface.Properties : properties, Material, camera, Sort, owner); // #285
             if (surface != null)
             {
                 surface.Build(points, segments, counters, camera, effectToWorld, draw);

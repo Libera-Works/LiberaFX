@@ -251,8 +251,15 @@ namespace LiberaFx.Unity
             if (model || definition.kind != "ProceduralMaterial")
                 throw new InvalidOperationException("Only ProceduralMaterial can bind a fragment program.");
             material.SetInteger("_UsePixelProgram", 1);
+            var depthFade = false;
+            var lodFade = false;
             foreach (var operation in operations)
-                if (operation.kind == LiberaFxSoftParticles.DepthFadeKind) { LiberaFxSoftParticles.Request(); break; }
+            {
+                depthFade |= operation.kind == LiberaFxSoftParticles.DepthFadeKind;
+                lodFade |= operation.kind == LiberaFxLodFade.OperationKind;
+            }
+            if (depthFade) LiberaFxSoftParticles.Request();
+            LiberaFxLodFade.SetReads(material, lodFade); // #285
             material.SetBuffer("_Operations", operationBuffer);
             material.SetInteger("_OperationCount", operations.Length);
             material.SetInteger("_OutputRegister", (int)outputRegister);

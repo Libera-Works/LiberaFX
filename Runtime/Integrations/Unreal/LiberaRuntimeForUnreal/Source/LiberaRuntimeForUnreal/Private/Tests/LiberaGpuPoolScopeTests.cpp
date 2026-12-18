@@ -364,6 +364,13 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
                     entry.Origin += FString::Printf(TEXT(", pool slot %d, steps given %u, recorded %u"), slot, given, recorded);
                 }
         }
+        if (mode == ELbPoolMode::Pooled)
+        {
+            // The pools these systems hold: the totals also count pools an earlier test emptied (held for 2 s).
+            auto held = TSet<uint64>{};
+            for (const auto& holder : holders) held.Add(holder.Key.Key);
+            sharedPools = held.Num();
+        }
         particles.Sort([](const FLbSystemRead& left, const FLbSystemRead& right)
         {
             const auto& a = left.Particles;

@@ -570,6 +570,9 @@ R"LFX(    // The sprite renderer's flipbook (sprite-materials.md channels 4-15):
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
     vec4 view;
+    // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
+    // direction. Zero (nothing set) reads fully shown.
+    vec4 lodFade;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -723,6 +726,7 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
     // Camera Fade from values[0] metres over values[1] metres.
     case 48u: v=vec4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
     case 49u: v=vec4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
+    case 50u: v=vec4(1.0-particle.lodFade.x,1.0-particle.lodFade.y,particle.lodFade.z,0); break;
     default: break;
     }
     return v;

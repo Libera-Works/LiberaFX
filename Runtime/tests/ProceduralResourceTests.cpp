@@ -271,6 +271,13 @@ static void sceneFades()
     op.values[0] = .2f;
     program.domain = LIBERA_PIXEL_DOMAIN_TEXTURE;
     LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    // #285 LOD Fade: a material only; fully shown and not switching without an engine.
+    op = {}; op.kind = LIBERA_PIXEL_LOD_FADE;
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    program.domain = LIBERA_PIXEL_DOMAIN_MATERIAL;
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_OK && usesTime == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba.data()) == LIBERA_OK);
+    LIBERAFX_CHECK(rgba[0] == 1 && rgba[1] == 1 && rgba[2] == 0 && rgba[3] == 0);
 }
 static void vectorComposition()
 {

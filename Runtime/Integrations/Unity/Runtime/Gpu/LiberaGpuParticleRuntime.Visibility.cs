@@ -27,6 +27,7 @@ namespace LiberaFx.Unity
             var label = drawVisibility.Labeled(1) ? null : name;
             // #236: nothing is built while no camera draws the card at its quality tier and LOD band.
             // Decals are scene objects that follow LOD themselves (LiberaFxLodViews.DrawnAnywhere).
+            MarkLodFade();
             if (gpuProgram?.IsDecal != true && !LiberaFxLodViews.Builds(drawSort, transform))
             {
                 drawVisibility.MarkOff(1, kind, label);
@@ -36,6 +37,18 @@ namespace LiberaFx.Unity
             }
             buildRender = drawVisibility.Build(1, seen, SkipUnseenDraws, kind, label);
             seenSinceStep = false;
+        }
+
+        // #285: a material that reads LOD Fade keeps its draw in the transition window, also before its first draw.
+        void MarkLodFade()
+        {
+            if (gpuProgram == null || gpuProgram.IsDecal) return;
+            if (gpuProgram.IsModel)
+            {
+                if (modelMaterials != null)
+                    foreach (var material in modelMaterials) LiberaFxLodFade.Mark(material, drawSort);
+            }
+            else LiberaFxLodFade.Mark(gpuProgram.IsMetaball ? metaballSurface?.Material : spriteMaterial?.material, drawSort);
         }
 
         // In the camera hook: false when this camera neither sees the draw nor needs it built.

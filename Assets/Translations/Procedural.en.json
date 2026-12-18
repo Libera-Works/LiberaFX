@@ -255,6 +255,7 @@
   "Procedural.Pixel.DistortionRing": "Distortion Ring",
   "Procedural.Pixel.DepthFade": "Depth Fade (soft particle)",
   "Procedural.Pixel.CameraFade": "Camera Fade",
+  "Procedural.Pixel.LodFade": "LOD Fade",
   "Procedural.OutputChannels": "RGBA output",
   "Procedural.OutputChannels.Custom": "Map R, G, B, A separately (render targets)",
   "Procedural.OutputChannels.Help": "Each channel is an operation's value channel or a constant; values may be negative. A Render Texture target stores these four numbers.",
@@ -328,5 +329,6 @@
   "Procedural.PixelDesc.SpriteTime": "Reads sprite playback phase, frame, or blend.",
   "Procedural.PixelDesc.DistortionRing": "Generates shockwave ring distortion offsets.",
   "Procedural.PixelDesc.DepthFade": "0 where the scene is right behind the pixel, rising to 1 at the fade distance. Multiply alpha by it to soften where smoke meets the ground. 1 where the engine has no scene depth.",
-  "Procedural.PixelDesc.CameraFade": "0 closer to the camera than the fade start, rising to 1 over the fade length. Multiply alpha by it so particles vanish before they touch the camera."
+  "Procedural.PixelDesc.CameraFade": "0 closer to the camera than the fade start, rising to 1 over the fade length. Multiply alpha by it so particles vanish before they touch the camera.",
+  "Procedural.PixelDesc.LodFade": "This draw's LOD transition in the view it is drawn in, as three channels: fade (1 fully shown; rises from 0 coming in, falls to 0 going out), progress (0 to 1 through the window, 1 outside) and direction (+1 in, -1 out, 0 not switching). Read one with Channel and multiply your alpha by the fade. A draw whose material reads it keeps drawing through the transition window of the LOD settings. The preview shows 1, 1, 0."
 }

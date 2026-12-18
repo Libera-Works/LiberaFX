@@ -90,6 +90,14 @@ namespace LiberaFx.Unity
         internal LiberaFxCpuModelRenderer Model => modelRenderer;
         // A CPU Decal Renderer: its scene objects follow LOD themselves (LiberaFxLodViews.DrawnAnywhere).
         internal bool IsDecal => decalRenderer != null;
+        // #285: before Builds: a material that reads LOD Fade keeps its card drawing through a transition window.
+        internal void MarkLodFade()
+        {
+            if (decalRenderer != null) return; // scene objects, not per camera
+            if (modelRenderer != null)
+                foreach (var material in modelRenderer.Materials) LiberaFxLodFade.Mark(material, definition.sort);
+            else LiberaFxLodFade.Mark(Material, definition.sort);
+        }
         internal int InstanceCount => submission?.proceduralInstances ?? 0;
         // Draw order and bounds from the package (#130, #133).
         internal LiberaFxDrawSort Sort => definition.sort;

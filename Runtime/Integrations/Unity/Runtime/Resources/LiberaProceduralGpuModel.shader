@@ -7,6 +7,7 @@ Shader "Libera/Procedural GPU Model"
     Properties
     {
         [HideInInspector] _UsePixelProgram ("Use pixel program", Integer) = 0
+        [HideInInspector] _LiberaReadsLodFade ("The pixel program reads LOD Fade", Integer) = 0
         [HideInInspector] _OperationCount ("Pixel operation count", Integer) = 0
         [HideInInspector] _OutputRegister ("Pixel output register", Integer) = 0
         _MainTex ("Generated texture", 2D) = "white" {}
@@ -40,6 +41,7 @@ Shader "Libera/Procedural GPU Model"
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
+            float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
             Pixel vert(Vertex input)
@@ -58,6 +60,7 @@ Shader "Libera/Procedural GPU Model"
                 particle.color=input.color;
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 particle.view=LiberaSceneView(input.position,input.view);
+                particle.lodFade=_LiberaLodFade;
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
                 return half4(value.rgb * _Emission, value.a);
             }
@@ -84,6 +87,7 @@ Shader "Libera/Procedural GPU Model"
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
+            float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
             Pixel vert(Vertex input)
@@ -102,6 +106,7 @@ Shader "Libera/Procedural GPU Model"
                 particle.color=input.color;
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 particle.view=LiberaSceneView(input.position,input.view);
+                particle.lodFade=_LiberaLodFade;
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
                 return float4(value.rgb*_Emission,value.a);
             }

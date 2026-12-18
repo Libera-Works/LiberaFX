@@ -255,6 +255,7 @@
   "Procedural.Pixel.DistortionRing": "ディストーションリング",
   "Procedural.Pixel.DepthFade": "深度フェード（ソフトパーティクル）",
   "Procedural.Pixel.CameraFade": "カメラフェード",
+  "Procedural.Pixel.LodFade": "LOD フェード",
   "Procedural.OutputChannels": "RGBA 出力",
   "Procedural.OutputChannels.Custom": "R・G・B・A を個別に割り当てる (レンダーターゲット用)",
   "Procedural.OutputChannels.Help": "各チャンネルはオペレーションの値チャンネルか定数です。負の値も使えます。Render Texture ターゲットにはこの 4 つの数値が書き込まれます。",
@@ -328,5 +329,6 @@
   "Procedural.PixelDesc.SpriteTime": "スプライトの再生位相やブレンド値を取得します。",
   "Procedural.PixelDesc.DistortionRing": "衝撃波リングの屈折オフセットを生成します。",
   "Procedural.PixelDesc.DepthFade": "ピクセルのすぐ後ろにシーンがある所で 0、フェードの距離で 1 になります。アルファに掛けると、煙が地面と交わる線がぼけます。シーンの深度を読めないエンジンでは 1 です。",
-  "Procedural.PixelDesc.CameraFade": "カメラからフェードの開始より近いと 0、フェードの長さをかけて 1 になります。アルファに掛けると、カメラにぶつかる前に粒が消えます。"
+  "Procedural.PixelDesc.CameraFade": "カメラからフェードの開始より近いと 0、フェードの長さをかけて 1 になります。アルファに掛けると、カメラにぶつかる前に粒が消えます。",
+  "Procedural.PixelDesc.LodFade": "この描画の LOD の切り替わりを、描かれる視点ごとに 3 つのチャンネルで返します。フェード（1 で完全に表示。現れるときは 0 から上がり、消えるときは 0 へ下がる）、進み（切り替えの間に 0 から 1。それ以外は 1）、向き（+1 現れる、-1 消える、0 切り替えなし）。チャンネル で 1 つ取り出し、フェードをアルファに掛けます。マテリアルがこれを読む描画は、LOD 設定の切り替え時間のあいだ描かれ続けます。プレビューでは 1、1、0 です。"
 }

@@ -381,6 +381,7 @@ namespace LiberaFx.Unity
                 var visibilityKey = LiberaFxDrawVisibility.Key(cpuParticleRenderer.NodeIdBytes, rootScope ? null : containerId, instanceId,
                     cpuParticleRenderer.VisibilityKindIndex);
                 // #236: nothing is built while no camera draws the card at its quality tier and LOD band.
+                cpuParticleRenderer.MarkLodFade(); // #285
                 if (!cpuParticleRenderer.IsDecal && !LiberaFxLodViews.Builds(cpuParticleRenderer.Sort, scopeObject ? scopeObject.transform : owner)) // #262 the instance anchor
                 {
                     visibility?.MarkOff(visibilityKey, cpuParticleRenderer.VisibilityKind, cpuParticleRenderer.NodeId);

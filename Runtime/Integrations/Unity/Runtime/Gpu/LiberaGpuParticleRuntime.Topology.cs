@@ -168,7 +168,7 @@ namespace LiberaFx.Unity
                 var sort = topology.Sort;
                 if (!LiberaFxLodViews.Draws(camera, sort, transform)) continue; // #146/#185 LOD per view
                 topology.Draw(camera, effectToWorld, SortedBounds(sort, bounds, camera, topology.Material), gameObject.layer,
-                    sort.Prioritized(topology.Material));
+                    sort.Prioritized(topology.Material), transform);
             }
         }
 

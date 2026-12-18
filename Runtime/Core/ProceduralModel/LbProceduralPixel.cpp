@@ -113,7 +113,7 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
         {
             return LIBERA_INVALID_ARGUMENT;
         }
-        if (((op.kind == LIBERA_PIXEL_DEPTH_FADE || op.kind == LIBERA_PIXEL_CAMERA_FADE) && program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL) ||
+        if (((op.kind == LIBERA_PIXEL_DEPTH_FADE || op.kind == LIBERA_PIXEL_CAMERA_FADE || op.kind == LIBERA_PIXEL_LOD_FADE) && program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL) ||
             (op.kind == LIBERA_PIXEL_DEPTH_FADE && !(op.values[0] > 0 && op.values[0] <= 100)) ||
             (op.kind == LIBERA_PIXEL_CAMERA_FADE && !(op.values[0] >= 0 && op.values[0] <= 10000 && op.values[1] > 0 && op.values[1] <= 10000)))
         {
@@ -239,6 +239,7 @@ static auto evaluateRange(
         // No scene here: the depth and the camera count as far (soft-particles.md), so nothing fades.
         case LIBERA_PIXEL_DEPTH_FADE:
         case LIBERA_PIXEL_CAMERA_FADE: result = scalar(1); break;
+        case LIBERA_PIXEL_LOD_FADE: result = {1, 1, 0, 0}; break; // fully shown, not switching
         case LIBERA_PIXEL_OUTPUT_CHANNELS:
             for (auto c = 0u; c < 4; ++c)
                 result[c] = p[c] < 0 ? p[8 + c] : registers[static_cast<uint32_t>(p[c])][static_cast<uint32_t>(p[4 + c])];

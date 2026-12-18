@@ -44,6 +44,8 @@ enum LiberaProceduralPixelKind {
        is unknown (the CPU reference, texture bakes, render-target passes, an engine without a depth texture) the
        distance counts as far and the result is 1. */
     LIBERA_PIXEL_DEPTH_FADE, LIBERA_PIXEL_CAMERA_FADE,
+    // The draw's LOD transition in the view it is drawn in (quality-lod.md 8.2.9): fade, progress, direction, 0.
+    LIBERA_PIXEL_LOD_FADE,
     LIBERA_PIXEL_KIND_COUNT
 };
 

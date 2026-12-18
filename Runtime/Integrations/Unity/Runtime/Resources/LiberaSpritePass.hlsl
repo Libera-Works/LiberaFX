@@ -39,6 +39,8 @@ uint _LiberaSpriteSorted;
 // #219 the built-in default material's soft particles and camera fade (soft-particles.md), metres; 0 = off.
 float _LiberaSoftDistance;
 float4 _LiberaCameraFade; // x start, y length
+// The draw's LOD transition for the cameras of this submission (quality-lod.md 8.2.9): 1 - fade, 1 - progress, direction.
+float4 _LiberaLodFade;
 
 struct LiberaSpriteAttributes
 {
@@ -124,6 +126,7 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
     particle.spriteNext = i.next;
     particle.spriteTime = i.times;
     particle.view = LiberaSceneView(i.position, i.viewPosition);
+    particle.lodFade = _LiberaLodFade;
     float4 value = EvaluatePixel(uv, particle);
     value.rgb *= _Emission;
     return value;

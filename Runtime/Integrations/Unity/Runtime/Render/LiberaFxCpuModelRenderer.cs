@@ -32,6 +32,7 @@ namespace LiberaFx.Unity
         private readonly Matrix4x4 pivot = Matrix4x4.identity;
         private readonly LiberaFxProceduralResource pixelMaterial;
         private Material ownedMaterial;
+        internal IReadOnlyList<Material> Materials => materials ?? Array.Empty<Material>();
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private bool disposed;
 

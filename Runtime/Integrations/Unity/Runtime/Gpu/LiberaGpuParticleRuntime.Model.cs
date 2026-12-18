@@ -204,6 +204,7 @@ namespace LiberaFx.Unity
                 : new Bounds(emitterPosition, boundsSize);
             for (var slot = 0; slot < modelMaterials.Length; ++slot)
             {
+                LiberaFxLodFade.Apply(modelProperties[slot], modelMaterials[slot], camera, drawSort, transform); // #285
                 Graphics.DrawMeshInstancedIndirect(modelMesh, slot, drawSort.Prioritized(modelMaterials[slot]),
                     SortedBounds(drawSort, bounds, camera, modelMaterials[slot]), modelArgs,
                     slot * 5 * sizeof(uint), modelProperties[slot], ShadowCastingMode.On, true, gameObject.layer, camera);

@@ -358,6 +358,7 @@ namespace LiberaFx.Unity
         internal bool SupportsInstancing()
         {
             return enabled && mesh && material && material.enableInstancing && proceduralInstances == 0 &&
+                !(sort.lod != null && sort.lodEntry >= 0 && LiberaFxLodFade.Reads(material)) && // #285: its own value per effect
                 shaderAllowsInstancing && matrixAllowsInstancing && !drawOrder.HasValue &&
                 material.renderQueue <= (int)RenderQueue.AlphaTest &&
                 SystemInfo.supportsInstancing;
@@ -605,6 +606,7 @@ namespace LiberaFx.Unity
             // Draw order (#130): bounds per camera from the anchor, Global Order on a per-group material copy.
             var bounds = submission.BoundsFor(camera);
             var material = submission.sort.Prioritized(submission.material);
+            LiberaFxLodFade.Apply(submission.properties, submission.material, camera, submission.sort, submission.owner); // #285
             Issued?.Invoke(submission, camera, bounds, material.renderQueue);
             if (submission.proceduralInstances > 0)
             {

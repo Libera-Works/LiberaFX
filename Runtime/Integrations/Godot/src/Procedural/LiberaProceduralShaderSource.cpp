@@ -551,6 +551,9 @@ struct ParticleMaterialValues
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
     vec4 view;
+    // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
+    // direction. Zero (nothing set) reads fully shown.
+    vec4 lodFade;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -563,12 +566,12 @@ float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBi
 float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
 {
     if(channel>=16u) return 0.0;
-    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
+)LFX"
+R"LFX(    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
     return lanes[channel%4u];
 }
 #ifndef LIBERA_PARTICLE_CUSTOM_READ
-)LFX"
-R"LFX(#define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleMaterialBuiltinCustom(particle,channel)
+#define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleMaterialBuiltinCustom(particle,channel)
 #endif
 // A sprite cell rect (u, v, width, height, top-left origin) or, without sprite data, the whole texture.
 vec4 ParticleSpriteRect(vec4 rect) { return rect.z>0.0 && rect.w>0.0?rect:vec4(0,0,1,1); }
@@ -695,6 +698,7 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
     // Camera Fade from values[0] metres over values[1] metres.
     case 48u: v=vec4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
     case 49u: v=vec4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
+    case 50u: v=vec4(1.0-particle.lodFade.x,1.0-particle.lodFade.y,particle.lodFade.z,0); break;
     default: break;
     }
     return v;
@@ -776,6 +780,7 @@ void GenerateMain(uvec3 id)
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
     // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=vec4(65504.0,65504.0,0,0);
+    particle.lodFade=vec4(0,0,0,0);
     imageStore(_Output,ivec2(id.xy),EvaluatePixel((vec2(id.xy)+.5)/float(pc.Resolution),particle));
 }
 void main()
