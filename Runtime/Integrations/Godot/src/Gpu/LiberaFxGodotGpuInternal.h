@@ -6,6 +6,7 @@
 #include "LiberaFxGodotGpuDecals.h"
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuSort.h"
+#include "LiberaFxGodotGpuLive.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotGpuParticleField.h"
 #include "LiberaFxGodotGpuPointSets.h"
@@ -266,6 +267,7 @@ struct EmitterResources {
         swap(spriteChannelUniforms, other.spriteChannelUniforms);
         swap(spriteChannelTexture, other.spriteChannelTexture);
         swap(particleSort, other.particleSort);
+        swap(live, other.live);
         swap(fieldMappingStorage, other.fieldMappingStorage);
         swap(worldFields, other.worldFields);
         swap(worldFieldBytes, other.worldFieldBytes);
@@ -348,6 +350,7 @@ struct EmitterResources {
     godot::Ref<godot::Texture2DRD> spriteChannelTexture;
     // #168 the draw order (LiberaFxGodotGpuSort.cpp): the sorted table, the slot each sprite instance draws and its copy.
     GpuParticleSortResources particleSort;
+    GpuLiveResources live; // #295 only the live instances are drawn (LiberaFxGodotGpuLive.cpp)
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
     // #175 GPU Event Points (binding 6): 2 x capacity copies when a publish has events, else one zeroed copy.
@@ -378,6 +381,9 @@ struct EmitterResources {
     godot::RID drawnCustom;
     auto pooled() const -> bool { return poolPlace.chunk != nullptr; }
     auto drawBase() const -> std::uint32_t { return drawnParticles.is_valid() ? 0u : particleBase; }
+    // What the instance kernels draw at each rank: the sorted table (#168) or the live slots first (#295), when ordered().
+    auto drawOrder() const -> const godot::RID& { return particleSort.size == 0 && live.order.is_valid() ? live.order : particleSort.order; }
+    auto ordered() const -> bool { return particleSort.size != 0 || live.enabled; }
     auto drawCustom() const -> const godot::RID& { return drawnCustom.is_valid() ? drawnCustom : customStorage; }
     godot::RID output;
     godot::RID publishUniforms;

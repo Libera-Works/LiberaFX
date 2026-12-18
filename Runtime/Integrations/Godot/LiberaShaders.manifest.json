@@ -617,6 +617,57 @@
       ]
     },
     {
+      "module": "gpu-live-instances",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuLiveInstances.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuLiveInstances.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "Live",
+          "engineName": "_Live",
+          "slot": 1
+        },
+        {
+          "name": "Order",
+          "engineName": "_Order",
+          "slot": 2
+        },
+        {
+          "name": "Counts",
+          "engineName": "_Counts",
+          "slot": 3
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "ParticleBase",
+          "engineName": "pc.ParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "Parts",
+          "engineName": "pc.Parts",
+          "slot": -1
+        },
+        {
+          "name": "Unused",
+          "engineName": "pc.Unused",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-metaball",
       "moduleVersion": 2,
       "profile": "compute",

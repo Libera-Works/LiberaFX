@@ -144,10 +144,8 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             }
             if (emitter.proceduralModel.empty())
                 resourceOwner.multiMesh->set_mesh(emitter.modelInputMesh.is_valid() ? emitter.modelInputMesh : emitter.modelMesh);
-            auto zero = godot::PackedFloat32Array{};
-            zero.resize(static_cast<int64_t>(emitter.capacity) * 16);
-            zero.fill(0.0f);
-            resourceOwner.multiMesh->set_buffer(zero);
+            resourceOwner.live.enabled = drawsLive(emitter, resourceOwner.multiMesh->get_mesh());
+            allocateInstances(resourceOwner.live, **resourceOwner.multiMesh);
             resourceOwner.multiMesh->set_visible_instance_count(emitter.capacity);
             resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds(unitsPerMetreOf(emitter)));
             auto* node = memnew(godot::MultiMeshInstance3D);
@@ -174,12 +172,14 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         // A GPU Sprite Renderer (sprite-materials.md): a MultiMesh of the built-in unit quad drawn with the
         // sprite's material; capacity x parts instances whose GPU buffer the sprite instance kernel writes
         // (Transform3D + INSTANCE_CUSTOM = color), channels 4-19 in the material's data texture.
+        resourceOwner.live.enabled = drawsLive(emitter, {}); // #295
         auto material = godot::Ref<godot::ShaderMaterial>(makeSpriteMaterial(emitter));
         if (material.is_null())
         {
             return fail(error, "A GPU sprite material must be a ShaderMaterial using the Libera sprite include", Result::InvalidArgument);
         }
         resourceOwner.material = material;
+        resourceOwner.live.readsState = readsParticleState(emitter, material);
         resourceOwner.outputTexture.instantiate();
         resourceOwner.outputTexture->set_texture_rd_rid(resourceOwner.output);
         material->set_shader_parameter("particle_state", resourceOwner.outputTexture);
@@ -194,7 +194,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             resourceOwner.particleSort.slotTexture.instantiate();
             resourceOwner.particleSort.slotTexture->set_texture_rd_rid(resourceOwner.particleSort.slotImage);
             material->set_shader_parameter("libera_slots", resourceOwner.particleSort.slotTexture);
-            material->set_shader_parameter("libera_sorted", resourceOwner.particleSort.size != 0);
+            material->set_shader_parameter("libera_sorted", resourceOwner.particleSort.size != 0 || resourceOwner.live.enabled);
         }
         const auto instances = emitter.capacity * spriteParts(emitter);
         auto quad = godot::Ref<godot::QuadMesh>{};
@@ -207,10 +207,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         resourceOwner.multiMesh->set_use_custom_data(true);
         resourceOwner.multiMesh->set_instance_count(static_cast<std::int32_t>(std::max(1u, instances)));
         resourceOwner.multiMesh->set_mesh(quad);
-        auto zero = godot::PackedFloat32Array{};
-        zero.resize(static_cast<int64_t>(std::max(1u, instances)) * 16);
-        zero.fill(0.0f);
-        resourceOwner.multiMesh->set_buffer(zero);
+        allocateInstances(resourceOwner.live, **resourceOwner.multiMesh);
         resourceOwner.multiMesh->set_visible_instance_count(static_cast<std::int32_t>(instances));
         resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds(unitsPerMetreOf(emitter)));
         auto* node = memnew(godot::MultiMeshInstance3D);
@@ -633,10 +630,10 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (drawnStep && !recordRenderBlend(device, impl_->blendPipeline, emitter, renderBlend))
                 return fail(error, "Could not mix the GPU particles between their last two steps", Result::NotReady);
             // #135: not in view: the simulation ran; skip the Render Graph and instance writes (the last instances
-            // stay), but keep publishing the particle state that other consumers read.
+            // stay), but keep publishing the particle state for a material that reads it.
             if (!emitter.buildRender)
             {
-                if (!publishParticleTexture(device, impl_->publishPipeline, emitter))
+                if (emitter.live.readsState && !publishParticleTexture(device, impl_->publishPipeline, emitter))
                     return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
                 continue;
             }
@@ -672,6 +669,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not sort the GPU particles", Result::NotReady);
             }
+            if (!recordLiveOrder(device, impl_->livePipelines, emitter)) // #295
+                return fail(error, "Could not count the live GPU instances", Result::NotReady);
             if (!recordModelInstances(device, impl_->modelShader, impl_->modelPipeline, emitter))
             {
                 return fail(error, "Could not write the GPU model instances", Result::NotReady);
@@ -684,7 +683,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             // #285 the further cameras of a draw that reads the camera, or whose material sees other LOD Fades.
             if (!impl_->recordViewVariants(device, emitter))
                 return fail(error, "Could not write the GPU instances of a further camera", Result::NotReady);
-            if (!publishParticleTexture(device, impl_->publishPipeline, emitter))
+            if (emitter.live.readsState && !publishParticleTexture(device, impl_->publishPipeline, emitter))
             {
                 return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
             }

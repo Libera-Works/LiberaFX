@@ -91,7 +91,7 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
         bindings.append(storageUniform(2, resourceOwner.spriteTimeline));
         bindings.append(storageUniform(3, buffer));
         bindings.append(storageUniform(4, resourceOwner.spriteCustom));
-        bindings.append(storageUniform(5, resourceOwner.particleSort.order)); // #168 the draw order
+        bindings.append(storageUniform(5, resourceOwner.drawOrder()));
         bindings.append(storageUniform(6, resourceOwner.particleSort.drawnSlots));
         auto parameters = Ref<RDUniform>{};
         parameters.instantiate();
@@ -122,7 +122,7 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
     putWord(data + 48, std::max(1u, parts));
     putWord(data + 52, emitter.frameBlend ? 1u : 0u);
     putWord(data + 56, emitter.hasSpriteAnimation ? 1u : 0u);
-    putWord(data + 60, resourceOwner.particleSort.size != 0 ? 1u : 0u); // SpriteInfo.w: sorted (#168)
+    putWord(data + 60, resourceOwner.ordered() ? 1u : 0u); // SpriteInfo.w: sorted (#168)
     // Rows 0-2: effect world to host world; rows 3-5: the identity (the quad is authored in effect units).
     const auto rows = anchoredRows(emitter); // relative to the sort anchor, where the node sits (sort-order.md)
     for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, rows[index]);
@@ -136,14 +136,14 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
     if (list < 0) return false;
     device.compute_list_bind_compute_pipeline(list, pipeline);
     device.compute_list_bind_uniform_set(list, resourceOwner.modelUniforms, 0);
-    device.compute_list_dispatch(list, (instances + 63) / 64, 1, 1);
+    dispatchInstances(device, list, resourceOwner.live, kLbLiveInstanceGroups, (instances + 63) / 64);
     device.compute_list_add_barrier(list);
     device.compute_list_bind_compute_pipeline(list, channelPipeline);
     device.compute_list_bind_uniform_set(list, resourceOwner.spriteChannelUniforms, 0);
     device.compute_list_set_push_constant(list, push, 16);
-    device.compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
+    dispatchInstances(device, list, resourceOwner.live, kLbLiveChannelGroups, (instances * 4 + 63) / 64);
     device.compute_list_end();
-    return true;
+    return recordLiveCommands(device, emitter);
 }
 
 } // namespace gpu_runtime_detail

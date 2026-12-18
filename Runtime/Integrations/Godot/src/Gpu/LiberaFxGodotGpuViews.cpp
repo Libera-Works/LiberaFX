@@ -80,10 +80,7 @@ auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot
     variant.multiMesh->set_use_custom_data(true);
     variant.multiMesh->set_instance_count(count);
     variant.multiMesh->set_mesh(mesh);
-    auto zero = godot::PackedFloat32Array{};
-    zero.resize(static_cast<std::int64_t>(count) * 16);
-    zero.fill(0.0f);
-    variant.multiMesh->set_buffer(zero);
+    allocateInstances(resources.live, **variant.multiMesh); // #295: its own indirect commands, the emitter's count
     variant.multiMesh->set_visible_instance_count(resources.multiMesh->get_visible_instance_count());
     variant.multiMesh->set_custom_aabb(resources.multiMesh->get_custom_aabb());
     auto* node = memnew(godot::MultiMeshInstance3D);

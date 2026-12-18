@@ -251,6 +251,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         lod_fade_material::releaseShaders();
         shared_materials::release();
         gpu_runtime_detail::releaseSpriteShaders();
+        gpu_detail::releaseLiveMeshes(); // #295
         metaball_shaders::releaseShaders();
         render_targets::shutdownLayers();
         fluid_pool::shutdown(); // idle fluid grids and the shared fluid pipelines (#123)

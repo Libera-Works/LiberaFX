@@ -106,6 +106,12 @@ checked in all three engines.
   headless runs reject GPU particles and fluids, and cannot capture Scene
   Depth. A ComputeOnly [topology backend](engine-integration.md#topology-backend)
   builds CPU particle topologies on the CPU there (the lines are the same).
+* **GPU Model Renderer with a mesh that has LODs, Godot:** the picture is right,
+  but the whole Particle capacity goes through the vertex shader instead of only
+  the live particles, because Godot cannot combine mesh LODs with a draw count
+  from the GPU. Godot makes LODs when it imports a model: for a small particle
+  mesh, turn **Generate LODs** off in the Import dock, or keep the capacity
+  close to the number of live particles.
 * **Metaball built-in surface** (no material connected): Unreal draws unlit
   vertex colour, and its metaball surfaces never cast shadows. Unity's
   `Libera/Metaball` is lit (the main directional light and an ambient term in

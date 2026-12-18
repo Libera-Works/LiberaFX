@@ -221,9 +221,93 @@ No case is slower (1 child takes the same path in both columns; its difference i
 kernel for every count; Godot and Unity one per pool chunk (chunks double, so 64 children take 2 or 3). What remains at
 64 children is the CPU work per child (Unreal game thread 0.31 ms, Unity advancing 0.46 ms: each child's Effect Graph
 and pump, #276) and, on Godot, drawing: a GPU system draws its whole capacity as MultiMesh instances, so the sparse
-children (16,384 slots, about 100 alive) cost in the draw, not in the simulation. The Unity timing used to wait for the
+children (16,384 slots, about 100 alive) cost in the draw, not in the simulation. §9 draws only the live ones. The Unity timing used to wait for the
 GPU by reading a system's particles back, which copied its slot range out of the pool chunk every frame and made the
 sparse pooled cases look slower than unbatched (1 child 2.61 against 1.36 ms); it now waits on a buffer of its own.
+
+## 9. Godot: only the live instances are drawn (#295) — built
+
+A Godot GPU sprite or model draw is a MultiMesh of one instance per particle slot (× a composition's parts); dead slots
+were all-zero rows. They put no pixels on the screen, but the instance kernels wrote every row, the sprite channel copy
+every texel and the GPU ran every vertex.
+
+### 9.1 The draw
+
+1. The MultiMesh is allocated with Godot's indirect commands (`RenderingServer.multimesh_allocate_data(…,
+   use_indirect = true)`, Godot 4.4 and later; the minimum is 4.8). `LiberaFxGodotGpuLive.*`.
+2. Each present, after the Render Graph and the sort, the Shader SDK module `gpu-live-instances` (Godot only) reads
+   which particles are alive this frame:
+   - **Mark**: one bit per slot, 32 slots a word. **Blocks**: the live count of every 128 words (only over 4,096 slots).
+   - **Finish**: the live count, the instance count (× parts) and the group counts of the next two dispatches.
+   - **Compact**: the draw order, live slots first in ascending order, dead slots from the end of the table.
+3. The instance kernels are unchanged: they read that order as a Sort Mode's table (`SpriteInfo.w` / `MoreSlots.z`), so
+   materials that read the particle by slot use `libera_slots` as for a sorted draw. They and the channel copy are
+   dispatched indirectly over the live rows, and over the last build's rows when those were more, so **every row past
+   the live ones is zero**.
+4. `RenderingDevice.buffer_copy` puts the instance count into word 1 of each surface's command in the MultiMesh's own
+   command buffer (`multimesh_get_command_buffer_rd_rid`).
+
+Everything happens on the GPU in the frame that draws it: no readback, no late count, so a new particle is never missing.
+The live slots keep their ascending order, so blending gives the same pixels. With a Sort Mode the sorted table already
+has the live slots first; only the counts are made. `visible_instance_count` still reports the slots.
+
+The copy of every particle and Render Graph output into textures (`publishParticleTexture`) ran for every draw, over
+every slot. Only a Procedural sprite material reads it, so it now runs for those (and for an Engine Material whose
+shader declares `particle_state`); the copy at setup stays.
+
+Each group of cameras (#249 / #285) has its own MultiMesh and so its own command buffer. All groups draw the same
+particles, so the order and the counts are made once and copied into each group's commands.
+
+### 9.2 What still draws one instance per slot
+
+- **A mesh with LODs.** Godot picks a LOD's index buffer per draw, but the indirect command holds the full mesh's index
+  count (`mesh_storage.cpp` / `render_forward_*.cpp` of 4.8), so the draw would read past the LOD's indices. Checked
+  when the draw is attached. Models imported with Godot's default settings have LODs.
+- **Fewer than 1,024 instances** (`kLbLiveMinimumInstances`): 64 children of 256 slots took 0.78 ms with the counting
+  passes against 0.76 without.
+- **Sprites under a Render Texture target:** the slot pass reads the instance rows itself, with a CPU count.
+
+Godot makes the commands when the mesh is set, not when the mesh changes in place (a `PrimitiveMesh` property, a
+reimport), so a drawn mesh's `changed` signal makes them anew.
+
+### 9.3 Not chosen
+
+- **A live count read back asynchronously**, plus everything spawned since, as an upper bound of `visible_instance_count`:
+  it needs the same compaction, is 2-3 frames late, and spawns decided on the GPU (Event Points, #212) have no CPU bound.
+- **The highest live slot** as the count, without compaction: the spawn ring wraps, so after one lap live slots sit at
+  both ends and the bound is the capacity again.
+- **Drawing the ring's live arc** (one or two ranges): particles die in any order (random lifetimes, kills), and the draw
+  order would change at the wrap.
+- **An append buffer / atomic counter in the instance kernel:** the order would differ from frame to frame, so
+  overlapping transparent particles would flicker.
+- **An own draw call** (a `CompositorEffect` or `draw_list_draw_indirect`): it would lose Godot's materials, lights,
+  shadows and transparency order.
+
+### 9.4 Measurements
+
+Godot 4.8 Forward+, `--fixed-fps 60` without vsync, ms per frame with drawing in a steady state, measure lock,
+2026-12-19, against the code just before (with #285). Each run is the median of 3 × 200 frames; the builds take turns, 3
+runs each, 24 for the rows marked *. "Copy skipped" = without the unread `particle_state` copy only.
+
+| Children (alive / slots each) | Before | Copy skipped | Live draw |
+|---|---|---|---|
+| sparse 60 (100 / 16,384) | 4.38 | 2.79 | **1.88** |
+| sparse 16 | 1.28 | 1.03 | 0.80 |
+| 64 (200 / 4,096) | 1.45 | 1.19 | 0.97 |
+| 16 | 0.62 | 0.60 | 0.56 |
+| 1 * | 0.463 | 0.467 | 0.458 |
+| small 64 (about 150 / 256; not live) * | 0.786 | 0.788 | 0.789 |
+| dense 64 (4,000 / 4,096) | 2.63 | 2.38 | 2.37 |
+| dense 16 | 0.94 | 0.90 | 0.86 |
+| dense 1 * | 0.482 | 0.470 | 0.468 |
+
+The mean difference of the paired runs (± 2 standard errors): one child −0.018 ± 0.024, small 64 0.000 ± 0.005, dense 1
+−0.019 ± 0.010, so no case is slower.
+
+Where the 4.4 ms of sparse 60 went: the vertices of
+the dead instances were only 0.15 ms (the viewport's GPU time 0.37 → 0.05 ms); the unread copy of 983,040 slots 1.6 ms;
+the instance rows and sprite channels of dead slots most of the remaining 0.9 ms. What is left is the simulation and the
+Render Graph, which still run over every slot.
 
 ## 7. Tests
 
@@ -235,3 +319,7 @@ sparse pooled cases look slower than unbatched (1 child 2.61 against 1.36 ms); i
   (Godot), `LiberaGpuPoolVerification` (Unity): 16 effects × 4 children hold the same bytes pooled and unbatched with
   fewer dispatches and shared pools; one effect made and destroyed every frame for 2 s allocates nothing once settled,
   and the emptied pool is freed after the hold.
+- #295: `gpu_live_instances_smoke` (Godot): the same pixels as one instance per slot, the indirect count equal to the
+  live particles of the same frame and every row past it zero, a mesh changed in place, a mesh with LODs.
+  Two cameras on opposite sides of a View Depth sorted draw (`gpu-children-sorted.lfxp`, #285): each camera's copy draws
+  the same live count, far to near for that camera.

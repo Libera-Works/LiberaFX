@@ -102,6 +102,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.modelUniforms);
         }
         emitter.modelUniforms = RID{};
+        releaseLive(*device, emitter.live); // #295
         releaseParticleSort(*device, emitter.particleSort); // after the instance sets that bind its buffers
         for (auto* set : {&emitter.spriteChannelUniforms})
         {
@@ -318,6 +319,7 @@ PackageGpuRenderer::Impl::~Impl()
         metaballPipelines.release(*device);
         constraintPipelines.release(*device);
         sortPipelines.release(*device);
+        livePipelines.release(*device);
         fieldReducePipeline.release(*device);
         fieldGatherPipeline.release(*device);
         pointSetPipelines.release(*device);

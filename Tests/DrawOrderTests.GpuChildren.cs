@@ -22,6 +22,11 @@ public static partial class DrawOrderTests
     /// <summary>gpu-children-small.lfxp (#278): 256 particles a child, 128 born a second (full at the 2 s life), so many
     /// effects of one package (500 x 16 children) fit the GPU memory for the within-effect / across-effects comparison.</summary>
     public const string GpuChildrenSmallFixture = "gpu-children-small.lfxp";
+    /// <summary>gpu-children-dense.lfxp (#295): 4,096 particles a child and 2,000 born a second, so about 4,000 are alive.</summary>
+    public const string GpuChildrenDenseFixture = "gpu-children-dense.lfxp";
+    /// <summary>gpu-children-sorted.lfxp (#295): 4,096 particles a child, 300 born a second (about 600 alive), sorted by View Depth,
+    /// so each camera draws the live instances in an order of its own (#285).</summary>
+    public const string GpuChildrenSortedFixture = "gpu-children-sorted.lfxp";
     public const string GpuChildrenSignal = "Child";
 
     private static void WriteGpuChildrenFixture(string directory)
@@ -29,18 +34,20 @@ public static partial class DrawOrderTests
         WriteGpuChildrenFixture(directory, GpuChildrenFixture, null, null);
         WriteGpuChildrenFixture(directory, GpuChildrenSparseFixture, 16384u, 50.0);
         WriteGpuChildrenFixture(directory, GpuChildrenSmallFixture, 256u, 128.0);
+        WriteGpuChildrenFixture(directory, GpuChildrenDenseFixture, 4096u, 2000.0);
+        WriteGpuChildrenFixture(directory, GpuChildrenSortedFixture, 4096u, 300.0, "ViewDepth");
     }
 
-    private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate)
+    private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate, string? sortMode = null)
     {
-        var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate));
+        var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate, sortMode));
         Require(package.Templates.Count == 1 && package.Templates[0].InstanceMatrixInput is not null,
             $"{file}: one template that carries its Instance Matrix rows.");
         File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
     }
 
     /// <summary>The effect of gpu-children.lfxp (null capacity and rate: the GPU Particle's defaults).</summary>
-    internal static GraphSnapshot GpuChildrenDocument(uint? capacity = null, double? rate = null)
+    internal static GraphSnapshot GpuChildrenDocument(uint? capacity = null, double? rate = null, string? sortMode = null)
     {
         GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)
         {
@@ -60,6 +67,18 @@ public static partial class DrawOrderTests
                 new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
             ChildGraph = GpuRenderGraph.Synchronize(gpu.ChildGraph, state, gpu.Id)
         };
+        if (sortMode is not null)
+            gpu = gpu with
+            {
+                ChildGraph = gpu.ChildGraph! with
+                {
+                    Nodes = gpu.ChildGraph.Nodes.Select(node => !GpuRenderGraph.IsRenderer(node.Kind) ? node : node with
+                    {
+                        Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != ParticleSort.ParameterId),
+                            Value(ParticleSort.ParameterId, "string", sortMode)]
+                    }).ToArray()
+                }
+            };
         var read = Make(InstanceMatrixLowering.KindName);
         var group = Node(GraphNodeKind.SpawnableGroup,
             new GraphSnapshot([read, gpu], [new(read.Id, gpu.Id, "emitterMatrix", "value")])) with { Name = "Child" };

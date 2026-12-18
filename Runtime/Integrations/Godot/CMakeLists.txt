@@ -91,6 +91,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuPool.cpp
     src/Gpu/LiberaFxGodotGpuWorldBatch.cpp
     src/Gpu/LiberaFxGodotGpuSort.cpp
+    src/Gpu/LiberaFxGodotGpuLive.cpp
     src/Gpu/LiberaFxGodotGpuBlend.cpp
     src/Gpu/LiberaFxGodotShaderCache.cpp
     src/Gpu/LiberaFxGodotGpuParticleField.cpp

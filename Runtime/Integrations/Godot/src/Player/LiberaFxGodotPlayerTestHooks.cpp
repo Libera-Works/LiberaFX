@@ -43,6 +43,11 @@ Dictionary LiberaEffectPlayer::_test_gpu_dispatch_counts()
     return out;
 }
 
+void LiberaEffectPlayer::_test_set_gpu_live_draw(bool enabled)
+{
+    gpu_detail::setGpuLiveDraw(enabled);
+}
+
 void LiberaEffectPlayer::_test_set_gpu_batching(bool enabled)
 {
     gpu_runtime_detail::setGpuBatching(enabled);

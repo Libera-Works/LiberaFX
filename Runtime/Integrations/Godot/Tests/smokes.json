@@ -807,6 +807,39 @@
       "timeoutSeconds": 120,
       "$comment": "#262 instance-lod.lfxp: two Spawnable instances, Here at the identity (red) and There at effect (3, 0, 30) (green), both drawn only closer than 20 m; a camera 5 m from Here sees red and no green, a camera 5 m from There sees green: each instance measures its LOD distance from its Instance Matrix, not from the owner."
     },
+    "gpu_live_instances_smoke": {
+      "files": [
+        {
+          "from": "draw-order/gpu-children-dense.lfxp",
+          "to": "gpu-children-dense.lfxp"
+        },
+        {
+          "from": "draw-order/gpu-children-sparse.lfxp",
+          "to": "gpu-children-sparse.lfxp"
+        },
+        {
+          "from": "draw-order/gpu-children-sorted.lfxp",
+          "to": "gpu-children-sorted.lfxp"
+        },
+        {
+          "from": "gpu-model.lfxp",
+          "to": "gpu-model.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "#295 GPU sprites and models draw only their live instances (an indirect MultiMesh draw counted on the GPU): the same pixels as one instance per slot, the count equal to the live particles of the same frame, two cameras each with its own sorted copy (#285), a mesh changed in place and a mesh with LODs."
+    },
     "gpu_children_smoke": {
       "files": [
         {

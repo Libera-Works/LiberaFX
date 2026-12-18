@@ -309,6 +309,11 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) {
                     return std::any_of(definition.emitters.begin(), definition.emitters.end(), sorts); }))
                 if (result = impl->sortPipelines.create(*impl->device, error); result != Result::Ok) return result;
+            const auto instanced = [](const EmitterConfig& config) { return !config.decal && !config.metaball; }; // #295
+            if (std::any_of(impl->emitters.begin(), impl->emitters.end(), instanced) ||
+                std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) {
+                    return std::any_of(definition.emitters.begin(), definition.emitters.end(), instanced); }))
+                if (result = impl->livePipelines.create(*impl->device, error); result != Result::Ok) return result;
             const auto hasFieldSources = [](const std::vector<EmitterConfig>& configs) {
                 return std::any_of(configs.begin(), configs.end(), [](const auto& config) { return !config.fieldSource.tags.empty(); });
             };

@@ -899,8 +899,7 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
         setTopologyTransform(resourceOwner.topologies, Transform3D(effectBasis.basis, Vector3(rows[3], rows[7], rows[11])));
         setTopologySurfaceView(resourceOwner.topologies, rows, emitter.renderRows.data(), emitter.renderProjection[0] > 0.5f);
     }
-    if (resourceOwner.multiMesh.is_valid())
-        resourceOwner.multiMesh->set_visible_instance_count(static_cast<std::int32_t>(emitter.capacity * spriteParts(emitter)));
+    publishInstanceCount(emitter);
     return Result::Ok;
 }
 
@@ -1046,7 +1045,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
         bindings.append(storageUniform(0, resourceOwner.drawParticles())); // #250
         bindings.append(storageUniform(1, resourceOwner.renderOutputs));
         bindings.append(storageUniform(2, instances));
-        bindings.append(storageUniform(3, resourceOwner.particleSort.order)); // #168 the draw order
+        bindings.append(storageUniform(3, resourceOwner.drawOrder()));
         auto parameters = Ref<RDUniform>{};
         parameters.instantiate();
         parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
@@ -1066,7 +1065,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
     for (auto slot = 0u; slot < 4; ++slot) putWord(data + 16 + slot * 4, emitter.modelSlots[slot]);
     putWord(data + 32, emitter.modelSlots[4]);
     putWord(data + 36, emitter.modelSlots[5]);
-    putWord(data + 40, resourceOwner.particleSort.size != 0 ? 1u : 0u); // MoreSlots.z: sorted
+    putWord(data + 40, resourceOwner.ordered() ? 1u : 0u); // MoreSlots.z: sorted
     // Rows 0-2: effect to host (affine); rows 3-5: its inverse's linear part (host model space to effect).
     const auto e = anchoredRows(emitter); // relative to the sort anchor, where the node sits (sort-order.md)
     const auto basis = Basis(Vector3(e[0], e[1], e[2]), Vector3(e[4], e[5], e[6]), Vector3(e[8], e[9], e[10]));
@@ -1080,9 +1079,9 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
     if (list < 0) return false;
     device.compute_list_bind_compute_pipeline(list, pipeline);
     device.compute_list_bind_uniform_set(list, resourceOwner.modelUniforms, 0);
-    device.compute_list_dispatch(list, (emitter.capacity + 63) / 64, 1, 1);
+    dispatchInstances(device, list, resourceOwner.live, kLbLiveInstanceGroups, (emitter.capacity + 63) / 64);
     device.compute_list_end();
-    return true;
+    return recordLiveCommands(device, emitter);
 }
 
 } // namespace gpu_runtime_detail

@@ -290,6 +290,7 @@ public:
     Dictionary _test_gpu_dispatch_counts();
     // #274: the systems of one template step in one pool (true, the default) or each on its own (any player).
     void _test_set_gpu_batching(bool enabled);
+    void _test_set_gpu_live_draw(bool enabled); // #295: draws attached from here on
     // #278 prototype B (measurement only): pools across players, one world scope a frame around the players' advance.
     void _test_begin_gpu_world_batch();
     void _test_trim_gpu_pools();

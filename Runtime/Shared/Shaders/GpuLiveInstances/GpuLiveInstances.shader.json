@@ -1,0 +1,43 @@
+{
+  // #295 Godot: draw only the live instances of a GPU Sprite / Model renderer (docs/design/gpu-children.md §9). Reads
+  // which particles are alive and writes a draw order with the live slots first (ascending, as the draw without it) and
+  // the dead ones last, and the counts the instance kernels' indirect dispatches and the MultiMesh's indirect draw use.
+  // The instance kernels are unchanged: they read Order as a Sort Mode's table. With a Sort Mode the sorted table
+  // already has the live slots first, so only the counts are written. Unreal and Unity count in their own draw paths.
+  "schemaVersion": 1,
+  "id": "gpu-live-instances",
+  "version": 1,
+  "prefix": "LiberaGpuLive",
+  "source": "GpuLiveInstances.lsl",
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaLiveParticle" },
+    // One word per 32 slots (bit = alive), then one live count per block of 128 words.
+    { "name": "Live", "kind": "rwBuffer", "type": "uint" },
+    // (0, slot) per particle slot: the gpu-particle-sort layout the instance kernels read.
+    { "name": "Order", "kind": "rwBuffer", "type": "uint2" },
+    // 0-2 instance kernel groups, 3-5 sprite channel copy groups, 6 live particles, 7 live instances (x Parts).
+    { "name": "Counts", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    // #278: the system's first particle in its pool (0 for a system with its own buffers).
+    { "name": "ParticleBase", "type": "uint" },
+    // Instances per particle (a sprite composition's parts).
+    { "name": "Parts", "type": "uint" },
+    // Pads the push constants to 16 bytes.
+    { "name": "Unused", "type": "uint" }
+  ],
+  "kernels": [
+    { "name": "Mark", "threads": [64, 1, 1] },
+    { "name": "Blocks", "threads": [64, 1, 1] },
+    { "name": "Finish", "threads": [1, 1, 1] },
+    { "name": "Compact", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuLiveInstances.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuLiveInstances" }
+      }
+    }
+  }
+}
