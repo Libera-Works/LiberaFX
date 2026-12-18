@@ -267,15 +267,15 @@ mean ms per frame of each run, before → after). Draw calls in brackets where t
 
 | Effects of one template | Unity (2 runs) | Unreal (3 runs) | Godot (2 runs) |
 |---|---|---|---|
-| 200 CPU sprites whose material reads the time, started at different times | 58.7, 59.9 → **42.5, 42.8** (201 → 2 draws) | 83.5, 80.9, 73.9 → 125.9*, 76.7, 73.8 | 40.7, 37.6 → 35.9, 35.1 |
+| 200 CPU sprites whose material reads the time, started at different times | 58.7, 59.9 → **42.5, 42.8** (201 → 2 draws) | 71.8, 71.0, 71.7 → 71.3, 71.2, 71.2* | 40.7, 37.6 → 35.9, 35.1 |
 | 200 CPU sprites, default material | 43.6, 45.9 → 43.4, 42.9 | 20.7, 20.2, 20.4 → 18.7, 19.7, 19.5 | 31.0, 32.5 → 31.2, 29.6 |
 | 200 CPU models | 13.2, 13.6 → 14.7, 10.9 | 15.7, 16.6, 16.7 → 16.8, 16.6, 16.4 | 4.6, 5.1 → 4.2, 4.2 |
 | GPU models (50; Godot 10) | 2.1, 2.3 → 2.1, 2.2 | 7.3, 7.2, 6.9 → 7.1, 7.0, 7.2 | 0.51, 0.51 → 0.47, 0.52 |
 | 10 CPU metaballs | 18.1, 18.7 → 17.8, 18.1 | 10.7, 10.8, 10.5 → 10.7, 10.4, 10.7 | 10.0, 9.6 → 9.9, 9.6 |
 | 200 CPU models with a wired material parameter | 13.5, 15.4 → 13.6, 13.6 | 16.4, 16.5, 16.4 → 16.1, 16.5, 16.2 | 4.8, 5.0 → 5.0, 4.2 |
 
-\* The first process after a fresh build; the two others are as before. Such slow first cases also came up before the change
-(120 and 108 ms in an earlier session). Material objects in Unity: 218 → 19 for 200 sprites, 68 → 19 for 50 GPU models.
+\* Measured again after #285, with one untimed warm-up process per build: the first process after a fresh build is slow
+(84.5 ms here). The first series had no warm-up: 83.5, 80.9, 73.9 → 125.9, 76.7, 73.8. Material objects in Unity: 218 → 19 for 200 sprites, 68 → 19 for 50 GPU models.
 Only Unity merges more draws so far: in Unreal and Godot the time-reading sprites still have a material of their own
 (stage 7), and the gain there is fewer material objects.
 
