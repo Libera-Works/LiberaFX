@@ -67,11 +67,22 @@ When a camera crosses a LOD border, a draw that turns off or on there can fade i
 - **Progress** goes from 0 to 1 through the window, and is 1 outside one. **Direction** is +1 coming in, −1 going out, 0 when not switching.
 - Only draws that change at that border take part; draws on at both sides are untouched. Going back across the border inside the window reverses from where the fade is.
 - A **Procedural Material** can read it instead, with its [LOD Fade operation](procedural-resources.md#lod-fade): cheaper with several views, because the particles are evaluated once for all of them.
+- An **Engine Material** can read it too: see [Read LOD Fade in your own material](#lod-fade-material).
 - A draw that reads LOD Fade in neither place switches at once, as before. A quality tier change always switches at once.
 - Only drawing changes: the simulation is the same, so a draw coming in already has its particles.
 - One value per draw and frame: with several cameras (split screen), the draw uses the camera that shows it most.
 
 The engines differ in how far this is done today: see [In the engines](#in-the-engines).
+
+#### Read LOD Fade in your own material {#lod-fade-material}
+
+LIBERA FX ships a helper per engine. It gives **fade** (1 = fully shown), **progress** and **direction** of the draw being rendered, in the view it is rendered in. A draw whose material uses the helper keeps drawing through the transition; other materials cost nothing.
+
+- **Unreal:** the material function **MF_LiberaLodFade** (plugin content, *Materials*). It reads Custom Primitive Data lanes 33 to 35, so do not use those lanes for your own data in the same material.
+- **Unity:** give the shader a hidden Vector property `_LiberaLodFade` with default (0, 0, 0, 0), include `Runtime/LiberaParams/LodFade.hlsl` and call `LiberaLodFade(_LiberaLodFade)`. In Shader Graph, add a Vector4 property whose reference name is `_LiberaLodFade` and connect it to the sub graph **LodFade** (*Create Node › LIBERA FX*).
+- **Godot:** `#include "res://addons/liberafx/shaders/params/lodfade.gdshaderinc"` and call `LiberaLodFade()` in `fragment()` (`.x` is the fade). Every instance drawn with such a shader takes a place in Godot's buffer for instance uniforms.
+
+Under a render target and on decals the helper returns fully shown.
 
 ## Budget (optional) {#budget}
 

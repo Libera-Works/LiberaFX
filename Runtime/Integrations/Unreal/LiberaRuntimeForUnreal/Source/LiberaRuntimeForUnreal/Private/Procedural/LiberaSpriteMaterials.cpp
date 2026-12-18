@@ -1,4 +1,5 @@
 #include "LiberaSpriteMaterials.h"
+#include "Render/LiberaMaterialLodFade.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Materials/Material.h"
@@ -19,6 +20,7 @@
 #include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionMaterialFunctionCall.h"
 #include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionOneMinus.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
@@ -345,6 +347,51 @@ UMaterialFunction* FlipbookFunction(FString& error)
     if (!function)
     {
         if (error.IsEmpty()) error = TEXT("The shipped material function was not cooked: MF_LiberaFlipbook");
+        return nullptr;
+    }
+    cached.Reset(function);
+    return function;
+}
+
+UMaterialFunction* LodFadeFunction(FString& error)
+{
+    static TStrongObjectPtr<UMaterialFunction> cached;
+    if (cached.IsValid()) return cached.Get();
+    const auto name = FString(TEXT("MF_LiberaLodFade"));
+    auto* function = LoadShipped<UMaterialFunction>(name);
+#if WITH_EDITOR
+    if (!function)
+    {
+        UPackage* package = nullptr;
+        function = NewFunction(name, package,
+            TEXT("LIBERA FX LOD Fade of this draw in the view it is drawn in: Fade (1 = fully shown), Progress (0 to 1 through ")
+            TEXT("the transition) and Direction (+1 coming in, -1 going out, 0 not switching)."));
+        auto graph = FGraph{function, nullptr, function};
+        const TCHAR* names[] = {TEXT("LiberaLodFadeHidden"), TEXT("LiberaLodFadeRemaining"), TEXT("LiberaLodFadeDirection")};
+        const TCHAR* outputs[] = {TEXT("Fade"), TEXT("Progress"), TEXT("Direction")};
+        for (auto lane = 0; lane < LiberaMaterialLodFade::kLbLanes; ++lane)
+        {
+            auto* stored = graph.Add<UMaterialExpressionScalarParameter>();
+            stored->ParameterName = names[lane];
+            stored->Group = TEXT("LIBERA FX");
+            stored->DefaultValue = 0;
+            stored->bUseCustomPrimitiveData = true;
+            stored->PrimitiveDataIndex = static_cast<uint8>(LiberaMaterialLodFade::kLbFirstLane + lane);
+            UMaterialExpression* value = stored;
+            if (lane < 2)
+            {
+                auto* shown = graph.Add<UMaterialExpressionOneMinus>(); // stored as 1 - x, so an unset primitive is fully shown
+                shown->Input.Connect(0, stored);
+                value = shown;
+            }
+            graph.Output(outputs[lane], value, lane);
+        }
+        function = Finish(function, package, error);
+    }
+#endif
+    if (!function)
+    {
+        if (error.IsEmpty()) error = TEXT("The shipped material function was not cooked: MF_LiberaLodFade");
         return nullptr;
     }
     cached.Reset(function);

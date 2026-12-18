@@ -136,6 +136,7 @@ namespace LiberaFx.Unity.Editor
             finally { LiberaFxLodViews.DistanceOverride = -1; }
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);
+            CheckSubGraph();
             FadePerView(directory, near, far, "quality-lod-fade.lfxp");
             FadePerView(directory, near, far, "quality-lod-fade-ribbon.lfxp"); // #258 a CPU ribbon
             FadePerView(directory, near, far, "quality-lod-fade-gpu-ribbon.lfxp"); // #258 a GPU ribbon
@@ -363,6 +364,22 @@ namespace LiberaFx.Unity.Editor
             }
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);
+        }
+
+        // #285 (§8.2.9) the Shader Graph helper imports without errors (where Shader Graph is installed).
+        static void CheckSubGraph()
+        {
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("LodFade"))
+            {
+                var path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+                if (!path.EndsWith("LiberaParams/LodFade.shadersubgraph", StringComparison.Ordinal)) continue;
+                var graph = UnityEditor.AssetDatabase.LoadMainAssetAtPath(path);
+                var valid = graph ? graph.GetType().GetProperty("isValid")?.GetValue(graph) as bool? : null;
+                Debug.Log($"OBS: {path}: {(graph ? graph.GetType().Name : "none")}, valid {valid}");
+                if (graph && graph.GetType().Name == "SubGraphAsset") Check(valid == true, path + " is a valid sub graph.");
+                return;
+            }
+            Check(false, "LiberaParams/LodFade.shadersubgraph is missing.");
         }
 
         static (int red, int yellow) RedYellow(Texture2D image)

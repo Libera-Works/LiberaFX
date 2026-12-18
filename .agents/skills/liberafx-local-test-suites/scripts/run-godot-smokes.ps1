@@ -78,7 +78,7 @@ foreach ($name in @('liberafx.gdextension', 'icon.png', 'plugin.cfg')) {
     Copy-Item -LiteralPath (Join-Path $godot $name) -Destination $project
 }
 Get-ChildItem -LiteralPath $godot -Filter 'liberafx_*.gd' -File | Copy-Item -Destination $project
-Copy-Item -Path (Join-Path $godot 'shaders/*') -Destination (Join-Path $project 'addons/liberafx/shaders')
+Copy-Item -Path (Join-Path $godot 'shaders/*') -Recurse -Destination (Join-Path $project 'addons/liberafx/shaders')
 Copy-Item -LiteralPath (Join-Path $godot 'Tests/project.godot') -Destination $project
 Get-ChildItem -LiteralPath (Join-Path $godot 'Tests') -Filter '*.gd' -File | Copy-Item -Destination $project
 Write-Host "Staged $project (GDExtension $($dll.FullName), built $($dll.LastWriteTime))"

@@ -18,6 +18,9 @@ UMaterialFunction* ColorFunction(FString& error);
 // MF_LiberaFlipbook: the texture sampled at the current and next cell rects and mixed by the blend
 // channel, plus the time values (phase, frame position, frame count, age, normalized age).
 UMaterialFunction* FlipbookFunction(FString& error);
+// MF_LiberaLodFade: Fade, Progress and Direction of the draw's LOD transition in its view, from Custom Primitive Data
+// (Render/LiberaMaterialLodFade.h, quality-lod.md §8.2.9). For users' materials.
+UMaterialFunction* LodFadeFunction(FString& error);
 // builtin:default-sprite-alpha / builtin:default-sprite-additive: Texture through the flipbook, times
 // the colour. Without a texture binding the runtime sets the soft white dot.
 UMaterialInterface* Default(bool additive, FString& error);

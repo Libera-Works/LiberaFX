@@ -144,6 +144,7 @@ func run() -> void:
 	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade.lfxp")
 	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-ribbon.lfxp")
 	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-material.lfxp")
+	await fade_include(near_view)
 	if RenderingServer.get_rendering_device() != null:
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-ribbon.lfxp")
@@ -253,6 +254,34 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Ca
 	player.stop()
 	holder.queue_free()
 	place(far_camera, 30.0)
+
+
+# #285 the include users' shaders read LOD Fade with: an unset instance is fully shown (red), one set as LIBERA sets a
+# draw going out is yellow.
+func fade_include(view: SubViewport) -> void:
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode unshaded;
+#include "res://addons/liberafx/shaders/params/lodfade.gdshaderinc"
+void fragment() { vec3 lod = LiberaLodFade(); ALBEDO = vec3(lod.x + lod.y, max(-lod.z, 0.0), 0.0); }
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	var quad := MeshInstance3D.new()
+	quad.mesh = QuadMesh.new()
+	quad.material_override = material
+	view.add_child(quad)
+	for going_out in [false, true]:
+		if going_out:
+			quad.set_instance_shader_parameter("libera_lod_fade", Vector4(0.25, 0.75, -1.0, 0.0))
+		for i in range(3):
+			await process_frame
+			await RenderingServer.frame_post_draw
+		var seen := count(view.get_texture().get_image())
+		print("OBS: lodfade.gdshaderinc %s: %s" % ["going out" if going_out else "unset", str(seen)])
+		if (seen.yellow if going_out else seen.red) <= MIN_PIXELS or (seen.red if going_out else seen.yellow) != 0:
+			fail("lodfade.gdshaderinc %s: %s" % ["going out" if going_out else "unset", str(seen)])
+	quad.queue_free()
 
 
 func place(camera: Camera3D, distance: float) -> void:

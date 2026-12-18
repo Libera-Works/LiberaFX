@@ -1,4 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Render/LiberaMaterialLodFade.h"
+#include "LiberaProceduralMaterial.h"
+#include "LiberaSpriteMaterials.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionMaterialFunctionCall.h"
 #include "Camera/CameraComponent.h"
 #include "Components/LiberaRenderViewsComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -447,4 +452,39 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     TestTrue(TEXT("Back on High it resumes empty, without a catch-up"), back >= 0 && back < high / 4 + 1);
     return !HasAnyErrors();
 }
+#if WITH_EDITOR
+// #285 (quality-lod.md §8.2.9): a material takes part in the LOD transition when it reads the lanes: the helper function
+// and LIBERA's procedural masters do, the built-in sprite material does not.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLodFadeMaterialTest, "Libera.Runtime.LodFadeMaterial",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiberaLodFadeMaterialTest::RunTest(const FString&)
+{
+    auto error = FString{};
+    auto* function = LiberaSpriteMaterials::LodFadeFunction(error);
+    if (!TestNotNull(*(TEXT("MF_LiberaLodFade: ") + error), function)) return false;
+    auto* material = NewObject<UMaterial>(GetTransientPackage());
+    auto* call = NewObject<UMaterialExpressionMaterialFunctionCall>(material);
+    call->Material = material;
+    material->GetExpressionCollection().AddExpression(call);
+    TestTrue(TEXT("The function is called"), call->SetMaterialFunction(function));
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, call);
+    material->UpdateCachedExpressionData();
+    TestTrue(TEXT("A material with the function reads LOD Fade"), LiberaMaterialLodFade::Reads(material));
+    for (const auto additive : {false, true})
+    {
+        auto* master = LiberaProceduralMaterial::ResolveSprite(additive, error);
+        if (!TestNotNull(*(TEXT("Procedural sprite master: ") + error), master)) return false;
+        TestTrue(TEXT("The procedural master has the lanes"), LiberaMaterialLodFade::Reads(master));
+        for (const auto doubleSided : {false, true})
+            for (const auto particle : {false, true})
+                TestNotNull(TEXT("Procedural master"), LiberaProceduralMaterial::Resolve(additive, doubleSided, error, particle));
+    }
+    TestFalse(TEXT("The built-in sprite material does not read LOD Fade"),
+        LiberaMaterialLodFade::Reads(LiberaSpriteMaterials::Default(false, error)));
+    const double shown[4]{1, 1, 0, 0};
+    TestTrue(TEXT("Fully shown is stored as zero"), LiberaMaterialLodFade::Stored(shown).IsZero());
+    return !HasAnyErrors();
+}
+#endif
+
 #endif

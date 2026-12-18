@@ -1988,6 +1988,9 @@
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotLodFadeMaterial.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialLodFade.*",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxLodFade.cs",
+        "Runtime/Integrations/Unity/Runtime/LiberaParams/LodFade.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/LodFade.ush",
+        "Runtime/Integrations/Godot/shaders/params/lodfade.gdshaderinc",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuParticleRenderInstance.Fade.cs",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRibbon.Fade.cs",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotRibbonFade.cpp",
@@ -2014,7 +2017,7 @@
         "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--quality-stop", "--draw-order", "--preview-protocol"],
         "ctest": ["liberafx_draw_levels_tests", "liberafx_draw_description_tests", "liberafx_host_signal_context_tests", "liberafx_draw_visibility_tests"],
         "godot": ["package_preview_smoke", "lod_view_smoke", "lod_renderers_smoke", "quality_branch_smoke"],
-        "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.LodViews"],
+        "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.LodViews", "Libera.Runtime.LodFadeMaterial"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"]
       },
       "smoke": {

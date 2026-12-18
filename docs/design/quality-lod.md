@@ -588,8 +588,12 @@ whose window runs leaves its batch for that time, as LOD-limited draws do today.
 `PixelInterpreter.lsl` reading a `LodFade` constant beside `LocalTime`; the Unreal masters
 (`LiberaProceduralMaterial.cpp`) feed it from the Custom Primitive Data lanes, so they are generated again.
 
-**Engine-material helper** (last, after #300's folder exists; shared-materials.md §5): `LiberaParams/LodFade.ush`,
-`LiberaParams/LodFade.hlsl` with a sub graph, `params/lodfade.gdshaderinc`.
+**Engine-material helper** (the folders of #300's shared-materials.md §5): Unreal the material function
+`MF_LiberaLodFade` (three scalar parameters on the lanes, which is also how a draw is found to read it) and
+`Shaders/Public/LiberaParams/LodFade.ush` for Custom nodes; Unity `Runtime/LiberaParams/LodFade.hlsl` and
+`LodFade.shadersubgraph` (its body is in the graph: the package's files have no fixed GUIDs to refer to); Godot
+`shaders/params/lodfade.gdshaderinc`. Each only turns the stored value around, so they are written by hand, not by the
+Shader SDK.
 
 **Ribbons** take the value the same way, but their per-group geometry goes with the ribbon stage of #285.
 

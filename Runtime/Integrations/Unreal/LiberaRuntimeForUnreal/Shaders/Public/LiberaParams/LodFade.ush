@@ -1,0 +1,14 @@
+// LIBERA FX LOD Fade for Unreal materials (docs/design/quality-lod.md §8.2.9).
+//
+// Use the material function MF_LiberaLodFade: outputs Fade (1 = fully shown), Progress (0 to 1 through the transition, 1
+// outside one) and Direction (+1 coming in, -1 going out, 0 not switching). It reads the primitive's Custom Primitive Data
+// lanes 33 to 35, which each group of views has a value of its own in. A draw whose material has the function keeps
+// drawing through the LOD transition. This file is for Custom nodes: give the function's outputs to them, or three scalar
+// parameters on those lanes to LiberaLodFade.
+#pragma once
+
+// Stored: the lanes 33, 34, 35. Returns (fade, progress, direction); zeros, what an unset primitive reads, are (1, 1, 0).
+float3 LiberaLodFade(float3 Stored)
+{
+    return float3(1.0 - Stored.x, 1.0 - Stored.y, Stored.z);
+}

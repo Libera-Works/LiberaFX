@@ -67,11 +67,22 @@ LIBERA FX にはティアごとの Spawn 量はありません。量はカメラ
 - **Progress** は切り替えのあいだ 0 から 1 に進み、それ以外では 1 です。**Direction** は出てくるとき +1、消えていくとき −1、切り替わっていないとき 0 です。
 - その境目で変わる描画だけが対象です。両側で出ている描画は変わりません。切り替えの途中で境目を戻ると、今のフェードの位置から逆にもどります。
 - 代わりに **Procedural Material** の [LOD フェード](procedural-resources.md#lod-fade) でも読めます。パーティクルの計算が全ビューで 1 回で済むので、ビューが複数あるときはこちらが軽くなります。
+- **Engine Material** でも読めます。[自分のマテリアルで LOD Fade を読む](#lod-fade-material) を見てください。
 - どちらでも LOD Fade を使わない描画は、これまでどおりすぐに切り替わります。品質ティアの変更は、いつもすぐに切り替わります。
 - 変わるのは描画だけです。シミュレーションは同じなので、出てくる描画にはもうパーティクルがあります。
 - 値は描画ごと・フレームごとに 1 つです。カメラが複数あるとき（画面分割）は、いちばんよく見せているカメラの値を使います。
 
 どこまで動くかはエンジンによって今は違います。[エンジンでは](#in-the-engines)を見てください。
+
+#### 自分のマテリアルで LOD Fade を読む {#lod-fade-material}
+
+LIBERA FX はエンジンごとにヘルパーを用意しています。描画中のビューでの、その描画の **フェード**（1 = すべて見えている）、**進み**、**向き** が得られます。ヘルパーを使うマテリアルの描画は、切り替えのあいだ描きつづけます。使わないマテリアルには負荷はありません。
+
+- **Unreal：** マテリアル関数 **MF_LiberaLodFade**（プラグインのコンテンツの *Materials*）を使います。Custom Primitive Data の 33〜35 番を読むので、同じマテリアルでは自分のデータにこの番号を使わないでください。
+- **Unity：** シェーダーに既定値 (0, 0, 0, 0) の隠し Vector プロパティ `_LiberaLodFade` を足し、`Runtime/LiberaParams/LodFade.hlsl` を include して `LiberaLodFade(_LiberaLodFade)` を呼びます。Shader Graph では、参照名が `_LiberaLodFade` の Vector4 プロパティを足し、サブグラフ **LodFade**（*Create Node › LIBERA FX*）につなぎます。
+- **Godot：** `#include "res://addons/liberafx/shaders/params/lodfade.gdshaderinc"` と書き、`fragment()` で `LiberaLodFade()` を呼びます（`.x` がフェード）。このシェーダーで描くインスタンスは、Godot のインスタンス uniform 用のバッファーを 1 つずつ使います。
+
+描画先（Render Target）の下とデカールでは、ヘルパーは「すべて見えている」を返します。
 
 ## バジェット (任意) {#budget}
 
