@@ -263,6 +263,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     const auto settings = liberafx::metaball::Settings{draw.metaballIsoLevel, draw.metaballVoxelSize, draw.metaballMaxGridResolution};
     const auto mesh = liberafx::metaball::BuildMesh(spheres.data(), spheres.size(), settings);
     renderable.metaballMesh->clear_surfaces();
+    renderable.cullBox = {}; // an empty surface is always built: it may appear anywhere
     if (mesh.indices.empty() || mesh.indices.size() % 3 != 0) return Result::Ok;
     if (mesh.vertices.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) return Result::InsufficientWork;
     const auto vertexCount = static_cast<std::int64_t>(mesh.vertices.size());

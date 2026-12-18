@@ -159,6 +159,8 @@ func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
 	var right_camera := right.get_camera_3d()
 	var seen := []
 	var surface := file.contains("metaball") # its own lit colour, not the bound cube's
+	if surface: # with no light a white surface has the background's colour (Godot's ambient light)
+		holder.add_child(DirectionalLight3D.new())
 	for step in 2:
 		for i in range(8):
 			player.advance(1.0 / 60.0)

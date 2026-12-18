@@ -243,6 +243,9 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 if (result != Result::Ok) return result;
                 if (materialFades) lod_fade_material::apply(slot->instance.get(), key);
                 godot::RenderingServer::get_singleton()->instance_set_layer_mask(slot->instance.get(), lod_views::variantMask(key, group));
+                // #135 looks at one box for the whole draw: every camera's surface is in it, an empty one clears it (built).
+                const auto empty = renderable.cullBox.size == godot::Vector3() || slot->cullBox.size == godot::Vector3();
+                renderable.cullBox = empty ? godot::AABB{} : renderable.cullBox.merge(slot->cullBox);
             }
             continue;
         }
