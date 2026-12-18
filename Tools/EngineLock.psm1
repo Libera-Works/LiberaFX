@@ -98,6 +98,18 @@ function Read-EngineLock([string] $Path) {
     catch [System.ArgumentException] { return $null }
 }
 
+function Remove-EngineLockFile([string] $Path) {
+    <# Removes this process's own lock file. A waiter that reads the file at that moment blocks the delete; without the
+       retry the release would fail silently and the lock stay held until this process ends. File.Delete, not Test-Path:
+       once it is gone another process may already have taken the lock under the same name. #>
+    for ($attempt = 0; $attempt -lt 600; $attempt++) {
+        try { [IO.File]::Delete($Path); return }
+        catch [System.IO.IOException] { [Threading.Thread]::Sleep(50) }
+        catch [System.UnauthorizedAccessException] { [Threading.Thread]::Sleep(50) }
+    }
+    Write-Warning "The engine lock file could not be removed: $Path"
+}
+
 function Test-EngineLockHolderAlive($Holder) {
     if ($null -eq $Holder -or -not $Holder.pid) { return $false }
     $process = Get-Process -Id ([int]$Holder.pid) -ErrorAction SilentlyContinue
@@ -221,8 +233,8 @@ function Enter-EngineLock {
     $report = {
         param([string] $Text)
         if ((Get-Date) -gt $deadline) {
-            foreach ($slot in $taken) { Remove-Item -LiteralPath (Get-EngineLockSlotPath $name $slot) -Force -ErrorAction SilentlyContinue }
-            if ($script:Queued[$name]) { Remove-Item -LiteralPath (Get-EngineLockPath "$name.wait") -Force -ErrorAction SilentlyContinue; $script:Queued[$name] = $false }
+            foreach ($slot in $taken) { Remove-EngineLockFile (Get-EngineLockSlotPath $name $slot) }
+            if ($script:Queued[$name]) { Remove-EngineLockFile (Get-EngineLockPath "$name.wait"); $script:Queued[$name] = $false }
             throw "Engine lock '$name' not taken after $TimeoutMinutes minutes: $Text"
         }
         if (((Get-Date) - $script:LastLockReport).TotalSeconds -ge 60) {
@@ -259,7 +271,7 @@ function Enter-EngineLock {
             # and holding the step back would leave both waiting on each other until the drain time runs out.
             if ($measuring -and -not (Test-EngineLockInRunningJob)) {
                 # An -Exclusive job gives back the slots it has so far: the measuring lock waits for every slot holder.
-                foreach ($slot in $taken) { Remove-Item -LiteralPath (Get-EngineLockSlotPath $name $slot) -Force -ErrorAction SilentlyContinue }
+                foreach ($slot in $taken) { Remove-EngineLockFile (Get-EngineLockSlotPath $name $slot) }
                 $taken.Clear()
                 & $report "process $($measuring.pid) is measuring ($($measuring.purpose)) and needs a quiet machine"
                 continue
@@ -322,7 +334,7 @@ function Enter-EngineLock {
         # quiet while this job runs. The engine job is the one that steps back.
         # A step of a running job does not step back (the measurement waits for its job; see above).
         if ($done -and $name -ne 'measure' -and (Get-OtherMeasureHolder) -and -not (Test-EngineLockInRunningJob)) {
-            foreach ($slot in $taken) { Remove-Item -LiteralPath (Get-EngineLockSlotPath $name $slot) -Force -ErrorAction SilentlyContinue }
+            foreach ($slot in $taken) { Remove-EngineLockFile (Get-EngineLockSlotPath $name $slot) }
             $taken.Clear()
             continue
         }
@@ -333,7 +345,7 @@ function Enter-EngineLock {
         }
         $script:Depth[$name] = 1
         $script:Held[$name] = @($taken)
-        if ($script:Queued[$name]) { Remove-Item -LiteralPath $waitPath -Force -ErrorAction SilentlyContinue; $script:Queued[$name] = $false }
+        if ($script:Queued[$name]) { Remove-EngineLockFile $waitPath; $script:Queued[$name] = $false }
         Set-Item -Path "Env:$ownerVariable" -Value "$PID"
         $slotText = if ($Exclusive -and $slots -gt 1) { " (all $slots slots)" } elseif ($slots -gt 1) { " (slot $($taken[0]) of $slots)" } else { '' }
         Write-Host "Engine lock '$name' taken$($slotText): $Purpose"
@@ -395,7 +407,7 @@ function Exit-EngineLock {
         $path = Get-EngineLockSlotPath $name $slot
         $holder = Read-EngineLock $path
         if ($holder -and [int]$holder.pid -eq $PID) {
-            Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            Remove-EngineLockFile $path
             $released = $true
         }
     }
