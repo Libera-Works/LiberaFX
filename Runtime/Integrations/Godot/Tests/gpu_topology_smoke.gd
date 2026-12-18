@@ -69,14 +69,21 @@ func run() -> void:
 			return
 		if not check(published == counters, name + " publishes the same counters to its image: " + str(published)):
 			return
+		var spares := 0
 		for p in points.size() / 12:
 			var base := p * 12
 			if not check(is_finite(points[base]) and is_finite(points[base + 1]) and is_finite(points[base + 2])
 					and points[base + 3] >= 0, name + " points are finite with nonnegative widths"):
 				return
-			if not check(points[base + 8] >= -1e-4 and points[base + 9] >= -1e-4 and points[base + 9] <= 1 + 1e-4,
-					name + " u and the taper run along the strips"):
+			if not check(points[base + 8] >= -1e-4, name + " u runs along the strips"):
 				return
+			# #301: lane y is the spare side direction, packed as a float in [2, 4), or 0 (no turn).
+			var spare := points[base + 9]
+			if not check(spare == 0 or (spare >= 2 and spare < 4), name + " keeps a spare side direction or none"):
+				return
+			spares += 1 if spare != 0 else 0
+		if not check(name != "gpu-chain" or spares > 0, "gpu-chain stores spare side directions"):
+			return
 		if not check(players[i].get_gpu_error() == "", name + " has no GPU error: " + players[i].get_gpu_error()):
 			return
 		var shown: int = mini(built, points.size() / 12)

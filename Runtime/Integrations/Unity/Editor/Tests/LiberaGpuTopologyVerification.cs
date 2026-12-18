@@ -92,6 +92,7 @@ namespace LiberaFx.Unity.Editor
                     Require(segments >= 1 && segments < built, names[i] + " builds segments: " + report);
                     Require(vertices == segments * 6, names[i] + " draws six vertices per segment: " + report);
                     Require(counters[5] == 1, names[i] + " draws one instance: " + report);
+                    var spares = 0;
                     for (var p = 0; p < points.Length / 3; ++p)
                     {
                         var position = points[p * 3];
@@ -103,7 +104,9 @@ namespace LiberaFx.Unity.Editor
                         // #301: lane y is the spare side direction, packed as a float in [2, 4), or 0 (no turn).
                         Require(along.y == 0 || (along.y >= 2 && along.y < 4), names[i] + " keeps a spare side direction or none (point " + p +
                             ": along " + along.ToString("R") + ").");
+                        if (along.y != 0) ++spares;
                     }
+                    Require(names[i] != "gpu-chain" || spares > 0, "gpu-chain stores spare side directions.");
                     var shown = (int)Math.Min(built, (uint)(points.Length / 3));
                     if (names[i] == "gpu-chain-loop") report += CheckLoop(points, shown, names[i]);
                     for (var p = 0; p < shown; ++p) means[i] += (Vector3)points[p * 3] / Math.Max(shown, 1);

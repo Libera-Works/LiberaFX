@@ -140,16 +140,22 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         TestEqual(FString::Printf(TEXT("%s draws six vertices per segment"), names[i]), vertices, segments * 6);
         TestEqual(FString::Printf(TEXT("%s draws one instance"), names[i]), counters[5], 1u);
         const auto shown = FMath::Min<int32>(int32(built), points.Num() / 3);
-        auto finite = true, inStrip = true;
+        auto finite = true, inStrip = true, spareLane = true;
+        auto spares = 0;
         for (auto p = 0; p < shown; ++p)
         {
             const auto &position = points[p * 3];
             const auto &along = points[p * 3 + 2];
             finite &= FMath::IsFinite(position.X) && FMath::IsFinite(position.Y) && FMath::IsFinite(position.Z) && position.W >= 0;
-            inStrip &= along.X >= -1e-4f && along.Y >= -1e-4f && along.Y <= 1 + 1e-4f;
+            inStrip &= along.X >= -1e-4f;
+            // #301: lane y is the spare side direction, packed as a float in [2, 4), or 0 (no turn).
+            spareLane &= along.Y == 0 || (along.Y >= 2 && along.Y < 4);
+            spares += along.Y != 0 ? 1 : 0;
         }
         TestTrue(FString::Printf(TEXT("%s points are finite with nonnegative widths"), names[i]), finite);
-        TestTrue(FString::Printf(TEXT("%s u and the taper run along the strips"), names[i]), inStrip);
+        TestTrue(FString::Printf(TEXT("%s u runs along the strips"), names[i]), inStrip);
+        TestTrue(FString::Printf(TEXT("%s keeps a spare side direction or none"), names[i]), spareLane);
+        if (FCString::Strcmp(names[i], TEXT("gpu-chain")) == 0) TestTrue(TEXT("gpu-chain stores spare side directions"), spares > 0);
         for (auto p = 0; p < shown; ++p) means[i] += FVector3f(points[p * 3]) / float(FMath::Max(shown, 1));
         if (FCString::Strcmp(names[i], TEXT("gpu-chain-loop")) == 0)
         {
