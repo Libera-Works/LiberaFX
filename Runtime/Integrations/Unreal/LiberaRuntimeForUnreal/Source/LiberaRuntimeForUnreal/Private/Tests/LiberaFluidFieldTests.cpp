@@ -14,6 +14,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UObject/UObjectHash.h"
+#include "Transport/LiberaQualityContext.h"
 
 // Fluid Field (docs/design/field-kinds.md §7.1): an effect with a Fluid 2D tagged Libera.Ink and a Fluid 3D
 // tagged Libera.Smoke, both read by its own Flow (Collect Libera Fluids). Each fluid reduces its coarse grid
@@ -43,46 +44,72 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
         return false;
     auto* asset = NewObject<ULiberaSpawnableAsset>();
     if (!TestEqual(TEXT("Package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
-    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
-        .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
-        .ShouldSimulatePhysics(false).SetTransactional(false);
-    auto* world = UWorld::CreateWorld(EWorldType::Game, false, FName(TEXT("LiberaFluidFieldWorld")), nullptr, true, ERHIFeatureLevel::Num, &init);
-    if (!TestNotNull(TEXT("Isolated world"), world)) return false;
-    auto* actor = world->SpawnActor<AActor>();
-    auto* root = NewObject<USceneComponent>(actor);
-    actor->SetRootComponent(root);
-    root->RegisterComponent();
-    auto* component = NewObject<ULiberaEffectComponent>(actor);
-    component->bAutoPlay = false;
-    component->Package = asset;
-    actor->AddInstanceComponent(component);
-    component->RegisterComponent();
-    auto success = TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
-    if (!success) AddError(component->LastError);
-    for (auto frame = 0; success && frame < 40; ++frame)
+    // #299: -LiberaFluidFieldRepeat=N plays the effect N times in one session (to reproduce a rare miss).
+    auto repeat = 1;
+    FParse::Value(FCommandLine::Get(), TEXT("LiberaFluidFieldRepeat="), repeat);
+    auto rounds = 0;
+    const auto round = [&]() -> bool
     {
-        component->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
-        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 30.f);
-        FlushRenderingCommands();
-    }
-    auto objects = TArray<UObject*>{};
-    GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
-    auto fluids = 0;
-    for (auto* object : objects)
+        auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+            .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+            .ShouldSimulatePhysics(false).SetTransactional(false);
+        auto* world = UWorld::CreateWorld(EWorldType::Game, false, FName(*FString::Printf(TEXT("LiberaFluidFieldWorld%d"), ++rounds)), nullptr, true, ERHIFeatureLevel::Num, &init);
+        if (!TestNotNull(TEXT("Isolated world"), world)) return false;
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        auto* component = NewObject<ULiberaEffectComponent>(actor);
+        component->bAutoPlay = false;
+        component->Package = asset;
+        actor->AddInstanceComponent(component);
+        component->RegisterComponent();
+        auto success = TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
+        if (!success) AddError(component->LastError);
+        for (auto frame = 0; success && frame < 40; ++frame)
+        {
+            component->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 30.f);
+            FlushRenderingCommands();
+        }
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+        auto fluids = 0;
+        for (auto* object : objects)
+        {
+            auto* runtime = Cast<ULiberaGpuEffectRuntime>(object);
+            if (!runtime || !runtime->HasRuntimeState() || !runtime->GetFluidField()) continue;
+            ++fluids;
+            const auto* kind = runtime->IsFluid3D() ? TEXT("Fluid 3D") : TEXT("Fluid 2D");
+            AddInfo(FString::Printf(TEXT("%s (%s): %d grids read back, newest max speed %.3f m/s"), kind, *runtime->GetFluidField()->Tags[0],
+                runtime->GetFluidFieldDeliveries(), runtime->GetLastFluidFieldSpeed()));
+            if (runtime->GetFluidFieldDeliveries() == 0)
+            {
+                // #299: why no grid came: the fluid did not step, no Field collected it, or its readbacks never finished.
+                uint32 given = 0, recorded = 0;
+                runtime->ReadStepCountsForTest(given, recorded);
+                auto enabled = false;
+                auto pending = 0;
+                runtime->ReadFluidFieldStateForTest(enabled, pending);
+                AddError(FString::Printf(TEXT("%s: %u steps recorded, collected %d, %d readbacks in flight, quality stopped %d, "
+                    "tier %d, playing %d, last error '%s' / '%s'"), kind, recorded, enabled ? 1 : 0, pending,
+                    runtime->IsQualityStopped() ? 1 : 0, GetLiberaQualityTier(), runtime->bIsPlaying ? 1 : 0, *runtime->LastError,
+                    *component->LastError));
+            }
+            TestTrue(FString::Printf(TEXT("%s grid arrives for Collect Libera Fluids"), kind), runtime->GetFluidFieldDeliveries() > 0);
+            TestTrue(FString::Printf(TEXT("%s grid carries its flow"), kind), runtime->GetLastFluidFieldSpeed() > 1.e-3f);
+        }
+        TestEqual(TEXT("Both tagged fluids are Fluid Field sources"), fluids, 2);
+        component->Stop();
+        component->DestroyComponent();
+        world->DestroyWorld(false);
+        return success;
+    };
+    for (auto index = 0; index < FMath::Max(1, repeat); ++index)
     {
-        auto* runtime = Cast<ULiberaGpuEffectRuntime>(object);
-        if (!runtime || !runtime->HasRuntimeState() || !runtime->GetFluidField()) continue;
-        ++fluids;
-        const auto* kind = runtime->IsFluid3D() ? TEXT("Fluid 3D") : TEXT("Fluid 2D");
-        AddInfo(FString::Printf(TEXT("%s (%s): %d grids read back, newest max speed %.3f m/s"), kind, *runtime->GetFluidField()->Tags[0],
-            runtime->GetFluidFieldDeliveries(), runtime->GetLastFluidFieldSpeed()));
-        TestTrue(FString::Printf(TEXT("%s grid arrives for Collect Libera Fluids"), kind), runtime->GetFluidFieldDeliveries() > 0);
-        TestTrue(FString::Printf(TEXT("%s grid carries its flow"), kind), runtime->GetLastFluidFieldSpeed() > 1.e-3f);
+        if (repeat > 1) AddInfo(FString::Printf(TEXT("round %d of %d"), index + 1, repeat));
+        if (!round() || HasAnyErrors()) break;
     }
-    TestEqual(TEXT("Both tagged fluids are Fluid Field sources"), fluids, 2);
-    component->Stop();
-    component->DestroyComponent();
-    world->DestroyWorld(false);
-    return success && !HasAnyErrors();
+    return !HasAnyErrors();
 }
 #endif

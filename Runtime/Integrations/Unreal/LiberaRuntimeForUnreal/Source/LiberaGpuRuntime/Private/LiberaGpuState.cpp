@@ -397,11 +397,13 @@ void FLiberaGpuState::Dispatch(FRHICommandListImmediate& commandList, const FLib
     if (bFluid2D)
     {
         DispatchFluid(commandList, frame);
+        ++StepsRecorded;
         return;
     }
     if (Volume)
     {
         Volume->Dispatch(commandList, frame.Delta, frame.WorldFields.Get(), FieldReadback.Get(), *ProfileName, FluidField.Get());
+        ++StepsRecorded;
         return;
     }
     DispatchParticles(commandList, frame, ParticleResources);

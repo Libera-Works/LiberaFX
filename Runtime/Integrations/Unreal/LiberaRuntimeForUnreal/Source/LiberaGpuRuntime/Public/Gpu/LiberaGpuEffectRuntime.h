@@ -331,6 +331,8 @@ public:
     bool ReadPoolSlotForTest(uint64& pool, int32& slot);
     // #296 tests: the steps this system was given (game thread) and the steps recorded for it (render thread).
     void ReadStepCountsForTest(uint32& given, uint32& recorded);
+    // #299 tests: whether a Field collects this fluid's grid (its readback runs) and the readbacks still in flight.
+    void ReadFluidFieldStateForTest(bool& enabled, int32& pending);
     // #250 tests: the previous-step copy and the particles drawn (the blend of the copy and the live buffer while
     // blended, else the live buffer), the first `count` 80-byte particles of each.
     bool ReadRenderBlendForTest(int32 count, TArray<uint8>& previous, TArray<uint8>& drawn, bool& blended, FString& report);

@@ -108,6 +108,20 @@ void ULiberaGpuEffectRuntime::ReadStepCountsForTest(uint32& given, uint32& recor
     recorded = State ? State->StepsRecorded.load() : 0u;
 }
 
+void ULiberaGpuEffectRuntime::ReadFluidFieldStateForTest(bool& enabled, int32& pending)
+{
+    enabled = false;
+    pending = 0;
+    if (!State || !State->FluidField) return;
+    auto state = State;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuTestFluidField)([state, &enabled, &pending](FRHICommandListImmediate&)
+    {
+        enabled = state->FluidField->bEnabled.load();
+        for (const auto inFlight : state->FluidField->bPending) pending += inFlight ? 1 : 0;
+    });
+    FlushRenderingCommands();
+}
+
 bool ULiberaGpuEffectRuntime::ReadSpawnStateForTest(TArray<uint32>& words, FString& report)
 {
     words.Reset();
