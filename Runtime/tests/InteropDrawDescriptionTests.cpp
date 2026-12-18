@@ -147,7 +147,7 @@ void crafted()
         "sortGroups":[{"name":"Default","globalOrder":0},{"name":"Front","globalOrder":5}],
         "cpuParticleVersion":1,"cpuParticles":[{"kind":"ribbon","nodeId":"11111111-1111-1111-1111-111111111111","assetPath":"/Game/Ribbon",
         "materials":[{"slot":0,"path":"/Game/M"}],"textures":[],"billboard":false,
-        "viewDependent":17,"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","padding":0,"extent":[1,2,3]},
+        "viewDependent":9,"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","padding":0,"extent":[1,2,3]},
         "inputs":[{"id":"width","width":1,"sourceNodeId":null,"sourceComponent":0,"defaults":[1],"materialParameter":null},
         {"id":"tint","width":4,"sourceNodeId":"22222222-2222-2222-2222-222222222222","sourceComponent":0,"defaults":[1,1,1,1],
          "materialParameter":{"name":"Tint","kind":"vector","slot":0,"association":0,"index":-1}},
