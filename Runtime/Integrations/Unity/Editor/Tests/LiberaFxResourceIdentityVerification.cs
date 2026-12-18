@@ -604,7 +604,7 @@ namespace LiberaFx.Unity.Editor
 
         private static bool HasMesh(GameObject owner, Mesh mesh) =>
             owner && owner.GetComponent<LiberaFxSpawnableComponent>().InspectDrawNodes()
-                .SelectMany(node => node.Submissions).Any(draw => draw.enabled && draw.mesh == mesh);
+                .SelectMany(node => node.Submissions).Any(draw => draw.enabled && draw.ModelMesh == mesh);
 
         private static bool PreviewTime(LiberaFxUnityResourceIdentityConnection connection, double time)
         {
@@ -660,7 +660,7 @@ namespace LiberaFx.Unity.Editor
             var previousLayer = renderer.layer;
             try
             {
-                Require(renderer.mesh == mesh && renderer.enabled && renderer.material == material,
+                Require(renderer.ModelMesh == mesh && renderer.enabled && renderer.material == material,
                     "Mapped package did not instantiate the exact WSS-delivered model and material.");
                 renderer.layer = 31;
                 var camera = cameraObject.AddComponent<Camera>();

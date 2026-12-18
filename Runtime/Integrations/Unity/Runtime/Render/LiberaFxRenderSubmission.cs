@@ -229,6 +229,9 @@ namespace LiberaFx.Unity
         private bool registered;
 
         internal Mesh mesh;
+        // #285 stage 2 (inspection): the model this submission draws; on the vertex-expansion route `mesh` holds copies of it.
+        internal Mesh expandedFrom;
+        internal Mesh ModelMesh => expandedFrom ? expandedFrom : mesh;
         internal Material material;
         internal Matrix4x4 matrix { get; private set; }
         internal int layer;
@@ -709,6 +712,7 @@ namespace LiberaFx.Unity
                 }
             }
             mesh = null;
+            expandedFrom = null;
             material = null;
             owner = null;
         }

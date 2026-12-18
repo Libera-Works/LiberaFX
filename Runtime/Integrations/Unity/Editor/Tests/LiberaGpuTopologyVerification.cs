@@ -97,7 +97,8 @@ namespace LiberaFx.Unity.Editor
                         var position = points[p * 3];
                         var along = points[p * 3 + 2];
                         Require(float.IsFinite(position.x) && float.IsFinite(position.y) && float.IsFinite(position.z) && position.w >= 0,
-                            names[i] + " points are finite with nonnegative widths.");
+                            names[i] + " points are finite with nonnegative widths (point " + p + " of " + built + ": position " +
+                            position.ToString("R") + ", along " + along.ToString("R") + "; " + report.TrimEnd() + ").");
                         Require(along.x >= -1e-4f && along.y >= -1e-4f && along.y <= 1 + 1e-4f, names[i] + " u and the taper run along the strips.");
                     }
                     var shown = (int)Math.Min(built, (uint)(points.Length / 3));

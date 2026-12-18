@@ -34,6 +34,9 @@ namespace LiberaFx.Unity
         readonly int totalIndices;
         ComputeBuffer source, sourceIndices;
         GraphicsBuffer positions, frames, extras, indices;
+        // Bound to a kernel's unused stream (no normals, no stream 2). Never the position stream: D3D11 keeps one resource
+        // in one UAV slot, so aliasing it unbound _Positions and the copies kept the Mesh's uninitialised vertices.
+        GraphicsBuffer unusedStream;
         int capacity, drawn = -1;
         bool disposed;
 
@@ -233,9 +236,11 @@ namespace LiberaFx.Unity
             shader.SetBuffer(verticesKernel, InstancesId, instances);
             shader.SetBuffer(verticesKernel, SourceId, source);
             shader.SetBuffer(verticesKernel, PositionsId, positions);
-            // A kernel's unused streams still need a binding: the positions stand in.
-            shader.SetBuffer(verticesKernel, FramesId, frames ?? positions);
-            shader.SetBuffer(verticesKernel, ExtrasId, extras ?? positions);
+            // A kernel's unused streams still need a binding: a small buffer of their own stands in.
+            if ((frames == null || extras == null) && unusedStream == null)
+                unusedStream = new GraphicsBuffer(GraphicsBuffer.Target.Raw, 4, 4);
+            shader.SetBuffer(verticesKernel, FramesId, frames ?? unusedStream);
+            shader.SetBuffer(verticesKernel, ExtrasId, extras ?? unusedStream);
             Dispatch(verticesKernel, (long)count * vertexCount);
             shader.SetBuffer(indicesKernel, InstancesId, instances);
             shader.SetBuffer(indicesKernel, SourceIndicesId, sourceIndices);
@@ -301,6 +306,8 @@ namespace LiberaFx.Unity
             if (disposed) return;
             disposed = true;
             ReleaseMesh();
+            unusedStream?.Dispose();
+            unusedStream = null;
             source?.Release();
             sourceIndices?.Release();
             source = sourceIndices = null;

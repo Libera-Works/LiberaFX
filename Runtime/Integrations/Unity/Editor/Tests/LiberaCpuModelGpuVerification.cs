@@ -61,6 +61,12 @@ ENDCG } } }";
                 cameraObject.transform.LookAt(new Vector3(0, 1, 0));
                 Parity(Path.Combine(root, "model-draw", "Cube.lfxp"), "/Game/LiberaFxSamples/Cube.Cube", "builtin:unlit-color", cube, 45);
                 Parity(Path.Combine(root, "direct-model.lfxp"), "/Engine/BasicShapes/Cube.Cube", null, cube, 1);
+                // A model with positions only (no normals, no tangents, no UVs): its expansion has no frame stream, and the
+                // kernel's unused streams must not alias the position stream (they did: the copies kept the Mesh's
+                // uninitialised vertices; found by LiberaFluid2DDrawConsumersVerification).
+                var bare = new Mesh { name = "positions only", vertices = cube.vertices, triangles = cube.triangles };
+                try { Parity(Path.Combine(root, "direct-model.lfxp"), "/Engine/BasicShapes/Cube.Cube", null, bare, 1); }
+                finally { Object.DestroyImmediate(bare); }
                 var shader = ShaderUtil.CreateShaderAsset(FacingShader);
                 Require(shader && shader.isSupported, "The facing test shader does not compile.");
                 var material = new Material(shader);

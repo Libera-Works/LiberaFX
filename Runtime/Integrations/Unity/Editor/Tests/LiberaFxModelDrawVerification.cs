@@ -77,10 +77,8 @@ namespace LiberaFx.Unity.Editor
             Require(component.Play() == NativeResult.Ok, "Compiled model failed to play: " + component.LastError);
             var draw = component.InspectDrawNodes().Single();
             var submission = draw.Submissions.Single();
-            // #285 stage 2: on the vertex-expansion route the submission draws the copies of the model.
-            var expanded = component.RootRenderScopeForDiagnostics?.CpuRenderersForDiagnostics?
-                .FirstOrDefault(candidate => candidate.Model != null)?.Model?.Expansion;
-            Require(submission.enabled && (submission.mesh == mesh || expanded != null && expanded.Mesh == submission.mesh && expanded.Source == mesh),
+            // #285 stage 2: on the vertex-expansion route the submission draws the copies of the model (ModelMesh is the model).
+            Require(submission.enabled && submission.ModelMesh == mesh,
                 "The public component did not submit the exact model mesh.");
             Require(submission.material == material, "The selected material did not override the model default.");
             // The Direct Draw places the model in effect space with the Libera world rotation convention

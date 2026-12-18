@@ -504,7 +504,7 @@ namespace LiberaFx.Unity.Editor
             {
                 foreach (var renderer in draw.Submissions)
                 {
-                    if (!renderer.enabled || renderer.mesh != sphereMesh || renderer.material != sharedMaterial)
+                    if (!renderer.enabled || renderer.ModelMesh != sphereMesh || renderer.material != sharedMaterial)
                     {
                         continue;
                     }

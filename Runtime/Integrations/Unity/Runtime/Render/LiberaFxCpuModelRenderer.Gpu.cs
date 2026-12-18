@@ -176,6 +176,7 @@ namespace LiberaFx.Unity
                 var submission = new LiberaFxRenderSubmission(state, statistics)
                     { owner = parent, useMeshRendererLighting = true, sort = definition.sort };
                 submission.Configure(gpuMesh, materials[slot], slot, parent.gameObject.layer, statistics);
+                submission.expandedFrom = expansion.Source;
                 gpuSubmissions[slot] = submission;
                 gpuStates[slot] = state;
             }

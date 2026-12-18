@@ -170,7 +170,7 @@ namespace LiberaFx.Unity.Editor
                 var draw = System.Linq.Enumerable.Single(component.InspectDrawNodes());
                 var renderer = System.Linq.Enumerable.Single(draw.Submissions);
                 Require(component.ActiveRenderScopeCount == 1 && renderer.enabled &&
-                    renderer.mesh == mesh && renderer.material == material && renderer.layer == 31,
+                    renderer.ModelMesh == mesh && renderer.material == material && renderer.layer == 31,
                     "The root renderer did not bind the built-in cube and test material.");
                 var matrix = draw.worldMatrix;
                 var properties = renderer.properties;
@@ -212,7 +212,7 @@ namespace LiberaFx.Unity.Editor
 
                     var retained = System.Linq.Enumerable.Single(component.InspectDrawNodes());
                     Require(component.ActiveRenderScopeCount == 1 && retained == draw &&
-                        renderer.enabled && renderer.mesh == mesh && renderer.material == material &&
+                        renderer.enabled && renderer.ModelMesh == mesh && renderer.material == material &&
                         retained.worldMatrix.Equals(matrix), "Paused root replaced or changed the renderer snapshot.");
                     Require(properties.GetColor(colorId).Equals(tint) && CountRedPixels() > 32,
                         "Paused root did not retain its material tint and visible red frame.");
