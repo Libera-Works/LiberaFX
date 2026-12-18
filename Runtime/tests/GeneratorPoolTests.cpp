@@ -409,6 +409,102 @@ void lifecycleTests()
     extended.reset();
     LIBERAFX_CHECK(context.cleanupCalls == beforeCleanup + 1 && context.cleanupEnqueue == Result::Busy);
 }
+
+// #297: nodes that only read constants keep their values between evaluations. A parameter write still appears at the
+// next evaluation and not before it; a value the host wrote over is put back by the next evaluation.
+void constantNodeTests(const liberafx::Program& program, bool addsTime)
+{
+    using liberafx::Result;
+    alignas(16) auto work = std::array<double, 128>{};
+    alignas(16) auto defaults = std::array<double, 128>{};
+    auto instance = liberafx::Instance{};
+    LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
+    const std::uint8_t amount[16]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    const std::uint8_t sum[16]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3};
+    const auto run = [&](double time) {
+        LIBERAFX_CHECK(instance.updateAsync(time, inlineJob, nullptr) == Result::Ok && instance.result() == Result::Ok);
+    };
+    const auto is = [&](const std::uint8_t* node, double expected) {
+        auto value = 0.0;
+        return instance.value(node, value) == Result::Ok && value == expected;
+    };
+    const auto time = [&](double value) { return addsTime ? value : 0.0; };
+    LIBERAFX_CHECK(instance.setParameter(amount, 0, 0, 7) == Result::Ok);
+    for (auto frame = 0; frame < 3; ++frame)
+    {
+        run(frame);
+        LIBERAFX_CHECK(is(amount, 7) && is(sum, 7 + time(frame)));
+    }
+    LIBERAFX_CHECK(instance.setParameter(amount, 0, 0, 9) == Result::Ok);
+    LIBERAFX_CHECK(is(amount, 7) && is(sum, 7 + time(2)));
+    run(3);
+    LIBERAFX_CHECK(is(amount, 9) && is(sum, 9 + time(3)));
+    run(4);
+    auto handle = liberafx::ValueHandle{};
+    LIBERAFX_CHECK(instance.bindValue(amount, handle) == Result::Ok);
+    const double over[4]{20};
+    LIBERAFX_CHECK(instance.overrideValue(handle, over) == Result::Ok);
+    LIBERAFX_CHECK(is(amount, 20) && is(sum, 20 + time(4)));
+    run(5);
+    LIBERAFX_CHECK(is(amount, 9) && is(sum, 9 + time(5)));
+    // A value that overflows fails at every evaluation until the parameter is written again.
+    if (!addsTime)
+    {
+        const std::uint8_t other[16]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
+        LIBERAFX_CHECK(instance.setParameter(amount, 0, 0, 3e38) == Result::Ok &&
+                       instance.setParameter(other, 0, 0, 3e38) == Result::Ok);
+        for (auto frame = 6; frame < 8; ++frame)
+            LIBERAFX_CHECK(instance.updateAsync(frame, inlineJob, nullptr) == Result::Ok &&
+                           instance.result() == Result::NonFinite);
+        LIBERAFX_CHECK(instance.setParameter(other, 0, 0, 0) == Result::Ok &&
+                       instance.setParameter(amount, 0, 0, 1) == Result::Ok);
+        run(8);
+        LIBERAFX_CHECK(is(sum, 1));
+    }
+}
+
+// #297: a pool grows in blocks; the instances keep their own values, and the memory budget and the maximum still hold.
+void blockGrowthTests(const liberafx::Program& program)
+{
+    using liberafx::Result;
+    const std::uint8_t container[16]{1};
+    const std::uint8_t sum[16]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3};
+    const auto fill = [&](std::size_t maximum, std::size_t budget, std::size_t prepared) {
+        auto pool = std::unique_ptr<liberafx::GeneratorPool>{};
+        LIBERAFX_CHECK(liberafx::GeneratorPool::create(program, container, maximum, budget, 256, pool) == Result::Ok);
+        if (prepared) LIBERAFX_CHECK(pool->prepareStorage(prepared) == Result::Ok);
+        auto ids = std::vector<liberafx::GeneratorInstanceId>{};
+        for (;;)
+        {
+            auto capture = liberafx::GeneratorCapture{};
+            capture.nodeId[15] = 1;
+            capture.value = static_cast<double>(ids.size());
+            auto id = liberafx::GeneratorInstanceId{};
+            const auto result = pool->spawn(0, &capture, 1, id);
+            LIBERAFX_CHECK(pool->reservedBytes() <= budget);
+            if (result != Result::Ok)
+            {
+                LIBERAFX_CHECK(result == Result::InsufficientWork);
+                break;
+            }
+            ids.push_back(id);
+        }
+        for (auto frame = 1; frame < 3; ++frame)
+            for (const auto id : ids) LIBERAFX_CHECK(pool->evaluate(id, frame) == Result::Ok);
+        for (auto index = std::size_t{}; index < ids.size(); ++index)
+        {
+            auto value = std::array<double, 4>{};
+            auto width = std::uint8_t{};
+            LIBERAFX_CHECK(pool->value(ids[index], sum, value.data(), width) == Result::Ok &&
+                           value[0] == static_cast<double>(index) + 2);
+        }
+        return ids.size();
+    };
+    const auto large = std::size_t{16} << 20;
+    LIBERAFX_CHECK(fill(1, large, 0) == 1 && fill(100, large, 0) == 100 && fill(100, large, 37) == 100);
+    const auto limited = fill(200, 256 * 1024, 0);
+    LIBERAFX_CHECK(limited > 8 && limited < 200 && fill(200, 256 * 1024, 5) == limited);
+}
 }
 
 int main()
@@ -435,6 +531,16 @@ int main()
     auto currentChild = runtime_test_fixture::promoteSimpleProgram(childBytes);
     auto child = liberafx::Program{};
     LIBERAFX_CHECK(liberafx::Program::load(currentChild.data(), currentChild.size(), child) == liberafx::Result::Ok);
+    constantNodeTests(child, true);
+    blockGrowthTests(child);
+    {
+        auto constantBytes = childBytes;
+        constantBytes[12 + 44 + 16] = 1; // the second node is a Float too: every node only reads constants
+        auto current = runtime_test_fixture::promoteSimpleProgram(constantBytes);
+        auto constants = liberafx::Program{};
+        LIBERAFX_CHECK(liberafx::Program::load(current.data(), current.size(), constants) == liberafx::Result::Ok);
+        constantNodeTests(constants, false);
+    }
     {
         alignas(16) auto ioWork = std::array<double, 128>{};
         alignas(16) auto ioDefaults = std::array<double, 128>{};

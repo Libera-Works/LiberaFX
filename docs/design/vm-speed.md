@@ -332,7 +332,7 @@ per-particle Call into gathering its inputs from the columns, the node body, and
   about 110, Point Set Sample about 75. World Field is 94–99 % of the value time of `FieldWebLines`,
   `FieldNoiseSphere`, `FieldSdfCrawl` and `FieldParticleVortex`.
 - Some field samples spend most of their frame outside the VM (`FieldVortexPuff`: about 0.06 ms of values in 0.6 ms):
-  #298.
+  [below](#outside-the-vm).
 
 **Flat Call entry (built).** The per-particle loop lists the words to gather, check and write once per block and runs
 three flat loops per particle instead of loops over slots and words: the same copies, checks and order, so the bits
@@ -490,16 +490,25 @@ at 256 KiB, which avoids the matrix fixture's loss, but the footprint does not l
 the sweep). By the rule "a pass that shows no gain stops there", pass 3 is not built. Recheck it if a later change
 makes the per-step cost small next to memory traffic.
 
-### Later: constant moves in root and child programs
+### Constant moves in root and child programs (#297)
 
 Root, child Effect Graph and Render Graph programs (not optimized) hold 10,646 instructions in the samples, templates
 and fixtures, 2,861 of them constant moves (a Float / Vector / Color node copying its parameter). Run there, passes 1–2
 would remove at most 3,130 instructions and 801 of the moves (an upper bound: it ignores readers outside the program).
 They do not run there: games edit those programs' parameters by node (PMAP, `setParameter`) and hosts read values by
-node, so merging or dropping a node would drop its parameter record. The step that fits these programs is **constant
-move forwarding**: readers of a constant move read its parameter words directly, so an edit still reaches them and the
-node keeps its record. It needs the dirty-flag refresh (pure refresh skips nodes whose inputs did not change) to
-follow parameter words, not only producer nodes. #276 measured these moves as most of a child instance's ~21 nodes.
+node, so merging or dropping a node would drop its parameter record. #276 measured these moves as most of a child instance's ~21 nodes.
+
+**Constant move forwarding was the plan and is not what was built.** Readers that take the parameter words directly see
+a write at once. A moved value changes only at the next evaluation, and Signals, deferred Signals and the pure refresh
+read values between the two, so forwarding would change results, not only speed.
+
+**Built instead: the nodes that only read constants run once, then again after a write.** At load the program lists the
+nodes to run while nothing was written (`steadyNodes`, `LbVfxProgram.cpp`). Left out are unguarded table operations
+whose inputs are constant words or the results of such operations, so `ComposeMatrix` of constants goes too, not only
+moves. The instance keeps their values. `setParameter` and `overrideValue` mark the instance, and its next evaluation
+runs every node. A write therefore appears exactly when it did before, values stay readable by node, and the dirty
+refresh needs no change. A failed evaluation, a debugger or a node profiler also runs every node. Every root, child and
+Render Graph program gets this, whatever its nodes are. Results: cpu-particle-speed.md, Step 3.
 
 Naming (#291): the IR and its passes belong to the CPU converter, named by the same rule as the GPU converter
 (`Converter/Gpu` today). The rename is #291's; the IR code should not pick a third name in the meantime.
@@ -514,6 +523,41 @@ there). The decision is the coordinator's.
 After C (2026-12-17, `CpuFountain-10000`, 1 lane, interleaved): fused 0.173 ms per frame, the same graph with the
 fusion off 0.188 ms (+9 %). The generic chain (Age, Lifetime, Divide, Clamp, Subtract, Compose) still pays the
 per-call setup of two built-in calls per block, so the fusion stays until D divides that setup by the chunk.
+
+<a id="outside-the-vm"></a>
+## Outside the VM: the World Field work of a frame (#298)
+
+Measured with new phases around the World Field frame (`field_capture`, `field_linger_step`, `field_linger_deposit`,
+`field_bind` and its linger / points parts, `field_simulation`, `field_unbind`). It is not the gather of the published
+Fields (`field_capture` is 0.0003–0.12 ms). Two steps on grids took the time, whatever the effect draws:
+
+- the **lingering wind** (a Field with Linger): one hash map entry per 1 m cell, walked and looked up seven times per
+  cell each frame, with about 5,000 allocations a frame. Now sorted rows of 16 cells, walked once, no allocation.
+- the **Simulation Field** (Velocity / Fluid): a bounds test for every neighbour read in 20 pressure iterations. Now
+  grids with a one-cell border at rest, and the working grids are reused.
+
+Both are the steps themselves, so every Field with Linger and every Simulation Field gains, whatever feeds it. Release
+builds, one lane, 300 frames after no warm-up, five interleaved rounds under the measure lock, median ms per frame
+(2026-12-18):
+
+| Sample | Before | After | What ran |
+| --- | --- | --- | --- |
+| `FieldVortexPuff` | 2.051 | 0.890 | Simulation Field, 24 × 16 × 16 cells, Fluid |
+| `FieldImplodeExplode` | 0.652 | 0.134 | Linger |
+| `FieldExplosion` | 0.703 | 0.154 | Linger |
+| `FieldParticleVortex` | 0.385 | 0.398 | neither |
+| `FieldWebLines` | 0.740 | 0.738 | neither |
+| `CpuFountain` | 0.013 | 0.013 | no Field |
+
+Bits: the checksum of every frame of all 94 sample packages is unchanged (plain, fixed step 30 Hz, changing time scale;
+1, 2 and 8 lanes). The lingering wind used to add neighbours in the order of the standard library's hash map, which
+differs between platforms; the order is now fixed.
+
+What is left in the Simulation Field's step is mostly sampling its Source Field at each cell (about 60 %), which #292
+changes; then advection and the pressure iterations. The step runs on one thread.
+
+The sections also show without the phase-timer build: `Measure CPU cost` in the editor and `libera_statistics` over MCP
+name World Fields, the lingering wind and the Simulation Fields.
 
 <a id="f-curve-tables"></a>
 ## F-Curve tables
