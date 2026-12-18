@@ -473,10 +473,7 @@ auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result 
   if (result == Result::Ok) {
     result = host.finishIfQuiescent();
   }
-  if (result != Result::Ok) {
-    host.failure = result;
-  }
-  return result;
+  return host.recordOperationResult(result);
 }
 
 auto SpawnableHost::fireGameSignal(const char *name) -> Result {
@@ -558,10 +555,7 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
   if (result == Result::Ok) {
     result = host.finishIfQuiescent();
   }
-  if (result != Result::Ok) {
-    host.failure = result;
-  }
-  return result;
+  return host.recordOperationResult(result);
 }
 
 auto SpawnableHost::setGameProperty(const char *name, const double *values,

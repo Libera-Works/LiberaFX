@@ -308,10 +308,7 @@ auto SpawnableHost::requestNaturalEndImpl() -> Result {
   if (result == Result::Ok) {
     result = host.finishIfQuiescent();
   }
-  if (result != Result::Ok) {
-    host.failure = result;
-  }
-  return result;
+  return host.recordOperationResult(result);
 }
 
 auto SpawnableHost::stop() -> Result {

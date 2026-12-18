@@ -1,4 +1,5 @@
 #include "liberafx/LbInterop.h"
+#include "liberafx/LbInteropGameTags.h"
 #include <array>
 #include <cmath>
 #include <cstdlib>
@@ -25,10 +26,10 @@ auto read(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 }
 struct Host final {
     LiberaSpawnableHostHandle value = 0;
-    explicit Host(const std::vector<std::uint8_t>& bytes)
+    explicit Host(const std::vector<std::uint8_t>& bytes, std::uint32_t eventCapacity = 32)
     {
         require(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 4 * 1024 * 1024,
-            32, 10000, &value) == LIBERA_OK, "Cannot load Game I/O package.");
+            eventCapacity, 10000, &value) == LIBERA_OK, "Cannot load Game I/O package.");
     }
     ~Host() { if (value) libera_spawnable_host_release(value); }
 };
@@ -223,6 +224,53 @@ void verifyUnknownSignal(const std::filesystem::path& folder)
     require(libera_spawnable_host_advance(host.value, 3.0 / 60, 1.0 / 60) == LIBERA_OK,
         "An unknown signal node of an instance ended the effect.");
 }
+// #290: a full event queue during a Signal or a natural end is recoverable, as during an advance: drain, advance, and
+// the queued work finishes once.
+void verifyFullQueue(const std::filesystem::path& folder)
+{
+    const auto bytes = read(folder / "InstanceGameIo.lfxp");
+    for (const auto naturalEnd : {false, true}) {
+        auto host = Host(bytes, 2);
+        require(libera_spawnable_host_advance(host.value, 0, 0) == LIBERA_OK, "Full queue: initial advance failed.");
+        auto result = static_cast<LiberaResult>(LIBERA_OK);
+        auto fired = 0u;
+        while (result == LIBERA_OK && fired < 8) {
+            result = libera_spawnable_host_fire_game_signal(host.value, "spawn");
+            ++fired;
+        }
+        require(result == LIBERA_QUEUE_REJECTED && fired == 3, "A queue of 2 must refuse the third spawn's event.");
+        if (naturalEnd)
+            require(libera_spawnable_host_request_natural_end(host.value) == LIBERA_QUEUE_REJECTED,
+                "A natural end with a full queue must say so.");
+        auto spawns = spawned(host).size();
+        require(libera_spawnable_host_advance(host.value, 0, 0) == LIBERA_OK, naturalEnd
+            ? "A full event queue during a natural end ended the effect."
+            : "A full event queue during a signal ended the effect.");
+        spawns += spawned(host).size();
+        require(spawns == fired, "Every firing must spawn exactly once, the one that found the queue full too.");
+        require(libera_spawnable_host_advance(host.value, 1.0 / 60, 1.0 / 60) == LIBERA_OK &&
+            libera_spawnable_host_fire_game_signal(host.value, "spawn") == (naturalEnd ? LIBERA_NOT_READY : LIBERA_OK),
+            "The effect is not in the state it was asked for after the queue was drained.");
+    }
+}
+// #290: a tag Stop whose Signal finds the queue full was heard: it counts as signalled, and a repeated Stop sends nothing.
+void verifyFullQueueStop(const std::filesystem::path& folder)
+{
+    auto host = Host(read(folder / "InstanceGameIo.lfxp"), 2);
+    require(libera_spawnable_host_advance(host.value, 0, 0) == LIBERA_OK &&
+        libera_spawnable_host_fire_game_signal(host.value, "spawn") == LIBERA_OK &&
+        libera_spawnable_host_fire_game_signal(host.value, "spawn") == LIBERA_OK, "Full queue stop: setup failed.");
+    constexpr auto stop = 3u;
+    auto outcome = std::uint32_t{};
+    require(libera_spawnable_host_apply_game_tag_operation(host.value, stop, "spawn", &outcome) == LIBERA_OK && outcome == 1,
+        "A Stop Signal that found the queue full must count as signalled.");
+    auto spawns = spawned(host).size();
+    require(libera_spawnable_host_advance(host.value, 0, 0) == LIBERA_OK, "Full queue stop: the effect ended.");
+    require(libera_spawnable_host_apply_game_tag_operation(host.value, stop, "spawn", &outcome) == LIBERA_OK && outcome == 2,
+        "A repeated Stop must send nothing.");
+    spawns += spawned(host).size();
+    require(spawns == 3, "The Stop Signal must arrive exactly once.");
+}
 }
 
 auto main() -> int
@@ -233,6 +281,8 @@ auto main() -> int
         verifyRootMatrix(folder);
         verifySignalValues(folder);
         verifyUnknownSignal(folder);
+        verifyFullQueue(folder);
+        verifyFullQueueStop(folder);
         const auto bytes = read(std::filesystem::path(folder) / "InstanceGameIo.lfxp");
         const auto container = read(std::filesystem::path(folder) / "InstanceGameIo.container");
         require(container.size() == 16, "Invalid instance container identity.");

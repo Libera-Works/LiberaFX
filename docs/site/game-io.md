@@ -122,7 +122,7 @@ $LiberaEffectPlayer.set_game_property("Charge", PackedFloat64Array([0.8]))
 $LiberaEffectPlayer.fire_game_signal("Impact")
 ```
 
-Each call returns a result. Anything other than OK means nothing was applied: an unknown name returns *NodeNotFound*, a wrong number of values *InvalidValueType*, and an effect that is not playing *NotReady*. Events are delivered on the engine's main/game thread while the effect advances. In Godot, wait for the first process tick after `play_package` before firing an input signal; the events it causes arrive on the next advance.
+Each call returns a result. Anything other than OK means nothing was applied: an unknown name returns *NodeNotFound*, a wrong number of values *InvalidValueType*, and an effect that is not playing *NotReady*. One exception: *QueueRejected* for a signal without a value means that the effect's event queue is full. The signal was taken, and the rest of its work finishes in the next frame, so do not fire it again. Events are delivered on the engine's main/game thread while the effect advances. In Godot, wait for the first process tick after `play_package` before firing an input signal; the events it causes arrive on the next advance.
 
 An **Output Property** sends an event the first time it is evaluated and then whenever its value changes, not every frame.
 

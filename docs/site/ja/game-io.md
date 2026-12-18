@@ -122,7 +122,7 @@ $LiberaEffectPlayer.set_game_property("Charge", PackedFloat64Array([0.8]))
 $LiberaEffectPlayer.fire_game_signal("Impact")
 ```
 
-どの呼び出しも結果を返します。OK 以外のときは何も反映されていません。存在しない名前は *NodeNotFound*、値の個数違いは *InvalidValueType*、再生していないエフェクトは *NotReady* です。イベントはエフェクトが進むときに、エンジンのメイン（ゲーム）スレッドで届きます。Godot では `play_package` の後、最初の process tick を待ってから入力 Signal を送ってください。その結果のイベントは次の更新で届きます。
+どの呼び出しも結果を返します。OK 以外のときは何も反映されていません。存在しない名前は *NodeNotFound*、値の個数違いは *InvalidValueType*、再生していないエフェクトは *NotReady* です。例外が 1 つあります。値のない Signal で *QueueRejected* が返ったときは、エフェクトのイベントキューがいっぱいです。Signal は受け付けられていて、残りの処理は次のフレームで終わるので、送り直さないでください。イベントはエフェクトが進むときに、エンジンのメイン（ゲーム）スレッドで届きます。Godot では `play_package` の後、最初の process tick を待ってから入力 Signal を送ってください。その結果のイベントは次の更新で届きます。
 
 **出力プロパティ** は、最初に評価されたときと値が変わったときにだけイベントを送ります。毎フレームではありません。
 

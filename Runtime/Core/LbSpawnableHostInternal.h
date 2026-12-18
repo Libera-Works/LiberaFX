@@ -684,6 +684,16 @@ struct SpawnableHost::Impl final {
   bool rootForced = false;
   bool retainForPool = false;
   Result failure = Result::Ok;
+  // #290: the end of a signal or a natural end between advances. A full event queue leaves the work pending, as during
+  // an advance: the game drains the events and the next advance finishes it. Any other error ends the effect.
+  auto recordOperationResult(Result result) -> Result {
+    if (result == Result::QueueRejected) {
+      pendingPump = true;
+    } else if (result != Result::Ok) {
+      failure = result;
+    }
+    return result;
+  }
 
   auto topologyOutputStatus() const noexcept -> Result {
     if (topologyOutputQuarantined) {

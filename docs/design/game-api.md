@@ -144,7 +144,8 @@ of each item.
    wrong name must not fail the effect. *Confirmed and fixed in Core*, with the same fault in `dispatchSignal` and the
    instance form of `notifyEndRequest` (an unknown node id). Test: `liberafx_instance_game_io_tests`.
 2. **A full event queue during a Signal** is stored as a permanent failure the same way; during an advance the same
-   condition is recoverable.
+   condition is recoverable. *Confirmed and fixed in Core* for signals and the natural end: the work stays pending and
+   the next advance finishes it once. Test: `liberafx_instance_game_io_tests`.
 3. **Unreal's outer component overwrites the time scale.** It copies its own `PlayRate` to the inner component every
    tick, while `FindEffectsByGameTags` returns the *inner* component. "Find by tag, then set the time scale" lasts
    until the next tick.
