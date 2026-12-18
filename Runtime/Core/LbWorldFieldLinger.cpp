@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 
 // The world's shared wind grid (world-layers.md §4.6 "lingering wind").
 namespace liberafx::world_field
@@ -20,32 +21,170 @@ std::uint32_t LingerGrid::intern(const std::vector<std::string> &tags)
     return static_cast<std::uint32_t>(tagSets_.size() - 1);
 }
 
+namespace world_field_linger_detail
+{
+constexpr std::int64_t kLbSignOffset = std::int64_t{1} << 31;
+std::uint64_t pack(std::int64_t high, std::int64_t low) noexcept
+{
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(high)) << 32) | static_cast<std::uint32_t>(low);
+}
+std::int64_t floorDiv(std::int64_t value, std::int64_t by) noexcept
+{
+    return value >= 0 ? value / by : -((by - 1 - value) / by);
+}
+} // namespace world_field_linger_detail
+using namespace world_field_linger_detail;
+
+LingerGrid::Key LingerGrid::Key::of(std::uint32_t tags, std::int64_t z, std::int64_t y, std::int64_t row) noexcept
+{
+    return {pack(tags, z + kLbSignOffset), pack(y + kLbSignOffset, row + kLbSignOffset)};
+}
+std::int64_t LingerGrid::Key::z() const noexcept { return static_cast<std::int64_t>(high & 0xffffffffu) - kLbSignOffset; }
+std::int64_t LingerGrid::Key::y() const noexcept { return static_cast<std::int64_t>(low >> 32) - kLbSignOffset; }
+std::int64_t LingerGrid::Key::row() const noexcept { return static_cast<std::int64_t>(low & 0xffffffffu) - kLbSignOffset; }
+
+void LingerGrid::clear() noexcept
+{
+    rows_.clear();
+    cells_ = 0;
+}
+
 void LingerGrid::step(double dt)
 {
-    if (!(dt > 0) || cells_.empty()) return;
+    if (!(dt > 0) || rows_.empty()) return;
     // Spread to the six neighbours (explicit diffusion, at most 1/6 per step), then fade.
     const auto k = std::min(1.0 / 6.0, dt * 0.5);
-    auto next = std::unordered_map<Key, Cell, KeyHash>{};
-    next.reserve(cells_.size() * 2);
-    for (const auto &[key, cell] : cells_)
+    const auto keep = 1.0 - 6.0 * k;
+    shares_.resize(rows_.size());
+    auto lastTau = -1.0, lastFade = 1.0;
+    for (std::size_t index = 0; index < rows_.size(); ++index)
     {
-        const auto fade = cell.held ? 1.0 : liberafx::math::deterministic::exp(-dt / cell.tau);
-        auto add = [&](const Key &target, double share) {
-            auto &into = next[target];
-            for (auto axis = 0; axis < 3; ++axis) into.v[axis] += cell.v[axis] * share * fade;
-            into.tau = std::max(into.tau, cell.tau);
-        };
-        add(key, 1.0 - 6.0 * k);
-        const std::int32_t offsets[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        if (k > 0)
-            for (const auto &o : offsets) add(Key{key.tags, key.x + o[0], key.y + o[1], key.z + o[2]}, k);
+        const auto &row = rows_[index];
+        double fade[kRowCells];
+        for (auto x = 0; x < kRowCells; ++x)
+        {
+            fade[x] = 1.0;
+            if (!(row.tau[x] > 0) || ((row.held >> x) & 1u) != 0) continue;
+            if (row.tau[x] != lastTau)
+            {
+                lastTau = row.tau[x];
+                lastFade = liberafx::math::deterministic::exp(-dt / lastTau);
+            }
+            fade[x] = lastFade;
+        }
+        auto &share = shares_[index];
+        for (auto axis = 0; axis < 3; ++axis)
+            for (auto x = 0; x < kRowCells; ++x)
+            {
+                share.keep[axis][x] = row.v[axis][x] * keep * fade[x];
+                share.give[axis][x] = row.v[axis][x] * k * fade[x];
+            }
     }
-    for (auto it = next.begin(); it != next.end();)
+    // Every row next to a row may hold wind now. The rows are sorted, so the seven lists "each row, moved by one step
+    // of a direction" are sorted too, and one walk over all seven meets each output row once with its sources.
+    // The order of the directions is the order the shares are added in: the cell itself, -x, +x, -y, +y, -z, +z.
+    const std::int64_t moves[7][3] = {{0, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}, {1, 0, 0}, {-1, 0, 0}}; // z, y, row
+    std::size_t at[7]{};
+    Key heads[7];
+    const auto count = rows_.size();
+    const auto head = [&](int move) {
+        const auto &key = rows_[at[move]].key;
+        return Key::of(key.tags(), key.z() + moves[move][0], key.y() + moves[move][1], key.row() + moves[move][2]);
+    };
+    for (auto move = 0; move < 7; ++move) heads[move] = head(move);
+    next_.clear();
+    cells_ = 0;
+    for (;;)
     {
-        const auto &v = it->second.v;
-        it = v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 1e-8 ? next.erase(it) : std::next(it);
+        auto first = -1;
+        for (auto move = 0; move < 7; ++move)
+            if (at[move] < count && (first < 0 || heads[move] < heads[first])) first = move;
+        if (first < 0) break;
+        const auto key = heads[first];
+        const Share *from[7]{};
+        const Row *source[7]{};
+        for (auto move = 0; move < 7; ++move)
+            if (at[move] < count && heads[move] == key)
+            {
+                from[move] = &shares_[at[move]];
+                source[move] = &rows_[at[move]];
+                if (++at[move] < count) heads[move] = head(move);
+            }
+        next_.emplace_back();
+        auto &out = next_.back();
+        out.key = key;
+        out.held = 0;
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            auto *v = out.v[axis];
+            for (auto x = 0; x < kRowCells; ++x) v[x] = from[0] ? from[0]->keep[axis][x] : 0.0;
+            if (from[1]) v[0] += from[1]->give[axis][kRowCells - 1];
+            if (from[0])
+            {
+                const auto *give = from[0]->give[axis];
+                for (auto x = 1; x < kRowCells; ++x) v[x] += give[x - 1];
+                for (auto x = 0; x + 1 < kRowCells; ++x) v[x] += give[x + 1];
+            }
+            if (from[2]) v[kRowCells - 1] += from[2]->give[axis][0];
+            for (auto move = 3; move < 7; ++move)
+                if (from[move])
+                    for (auto x = 0; x < kRowCells; ++x) v[x] += from[move]->give[axis][x];
+        }
+        auto *tau = out.tau;
+        for (auto x = 0; x < kRowCells; ++x) tau[x] = source[0] ? source[0]->tau[x] : 0.0;
+        if (source[0])
+            for (auto x = 0; x < kRowCells; ++x)
+            {
+                if (x > 0) tau[x] = std::max(tau[x], source[0]->tau[x - 1]);
+                if (x + 1 < kRowCells) tau[x] = std::max(tau[x], source[0]->tau[x + 1]);
+            }
+        if (source[1]) tau[0] = std::max(tau[0], source[1]->tau[kRowCells - 1]);
+        if (source[2]) tau[kRowCells - 1] = std::max(tau[kRowCells - 1], source[2]->tau[0]);
+        for (auto move = 3; move < 7; ++move)
+            if (source[move])
+                for (auto x = 0; x < kRowCells; ++x) tau[x] = std::max(tau[x], source[move]->tau[x]);
+        auto live = std::size_t{};
+        for (auto x = 0; x < kRowCells; ++x)
+        {
+            const double v[3] = {out.v[0][x], out.v[1][x], out.v[2][x]};
+            if (tau[x] > 0 && !(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 1e-8))
+            {
+                ++live;
+                continue;
+            }
+            for (auto axis = 0; axis < 3; ++axis) out.v[axis][x] = 0;
+            tau[x] = 0;
+        }
+        if (live == 0) next_.pop_back();
+        cells_ += live;
     }
-    cells_ = std::move(next);
+    rows_.swap(next_);
+}
+
+// The row of a key a deposit writes; deposits visit their keys in order, so a new row goes to the end of added_.
+LingerGrid::Row &LingerGrid::rowAt(const Key &key)
+{
+    const auto found = std::lower_bound(rows_.begin(), rows_.end(), key, [](const Row &row, const Key &value) { return row.key < value; });
+    if (found != rows_.end() && found->key == key) return *found;
+    if (added_.empty() || !(added_.back().key == key))
+    {
+        added_.emplace_back();
+        auto &row = added_.back();
+        row = Row{};
+        row.key = key;
+    }
+    return added_.back();
+}
+
+void LingerGrid::mergeAdded()
+{
+    if (added_.empty()) return;
+    next_.clear();
+    next_.reserve(rows_.size() + added_.size());
+    std::merge(rows_.begin(), rows_.end(), added_.begin(), added_.end(), std::back_inserter(next_),
+               [](const Row &a, const Row &b) { return a.key < b.key; });
+    rows_.swap(next_);
+    added_.clear();
 }
 
 void LingerGrid::deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt)
@@ -82,11 +221,15 @@ void LingerGrid::deposit(const Attractor &attractor, const std::vector<std::stri
                 double direction[3]{}, force[3]{}, nearest[3]{};
                 sampleAttractors(single, Combine::Add, p, sample, direction, force, nearest);
                 if (sample.count == 0) continue;
-                auto &cell = cells_[Key{tagIndex, static_cast<std::int32_t>(x), static_cast<std::int32_t>(y), static_cast<std::int32_t>(z)}];
-                for (auto k = 0; k < 3; ++k) cell.v[k] += (force[k] - cell.v[k]) * alpha;
-                cell.tau = std::max(cell.tau, attractor.linger);
-                cell.held = true;
+                const auto along = floorDiv(x, kRowCells);
+                auto &row = rowAt(Key::of(tagIndex, z, y, along));
+                const auto slot = static_cast<std::size_t>(x - along * kRowCells);
+                if (!(row.tau[slot] > 0)) ++cells_;
+                for (auto k = 0; k < 3; ++k) row.v[k][slot] += (force[k] - row.v[k][slot]) * alpha;
+                row.tau[slot] = std::max(row.tau[slot], attractor.linger);
+                row.held |= 1u << slot;
             }
+    mergeAdded();
 }
 
 void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, Binding &binding) const
@@ -97,14 +240,18 @@ void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, Bi
         any |= (matched[i] = queryMatches(mode, query, tagSets_[i]) ? 1 : 0) != 0;
     if (!any) return;
     std::int64_t lo[3] = {INT64_MAX, INT64_MAX, INT64_MAX}, hi[3] = {INT64_MIN, INT64_MIN, INT64_MIN};
-    for (const auto &[key, cell] : cells_)
+    for (const auto &row : rows_)
     {
-        if (!matched[key.tags]) continue;
-        const std::int64_t c[3] = {key.x, key.y, key.z};
+        if (!matched[row.key.tags()]) continue;
+        auto from = 0, to = kRowCells - 1; // a row holds at least one cell
+        while (!(row.tau[from] > 0)) ++from;
+        while (!(row.tau[to] > 0)) --to;
+        const auto start = row.key.row() * kRowCells;
+        const std::int64_t low[3] = {start + from, row.key.y(), row.key.z()}, high[3] = {start + to, low[1], low[2]};
         for (auto k = 0; k < 3; ++k)
         {
-            lo[k] = std::min(lo[k], c[k]);
-            hi[k] = std::max(hi[k], c[k]);
+            lo[k] = std::min(lo[k], low[k]);
+            hi[k] = std::max(hi[k], high[k]);
         }
     }
     if (lo[0] > hi[0]) return;
@@ -121,13 +268,17 @@ void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, Bi
     if (hi[0] + 2 - lo[0] > 64 || hi[1] + 2 - lo[1] > 64 || hi[2] + 2 - lo[2] > binding.lingerDims[2]) binding.truncated = true;
     binding.lingerCell = cell_;
     binding.linger.assign(static_cast<std::size_t>(binding.lingerDims[0] * binding.lingerDims[1] * binding.lingerDims[2]) * 3, 0.0f);
-    for (const auto &[key, cell] : cells_)
+    for (const auto &row : rows_)
     {
-        if (!matched[key.tags]) continue;
-        const std::int64_t c[3] = {key.x - lo[0], key.y - lo[1], key.z - lo[2]};
-        if (c[0] >= binding.lingerDims[0] || c[1] >= binding.lingerDims[1] || c[2] >= binding.lingerDims[2]) continue;
-        const auto index = static_cast<std::size_t>((c[2] * binding.lingerDims[1] + c[1]) * binding.lingerDims[0] + c[0]) * 3;
-        for (auto k = 0; k < 3; ++k) binding.linger[index + k] += static_cast<float>(cell.v[k]);
+        if (!matched[row.key.tags()]) continue;
+        const auto start = row.key.row() * kRowCells - lo[0], y = row.key.y() - lo[1], z = row.key.z() - lo[2];
+        if (y >= binding.lingerDims[1] || z >= binding.lingerDims[2]) continue;
+        auto *out = binding.linger.data() + (z * binding.lingerDims[1] + y) * binding.lingerDims[0] * 3;
+        for (std::int64_t x = 0; x < kRowCells; ++x)
+        {
+            if (!(row.tau[x] > 0) || start + x >= binding.lingerDims[0]) continue;
+            for (auto k = 0; k < 3; ++k) out[(start + x) * 3 + k] += static_cast<float>(row.v[k][x]);
+        }
     }
 }
 

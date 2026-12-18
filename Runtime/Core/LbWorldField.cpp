@@ -1,4 +1,6 @@
 #include "LbWorldField.h"
+#include "LbCostTiming.h"
+#include "LbPhaseTimers.h"
 #include "LbWorldFieldFluids.h"
 #include "LbWorldFieldSdf.h"
 #include "LbWorldFieldKinds.h"
@@ -452,6 +454,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         }
         else if (definition.kind == Kind::CollectParticles)
         {
+            phase_timers::Scope pointsPhase{phase_timers::Phase::FieldBindPoints};
             for (std::size_t slot = 0; slot < sourceCount_; ++slot)
             {
                 const auto &source = sources_[slot];
@@ -488,6 +491,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
                 }
                 binding.attractors.push_back(attractor);
             }
+            phase_timers::Scope lingerPhase{phase_timers::Phase::FieldBindLinger};
             if (linger_ && linger_->size() != 0) linger_->block(definition.mode, definition.queryTags, binding);
         }
         else if (definition.kind == Kind::PublishAttractor)
@@ -521,8 +525,12 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
     inWorld.bindings = &state.bindings;
     for (std::size_t index = 0; index < definitions.size(); ++index)
         if (definitions[index].kind == Kind::Simulation)
+        {
+            phase_timers::Scope simulationPhase{phase_timers::Phase::FieldSimulation};
+            const auto costPart = cost_timing::PartScope{cost_timing::Part::SimulationFields};
             detail::stepSimulation(definitions[index], state.bindings[index],
-                memory && index < memory->size() ? &(*memory)[index] : nullptr, inWorld, time);
+                memory && index < memory->size() ? &(*memory)[index] : nullptr, inWorld, time, simulationScratch_);
+        }
     return &state.view;
 }
 
@@ -784,7 +792,12 @@ void Frame::settle(LingerGrid *grid, double dt)
 {
     linger_ = grid;
     if (!grid) return;
-    grid->step(dt);
+    const auto costPart = cost_timing::PartScope{cost_timing::Part::LingeringWind};
+    {
+        phase_timers::Scope stepPhase{phase_timers::Phase::FieldLingerStep};
+        grid->step(dt);
+    }
+    phase_timers::Scope depositPhase{phase_timers::Phase::FieldLingerDeposit};
     for (const auto &attractor : attractors_)
         if (attractor.linger > 0) grid->deposit(attractor, *attractor.tags, dt);
 }

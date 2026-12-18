@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "LbPhaseTimers.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/detail/LbJson.h"
 #include "liberafx/LbTicks.h"
@@ -19,6 +20,7 @@ namespace liberafx {
 using namespace spawnable_host_detail;
 
 void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
+  phase_timers::Scope capturePhase{phase_timers::Phase::FieldCapture};
   const auto &host = *impl_;
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   // #144 stage 5: everything this effect adds crosses into the frame's Field space with O - F (double).
@@ -230,6 +232,7 @@ auto SpawnableHost::usesSceneDepth() const noexcept -> bool {
 }
 
 void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
+  phase_timers::Scope bindPhase{frame ? phase_timers::Phase::FieldBind : phase_timers::Phase::FieldUnbind};
   auto &host = *impl_;
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   // Field memory (W4) is kept in effect time. #144 stage 5: bindings resolve in the frame's Field space, reached

@@ -554,8 +554,8 @@ class LingerGrid final
   public:
     explicit LingerGrid(double cell = 1) : cell_(cell) {}
     double cell() const noexcept { return cell_; }
-    std::size_t size() const noexcept { return cells_.size(); }
-    void clear() noexcept { cells_.clear(); }
+    std::size_t size() const noexcept { return cells_; } // cells that hold wind
+    void clear() noexcept;
     // Fades and spreads every cell over dt seconds.
     void step(double dt);
     // Steers the cells within a published Field's reach toward its push within about
@@ -569,34 +569,51 @@ class LingerGrid final
     static constexpr std::size_t kMaxDeposit = 32768, kMaxBlock = 65536;
 
   private:
+    // #298: the cells in short rows along x, in the order (tag set, z, y, x). A step walks the rows in that order and
+    // adds each cell's neighbours in one fixed order, so the result does not depend on a hash table's order (which
+    // differs between standard libraries), and nothing is allocated once the buffers have grown.
+    static constexpr std::int32_t kRowCells = 16;
     struct Key final
     {
-        std::uint32_t tags = 0;
-        std::int32_t x = 0, y = 0, z = 0;
-        bool operator==(const Key &other) const noexcept
-        {
-            return tags == other.tags && x == other.x && y == other.y && z == other.z;
-        }
+        std::uint64_t high = 0, low = 0; // (tag set, z) and (y, row), each 32 bits; signed values offset by 2^31
+        static Key of(std::uint32_t tags, std::int64_t z, std::int64_t y, std::int64_t row) noexcept;
+        std::uint32_t tags() const noexcept { return static_cast<std::uint32_t>(high >> 32); }
+        std::int64_t z() const noexcept;
+        std::int64_t y() const noexcept;
+        std::int64_t row() const noexcept;
+        bool operator<(const Key &other) const noexcept { return high != other.high ? high < other.high : low < other.low; }
+        bool operator==(const Key &other) const noexcept { return high == other.high && low == other.low; }
     };
-    struct KeyHash final
+    struct Row final
     {
-        std::size_t operator()(const Key &key) const noexcept
-        {
-            auto h = std::hash<std::uint64_t>{}((std::uint64_t(std::uint32_t(key.x)) << 32) ^ std::uint32_t(key.y));
-            h ^= std::hash<std::uint64_t>{}((std::uint64_t(key.tags) << 32) ^ std::uint32_t(key.z)) + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
-            return h;
-        }
+        Key key;
+        double v[3][kRowCells];
+        double tau[kRowCells]; // 0: no cell here
+        std::uint32_t held;    // a bit per cell: written last frame, so it spreads but does not fade
     };
-    struct Cell final
+    // What a row's cells keep and give to each neighbour this step.
+    struct Share final
     {
-        double v[3]{};
-        double tau = 0;
-        bool held = false; // written last frame: it spreads but does not fade
+        double keep[3][kRowCells], give[3][kRowCells];
     };
+    Row &rowAt(const Key &key);
+    void mergeAdded();
     std::uint32_t intern(const std::vector<std::string> &tags);
     double cell_ = 1;
     std::vector<std::vector<std::string>> tagSets_;
-    std::unordered_map<Key, Cell, KeyHash> cells_;
+    std::vector<Row> rows_, next_; // sorted by key; next_ is the step's output and deposit's merge buffer
+    std::vector<Row> added_;       // rows a deposit makes, in key order
+    std::vector<Share> shares_;
+    std::size_t cells_ = 0;
+};
+
+// Working memory of the Simulation Fields' steps (LbWorldFieldSimulation.cpp), kept between frames so a step does not
+// allocate. Nothing in it outlives a step.
+struct SimulationScratch final
+{
+    std::array<std::vector<double>, 3> center; // cell centres per axis
+    std::vector<float> moved, spread;
+    std::vector<double> divergence, pressure, next;
 };
 
 class Frame final
@@ -680,6 +697,7 @@ class Frame final
     };
     std::vector<Gathered> gathered_;
     std::vector<PhysicsEvent> physics_;
+    SimulationScratch simulationScratch_; // binds run one after another
     // Published tags are copied: the engine may query after an instance is gone.
     std::deque<std::vector<std::string>> tagStore_;
     LingerGrid *linger_ = nullptr;

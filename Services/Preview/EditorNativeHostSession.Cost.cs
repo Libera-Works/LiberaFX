@@ -6,7 +6,8 @@ namespace LiberaFx.Services.Preview;
 /// #271: where the host's CPU time went since cost timing was turned on (cumulative nanoseconds, LbCostTiming.h).
 /// The rest of each frame (parent graph, Spawn and Signal routing, scheduling) is the total minus the three sections.
 /// </summary>
-public sealed record NativeCostTiming(ulong Frames, ulong TotalNs, ulong ParticlesNs, ulong ChildrenNs, ulong FieldTopologyNs);
+public sealed record NativeCostTiming(ulong Frames, ulong TotalNs, ulong ParticlesNs, ulong ChildrenNs, ulong FieldTopologyNs,
+    ulong WorldFieldsNs, ulong LingeringWindNs, ulong SimulationFieldsNs);
 
 // #271: the Statistics card's CPU cost measurement runs the host in a native effect world, on one thread or with worker
 // threads the editor starts and hands over (Form B of docs/design/thread-provider.md: LIBERA FX never starts threads).
@@ -57,7 +58,8 @@ public sealed partial class EditorNativeHostSession
         ObjectDisposedException.ThrowIf(_disposed, this);
         var data = new CostTimingData { StructSize = (uint)Marshal.SizeOf<CostTimingData>() };
         Check(Fn<ReadCost>("libera_spawnable_host_cost_timing")(_handle, ref data));
-        return new(data.Frames, data.TotalNs, data.ParticlesNs, data.ChildrenNs, data.FieldTopologyNs);
+        return new(data.Frames, data.TotalNs, data.ParticlesNs, data.ChildrenNs, data.FieldTopologyNs,
+            data.WorldFieldsNs, data.LingeringWindNs, data.SimulationFieldsNs);
     }
 
     private void ReleaseWorkerThreads()
@@ -75,7 +77,7 @@ public sealed partial class EditorNativeHostSession
     private struct CostTimingData
     {
         public uint StructSize, Reserved;
-        public ulong Frames, TotalNs, ParticlesNs, ChildrenNs, FieldTopologyNs;
+        public ulong Frames, TotalNs, ParticlesNs, ChildrenNs, FieldTopologyNs, WorldFieldsNs, LingeringWindNs, SimulationFieldsNs;
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

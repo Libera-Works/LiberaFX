@@ -98,6 +98,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cost_timing(
     out.particlesNs = values.particlesNs;
     out.childrenNs = values.childrenNs;
     out.fieldTopologyNs = values.fieldTopologyNs;
+    out.worldFieldsNs = values.worldFieldsNs;
+    out.lingeringWindNs = values.lingeringWindNs;
+    out.simulationFieldsNs = values.simulationFieldsNs;
     const auto bytes = std::min<uint32_t>(costTiming->structSize, sizeof(out));
     out.structSize = bytes;
     std::memcpy(costTiming, &out, bytes);

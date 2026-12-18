@@ -88,7 +88,8 @@ reads the host's cost timing (`Runtime/Core/LbCostTiming.h`, C ABI `libera_spawn
 branch per scope; no clock reads in games). Sections are exclusive (a scope inside another counts in its own only):
 Particles (`CpuParticleWorld::advance` minus its Point Set part), Children (`spawnRoute`, `finishRetiredInstance`),
 Field/Topology (self World Field capture and settle, the effect world's shared capture and settle and shared Point
-Sets as this host's share, Point Sets, Constrain Points and Point Set topologies). The rest ("Spawn, Signals and the
+Sets as this host's share, every reader's binding, Point Sets, Constrain Points and Point Set topologies). Parts inside
+it (#298): World Fields, and inside that the lingering wind and the Simulation Fields' steps. The rest ("Spawn, Signals and the
 rest") is the frame's wall time minus the three. Field reads and writes inside particle stages count as Particles.
 The shared timeline is held (`EditorPlayback.Hold`) while it runs; one measurement at a time. Numbers are for
 before/after comparison on the same quiet machine; rendering, GPU and the engine hand-off are not included.

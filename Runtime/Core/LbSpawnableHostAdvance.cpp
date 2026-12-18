@@ -452,6 +452,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   } selfFields;
   if (!effectWorld && usesWorldFields()) {
     const auto costScope = cost_timing::Scope{cost_timing::Section::FieldTopology}; // #271
+    const auto costPart = cost_timing::PartScope{cost_timing::Part::WorldFields}; // #298
     try {
       if (!host.selfFieldFrame) host.selfFieldFrame = std::make_unique<world_field::Frame>();
       if (!host.selfLinger) host.selfLinger = std::make_unique<world_field::LingerGrid>(1.0);

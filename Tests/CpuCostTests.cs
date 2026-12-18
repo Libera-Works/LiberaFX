@@ -57,6 +57,17 @@ internal static class CpuCostTests
         var fireworks = EffectStatisticsMeasurement.Measure(LoadSample("Fireworks"), library, 2, cpuCost: true).CpuCost!;
         Require(fireworks.Single.ChildrenMs > 0, "Fireworks' children take time: " + string.Join("; ", fireworks.Lines()));
 
+        // #298: World Fields show their part of Field/Topology, with Simulation Fields and the lingering wind inside it.
+        var puff = EffectStatisticsMeasurement.Measure(LoadSample("FieldVortexPuff"), library, 0.5, cpuCost: true).CpuCost!;
+        Require(puff.Single.SimulationFieldsMs > 0 && puff.Single.WorldFieldsMs >= puff.Single.SimulationFieldsMs &&
+                puff.Single.FieldTopologyMs >= puff.Single.WorldFieldsMs && puff.Lines().Any(line => line.Contains("Simulation Fields")) &&
+                puff.Single.ParticlesMs + puff.Single.ChildrenMs + puff.Single.FieldTopologyMs <= puff.Single.MeanMs + 1e-9,
+            "FieldVortexPuff's Simulation Field takes time: " + string.Join("; ", puff.Lines()));
+        var explosion = EffectStatisticsMeasurement.Measure(LoadSample("FieldExplosion"), library, 0.5, cpuCost: true).CpuCost!;
+        Require(explosion.Single.LingeringWindMs > 0 && explosion.Single.WorldFieldsMs >= explosion.Single.LingeringWindMs &&
+                explosion.Single.SimulationFieldsMs == 0, "FieldExplosion leaves wind: " + string.Join("; ", explosion.Lines()));
+        Require(!lines.Any(line => line.Contains("World Fields")), "an effect without World Fields has no such line");
+
         // Without cpuCost nothing is measured twice.
         Require(EffectStatisticsMeasurement.Measure(LoadSample("CpuFountain"), library, 0.1).CpuCost is null, "cpuCost is opt-in");
 

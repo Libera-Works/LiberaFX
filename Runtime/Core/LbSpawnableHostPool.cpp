@@ -66,6 +66,10 @@ SpawnableCostTiming SpawnableHost::costTiming() const noexcept
         out.particlesNs = totals->sectionNs[static_cast<std::size_t>(Section::Particles)];
         out.childrenNs = totals->sectionNs[static_cast<std::size_t>(Section::Children)];
         out.fieldTopologyNs = totals->sectionNs[static_cast<std::size_t>(Section::FieldTopology)];
+        using cost_timing::Part;
+        out.worldFieldsNs = totals->partNs[static_cast<std::size_t>(Part::WorldFields)];
+        out.lingeringWindNs = totals->partNs[static_cast<std::size_t>(Part::LingeringWind)];
+        out.simulationFieldsNs = totals->partNs[static_cast<std::size_t>(Part::SimulationFields)];
         out.totalNs = totals->totalNs;
         out.frames = totals->frames;
     }

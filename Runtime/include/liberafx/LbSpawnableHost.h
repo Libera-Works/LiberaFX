@@ -27,7 +27,9 @@ struct SpawnableCostTiming
 {
     std::uint64_t particlesNs = 0;     // CPU particle systems' steps
     std::uint64_t childrenNs = 0;      // Spawnable children: spawn and retirement
-    std::uint64_t fieldTopologyNs = 0; // World Field capture and settle, Point Sets and their topologies
+    std::uint64_t fieldTopologyNs = 0; // World Field capture, settle and binding, Point Sets and their topologies
+    // #298: inside fieldTopologyNs: every World Field part, and inside that the lingering wind and Simulation Fields
+    std::uint64_t worldFieldsNs = 0, lingeringWindNs = 0, simulationFieldsNs = 0;
     std::uint64_t totalNs = 0;         // the advances, whole (the rest: total minus the sections)
     std::uint64_t frames = 0;          // advances counted
 };

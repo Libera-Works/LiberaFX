@@ -161,7 +161,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_counte
    clock is read. Owner thread, between advances. cost_timing copies the cumulative nanoseconds since it was turned on
    (zeros while off); costTiming->structSize at least 8. The rest of each advance (parent graph, Spawn and Signal
    routing, scheduling) is totalNs minus the three sections. An effect world counts each timed host's share of its
-   shared World Field and Point Set work in fieldTopologyNs and totalNs. */
+   shared World Field and Point Set work in fieldTopologyNs and totalNs. #298: worldFieldsNs is the World Field part of
+   fieldTopologyNs; the lingering wind and the Simulation Fields' steps are inside it. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCostTiming {
     uint32_t structSize;
     uint32_t reserved;
@@ -170,6 +171,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCostTiming {
     uint64_t particlesNs;
     uint64_t childrenNs;
     uint64_t fieldTopologyNs;
+    uint64_t worldFieldsNs;
+    uint64_t lingeringWindNs;
+    uint64_t simulationFieldsNs;
 } LiberaCostTiming;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_cost_timing(
     LiberaSpawnableHostHandle host, uint32_t on);

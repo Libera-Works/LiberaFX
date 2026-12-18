@@ -53,6 +53,15 @@ enum class Phase : std::uint8_t
     EvaluateLogical,  // Instance::run's logical instruction pass after the node loop
     EvaluateSignals,  // GeneratorPool::evaluate: dispatchGeneratedSignals
     EvaluateNodes,    // calls only: nodes the node loop ran (no time)
+    // #298: the World Field work around the particle steps, once a frame (a host on its own, or an EffectWorld)
+    FieldCapture,       // every source, published Field, fluid and grid into the frame
+    FieldLingerStep,    // the lingering wind: spread and fade
+    FieldLingerDeposit, // the lingering wind: the published Fields' push
+    FieldBind,          // every consumer's bindings (the three below inside)
+    FieldBindLinger,    // a Collect Libera Fields' block of lingering wind
+    FieldBindPoints,    // a Collect Libera Particles' points, grid and memory
+    FieldSimulation,    // Simulation Fields: the velocity grid's step
+    FieldUnbind,        // dropping the bindings after the advance
     Count
 };
 
@@ -128,7 +137,8 @@ inline auto phaseName(std::size_t phase) noexcept -> const char*
         "batch_values", "batch_commands", "instance_setup", "instance_cpu_step", "instance_idle", "instance_evaluate",
         "instance_pump", "cpu_group", "frame_evaluate", "frame_dispatch", "frame_pump", "frame_end",
         "instance_captures", "spawn_captures", "evaluate_vm", "evaluate_logical", "evaluate_signals",
-        "evaluate_nodes"};
+        "evaluate_nodes", "field_capture", "field_linger_step", "field_linger_deposit", "field_bind",
+        "field_bind_linger", "field_bind_points", "field_simulation", "field_unbind"};
     return phase < kLbPhaseCount ? names[phase] : "?";
 }
 

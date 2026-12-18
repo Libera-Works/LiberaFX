@@ -7,11 +7,12 @@ namespace LiberaFx.Services.Preview;
 /// <summary>
 /// #271: one run of the CPU cost measurement: <see cref="Threads"/> threads (1: the effect alone on one thread; more:
 /// the editor's worker threads as its lanes), the measured frames after the warm-up, the whole frame in ms (mean,
-/// 95th percentile, max) and the mean of each section a frame (Runtime/Core/LbCostTiming.h).
+/// 95th percentile, max) and the mean of each section a frame (Runtime/Core/LbCostTiming.h). #298: World Fields are
+/// inside Field/Topology, the lingering wind and the Simulation Fields inside World Fields.
 /// </summary>
 public sealed record CpuCostRun(int Threads, int Frames, double MeanMs, double P95Ms, double MaxMs, double ParticlesMs,
     double ChildrenMs, double FieldTopologyMs, double RestMs, double MeanParticles, ulong PeakParticles,
-    double ScheduleMs = 0);
+    double ScheduleMs = 0, double WorldFieldsMs = 0, double LingeringWindMs = 0, double SimulationFieldsMs = 0);
 
 /// <summary>
 /// #271: what the effect's CPU side costs on this machine in the native runtime (EffectWorld, steady state after the
@@ -42,9 +43,13 @@ public sealed record EffectCpuCostReport(CpuCostRun Single, CpuCostRun? Parallel
             "    Spawn, Signals and the rest: " + Row(run => run.RestMs),
             "    Spawnable children: " + Row(run => run.ChildrenMs),
             "    Field/Topology: " + Row(run => run.FieldTopologyMs),
-            string.Format(CultureInfo.InvariantCulture, "  CPU particles {0:0} a frame (peak {1})", Single.MeanParticles,
-                Single.PeakParticles),
         };
+        // #298: what the World Fields inside it cost, when the effect has them.
+        if (Single.WorldFieldsMs > 0) lines.Add("      World Fields: " + Row(run => run.WorldFieldsMs));
+        if (Single.LingeringWindMs >= 0.00005) lines.Add("        Lingering wind: " + Row(run => run.LingeringWindMs));
+        if (Single.SimulationFieldsMs > 0) lines.Add("        Simulation Fields: " + Row(run => run.SimulationFieldsMs));
+        lines.Add(string.Format(CultureInfo.InvariantCulture, "  CPU particles {0:0} a frame (peak {1})", Single.MeanParticles,
+                Single.PeakParticles));
         if (CompiledWeight > 0)
             lines.Add(string.Format(CultureInfo.InvariantCulture,
                 "  Compiled weight {0} (#251 estimate): {1:G3} ms per 1000 on one thread here", CompiledWeight,
@@ -148,7 +153,8 @@ public static class EffectCpuCostMeasurement
         var childrenMs = PerFrame(cost.ChildrenNs);
         var fieldMs = PerFrame(cost.FieldTopologyNs);
         return new(lanes, times.Count, mean, p95, sorted.Length == 0 ? 0 : sorted[^1], particlesMs, childrenMs, fieldMs,
-            Math.Max(0, mean - particlesMs - childrenMs - fieldMs), particles / count, peak, scheduleMs);
+            Math.Max(0, mean - particlesMs - childrenMs - fieldMs), particles / count, peak, scheduleMs,
+            PerFrame(cost.WorldFieldsNs), PerFrame(cost.LingeringWindNs), PerFrame(cost.SimulationFieldsNs));
     }
 
     /// <summary>The CPU's name where the system says it, else the architecture.</summary>

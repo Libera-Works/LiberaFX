@@ -21,15 +21,28 @@ enum class Section : std::uint8_t
 {
     Particles,     // CPU particle systems' steps (CpuParticleWorld::advance minus the Point Set part)
     Children,      // Spawnable children: spawn (instance start, captures) and retirement
-    FieldTopology, // World Field capture and settle, Point Sets, Constrain Points and Point Set topologies
+    FieldTopology, // World Field capture, settle and binding, Point Sets, Constrain Points and Point Set topologies
     Count
 };
 
 inline constexpr auto kLbCostSections = static_cast<std::size_t>(Section::Count);
 
+// #298: the World Field work inside FieldTopology. World Fields is all of it (capture, lingering wind, binding every
+// reader); the other two are inside World Fields.
+enum class Part : std::uint8_t
+{
+    WorldFields,
+    LingeringWind,    // the wind grid's step and the published Fields' push into it
+    SimulationFields, // the velocity grids' steps
+    Count
+};
+
+inline constexpr auto kLbCostParts = static_cast<std::size_t>(Part::Count);
+
 struct Totals
 {
     std::uint64_t sectionNs[kLbCostSections]{};
+    std::uint64_t partNs[kLbCostParts]{};
     std::uint64_t totalNs = 0; // the host's advances, whole
     std::uint64_t frames = 0;  // advances counted
 };
@@ -86,6 +99,24 @@ private:
     Scope* parent_ = nullptr;
     std::uint64_t start_ = 0, inner_ = 0;
     Section section_ = Section::Particles;
+};
+
+// One part of the bound host's time on this thread; the enclosing section counts the same time.
+class PartScope
+{
+public:
+    explicit PartScope(Part part) noexcept : sink_(thread().sink), start_(sink_ ? now() : 0), part_(part) {}
+    ~PartScope()
+    {
+        if (sink_) sink_->partNs[static_cast<std::size_t>(part_)] += now() - start_;
+    }
+    PartScope(const PartScope&) = delete;
+    PartScope& operator=(const PartScope&) = delete;
+
+private:
+    Totals* sink_;
+    std::uint64_t start_;
+    Part part_;
 };
 
 // Binds a host's sink (null: none) to this thread for a block, restoring what was bound before.
@@ -146,8 +177,11 @@ private:
     Scope scope_{Section::FieldTopology};
 };
 
-inline void addShared(Totals& sink, std::uint64_t ns) noexcept
+// A timed host's share of the world's one lingering wind.
+inline void addSharedWind(Totals& sink, std::uint64_t ns) noexcept
 {
+    sink.partNs[static_cast<std::size_t>(Part::WorldFields)] += ns;
+    sink.partNs[static_cast<std::size_t>(Part::LingeringWind)] += ns;
     sink.sectionNs[static_cast<std::size_t>(Section::FieldTopology)] += ns;
     sink.totalNs += ns;
 }
