@@ -23,7 +23,11 @@ side. A case starts small pwsh processes (holders) that take a lock, write a mar
 Nothing is decided by elapsed time, so a busy machine makes the test slower, not wrong. In a holder, Start-Sleep and
 Get-Date are replaced for the module: every wait between two tries is counted and cut short, so "stays out" means the
 job was seen to try and fail again; a holder can be held still between two tries; and drain times pass on a clock the
-test moves. -TimeoutSeconds only bounds how long a condition that never comes true is awaited.
+test moves. The test moves a clock only after the holder was seen to begin a wait: what it measures from (the start of a
+drain or of a retry pause) is read before that wait, so a step cannot land first and be swallowed. -ClockDelay makes
+every clock read of a holder wait first, which forces the orders a busy machine gives by chance.
+A failure prints the case's state: lock files, and per holder its markers, waits, clock and output.
+-TimeoutSeconds only bounds how long a condition that never comes true is awaited.
 Run by docs-links next to Test-EngineLockCancel.ps1.
 #>
 [CmdletBinding()]
@@ -32,6 +36,7 @@ param(
     [int] $TimeoutSeconds = 300,
     [string] $Module = (Join-Path $PSScriptRoot 'EngineLock.psm1'),
     [int] $Parallel = 3,
+    [int] $ClockDelay = 0,   # milliseconds
     # Internal: one case in this runspace; returns its failures.
     [string] $CaseFolder
 )
@@ -44,7 +49,7 @@ if (-not $CaseFolder) {
     try {
         $failures = @($cases | ForEach-Object -ThrottleLimit $Parallel -Parallel {
             $name = $_
-            try { & $using:file -Case $name -CaseFolder (Join-Path $using:root $name) -TimeoutSeconds $using:TimeoutSeconds -Module $using:Module }
+            try { & $using:file -Case $name -CaseFolder (Join-Path $using:root $name) -TimeoutSeconds $using:TimeoutSeconds -Module $using:Module -ClockDelay $using:ClockDelay }
             catch { "[$name] $($_.Exception.Message)" }
         })
     }
@@ -65,10 +70,11 @@ $running = [Collections.Generic.Dictionary[string, Diagnostics.Process]]::new()
 # What every holder runs first. Files next to its marker: .pid, .polls (its length: waits so far), .hold / .held (stop
 # between two tries), .paused / .go (the module's race pause), .clock (its length: minutes its clock is ahead).
 @'
-param([string] $Name, [string] $LockDir, [int] $TestPid)
+param([string] $Name, [string] $LockDir, [int] $TestPid, [int] $ClockDelay)
 $ErrorActionPreference = 'Stop'
 $global:HolderFile = Join-Path $LockDir "markers/$Name"
 $global:HolderTest = $TestPid
+$global:HolderClockDelay = $ClockDelay
 [IO.File]::WriteAllText("$HolderFile.pid", "$PID")
 $env:LIBERAFX_LOCK_DIR = $LockDir
 $env:LIBERAFX_ENGINE_SLOTS = 'unity=2,unreal=1,godot=1'
@@ -80,6 +86,7 @@ function global:Wait-Moment([int] $Milliseconds = 200) {
 }
 function global:Wait-File([string] $Suffix) { while (-not [IO.File]::Exists("$HolderFile$Suffix")) { Wait-Moment } }
 function global:Get-Date {
+    if ($HolderClockDelay) { [Threading.Thread]::Sleep($HolderClockDelay) }
     $clock = [IO.FileInfo]::new("$HolderFile.clock")
     [datetime]::Now.AddMinutes($(if ($clock.Exists) { $clock.Length } else { 0 }))
 }
@@ -98,7 +105,7 @@ function New-HolderScript([string] $Name, [string] $Lock, [string] $Extra = '', 
     # Each holder runs from its own script file: no command-line quoting.
     $file = Join-Path $markers "$Name.ps1"
     @(
-        ". '$(Join-Path $markers 'prelude.ps1')' -Name '$Name' -LockDir '$lockDir' -TestPid $PID"
+        ". '$(Join-Path $markers 'prelude.ps1')' -Name '$Name' -LockDir '$lockDir' -TestPid $PID -ClockDelay $ClockDelay"
         "Import-Module '$Module'"
         $Before
         "Enter-EngineLock -Engine $Lock -Purpose 'test $Name' $Extra | Out-Null"
@@ -118,14 +125,35 @@ function Get-ChildStart([string] $File) { "Start-Process -FilePath '$pwsh' -Argu
 function Test-Holds([string] $Name) { [IO.File]::Exists((Join-Path $markers $Name)) }
 function Get-Length([string] $Name) { $file = [IO.FileInfo]::new((Join-Path $markers $Name)); if ($file.Exists) { $file.Length } else { 0 } }
 function Set-Flag([string] $Name) { [IO.File]::WriteAllText((Join-Path $markers $Name), '') }
+function Test-LockFile([string] $Lock) { [IO.File]::Exists((Join-Path $lockDir "$Lock.lock")) }
+function Read-LockText([string] $Path) {
+    # Shares deletion, so reading never blocks the owner's release.
+    $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite, Delete')
+    try { ([IO.StreamReader]::new($stream)).ReadToEnd() } finally { $stream.Dispose() }
+}
 function Get-LockPid([string] $Lock) {
-    # The process in a lock file, 0 for none. Shares deletion, so reading never blocks the owner's release.
-    try {
-        $stream = [IO.File]::Open((Join-Path $lockDir "$Lock.lock"), 'Open', 'Read', 'ReadWrite, Delete')
-        try { [int](([IO.StreamReader]::new($stream)).ReadToEnd() | ConvertFrom-Json).pid } finally { $stream.Dispose() }
-    } catch { 0 }
+    # The process in a lock file; 0 when it cannot be read just now (Test-LockFile says whether it is there).
+    try { [int](Read-LockText (Join-Path $lockDir "$Lock.lock") | ConvertFrom-Json).pid } catch { 0 }
 }
 function Test-Lock([string] $Lock, [string] $Name) { (Get-LockPid $Lock) -eq $running[$Name].Id }
+# What a failed case leaves behind, for the log: the next failure has to explain itself.
+function Get-CaseState {
+    "  state of [$caseName] at $([datetime]::Now.ToString('HH:mm:ss')):"
+    foreach ($file in [IO.Directory]::GetFiles($lockDir, '*.lock')) {
+        "    $([IO.Path]::GetFileName($file)): $(try { Read-LockText $file } catch { "unreadable, $($_.Exception.Message)" })"
+    }
+    foreach ($script in [IO.Directory]::GetFiles($markers, '*.ps1')) {
+        $holder = [IO.Path]::GetFileNameWithoutExtension($script)
+        if ($holder -eq 'prelude') { continue }
+        $id = try { [int][IO.File]::ReadAllText((Join-Path $markers "$holder.pid")) } catch { 0 }
+        $alive = $id -and (Get-Process -Id $id -ErrorAction SilentlyContinue)
+        $flags = foreach ($flag in 'hold', 'held', 'paused', 'go', 'releasing') { if ([IO.File]::Exists((Join-Path $markers "$holder.$flag"))) { $flag } }
+        "    ${holder}: process $id $(if ($alive) { 'running' } else { 'ended' }), holds $(Test-Holds $holder), waits $(Get-Length "$holder.polls"), clock +$(Get-Length "$holder.clock") min, flags: $($flags -join ' ')"
+        foreach ($stream in 'out', 'err') {
+            Get-Content -LiteralPath (Join-Path $markers "$holder.$stream") -Tail 6 -ErrorAction SilentlyContinue | ForEach-Object { "      $stream| $_" }
+        }
+    }
+}
 # The condition sees this function's variables before its caller's: their names must not be ones a condition uses.
 function Wait-For([scriptblock] $WaitCondition, [string] $WaitWhat) {
     $waitDeadline = [datetime]::Now.AddSeconds($TimeoutSeconds)
@@ -156,7 +184,14 @@ function Assert-Stays([string] $Name, [string] $Why) {
 # Holds a waiting holder still between two tries, so the test can change the locks before its next one.
 function Suspend-Holder([string] $Name) { Set-Flag "$Name.hold"; Wait-For { Get-Item -LiteralPath (Join-Path $markers "$Name.held") -ErrorAction SilentlyContinue } "$Name to stop between two tries" }
 function Resume-Holder([string] $Name) { [IO.File]::Delete((Join-Path $markers "$Name.hold")) }
-function Step-Clock([string] $Name, [int] $Minutes) { [IO.File]::AppendAllText((Join-Path $markers "$Name.clock"), '.' * $Minutes) }
+# Moves a holder's clock, once it has begun a wait after this call: the time it measures from (the start of its drain or
+# of its retry pause) is read before that wait. Moved earlier, the step could be part of that time already, and the
+# pause would then end on a clock nobody moves again.
+function Step-Clock([string] $Name, [int] $Minutes) {
+    $seen = Get-Length "$Name.polls"
+    Wait-For { (Get-Length "$Name.polls") -gt $seen } "$Name to wait, so that its clock can be moved"
+    [IO.File]::AppendAllText((Join-Path $markers "$Name.clock"), '.' * $Minutes)
+}
 
 $steps = @{
     slots = {
@@ -221,7 +256,7 @@ $steps = @{
             [Threading.Thread]::Sleep(500)
         } finally { $reader.Dispose() }
         Wait-For { Test-Holds 'godotDone' } 'the release to return'
-        if (Get-LockPid 'godot') { $failures.Add("[$caseName] A slot stayed held after its release, because another process was reading the lock file.") }
+        if (Test-LockFile 'godot') { $failures.Add("[$caseName] A slot stayed held after its release, because another process was reading the lock file.") }
     }
     drain = {
         # A measuring job that is still draining after its drain time gives the lock back, so a job queued behind it
@@ -262,7 +297,7 @@ $steps = @{
         Wait-For { Test-Lock 'measure' 'measureHold' } 'the measuring job to take its lock and drain'
         Assert-Stays 'measureHold' 'The measuring job measured while a Godot job was still running.'
         Step-Clock 'measureHold' 31
-        Wait-For { (Get-LockPid 'measure') -eq 0 } 'the measuring job to give its lock back once'
+        Wait-For { -not (Test-LockFile 'measure') } 'the measuring job to give its lock back once'
         Step-Clock 'measureHold' 31
         Wait-For { Test-Lock 'measure' 'measureHold' } 'the measuring job to take its lock again'
         Step-Clock 'measureHold' 100
@@ -300,6 +335,7 @@ $steps = @{
 try { & $steps[$caseName] }
 catch { $failures.Add("[$caseName] $($_.Exception.Message)") }
 finally {
+    if ($failures.Count) { $failures.Add(((Get-CaseState) -join "`n").TrimStart()) }
     foreach ($name in 'measureChild', 'buildStep') { if ([IO.File]::Exists((Join-Path $markers "$name.pid"))) { Stop-Child $name } }
     foreach ($name in @($running.Keys)) { Stop-Holder $name }
 }
