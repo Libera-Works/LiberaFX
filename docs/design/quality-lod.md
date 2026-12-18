@@ -450,7 +450,8 @@ the switch has gone, so an artist can fade one, the other, both or neither. It r
   still restarts from a fresh state).
 - Tests: Unreal `Libera.Runtime.LodViews` (two scene captures: one fading yellow, one red), Godot `lod_view_smoke`
   (two SubViewport cameras), Unity `LiberaLodViewVerification` (two cameras), with `quality-lod-fade.lfxp` and
-  `quality-lod-fade-gpu.lfxp` (`--draw-order-fixtures`): CPU and GPU sprites whose Procedural Material reads the value. No
+  `quality-lod-fade-gpu.lfxp` (`--draw-order-fixtures`): CPU and GPU sprites whose Procedural Material reads the value;
+  in Unreal also `quality-lod-fade-model.lfxp`, a Procedural Model (#300). No
   fixture has a ribbon whose engine material reads it.
 
 ### 8.2.9 LOD Fade as a per-view material constant (#285, built 2026-12-18)

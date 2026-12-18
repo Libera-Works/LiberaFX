@@ -81,10 +81,12 @@ The pixel program, its textures and its time are per effect today.
 
 **Views and LOD Fade** (#285, quality-lod.md §8.2.9) never make a material. The value of a view is outside it: Unity the
 draw's property block, Unreal Custom Primitive Data, Godot the instance uniform. A view's own copy of a draw uses the same
-material: constant ones come out of the cache, and a model's wired or procedural one is the first view's. Whether a pixel
+material: constant ones come out of the cache, and in Unreal a model's or metaball's wired or procedural one, and a sprite's wired
+one, is the first view's. Unity's are always the cache's, and a ribbon has one material in every engine. Whether a pixel
 program *reads* LOD Fade is a constant of the program, so it is in the key (Unity) or in the shader (Godot): at most two
 materials for equal other values. Left for stage 7: an Unreal CPU sprite with a Procedural Material, whose particle values
-texture is a material parameter and differs per view.
+texture is a material parameter and differs per view; and in Godot a model with a wired or procedural material and a
+metaball with a `ShaderMaterial` (one material per view's copy).
 
 **Which Unity draws merge after stage 2**
 

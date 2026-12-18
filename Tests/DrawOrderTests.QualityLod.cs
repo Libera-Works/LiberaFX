@@ -37,6 +37,9 @@ public static partial class DrawOrderTests
     /// <summary>#249/#285 quality-lod-fade-gpu.lfxp: the same material and window on the default GPU Particle's sprites.</summary>
     public const string QualityLodFadeGpuFixture = "quality-lod-fade-gpu.lfxp";
 
+    /// <summary>#300 quality-lod-fade-model.lfxp: the same material and window on a Direct Draw of a Procedural Model.</summary>
+    public const string QualityLodFadeModelFixture = "quality-lod-fade-model.lfxp";
+
     private static GraphNodeSnapshot FadeMaterial()
     {
         static ProceduralPixelOperation Pixel(uint kind, uint a = 0, uint b = 0, float value = 0)
@@ -123,6 +126,17 @@ public static partial class DrawOrderTests
         var pixels = FadeMaterial();
         WriteFadeFixture(directory, QualityLodFadeFixture, new GraphSnapshot([owner, pixels, draw],
             [new(owner.Id, draw.Id, "drawMatrix", "value"), new(pixels.Id, draw.Id, MaterialPin(draw, DrawOrder.IsRenderer), "value")]));
+
+        var box = MakeFadeNode("ProceduralModel");
+        var modelChild = DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin);
+        var solid = Node(DirectDrawSchema.Kind, modelChild with
+        {
+            Nodes = modelChild.Nodes.Select(node => DrawOrder.IsRenderer(node.Kind)
+                ? LimitedRenderer(RenderGraphSchema.WithDefault(node), 1, 1, setSize: false) : node).ToArray()
+        }) with { Name = "Fading model" };
+        WriteFadeFixture(directory, QualityLodFadeModelFixture, new GraphSnapshot([owner, pixels, box, solid],
+            [new(owner.Id, solid.Id, "drawMatrix", "value"), new(box.Id, solid.Id, modelPin, "value"),
+                new(pixels.Id, solid.Id, materialPin, "value")]));
 
         var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
         var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80,

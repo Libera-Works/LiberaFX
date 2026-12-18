@@ -9,7 +9,11 @@
 #include "HAL/IConsoleManager.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
+#include "LiberaOwnMaterials.h"
 #include "LiberaTestCapture.h"
+#include "MaterialDomain.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -26,6 +30,7 @@
 //  - per-view*.lfxp colour the draw by the camera's side (red or green): each view sees its own colour only, then, after
 //    the cameras changed places, the other one;
 //  - per-view*-model.lfxp scale a model by the camera's side: one view sees it, the other sees none of it, then vice versa.
+//  - per-view-model-wired.lfxp (#300): that cube with a wired Engine Material; both views draw with one material object.
 // CPU draws run on the GPU chain and on the CPU path (Libera.CpuSprites.Gpu 1 / 0). With one view left the draw goes back to
 // one set of render data. Needs -LiberaDrawOrderPixels on a real RHI.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPerViewTest, "Libera.Runtime.PerView",
@@ -154,14 +159,29 @@ bool FLiberaPerViewTest::RunTest(const FString&)
             seen[0].Green, seen[0].Any, seen[1].Red, seen[1].Green, seen[1].Any));
     };
 
+    const auto unlitColor = [&]() -> UMaterial*
+    {
+        auto* material = NewObject<UMaterial>(effect, NAME_None, RF_Transient);
+        material->SetShadingModel(MSM_Unlit);
+        auto* color = NewObject<UMaterialExpressionVectorParameter>(material);
+        color->ParameterName = TEXT("Color");
+        material->GetExpressionCollection().AddExpression(color);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
+        material->PostEditChange();
+        material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes); // #285: models are instances (the test's own material)
+        return material;
+    };
+
     struct FCase
     {
         const TCHAR* Fixture;
         bool bModel, bCpu;
         int32 Frames;
         bool bUnlit = false; // its own colour, not a lit material's base colour
+        bool bWired = false; // #300: an Engine Material with a wired input
     };
     const FCase cases[] = {{TEXT("per-view.lfxp"), false, true, 6}, {TEXT("per-view-model.lfxp"), true, true, 6},
+        {TEXT("per-view-model-wired.lfxp"), true, true, 6, true, true},
         {TEXT("per-view-gpu.lfxp"), false, false, 60}, {TEXT("per-view-gpu-model.lfxp"), true, false, 60},
         {TEXT("per-view-gpu-ribbon.lfxp"), false, false, 60},
         // Built on the CPU whichever the switch says (bCpu false: run once): a list ribbon, a ribbon over a particle
@@ -186,12 +206,15 @@ bool FLiberaPerViewTest::RunTest(const FString&)
             effect = NewObject<ULiberaSpawnableComponent>(actor);
             effect->bAutoPlay = false;
             effect->Package = package;
+            if (item.bWired) effect->AssetBindings.Add({TEXT("builtin:unlit-color"), unlitColor()});
             actor->AddInstanceComponent(effect);
             effect->RegisterComponent();
             if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), *name, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
                 return false;
             FSeen first[2], swapped[2], paused[2];
             look(item.Frames, name, first);
+            if (item.bWired)
+                TestEqual(*(name + TEXT(": two views, one material")), LiberaOwnMaterials::Count(*effect), 1);
             // The cameras change places: each view follows its own camera.
             place(views[0], -1);
             place(views[1], 1);

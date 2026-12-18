@@ -325,6 +325,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 };
                 if (system.bMetaball)
                 {
+                    // #300: the material holds nothing of a view, so every view's surface draws with the first one's.
+                    if (variant > 0) drawn.MetaballMaterial = batch.MetaballMaterial;
                     if (!UpdateCpuMetaball(*instance, drawnSystem, drawn, static_cast<int32>(particleCount))) return false;
                     continue;
                 }
@@ -336,6 +338,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     continue;
                 }
                 if (!system.SpriteMaterial.NotDrawn.IsEmpty()) continue; // #285: warned once, in the statistics
+                // #300: so is a sprite's, except a Procedural Material's (the view's particle values are on it).
+                if (variant > 0 && system.ProceduralMaterial.IsEmpty()) drawn.Material = batch.Material;
                 if (!UpdateCpuSprite(*instance, drawnSystem, drawn, static_cast<int32>(particleCount))) return false;
             }
         }

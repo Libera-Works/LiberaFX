@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Views.Gpu;
@@ -38,6 +39,12 @@ public static partial class DrawOrderTests
     /// sees the cube while one on the other side sees none.
     /// </summary>
     public const string PerViewModelFixture = "per-view-model.lfxp";
+
+    /// <summary>
+    /// #300 per-view-model-wired.lfxp: the same cube with an Engine Material (builtin:unlit-color) whose Color is wired to a
+    /// red value: the material object is the effect's own, and every view's copy of the draw uses that one.
+    /// </summary>
+    public const string PerViewWiredModelFixture = "per-view-model-wired.lfxp";
 
     /// <summary>#285 per-view-metaball.lfxp: the DirectMetaball sample's surface at the owner, its Radius the same camera scale.</summary>
     public const string PerViewMetaballFixture = "per-view-metaball.lfxp";
@@ -90,6 +97,17 @@ public static partial class DrawOrderTests
                 new(owner.Id, draw.Id, "drawMatrix", "value")]
         };
         WritePerViewFixture(directory, PerViewModelFixture, direct, "cpu");
+        var schema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "builtin:unlit-color", "Unlit color",
+            [new EngineMaterialParameter("Color", "vector", JsonSerializer.SerializeToElement(new[] { 1d, 1, 1, 1 }))])]);
+        var material = MakeFadeNode("EngineMaterial", FadeValue("materialSchema", "string", schema));
+        var red = MakeFadeNode("FloatX4", FadeValue("value", "vector4", new[] { 1.0, 0, 0, 1 }));
+        var materialPin = CpuParticleSchema.PortId(draw.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial").Id);
+        WritePerViewFixture(directory, PerViewWiredModelFixture, direct with
+        {
+            Nodes = [.. direct.Nodes, material, red],
+            Connections = [.. direct.Connections, new(red.Id, material.Id, RenderNodeSchema.Describe(schema).Single().Id),
+                new(material.Id, draw.Id, materialPin, "value")]
+        }, "cpu");
         // A camera-dependent Procedural Model is a compile error: Unity and Godot place it on the CPU, for one camera.
         var engine = direct.Nodes.Single(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "EngineModel");
         var procedural = MakeFadeNode("ProceduralModel");

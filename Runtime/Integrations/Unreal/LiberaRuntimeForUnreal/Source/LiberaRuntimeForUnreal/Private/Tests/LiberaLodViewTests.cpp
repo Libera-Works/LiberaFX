@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Render/LiberaMaterialLodFade.h"
+#include "LiberaOwnMaterials.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaSpriteMaterials.h"
 #include "Materials/Material.h"
@@ -43,6 +44,7 @@
 //    back on High green draws again.
 //  - #249 quality-lod-fade.lfxp and quality-lod-fade-gpu.lfxp (§8.2.9; the Procedural Material reads it): two views near the sprite both see red; one moves to 30 m and starts its
 //    LOD transition window (fading out: yellow) while the other still sees it fully (red): each view its own LOD Fade.
+//    #300 quality-lod-fade-model.lfxp: the same with a Procedural Model, whose copies for the two values use one material.
 //  - #254/#258 quality-lod-skip-cpu-trail.lfxp / quality-lod-skip-gpu-trail.lfxp: a Trail ribbon no view draws builds no
 //    strip (CPU: listed off, built frames stand still) and shows its whole trail on the first frame back.
 //  - #231 quality-stop-gpu.lfxp: a GPU Particle set to Stop and off on Low: no particle alive on Low, and the first
@@ -275,7 +277,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
 
     // #249, #285 (§8.2.9) per-view LOD Fade: one view fades the sprite out while the other shows it fully. A Procedural
     // Material's LOD Fade operation reads the value of each group's primitive, for CPU and GPU sprites.
-    for (const auto* fixture : {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-gpu.lfxp")})
+    for (const auto* fixture : {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-gpu.lfxp"), TEXT("quality-lod-fade-model.lfxp")})
     {
         TArray<uint8> fadeBytes;
         if (!TestTrue(*FString::Printf(TEXT("Read %s"), fixture),
@@ -316,6 +318,8 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             fading.FindRef(TEXT("red")) == 0);
         TestTrue(*(FString(fixture) + TEXT(": ") + TEXT("5 m view at the same time: fully shown (red)")), shown.FindRef(TEXT("red")) > 20 &&
             shown.FindRef(TEXT("yellow")) == 0);
+        if (FString(fixture) == TEXT("quality-lod-fade-model.lfxp"))
+            TestEqual(TEXT("A Procedural Material model with two LOD Fade values: one material"), LiberaOwnMaterials::Count(*effect), 1);
     }
 
     // #254/#258 a red Trail ribbon near-only with no transition: with both views at 30 m the CPU ribbon is listed "off
