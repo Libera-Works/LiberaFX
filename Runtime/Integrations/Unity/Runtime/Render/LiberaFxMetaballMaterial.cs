@@ -30,14 +30,12 @@ namespace LiberaFx.Unity
         public int maxGridResolution;
     }
 
-    // The instance material of one metaball surface.
+    // The material of one metaball surface: the engine material itself or a shared one (#300).
     internal sealed class LiberaFxMetaballMaterialInstance : IDisposable
     {
-        private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         private readonly LiberaFxPreparedMetaballMaterial prepared;
         private readonly Texture[] generated;
         private LiberaFxProceduralResource procedural;
-        private bool owns;
         internal Material material { get; private set; }
 
         internal LiberaFxMetaballMaterialInstance(LiberaFxPreparedMetaballMaterial prepared,
@@ -63,26 +61,21 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Metaball procedural material is outside this resource scope.");
                 var shader = Resources.Load<Shader>("LiberaProcedural");
                 if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
-                material = new Material(shader) { name = "Libera FX Metaball Procedural Material", hideFlags = HideFlags.DontSave };
-                owns = true;
-                if (procedural.texture) material.SetTexture(MainTexId, procedural.texture);
-                procedural.BindFragment(material);
-                material.SetFloat("_DstBlend", procedural.definition.additive ? 1 : 10);
-                material.SetFloat("_Cull", procedural.definition.doubleSided ? 0 : 2);
-                material.SetFloat("_Emission", procedural.definition.emission);
+                material = LiberaFxSharedMaterials.Procedural(shader, procedural);
                 return;
             }
             var lit = Resources.Load<Shader>("LiberaMetaball");
             if (!lit || !lit.isSupported)
                 throw new NotSupportedException("Metaballs require the Libera FX metaball shader (Resources/LiberaMetaball.shader).");
-            material = new Material(lit) { name = "Libera FX Metaball Default Material", hideFlags = HideFlags.DontSave };
-            owns = true;
+            material = LiberaFxSharedMaterials.Of(lit, "Libera FX Metaball Default Material", null);
         }
 
-        internal int PropertyCount => prepared.texturePropertyIds.Length + prepared.parameterPropertyIds.Length + generated.Length;
+        internal int PropertyCount => prepared.texturePropertyIds.Length + prepared.parameterPropertyIds.Length + generated.Length +
+            (procedural != null ? 1 : 0);
 
-        // Before each draw: a procedural material advances its pixel program time.
-        internal void Refresh() { if (owns) procedural?.BindFragment(material); }
+        // Before each draw: a procedural material's pixel program with this frame's values, into the draw's block.
+        internal void Refresh(MaterialPropertyBlock block) => procedural?.BindFragment(block);
+        internal void Refresh(LiberaFxDrawPropertyState state) { if (procedural != null) state.SetFragment(procedural); }
 
         internal void Apply(LiberaFxDrawPropertyState state)
         {
@@ -115,13 +108,8 @@ namespace LiberaFx.Unity
 
         public void Dispose()
         {
-            if (owns && material)
-            {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(material);
-                else UnityEngine.Object.DestroyImmediate(material);
-            }
+            LiberaFxSharedMaterials.Release(material);
             material = null;
-            owns = false;
         }
     }
 

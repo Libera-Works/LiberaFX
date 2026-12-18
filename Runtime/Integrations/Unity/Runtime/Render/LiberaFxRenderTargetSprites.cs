@@ -93,10 +93,10 @@ namespace LiberaFx.Unity
             float time = 0, emission = 1;
             if (procedural != null)
             {
-                procedural.BindFragment(material);
-                operations = Math.Max(1, material.GetInteger(OperationCountId));
-                time = material.GetFloat(LocalTimeId);
-                emission = material.GetFloat(EmissionId);
+                procedural.BindFragment(properties);
+                operations = Math.Max(1, procedural.OperationCount);
+                time = procedural.FragmentTime;
+                emission = (float)procedural.definition.emission;
             }
             properties.SetMatrix(ViewProjectionId, viewProjection);
             properties.SetVector(OriginId, Vector4.zero);

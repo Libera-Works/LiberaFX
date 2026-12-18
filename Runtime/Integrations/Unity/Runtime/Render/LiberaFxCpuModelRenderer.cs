@@ -57,18 +57,13 @@ namespace LiberaFx.Unity
                 {
                     var shader = Resources.Load<Shader>("LiberaProcedural");
                     if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
-                    ownedMaterial = new Material(shader) { name = "Libera FX Procedural Material", hideFlags = HideFlags.DontSave };
                     if (definition.proceduralMaterial != null)
                     {
                         if (!proceduralResources.TryGetValue(definition.proceduralMaterial, out pixelMaterial) ||
                             pixelMaterial.definition.kind != "ProceduralMaterial")
                             throw new InvalidOperationException("CPU model procedural material is outside this resource scope.");
-                        if (pixelMaterial.texture) ownedMaterial.SetTexture("_MainTex", pixelMaterial.texture);
-                        pixelMaterial.BindFragment(ownedMaterial);
-                        ownedMaterial.SetFloat("_DstBlend", pixelMaterial.definition.additive ? 1 : 10);
-                        ownedMaterial.SetFloat("_Cull", pixelMaterial.definition.doubleSided ? 0 : 2);
-                        ownedMaterial.SetFloat("_Emission", pixelMaterial.definition.emission);
                     }
+                    ownedMaterial = LiberaFxSharedMaterials.Procedural(shader, pixelMaterial); // #300
                     materials = new[] { ownedMaterial };
                 }
             }
@@ -117,7 +112,6 @@ namespace LiberaFx.Unity
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuModelRenderer));
-            if (ownedMaterial) pixelMaterial?.BindFragment(ownedMaterial);
             var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
@@ -191,6 +185,7 @@ namespace LiberaFx.Unity
                 {
                     states[rank][slot].SetVector(CustomDataId, customData);
                     if (ownedMaterial) states[rank][slot].SetVector(ColorId, customData);
+                    if (pixelMaterial != null) states[rank][slot].SetFragment(pixelMaterial);
                     SetDrivenInputs(states[rank][slot], slot);
                     submissions[slot].layer = parent.gameObject.layer;
                     submissions[slot].SetMatrix(effectToWorld * local * meshToEffect);
@@ -215,7 +210,7 @@ namespace LiberaFx.Unity
                 var slotStates = new LiberaFxDrawPropertyState[slots];
                 for (var slot = 0; slot < slots; ++slot)
                 {
-                    var state = new LiberaFxDrawPropertyState(3 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
+                    var state = new LiberaFxDrawPropertyState(4 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
                     foreach (var texture in model.textures)
                         if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
                     for (var i = 0; i < generatedTextures.Length; ++i)
@@ -299,11 +294,7 @@ namespace LiberaFx.Unity
             liveSubmissions.Clear();
             DisposeGpuRoute();
             renderGraph?.Dispose();
-            if (ownedMaterial)
-            {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(ownedMaterial);
-                else UnityEngine.Object.DestroyImmediate(ownedMaterial);
-            }
+            LiberaFxSharedMaterials.Release(ownedMaterial);
             ownedMaterial = null;
         }
     }

@@ -77,7 +77,6 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxDecalProjectors));
             shown = 0;
-            material?.Refresh();
             // An Engine Material's inputs may change every frame: its tinted copies follow it, keeping their colour.
             if (material != null && material.material)
                 for (var index = 0; index < tinted.Count; ++index)

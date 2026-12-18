@@ -126,7 +126,7 @@ namespace LiberaFx.Unity
         internal void Draw(Camera camera, int layer, Bounds worldBounds, Material drawMaterial)
         {
             if (disposed || mesh == null) return;
-            material.Refresh();
+            material.Refresh(properties);
             var parameters = new RenderParams(drawMaterial ? drawMaterial : material.material)
             {
                 camera = camera,
@@ -144,7 +144,7 @@ namespace LiberaFx.Unity
         internal void Record(CommandBuffer commands, Material drawMaterial)
         {
             if (disposed || mesh == null) return;
-            material.Refresh();
+            material.Refresh(properties);
             commands.DrawMeshInstancedIndirect(mesh, 0, drawMaterial, 0, meshArgs, 0, properties);
             DrawCount++;
         }

@@ -165,7 +165,7 @@ namespace LiberaFx.Unity
             Func<Material, Bounds> resolve = null, Transform owner = null)
         {
             if (disposed || mesh == null) return;
-            material.Refresh();
+            material.Refresh(properties);
             if (resolve != null) worldBounds = resolve(material.material);
             LiberaFxLodFade.Apply(properties, material.material, camera, sort, owner); // #285
             var parameters = new RenderParams((sort ?? LiberaFxDrawSort.None).Prioritized(material.material))
@@ -186,7 +186,7 @@ namespace LiberaFx.Unity
         internal void Record(CommandBuffer commands, LiberaFxRenderTargetMeshDraw draw)
         {
             if (disposed || mesh == null) return;
-            material.Refresh();
+            material.Refresh(properties);
             commands.DrawMeshInstancedIndirect(mesh, 0, draw.Blended(material.material), draw.Pass(material.material), meshArgs, 0, properties);
             DrawCount++;
         }

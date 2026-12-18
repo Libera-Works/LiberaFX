@@ -6,6 +6,9 @@
 #ifndef LIBERA_SPRITE_PASS_INCLUDED
 #define LIBERA_SPRITE_PASS_INCLUDED
 #include "../LiberaSprite.hlsl"
+// #300: the pixel program reads the local time of the instance, so effects of different ages share one draw.
+static float liberaPixelTime;
+#define LIBERA_PIXEL_TIME liberaPixelTime
 Texture2D _MainTex;
 SamplerState sampler_MainTex;
 int _UsePixelProgram;
@@ -25,8 +28,8 @@ uint _LiberaSpriteParts;
 // A selected (committed) GPU generation draws only once its receipt matches (LiberaGpuParticleRuntime.Selected).
 #include "LiberaGpuSelectedFrame.hlsl"
 #else
-// Five float4 per instance: custom 0-15 and (particle index, 0, 0, 0); a CPU sprite sorted on the GPU (#151 fix 2b)
-// has them per particle and reads its particle's by the slot it draws.
+// Five float4 per instance: custom 0-15 and (particle index, the effect's local time, 0, 0) (channels 20 and 21); a CPU
+// sprite sorted on the GPU (#151 fix 2b) has them per particle and reads its particle's by the slot it draws.
 StructuredBuffer<float4> _LiberaSpriteMaterial;
 #include "LiberaParticleCustom.hlsl"
 #endif
@@ -62,7 +65,7 @@ struct LiberaSpriteVaryings
     nointerpolation float4 custom1 : TEXCOORD7;
     nointerpolation float4 custom2 : TEXCOORD8;
     nointerpolation float4 custom3 : TEXCOORD9;
-    nointerpolation float particleIndex : TEXCOORD10;
+    nointerpolation float2 particleIndex : TEXCOORD10; // the index and the local time (#300)
     float3 viewPosition : TEXCOORD11;
 };
 
@@ -87,7 +90,7 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
     o.standard = float4(LiberaNormalizedAge(), LiberaAge(), LiberaLifetime(), LiberaRandom());
     o.particleColor = o.color;
     o.custom0 = o.custom1 = o.custom2 = o.custom3 = float4(0, 0, 0, 0);
-    o.particleIndex = 0;
+    o.particleIndex = float2(0, _LocalTime);
 #if defined(UNITY_PROCEDURAL_INSTANCING_ENABLED)
     if (_UsePixelProgram != 0)
     {
@@ -97,14 +100,14 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
         LiberaSpriteGpuParticle p = _LiberaParticles[_LiberaParticleBase + slot]; // #278 pool slot
         o.particleColor = p.color;
         o.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
-        o.particleIndex = float(slot);
+        o.particleIndex.x = float(slot);
 #else
         uint m = (_LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[instance] : instance) * 5u;
         o.custom0 = _LiberaSpriteMaterial[m];
         o.custom1 = _LiberaSpriteMaterial[m + 1u];
         o.custom2 = _LiberaSpriteMaterial[m + 2u];
         o.custom3 = _LiberaSpriteMaterial[m + 3u];
-        o.particleIndex = _LiberaSpriteMaterial[m + 4u].x;
+        o.particleIndex = _LiberaSpriteMaterial[m + 4u].xy;
 #endif
     }
 #endif
@@ -121,7 +124,8 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
     particle.custom1 = i.custom1;
     particle.custom2 = i.custom2;
     particle.custom3 = i.custom3;
-    particle.index = i.particleIndex;
+    particle.index = i.particleIndex.x;
+    liberaPixelTime = i.particleIndex.y;
     particle.spriteCurrent = i.current;
     particle.spriteNext = i.next;
     particle.spriteTime = i.times;

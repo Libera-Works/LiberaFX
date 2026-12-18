@@ -517,7 +517,6 @@ namespace LiberaFx.Unity
         {
             RejectSelectedMutation();
             if (proceduralMaterial != null) resources?.InvalidateScope();
-            spriteMaterial?.Refresh();
             ValidateSimulationFrame(deltaTime, spawnStart, spawnCount, emitterPosition, circular);
             var state = resources;
             state.BeginMutation();
@@ -808,15 +807,6 @@ namespace LiberaFx.Unity
                 return;
             }
             DrawSprites(state, presentation, camera, emitterPosition, effectToWorld, spriteMaterial.material);
-        }
-
-        // Only when the material runs no pixel program: a block buffer would override its own _Operations.
-        internal void BindOperationsStandIn(MaterialPropertyBlock block)
-        {
-            var material = spriteMaterial?.material;
-            if (operationsStandIn != null && material != null &&
-                (!material.HasProperty("_UsePixelProgram") || material.GetInteger("_UsePixelProgram") == 0))
-                block.SetBuffer("_Operations", operationsStandIn);
         }
 
         // Draw order and bounds of the sprite, model or metaball renderer (#130, #133, LiberaFxDrawOrder.cs).

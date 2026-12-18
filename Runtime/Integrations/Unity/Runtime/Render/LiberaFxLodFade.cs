@@ -18,10 +18,10 @@ namespace LiberaFx.Unity
         internal static bool Reads(Material material) =>
             material && (material.HasProperty(Id) || material.HasProperty(ReadsId) && material.GetInteger(ReadsId) != 0);
 
-        internal static void SetReads(Material material, bool reads)
-        {
-            if (material.HasProperty(ReadsId)) material.SetInteger(ReadsId, reads ? 1 : 0);
-        }
+        /// <summary>What Reads asks of LIBERA's shaders, in the key of a shared material (#300): programs that read LOD Fade
+        /// and programs that do not have one material each, whatever the number of effects and cameras.</summary>
+        internal static LiberaFxSharedMaterials.Constant ReadsConstant(bool reads) =>
+            LiberaFxSharedMaterials.Constant.Whole(ReadsId, reads ? 1 : 0);
 
         private static bool Limited(LiberaFxDrawSort sort) => sort?.lod != null && sort.lodEntry >= 0;
 

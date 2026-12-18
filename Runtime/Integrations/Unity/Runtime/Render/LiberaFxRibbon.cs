@@ -203,7 +203,12 @@ namespace LiberaFx.Unity
                     {
                         throw new InvalidOperationException("Procedural draw shader is unavailable.");
                     }
-                    createdMaterial = new Material(shader) { name = "Libera FX Ribbon Procedural Material" };
+                    LiberaFxProceduralResource look = null; // refused below when the scope does not have it
+                    if (!string.IsNullOrEmpty(definition.proceduralMaterial))
+                    {
+                        proceduralResources?.TryGetValue(definition.proceduralMaterial, out look);
+                    }
+                    createdMaterial = LiberaFxSharedMaterials.Procedural(shader, look); // #300
                     activeMaterial = createdMaterial;
                 }
                 var activeTexture = generatedTexture ? generatedTexture : definition.texture;
@@ -218,12 +223,6 @@ namespace LiberaFx.Unity
                     if (!generatedTexture)
                     {
                         activeTexture = producer.texture ? producer.texture : activeTexture;
-                    }
-                    if (definition.useProceduralShader && activeMaterial != null)
-                    {
-                        activeMaterial.SetFloat("_DstBlend", producer.definition.additive ? 1 : 10);
-                        activeMaterial.SetFloat("_Cull", producer.definition.doubleSided ? 0 : 2);
-                        activeMaterial.SetFloat("_Emission", producer.definition.emission);
                     }
                 }
                 else if (!string.IsNullOrEmpty(definition.proceduralTexture))
@@ -268,7 +267,7 @@ namespace LiberaFx.Unity
             catch
             {
                 DestroyOwned(createdMesh);
-                DestroyOwned(createdMaterial);
+                LiberaFxSharedMaterials.Release(createdMaterial);
                 if (adapter != IntPtr.Zero) NativeRibbonAdapter.libera_ribbon_adapter_destroy(adapter);
                 adapter = IntPtr.Zero;
                 throw;
@@ -511,7 +510,7 @@ namespace LiberaFx.Unity
             submission?.Dispose();
             DisposeViews();
             DestroyOwned(mesh);
-            DestroyOwned(ownedMaterial);
+            LiberaFxSharedMaterials.Release(ownedMaterial);
         }
 
         private static void DestroyOwned(UnityEngine.Object value)

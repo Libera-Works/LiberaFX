@@ -165,15 +165,15 @@ namespace LiberaFx.Unity
                 customBuildKernel = customShader.FindKernel("Build");
             }
             if (draw.RenderWords != null) renderPass = new LiberaGpuTopologyRenderPass(draw.RenderWords, draw.RenderRegisters);
-            material = new Material(shader) { name = "Libera FX GPU Topology" };
             // Blend "dynamic": SrcAlpha onto One (additive) or OneMinusSrcAlpha for colour and alpha; a slot draw sets the
             // slot's blend on its copy (LiberaFxRenderTargetBlending).
             var destination = draw.additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha;
-            material.SetFloat(BlendOpId, (float)BlendOp.Add);
-            material.SetFloat(SrcBlendId, (float)BlendMode.SrcAlpha);
-            material.SetFloat(DstBlendId, destination);
-            material.SetFloat(SrcBlendAlphaId, (float)BlendMode.SrcAlpha);
-            material.SetFloat(DstBlendAlphaId, destination);
+            material = LiberaFxSharedMaterials.Of(shader, "Libera FX GPU Topology", null, // #300
+                new LiberaFxSharedMaterials.Constant(BlendOpId, (float)BlendOp.Add),
+                new LiberaFxSharedMaterials.Constant(SrcBlendId, (float)BlendMode.SrcAlpha),
+                new LiberaFxSharedMaterials.Constant(DstBlendId, destination),
+                new LiberaFxSharedMaterials.Constant(SrcBlendAlphaId, (float)BlendMode.SrcAlpha),
+                new LiberaFxSharedMaterials.Constant(DstBlendAlphaId, destination));
         }
 
         internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
@@ -442,7 +442,7 @@ namespace LiberaFx.Unity
             if (customShader) DestroyOwned(customShader);
             renderPass?.Dispose();
             surface?.Dispose();
-            if (material) DestroyOwned(material);
+            LiberaFxSharedMaterials.Release(material);
         }
 
         static void DestroyOwned(UnityEngine.Object value)

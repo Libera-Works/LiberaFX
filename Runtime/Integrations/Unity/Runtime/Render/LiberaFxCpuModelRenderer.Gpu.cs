@@ -136,6 +136,7 @@ namespace LiberaFx.Unity
             {
                 var submission = gpuSubmissions[slot];
                 SetDrivenInputs(gpuStates[slot], slot);
+                if (pixelMaterial != null) gpuStates[slot].SetFragment(pixelMaterial);
                 submission.layer = parent.gameObject.layer;
                 submission.SetMatrix(Matrix4x4.identity); // the copies are in Unity world; worldBounds = the Mesh box
                 submission.effectToWorld = effectToWorld;
@@ -158,7 +159,7 @@ namespace LiberaFx.Unity
             gpuStates = new LiberaFxDrawPropertyState[slots];
             for (var slot = 0; slot < slots; ++slot)
             {
-                var state = new LiberaFxDrawPropertyState(1 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
+                var state = new LiberaFxDrawPropertyState(2 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
                 foreach (var texture in model.textures)
                     if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
                 for (var i = 0; i < generatedTextures.Length; ++i)

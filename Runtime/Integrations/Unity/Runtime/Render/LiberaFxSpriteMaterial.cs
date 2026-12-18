@@ -31,16 +31,15 @@ namespace LiberaFx.Unity
         internal Texture FirstTexture => textureValues.Length > 0 ? textureValues[0] : null;
     }
 
-    // The instance material of one sprite draw, created from its prepared material.
+    // The material of one sprite draw: the engine material itself or a shared one (#300, LiberaFxSharedMaterials).
     internal sealed class LiberaFxSpriteMaterialInstance : IDisposable
     {
         internal static readonly int InstancesId = Shader.PropertyToID("_LiberaSpriteInstances"),
-            CustomId = Shader.PropertyToID("_LiberaSpriteCustom"), MainTexId = Shader.PropertyToID("_MainTex"),
+            CustomId = Shader.PropertyToID("_LiberaSpriteCustom"),
             SoftDistanceId = Shader.PropertyToID("_LiberaSoftDistance"), CameraFadeId = Shader.PropertyToID("_LiberaCameraFade"),
             MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit");
         internal Material material { get; private set; }
         internal LiberaFxProceduralResource procedural { get; private set; }
-        private bool owns;
 
         // metresPerUnit: 1 / the effect's units per metre (#162), for the built-in material's soft particles and camera fade.
         internal LiberaFxSpriteMaterialInstance(LiberaFxPreparedSpriteMaterial prepared, bool gpu,
@@ -54,43 +53,37 @@ namespace LiberaFx.Unity
                     !material.IsKeywordEnabled("LIBERA_GPU_SPRITE");
                 if (!material.enableInstancing || gpuVariant)
                 {
-                    material = new Material(material) { hideFlags = HideFlags.DontSave, enableInstancing = true };
-                    if (gpuVariant) material.EnableKeyword("LIBERA_GPU_SPRITE");
-                    owns = true;
+                    material = LiberaFxSharedMaterials.Instancing(material, gpuVariant ? "LIBERA_GPU_SPRITE" : null);
                 }
                 return;
             }
             var shader = Resources.Load<Shader>("LiberaSprite");
             if (!shader || !shader.isSupported)
                 throw new NotSupportedException("Sprites require the Libera FX sprite shader (Resources/LiberaSprite.shader).");
-            material = new Material(shader) { hideFlags = HideFlags.DontSave, enableInstancing = true };
-            owns = true;
-            if (gpu) material.EnableKeyword("LIBERA_GPU_SPRITE");
             var additive = prepared.additive;
+            var constants = new List<LiberaFxSharedMaterials.Constant>();
             if (!string.IsNullOrEmpty(prepared.proceduralMaterial))
             {
                 if (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out var producer) ||
                     producer.definition?.kind != "ProceduralMaterial")
-                {
-                    Dispose();
                     throw new InvalidOperationException("Sprite procedural material is outside this resource scope.");
-                }
                 procedural = producer;
                 additive = producer.definition.additive;
-                if (producer.texture) material.SetTexture(MainTexId, producer.texture);
-                producer.BindFragment(material);
+                constants.Add(LiberaFxLodFade.ReadsConstant(producer.ReadsLodFade));
             }
             else if (prepared.SoftEnabled)
             {
                 // #219 (soft-particles.md): the fade multiplies the sprite's alpha; the scene depth is read once
                 // LiberaFxSoftParticles marks it ready.
-                material.SetFloat(SoftDistanceId, prepared.softDistance);
-                material.SetVector(CameraFadeId, new Vector4(prepared.cameraFadeStart, prepared.cameraFadeLength, 0f, 0f));
-                material.SetFloat(MetresPerUnitId, metresPerUnit);
+                constants.Add(new LiberaFxSharedMaterials.Constant(SoftDistanceId, prepared.softDistance));
+                constants.Add(new LiberaFxSharedMaterials.Constant(CameraFadeId, new Vector4(prepared.cameraFadeStart, prepared.cameraFadeLength, 0f, 0f)));
+                constants.Add(new LiberaFxSharedMaterials.Constant(MetresPerUnitId, metresPerUnit));
                 if (prepared.softDistance > 0f) LiberaFxSoftParticles.Request();
             }
-            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            material.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            constants.Add(new LiberaFxSharedMaterials.Constant("_SrcBlend", (float)BlendMode.SrcAlpha));
+            constants.Add(new LiberaFxSharedMaterials.Constant("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha)));
+            material = LiberaFxSharedMaterials.Of(shader, "Libera FX Sprite", gpu ? "LIBERA_GPU_SPRITE" : null, constants.ToArray());
+            material.enableInstancing = true;
         }
 
         // The static textures and parameters of the material, into a draw's property block.
@@ -107,18 +100,13 @@ namespace LiberaFx.Unity
             static float Lane(float[] lanes, int lane) => lanes.Length > lane ? lanes[lane] : 0f;
         }
 
-        // Before each draw: procedural materials advance their pixel program time.
-        internal void Refresh() => procedural?.BindFragment(material);
+        // Before each draw: a procedural material's pixel program with this frame's values, into the draw's block.
+        internal void Refresh(MaterialPropertyBlock block) => procedural?.BindFragment(block);
 
         public void Dispose()
         {
-            if (owns && material)
-            {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(material);
-                else UnityEngine.Object.DestroyImmediate(material);
-            }
+            LiberaFxSharedMaterials.Release(material);
             material = null;
-            owns = false;
         }
     }
 

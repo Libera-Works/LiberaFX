@@ -206,7 +206,7 @@ namespace LiberaFx.Unity
                 if (slotDraw != null) slotDraw.active = false;
                 return;
             }
-            spriteMaterial.Refresh();
+            spriteMaterial.Refresh(propertyState.block);
             var procedural = spriteMaterial.procedural != null;
             var extraCount = Math.Max(0, (definition.materialCustomSlots?.Length ?? 0) - 16);
             if (procedural && extraCount > 0)
@@ -346,7 +346,7 @@ namespace LiberaFx.Unity
                     materialData[m + 1] = Vector(values.custom1);
                     materialData[m + 2] = Vector(values.custom2);
                     materialData[m + 3] = Vector(values.custom3);
-                    materialData[m + 4] = new Vector4(index, 0, 0, 0);
+                    materialData[m + 4] = new Vector4(index, spriteMaterial.procedural.FragmentTime, 0, 0);
                 }
                 written4 += 4;
             }
@@ -386,7 +386,6 @@ namespace LiberaFx.Unity
         private void BindInstances(ComputeBuffer rows, ComputeBuffer channels, ComputeBuffer drawnSlots, bool procedural,
             int extraCount, int materialCount)
         {
-            var material = spriteMaterial.material;
             var block = propertyState.block;
             block.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, rows);
             block.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, channels);
@@ -398,19 +397,19 @@ namespace LiberaFx.Unity
             block.SetInt(SpriteSortedId, drawnSlots != null ? 1 : 0);
             if (!procedural)
             {
-                // The default sprite's fragment declares the pixel program's _Operations; a Procedural
-                // Material sets its own on the material, which a block value would override.
+                // The default sprite's fragment declares the pixel program's _Operations; a Procedural Material's are in
+                // the block already (Refresh).
                 operationsStandIn ??= new ComputeBuffer(1, 64);
                 block.SetBuffer(OperationsId, operationsStandIn);
                 return;
             }
             materialBuffer.SetData(materialData, 0, 0, materialCount);
-            material.SetInt("_ParticleExtraCount", extraCount);
+            block.SetInt("_ParticleExtraCount", extraCount);
             if (extraCount > 0)
             {
                 extraTexture.SetPixelData(extraPixels, 0); extraTexture.Apply(false, false);
-                material.SetTexture("_ParticleExtraValues", extraTexture);
-                material.SetInt("_ParticleExtraWidth", extraTexture.width);
+                block.SetTexture("_ParticleExtraValues", extraTexture);
+                block.SetInt("_ParticleExtraWidth", extraTexture.width);
             }
         }
 

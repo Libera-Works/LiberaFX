@@ -153,7 +153,8 @@ namespace LiberaFx.Unity
             properties.SetBuffer(MaterialSlotsId, spriteDrawnSlots);
             properties.SetInt(MaterialSortedId, IsSorted ? 1 : 0);
             if (spritePrepared != null) LiberaFxSpriteMaterialInstance.Apply(spritePrepared, properties);
-            BindOperationsStandIn(properties);
+            if (proceduralMaterial != null) spriteMaterial.Refresh(properties);
+            else if (operationsStandIn != null) properties.SetBuffer("_Operations", operationsStandIn);
         }
 
         void DrawSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Camera camera,

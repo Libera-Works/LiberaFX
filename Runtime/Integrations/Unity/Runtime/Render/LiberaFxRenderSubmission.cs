@@ -93,7 +93,10 @@ namespace LiberaFx.Unity
             internal byte kind;
             internal Vector4 vector;
             internal Texture texture;
+            internal LiberaFxProceduralResource fragment;
         }
+
+        private static readonly int FragmentId = Shader.PropertyToID("_Operations");
 
         private readonly Entry[] entries;
         private int count;
@@ -136,6 +139,15 @@ namespace LiberaFx.Unity
             block.SetTexture(id, value);
         }
 
+        // #300: a Procedural Material's pixel program with this frame's values (call again each frame). Draws match when they
+        // run the same program resource.
+        internal void SetFragment(LiberaFxProceduralResource value)
+        {
+            GetOrCreate(FragmentId);
+            entries[Find(FragmentId)] = new Entry { id = FragmentId, kind = 4, fragment = value };
+            value.BindFragment(block);
+        }
+
         internal bool Matches(LiberaFxDrawPropertyState other)
         {
             if (other == null || count != other.count)
@@ -152,7 +164,7 @@ namespace LiberaFx.Unity
                 }
                 var candidate = other.entries[otherIndex];
                 if (entry.kind != candidate.kind || !entry.vector.Equals(candidate.vector) ||
-                    !ReferenceEquals(entry.texture, candidate.texture))
+                    !ReferenceEquals(entry.texture, candidate.texture) || !ReferenceEquals(entry.fragment, candidate.fragment))
                 {
                     return false;
                 }

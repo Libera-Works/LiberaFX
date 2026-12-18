@@ -26,6 +26,10 @@ uint _OperationCount;
 uint _OutputRegister;
 uint _Resolution;
 float _LocalTime;
+// The program's local time: the draw's, unless the including shader has one per instance (#300).
+#ifndef LIBERA_PIXEL_TIME
+#define LIBERA_PIXEL_TIME _LocalTime
+#endif
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -542,12 +546,12 @@ float4 ParticleMaterialStandard(float age, float life, float seed)
 float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, ParticleMaterialValues particle)
 {
     float4 v=a;
-    float2 uv=a.xy*op.p.xy+_LocalTime*op.p.zw;
+    float2 uv=a.xy*op.p.xy+LIBERA_PIXEL_TIME*op.p.zw;
     switch(op.kind)
     {
     case 0u: v=reg0; break;
     case 1u: v=op.p; break;
-    case 2u: v=((float4)(_LocalTime)); break;
+    case 2u: v=((float4)(LIBERA_PIXEL_TIME)); break;
     case 3u:
     {
         float angle=op.q.x*.0174532925199433;

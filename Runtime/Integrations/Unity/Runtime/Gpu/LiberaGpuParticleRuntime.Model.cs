@@ -44,16 +44,8 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("GPU model Procedural Material is outside this resource scope.");
             var shader = Resources.Load<Shader>("LiberaProceduralGpuModel");
             if (!shader || !shader.isSupported) throw new InvalidOperationException("The procedural GPU model shader is unavailable.");
-            var material = new Material(shader) { name = "Libera FX Procedural GPU Model", hideFlags = HideFlags.DontSave, enableInstancing = true };
-            material.SetVector("_LiberaPivot", producer.pivot);
-            if (pixels != null)
-            {
-                if (pixels.texture) material.SetTexture("_MainTex", pixels.texture);
-                pixels.BindFragment(material);
-                material.SetFloat("_DstBlend", pixels.definition.additive ? 1 : 10);
-                material.SetFloat("_Cull", pixels.definition.doubleSided ? 0 : 2);
-                material.SetFloat("_Emission", pixels.definition.emission);
-            }
+            var material = LiberaFxSharedMaterials.Procedural(shader, pixels); // #300
+            material.enableInstancing = true;
             try
             {
                 ConfigureModel(new LiberaFxPreparedRenderNode
@@ -65,10 +57,12 @@ namespace LiberaFx.Unity
             }
             catch
             {
-                DestroyOwnedObject(material);
+                LiberaFxSharedMaterials.Release(material);
                 throw;
             }
             ownedModelMaterials[0] = material;
+            modelProperties[0].SetVector("_LiberaPivot", producer.pivot);
+            pixels?.BindFragment(modelProperties[0]);
             proceduralModelDraw = true;
             proceduralModelIndexCount = producer.mesh.GetIndexCount(0);
             proceduralModelPixels = pixels;
@@ -79,7 +73,7 @@ namespace LiberaFx.Unity
         void RefreshProceduralModel()
         {
             if (!proceduralModelDraw || modelMesh == null) return;
-            if (proceduralModelPixels != null) proceduralModelPixels.BindFragment(modelMaterials[0]);
+            if (proceduralModelPixels != null) proceduralModelPixels.BindFragment(modelProperties[0]);
             var indices = modelMesh.GetIndexCount(0);
             if (indices == proceduralModelIndexCount) return;
             proceduralModelIndexCount = indices;
@@ -154,7 +148,7 @@ namespace LiberaFx.Unity
                 if (material == null) throw new ArgumentException("A GPU model material slot is unbound.");
                 if (!material.enableInstancing)
                 {
-                    material = ownedModelMaterials[slot] = new Material(material) { enableInstancing = true };
+                    material = ownedModelMaterials[slot] = LiberaFxSharedMaterials.Instancing(material); // #300
                 }
                 modelMaterials[slot] = material;
                 var block = new MaterialPropertyBlock();
@@ -274,7 +268,7 @@ namespace LiberaFx.Unity
             if (modelKernel != null) DestroyOwnedObject(modelKernel);
             modelKernel = null;
             foreach (var material in ownedModelMaterials ?? Array.Empty<Material>())
-                if (material != null) DestroyOwnedObject(material);
+                LiberaFxSharedMaterials.Release(material);
             ownedModelMaterials = null;
             modelMaterials = null;
             modelProperties = null;

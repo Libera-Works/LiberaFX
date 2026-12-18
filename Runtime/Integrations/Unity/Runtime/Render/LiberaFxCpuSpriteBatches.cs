@@ -256,7 +256,7 @@ namespace LiberaFx.Unity
             {
                 if (!Draws(member)) continue;
                 if (slotCounts[member.slot] > 1)
-                    Key(member, member.fragment != null ? member.fragment.FragmentKey() : (ulong)(uint)member.material.ComputeCRC());
+                    Key(member, member.fragment != null ? Mix(member.fragment.FragmentKey(), (ulong)(uint)member.material.GetHashCode()) : (ulong)(uint)member.material.ComputeCRC());
                 // Precision (as #144): a batch holds members within 1 km of its first member's origin; members farther
                 // away start another batch of the same key.
                 Vector3 origin = member.effectToWorld.GetColumn(3);
@@ -404,12 +404,14 @@ namespace LiberaFx.Unity
                             batch.materialData[m + 1] = new Vector4(values.custom1.x, values.custom1.y, values.custom1.z, values.custom1.w);
                             batch.materialData[m + 2] = new Vector4(values.custom2.x, values.custom2.y, values.custom2.z, values.custom2.w);
                             batch.materialData[m + 3] = new Vector4(values.custom3.x, values.custom3.y, values.custom3.z, values.custom3.w);
-                            batch.materialData[m + 4] = new Vector4(index, 0, 0, 0);
+                            batch.materialData[m + 4] = new Vector4(index, member.fragment.FragmentTime, 0, 0);
                         }
                 batch.materialBuffer.SetData(batch.materialData, 0, 0, rows * 5);
             }
             block.SetBuffer(LiberaFxCpuParticleRenderInstance.MaterialValuesId, batch.materialBuffer);
-            if (!first.procedural)
+            // The same program for every member; the local time is per instance (#300).
+            if (first.procedural) first.fragment.BindFragment(block);
+            else
             {
                 batch.operationsStandIn ??= new ComputeBuffer(1, 64);
                 block.SetBuffer(Shader.PropertyToID("_Operations"), batch.operationsStandIn);

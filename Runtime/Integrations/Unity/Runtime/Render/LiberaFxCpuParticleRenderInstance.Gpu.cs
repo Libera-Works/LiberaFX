@@ -130,7 +130,7 @@ namespace LiberaFx.Unity
                     materialData[m + 1] = Vector(values.custom1);
                     materialData[m + 2] = Vector(values.custom2);
                     materialData[m + 3] = Vector(values.custom3);
-                    materialData[m + 4] = new Vector4(index, 0, 0, 0);
+                    materialData[m + 4] = new Vector4(index, spriteMaterial.procedural.FragmentTime, 0, 0);
                 }
                 BindInstances(gpuSprites.Instances, gpuSprites.Channels, gpuSprites.Sorted ? gpuSprites.DrawnSlots : null, true,
                     extraCount, rows * 5);

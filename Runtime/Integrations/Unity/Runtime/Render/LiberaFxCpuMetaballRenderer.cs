@@ -93,7 +93,7 @@ namespace LiberaFx.Unity
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuMetaballRenderer));
-            material.Refresh();
+            material.Refresh(propertyState);
             var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);

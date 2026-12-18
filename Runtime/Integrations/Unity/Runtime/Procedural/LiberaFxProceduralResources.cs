@@ -210,14 +210,16 @@ namespace LiberaFx.Unity
             }
             previousTime = time;
         }
-        private static readonly int MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit");
+        private static readonly int MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit"),
+            UsePixelProgramId = Shader.PropertyToID("_UsePixelProgram"), EmissionId = Shader.PropertyToID("_Emission");
         private static readonly int OperationsId = Shader.PropertyToID("_Operations"), OutputId = Shader.PropertyToID("_Output"),
             OperationCountId = Shader.PropertyToID("_OperationCount"), OutputRegisterId = Shader.PropertyToID("_OutputRegister"),
             ResolutionId = Shader.PropertyToID("_Resolution"), LocalTimeId = Shader.PropertyToID("_LocalTime");
         private static readonly int[] TextureIds = { Shader.PropertyToID("_Texture0"), Shader.PropertyToID("_Texture1"),
             Shader.PropertyToID("_Texture2"), Shader.PropertyToID("_Texture3") };
-        /// <summary>#265 draw batching: what BindFragment puts on a material (the pixel program with this frame's values, its
-        /// output, emission, time and textures by identity). Sprites whose keys agree draw alike.</summary>
+        /// <summary>#265 draw batching: what BindFragment puts in a draw's property block (the pixel program with this frame's
+        /// values, its output, emission and textures by identity), without the local time: sprites whose keys agree draw
+        /// alike, each instance with its own time (#300). Its own output texture is not read by a draw that runs it.</summary>
         internal unsafe ulong FragmentKey()
         {
             var hash = 1469598103934665603UL;
@@ -231,10 +233,8 @@ namespace LiberaFx.Unity
                 }
             Mix(outputRegister);
             Mix((ulong)BitConverter.DoubleToInt64Bits(definition.emission));
-            Mix((ulong)BitConverter.DoubleToInt64Bits(double.IsNaN(previousTime) ? 0 : (float)previousTime));
             Mix((ulong)BitConverter.SingleToInt32Bits(metresPerUnit));
             for (var slot = 0; slot < 4; ++slot) Mix((ulong)(fragmentTextures[slot] ? fragmentTextures[slot].GetInstanceID() : 0));
-            Mix((ulong)(texture ? texture.GetInstanceID() : 0));
             return hash;
         }
 
@@ -246,28 +246,36 @@ namespace LiberaFx.Unity
                 " main=" + (texture ? texture.GetInstanceID() : 0) + " shared=" + (sharedKey != null);
         }
 
-        internal void BindFragment(Material material)
+        internal float FragmentTime => double.IsNaN(previousTime) ? 0 : (float)previousTime;
+        internal int OperationCount => operations.Length;
+
+        /// <summary>#285: the pixel program has an LOD Fade; a constant of the program, so of the shared material (#300).</summary>
+        internal bool ReadsLodFade
+        {
+            get
+            {
+                foreach (var operation in operations)
+                    if (operation.kind == LiberaFxLodFade.OperationKind) return true;
+                return false;
+            }
+        }
+
+        // The pixel program into a draw's property block: the material is shared by every effect (#300).
+        internal void BindFragment(MaterialPropertyBlock block)
         {
             if (model || definition.kind != "ProceduralMaterial")
                 throw new InvalidOperationException("Only ProceduralMaterial can bind a fragment program.");
-            material.SetInteger("_UsePixelProgram", 1);
-            var depthFade = false;
-            var lodFade = false;
+            block.SetInteger(UsePixelProgramId, 1);
             foreach (var operation in operations)
-            {
-                depthFade |= operation.kind == LiberaFxSoftParticles.DepthFadeKind;
-                lodFade |= operation.kind == LiberaFxLodFade.OperationKind;
-            }
-            if (depthFade) LiberaFxSoftParticles.Request();
-            LiberaFxLodFade.SetReads(material, lodFade); // #285
-            material.SetBuffer("_Operations", operationBuffer);
-            material.SetInteger("_OperationCount", operations.Length);
-            material.SetInteger("_OutputRegister", (int)outputRegister);
-            material.SetFloat("_LocalTime", double.IsNaN(previousTime) ? 0 : (float)previousTime);
-            material.SetFloat("_Emission", definition.emission);
-            material.SetFloat(MetresPerUnitId, metresPerUnit);
+                if (operation.kind == LiberaFxSoftParticles.DepthFadeKind) { LiberaFxSoftParticles.Request(); break; }
+            block.SetBuffer(OperationsId, operationBuffer);
+            block.SetInteger(OperationCountId, operations.Length);
+            block.SetInteger(OutputRegisterId, (int)outputRegister);
+            block.SetFloat(LocalTimeId, FragmentTime);
+            block.SetFloat(EmissionId, definition.emission);
+            block.SetFloat(MetresPerUnitId, metresPerUnit);
             for (var slot = 0; slot < 4; ++slot)
-                material.SetTexture("_Texture" + slot, fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
+                block.SetTexture(TextureIds[slot], fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
         }
         private void Upload(LiberaProceduralView view)
         {
