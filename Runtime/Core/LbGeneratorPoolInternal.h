@@ -14,6 +14,7 @@
 #include <mutex>
 #include <new>
 #include <optional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -27,33 +28,12 @@ inline auto inlineEnqueue(void *, Job job, void *context) noexcept -> bool
     return true;
 }
 
-struct AlignedBuffer final
-{
-    void *data = nullptr;
-    std::size_t alignment = 16;
-    ~AlignedBuffer()
-    {
-        if (data)
-        {
-            ::operator delete(data, std::align_val_t{alignment});
-        }
-    }
-    void allocate(std::size_t bytes, std::size_t requested)
-    {
-        alignment = requested < 16 ? 16 : requested;
-        if (bytes)
-        {
-            data = ::operator new(bytes, std::align_val_t{alignment});
-        }
-    }
-};
-
 struct Slot final
 {
-    AlignedBuffer work;
-    AlignedBuffer defaults;
-    std::array<DeferredSignal, 128> deferred{};
-    // Must be destroyed before its storage.
+    // #297: the instance's buffers, in the slot's SlotBlock.
+    double *work = nullptr;
+    double *defaults = nullptr;
+    DeferredSignal *deferred = nullptr;
     std::optional<Instance> instance;
     GeneratorInstanceId id = 0;
     std::uint64_t ownerTag = 0;
@@ -78,6 +58,65 @@ struct Slot final
     // #257: the live captures last applied (setLive); the same values again change nothing and are skipped. The
     // capacity stays with the slot, so a reused slot does not allocate.
     std::vector<GeneratorCapture> liveApplied;
+};
+constexpr auto kLbPoolDeferredSignals = std::size_t{128};
+constexpr auto kLbPoolCacheLine = std::size_t{64};
+
+// #297: where one instance's parts lie in a SlotBlock: the slot (with its Instance), its work and its defaults side by
+// side, each on its own cache line, so the loop over a pool's instances walks memory in order. The deferred Signals
+// (2 KB an instance, read only by graphs with a Delay) lie behind all of them.
+struct SlotLayout final
+{
+    std::size_t alignment = kLbPoolCacheLine, work = 0, defaults = 0, stride = 0;
+    static auto of(const Program &program, std::size_t workBytes, std::size_t defaultBytes) noexcept -> SlotLayout
+    {
+        auto out = SlotLayout{};
+        out.alignment = std::max({kLbPoolCacheLine, alignof(Slot), program.workAlignment(), program.defaultsAlignment()});
+        const auto up = [&](std::size_t bytes) { return (bytes + out.alignment - 1) / out.alignment * out.alignment; };
+        out.work = up(sizeof(Slot));
+        out.defaults = out.work + up(workBytes);
+        out.stride = out.defaults + up(defaultBytes);
+        return out;
+    }
+    auto slotBytes() const noexcept -> std::size_t { return stride + kLbPoolDeferredSignals * sizeof(DeferredSignal); }
+};
+
+// The storage of `count` slots in one allocation. Slots never move: an Instance is pointed to while it lives.
+class SlotBlock final
+{
+public:
+    SlotBlock(const SlotLayout &layout, std::size_t count)
+        : layout_(layout), count_(count),
+          data_(static_cast<std::uint8_t *>(::operator new(layout.slotBytes() * count, std::align_val_t{layout.alignment})))
+    {
+        static_assert(std::is_nothrow_default_constructible_v<Slot>);
+        auto deferred = reinterpret_cast<DeferredSignal *>(data_ + layout.stride * count);
+        std::uninitialized_value_construct_n(deferred, kLbPoolDeferredSignals * count);
+        for (auto index = std::size_t{}; index < count; ++index)
+        {
+            auto base = data_ + layout.stride * index;
+            auto slot = ::new (base) Slot{};
+            slot->work = reinterpret_cast<double *>(base + layout.work);
+            slot->defaults = reinterpret_cast<double *>(base + layout.defaults);
+            slot->deferred = deferred + kLbPoolDeferredSignals * index;
+        }
+    }
+    SlotBlock(const SlotBlock &) = delete;
+    auto operator=(const SlotBlock &) -> SlotBlock & = delete;
+    ~SlotBlock()
+    {
+        for (auto index = std::size_t{}; index < count_; ++index) slot(index)->~Slot();
+        ::operator delete(data_, std::align_val_t{layout_.alignment});
+    }
+    auto slot(std::size_t index) const noexcept -> Slot *
+    {
+        return std::launder(reinterpret_cast<Slot *>(data_ + layout_.stride * index));
+    }
+
+private:
+    SlotLayout layout_;
+    std::size_t count_;
+    std::uint8_t *data_;
 };
 struct SpawnCommand final
 {
@@ -142,10 +181,11 @@ inline Result applyParameters(Instance &instance, const GeneratorCapture *values
 }
 } // namespace generator_pool_detail
 
-using generator_pool_detail::AlignedBuffer;
 using generator_pool_detail::inlineEnqueue;
 using generator_pool_detail::removeQueued;
 using generator_pool_detail::Slot;
+using generator_pool_detail::SlotBlock;
+using generator_pool_detail::SlotLayout;
 using generator_pool_detail::SpawnCommand;
 
 struct GeneratorPool::Impl final
@@ -154,7 +194,9 @@ struct GeneratorPool::Impl final
     std::uint8_t containerId[16];
     std::size_t maxActive, budget, committed, workBytes, defaultBytes, slotCost,
         maxCaptureLanes;
-    std::vector<std::unique_ptr<Slot>> slots;
+    SlotLayout layout;
+    std::vector<std::unique_ptr<SlotBlock>> blocks;
+    std::vector<Slot *> slots; // every block's slots, in the order they were added
     std::vector<GeneratorEvent> events;
     std::vector<GeneratorSignalEvent> signalEvents;
     std::vector<std::array<std::uint8_t, 16>> signalOutputs;
@@ -178,17 +220,27 @@ struct GeneratorPool::Impl final
 
     Impl(const Program &p, const std::uint8_t *id, std::size_t maximum,
          std::size_t limit, std::size_t capacity, std::size_t base,
-         std::size_t work, std::size_t defaults, std::size_t cost,
+         std::size_t work, std::size_t defaults, const SlotLayout &slotLayout,
          std::size_t maxLanes)
         : program(p), maxActive(maximum), budget(limit), committed(base),
-          workBytes(work), defaultBytes(defaults), slotCost(cost),
-          maxCaptureLanes(maxLanes), events(capacity), signalEvents(capacity),
+          workBytes(work), defaultBytes(defaults), slotCost(slotLayout.slotBytes()),
+          maxCaptureLanes(maxLanes), layout(slotLayout), events(capacity), signalEvents(capacity),
           signalOutputs(p.nodeCount()), commands(capacity),
           commandCaptures(capacity * maxLanes)
     {
         std::memcpy(containerId, id, 16);
         slots.reserve(maximum);
         live.reserve(maximum);
+    }
+    // #297: adds up to `wanted` slots as one block (fewer when the pool's maximum or its memory budget allows fewer).
+    auto grow(std::size_t wanted) -> Result
+    {
+        const auto count = std::min({wanted, maxActive - slots.size(), (budget - committed) / slotCost});
+        if (count == 0) return Result::InsufficientWork;
+        blocks.push_back(std::make_unique<SlotBlock>(layout, count));
+        for (auto index = std::size_t{}; index < count; ++index) slots.push_back(blocks.back()->slot(index));
+        committed += count * slotCost;
+        return Result::Ok;
     }
     // #257: live slots sorted by id (ids only grow, so a new one goes last), for a find in O(log n): a launcher with
     // hundreds of live instances looks each one up several times a step. Reserved at maxActive: no allocation.

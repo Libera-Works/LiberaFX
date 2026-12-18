@@ -59,22 +59,21 @@ auto GeneratorPool::createWithCaptureLimit(
     }
     work = (work + 7) & ~std::size_t{7};
     auto defaults = defaultsCount * sizeof(double);
+    constexpr auto kLbSlotParts = sizeof(Slot) + generator_pool_detail::kLbPoolDeferredSignals * sizeof(DeferredSignal) + 4096;
     auto base =
         sizeof(Impl) + sizeof(GeneratorPool) + 128 +
         eventCapacity * (sizeof(GeneratorEvent) + sizeof(GeneratorSignalEvent) +
                          sizeof(SpawnCommand) +
                          maxCaptureLanes * sizeof(GeneratorCapture)) +
         program.nodeCount() * sizeof(std::array<std::uint8_t, 16>) +
-        maxActive * sizeof(std::unique_ptr<Slot>);
-    if (defaults >
-            std::numeric_limits<std::size_t>::max() - sizeof(Slot) - 128 ||
-        work > std::numeric_limits<std::size_t>::max() - defaults -
-                   sizeof(Slot) - 128)
+        maxActive * sizeof(Slot *);
+    if (defaults > std::numeric_limits<std::size_t>::max() - kLbSlotParts ||
+        work > std::numeric_limits<std::size_t>::max() - defaults - kLbSlotParts)
     {
         return Result::InsufficientWork;
     }
-    auto cost = sizeof(Slot) + work + defaults + 128;
-    if (base > memoryBudgetBytes || cost > memoryBudgetBytes - base)
+    const auto layout = SlotLayout::of(program, work, defaults);
+    if (base > memoryBudgetBytes || layout.slotBytes() > memoryBudgetBytes - base)
     {
         return Result::InsufficientWork;
     }
@@ -82,7 +81,7 @@ auto GeneratorPool::createWithCaptureLimit(
     {
         auto impl = std::make_unique<Impl>(
             program, containerId, maxActive, memoryBudgetBytes, eventCapacity,
-            base, work, defaults, cost, maxCaptureLanes);
+            base, work, defaults, layout, maxCaptureLanes);
         out.reset(new GeneratorPool(std::move(impl)));
         return Result::Ok;
     }
@@ -132,33 +131,29 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         {
             if (!candidate->id)
             {
-                slot = candidate.get();
+                slot = candidate;
                 break;
             }
         }
         if (!slot)
         {
-            if (impl_->slotCost > impl_->budget - impl_->committed)
+            // #297: as many again as there are, so a template with one instance takes one slot and a launcher with
+            // hundreds keeps them in a few blocks.
+            const auto first = impl_->slots.size();
+            if (const auto grown = impl_->grow(std::max<std::size_t>(1, first)); grown != Result::Ok)
             {
-                return Result::InsufficientWork;
+                return grown;
             }
-            auto candidate = std::make_unique<Slot>();
-            candidate->work.allocate(impl_->workBytes,
-                                     impl_->program.workAlignment());
-            candidate->defaults.allocate(impl_->defaultBytes,
-                                         impl_->program.defaultsAlignment());
-            slot = candidate.get();
-            impl_->slots.push_back(std::move(candidate));
-            impl_->committed += impl_->slotCost;
+            slot = impl_->slots[first];
         }
         slot->instance.emplace();
         impl_->executing = true;
         impl_->rejectEnqueues = true;
         lock.unlock();
         auto result = slot->instance->initialize(
-            impl_->program, static_cast<double *>(slot->work.data),
+            impl_->program, slot->work,
             impl_->workBytes / sizeof(double),
-            static_cast<double *>(slot->defaults.data),
+            slot->defaults,
             impl_->defaultBytes / sizeof(double));
         if (result == Result::Ok)
         {
@@ -173,7 +168,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         if (result == Result::Ok && impl_->lifecycle.enableDeferredSignals)
         {
             result = slot->instance->setDeferredSignalStorage(
-                slot->deferred.data(), slot->deferred.size(), &impl_->deferredPending);
+                slot->deferred, generator_pool_detail::kLbPoolDeferredSignals, &impl_->deferredPending);
         }
         if (result == Result::Ok)
         {
@@ -471,17 +466,13 @@ auto GeneratorPool::prepareStorage(std::size_t count) noexcept -> Result
     }
     try
     {
+        // #297: all of them in one block.
         while (impl_->slots.size() < std::min(count, impl_->maxActive))
         {
-            if (impl_->slotCost > impl_->budget - impl_->committed)
+            if (const auto grown = impl_->grow(std::min(count, impl_->maxActive) - impl_->slots.size()); grown != Result::Ok)
             {
-                return Result::InsufficientWork;
+                return grown;
             }
-            auto slot = std::make_unique<Slot>();
-            slot->work.allocate(impl_->workBytes, impl_->program.workAlignment());
-            slot->defaults.allocate(impl_->defaultBytes, impl_->program.defaultsAlignment());
-            impl_->slots.push_back(std::move(slot));
-            impl_->committed += impl_->slotCost;
         }
         impl_->preparedStorage = true;
         return Result::Ok;

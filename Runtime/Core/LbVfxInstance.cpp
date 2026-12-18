@@ -66,6 +66,7 @@ auto Instance::initialize(const Program &program, double *work,
     std::memcpy(constantCopy_, program.bytes_ + program.constantsOffset_,
                 std::size_t{program.constantWords_} * sizeof(float));
   }
+  constantsChanged_ = true;
   initializedStateCount_ = 0;
   updateSerial_ = 0;
   evaluationSerial_ = 0;

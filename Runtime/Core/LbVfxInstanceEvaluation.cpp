@@ -312,8 +312,16 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
     std::uint32_t operandCopy[3 + kLbCustomMaxInputs];
     // #276: the nodes decoded at load when there is a table; the same fields from the bytes otherwise.
     const auto decoded = program_->decoded_.get();
-    for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index)
+    // #297: nodes that only read constants keep their values until a parameter is written. A debugger and a node
+    // profiler see every node.
+    const auto steady = !pureRefresh && decoded != nullptr && !constantsChanged_ &&
+                                debugging_.beforeNode == nullptr && !profiling_.nodes
+                            ? decoded + program_->steadyNodesAt_
+                            : nullptr;
+    const auto stepCount = steady != nullptr ? program_->steadyNodeCount_ : program_->nodeCount_;
+    for (auto step = std::uint32_t{0}; step < stepCount; ++step)
     {
+        const auto index = steady != nullptr ? steady[step] : step;
         auto node = DecodedNode{};
         if (decoded != nullptr)
         {
@@ -435,6 +443,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         }
         if (status != Result::Ok) return status;
     }
+    if (!pureRefresh) constantsChanged_ = false;
     return Result::Ok;
 }
 

@@ -324,6 +324,9 @@ private:
     // words, so the node loop does not re-read the node map and instruction header per node and evaluation. Shared by
     // copies of the Program; null when it could not be allocated (the loop then reads the bytes, same results).
     std::shared_ptr<const std::uint32_t[]> decoded_;
+    // #297: in decoded_, the nodes to run while the instance's constants are unchanged (Instance::constantsChanged_).
+    std::size_t steadyNodesAt_ = 0;
+    std::uint32_t steadyNodeCount_ = 0;
 };
 
 class LIBERA_RUNTIME_CORE_API Instance final {
@@ -495,6 +498,9 @@ private:
     float* constantCopy_ = nullptr;
     std::size_t initializedStateCount_ = 0;
     bool dispatching_ = false;
+    // #297: a parameter or value was written since the last complete evaluation, so the next one runs every node,
+    // also the ones that only read constants (Program::steadyNodesAt_).
+    bool constantsChanged_ = true;
     bool forceRequestsEnabled_ = false;
     std::uint8_t forceScope_ = 0;
     std::atomic<std::uint32_t>* forcePending_ = nullptr;

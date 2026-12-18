@@ -2,14 +2,25 @@
 #include "LbVfxRuntimeInternal.h"
 #include "LbCurveLut.h"
 
+#include <vector>
+
 namespace liberafx::vfx_program_detail
 {
 using namespace vfx_runtime_detail;
 // #276: Program::decoded_. The node map and code were validated before this runs; Alias and Custom Signal nodes are
 // never executed by the node loop and keep no operands. Null when the buffer cannot be allocated.
+// #297: after the operands, the nodes an evaluation runs while the instance's constants are unchanged, in node order
+// (steadyNodes below): `steadyAt` is where they start, `steadyCount` how many.
+inline auto steadyNodes(const std::uint8_t* data, std::size_t nodeMapOffset, std::size_t codeOffset,
+                        std::size_t valuesOffset, std::uint32_t valueWords, std::uint32_t count)
+    -> std::vector<std::uint32_t>;
+
 inline auto decodeNodes(const std::uint8_t* data, std::size_t nodeMapOffset, std::size_t codeOffset,
-                        std::uint32_t count) noexcept -> std::shared_ptr<const std::uint32_t[]>
+                        std::size_t valuesOffset, std::uint32_t valueWords, std::uint32_t count,
+                        std::size_t& steadyAt, std::uint32_t& steadyCount) noexcept
+    -> std::shared_ptr<const std::uint32_t[]>
 {
+    auto steady = std::vector<std::uint32_t>{};
     auto words = std::size_t{count} * kLbDecodedNodeWords;
     for (auto index = 0u; index < count; ++index)
     {
@@ -20,7 +31,8 @@ inline auto decodeNodes(const std::uint8_t* data, std::size_t nodeMapOffset, std
     std::shared_ptr<std::uint32_t[]> table;
     try
     {
-        table = std::shared_ptr<std::uint32_t[]>(new std::uint32_t[words]);
+        steady = steadyNodes(data, nodeMapOffset, codeOffset, valuesOffset, valueWords, count);
+        table = std::shared_ptr<std::uint32_t[]>(new std::uint32_t[words + steady.size()]);
     }
     catch (...)
     {
@@ -45,7 +57,83 @@ inline auto decodeNodes(const std::uint8_t* data, std::size_t nodeMapOffset, std
                         std::size_t{header.operandCount} * 4);
         cursor += header.operandCount;
     }
+    std::copy(steady.begin(), steady.end(), table.get() + cursor);
+    steadyAt = cursor;
+    steadyCount = static_cast<std::uint32_t>(steady.size());
     return table;
+}
+
+// #297: leaves out the nodes whose result cannot change while no parameter is written: an unguarded table operation
+// that reads only constant words (PMAP) or the results of such nodes. Most nodes of a small Effect Graph are moves of
+// unwired inputs into value words. Their values stay in the instance, so everything that reads a value (Signals, the
+// host, a pure refresh) is as if they ran; a parameter write makes the next evaluation run every node, so the new
+// value appears exactly when it did before. A word two nodes write (recycled value words) is never left out.
+// Alias and Custom Signal nodes without a guard do nothing in the loop and are left out too.
+inline auto steadyNodes(const std::uint8_t* data, std::size_t nodeMapOffset, std::size_t codeOffset,
+                        std::size_t valuesOffset, std::uint32_t valueWords, std::uint32_t count)
+    -> std::vector<std::uint32_t>
+{
+    const auto isOperation = [](NodeKind kind) { return kind == NodeKind::Operation || kind == NodeKind::EnumValue; };
+    const auto word = [&](std::uint32_t code, std::uint32_t operand) {
+        return read32(data + codeOffset + code + 4 + std::size_t{operand} * 4);
+    };
+    auto writers = std::vector<std::uint8_t>(valueWords);
+    const auto written = [&](std::uint32_t at, std::uint32_t words) {
+        for (auto index = std::size_t{at}; index < std::size_t{at} + words && index < writers.size(); ++index)
+            if (writers[index] < 2) ++writers[index];
+    };
+    for (auto index = 0u; index < count; ++index)
+    {
+        const auto node = readNode(data, nodeMapOffset, index);
+        if (node.kind == NodeKind::Alias || node.kind == NodeKind::CustomSignal) continue;
+        if (isOperation(node.kind))
+        {
+            written(word(node.code, 0), vm::kLbVmOperations[readInstruction(data + codeOffset + node.code).op].resultWords);
+            continue;
+        }
+        for (auto port = 0u; port < node.valueCount; ++port)
+        {
+            const auto value = readValue(data, valuesOffset, node.firstValue + port);
+            if ((value.offset & kLbConstantBit) == 0) written(value.offset, vmTypeWords(value.type));
+        }
+    }
+    auto constant = std::vector<bool>(valueWords);
+    const auto allWords = [&](std::uint32_t at, std::uint32_t words, const auto& test) {
+        if (std::size_t{at} + words > valueWords) return false;
+        for (auto index = at; index < at + words; ++index)
+            if (!test(index)) return false;
+        return true;
+    };
+    auto steady = std::vector<std::uint32_t>{};
+    steady.reserve(count);
+    for (auto index = 0u; index < count; ++index)
+    {
+        const auto node = readNode(data, nodeMapOffset, index);
+        if (node.guard == kLbNoInput)
+        {
+            if (node.kind == NodeKind::Alias || node.kind == NodeKind::CustomSignal) continue;
+            if (isOperation(node.kind))
+            {
+                const auto& info = vm::kLbVmOperations[readInstruction(data + codeOffset + node.code).op];
+                const auto target = word(node.code, 0);
+                auto fixed = allWords(target, info.resultWords, [&](std::uint32_t at) { return writers[at] == 1; });
+                for (auto input = 0u; fixed && input < info.inputCount; ++input)
+                {
+                    const auto source = word(node.code, 1 + input);
+                    fixed = (source & kLbConstantBit) != 0 ||
+                            allWords(source, vmTypeWords(static_cast<std::uint8_t>(info.inputs[input])),
+                                     [&](std::uint32_t at) { return constant[at]; });
+                }
+                if (fixed)
+                {
+                    for (auto at = target; at < target + info.resultWords; ++at) constant[at] = true;
+                    continue;
+                }
+            }
+        }
+        steady.push_back(index);
+    }
+    return steady;
 }
 
 using namespace vfx_runtime_detail;
@@ -671,7 +759,8 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     out.signalStackCapacity_ = out.logicalQueueCapacity_;
     out.logicalQueueOffset_ = stackOffset;
     out.generation_ = nextProgramGeneration.fetch_add(1, std::memory_order_relaxed);
-    out.decoded_ = vfx_program_detail::decodeNodes(data, out.nodeMapOffset_, out.codeOffset_, count);
+    out.decoded_ = vfx_program_detail::decodeNodes(data, out.nodeMapOffset_, out.codeOffset_, out.valuesOffset_,
+                                                     out.valueWords_, count, out.steadyNodesAt_, out.steadyNodeCount_);
     target = out;
     return Result::Ok;
 }

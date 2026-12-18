@@ -147,6 +147,7 @@ auto Instance::overrideValue(const ValueHandle& handle, const double* in) noexce
         (record.offset & kLbConstantBit) != 0)
         return Result::InvalidHandle;
     auto words = values() + record.offset;
+    constantsChanged_ = true; // #297: the words may be a constant node's; the next evaluation writes them again
     for (auto lane = 0u; lane < handle.componentCount; ++lane)
     {
         const auto word = static_cast<float>(in[lane]);
@@ -208,6 +209,7 @@ auto Instance::setParameter(const ParameterHandle& handle, double value) noexcep
     {
         if (!validInt32(value)) return Result::InvalidValueType;
         *target = intToWord(static_cast<std::int32_t>(value));
+        constantsChanged_ = true;
         return Result::Ok;
     }
     // Only custom node colour inputs are range checked (as before #144): a Color node, such as a Render Graph's
@@ -221,6 +223,7 @@ auto Instance::setParameter(const ParameterHandle& handle, double value) noexcep
     auto word = static_cast<float>(value);
     if (!std::isfinite(word)) return Result::NonFinite;
     *target = word;
+    constantsChanged_ = true;
     return Result::Ok;
 }
 
