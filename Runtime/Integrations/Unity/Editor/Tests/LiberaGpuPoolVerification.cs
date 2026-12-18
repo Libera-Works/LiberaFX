@@ -140,14 +140,18 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 // LIBERAFX_POOL_SCOPE_FILE=<fixture name>: time only that fixture's cases; LIBERAFX_POOL_SCOPE_EFFECTS=<n>: only
-                // cases of at most n effects; LIBERAFX_POOL_SCOPE_ORDER=pooled-first: each case's pooled run before the unbatched one.
+                // cases of at most n effects; LIBERAFX_POOL_SCOPE_ORDER=pooled-first: each case's pooled run before the unbatched one;
+                // LIBERAFX_POOL_SCOPE_CHILDREN=1,4,16,64: the children counts (default 1, 4, 16; #274 times 1 effect up to 64).
                 var only = Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_FILE");
+                var childCounts = (Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_CHILDREN") ?? "")
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+                if (childCounts.Length == 0) childCounts = new[] { 1, 4, 16 };
                 foreach (var (file, count) in cases)
                 {
                     if (!string.IsNullOrEmpty(only) && file != only) continue;
                     if (int.TryParse(Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_EFFECTS"), out var most) && count > most) continue;
                     Load(Path.Combine(directory, file));
-                    foreach (var children in new[] { 1, 4, 16 })
+                    foreach (var children in childCounts)
                         foreach (var pooled in Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_ORDER") == "pooled-first" ?
                                      new[] { true, false } : new[] { false, true })
                             report += $"{file}, {count} effects x {children} children, {(pooled ? "pooled" : "unbatched")}: " +
@@ -164,7 +168,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         // Per frame: simulation dispatches and ms (advance of every effect in one pool scope, then a 1-particle readback
-        // that waits for the GPU), 120 frames after 30.
+        // that waits for the GPU), 120 frames after 150 (past the 2 s particle life).
         static string TimeCase(int count, int children, bool pooled)
         {
             LiberaGpuPool.Enabled = pooled;
@@ -179,6 +183,14 @@ namespace LiberaFx.Unity.Editor
                     owners.Add(owner);
                     var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
                     Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    if (children > 32)
+                    {
+                        // More children than the default 32 of one template (and its 4 MiB).
+                        var settings = new SerializedObject(effect);
+                        settings.FindProperty("maxActivePerTemplate").intValue = children;
+                        settings.FindProperty("memoryBudgetBytesPerTemplate").intValue = 256 * 1024 * 1024;
+                        settings.ApplyModifiedPropertiesWithoutUndo();
+                    }
                     effect.SkipUnseenDraws = false;
                     owner.SetActive(true);
                     Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -207,7 +219,7 @@ namespace LiberaFx.Unity.Editor
                     foreach (var effect in effects) effect.FireGameSignalAt("Child", effect.transform.position + new Vector3(child, 0, 0));
                     Frame();
                 }
-                for (var frame = 0; frame < 30; ++frame) Frame();
+                for (var frame = 0; frame < 150; ++frame) Frame(); // past the 2 s particle life: the steady state
                 var before = LiberaGpuPool.SimulationDispatches;
                 var poolBefore = LiberaGpuPool.PoolDispatches;
                 advancing.Reset();
