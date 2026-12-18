@@ -262,43 +262,98 @@ auto PolylineIndex::query(const double* position, const ProximitySettings& setti
     ProximityResult result;
     if (_segments.empty()) { out = result; return Result::Ok; }
     auto best = std::numeric_limits<double>::infinity();
-    std::size_t visited = 0;
-    std::array<std::uint32_t, 3> lo{}, hi{};
+    std::array<std::uint32_t, 3> lo{}, hi{}, home{};
     for (std::size_t axis = 0; axis < 3; ++axis)
     {
         const auto a = (p[axis] - settings.radius - _minimum[axis]) / _cellSize;
         const auto b = (p[axis] + settings.radius - _minimum[axis]) / _cellSize;
         if (b < 0 || a > double(_cells[axis])) { out = result; return Result::Ok; }
-        lo[axis] = std::uint32_t(std::clamp(std::floor(a), 0.0, double(_cells[axis] - 1)));
-        hi[axis] = std::uint32_t(std::clamp(std::floor(b), 0.0, double(_cells[axis] - 1)));
+        const auto last = double(_cells[axis] - 1);
+        lo[axis] = std::uint32_t(std::clamp(std::floor(a), 0.0, last));
+        hi[axis] = std::uint32_t(std::clamp(std::floor(b), 0.0, last));
+        home[axis] = std::uint32_t(std::clamp(std::floor((p[axis] - _minimum[axis]) / _cellSize), 0.0, last));
     }
-    std::uint32_t nearest = 0;
-    double nearestT = 0;
-    // #270: a segment is skipped when its bounding sphere lies farther than min(best, radius) by more than `slack`.
-    // Its distance then exceeds the eventual nearest distance (or the radius, when nothing is inside), so it can neither
-    // win the strict `<` nor tie with the winner: the result, the nearest segment and the budget count are unchanged.
-    // `slack` (1e-9 of the coordinates' magnitude) covers every rounding error of the bound and of `distance`, which
-    // are near 1e-15 of that magnitude.
-    const auto slack = 1e-9 * (std::max({std::abs(p[0]), std::abs(p[1]), std::abs(p[2])}) + _extent + settings.radius);
+    // The budget counts the members of every cell in reach, whether or not a bound below skips them.
+    std::size_t members = 0;
     for (auto z = lo[2]; z <= hi[2]; ++z)
         for (auto y = lo[1]; y <= hi[1]; ++y)
+        {
+            const auto row = (std::size_t(z) * _cells[1] + y) * _cells[0];
+            members += _cellStart[row + hi[0] + 1] - _cellStart[row + lo[0]];
+        }
+    if (members > segmentBudget) return Result::InstructionBudgetExceeded;
+
+    // The answer is the segment with the least distance, and of several at exactly that distance (two that meet in the
+    // nearest point) the first in cell order (z, y, x, then member order). Cells are searched in another order, the one
+    // holding the position first, so that `best` is small early; ties are settled by `first` below.
+    // #270, #292: a segment whose bounding sphere, or a cell whose box, lies farther than min(best, radius) by more
+    // than `slack` is skipped. The nearest point of the winning segment lies in one of its cells, and that cell is never
+    // skipped, so neither bound changes the result. `slack` (1e-9 of the coordinates' magnitude) covers every rounding
+    // error of the bounds and of `distance`, which are near 1e-15 of that magnitude.
+    const auto slack = 1e-9 * (std::max({std::abs(p[0]), std::abs(p[1]), std::abs(p[2])}) + _extent + settings.radius);
+    std::uint32_t nearest = 0;
+    double nearestT = 0;
+    // The first cell in reach that holds the segment, as build() placed it.
+    const auto first = [&](std::uint32_t index) {
+        const auto& s = _segments[index];
+        std::array<std::uint32_t, 3> cell{};
+        for (std::size_t axis = 0; axis < 3; ++axis)
+        {
+            const auto low = (std::min(s.a[axis], s.b[axis]) - _minimum[axis]) / _cellSize;
+            cell[axis] = std::max(lo[axis], std::min(std::uint32_t(std::floor(low)), _cells[axis] - 1));
+        }
+        return std::array<std::uint32_t, 4>{cell[2], cell[1], cell[0], index};
+    };
+    const auto search = [&](std::size_t cell) {
+        for (auto member = _cellStart[cell]; member < _cellStart[cell + 1]; ++member)
+        {
+            const auto index = _cellSegments[member];
+            const auto& s = _segments[index];
+            const auto reach = std::min(best, settings.radius) + s.reach + slack;
+            const auto toCenter = sub(p, s.center);
+            if (dot(toCenter, toCenter) > reach * reach) continue;
+            const auto ab = sub(s.b, s.a);
+            const auto denominator = dot(ab, ab);
+            const auto t = denominator > 0 ? std::clamp(dot(sub(p, s.a), ab) / denominator, 0.0, 1.0) : 0.0;
+            const auto distance = length(sub(add(s.a, scale(ab, t)), p));
+            if (distance < best || (distance == best && index != nearest && first(index) < first(nearest)))
+            {
+                best = distance;
+                nearest = index;
+                nearestT = t;
+            }
+        }
+    };
+    const auto homeCell = (std::size_t(home[2]) * _cells[1] + home[1]) * _cells[0] + home[0];
+    search(homeCell);
+    // The distance from the position to a cell's layer along one axis. The outermost layers reach outward without end.
+    const auto gap = [&](std::size_t axis, std::uint32_t cell) {
+        const auto low = _minimum[axis] + double(cell) * _cellSize;
+        if (cell > home[axis]) return std::max(0.0, low - p[axis]);
+        if (cell < home[axis]) return std::max(0.0, p[axis] - (low + _cellSize));
+        return 0.0;
+    };
+    const auto beyond = [&](double squared) {
+        const auto reach = std::min(best, settings.radius) + slack;
+        return squared > reach * reach;
+    };
+    for (auto z = lo[2]; z <= hi[2]; ++z)
+    {
+        const auto gapZ = gap(2, z), squaredZ = gapZ * gapZ;
+        if (beyond(squaredZ)) continue;
+        for (auto y = lo[1]; y <= hi[1]; ++y)
+        {
+            const auto gapY = gap(1, y), squaredY = squaredZ + gapY * gapY;
+            if (beyond(squaredY)) continue;
+            const auto row = (std::size_t(z) * _cells[1] + y) * _cells[0];
             for (auto x = lo[0]; x <= hi[0]; ++x)
             {
-                const auto cell = (std::size_t(z) * _cells[1] + y) * _cells[0] + x;
-                for (auto member = _cellStart[cell]; member < _cellStart[cell + 1]; ++member)
-                {
-                    if (++visited > segmentBudget) return Result::InstructionBudgetExceeded;
-                    const auto& s = _segments[_cellSegments[member]];
-                    const auto reach = std::min(best, settings.radius) + s.reach + slack;
-                    const auto toCenter = sub(p, s.center);
-                    if (dot(toCenter, toCenter) > reach * reach) continue;
-                    const auto ab = sub(s.b, s.a);
-                    const auto denominator = dot(ab, ab);
-                    const auto t = denominator > 0 ? std::clamp(dot(sub(p, s.a), ab) / denominator, 0.0, 1.0) : 0.0;
-                    const auto distance = length(sub(add(s.a, scale(ab, t)), p));
-                    if (distance < best) { best = distance; nearest = _cellSegments[member]; nearestT = t; }
-                }
+                if (_cellStart[row + x] == _cellStart[row + x + 1] || row + x == homeCell) continue;
+                const auto gapX = gap(0, x);
+                if (!beyond(squaredY + gapX * gapX)) search(row + x);
             }
+        }
+    }
     if (best <= settings.radius)
     {
         const auto& s = _segments[nearest];

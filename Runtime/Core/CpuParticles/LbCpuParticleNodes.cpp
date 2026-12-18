@@ -514,7 +514,16 @@ auto System::ParticleOps::worldField(System& system, const Callback& context, st
         particleData.position[2][particle]};
     const auto index = static_cast<std::size_t>(field);
     // Unbound (a host advanced outside an EffectWorld): nothing collected.
-    const auto sample = system.worldView ? liberafx::world_field::sample(*system.worldView, index, position)
+    // #292: only the parts this selector reads are computed.
+    namespace wf = liberafx::world_field;
+    static constexpr std::uint32_t kNeeds[31] = {wf::NeedInfluence, wf::NeedInside, wf::NeedDistance, wf::NeedCount,
+        wf::NeedDirection, wf::NeedDirection, wf::NeedDirection, wf::NeedNearest, wf::NeedNearest, wf::NeedNearest,
+        wf::NeedForce, wf::NeedForce, wf::NeedForce, wf::NeedAlong, wf::NeedTangent, wf::NeedTangent, wf::NeedTangent,
+        wf::NeedCapture, wf::NeedCapture, wf::NeedCapture, wf::NeedVelocity, wf::NeedVelocity, wf::NeedVelocity,
+        wf::NeedColor, wf::NeedColor, wf::NeedColor, wf::NeedColor,
+        wf::NeedChannels, wf::NeedChannels, wf::NeedChannels, wf::NeedChannels};
+    const auto sample = system.worldView
+        ? wf::sample(*system.worldView, index, position, kNeeds[static_cast<int>(selector)])
         : liberafx::world_field::Sample{};
     if (sample.overBudget) return Result::InstructionBudgetExceeded;
     const double values[31] = {sample.influence, sample.inside,

@@ -40,6 +40,9 @@ void bindExternals(const Definition &definition, const std::vector<External> &ex
 void packExternals(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base);
 void sampleExternals(const Binding &binding, const double p[3], Sample &result, double worldDirection[3], double worldForce[3],
                      double worldNearest[3], double worldVelocity[3]) noexcept;
+// The collected points around world position p (LbWorldFieldPoints.cpp).
+void samplePoints(const Binding &binding, const double p[3], Sample &result, double worldDirection[3], double worldNearest[3],
+                  std::uint32_t needs) noexcept;
 // Trilinear lookup of a binding's lingering wind block at world position p, added to out.
 void lingerLookup(const Binding &binding, const double p[3], double out[3]) noexcept;
 } // namespace liberafx::world_field::detail

@@ -51,6 +51,7 @@ add_library(liberafx_runtime STATIC
     Core/LbBake.cpp
     Core/LbWorldField.cpp
     Core/LbWorldFieldLinger.cpp
+    Core/LbWorldFieldPoints.cpp
     Core/LbWorldFieldKinds.cpp
     Core/LbWorldFieldSimulation.cpp
     Core/LbWorldFieldExternal.cpp

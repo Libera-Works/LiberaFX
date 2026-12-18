@@ -350,18 +350,33 @@ with the same base (3 rounds, 300 warm-up + 600 frames, median ms per frame):
 | `FieldVortexPuff` | 0.597 | 0.589 (−1 %) |
 | `CpuMatrix-10000` (table ops, few Calls) | 2.916 | 2.992 (+3 %, rounds 2.91–3.01: drift) |
 
-**Next (batch 11).** World Field bodies by shape, then Curl Noise, all bit-identical:
+**Faster bodies (batch 11, built).** The former bodies are frozen in `Runtime/tests/WorldFieldReference.h`;
+`liberafx_node_body_bits_tests` compares every output bit with them, for every changed shape, each output alone and all
+together, on random positions, lattice points, cell borders, exact ties and outside the reach.
 
-- Procedural noise (curl plus the FBM for influence) and the plain FBM and turbulence nodes in one lattice walk. Add
-  the FBM seed as a fourth lane to `gradientDerivatives3`, and route `gradientDerivative` through the shared-hash
-  walk (XOR is associative).
-- Lane work without the two `0 × x` terms of the axis-aligned gradient. This changes at most the sign of a zero, and
-  no later sum can see it (the sums start at +0 and never become −0). It relies on no FMA contraction, which the
-  build flags must guarantee in every toolchain: MSVC `/fp:precise`, clang-cl `-ffp-contract=off`, GCC and clang
-  `-ffp-contract=off -fno-fast-math` (Runtime/CMakeLists.txt), and Unreal's `Precise` floating-point mode. The CI
-  Linux builds must be checked too.
-- SDF and ribbon: profile, then prune.
-- Every shape: skip the transforms of outputs the selector does not read.
+- **Only what the node's output reads** (`world_field::Needs`, every shape). A World Field node reads one output, so
+  `sample()` takes the parts to compute and skips the rest: transforms to effect space, an FBM nobody reads, the six
+  extra distances of an SDF normal. A Composite adds Influence and Distance, because its folds choose sides by them.
+- **Noise: one lattice walk** (`LbFieldNoise.h`; Curl Noise, FBM, Turbulence, Gradient Noise and the Procedural
+  Field). The cell, the weights and the position hashes are computed once for every seed read at a point: three for
+  curl, a fourth for the Procedural Field's influence. A corner's gradient is one of six axis directions, so its dot
+  product is a lookup of a signed offset. Nodes that read only a value compute no derivatives.
+  - Leaving out the products with a zero gradient lane changes at most the sign of a zero term. No sum sees that: each
+    starts at +0, and adding a zero of either sign never gives −0.
+  - The value and the three gradient lanes are four independent sums, added side by side (SSE2, NEON or plain code).
+    Each keeps its own order, so this does not reorder a sum.
+- **No FMA, checked per toolchain.** `LbFieldNoise.h` and `LbDoublePair.h` now include `LbFloatPolicy.h`, so the test
+  programs that compile them outside `liberafx_runtime` are covered too. GCC ignores the pragma and is covered by
+  `-ffp-contract=off` in `Runtime/CMakeLists.txt`. `DeterministicMathTests` (`contractionOff`) fails a build that fuses;
+  CI runs it on Linux (clang).
+- **Ribbon** (`PolylineIndex::query`): the cell holding the position is searched first, then only cells whose box is
+  nearer than the best so far. The segment budget still counts every member in reach. Of segments at exactly the same
+  distance (two that meet in the nearest point) the first in the former cell order wins, found from its cell range.
+- **Points** (`LbWorldFieldPoints.cpp`): unless the node reads Count, cells farther than the nearest point are skipped.
+- **SDF shapes**: the normal's six distances are evaluated two at a time (`LbDoublePair.h`). One template holds the
+  formulas for one and two points. Beyond the reach the force is zero, so the normal is skipped there.
+
+TIMINGS
 
 ## Tile fusion and the converter IR (design, 2026-12-17; not built)
 

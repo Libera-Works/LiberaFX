@@ -11,7 +11,7 @@ namespace liberafx::world_field::detail
 void bindSdf(const Definition &definition, const Matrix &world, Binding &binding) noexcept;
 // p and the outputs are in world space.
 void sampleSdf(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
-               double nearest[3]) noexcept;
+               double nearest[3], std::uint32_t needs = NeedAll) noexcept;
 // Appends the SDF's data block to out and fills the field words at base (see world_field::pack).
 void packSdf(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base);
 

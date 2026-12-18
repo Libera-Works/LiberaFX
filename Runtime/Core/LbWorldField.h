@@ -541,9 +541,29 @@ inline constexpr std::uint32_t kLbPackMagic = 0x3146574Cu; // "LWF1"
 inline constexpr std::uint32_t kLbPackHeaderWords = 32, kLbPackFieldWords = 24, kLbPackAttractorWords = 24, kLbPackShapeWords = 24;
 void pack(const View &view, std::vector<std::uint32_t> &out);
 
+// #292: the parts of a Sample its reader uses. sample() may leave the others at any value; the parts asked for and
+// overBudget have the same bits whatever else is asked for.
+enum Needs : std::uint32_t
+{
+    NeedInfluence = 1,
+    NeedInside = 2,
+    NeedDistance = 4,
+    NeedCount = 8,
+    NeedDirection = 16,
+    NeedNearest = 32,
+    NeedForce = 64,
+    NeedAlong = 128,
+    NeedTangent = 256,
+    NeedCapture = 512, // captured, sinceCaptured, captureOrder
+    NeedVelocity = 1024,
+    NeedColor = 2048,
+    NeedChannels = 4096,
+    NeedAll = 8191,
+};
+
 // Samples at a position in the consumer's effect space. Directions, points and
 // forces are returned in the same effect space.
-Sample sample(const View &view, std::size_t definition, const double effectPosition[3]) noexcept;
+Sample sample(const View &view, std::size_t definition, const double effectPosition[3], std::uint32_t needs = NeedAll) noexcept;
 
 // The world's shared wind grid (§4.6 "lingering wind"): published Fields with
 // Linger write their push into coarse cells; a cell keeps it and fades with the

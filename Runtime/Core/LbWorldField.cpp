@@ -816,7 +816,7 @@ Sample Frame::query(QueryMode mode, const std::vector<std::string> &tags, Combin
     return result;
 }
 
-Sample sample(const View &view, std::size_t definition, const double effectPosition[3]) noexcept
+Sample sample(const View &view, std::size_t definition, const double effectPosition[3], std::uint32_t needs) noexcept
 {
     auto result = Sample{};
     if (!view.bindings || definition >= view.bindings->size()) return result;
@@ -828,15 +828,19 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
             return index < view.bindings->size() && index != definition && (*view.bindings)[index].kind != Kind::Composite;
         };
         if (!isLeaf(binding.first)) return result;
-        result = sample(view, binding.first, effectPosition);
+        // Every fold may choose a side by its distance or influence, whatever the reader uses.
+        const auto foldNeeds = needs | NeedInfluence | NeedDistance;
+        result = sample(view, binding.first, effectPosition, foldNeeds);
         for (const auto &step : binding.steps)
         {
             if (!isLeaf(step.b)) continue;
-            const auto t = isLeaf(step.weight) ? sample(view, step.weight, effectPosition).influence : step.blend;
-            detail::combine(result, sample(view, step.b, effectPosition), step.op, t);
+            const auto t = isLeaf(step.weight) ? sample(view, step.weight, effectPosition, NeedInfluence).influence : step.blend;
+            detail::combine(result, sample(view, step.b, effectPosition, foldNeeds), step.op, t);
         }
         return result;
     }
+    // A pull is built from the direction and the influence.
+    if (binding.pulls && (needs & NeedForce) != 0) needs |= NeedDirection | NeedInfluence;
     double p[3];
     transformPoint(view.world, effectPosition, p);
     double worldDirection[3]{}, worldForce[3]{}, worldNearest[3]{p[0], p[1], p[2]}, lineTangent[3]{};
@@ -864,71 +868,15 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
             }
             double tangent[3] = {proximity.tangent[0], proximity.tangent[1], proximity.tangent[2]};
             std::copy_n(tangent, 3, lineTangent);
-            transformVector(view.inverse, tangent, result.tangent);
-            normalize(result.tangent);
+            if ((needs & NeedTangent) != 0)
+            {
+                transformVector(view.inverse, tangent, result.tangent);
+                normalize(result.tangent);
+            }
         }
     }
     else if (binding.kind == Kind::CollectParticles && !binding.cellItems.empty())
-    {
-        auto best = binding.radius * binding.radius;
-        auto found = false;
-        auto nearestIndex = std::uint32_t{};
-        std::int64_t from[3]{}, to[3]{};
-        auto overlaps = true;
-        for (auto axis = 0; axis < 3; ++axis)
-        {
-            const auto lowCell = std::floor((p[axis] - binding.radius - binding.origin[axis]) / binding.cell);
-            const auto highCell = std::floor((p[axis] + binding.radius - binding.origin[axis]) / binding.cell);
-            if (!std::isfinite(lowCell) || !std::isfinite(highCell) || highCell < 0 ||
-                lowCell > static_cast<double>(binding.dims[axis] - 1))
-            {
-                overlaps = false;
-                break;
-            }
-            from[axis] = std::max<std::int64_t>(0, static_cast<std::int64_t>(lowCell));
-            to[axis] = std::min<std::int64_t>(binding.dims[axis] - 1, static_cast<std::int64_t>(highCell));
-        }
-        if (!overlaps) to[0] = from[0] - 1;
-        for (auto z = from[2]; z <= to[2]; ++z)
-            for (auto y = from[1]; y <= to[1]; ++y)
-                for (auto x = from[0]; x <= to[0]; ++x)
-                {
-                    const auto c = static_cast<std::size_t>((z * binding.dims[1] + y) * binding.dims[0] + x);
-                    for (auto i = binding.cellStart[c]; i < binding.cellStart[c + 1]; ++i)
-                    {
-                        const auto *q = &binding.points[static_cast<std::size_t>(binding.cellItems[i]) * 3];
-                        const double d[3] = {q[0] - p[0], q[1] - p[1], q[2] - p[2]};
-                        const auto squared = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-                        if (squared > binding.radius * binding.radius) continue;
-                        result.count += 1;
-                        if (squared <= best)
-                        {
-                            best = squared;
-                            found = true;
-                            nearestIndex = binding.cellItems[i];
-                            worldNearest[0] = q[0];
-                            worldNearest[1] = q[1];
-                            worldNearest[2] = q[2];
-                        }
-                    }
-                }
-        if (found)
-        {
-            const auto distance = std::sqrt(best);
-            result.inside = 1;
-            result.distance = distance;
-            result.influence = std::clamp(1.0 - distance / binding.radius, 0.0, 1.0);
-            if (nearestIndex < binding.colors.size()) unpackColor(binding.colors[nearestIndex], result.color);
-            if (nearestIndex < binding.captureRank.size() && binding.captureRank[nearestIndex] != kLbNotCaptured)
-            {
-                result.captured = 1;
-                result.captureOrder = binding.captureRank[nearestIndex];
-                result.sinceCaptured = binding.time - binding.capturedAt[nearestIndex];
-            }
-            if (distance > 0)
-                for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / distance;
-        }
-    }
+        detail::samplePoints(binding, p, result, worldDirection, worldNearest, needs);
     else if (binding.kind == Kind::CollectFields || binding.kind == Kind::PublishAttractor)
     {
         sampleAttractors(binding.attractors, binding.combine, p, result, worldDirection, worldForce, worldNearest);
@@ -938,8 +886,8 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     {
         double worldTangent[3]{};
         auto hasTangent = false;
-        detail::sampleProcedural(binding, p, result, worldDirection, worldForce, worldNearest, worldTangent, hasTangent);
-        if (hasTangent)
+        detail::sampleProcedural(binding, p, result, worldDirection, worldForce, worldNearest, worldTangent, hasTangent, needs);
+        if (hasTangent && (needs & NeedTangent) != 0)
         {
             transformVector(view.inverse, worldTangent, result.tangent);
             normalize(result.tangent);
@@ -951,7 +899,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         detail::sampleSimulation(binding, p, result, worldDirection, worldForce, worldVelocity);
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
-    else if (binding.kind == Kind::Sdf) detail::sampleSdf(binding, p, result, worldDirection, worldForce, worldNearest);
+    else if (binding.kind == Kind::Sdf) detail::sampleSdf(binding, p, result, worldDirection, worldForce, worldNearest, needs);
     else if (binding.kind == Kind::CollectFluids || binding.kind == Kind::Gather)
     {
         double worldVelocity[3]{};
@@ -964,7 +912,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         sampleExternals(binding, p, result, worldDirection, worldForce, worldNearest, worldVelocity);
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
-    if (binding.pulls)
+    if (binding.pulls && (needs & NeedForce) != 0)
     {
         normalize(lineTangent);
         const double around[3] = {lineTangent[1] * worldDirection[2] - lineTangent[2] * worldDirection[1],
@@ -974,10 +922,13 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
             worldForce[axis] = (worldDirection[axis] * binding.strength + lineTangent[axis] * binding.flow + around[axis] * binding.swirl) *
                 result.influence;
     }
-    transformVector(view.inverse, worldDirection, result.direction);
-    normalize(result.direction);
-    transformVector(view.inverse, worldForce, result.force);
-    transformPoint(view.inverse, worldNearest, result.nearest);
+    if ((needs & NeedDirection) != 0)
+    {
+        transformVector(view.inverse, worldDirection, result.direction);
+        normalize(result.direction);
+    }
+    if ((needs & NeedForce) != 0) transformVector(view.inverse, worldForce, result.force);
+    if ((needs & NeedNearest) != 0) transformPoint(view.inverse, worldNearest, result.nearest);
     return result;
 }
 } // namespace liberafx::world_field

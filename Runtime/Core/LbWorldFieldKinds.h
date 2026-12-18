@@ -15,7 +15,7 @@ void combine(Sample &a, const Sample &b, CompositeOp op, double t) noexcept;
 void bindProcedural(const Definition &definition, const Matrix &world, Binding &binding) noexcept;
 // p and the outputs are in the bind's world space.
 void sampleProcedural(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
-                      double nearest[3], double tangent[3], bool &hasTangent) noexcept;
+                      double nearest[3], double tangent[3], bool &hasTangent, std::uint32_t needs = NeedAll) noexcept;
 
 // Steps the Simulation Field's grid (kept in memory) to time and copies it into the binding's linger block.
 // binding.origin is the grid center in the bind's world; world samples the other bindings (the source). scratch is working

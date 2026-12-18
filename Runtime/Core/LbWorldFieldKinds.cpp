@@ -113,7 +113,7 @@ void bindProcedural(const Definition &definition, const Matrix &world, Binding &
 }
 
 void sampleProcedural(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
-                      double nearest[3], double tangent[3], bool &hasTangent) noexcept
+                      double nearest[3], double tangent[3], bool &hasTangent, std::uint32_t needs) noexcept
 {
     const auto strength = binding.strength;
     double r[3] = {p[0] - binding.origin[0], p[1] - binding.origin[1], p[2] - binding.origin[2]};
@@ -125,8 +125,13 @@ void sampleProcedural(const Binding &binding, const double p[3], Sample &result,
         const noise::Float3 q{static_cast<float>(r[0]) * f + drift, static_cast<float>(r[1]) * f + drift,
                               static_cast<float>(r[2]) * f + drift};
         const auto octaves = static_cast<std::int32_t>(binding.octaves);
-        const auto curl = noise::curl(q, binding.seed, octaves, 0.5f);
-        const auto scalar = noise::fbm(q, noise::hash(binding.seed ^ 0x5bd1e995u), octaves, 0.5f);
+        // One lattice walk gives both, and only what the reader uses is computed (#292).
+        const auto scalarSeed = noise::hash(binding.seed ^ 0x5bd1e995u);
+        noise::Float3 curl{};
+        auto scalar = 0.0f;
+        if ((needs & (NeedForce | NeedDirection)) != 0)
+            curl = noise::curl(q, binding.seed, octaves, 0.5f, scalarSeed, (needs & NeedInfluence) != 0 ? &scalar : nullptr);
+        else if ((needs & NeedInfluence) != 0) scalar = noise::fbm(q, scalarSeed, octaves, 0.5f);
         // Curl noise has an RMS magnitude near 0.5, so Strength is about twice the typical push.
         for (auto k = 0; k < 3; ++k) force[k] = static_cast<double>(curl[k]) * strength;
         const auto length = std::sqrt(force[0] * force[0] + force[1] * force[1] + force[2] * force[2]);

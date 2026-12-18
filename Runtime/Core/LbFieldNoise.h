@@ -1,9 +1,17 @@
 #pragma once
 
+#include "liberafx/math/LbFloatPolicy.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+#elif defined(__aarch64__) || defined(__arm64__)
+#include <arm_neon.h>
+#endif
 
 // Procedural Field noise (docs/design/field-kinds.md) and the CPU noise nodes (#166): the CPU twin of the gradient, FBM and curl noise in
 // Runtime/Shared/Shaders/WorldField/WorldField.lsl (itself a copy of GpuSupport.lsl's, so Fluid shaders that
@@ -39,40 +47,119 @@ inline bool domain(const Float3 &p) noexcept
            std::max(std::max(std::abs(p[0]), std::abs(p[1])), std::abs(p[2])) <= 1048576.0f;
 }
 
-inline Float4 gradientDerivative(const Float3 &p, std::uint32_t seed) noexcept
+// #292: the eight lattice corners around one point, shared by every seed read there. The gradient of a corner is one
+// of six axis directions, so its dot product with the offset is one of six signed offsets (looked up), and its other two
+// gradient lanes are zero. Leaving out the products with those zeros can only change the sign of a zero term, and no
+// sum sees that: each starts at +0 and adding a zero of either sign never turns it into -0. Every other operation and
+// its order is that of WorldField.lsl, so the bits are too. This needs no fused multiply-add (LbFloatPolicy.h).
+struct Lattice final
 {
-    if (!domain(p)) return {0, 0, 0, 0};
-    Float3 f{}, t{}, dt{};
+    // Per corner: the hash of its position, the six signed offsets, and {weight, its derivative in x, y, z}.
+    std::uint32_t position[8];
+    float offset[8][6];
+    alignas(16) float weight[8][4];
+};
+
+// p must be inside domain().
+inline void lattice(const Float3 &p, Lattice &out) noexcept
+{
+    float w[3][2], d[3][2], r[3][2];
     std::int32_t cell[3];
     for (auto k = 0; k < 3; ++k)
     {
         const auto base = std::floor(p[k]);
-        f[k] = p[k] - base;
+        const auto f = p[k] - base;
         cell[k] = static_cast<std::int32_t>(base);
-        t[k] = f[k] * f[k] * f[k] * (f[k] * (f[k] * 6.0f - 15.0f) + 10.0f);
-        dt[k] = 30.0f * f[k] * f[k] * (f[k] - 1.0f) * (f[k] - 1.0f);
+        const auto t = f * f * f * (f * (f * 6.0f - 15.0f) + 10.0f);
+        const auto dt = 30.0f * f * f * (f - 1.0f) * (f - 1.0f);
+        w[k][0] = 1.0f - t;
+        w[k][1] = t;
+        d[k][0] = -dt;
+        d[k][1] = dt;
+        r[k][0] = f - 0.0f;
+        r[k][1] = f - 1.0f;
     }
-    auto value = 0.0f;
-    Float3 gradient{};
+    std::uint32_t hy[2], hz[2];
+    for (auto o = 0; o < 2; ++o)
+    {
+        hy[o] = hash(static_cast<std::uint32_t>(cell[1] + o) ^ 0x9e3779b9u);
+        hz[o] = hash(static_cast<std::uint32_t>(cell[2] + o) ^ 0x85ebca6bu);
+    }
     for (auto corner = 0; corner < 8; ++corner)
     {
-        const std::int32_t o[3] = {corner & 1, (corner >> 1) & 1, (corner >> 2) & 1};
-        Float3 w{}, d{};
-        for (auto k = 0; k < 3; ++k)
-        {
-            w[k] = o[k] != 0 ? t[k] : 1.0f - t[k];
-            d[k] = o[k] != 0 ? dt[k] : -dt[k];
-        }
-        const auto g = latticeGradient(cell[0] + o[0], cell[1] + o[1], cell[2] + o[2], seed);
-        const auto v = g[0] * (f[0] - static_cast<float>(o[0])) + g[1] * (f[1] - static_cast<float>(o[1])) +
-                       g[2] * (f[2] - static_cast<float>(o[2]));
-        const auto weight = w[0] * w[1] * w[2];
-        value += weight * v;
-        gradient[0] += weight * g[0] + v * (d[0] * w[1] * w[2]);
-        gradient[1] += weight * g[1] + v * (w[0] * d[1] * w[2]);
-        gradient[2] += weight * g[2] + v * (w[0] * w[1] * d[2]);
+        const auto x = corner & 1, y = (corner >> 1) & 1, z = (corner >> 2) & 1;
+        out.position[corner] = static_cast<std::uint32_t>(cell[0] + x) ^ hy[y] ^ hz[z];
+        out.offset[corner][0] = r[0][x];
+        out.offset[corner][1] = -r[0][x];
+        out.offset[corner][2] = r[1][y];
+        out.offset[corner][3] = -r[1][y];
+        out.offset[corner][4] = r[2][z];
+        out.offset[corner][5] = -r[2][z];
+        out.weight[corner][0] = w[0][x] * w[1][y] * w[2][z];
+        out.weight[corner][1] = d[0][x] * w[1][y] * w[2][z];
+        out.weight[corner][2] = w[0][x] * d[1][y] * w[2][z];
+        out.weight[corner][3] = w[0][x] * w[1][y] * d[2][z];
     }
-    return {value, gradient[0], gradient[1], gradient[2]};
+}
+
+// The noise value of one seed at the lattice point, without its gradient.
+inline float latticeValue(const Lattice &at, std::uint32_t seed) noexcept
+{
+    const auto hashedSeed = hash(seed);
+    auto value = 0.0f;
+    for (auto corner = 0; corner < 8; ++corner)
+        value += at.weight[corner][0] * at.offset[corner][hash(at.position[corner] ^ hashedSeed) % 6u];
+    return value;
+}
+
+// latticeGradient()'s six directions as {0, gradient xyz}.
+alignas(16) inline constexpr float kLbLatticeDirections[6][4] = {{0, 1, 0, 0},  {0, -1, 0, 0}, {0, 0, 1, 0},
+                                                                 {0, 0, -1, 0}, {0, 0, 0, 1},  {0, 0, 0, -1}};
+
+// The noise value and gradient of one seed at the lattice point.
+inline Float4 latticeDerivative(const Lattice &at, std::uint32_t seed) noexcept
+{
+    const auto hashedSeed = hash(seed);
+    Float4 out;
+#if defined(__SSE2__) || defined(_M_X64)
+    auto sum = _mm_setzero_ps();
+    for (auto corner = 0; corner < 8; ++corner)
+    {
+        const auto direction = hash(at.position[corner] ^ hashedSeed) % 6u;
+        const auto weight = _mm_load_ps(at.weight[corner]);
+        const auto along = _mm_mul_ps(_mm_shuffle_ps(weight, weight, 0), _mm_load_ps(kLbLatticeDirections[direction]));
+        sum = _mm_add_ps(sum, _mm_add_ps(along, _mm_mul_ps(_mm_set1_ps(at.offset[corner][direction]), weight)));
+    }
+    _mm_storeu_ps(out.data(), sum);
+#elif defined(__aarch64__) || defined(__arm64__)
+    auto sum = vdupq_n_f32(0.0f);
+    for (auto corner = 0; corner < 8; ++corner)
+    {
+        const auto direction = hash(at.position[corner] ^ hashedSeed) % 6u;
+        const auto weight = vld1q_f32(at.weight[corner]);
+        const auto along = vmulq_f32(vdupq_laneq_f32(weight, 0), vld1q_f32(kLbLatticeDirections[direction]));
+        sum = vaddq_f32(sum, vaddq_f32(along, vmulq_f32(vdupq_n_f32(at.offset[corner][direction]), weight)));
+    }
+    vst1q_f32(out.data(), sum);
+#else
+    out = {0, 0, 0, 0};
+    for (auto corner = 0; corner < 8; ++corner)
+    {
+        const auto direction = hash(at.position[corner] ^ hashedSeed) % 6u;
+        const auto *weight = at.weight[corner];
+        const auto value = at.offset[corner][direction];
+        for (auto k = 0; k < 4; ++k) out[k] += weight[0] * kLbLatticeDirections[direction][k] + value * weight[k];
+    }
+#endif
+    return out;
+}
+
+inline Float4 gradientDerivative(const Float3 &p, std::uint32_t seed) noexcept
+{
+    if (!domain(p)) return {0, 0, 0, 0};
+    Lattice at;
+    lattice(p, at);
+    return latticeDerivative(at, seed);
 }
 
 inline bool fractalDomain(const Float3 &p, std::int32_t octaves, float gain) noexcept
@@ -102,12 +189,26 @@ inline Float4 fbmDerivative(const Float3 &p, std::uint32_t seed, std::int32_t oc
 
 inline float fbm(const Float3 &p, std::uint32_t seed, std::int32_t octaves, float gain) noexcept
 {
-    return std::clamp(fbmDerivative(p, seed, octaves, gain)[0], -1.0f, 1.0f);
+    if (!fractalDomain(p, octaves, gain)) return 0.0f;
+    auto value = 0.0f, amplitude = 1.0f, frequency = 1.0f, weight = 0.0f;
+    Lattice at;
+    for (auto octave = 0; octave < octaves; ++octave)
+    {
+        lattice({p[0] * frequency, p[1] * frequency, p[2] * frequency}, at);
+        value += amplitude * latticeValue(at, hash(seed ^ static_cast<std::uint32_t>(octave)));
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0f;
+    }
+    return std::clamp(value / weight, -1.0f, 1.0f);
 }
 
 inline float gradient(const Float3 &p, std::uint32_t seed) noexcept
 {
-    return std::clamp(gradientDerivative(p, seed)[0], -1.0f, 1.0f);
+    if (!domain(p)) return 0.0f;
+    Lattice at;
+    lattice(p, at);
+    return std::clamp(latticeValue(at, seed), -1.0f, 1.0f);
 }
 
 // Weighted absolute gradient noise, 0..1 (GpuSupport.lsl LiberaGpuTurbulence).
@@ -115,11 +216,11 @@ inline float turbulence(const Float3 &p, std::uint32_t seed, std::int32_t octave
 {
     if (!fractalDomain(p, octaves, gain)) return 0.0f;
     auto value = 0.0f, amplitude = 1.0f, frequency = 1.0f, weight = 0.0f;
+    Lattice at;
     for (auto octave = 0; octave < octaves; ++octave)
     {
-        const auto n = gradientDerivative({p[0] * frequency, p[1] * frequency, p[2] * frequency},
-                                          hash(seed ^ static_cast<std::uint32_t>(octave)));
-        value += amplitude * std::abs(n[0]);
+        lattice({p[0] * frequency, p[1] * frequency, p[2] * frequency}, at);
+        value += amplitude * std::abs(latticeValue(at, hash(seed ^ static_cast<std::uint32_t>(octave))));
         weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0f;
@@ -127,93 +228,51 @@ inline float turbulence(const Float3 &p, std::uint32_t seed, std::int32_t octave
     return std::clamp(value / weight, 0.0f, 1.0f);
 }
 
-// #270: the three gradient derivatives curl needs (one FBM per seed) at one point, in one lattice walk. The cell, the
-// fade weights and the shared hashes are computed once; each seed's sums take exactly the float operations, in the
-// order, gradientDerivative gives it, so every lane is bit-identical to gradientDerivative(p, seeds[lane]).
-inline void gradientDerivatives3(const Float3 &p, const std::uint32_t seeds[3], Float4 out[3]) noexcept
+// #270, #292: the gradients of three FBMs (one per seed) and, when value is given, the value of a fourth (valueSeed),
+// octave by octave in one lattice walk: the cell, the fade weights and the position hashes are computed once.
+// Bit-identical to fbmDerivative(p, seeds[lane], octaves, gain) and fbm(p, valueSeed, octaves, gain).
+inline void fbmGradients3(const Float3 &p, const std::uint32_t seeds[3], std::int32_t octaves, float gain, Float4 out[3],
+                          float &weight, std::uint32_t valueSeed = 0, float *value = nullptr) noexcept
 {
-    if (!domain(p))
-    {
-        for (auto lane = 0; lane < 3; ++lane) out[lane] = {0, 0, 0, 0};
-        return;
-    }
-    Float3 f{}, t{}, dt{};
-    std::int32_t cell[3];
-    for (auto k = 0; k < 3; ++k)
-    {
-        const auto base = std::floor(p[k]);
-        f[k] = p[k] - base;
-        cell[k] = static_cast<std::int32_t>(base);
-        t[k] = f[k] * f[k] * f[k] * (f[k] * (f[k] * 6.0f - 15.0f) + 10.0f);
-        dt[k] = 30.0f * f[k] * f[k] * (f[k] - 1.0f) * (f[k] - 1.0f);
-    }
-    std::uint32_t hy[2], hz[2], hs[3];
-    for (auto o = 0; o < 2; ++o)
-    {
-        hy[o] = hash(static_cast<std::uint32_t>(cell[1] + o) ^ 0x9e3779b9u);
-        hz[o] = hash(static_cast<std::uint32_t>(cell[2] + o) ^ 0x85ebca6bu);
-    }
-    for (auto lane = 0; lane < 3; ++lane) hs[lane] = hash(seeds[lane]);
-    float value[3]{};
-    Float3 gradient[3]{};
-    for (auto corner = 0; corner < 8; ++corner)
-    {
-        const std::int32_t o[3] = {corner & 1, (corner >> 1) & 1, (corner >> 2) & 1};
-        Float3 w{}, d{};
-        for (auto k = 0; k < 3; ++k)
-        {
-            w[k] = o[k] != 0 ? t[k] : 1.0f - t[k];
-            d[k] = o[k] != 0 ? dt[k] : -dt[k];
-        }
-        const auto weight = w[0] * w[1] * w[2];
-        const auto shared = static_cast<std::uint32_t>(cell[0] + o[0]) ^ hy[o[1]] ^ hz[o[2]];
-        for (auto lane = 0; lane < 3; ++lane)
-        {
-            // latticeGradient: hash(x ^ hash(y ^ ..) ^ hash(z ^ ..) ^ hash(seed)), XOR in the same grouping.
-            const auto h = hash(shared ^ hs[lane]);
-            const auto direction = h % 6u;
-            const auto sign = (direction & 1u) == 0u ? 1.0f : -1.0f;
-            const Float3 g = direction < 2u ? Float3{sign, 0, 0} : direction < 4u ? Float3{0, sign, 0} : Float3{0, 0, sign};
-            const auto v = g[0] * (f[0] - static_cast<float>(o[0])) + g[1] * (f[1] - static_cast<float>(o[1])) +
-                           g[2] * (f[2] - static_cast<float>(o[2]));
-            value[lane] += weight * v;
-            gradient[lane][0] += weight * g[0] + v * (d[0] * w[1] * w[2]);
-            gradient[lane][1] += weight * g[1] + v * (w[0] * d[1] * w[2]);
-            gradient[lane][2] += weight * g[2] + v * (w[0] * w[1] * d[2]);
-        }
-    }
-    for (auto lane = 0; lane < 3; ++lane) out[lane] = {value[lane], gradient[lane][0], gradient[lane][1], gradient[lane][2]};
-}
-
-inline Float3 curl(const Float3 &p, std::uint32_t seed, std::int32_t octaves, float gain) noexcept
-{
-    if (!fractalDomain(p, octaves, gain)) return {0, 0, 0};
-    // The three FBMs of the former fbmDerivative(p, hash(seed ^ ..), octaves, gain) calls, octave by octave in one walk.
-    const std::uint32_t seeds[3] = {hash(seed ^ 0xa511e9b3u), hash(seed ^ 0x63d83595u), hash(seed ^ 0xb8d4c729u)};
-    float value[3]{}, weight = 0.0f, amplitude = 1.0f, frequency = 1.0f;
-    Float3 sums[3]{};
+    auto amplitude = 1.0f, frequency = 1.0f, valueSum = 0.0f;
+    weight = 0.0f;
+    for (auto lane = 0; lane < 3; ++lane) out[lane] = {0, 0, 0, 0};
+    Lattice at;
     for (auto octave = 0; octave < octaves; ++octave)
     {
-        std::uint32_t octaveSeeds[3];
-        for (auto lane = 0; lane < 3; ++lane) octaveSeeds[lane] = hash(seeds[lane] ^ static_cast<std::uint32_t>(octave));
-        Float4 n[3];
-        gradientDerivatives3({p[0] * frequency, p[1] * frequency, p[2] * frequency}, octaveSeeds, n);
+        lattice({p[0] * frequency, p[1] * frequency, p[2] * frequency}, at);
+        const auto scale = amplitude * frequency;
         for (auto lane = 0; lane < 3; ++lane)
         {
-            value[lane] += amplitude * n[lane][0];
-            for (auto k = 0; k < 3; ++k) sums[lane][k] += amplitude * frequency * n[lane][1 + k];
+            const auto n = latticeDerivative(at, hash(seeds[lane] ^ static_cast<std::uint32_t>(octave)));
+            out[lane][0] += amplitude * n[0];
+            for (auto k = 1; k < 4; ++k) out[lane][k] += scale * n[k];
         }
+        if (value) valueSum += amplitude * latticeValue(at, hash(valueSeed ^ static_cast<std::uint32_t>(octave)));
         weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0f;
     }
-    Float4 derivative[3];
     for (auto lane = 0; lane < 3; ++lane)
-        derivative[lane] = {value[lane] / weight, sums[lane][0] / weight, sums[lane][1] / weight, sums[lane][2] / weight};
+        for (auto &component : out[lane]) component = component / weight;
+    if (value) *value = std::clamp(valueSum / weight, -1.0f, 1.0f);
+}
+
+// Curl noise; with value also fbm(p, valueSeed, octaves, gain) from the same lattice walk.
+inline Float3 curl(const Float3 &p, std::uint32_t seed, std::int32_t octaves, float gain, std::uint32_t valueSeed = 0,
+                   float *value = nullptr) noexcept
+{
+    if (!fractalDomain(p, octaves, gain))
+    {
+        if (value) *value = 0.0f;
+        return {0, 0, 0};
+    }
+    const std::uint32_t seeds[3] = {hash(seed ^ 0xa511e9b3u), hash(seed ^ 0x63d83595u), hash(seed ^ 0xb8d4c729u)};
+    Float4 derivative[3];
+    auto weight = 0.0f;
+    fbmGradients3(p, seeds, octaves, gain, derivative, weight, valueSeed, value);
     const auto &dx = derivative[0], &dy = derivative[1], &dz = derivative[2];
-    auto frequencyWeight = 0.0f;
-    amplitude = 1.0f;
-    frequency = 1.0f;
+    auto frequencyWeight = 0.0f, amplitude = 1.0f, frequency = 1.0f;
     for (auto octave = 0; octave < octaves; ++octave)
     {
         frequencyWeight += amplitude * frequency * amplitude * frequency;
