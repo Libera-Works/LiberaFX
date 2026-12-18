@@ -143,61 +143,8 @@ public static class FCurve
     /// <summary>The curve's value at a time, evaluated by Core (<see cref="CoreCurve"/>, #291).</summary>
     public static double Evaluate(FCurveSnapshot curve, double timeSeconds) => CoreCurve.Of(curve).Evaluate(timeSeconds);
 
-    public static IReadOnlyList<FCurveKey> ExpandWeightedCurves(IReadOnlyList<FCurveKey> keys)
-    {
-        var hasWeighted = false;
-        for (var i = 0; i < keys.Count - 1; i++)
-        {
-            if (keys[i].Interpolation == CurveInterpolation.Cubic &&
-                (Math.Abs(keys[i].OutWeight - DefaultTangentWeight) > 1e-9 ||
-                 Math.Abs(keys[i + 1].InWeight - DefaultTangentWeight) > 1e-9))
-            {
-                hasWeighted = true;
-                break;
-            }
-        }
-        if (!hasWeighted)
-        {
-            return keys;
-        }
-
-        const int segments = 16;
-        var result = new List<FCurveKey>(keys.Count * 4);
-        for (var i = 0; i < keys.Count; i++)
-        {
-            var current = keys[i];
-            if (i < keys.Count - 1 && current.Interpolation == CurveInterpolation.Cubic &&
-                (Math.Abs(current.OutWeight - DefaultTangentWeight) > 1e-9 ||
-                 Math.Abs(keys[i + 1].InWeight - DefaultTangentWeight) > 1e-9))
-            {
-                var next = keys[i + 1];
-                var span = next.TimeSeconds - current.TimeSeconds;
-                var w0 = Math.Clamp(current.OutWeight, 0.01, 0.99);
-                var w1 = Math.Clamp(next.InWeight, 0.01, 0.99);
-                var x1 = w0;
-                var x2 = 1.0 - w1;
-                var y0 = current.Value;
-                var y1 = current.Value + w0 * span * current.OutSlope;
-                var y2 = next.Value - w1 * span * next.InSlope;
-                var y3 = next.Value;
-                result.Add(current);
-                for (var s = 1; s < segments; s++)
-                {
-                    var u = s / (double)segments;
-                    var inv = 1.0 - u;
-                    var x = 3 * inv * inv * u * x1 + 3 * inv * u * u * x2 + u * u * u;
-                    var y = inv * inv * inv * y0 + 3 * inv * inv * u * y1 + 3 * inv * u * u * y2 + u * u * u * y3;
-                    var dx = 3 * inv * inv * x1 + 6 * inv * u * (x2 - x1) + 3 * u * u * (1.0 - x2);
-                    var dy = 3 * inv * inv * (y1 - y0) + 6 * inv * u * (y2 - y1) + 3 * u * u * (y3 - y2);
-                    var slope = Math.Clamp(dy / (span * Math.Max(1e-9, dx)), -1_000_000, 1_000_000);
-                    result.Add(new FCurveKey(Guid.NewGuid(), current.TimeSeconds + span * x, y, slope, slope, CurveInterpolation.Cubic));
-                }
-            }
-            else
-            {
-                result.Add(current);
-            }
-        }
-        return result;
-    }
+    /// <summary>The keys with each weighted cubic segment split into 16 unweighted cubic segments, as packages hold
+    /// them; computed by Core (<see cref="CoreCurve.ExpandWeighted"/>, #291). Authored keys come back as the same
+    /// objects; a curve with no weighted segment comes back as it is.</summary>
+    public static IReadOnlyList<FCurveKey> ExpandWeightedCurves(IReadOnlyList<FCurveKey> keys) => CoreCurve.ExpandWeighted(keys);
 }

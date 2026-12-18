@@ -75,6 +75,17 @@ typedef struct LiberaCurveKey {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_sample(const LiberaCurveKey* keys, uint32_t keyCount,
     const double* times, double* values, uint32_t count);
 
+/* The keys with each weighted cubic segment (a cubic key whose out weight, or whose next key's in weight, is not 1/3)
+   split into 16 unweighted cubic segments, as packages hold F-Curves (the CPU program, the GPU render graph and live
+   parameter changes all read the split keys). Each authored key is written as it is, with its index in sourceKeys;
+   the 15 keys added per weighted segment lie on its Bezier at even steps of the curve parameter, with the Bezier's
+   slope (clamped to +-1e6) as both slopes, weights 1/3 and sourceKeys UINT32_MAX. *expandedCount is always set to the
+   number of keys the expansion has (at most keyCount * 16); with capacity 0 and null outputs that is all the call
+   does. LIBERA_INVALID_ARGUMENT for more than 10000 keys, an interpolation over 2, a null pointer or too small a
+   capacity. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_expand_weighted(const LiberaCurveKey* keys,
+    uint32_t keyCount, LiberaCurveKey* expanded, uint32_t* sourceKeys, uint32_t capacity, uint32_t* expandedCount);
+
 /* A stateless built-in node of Core (the arithmetic, scalar, noise and other nodes in Core's own table), called once
    as the VM calls it. typeId: the node type's 16 bytes in the order the UUID text writes them. inputs: each input's
    words in order (kLbVmTypeWords of its type, Int32 as bits); outputs likewise. The time context is zero and the
@@ -97,7 +108,8 @@ LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_particle_seed(uint
    value type in bits 24-27. operands: a, b, c and d, four words each. constants: the packet's constant pool (Curve LUT
    reads its table there). LIBERA_INVALID_ARGUMENT for an operation that needs the particle, the globals, the outputs
    or a resource. A GPU may round differently (fused multiply-add, approximate reciprocal square root), so compare
-   with a tolerance, not bits. */
+   with a tolerance, not bits. A tools-only export: built when the library is built from a checkout (the .lsl sources
+   are there); an engine SDK's copy of Core does not export it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pure_operation(const uint32_t instruction[8],
     const uint32_t operands[16], const uint32_t* constants, uint32_t constantWords, uint32_t result[4]);
 

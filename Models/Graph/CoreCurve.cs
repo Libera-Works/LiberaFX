@@ -21,21 +21,54 @@ public sealed class CoreCurve
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SampleFunction(Key[] keys, uint keyCount, double[] times, [Out] double[] values, uint count);
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int ExpandFunction(Key[] keys, uint keyCount, [Out] Key[] expanded, [Out] uint[] sourceKeys, uint capacity,
+        out uint expandedCount);
+
     private static readonly ConditionalWeakTable<FCurveSnapshot, CoreCurve> Cache = new();
     private readonly Key[] _keys;
 
-    public CoreCurve(IReadOnlyList<FCurveKey> keys)
+    public CoreCurve(IReadOnlyList<FCurveKey> keys) => _keys = ToNative(keys);
+
+    private static Key[] ToNative(IReadOnlyList<FCurveKey> keys)
     {
-        _keys = new Key[keys.Count];
+        var native = new Key[keys.Count];
         for (var index = 0; index < keys.Count; index++)
         {
             var key = keys[index];
-            _keys[index] = new Key
+            native[index] = new Key
             {
                 Time = key.TimeSeconds, Value = key.Value, InSlope = key.InSlope, OutSlope = key.OutSlope,
                 InWeight = key.InWeight, OutWeight = key.OutWeight, Interpolation = (uint)key.Interpolation
             };
         }
+        return native;
+    }
+
+    /// <summary>The keys with each weighted cubic segment split into unweighted cubic keys (libera_curve_expand_weighted),
+    /// as packages hold them. Authored keys come back as the same objects, added keys with new ids; a curve with no
+    /// weighted segment comes back as it is.</summary>
+    public static IReadOnlyList<FCurveKey> ExpandWeighted(IReadOnlyList<FCurveKey> keys)
+    {
+        if (keys.Count < 2) return keys;
+        const uint subsegments = 16;
+        var native = ToNative(keys);
+        var capacity = (uint)native.Length * subsegments;
+        var expanded = new Key[capacity];
+        var sources = new uint[capacity];
+        var result = CoreLibrary.Function<ExpandFunction>("libera_curve_expand_weighted")(native, (uint)native.Length, expanded,
+            sources, capacity, out var count);
+        if (result != 0) throw new InvalidDataException($"The F-Curve cannot be expanded (Core result {result}).");
+        if (count == keys.Count) return keys;
+        var keysOut = new FCurveKey[count];
+        for (var index = 0; index < count; index++)
+        {
+            var key = expanded[index];
+            keysOut[index] = sources[index] < keys.Count ? keys[(int)sources[index]]
+                : new FCurveKey(Guid.NewGuid(), key.Time, key.Value, key.InSlope, key.OutSlope, (CurveInterpolation)key.Interpolation,
+                    key.InWeight, key.OutWeight);
+        }
+        return keysOut;
     }
 
     /// <summary>The curve of a snapshot (snapshots do not change, so one stays with each).</summary>

@@ -6,6 +6,7 @@
 #include "liberafx/math/LbRandomMath.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -121,6 +122,30 @@ int main()
         jumpValues[2] == 5, "two keys at one time");
     double empty = 7;
     require(libera_curve_sample(nullptr, 0, times, &empty, 1) == LIBERA_OK && empty == 0, "no keys gives zero");
+    // The weighted expansion: the weighted segment of `weighted` becomes 16 unweighted cubic segments whose keys lie on
+    // the authored curve; an unweighted curve keeps its keys; the count is reported before any output is written.
+    std::uint32_t expandedCount = 0;
+    require(libera_curve_expand_weighted(weighted, 2, nullptr, nullptr, 0, &expandedCount) == LIBERA_OK && expandedCount == 17,
+        "weighted expansion counts 2 + 15 keys");
+    LiberaCurveKey expanded[17]{};
+    std::uint32_t sources[17]{};
+    require(libera_curve_expand_weighted(weighted, 2, expanded, sources, 16, &expandedCount) == LIBERA_INVALID_ARGUMENT,
+        "weighted expansion refuses too small a capacity");
+    require(libera_curve_expand_weighted(weighted, 2, expanded, sources, 17, &expandedCount) == LIBERA_OK && sources[0] == 0 &&
+            sources[16] == 1 && expanded[16].time == 1 && expanded[16].value == 1,
+        "weighted expansion keeps the authored keys");
+    for (auto index = 1; index < 16; ++index)
+    {
+        double onCurve = 0;
+        require(sources[index] == UINT32_MAX && expanded[index].interpolation == 2 && expanded[index].inWeight == 1.0 / 3 &&
+                    expanded[index].outWeight == 1.0 / 3 && expanded[index].time > expanded[index - 1].time &&
+                    libera_curve_sample(weighted, 2, &expanded[index].time, &onCurve, 1) == LIBERA_OK &&
+                    std::abs(onCurve - expanded[index].value) < 1e-6,
+            "weighted expansion adds unweighted keys on the curve");
+    }
+    require(libera_curve_expand_weighted(jump, 4, expanded, sources, 17, &expandedCount) == LIBERA_OK && expandedCount == 4 &&
+            sources[3] == 3,
+        "an unweighted curve keeps its keys");
     // Built-in nodes: Saturate (…37) and Lerp (…15) as the VM calls them; an unknown type is refused.
     const uint8_t saturate[16] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0, 0x37};
     const uint8_t lerp[16] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0, 0x15};

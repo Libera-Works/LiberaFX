@@ -1,3 +1,5 @@
+// Curve sampling and the weighted expansion must keep their bits on every compiler (#291): rule 1 of #144.
+#include "liberafx/math/LbFloatPolicy.h"
 #include "LbInteropInternal.h"
 #include "liberafx/LbInteropMath.h"
 #include "liberafx/math/LbMathDeterminism.h"
@@ -12,6 +14,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_math_determinism_check(LiberaMathDeterminismReport* report)
 {
@@ -159,6 +163,77 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_sample(const Li
             return LIBERA_INVALID_ARGUMENT;
     for (auto index = 0u; index < count; ++index)
         values[index] = liberafx::interop_curve_detail::sample(keys, keyCount, times[index]);
+    return LIBERA_OK;
+}
+
+namespace liberafx::interop_curve_detail
+{
+constexpr std::uint32_t kLbWeightedSubsegments = 16u;
+
+inline auto weightedSegment(const LiberaCurveKey& left, const LiberaCurveKey& right) noexcept -> bool
+{
+    return left.interpolation == 2u && (std::abs(left.outWeight - kLbDefaultTangentWeight) > 1e-9 ||
+                                        std::abs(right.inWeight - kLbDefaultTangentWeight) > 1e-9);
+}
+
+// .NET's Math.Clamp and Math.Max, which pass NaN through (std::clamp and std::max do not).
+inline auto clampLikeDotNet(double value, double low, double high) noexcept -> double
+{
+    return value < low ? low : (value > high ? high : value);
+}
+
+inline auto maxLikeDotNet(double a, double b) noexcept -> double
+{
+    return std::isnan(a) || std::isnan(b) ? std::numeric_limits<double>::quiet_NaN() : (a > b ? a : b);
+}
+} // namespace liberafx::interop_curve_detail
+
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_expand_weighted(const LiberaCurveKey* keys,
+    uint32_t keyCount, LiberaCurveKey* expanded, uint32_t* sourceKeys, uint32_t capacity, uint32_t* expandedCount)
+{
+    using namespace liberafx::interop_curve_detail;
+    if ((keyCount != 0 && !keys) || keyCount > 10000u || !expandedCount) return LIBERA_INVALID_ARGUMENT;
+    for (auto index = 0u; index < keyCount; ++index)
+        if (keys[index].interpolation > 2u) return LIBERA_INVALID_ARGUMENT;
+    auto needed = keyCount;
+    for (auto index = 0u; index + 1u < keyCount; ++index)
+        if (weightedSegment(keys[index], keys[index + 1u])) needed += kLbWeightedSubsegments - 1u;
+    *expandedCount = needed;
+    if (needed > capacity) return capacity == 0u && !expanded ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
+    if (needed != 0u && (!expanded || !sourceKeys)) return LIBERA_INVALID_ARGUMENT;
+    auto written = 0u;
+    for (auto index = 0u; index < keyCount; ++index)
+    {
+        const auto& current = keys[index];
+        expanded[written] = current;
+        sourceKeys[written++] = index;
+        if (index + 1u == keyCount || !weightedSegment(current, keys[index + 1u])) continue;
+        // Statement for statement as the editor wrote it before #291 (FCurve.ExpandWeightedCurves), so packages keep
+        // their bits: 15 unweighted cubic keys on the weighted Bezier, at even steps of its parameter.
+        const auto& next = keys[index + 1u];
+        const auto span = next.time - current.time;
+        const auto w0 = clampLikeDotNet(current.outWeight, 0.01, 0.99);
+        const auto w1 = clampLikeDotNet(next.inWeight, 0.01, 0.99);
+        const auto x1 = w0;
+        const auto x2 = 1.0 - w1;
+        const auto y0 = current.value;
+        const auto y1 = current.value + w0 * span * current.outSlope;
+        const auto y2 = next.value - w1 * span * next.inSlope;
+        const auto y3 = next.value;
+        for (auto step = 1u; step < kLbWeightedSubsegments; ++step)
+        {
+            const auto u = static_cast<double>(step) / static_cast<double>(kLbWeightedSubsegments);
+            const auto inv = 1.0 - u;
+            const auto x = 3 * inv * inv * u * x1 + 3 * inv * u * u * x2 + u * u * u;
+            const auto y = inv * inv * inv * y0 + 3 * inv * inv * u * y1 + 3 * inv * u * u * y2 + u * u * u * y3;
+            const auto dx = 3 * inv * inv * x1 + 6 * inv * u * (x2 - x1) + 3 * u * u * (1.0 - x2);
+            const auto dy = 3 * inv * inv * (y1 - y0) + 6 * inv * u * (y2 - y1) + 3 * u * u * (y3 - y2);
+            const auto slope = clampLikeDotNet(dy / (span * maxLikeDotNet(1e-9, dx)), -1000000.0, 1000000.0);
+            expanded[written] = LiberaCurveKey{current.time + span * x, y, slope, slope, kLbDefaultTangentWeight,
+                kLbDefaultTangentWeight, 2u, 0u};
+            sourceKeys[written++] = UINT32_MAX;
+        }
+    }
     return LIBERA_OK;
 }
 

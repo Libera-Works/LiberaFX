@@ -14,6 +14,7 @@ internal static class CurveLutTests
         VerifySteps();
         VerifySettings();
         VerifyCoreCurveSample();
+        VerifyWeightedExpansion();
         Console.WriteLine("F-Curve table rounding, sampling, clamp, error bounds, steps and settings checks passed.");
     }
 
@@ -71,6 +72,51 @@ internal static class CurveLutTests
         var actual = Convert.ToHexString(digest.GetHashAndReset());
         if (actual != CurveDigest)
             throw new InvalidOperationException($"F-Curve samples and tables changed: digest {actual}, expected {CurveDigest}.");
+    }
+
+    /// <summary>#291: the package holds weighted cubic segments split into unweighted keys (FCurve.ExpandWeightedCurves,
+    /// for the CPU program, the GPU render graph and live parameter changes). Random curves must expand to the keys the
+    /// editor's own C# expansion gave before #291 moved it to Core (the digest below): original keys come back as they
+    /// are, added keys carry the default weights.</summary>
+    private const string ExpansionDigest = "5D4512FA604CDA3DCD827916161353B9083488A75DF29C30EDBDBB663F4AB823";
+
+    private static void VerifyWeightedExpansion()
+    {
+        var random = new Random(2910);
+        var interpolations = new[] { CurveInterpolation.Constant, CurveInterpolation.Linear, CurveInterpolation.Cubic };
+        using var digest = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        for (var curveIndex = 0; curveIndex < 400; curveIndex++)
+        {
+            var keys = new List<FCurveKey>();
+            var time = random.NextDouble() * 4 - 2;
+            for (var k = 0; k < random.Next(1, 9); k++)
+            {
+                var weighted = random.Next(2) == 0;
+                // Weights outside 0.01 .. 0.99 are clamped; slopes up to 1e4 reach the slope clamp on short spans.
+                keys.Add(new FCurveKey(Guid.NewGuid(), time, random.NextDouble() * 20 - 10, (random.NextDouble() * 2 - 1) * Math.Pow(10, random.Next(5)),
+                    (random.NextDouble() * 2 - 1) * Math.Pow(10, random.Next(5)), interpolations[random.Next(3)],
+                    weighted ? random.NextDouble() * 1.2 - 0.1 : FCurve.DefaultTangentWeight,
+                    weighted ? random.NextDouble() * 1.2 - 0.1 : FCurve.DefaultTangentWeight));
+                time += (random.Next(4) == 0 ? 1e-7 : 0.001) + random.NextDouble() * 2;
+            }
+            var expanded = FCurve.ExpandWeightedCurves(keys);
+            var original = 0;
+            foreach (var key in expanded)
+            {
+                if (original < keys.Count && ReferenceEquals(key, keys[original])) original++;
+                else if (key.InWeight != FCurve.DefaultTangentWeight || key.OutWeight != FCurve.DefaultTangentWeight ||
+                         key.Interpolation != CurveInterpolation.Cubic)
+                    throw new InvalidOperationException($"An added key of curve {curveIndex} is not an unweighted cubic key.");
+                foreach (var number in new[] { key.TimeSeconds, key.Value, key.InSlope, key.OutSlope, key.InWeight, key.OutWeight })
+                    digest.AppendData(BitConverter.GetBytes(number));
+                digest.AppendData(BitConverter.GetBytes((int)key.Interpolation));
+            }
+            if (original != keys.Count) throw new InvalidOperationException($"Curve {curveIndex} lost an authored key in the expansion.");
+            digest.AppendData(BitConverter.GetBytes(expanded.Count));
+        }
+        var actual = Convert.ToHexString(digest.GetHashAndReset());
+        if (actual != ExpansionDigest)
+            throw new InvalidOperationException($"Weighted F-Curve expansion changed: digest {actual}, expected {ExpansionDigest}.");
     }
 
     private static double[] CoreSample(IReadOnlyList<FCurveKey> keys, double[] times)
