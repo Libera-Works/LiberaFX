@@ -3343,6 +3343,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaCpuSpriteBatchTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaDrawBatchPixelTests.cpp",
         "docs/design/draw-batching.md",
+        "docs/design/shared-materials.md",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaSpriteCompositionRender.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaParticleSprite.ush",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaSpriteMaterial.ush",
