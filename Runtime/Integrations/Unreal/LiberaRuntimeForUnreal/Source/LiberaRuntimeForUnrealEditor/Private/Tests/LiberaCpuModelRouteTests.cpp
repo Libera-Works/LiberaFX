@@ -142,12 +142,13 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
     capture->SetActorLocation(viewLocation);
     capture->SetActorRotation((-viewLocation).Rotation());
     auto pixels = TArray<FFloat16Color>{};
-    const auto deadline = FPlatformTime::Seconds() + 10;
+    // The first route of a run waits for the instanced vertex factory's shaders of the new material.
+    const auto deadline = FPlatformTime::Seconds() + 60;
     do
     {
         FAssetCompilingManager::Get().ProcessAsyncTasks(true);
         FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread);
-        if (GShaderCompilingManager) GShaderCompilingManager->ProcessAsyncResults(false, false);
+        if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
         // Each frame rebuilds the draw (the GPU routes write their instances in the frame's render commands).
         component->TickComponent(0, LEVELTICK_All, nullptr);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 0);
