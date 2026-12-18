@@ -5,6 +5,8 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "Render/LiberaCameraProjection.h"
+#include "LiberaProceduralMaterial.h"
+#include "LiberaProceduralScope.h"
 
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
 {
@@ -24,7 +26,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
         if (description.model && !description.model->materials.empty())
             return Fail(TEXT("A Procedural Model takes a Procedural Material, not an Engine Material."));
         draw.ProceduralModel = Guid(*description.proceduralModel).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
+        if (description.proceduralMaterial)
+            draw.ProceduralMaterial = Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
         draw.bModel = true;
+        ConfigureCpuModelOnGpu(description, draw);
         return true;
     }
     if (description.proceduralMaterial)
@@ -34,17 +39,52 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     draw.Mesh.Reset(draw.ModelDraw.Mesh.Get());
     // #285: instances only; a material without the instanced-static-mesh usage leaves this renderer undrawn.
     CheckInstancedUsage(draw.ModelDraw, TEXT("model"));
-    // #285 stage 2: a Render Graph the compiler lowered to a GPU program draws through the GPU chain.
-    if (description.gpuRenderGraph)
-    {
-        auto models = MakeShared<FLiberaGpuCpuSprites, ESPMode::ThreadSafe>();
-        if (models->Configure(description))
-        {
-            draw.GpuProgram = *description.gpuRenderGraph;
-            draw.GpuSprites = models;
-        }
-    }
+    ConfigureCpuModelOnGpu(description, draw);
     return true;
+}
+
+// #285 stage 2: a Render Graph the compiler lowered to a GPU program draws through the GPU chain.
+void FLiberaSpawnableRenderState::FImpl::ConfigureCpuModelOnGpu(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
+{
+    if (!description.gpuRenderGraph) return;
+    auto models = MakeShared<FLiberaGpuCpuSprites, ESPMode::ThreadSafe>();
+    if (!models->Configure(description)) return;
+    draw.GpuProgram = *description.gpuRenderGraph;
+    draw.GpuSprites = models;
+}
+
+// #285: a Procedural Model is instanced like any model: the scope's mesh (a new one when its triangles changed: the
+// primitives are made again) with the instanced procedural master in the particle colour, as GPU models draw it.
+bool FLiberaSpawnableRenderState::FImpl::UpdateCpuProceduralModel(const FInstance& instance, const FCpuParticleDraw& system,
+    LiberaCpuParticleRendering::FBatch& batch)
+{
+    auto error = FString{};
+    if (!instance.Procedural) return Fail(TEXT("A procedural model renderer has no procedural scope."));
+    auto* mesh = instance.Procedural->GetModelMesh(system.ProceduralModel, error);
+    if (!mesh && !instance.Procedural->IsEmptyModel(system.ProceduralModel)) return Fail(error);
+    if (batch.ModelMesh.Get() != mesh)
+    {
+        batch.Primitive.Reset();
+        batch.GpuSpritePrimitive.Reset();
+        batch.GpuSpriteCapacity = 0;
+        batch.ModelFrame.Reset();
+        batch.ModelMesh.Reset(mesh);
+    }
+    if (!mesh) return true;
+    if (batch.ModelMaterials.IsEmpty())
+    {
+        auto* master = LiberaProceduralMaterial::ResolveSprite(instance.Procedural->IsAdditive(system.ProceduralMaterial), error);
+        auto* created = master ? UMaterialInstanceDynamic::Create(master, &Owner) : nullptr;
+        if (!created) return Fail(error.IsEmpty() ? FString(TEXT("Could not create a Procedural Model material.")) : error);
+        created->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
+        batch.ModelMaterials = {TStrongObjectPtr<UMaterialInterface>(created)};
+    }
+    if (system.ProceduralMaterial.IsEmpty()) return true;
+    auto* material = CastChecked<UMaterialInstanceDynamic>(batch.ModelMaterials[0].Get());
+    if (auto* texture = instance.Procedural->GetResourceTexture(system.ProceduralMaterial))
+        material->SetTextureParameterValue(TEXT("Texture"), texture);
+    return instance.Procedural->BindMaterial(system.ProceduralMaterial, material) ||
+        Fail(TEXT("Cannot bind a CPU model's Procedural Material."));
 }
 
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuModel(const FCpuParticleDraw& system,
@@ -148,6 +188,13 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         batch.ModelRoute = TEXT("not-drawn");
         return true;
     }
+    if (system.ProceduralModel.IsEmpty()) batch.ModelMesh.Reset(system.Mesh.Get());
+    else if (!UpdateCpuProceduralModel(instance, system, batch)) return false;
+    if (!batch.ModelMesh.IsValid())
+    {
+        batch.ModelRoute = TEXT("no-triangles");
+        return true;
+    }
     // Simulation space -> host world: the authored Draw Matrix. Unconnected means identity, the host world
     // origin under the effect basis; the owner actor's transform is never applied implicitly.
     // #144 stage 5: effect values are relative to the instance origin O; EffectToWorld adds it (double).
@@ -242,16 +289,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     }
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
     const auto rootTransform = FTransform(drawWorld.GetOrigin());
-    if (!system.ProceduralModel.IsEmpty())
-    {
-        auto error = FString{};
-        const auto placement = InstancePlacement(system.Placement, instance); // #262
-        if (!instance.Procedural ||
-            !instance.Procedural->PresentModel(system.Id.ToString(EGuidFormats::DigitsWithHyphens).ToLower(),
-                batch.Transforms, batch.Colors, visible, error, &placement))
-            return Fail(error.IsEmpty() ? FString(TEXT("A procedural model renderer has no procedural scope.")) : error);
-        return true;
-    }
     // Graph-driven material inputs (an Engine Model's material pins): this instance's source values.
     if (!UpdateModelMaterialInputs(instance, system.ModelDraw, batch.ModelMaterials))
     {
@@ -264,7 +301,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         for (const auto& material : batch.ModelMaterials) materials.Add(material.Get());
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
-        if (!created->CreateWithInstances(Owner, system.Mesh.Get(), MakeArrayView(materials),
+        if (!created->CreateWithInstances(Owner, batch.ModelMesh.Get(), MakeArrayView(materials),
                 batch.Transforms, batch.Colors, rootTransform))
             return Fail(TEXT("Could not create the CPU model primitive."));
         batch.Primitive = MoveTemp(created);

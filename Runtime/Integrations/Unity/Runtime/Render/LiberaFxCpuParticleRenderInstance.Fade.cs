@@ -24,9 +24,9 @@ namespace LiberaFx.Unity
         {
             // Decals are scene objects, not per camera; slot draws are drawn by Libera's own pass.
             var splits = decalRenderer == null && string.IsNullOrEmpty(definition.sort.slot) && ReadsLodFade;
-            // #285: a sprite on the GPU sprite chain that reads the camera builds per camera (each copy's Render Graph and
+            // #285: a sprite or model on the GPU chain that reads the camera builds per camera (each copy's Render Graph and
             // sort run on the GPU with its camera's view); other CPU cards are not split per camera.
-            var perCamera = gpuSprites != null && string.IsNullOrEmpty(definition.sort.slot) &&
+            var perCamera = (gpuSprites != null || modelRenderer?.Route == "expanded") && string.IsNullOrEmpty(definition.sort.slot) &&
                 (definition.viewDependent & PerCameraBits) != 0;
             var groups = perCamera ? LiberaFxLodViews.CameraGroups(definition.sort, parent)
                 : splits ? LiberaFxLodViews.FadeGroups(definition.sort, parent) : 1;

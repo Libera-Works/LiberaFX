@@ -292,8 +292,9 @@ all three engines. The CPU mesher stays only for no-compute platforms.
    CPU-only inputs as custom attributes) and draw through the GPU model chain, by the route decided in §1.1.
    - **Compiler: done** (2026-12-18). `GpuRenderGraph.CompileCpuRenderer` (was `CompileCpuSprite`) lowers a CPU
      Model Renderer's graph as it does a sprite's; the model draw carries `gpuRenderGraph` / `gpuRenderFallback`, and
-     Core checks the packet against the model's output slots (position, X/Y/Z axes, scale, colour). No engine reads it
-     yet, and a camera-dependent CPU model is still a compile error until the engines draw it on the GPU.
+     Core checks the packet against the model's output slots (position, X/Y/Z axes, scale, colour). A CPU
+     model that reads the camera compiles like a sprite (2026-12-18) and is evaluated per camera in every engine; with a
+     Procedural Model it stays a compile error, because Unity and Godot still place those on the CPU.
    - **Godot: done** (2026-12-18). The CPU sprite chain takes a model with the model-instances kernel (MultiMesh
      route, any material): Render Graph, sort, then each Transform3D and colour into the MultiMesh buffer. A Godot-only
      mirror pass moves members with a negative determinant to the mirrored MultiMesh (row 0 negated) and flags that it did;

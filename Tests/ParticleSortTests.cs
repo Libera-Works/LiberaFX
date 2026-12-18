@@ -85,16 +85,15 @@ public static class ParticleSortTests
         };
         var model = Renderer("CpuParticleModelDraw");
         Require(CpuParticleCompilation.CameraProblem(model) is null, "A CPU model that does not read the camera has no camera problem.");
-        Require(CpuParticleCompilation.CameraProblem(Sorted(model, "ViewDepth")) is { } sortedModel &&
-            sortedModel.Bits.HasFlag(ViewDependence.Sort) && sortedModel.Reason.Contains("CPU models", StringComparison.Ordinal),
-            "A CPU model sorted by View Depth cannot be evaluated per camera: a camera problem naming why (#285).");
+        Require(CpuParticleCompilation.CameraProblem(Sorted(model, "ViewDepth")) is null,
+            "A CPU model sorted by View Depth runs per camera on its GPU chain: no camera problem (#285).");
         Require(CpuParticleCompilation.CameraProblem(Renderer("CpuParticleMetaballRenderer")) is null,
             "The default metaball graph's unconnected Render View does not make it depend on the camera.");
         Require(CpuParticleCompilation.CameraProblem(Renderer("CpuParticleSpriteDraw")) is null,
             "A default CPU sprite faces the camera and runs per camera on its GPU chain: no camera problem.");
         try
         {
-            ViewDependenceRules.RequireGpu("Model Renderer", "Card", ViewDependence.Sort, "CPU models are placed on the CPU");
+            ViewDependenceRules.RequireGpu("Model Renderer", "Card", ViewDependence.Sort, "its Render Graph has no GPU form");
             throw new InvalidOperationException("A camera-dependent draw without a GPU form compiled.");
         }
         catch (InvalidDataException exception)

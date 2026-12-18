@@ -158,7 +158,8 @@ public static partial class CpuParticleCompilation
                 var modelGraph = RenderGraphCompilation.Compile(draw, resources, options);
                 var (modelGpuGraph, modelGpuFallback) = CpuRendererGpuPayload(draw);
                 ViewDependenceRules.RequireGpu("Model Renderer", draw.Name, ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
-                    NoGpuChain(ModelDrawTypeId));
+                    proceduralModel is not null ? "Unity and Godot place a Procedural Model on the CPU"
+                        : modelGpuGraph is null ? modelGpuFallback ?? NoGpuForm : null);
                 return (object)new CpuParticleModelDescriptor(system.Id, "model",
                     Convert.ToBase64String(modelGraph.Binary), modelRows, payload)
                 {
@@ -204,7 +205,7 @@ public static partial class CpuParticleCompilation
             var renderGraph = RenderGraphCompilation.Compile(draw, resources, options);
             var (gpuRenderGraph, gpuRenderFallback) = CpuRendererGpuPayload(draw);
             ViewDependenceRules.RequireGpu("Sprite Renderer", draw.Name, ViewDependenceRules.Of(renderGraph.Inputs, ParticleSort.Resolve(draw)),
-                gpuRenderGraph is null ? gpuRenderFallback ?? "its Render Graph has no GPU form" : null);
+                gpuRenderGraph is null ? gpuRenderFallback ?? NoGpuForm : null);
             return (object)new CpuParticleDrawDescriptor(
                 system.Id, path, blend, scale, Convert.ToBase64String(renderGraph.Binary), rows,
                 spriteAnimation,

@@ -74,7 +74,9 @@ namespace LiberaFx.Unity
                         throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);
                 }
             }
-            var camera = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main); // #128
+            // #285: the camera this copy is built for, when the card is split per camera; else the Render View's (#128).
+            var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
+            var camera = own ? own : LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main);
             var view = LiberaGpuParticleRuntime.RenderView(camera, effectToWorld);
             LiberaGpuParticleRuntime.RenderProjection(camera, effectToWorld, gpuProjection);
             var quality = host.HostQuality;

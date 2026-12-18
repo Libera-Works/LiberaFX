@@ -28,15 +28,6 @@ void Prepare(const liberafx::draw::RenderDescription& description, TSharedPtr<FL
         }
         definition->Resources.emplace(IdText(resource.nodeId), std::move(item));
     }
-    // A CPU or Direct Draw Model Renderer drawing a Procedural Model (Core checked the references).
-    for (const auto& draw : description.draws)
-    {
-        if (!draw.proceduralModel) continue;
-        auto use = FLiberaProceduralModelUseDefinition{};
-        use.Model = IdText(*draw.proceduralModel);
-        if (draw.proceduralMaterial) use.Material = IdText(*draw.proceduralMaterial);
-        definition->ModelUses.emplace(IdText(draw.nodeId), std::move(use));
-    }
     definition->Bytes = description.proceduralBytes;
     output = MoveTemp(definition);
 }

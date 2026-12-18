@@ -155,6 +155,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
     auto frame = MakeShared<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>();
     if (!MakeCpuGpuFrame(instance, system, count, packed, context, view, projection, *frame))
         return Fail(TEXT("The CPU model coordinate basis cannot convert effect space."));
+    const auto mesh = batch.ModelMesh->GetBounds(); // a Procedural Model's mesh is the batch's, not the definition's
+    frame->MeshCentre = mesh.Origin;
+    frame->MeshExtent = mesh.BoxExtent;
     // The CPU path's primitive and instances are not drawn meanwhile.
     batch.Primitive.Reset();
     batch.Transforms.Reset();
@@ -178,7 +181,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
         created->Placement = InstancePlacement(system.Placement, instance);
         batch.GpuSpritePrimitive.Reset();
         // Custom data 0-3: the Render Graph colour, as on the CPU path.
-        if (!created->CreateForCompute(Owner, system.Mesh.Get(), materials, capacity, 4))
+        if (!created->CreateForCompute(Owner, batch.ModelMesh.Get(), materials, capacity, 4))
             return Fail(TEXT("Could not create the CPU model GPU primitive."));
         batch.GpuSpritePrimitive = MoveTemp(created);
         batch.GpuSpriteCapacity = capacity;
@@ -195,7 +198,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
 
 bool FLiberaSpawnableRenderState::FImpl::CpuModelOnGpu(const FCpuParticleDraw& system)
 {
-    return system.GpuSprites && system.GpuProgram && system.ProceduralModel.IsEmpty() &&
+    return system.GpuSprites && system.GpuProgram &&
         CVarLiberaCpuModelsGpu.GetValueOnGameThread() != 0;
 }
 

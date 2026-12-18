@@ -121,6 +121,7 @@ struct FBatch
     TUniquePtr<FLiberaRenderTargetHandle> RenderTarget;
     // A CPU Model Renderer's slot materials (instances where it sets parameters or textures).
     TArray<TStrongObjectPtr<UMaterialInterface>> ModelMaterials;
+    TStrongObjectPtr<UStaticMesh> ModelMesh; // the model drawn: the definition's, or the scope's Procedural Model
     std::shared_ptr<liberafx::RenderGraphEvaluator> ModelEvaluator;
     // CPU Metaball Renderer: dynamic Marching Cubes mesh. The upload arrays and their fence come before the
     // primitive so they are destroyed after it: the primitive's destructor removes it and waits for the
@@ -419,7 +420,8 @@ struct FCpuParticleDraw
     // output offsets of position, xAxis, yAxis, zAxis, scale and color.
     bool bModel = false;
     FDraw ModelDraw;
-    // A Procedural Model drawn by the instance's procedural scope instead of ModelDraw's mesh.
+    // A Procedural Model (the instance's procedural scope has its mesh) instead of ModelDraw's mesh, with ProceduralMaterial
+    // or white.
     FString ProceduralModel;
     int32 ModelSlots[6]{};
     // A CPU Metaball Renderer surfaces particles as a fused Marching Cubes mesh.
@@ -738,6 +740,9 @@ struct FLiberaSpawnableRenderState::FImpl
     ULiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer, bool volume) const;
 
     bool ReadCpuModel(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    void ConfigureCpuModelOnGpu(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    bool UpdateCpuProceduralModel(const FInstance& instance, const FCpuParticleDraw& system,
+        LiberaCpuParticleRendering::FBatch& batch);
     bool SpawnCpuModel(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool MakeModelMaterials(const FDraw& draw, TArray<TStrongObjectPtr<UMaterialInterface>>& materials);
     // CPU Sprite Renderer: quad instances drawn with its material (LiberaSpawnableRenderCpuSprites.cpp).

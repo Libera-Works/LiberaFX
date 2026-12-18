@@ -524,7 +524,7 @@ void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& 
                 draw.DrawId = definition.Id;
                 draw.ContainerId = instance->Container;
                 draw.InstanceId = instance->Id;
-                draw.Mesh = definition.Mesh.Get();
+                draw.Mesh = batch.ModelMesh.Get();
                 for (const auto& material : batch.ModelMaterials) draw.Materials.Add(material.Get());
                 draw.WorldTransform = transform;
                 draw.LocalTransform = transform.GetRelativeTransform(instance->PresentationRootTransform);

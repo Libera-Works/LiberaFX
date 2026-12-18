@@ -161,8 +161,8 @@ bool FLiberaPerViewTest::RunTest(const FString&)
         int32 Frames;
     };
     const FCase cases[] = {{TEXT("per-view.lfxp"), false, true, 6}, {TEXT("per-view-model.lfxp"), true, true, 6},
-        {TEXT("per-view-procedural-model.lfxp"), true, true, 6}, {TEXT("per-view-gpu.lfxp"), false, false, 60},
-        {TEXT("per-view-gpu-model.lfxp"), true, false, 60}, {TEXT("per-view-gpu-ribbon.lfxp"), false, false, 60}};
+        {TEXT("per-view-gpu.lfxp"), false, false, 60}, {TEXT("per-view-gpu-model.lfxp"), true, false, 60},
+        {TEXT("per-view-gpu-ribbon.lfxp"), false, false, 60}};
     for (const auto& item : cases)
     {
         TArray<uint8> bytes;

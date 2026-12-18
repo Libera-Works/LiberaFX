@@ -34,9 +34,6 @@ public static partial class DrawOrderTests
     /// <summary>#285 per-view-gpu-model.lfxp: the same camera scale on the default GPU Particle's cubes.</summary>
     public const string PerViewGpuModelFixture = "per-view-gpu-model.lfxp";
 
-    /// <summary>#285 per-view-procedural-model.lfxp: per-view-model.lfxp with a Procedural Model (its default box).</summary>
-    public const string PerViewProceduralModelFixture = "per-view-procedural-model.lfxp";
-
     // A model renderer whose scale is step(view X, 0) on every axis.
     private static GraphNodeSnapshot CameraScaleRenderer(GraphNodeSnapshot renderer)
     {
@@ -81,14 +78,20 @@ public static partial class DrawOrderTests
                 new(owner.Id, draw.Id, "drawMatrix", "value")]
         };
         WritePerViewFixture(directory, PerViewModelFixture, direct, "cpu");
-        // The same with a Procedural Model on the Model pin.
-        var engine = direct.Nodes.Single(node => node.Kind.Value == "EngineModel");
+        // A camera-dependent Procedural Model is a compile error: Unity and Godot place it on the CPU, for one camera.
+        var engine = direct.Nodes.Single(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "EngineModel");
         var procedural = MakeFadeNode("ProceduralModel");
-        WritePerViewFixture(directory, PerViewProceduralModelFixture, direct with
+        var refused = direct with
         {
             Nodes = [.. direct.Nodes.Where(node => node.Id != engine.Id), procedural],
             Connections = [.. direct.Connections.Select(edge => edge.SourceNodeId == engine.Id ? edge with { SourceNodeId = procedural.Id } : edge)]
-        }, "cpu");
+        };
+        try
+        {
+            SpawnableGroupPackage.Compile(refused);
+            throw new InvalidOperationException("A camera-dependent CPU Procedural Model compiled.");
+        }
+        catch (InvalidDataException error) when (error.Message.Contains("Procedural Model", StringComparison.Ordinal)) { }
         var gpu = GpuModelRendererTests.Sample(out var particle);
         WritePerViewFixture(directory, PerViewGpuModelFixture, gpu with
         {

@@ -41,7 +41,9 @@ static void SetProxyViews(FPrimitiveSceneDesc& scene, FLiberaDrawPlacement& plac
     if (placement.Views == views) return;
     placement.Views = views;
     if (auto* proxy = static_cast<TProxy*>(scene.GetSceneProxy()))
+    {
         ENQUEUE_RENDER_COMMAND(LiberaPrimitiveViews)([proxy, views](FRHICommandListImmediate&) { proxy->Views = views; });
+    }
 }
 
 class FLiberaMutableInstanceDataSceneProxy final : public FInstanceDataSceneProxy

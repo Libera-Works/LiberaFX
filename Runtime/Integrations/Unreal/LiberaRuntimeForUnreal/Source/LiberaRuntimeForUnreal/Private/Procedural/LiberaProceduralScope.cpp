@@ -53,21 +53,8 @@ struct FLiberaProceduralScope::FImpl
             }
         }
     };
-    struct FDraw
-    {
-        TUniquePtr<FLiberaNativeRibbonPrimitive> Primitive;
-        TStrongObjectPtr<UMaterialInstanceDynamic> Material;
-    };
     TSharedPtr<FLiberaProceduralDefinition> Definition;
     std::map<FString, std::shared_ptr<FResource>> Resources;
-    // Model Renderer instances drawing a Procedural Model, by renderer node identity.
-    struct FModelUse
-    {
-        TStrongObjectPtr<UMaterialInterface> Master;
-        float Emission = 1;
-        std::vector<FDraw> Instances;
-    };
-    std::map<FString, FModelUse> ModelUses;
     TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
     // #162: effect space (metres, Y up) into the owner's host space with its real basis (axes and units per metre),
     // like every other conversion; the model transforms around these vertices come from the same basis.
@@ -180,7 +167,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
     const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error)
 {
     Impl->Definition = definition;
-    if (!definition || (definition->Resources.empty() && definition->ModelUses.empty()))
+    if (!definition || definition->Resources.empty())
     {
         return true;
     }
@@ -269,16 +256,6 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
         }
     }
     Impl->Owner = &owner;
-    for (const auto& [system, use] : definition->ModelUses)
-    {
-        const auto* material = use.Material.IsEmpty() ? nullptr : Impl->Resources.at(use.Material).get();
-        const auto format = material ? material->Native->definition() : liberafx::procedural_adapter::Definition{};
-        auto modelUse = FImpl::FModelUse{};
-        modelUse.Master.Reset(LiberaProceduralMaterial::Resolve(format.blend == 1, format.doubleSided, error));
-        if (!modelUse.Master.IsValid()) return false;
-        modelUse.Emission = material ? format.emission : 1;
-        Impl->ModelUses.emplace(system, MoveTemp(modelUse));
-    }
     return true;
 }
 bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& read, double time, FString& error)
@@ -334,49 +311,17 @@ bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& re
     }
     return true;
 }
-bool FLiberaProceduralScope::PresentModel(const FString& system, TConstArrayView<FTransform> transforms,
-    TConstArrayView<FLinearColor> colors, bool visible, FString& error, const FLiberaDrawPlacement* placement)
+bool FLiberaProceduralScope::IsAdditive(const FString& resourceId) const
 {
-    const auto found = Impl->ModelUses.find(system);
-    auto* owner = Impl->Owner.Get();
-    if (found == Impl->ModelUses.end() || !owner || !Impl->Definition || transforms.Num() != colors.Num())
-    {
-        error = TEXT("A procedural model renderer lost its procedural scope.");
-        return false;
-    }
-    const auto& definition = Impl->Definition->ModelUses.at(system);
-    auto& use = found->second;
-    const auto& model = *Impl->Resources.at(definition.Model);
-    auto* texture = definition.Material.IsEmpty() ? LiberaProceduralMaterial::WhiteTexture()
-        : Impl->Resources.at(definition.Material)->Gpu->GetTexture();
-    while (use.Instances.size() < static_cast<std::size_t>(transforms.Num()))
-    {
-        auto draw = FImpl::FDraw{};
-        draw.Material.Reset(UMaterialInstanceDynamic::Create(use.Master.Get(), owner));
-        draw.Primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
-        if (placement) draw.Primitive->Placement = *placement;
-        draw.Primitive->SetLocalBounds(model.Bounds);
-        if (!draw.Material.IsValid() || !draw.Primitive->Create(*owner, draw.Material.Get(), FTransform::Identity, model.Geometry))
-        {
-            error = TEXT("Cannot create procedural model primitive.");
-            return false;
-        }
-        use.Instances.push_back(MoveTemp(draw));
-    }
-    use.Instances.resize(transforms.Num());
-    for (auto index = 0; index < transforms.Num(); ++index)
-    {
-        auto& draw = use.Instances[index];
-        draw.Material->SetTextureParameterValue(TEXT("Texture"), texture);
-        draw.Material->SetScalarParameterValue(TEXT("Emission"), use.Emission);
-        draw.Material->SetVectorParameterValue(TEXT("Tint"), colors[index]);
-        if (!definition.Material.IsEmpty()) BindMaterial(definition.Material, draw.Material.Get());
-        // The model's pivot first, then the instance placement.
-        draw.Primitive->SetLocalBounds(model.Bounds);
-        draw.Primitive->SetTransform(FTransform(-model.Pivot) * transforms[index]);
-        draw.Primitive->SetVisible(visible);
-    }
-    return true;
+    const auto found = Impl->Resources.find(resourceId);
+    return found != Impl->Resources.end() && found->second->Native->definition().blend == 1;
+}
+bool FLiberaProceduralScope::IsEmptyModel(const FString& resourceId) const
+{
+    const auto found = Impl->Resources.find(resourceId);
+    auto view = LiberaProceduralModelView{};
+    return found != Impl->Resources.end() && found->second->Geometry && found->second->Native->view(view) == LIBERA_OK &&
+        (view.vertexCount == 0 || view.indexCount < 3);
 }
 bool FLiberaProceduralScope::GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const
 {
@@ -439,21 +384,21 @@ UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FSt
     const auto found = Impl ? Impl->Resources.find(resourceId) : decltype(Impl->Resources.end()){};
     if (!Impl || found == Impl->Resources.end() || !found->second || !found->second->Geometry)
     {
-        error = TEXT("A GPU Model Renderer's Procedural Model is not a model of this scope.");
+        error = TEXT("A Model Renderer's Procedural Model is not a model of this scope.");
         return nullptr;
     }
     auto& resource = *found->second;
     auto view = LiberaProceduralModelView{};
     if (resource.Native->view(view) != LIBERA_OK || view.vertexCount == 0 || view.indexCount < 3)
     {
-        error = TEXT("A GPU Model Renderer's Procedural Model has no triangles.");
+        error = TEXT("A Model Renderer's Procedural Model has no triangles.");
         return nullptr;
     }
     if (resource.GpuMesh.IsValid() && resource.GpuMeshVertexRevision == view.vertexRevision &&
         resource.GpuMeshIndexRevision == view.indexRevision)
         return resource.GpuMesh.Get();
-    // The same conversion as Upload (host basis, mirrored winding), with the pivot moved to the instance origin: a GPU
-    // instance's transform places the model like a CPU model's FTransform(-Pivot) * particle.
+    // The same conversion as Upload (host basis, mirrored winding), with the pivot moved to the instance origin: an
+    // instance's transform then places the model by its pivot.
     const auto& basis = resource.Basis;
     const auto pivot = FVector3f(FImpl::Convert(basis, view.pivot));
     const auto mirrors = FImpl::Mirrors(basis);
@@ -493,7 +438,7 @@ UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FSt
     parameters.bAllowCpuAccess = false;
     if (!mesh->BuildFromMeshDescriptions({&description}, parameters))
     {
-        error = TEXT("Cannot build a GPU Model Renderer's Procedural Model mesh.");
+        error = TEXT("Cannot build a Model Renderer's Procedural Model mesh.");
         return nullptr;
     }
     resource.GpuMesh.Reset(mesh);
