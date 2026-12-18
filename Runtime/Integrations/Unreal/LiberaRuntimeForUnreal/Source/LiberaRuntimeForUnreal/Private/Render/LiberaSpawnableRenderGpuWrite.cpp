@@ -130,32 +130,6 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 runtime->SetTopologyTexture(texture.TopologyIndex, instance->Procedural
                     ? instance->Procedural->GetResourceTexture(texture.ProceduralMaterial) : nullptr);
         if (!instance->GpuModels.IsEmpty()) readCamera(instance->Definition->RenderView);
-        // #249: GPU Render Graphs that read LOD Fade take part in the transition windows and get their draw's value.
-        if (instance->Lod)
-        {
-            auto fade = FLiberaGpuLodFades{};
-            for (const auto& model : instance->Definition->GpuModels)
-                // Decals do not fade (engine decal components are not per view): they read fully shown (§8.2.8).
-                if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex); runtime && !model.bDecal && runtime->ReadsLodFade(model.FlowId))
-                {
-                    LiberaLodViews::MarkFades(instance->Lod, model.Placement.LodEntry);
-                    LiberaLodViews::GpuFades(instance->Lod, model.Placement.LodEntry, fade);
-                    runtime->SetLodFade(model.FlowId, fade);
-                }
-            for (auto index = 0; index < instance->Gpu.Num(); ++index)
-            {
-                auto* runtime = instance->Gpu[index].Get();
-                if (!runtime || (instance->GpuRuntimeIsFluid.IsValidIndex(index) && instance->GpuRuntimeIsFluid[index])) continue;
-                for (auto topology = 0; topology < runtime->GetTopologyCount(); ++topology)
-                    if (runtime->TopologyReadsLodFade(topology))
-                    {
-                        const auto entry = runtime->TopologyLodEntry(topology);
-                        LiberaLodViews::MarkFades(instance->Lod, entry);
-                        LiberaLodViews::GpuFades(instance->Lod, entry, fade);
-                        runtime->SetTopologyLodFade(topology, fade);
-                    }
-            }
-        }
         for (auto index = 0; index < instance->GpuModels.Num(); ++index)
         {
             const auto& model = instance->Definition->GpuModels[index];
@@ -228,11 +202,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                             : liberafx::levels::kLbNoLevels)) // #236/#254: slots follow LOD themselves
                     continue;
             }
-            // #249 (quality-lod.md §8.2.8): one primitive per group of views that see the same LOD Fade (the entry's own
-            // while they agree), each written with its group's value and drawn in its group's views only.
-            auto* fadeRuntime = GpuModelRuntime(*instance, model.GpuIndex);
-            const auto readsFade = fadeRuntime && (model.bRibbonSurface ? fadeRuntime->TopologyReadsLodFade(model.TopologyIndex)
-                : fadeRuntime->ReadsLodFade(model.FlowId));
+            // #249 (quality-lod.md §8.2.9): a draw whose material reads LOD Fade has one primitive per group of views that see
+            // the same value (the entry's own while they agree), drawn in its group's views only.
             const auto materialFades = model.Placement.Slot.IsNone() &&
                 MaterialReadsLodFade(*instance, model.Placement.LodEntry, model.Sprite, model.Draw);
             if (materialFades) LiberaLodViews::MarkFades(instance->Lod, model.Placement.LodEntry);
@@ -248,22 +219,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 if (perView) instance->GpuPerView.Add(index);
                 else instance->GpuPerView.Remove(index);
             }
-            if (perView && readsFade)
-            {
-                auto fade = FLiberaGpuLodFades{};
-                for (auto viewIndex = 0; viewIndex < views.Num(); ++viewIndex)
-                {
-                    const LiberaDrawViews::FScopedView view(views, viewIndex);
-                    double value[4];
-                    LiberaLodViews::LodFade(instance->Lod, model.Placement.LodEntry, value);
-                    fade.Values.Add(FVector4f(value[0], value[1], value[2], 0));
-                    fade.Views.Emplace(views[viewIndex].LodKey, viewIndex);
-                }
-                if (model.bRibbonSurface) fadeRuntime->SetTopologyLodFade(model.TopologyIndex, fade);
-                else fadeRuntime->SetLodFade(model.FlowId, fade);
-            }
             const auto groups = perView ? views.Num()
-                : readsFade || materialFades ? LiberaLodViews::FadeVariants(instance->Lod, model.Placement.LodEntry) : 1;
+                : materialFades ? LiberaLodViews::FadeVariants(instance->Lod, model.Placement.LodEntry) : 1;
             if (groups <= 1) instance->GpuFadeVariants.Remove(index);
             else
             {

@@ -344,7 +344,6 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuRenderRows, [8])
         SHADER_PARAMETER(uint32, LiberaGpuRenderQualityTier)
         SHADER_PARAMETER(FVector4f, LiberaGpuRenderViewProjection)
-        SHADER_PARAMETER(FVector4f, LiberaGpuRenderLodFade)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -397,19 +396,7 @@ struct FLiberaGpuRenderView
     // #124: the Render View's projection in effect space (mode, vertical FOV or orthographic height in metres, aspect,
     // near in metres); liberafx::kLbDefaultRenderProjection until a camera sets it.
     FVector4f Projection = FVector4f(0, UE_HALF_PI, 1, 0.1f);
-    // #249: the draw's LOD Fade constant as the shader stores it (1 - fade, 1 - progress, direction, 0); zero = fully
-    // shown, not switching (LiberaGpuLodFadeConstant).
-    FVector4f LodFade = FVector4f(0, 0, 0, 0);
 };
-
-/// #249: the LOD Fade key of a ribbon (topology) in FLiberaGpuState::LodFades.
-inline FString LiberaGpuTopologyLodKey(int32 topology) { return FString::Printf(TEXT("topology:%d"), topology); }
-
-/// #249: LOD Fade (fade, progress, direction) as the gpu-render-graph / gpu-topology-render LodFade constant.
-inline FVector4f LiberaGpuLodFadeConstant(const float fade[4])
-{
-    return FVector4f(1 - fade[0], 1 - fade[1], fade[2], 0);
-}
 
 /// #124: a host projection (Unreal units, LiberaCameraProjection.h) in effect space. Without a basis, lengths are
 /// divided by unitsPerMetre.

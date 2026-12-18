@@ -336,34 +336,36 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                 bool updated = true;
                 const auto follows = instance->Definition->CpuParticles[cpuIndex].DrawRows.IsEmpty();
                 const auto sprite = !instance->Definition->CpuParticles[cpuIndex].bModel;
-                LiberaCpuParticleRendering::ForEach(batch, [&](auto& frameBatch) {
-                    if (!frameBatch.Primitive.IsValid()) return;
-                    if (sprite)
+                LiberaCpuParticleRendering::ForEachCopy(batch, [&](auto& set) {
+                    LiberaCpuParticleRendering::ForEach(set, [&](auto& frameBatch) {
+                        if (!frameBatch.Primitive.IsValid()) return;
+                        if (sprite)
+                        {
+                            // Quad instances: move the matrices with the owner, keep the system channels.
+                            const auto moved = instance->PresentationRootTransform.ToMatrixWithScale().Inverse() * rootTransform.ToMatrixWithScale();
+                            if (follows)
+                                for (auto& matrix : frameBatch.Matrices) matrix = matrix * moved;
+                            updated = frameBatch.Primitive->UpdateMatrices(frameBatch.Matrices, frameBatch.Colors, rootTransform, {},
+                                frameBatch.SpriteChannels) && updated;
+                        }
+                        else
+                        {
+                            for (auto& transform : frameBatch.Transforms)
+                                if (follows) transform = transform.GetRelativeTransform(instance->PresentationRootTransform) * rootTransform;
+                            updated = frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, rootTransform) && updated;
+                        }
+                        frameBatch.Primitive->SetVisible(visible);
+                    });
+                    // #151 fix 2b: the GPU-written sprite instances follow the owner at the next write.
+                    if (set.GpuSpritePrimitive.IsValid()) set.GpuSpritePrimitive->SetVisible(visible);
+                    // #265: a batched draw leaves (or rejoins) its batch.
+                    if (set.BatchMember && set.BatchMember->bVisible != visible)
                     {
-                        // Quad instances: move the matrices with the owner, keep the system channels.
-                        const auto moved = instance->PresentationRootTransform.ToMatrixWithScale().Inverse() * rootTransform.ToMatrixWithScale();
-                        if (follows)
-                            for (auto& matrix : frameBatch.Matrices) matrix = matrix * moved;
-                        updated = frameBatch.Primitive->UpdateMatrices(frameBatch.Matrices, frameBatch.Colors, rootTransform, {},
-                            frameBatch.SpriteChannels) && updated;
+                        set.BatchMember->bVisible = visible;
+                        LiberaCpuSpriteBatches::Touch(*set.BatchMember);
                     }
-                    else
-                    {
-                        for (auto& transform : frameBatch.Transforms)
-                            if (follows) transform = transform.GetRelativeTransform(instance->PresentationRootTransform) * rootTransform;
-                        updated = frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, rootTransform) && updated;
-                    }
-                    frameBatch.Primitive->SetVisible(visible);
+                    if (set.MetaballPrimitive.IsValid() && !visible) set.MetaballPrimitive->SetVisible(false);
                 });
-                // #151 fix 2b: the GPU-written sprite instances follow the owner at the next write.
-                if (batch.GpuSpritePrimitive.IsValid()) batch.GpuSpritePrimitive->SetVisible(visible);
-                // #265: a batched draw leaves (or rejoins) its batch.
-                if (batch.BatchMember && batch.BatchMember->bVisible != visible)
-                {
-                    batch.BatchMember->bVisible = visible;
-                    LiberaCpuSpriteBatches::Touch(*batch.BatchMember);
-                }
-                if (batch.MetaballPrimitive.IsValid() && !visible) batch.MetaballPrimitive->SetVisible(false);
                 if (!updated) {
                     Impl->Fail(TEXT("Could not update cached CPU particle presentation after owner transform change."));
                     return;
@@ -380,18 +382,20 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
         {
             for (auto& batch : instance->CpuDraws)
             {
-                LiberaCpuParticleRendering::ForEach(batch, [&](auto& frameBatch) {
-                    if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
+                LiberaCpuParticleRendering::ForEachCopy(batch, [&](auto& set) {
+                    LiberaCpuParticleRendering::ForEach(set, [&](auto& frameBatch) {
+                        if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
+                    });
+                    if (set.GpuSpritePrimitive.IsValid()) set.GpuSpritePrimitive->SetVisible(visible);
+                    // #265: a batched draw leaves (or rejoins) its batch.
+                    if (set.BatchMember && set.BatchMember->bVisible != visible)
+                    {
+                        set.BatchMember->bVisible = visible;
+                        LiberaCpuSpriteBatches::Touch(*set.BatchMember);
+                    }
+                    // A metaball surface hides with its owner; its next update shows it again only when visible.
+                    if (set.MetaballPrimitive.IsValid() && !visible) set.MetaballPrimitive->SetVisible(false);
                 });
-                if (batch.GpuSpritePrimitive.IsValid()) batch.GpuSpritePrimitive->SetVisible(visible);
-                // #265: a batched draw leaves (or rejoins) its batch.
-                if (batch.BatchMember && batch.BatchMember->bVisible != visible)
-                {
-                    batch.BatchMember->bVisible = visible;
-                    LiberaCpuSpriteBatches::Touch(*batch.BatchMember);
-                }
-                // A metaball surface hides with its owner; its next update shows it again only when visible.
-                if (batch.MetaballPrimitive.IsValid() && !visible) batch.MetaballPrimitive->SetVisible(false);
             }
             for (auto& plane : instance->Ribbons)
             {

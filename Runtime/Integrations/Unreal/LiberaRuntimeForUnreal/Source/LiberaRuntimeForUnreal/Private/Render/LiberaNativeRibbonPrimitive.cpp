@@ -1,0 +1,337 @@
+// The mesh-section primitive of CPU ribbons and of metaball and GPU ribbon surfaces (the instanced and static mesh
+// primitives are in LiberaNativeRenderPrimitives.cpp).
+#include "LiberaNativeRenderPrimitives.h"
+#include "LiberaNativeRenderPrimitivesShared.h"
+#include "PrimitiveSceneInfo.h"
+#include "LiberaNativeRenderTargets.h"
+#include "LiberaRenderTargetRegistry.h"
+#include "LiberaProceduralGeometry.h"
+#include "LiberaGpuMetaballSurface.h"
+#include "Render/LiberaRenderViewTokens.h"
+#include "LiberaDrawViews.h"
+#include "LiberaMaterialLodFade.h"
+
+#include "LiberaSpawnableComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "InstanceDataSceneProxy.h"
+#include "InstancedStaticMeshSceneProxyDesc.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialRenderProxy.h"
+#include "MaterialShared.h"
+#include "Misc/EngineVersionComparison.h"
+#include "PrimitiveSceneProxy.h"
+#include "PrimitiveSceneProxyDesc.h"
+#include "RenderCommandFence.h"
+#include "SceneInterface.h"
+#include "SceneManagement.h"
+#include "SceneView.h"
+#include "StaticMeshSceneProxy.h"
+#include "StaticMeshSceneProxyDesc.h"
+#include <utility>
+
+class FLiberaRibbonSceneProxy final : public FPrimitiveSceneProxy
+{
+public:
+    FLiberaRibbonSceneProxy(const FPrimitiveSceneProxyDesc& description,
+        UMaterialInterface& material, TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
+        std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
+        TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface = nullptr)
+        : FPrimitiveSceneProxy(description), ProceduralGeometry(MoveTemp(proceduralGeometry)),
+          ExactMaterialFailure(std::move(exactMaterialFailure)), GpuSurface(MoveTemp(gpuSurface))
+    {
+        MaterialProxy = material.GetRenderProxy();
+#if UE_VERSION_OLDER_THAN(5, 7, 0)
+        MaterialRelevance = material.GetRelevance_Concurrent(GetScene().GetFeatureLevel());
+#else
+        MaterialRelevance = material.GetRelevance_Concurrent(GetScene().GetShaderPlatform());
+#endif
+    }
+
+    virtual SIZE_T GetTypeHash() const override
+    {
+        static auto unique = 0;
+        return reinterpret_cast<SIZE_T>(&unique);
+    }
+
+    virtual void GetDynamicMeshElements(const TArray<const FSceneView*>& views,
+        const FSceneViewFamily&, uint32 visibility, FMeshElementCollector& collector) const override
+    {
+        for (auto viewIndex = 0; viewIndex < views.Num(); ++viewIndex)
+        {
+            if ((visibility & (1u << viewIndex)) == 0 || !bOwnerVisible.load(std::memory_order_relaxed))
+            {
+                continue;
+            }
+            if (ExactMaterialFailure)
+            {
+                if (ExactMaterialFailure->load(std::memory_order_acquire))
+                {
+                    continue;
+                }
+                const auto* exact = MaterialProxy ? MaterialProxy->GetMaterialNoFallback(views[viewIndex]->GetFeatureLevel()) : nullptr;
+                if (!exact || !exact->IsRenderingThreadShaderMapComplete())
+                {
+                    ExactMaterialFailure->store(true, std::memory_order_release);
+                    continue;
+                }
+            }
+            // #132: under a Render Texture target the proxy is in no scene pass; the slot pass draws what it adds here.
+            const auto begun = bRenderTargetSlot ? FLiberaRenderTargetCapture::Begin(collector, viewIndex) : 0;
+            if (ProceduralGeometry)
+            {
+                ProceduralGeometry->Draw(*this, MaterialProxy, viewIndex, collector);
+            }
+            else if (GpuSurface)
+            {
+                GpuSurface->Draw(*this, MaterialProxy, viewIndex, collector);
+            }
+            else if (!Vertices.IsEmpty())
+            {
+                auto builder = FDynamicMeshBuilder(views[viewIndex]->GetFeatureLevel(), kLbRibbonTexCoords);
+                builder.ReserveVertices(Vertices.Num());
+                builder.AddVertices(Vertices);
+                builder.AddTriangles(Indices);
+                builder.GetMesh(GetLocalToWorld(), MaterialProxy, SDPG_World, true, false,
+                    viewIndex, collector);
+            }
+            if (bRenderTargetSlot) SlotCapture.End(*views[viewIndex], collector, viewIndex, begun);
+        }
+    }
+
+    virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* view) const override
+    {
+        auto relevance = FPrimitiveViewRelevance{};
+        relevance.bDrawRelevance = IsShown(view) && bOwnerVisible.load(std::memory_order_relaxed) &&
+            LiberaRenderViews::Draws(*view, ViewToken) && LiberaRenderViews::Draws(*view, LodToken) &&
+            DrawsVariant(*view, Views, FadeToken); // #249 the view's own LOD Fade variant, #285 or its own copy
+        relevance.bDynamicRelevance = true;
+        relevance.bRenderInMainPass = ShouldRenderInMainPass();
+        relevance.bShadowRelevance = false;
+        MaterialRelevance.SetPrimitiveViewRelevance(relevance);
+        return relevance;
+    }
+
+    virtual uint32 GetMemoryFootprint() const override
+    {
+        return static_cast<uint32>(sizeof(*this) + GetAllocatedSize() +
+            Vertices.GetAllocatedSize() + Indices.GetAllocatedSize());
+    }
+
+    void SetOwnerVisible(bool visible)
+    {
+        bOwnerVisible.store(visible, std::memory_order_relaxed);
+    }
+
+    void SetGeometry(TArray<FDynamicMeshVertex>& vertices, TArray<uint32>& indices)
+    {
+        Swap(Vertices, vertices);
+        Swap(Indices, indices);
+    }
+
+    // #132: set before the proxy is added when it draws into a render target slot.
+    bool bRenderTargetSlot = false;
+    // #128: the scope's Render View token, set before the proxy is added.
+    FPrimitiveComponentId ViewToken;
+    // #146/#185: the renderer's quality / LOD token (LiberaLodViews.h), set before the proxy is added.
+    FPrimitiveComponentId LodToken;
+    FPrimitiveComponentId FadeToken; // #249
+    FLiberaViewFilter Views; // #285, render thread once the proxy is added
+    mutable FLiberaRenderTargetCapture SlotCapture;
+
+private:
+    TArray<FDynamicMeshVertex> Vertices;
+    TArray<uint32> Indices;
+    const FMaterialRenderProxy* MaterialProxy = nullptr;
+    FMaterialRelevance MaterialRelevance;
+    std::atomic<bool> bOwnerVisible = true;
+    TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> ProceduralGeometry;
+    std::shared_ptr<std::atomic<bool>> ExactMaterialFailure;
+    TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> GpuSurface;
+};
+
+struct FLiberaRibbonSceneProxyDesc final : FPrimitiveSceneProxyDesc
+{
+    UMaterialInterface* Material = nullptr;
+
+    virtual void GetUsedMaterials(TArray<UMaterialInterface*>& outMaterials,
+        bool bGetDebugMaterials = false) const override
+    {
+        static_cast<void>(bGetDebugMaterials);
+        if (Material)
+        {
+            outMaterials.Add(Material);
+        }
+    }
+};
+
+void FLiberaNativeRibbonPrimitive::SetLodFade(const FVector3f& stored)
+{
+    SetLodFadeData(SceneDesc, CustomPrimitiveData, Scene, stored);
+}
+
+void FLiberaNativeRibbonPrimitive::SetViews(const FLiberaViewFilter& views)
+{
+    SetProxyViews<FLiberaRibbonSceneProxy>(SceneDesc, Placement, views);
+}
+
+float FLiberaNativeRibbonPrimitive::GetLastDrawnTime() const
+{
+    return LiberaNativeRenderPrimitives::LastDrawnTime(SceneData);
+}
+
+bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
+    UMaterialInterface* material, const FTransform& worldTransform,
+    TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
+    std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
+    TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface)
+{
+    check(IsInGameThread());
+    auto* actor = owner.GetOwner();
+    auto* world = actor ? actor->GetWorld() : nullptr;
+    if (!actor || !world || !world->Scene || !material)
+    {
+        return false;
+    }
+    auto proxyDesc = FLiberaRibbonSceneProxyDesc{};
+    proxyDesc.Scene = world->Scene;
+    proxyDesc.World = world;
+    proxyDesc.Owner = actor;
+    proxyDesc.Component = &owner;
+    proxyDesc.Material = material;
+    LiberaNativeRenderPrimitives::SetSortKeys(proxyDesc, Placement);
+    proxyDesc.CustomPrimitiveData = &CustomPrimitiveData;
+    proxyDesc.FeatureLevel = world->Scene->GetFeatureLevel();
+    proxyDesc.Mobility = EComponentMobility::Movable;
+    proxyDesc.CastShadow = false;
+    proxyDesc.bCastDynamicShadow = false;
+    proxyDesc.bCastStaticShadow = false;
+    proxyDesc.bIsVisible = true;
+    proxyDesc.bRenderInMainPass = true;
+    LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
+    Scene = world->Scene;
+    OwnerObject.Reset(&owner);
+    MaterialObject.Reset(material);
+    LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
+        CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
+    auto* proxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
+        MoveTemp(proceduralGeometry), std::move(exactMaterialFailure), MoveTemp(gpuSurface));
+    proxy->bRenderTargetSlot = !Placement.Slot.IsNone();
+    proxy->ViewToken = Placement.ViewToken;
+    proxy->LodToken = Placement.LodToken;
+    proxy->FadeToken = Placement.FadeToken;
+    proxy->Views = Placement.Views;
+    SceneData.SceneProxy = proxy;
+    Scene->AddPrimitive(&SceneDesc);
+    bAdded = true;
+    // #132: the batches the proxy gathers for a view are drawn into the slot.
+    SlotHandle = LiberaNativeRenderTargets::Register(world, Placement, [proxy](const FSceneView& view, FLiberaRenderTargetMeshes& out)
+    {
+        proxy->SlotCapture.Gather(*proxy, view, out);
+    });
+    return true;
+}
+
+bool FLiberaNativeRibbonPrimitive::SetGeometry(TArray<FDynamicMeshVertex>& vertices,
+    TArray<uint32>& indices, FRenderCommandFence& uploadFence, const FTransform& worldTransform)
+{
+    check(IsInGameThread());
+    auto* proxy = static_cast<FLiberaRibbonSceneProxy*>(SceneDesc.GetSceneProxy());
+    if (!bAdded || !Scene || !proxy || !uploadFence.IsFenceComplete())
+    {
+        return false;
+    }
+    const auto geometryBytes = uint64(vertices.Num()) * sizeof(FDynamicMeshVertex) +
+        uint64(indices.Num()) * sizeof(uint32);
+    auto bounds = FBox(ForceInit);
+    for (const auto& vertex : vertices)
+    {
+        bounds += FVector(vertex.Position);
+    }
+    if (!bounds.IsValid)
+    {
+        bounds += FVector::ZeroVector;
+    }
+    LocalBounds = FBoxSphereBounds(bounds);
+    SetTransform(worldTransform);
+    SubmittedBytes += geometryBytes;
+    ENQUEUE_RENDER_COMMAND(LiberaRibbonGeometry)(
+        [proxy, &vertices, &indices](FRHICommandListImmediate&)
+        {
+            proxy->SetGeometry(vertices, indices);
+        });
+    uploadFence.BeginFence();
+    return true;
+}
+
+void FLiberaNativeRibbonPrimitive::SetLocalBounds(const FBoxSphereBounds& bounds)
+{
+    LocalBounds = bounds;
+}
+
+void FLiberaNativeRibbonPrimitive::SetTransform(const FTransform& worldTransform)
+{
+    check(IsInGameThread());
+    WorldTransform = worldTransform;
+    SceneDesc.RenderMatrix = worldTransform.ToMatrixWithScale();
+    SceneDesc.AttachmentRootPosition = worldTransform.GetLocation();
+    WorldBounds = LocalBounds.TransformBy(worldTransform);
+    LiberaNativeRenderPrimitives::ApplyPlacement(SceneDesc, Placement, OwnerObject.Get(), WorldBounds, LocalBounds,
+        SceneDesc.RenderMatrix);
+    SubmittedBytes = sizeof(FMatrix) + sizeof(FVector) + sizeof(FBoxSphereBounds) * 2;
+    if (bAdded && Scene)
+    {
+        Scene->UpdatePrimitiveTransform(&SceneDesc);
+    }
+}
+
+void FLiberaNativeRibbonPrimitive::RefreshBounds()
+{
+    check(IsInGameThread());
+    if (!bAdded || !Scene || !Placement.ChangesBounds()) return;
+    const auto bounds = Placement.Resolve(OwnerObject.Get(), WorldBounds);
+    if (bounds.Origin.Equals(SceneDesc.Bounds.Origin, 0.01) && bounds.BoxExtent.Equals(SceneDesc.Bounds.BoxExtent, 0.01)) return;
+    SceneDesc.Bounds = bounds;
+    SceneDesc.LocalBounds = bounds.TransformBy(SceneDesc.RenderMatrix.Inverse());
+    Scene->UpdatePrimitiveTransform(&SceneDesc);
+}
+
+bool FLiberaNativeRibbonPrimitive::GetSortInfo(FLiberaPrimitiveSortInfo& info) const
+{
+    return bAdded && LiberaNativeRenderPrimitives::SortInfo(SceneDesc, WorldBounds, info);
+}
+
+void FLiberaNativeRibbonPrimitive::SetVisible(bool visible)
+{
+    check(IsInGameThread());
+    if (auto* proxy = static_cast<FLiberaRibbonSceneProxy*>(SceneDesc.GetSceneProxy()))
+    {
+        proxy->SetOwnerVisible(visible);
+    }
+}
+
+void FLiberaNativeRibbonPrimitive::Remove()
+{
+    check(IsInGameThread());
+    if (bAdded && Scene)
+    {
+        SlotHandle.Reset();
+        Scene->RemovePrimitive(&SceneDesc);
+        Scene->ReleasePrimitive(&SceneDesc);
+        bAdded = false;
+        bRemovalPending = true;
+        RemovalFence.BeginFence();
+    }
+}
+
+FLiberaNativeRibbonPrimitive::~FLiberaNativeRibbonPrimitive()
+{
+    check(IsInGameThread());
+    Remove();
+    if (bRemovalPending)
+    {
+        RemovalFence.Wait();
+    }
+    // FScene owns the proxy until its deferred primitive-scene update deletes it.
+}

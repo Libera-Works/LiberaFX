@@ -31,8 +31,6 @@ struct FLiberaGpuCpuSpriteFrame
     FVector4f Projection = FVector4f(0, UE_HALF_PI, 1, 0.1f);
     float SizeScale = 1; // the draw's Draw scale
     uint32 QualityTier = 0;
-    // #249: the gpu-render-graph LodFade constant (1 - fade, 1 - progress, direction, 0); zero = fully shown.
-    FVector4f LodFade = FVector4f(0, 0, 0, 0);
     // Procedural materials: write each instance's particle index as channel 20 (the primitive needs 24 custom floats).
     bool bParticleIndex = false;
     // Auto bounds from the CPU positions (cpu-particle-speed.md, "Bounds"): this frame's position box in host space
@@ -43,9 +41,9 @@ struct FLiberaGpuCpuSpriteFrame
     FVector MeshExtent = FVector(0.5, 0.5, 0);
     // #265 draw batching (docs/design/draw-batching.md): a batch frame holds several effects' draws of one program.
     // Empty for one draw. Else Segments holds kLbSegmentVectors float4 per member (LiberaGpuCpuSpriteSegment) and
-    // SegmentOf each particle's member; View, Draw, QualityTier, LodFade and SizeScale above are the first member's,
+    // SegmentOf each particle's member; View, Draw, QualityTier and SizeScale above are the first member's,
     // HostOrigin is the batch origin (the first member's) and Positions the members' boxes relative to it.
-    static constexpr int32 kLbSegmentVectors = 11;
+    static constexpr int32 kLbSegmentVectors = 10;
     TArray<FVector4f> Segments;
     TArray<uint32> SegmentOf;
     // A batch frame may leave Particles, Custom and SegmentOf empty and name its members' frames here instead: the

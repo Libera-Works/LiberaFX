@@ -178,7 +178,7 @@ int32 ULiberaGpuEffectRuntime::GetMetaballMaxVertices(const FString& flowId) con
 
 bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
     const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-    float time, int32 fadeVariant)
+    float time)
 {
     check(IsInGameThread());
     if (!State || !surface || !bIsPlaying ||
@@ -186,7 +186,7 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
         return false;
     auto state = State.ToSharedRef();
     auto target = surface->State;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuMetaballSurface)([state, target, flowId, cameraInverseView, cameraOrigin, cameraProjection, time, fadeVariant](
+    ENQUEUE_RENDER_COMMAND(LiberaGpuMetaballSurface)([state, target, flowId, cameraInverseView, cameraOrigin, cameraProjection, time](
         FRHICommandListImmediate& commandList)
     {
         const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; });
@@ -218,8 +218,7 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
 
             const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
             const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
-            auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
-            render.LodFade = state->LodFadeOfVariant(flowId, fadeVariant); // #249 this surface's group of views
+            const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
             const auto particleBase = consumer->Owner->DrawnBase(); // #278
             const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, featureLevel, *state->ProfileName,
                 particleBase);

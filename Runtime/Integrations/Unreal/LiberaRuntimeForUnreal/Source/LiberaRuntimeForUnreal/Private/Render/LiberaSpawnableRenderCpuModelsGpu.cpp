@@ -113,10 +113,6 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
     // The GPU constant is tier + 1, 0 when the game has not provided one (reads High, as on the CPU).
     frame.QualityTier = quality.availability == liberafx::HostQualityAvailability::Unprovided ? 0u
         : static_cast<uint32>(quality.tier) + 1u;
-    double lodFade[4];
-    LiberaLodViews::LodFade(instance.Lod, system.Placement.LodEntry, lodFade); // #249
-    frame.LodFade = FVector4f(1 - static_cast<float>(lodFade[0]), 1 - static_cast<float>(lodFade[1]),
-        static_cast<float>(lodFade[2]), 0);
     return true;
 }
 

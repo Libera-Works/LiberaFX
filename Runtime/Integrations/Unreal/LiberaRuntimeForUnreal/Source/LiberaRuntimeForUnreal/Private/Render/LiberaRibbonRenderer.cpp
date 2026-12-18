@@ -1,5 +1,6 @@
 #include "LiberaRibbonRenderer.h"
 #include "LiberaNativeRenderPrimitives.h"
+#include "LiberaMaterialLodFade.h"
 #include "LiberaSpawnableComponent.h"
 #include "Components/SceneComponent.h"
 #include "liberafx/LbCpuParticles.h"
@@ -160,51 +161,65 @@ void FLiberaRibbonRenderer::SetOwnerPresentation(const FTransform& worldTransfor
     }
 }
 
-void FLiberaRibbonRenderer::SetLodFade(const double fade[4])
-{
-    geometry_.setLodFade(fade);
-}
-
 bool FLiberaRibbonRenderer::ReadsLodFade() const
 {
-    return liberafx::ribbon_adapter::Geometry::readsLodFade(definition_.native);
+    return LiberaMaterialLodFade::Reads(materialInstance_.Get());
 }
 
-bool FLiberaRibbonRenderer::UpdateVariants(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups,
-    TFunctionRef<void(int32, double*)> fadeOf, TFunctionRef<FPrimitiveComponentId(int32)> tokenOf, FString& error)
+bool FLiberaRibbonRenderer::UpdateGroups(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups,
+    bool perView, TFunctionRef<bool(int32, FLiberaRibbonGroup&)> groupOf, FString& error)
 {
     check(IsInGameThread());
-    // #258 (quality-lod.md §8.2.8): one more primitive per further group of views, its strip evaluated with that group's
-    // LOD Fade and drawn only in the group's views (its FadeToken); none while every view sees the same value.
-    const auto wanted = FMath::Clamp(groups - 1, 0, int32(liberafx::levels::kLbMaxLodFadeVariants) - 1);
-    while (variants_.Num() > wanted)
+    const auto wanted = FMath::Max(groups - 1, 0);
+    const auto drop = [this](int32 keep)
     {
-        auto variant = variants_.Pop();
-        variant->Primitive.Reset();
-        for (auto& buffer : variant->Buffers) buffer.Fence.Wait(); // the render thread may still hold the swapped arrays
+        while (variants_.Num() > keep)
+        {
+            auto variant = variants_.Pop();
+            variant->Primitive.Reset();
+            for (auto& buffer : variant->Buffers) buffer.Fence.Wait(); // the render thread may still hold the swapped arrays
+        }
+    };
+    drop(perView == perView_ ? wanted : 0);
+    perView_ = perView;
+    {
+        auto own = FLiberaRibbonGroup{};
+        if (!groupOf(0, own)) return false;
+        primitive_->SetViews(own.Views);
+        primitive_->SetLodFade(own.Fade);
     }
     for (auto index = 0; index < wanted; ++index)
     {
+        auto group = FLiberaRibbonGroup{};
+        if (!groupOf(index + 1, group)) return false;
         if (!variants_.IsValidIndex(index))
         {
             auto variant = MakeUnique<FVariant>();
             variant->Primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
             variant->Primitive->Placement = definition_.placement;
-            variant->Primitive->Placement.FadeToken = tokenOf(index + 1);
+            variant->Primitive->Placement.Views = group.Views;
+            if (!perView) variant->Primitive->Placement.FadeToken = group.FadeToken;
             if (!variant->Primitive->Create(owner, materialInstance_.Get(), worldTransform))
             {
-                error = TEXT("Could not register a Ribbon LOD Fade variant primitive.");
+                error = TEXT("Could not register a Ribbon primitive for a further view.");
                 return false;
             }
             variant->Primitive->SetVisible(visible_);
             variants_.Add(MoveTemp(variant));
         }
         auto& variant = *variants_[index];
-        double fade[4]{1, 1, 0, 0};
-        fadeOf(index + 1, fade);
-        if (geometry_.buildVariant(fade, variant.Mesh) != LIBERA_OK) variant.Mesh.counts = {};
-        if (!Upload(*variant.Primitive, variant.Buffers, variant.Next, variant.Mesh.vertices.data(),
-                variant.Mesh.indices.data(), variant.Mesh.counts, worldTransform, error))
+        variant.Primitive->SetViews(group.Views);
+        variant.Primitive->SetLodFade(group.Fade);
+        if (perView)
+        {
+            auto camera = liberafx::ribbon_adapter::Camera{};
+            if (!NativeCamera(worldTransform, group.Camera, camera, error)) return false;
+            if (geometry_.buildView(camera, variant.Mesh) != LIBERA_OK) variant.Mesh.counts = {};
+        }
+        const auto* vertices = perView ? variant.Mesh.vertices.data() : geometry_.vertices().data();
+        const auto* indices = perView ? variant.Mesh.indices.data() : geometry_.indices().data();
+        if (!Upload(*variant.Primitive, variant.Buffers, variant.Next, vertices, indices,
+                perView ? variant.Mesh.counts : geometry_.counts(), worldTransform, error))
             return false;
     }
     return true;
@@ -229,6 +244,29 @@ bool FLiberaRibbonRenderer::GetSortInfo(FLiberaNativePrimitiveSortInfo& info) co
     return primitive_.IsValid() && primitive_->GetSortInfo(info);
 }
 
+// The camera in the ribbon's space; an orthographic camera faces strips along back (-Forward, #124).
+bool FLiberaRibbonRenderer::NativeCamera(const FTransform& worldTransform, const FLiberaRibbonCamera& view,
+    liberafx::ribbon_adapter::Camera& out, FString& error) const
+{
+    const auto scale = worldTransform.GetScale3D();
+    const auto determinant = scale.X * scale.Y * scale.Z;
+    if (definition_.native.options.facing == 1 &&
+        (scale.ContainsNaN() || !FMath::IsFinite(determinant) || FMath::Abs(determinant) < 1e-12))
+    {
+        error = TEXT("Ribbon camera transform is singular.");
+        return false;
+    }
+    const auto local = worldTransform.InverseTransformPosition(view.Location);
+    const auto back = worldTransform.InverseTransformVector(-view.Forward).GetSafeNormal();
+    out.position[0] = float(local.X); out.position[1] = float(local.Y); out.position[2] = float(local.Z);
+    if (!back.IsNearlyZero())
+    {
+        out.back[0] = float(back.X); out.back[1] = float(back.Y); out.back[2] = float(back.Z);
+    }
+    FMemory::Memcpy(out.projection, view.Projection, sizeof(out.projection));
+    return true;
+}
+
 bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform,
     const FLiberaRibbonCamera& view, const FLiberaRibbonRead& read,
     FLiberaRibbonHistoryScope& history, FString& error, const FLiberaRibbonParticleRead& readParticles)
@@ -239,24 +277,8 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
         error = TEXT("Ribbon has no native primitive, source reader or finite camera.");
         return false;
     }
-    const auto scale = worldTransform.GetScale3D();
-    const auto determinant = scale.X * scale.Y * scale.Z;
-    if (definition_.native.options.facing == 1 &&
-        (scale.ContainsNaN() || !FMath::IsFinite(determinant) || FMath::Abs(determinant) < 1e-12))
-    {
-        error = TEXT("Ribbon camera transform is singular.");
-        return false;
-    }
-    // The camera in the ribbon's space; an orthographic camera faces strips along back (-Forward, #124).
-    const auto local = worldTransform.InverseTransformPosition(view.Location);
-    const auto back = worldTransform.InverseTransformVector(-view.Forward).GetSafeNormal();
     auto camera = liberafx::ribbon_adapter::Camera{};
-    camera.position[0] = float(local.X); camera.position[1] = float(local.Y); camera.position[2] = float(local.Z);
-    if (!back.IsNearlyZero())
-    {
-        camera.back[0] = float(back.X); camera.back[1] = float(back.Y); camera.back[2] = float(back.Z);
-    }
-    FMemory::Memcpy(camera.projection, view.Projection, sizeof(camera.projection));
+    if (!NativeCamera(worldTransform, view, camera, error)) return false;
     const auto reader = [&read](const liberafx::ribbon_adapter::Id& id, double* values,
         std::uint8_t& width) -> LiberaResult { return read(id.data(), values, width); };
     const auto particleReader = definition_.native.particles && readParticles

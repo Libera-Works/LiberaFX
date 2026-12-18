@@ -37,7 +37,6 @@ FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
     }
     const auto& graph = renderer.renderGraph;
     step.RenderPacket = TArray<uint8>(graph.packet.data(), static_cast<int32>(graph.packet.size()));
-    step.bReadsLodFade = graph.readsLodFade; // #249
     step.RenderStride = static_cast<int32>(graph.stride);
     const auto& slots = graph.slots;
     step.RenderPositionSlot = slots[0];
@@ -137,7 +136,6 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
     if (source.renderGraph)
     {
         draw.RenderPacket = TArray<uint8>(source.renderGraph->packet.data(), static_cast<int32>(source.renderGraph->packet.size()));
-        draw.bReadsLodFade = source.renderGraph->readsLodFade; // #249
     }
     draw.bPublishOnly = source.publishOnly;
     draw.Links = source.links;

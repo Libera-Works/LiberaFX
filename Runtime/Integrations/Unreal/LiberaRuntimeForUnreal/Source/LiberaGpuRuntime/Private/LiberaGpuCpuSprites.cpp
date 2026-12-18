@@ -245,7 +245,6 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
     render.Time = 0; // the CPU Render Graph's Time reads 0
     render.QualityTier = frame.QualityTier;
     render.Projection = frame.Projection;
-    render.LodFade = frame.LodFade; // #249
     const auto batch = !frame.Segments.IsEmpty();
     FRDGBufferRef outputs = nullptr;
     if (!batch)
@@ -439,7 +438,6 @@ bool LiberaGpuCpuSpriteSegment(const FLiberaGpuCpuSpriteFrame& member, const FVe
     for (auto row = 0; row < 4; ++row)
         segments.Add(FVector4f(member.Draw.M[row][0], member.Draw.M[row][1], member.Draw.M[row][2], member.Draw.M[row][3]));
     segments.Add(FVector4f(float(effect.X), float(effect.Y), float(effect.Z), member.SizeScale));
-    segments.Add(member.LodFade);
     segments.Add(FVector4f(FMath::AsFloat(member.QualityTier), 0, 0, 0));
     return true;
 }

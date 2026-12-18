@@ -123,40 +123,40 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             // Ribbon geometry is in effect world (its Draw Matrix, if any, is applied natively): the
             // effect basis maps it to host world, without the owner actor's transform.
             const auto transform = FTransform(Owner.EffectToWorldMatrix()); // #144 stage 5: relative to O
-            // The effect's camera override, the player camera or the editor viewport, with its projection (#124).
-            auto ribbonCamera = FLiberaRibbonCamera{};
-            auto cameraRotation = FQuat::Identity;
-            auto hostProjection = LiberaDefaultHostProjection();
-            if (ReadRenderCamera(ribbonCamera.Location, cameraRotation, hostProjection, instance->Definition->RenderView))
-            {
-                ribbonCamera.Forward = cameraRotation.GetForwardVector();
-                const double lens[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};
-                if (liberafx::renderProjectionFromHost(Owner.EffectCoordinateBasis(), lens, ribbonCamera.Projection) !=
-                    liberafx::Result::Ok)
-                    return Fail(TEXT("Invalid ribbon camera projection."));
-            }
-            else if (instance->Definition->Ribbons[planeIndex].Definition.native.options.facing == 1)
-            {
-                return Fail(TEXT("Ribbon rendering requires a current effect or player camera."));
-            }
             auto error = FString{};
             const auto& planeDef = instance->Definition->Ribbons[planeIndex].Definition;
-            // #258 / #254 (quality-lod.md §8.2.8): a ribbon no view draws keeps its Trail history and topology but builds
-            // no strip; one that draws reads the LOD Fade of its first group of views, and each further group gets its
-            // own primitive after the update. Slot draws follow LOD themselves (one texture for every view).
             const auto& lod = instance->Lod;
             const auto lodEntry = planeDef.placement.Slot.IsNone() ? planeDef.placement.LodEntry : liberafx::levels::kLbNoLevels;
-            const auto fades = plane->ReadsLodFade();
-            if (fades) LiberaLodViews::MarkFades(lod, lodEntry);
+            // #285: a ribbon that depends on the view has one strip per view while several views draw it, else one per LOD
+            // Fade its views see when its material reads it (quality-lod.md §8.2.9). A slot is one texture for every view.
+            // #254: a ribbon no view draws keeps its Trail history and topology but builds no strip.
+            const auto materialFades = lodEntry != liberafx::levels::kLbNoLevels && lod && plane->ReadsLodFade();
+            if (materialFades) LiberaLodViews::MarkFades(lod, lodEntry);
             const auto builds = ShouldBuildDraw(*instance, planeDef.nodeId, 8u | (uint32(planeIndex) << 8), -1000.0f, true,
                 lodEntry);
             plane->SetBuildMesh(builds);
-            if (builds && fades)
+            const auto views = builds && planeDef.placement.Slot.IsNone() &&
+                    NeedsViews(instance->Definition->Ribbons[planeIndex].ViewDependent)
+                ? LiberaDrawViews::Of(Owner, planeDef.placement.ViewToken, lod, lodEntry) : TArray<LiberaDrawViews::FView>{};
+            const auto perView = views.Num() > 1;
+            // The effect's camera override, the player camera or the editor viewport (or the view being built), with its
+            // projection (#124).
+            const auto readCamera = [&](FLiberaRibbonCamera& out) -> bool
             {
-                const LiberaLodViews::FScopedVariant scoped(0);
-                double fade[4];
-                LiberaLodViews::LodFade(lod, lodEntry, fade);
-                plane->SetLodFade(fade);
+                auto rotation = FQuat::Identity;
+                auto hostProjection = LiberaDefaultHostProjection();
+                if (!ReadRenderCamera(out.Location, rotation, hostProjection, instance->Definition->RenderView))
+                    return planeDef.native.options.facing != 1 ||
+                        Fail(TEXT("Ribbon rendering requires a current effect or player camera."));
+                out.Forward = rotation.GetForwardVector();
+                const double lens[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};
+                return liberafx::renderProjectionFromHost(Owner.EffectCoordinateBasis(), lens, out.Projection) ==
+                    liberafx::Result::Ok || Fail(TEXT("Invalid ribbon camera projection."));
+            };
+            auto ribbonCamera = FLiberaRibbonCamera{};
+            {
+                const LiberaDrawViews::FScopedView view(views, 0);
+                if (!readCamera(ribbonCamera)) return false;
             }
             if (instance->Procedural &&
                 (!planeDef.proceduralMaterial.IsEmpty() || !planeDef.proceduralTexture.IsEmpty()))
@@ -211,15 +211,23 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             {
                 return Fail(error);
             }
-            const auto groups = builds && fades ? LiberaLodViews::FadeVariants(lod, lodEntry) : 1;
-            if (!plane->UpdateVariants(Owner, transform, groups,
-                    [&lod, lodEntry](int32 variant, double* fade)
+            const auto groups = perView ? views.Num() : builds && materialFades ? LiberaLodViews::FadeVariants(lod, lodEntry) : 1;
+            if (!plane->UpdateGroups(Owner, transform, groups, perView, [&](int32 index, FLiberaRibbonGroup& group) -> bool
+                {
+                    const LiberaDrawViews::FScopedView view(views, index);
+                    const LiberaLodViews::FScopedVariant variant(index);
+                    group.Views = LiberaDrawViews::Filter();
+                    if (perView && index > 0 && !readCamera(group.Camera)) return false;
+                    if (!perView) group.FadeToken = LiberaLodViews::FadeToken(lod, lodEntry, index);
+                    if (materialFades)
                     {
-                        const LiberaLodViews::FScopedVariant scoped(variant);
+                        double fade[4];
                         LiberaLodViews::LodFade(lod, lodEntry, fade);
-                    },
-                    [&lod, lodEntry](int32 variant) { return LiberaLodViews::FadeToken(lod, lodEntry, variant); }, error))
-                return Fail(error);
+                        group.Fade = LiberaMaterialLodFade::Stored(fade);
+                    }
+                    return true;
+                }, error))
+                return error.IsEmpty() ? false : Fail(error);
         }
         if (instance->Debug)
         {
@@ -271,8 +279,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 if (!UpdateCpuDecal(*instance, system, batch, static_cast<int32>(particleCount))) return false;
                 continue;
             }
-            // #249 (quality-lod.md §8.2.8): one set of render data per group of views that see the same LOD Fade
-            // (one while they agree); each further set is evaluated with its group's value and drawn in its views only.
+            // #249 (quality-lod.md §8.2.9): a draw whose material reads LOD Fade has one set of render data per group of views
+            // that see the same value (one while they agree), drawn in its views only.
             // #285: a draw that depends on the view has one set per view instead while several views draw it (a slot is one
             // texture for every view).
             const auto views = system.TargetSlot.IsNone() && system.Placement.Slot.IsNone() && NeedsViews(system.ViewDependent)

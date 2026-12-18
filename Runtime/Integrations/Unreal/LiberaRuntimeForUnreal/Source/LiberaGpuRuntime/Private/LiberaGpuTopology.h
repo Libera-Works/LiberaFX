@@ -121,7 +121,6 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyRenderParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderQualityTier)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyRenderViewRows, [4])
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyRenderViewProjection)
-    SHADER_PARAMETER(FVector4f, LiberaGpuTopologyRenderLodFade)
 END_SHADER_PARAMETER_STRUCT()
 
 #define LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(ClassName) \

@@ -214,21 +214,6 @@ uint32 CurrentTier(uint32 projectDefault)
 
 uint64 ViewKey(const FSceneView& view) { return LiberaGpuLodViewKey(view); }
 
-void GpuFades(const TSharedPtr<FScope>& scope, int32 entry, FLiberaGpuLodFades& out)
-{
-    out.Values.Reset();
-    out.Views.Reset();
-    if (!scope || !scope->Built.IsValidIndex(entry)) return;
-    const auto& variants = Registry::Snapshot(*scope, entry);
-    for (auto variant = 0u; variant < variants.count(); ++variant)
-    {
-        double value[4];
-        variants.value(variant, value);
-        out.Values.Add(FVector4f(value[0], value[1], value[2], 0));
-    }
-    for (const auto& view : variants.views()) out.Views.Emplace(view.first, static_cast<int32>(view.second));
-}
-
 int32 LastBand(const FScope& scope, uint64 viewKey)
 {
     return Registry::Tracker().lastBand(scope.Key, viewKey);

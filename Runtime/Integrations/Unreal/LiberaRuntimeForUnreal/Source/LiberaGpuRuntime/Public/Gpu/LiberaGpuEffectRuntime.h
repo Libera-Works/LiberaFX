@@ -13,17 +13,6 @@ class AActor;
 class UTexture;
 class FSceneView;
 
-/// #249 (quality-lod.md §8.2.8) a GPU draw's LOD Fade per view: Values[variant] = (fade, progress, direction, 0) and
-/// Views = (view key, variant). A view not listed uses variant 0; no values = fully shown.
-struct FLiberaGpuLodFades
-{
-    TArray<FVector4f> Values;
-    TArray<TPair<uint64, int32>> Views;
-    bool operator==(const FLiberaGpuLodFades& other) const { return Values == other.Values && Views == other.Views; }
-    /// The value for a view (fade, progress, direction, 0); (1, 1, 0, 0) without values.
-    FVector4f For(uint64 viewKey) const;
-};
-
 /// #249: the key LOD uses for a view (its view state key, else one from the player and stereo index).
 LIBERAGPURUNTIME_API uint64 LiberaGpuLodViewKey(const FSceneView& view);
 
@@ -144,14 +133,6 @@ public:
     // #146/#185: the tokens of the scope's quality / LOD entries (by entry, LiberaLodViews.h): a Ribbon Renderer drawn
     // by this program skips views whose HiddenPrimitives hold its entry's token.
     void SetLodTokens(TArray<uint32> tokens);
-    // #249 (quality-lod.md §8.2): whether a RenderSprite step's / a ribbon's Render Graph reads LOD Fade, and its LOD
-    // Fade per view (§8.2.8) for the next frames' dispatches: a pass run per view takes its view's value, one built
-    // for every view at once variant 0's. Game thread.
-    bool ReadsLodFade(const FString& flowId) const;
-    bool TopologyReadsLodFade(int32 topology) const;
-    int32 TopologyLodEntry(int32 topology) const; // the ribbon's quality / LOD entry (-1 = none)
-    void SetLodFade(const FString& flowId, const FLiberaGpuLodFades& fades);
-    void SetTopologyLodFade(int32 topology, const FLiberaGpuLodFades& fades);
 
     // Fluid scopes use the shipped LiberaFluid2D global shader and an engine-owned
     // RGBA16F output texture. No author-created component or user shader is used.
@@ -259,11 +240,8 @@ public:
     /// evaluated for this camera (host world; cameraProjection in Unreal units, LiberaCameraProjection.h) and every
     /// particle slot becomes one instance; dead slots are hidden. Call once per frame on the game thread, after the
     /// frame's simulation.
-    /// #249 (quality-lod.md §8.2.8) fadeVariant: the group of views (SetLodFade) whose LOD Fade the Render Graph reads;
-    /// the primitive is drawn in that group's views only (one primitive per group while views disagree).
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
-        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time,
-        int32 fadeVariant = 0);
+        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time);
     /// #112 render targets: a sprite step under a Render Texture target draws into its slot instead of the GPU Scene.
     /// The source builds its instances per view on the render thread (the Render Graph for that view's camera,
     /// LiberaGpuSpriteInstances.usf); null while the program is not playing. Call on the game thread.
@@ -277,7 +255,7 @@ public:
     /// draws. Call once per frame on the game thread, after the frame's simulation.
     bool WriteMetaballSurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
         const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-        float time, int32 fadeVariant = 0);
+        float time);
     /// #175 GPU Decal Renderer steps (flow IDs): their Render Graph rows become engine decals (docs/site/decal-renderer.md).
     TArray<FString> GetDecalSteps() const;
     /// #175: runs a decal step's Render Graph for this camera (host world) and queues an asynchronous copy of its output
@@ -300,8 +278,7 @@ public:
     /// vertex factory buffers and indirect arguments, facing this camera (host world). Call once per frame on the game
     /// thread, after the frame's simulation.
     bool WriteTopologySurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface, int32 topology,
-        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time,
-        int32 fadeVariant = 0);
+        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time);
 
     void LoadSoftEffect();
 
@@ -393,8 +370,6 @@ private:
     TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
     uint32 RenderViewToken = 0;
     TArray<uint32> LodTokens;
-    TMap<FString, FLiberaGpuLodFades> LodFades; // #249, published to State->LodFades
-    void PublishLodFade(const FString& key, const FLiberaGpuLodFades& fades);
     TSharedPtr<FLiberaGpuFluid2DConfiguration, ESPMode::ThreadSafe> FluidConfiguration;
     TSharedPtr<FLiberaGpuFluid3DConfiguration, ESPMode::ThreadSafe> Fluid3DConfiguration;
     TSharedPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe> ViewExtension;

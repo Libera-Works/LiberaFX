@@ -227,7 +227,7 @@ int32 ULiberaGpuEffectRuntime::GetStepInstanceCount(const FString& flowId) const
 
 bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
     const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-    float time, int32 fadeVariant)
+    float time)
 {
     check(IsInGameThread());
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
@@ -238,7 +238,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     auto weakState = TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>(State);
     PRAGMA_DISABLE_DEPRECATION_WARNINGS // Experimental since 5.6; Engine/Plugins/PCG uses it the same way.
     scene->UpdatePrimitiveInstancesFromCompute(primitive, FGPUSceneWriteDelegate::CreateLambda(
-        [weakState, flowId, cameraInverseView, cameraOrigin, cameraProjection, time, fadeVariant](FRDGBuilder& graph,
+        [weakState, flowId, cameraInverseView, cameraOrigin, cameraProjection, time](FRDGBuilder& graph,
             const FGPUSceneWriteDelegateParams& params)
     {
         const auto state = weakState.Pin();
@@ -256,8 +256,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
         const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
         const auto particleBase = consumer->Owner->DrawnBase(); // #278
-        auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
-        render.LodFade = state->LodFadeOfVariant(flowId, fadeVariant); // #249 this primitive's group of views
+        const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
         const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, featureLevel, *state->ProfileName,
             particleBase);
         if (!outputs) return;

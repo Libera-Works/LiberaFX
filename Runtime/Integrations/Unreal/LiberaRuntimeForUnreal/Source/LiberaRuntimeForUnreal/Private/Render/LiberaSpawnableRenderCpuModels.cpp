@@ -230,7 +230,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU model Render View."));
-    if (SetLiberaRenderGraphQuality(evaluator, instance.Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU model quality tier."));
+    if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU model quality tier."));
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
     if (CpuModelOnGpu(system))
         return UpdateCpuModelOnGpu(instance, system, batch, count, context, view.data(), projection.data(), visible);

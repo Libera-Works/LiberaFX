@@ -29,6 +29,14 @@ struct FLiberaRibbonCamera
     double Projection[4]{liberafx::kLbDefaultRenderProjection[0], liberafx::kLbDefaultRenderProjection[1],
         liberafx::kLbDefaultRenderProjection[2], liberafx::kLbDefaultRenderProjection[3]};
 };
+// One group of views a ribbon has a primitive for (FLiberaRibbonRenderer::UpdateGroups).
+struct FLiberaRibbonGroup
+{
+    FLiberaRibbonCamera Camera; // per view: the view's
+    FLiberaViewFilter Views;    // per view: which view draws it
+    FPrimitiveComponentId FadeToken; // else: which LOD Fade group
+    FVector3f Fade = FVector3f::ZeroVector; // LiberaMaterialLodFade::Stored
+};
 // Reads live particles of the draw's CPU particle system in its own scope (W3-2 particle source).
 using FLiberaRibbonParticleRead = TFunction<LiberaResult(uint32 first, LiberaCpuParticleSnapshot* output, uint32 capacity, uint32& written)>;
 
@@ -82,15 +90,15 @@ public:
     const liberafx::ribbon_adapter::TopologyStatus& TopologyStatus() const { return geometry_.topologyStatus(); }
     const liberafx::ribbon_adapter::Geometry& Geometry() const { return geometry_; }
     void SetOwnerPresentation(const FTransform& worldTransform, bool visible);
-    // #258 (quality-lod.md §8.2.8): the LOD Fade the next Update's Render Graph reads (the main primitive's group of views),
-    // whether the Render Graph reads it at all, and one primitive per further group (UpdateVariants, after Update; groups
-    // = LiberaLodViews::FadeVariants, 1 removes them). #254: SetBuildMesh(false) keeps Trail history and the topology
-    // running but builds no strip.
-    void SetLodFade(const double fade[4]);
+    // Whether its material reads LOD Fade (quality-lod.md §8.2.9). #254: SetBuildMesh(false) keeps Trail history and the
+    // topology running but builds no strip.
     bool ReadsLodFade() const;
     void SetBuildMesh(bool build) { geometry_.setBuildMesh(build); }
-    bool UpdateVariants(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups,
-        TFunctionRef<void(int32, double*)> fadeOf, TFunctionRef<FPrimitiveComponentId(int32)> tokenOf, FString& error);
+    // #285 (camera-views.md "Per-view evaluation"), after Update: the ribbon's own primitive and one more per further
+    // group of views, as groupOf(index) describes them. perView: each group is one view, whose strip is built from the
+    // same points for that view's camera; else the groups differ by the LOD Fade their material reads and share one strip.
+    bool UpdateGroups(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups, bool perView,
+        TFunctionRef<bool(int32, FLiberaRibbonGroup&)> groupOf, FString& error);
     int32 VariantCount() const { return variants_.Num(); }
     void SetTexture(UTexture* texture, FName textureParameter = FName(TEXT("Texture")));
     uint64 GetSubmittedBytes() const;
@@ -106,6 +114,8 @@ private:
     };
 
     explicit FLiberaRibbonRenderer(const FLiberaRibbonDefinition& definition);
+    bool NativeCamera(const FTransform& worldTransform, const FLiberaRibbonCamera& view, liberafx::ribbon_adapter::Camera& out,
+        FString& error) const;
     static bool Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
         const LiberaSpriteVertex* vertices, const uint32* indices, LiberaRibbonCounts counts, const FTransform& worldTransform,
         FString& error);
@@ -117,6 +127,7 @@ private:
         liberafx::ribbon_adapter::Geometry::Mesh Mesh;
     };
     TArray<TUniquePtr<FVariant>> variants_;
+    bool perView_ = false; // variants_ are one per view
     bool visible_ = true;
     FLiberaRibbonDefinition definition_;
     liberafx::ribbon_adapter::Geometry geometry_;

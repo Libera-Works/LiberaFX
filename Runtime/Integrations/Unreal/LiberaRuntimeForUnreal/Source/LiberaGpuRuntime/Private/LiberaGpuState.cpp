@@ -133,11 +133,9 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FSceneView& view, const F
     auto inverseView = FMatrix{};
     auto origin = FVector{};
     LiberaRenderViews::FacingCamera(view, inverseView, origin);
-    auto render = RenderView(inverseView, origin,
+    return RenderView(inverseView, origin,
         view.Family ? float(view.Family->Time.GetWorldTimeSeconds()) : 0.0f, step,
         LiberaHostProjection(view.ViewMatrices.GetViewToClip(), view.NearClippingDistance));
-    if (!step.Id.IsEmpty()) render.LodFade = LodFadeFor(step.Id, LiberaGpuLodViewKey(view)); // #249 this view's
-    return render;
 }
 
 FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, const FVector& origin, float time,
@@ -154,36 +152,7 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, con
     render.Time = time;
     render.QualityTier = QualityTier;
     render.Projection = LiberaGpuRenderProjection(hostProjection, bHasRenderBasis ? &RenderBasis : nullptr, UnitsPerMetre);
-    if (!step.Id.IsEmpty()) render.LodFade = LodFadeFor(step.Id); // #249
     return render;
-}
-
-FVector4f FLiberaGpuState::LodFadeFor(const FString& key, uint64 viewKey) const
-{
-    auto fades = TSharedPtr<const TMap<FString, FLiberaGpuLodFades>, ESPMode::ThreadSafe>{};
-    {
-        FScopeLock lock(&LodFadesLock);
-        fades = LodFades;
-    }
-    const auto* found = fades ? fades->Find(key) : nullptr;
-    if (!found) return FVector4f(0, 0, 0, 0);
-    const auto value = found->For(viewKey);
-    const float values[4]{value.X, value.Y, value.Z, 0};
-    return LiberaGpuLodFadeConstant(values);
-}
-
-FVector4f FLiberaGpuState::LodFadeOfVariant(const FString& key, int32 variant) const
-{
-    auto fades = TSharedPtr<const TMap<FString, FLiberaGpuLodFades>, ESPMode::ThreadSafe>{};
-    {
-        FScopeLock lock(&LodFadesLock);
-        fades = LodFades;
-    }
-    const auto* found = fades ? fades->Find(key) : nullptr;
-    if (!found || !found->Values.IsValidIndex(variant)) return LodFadeFor(key);
-    const auto& value = found->Values[variant];
-    const float values[4]{value.X, value.Y, value.Z, 0};
-    return LiberaGpuLodFadeConstant(values);
 }
 
 FRDGBufferRef FLiberaGpuState::SpriteBuffer(FRDGBuilder &graph, const FLiberaGpuFlowStep &step)
