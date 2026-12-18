@@ -1,5 +1,6 @@
 // The drawing camera of an effect, shared by the Render Graph view, ribbons, GPU draws and Camera bounds (#128).
 #include "LiberaRenderCamera.h"
+#include "LiberaDrawViews.h"
 
 #include "LiberaSpawnableComponent.h"
 #include "Render/LiberaCameraProjection.h"
@@ -44,6 +45,14 @@ bool LiberaReadRenderCamera(const ULiberaSpawnableComponent& owner, FVector& loc
     FVector4d& projection, FName view)
 {
     projection = LiberaDefaultHostProjection();
+    // #285: render data built for one view of several: that view's camera.
+    if (const auto* drawing = IsInGameThread() ? LiberaDrawViews::Current() : nullptr)
+    {
+        location = drawing->Location;
+        rotation = drawing->Rotation;
+        projection = drawing->Projection;
+        return true;
+    }
     if (!view.IsNone() && view != FName(TEXT("Game")))
     {
         const UCameraComponent* mapped = nullptr;

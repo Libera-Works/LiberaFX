@@ -19,6 +19,7 @@
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaDrawPlacement.h"
 #include "LiberaLodViews.h"
+#include "LiberaDrawViews.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "liberafx/LbDrawVisibility.h"
@@ -151,6 +152,8 @@ struct FBatch
     // #249 (quality-lod.md §8.2.8): while views see different LOD Fades, the render data of variants 1.. (variant 0 is
     // this batch), each drawn only in its views; released once the views agree again.
     TArray<TUniquePtr<FBatch>> FadeVariants;
+    // #285: FadeVariants are one set per view (LiberaDrawViews), not per LOD Fade group.
+    bool bPerView = false;
 };
 inline bool UploadMaterialValues(FBatch& batch)
 {
@@ -364,6 +367,14 @@ inline bool LiberaParticleDrawOrder(const liberafx::ParticleSortSettings& settin
         work.GetData(), order.GetData()) == liberafx::Result::Ok;
 }
 
+// #285: whether a draw's render data differs per view beyond its LOD Fade (which has its own groups, LiberaLodViews).
+inline bool NeedsViews(uint32 viewDependent)
+{
+    using namespace liberafx::draw;
+    return (viewDependent & (kLbViewDependentViewRows | kLbViewDependentProjection | kLbViewDependentSort |
+        kLbViewDependentRibbonFacing)) != 0;
+}
+
 struct FCpuParticleDraw
 {
     TArray<uint32> MaterialCustomSlots;
@@ -396,6 +407,8 @@ struct FCpuParticleDraw
     int8 TargetBlend = -1;
     // #130 / #133: the renderer's draw order and bounds.
     FLiberaDrawPlacement Placement;
+    // #285: draw::ViewDependence bits; NeedsViews below says whether each view needs its own render data.
+    uint32 ViewDependent = 0;
     // Compiled Render Graph (mandatory for every CPU renderer).
     std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
     // #151 fix 2b: a CPU sprite whose Render Graph the compiler lowered to a GPU program (draw.gpuRenderGraph) draws
@@ -498,6 +511,7 @@ struct FDefinition
         FCpuParticleDraw Sprite;
         // #130 / #133: the renderer binding's draw order and bounds.
         FLiberaDrawPlacement Placement;
+        uint32 ViewDependent = 0; // #285: draw::ViewDependence bits
     };
     TArray<FGpuModel> GpuModels;
     // #181: GPU Ribbon Renderers with a Procedural Material: the strip pass samples the scope's procedural texture.
@@ -556,6 +570,7 @@ struct FInstance
         TUniquePtr<FLiberaNativeRibbonPrimitive> SurfacePrimitive; // after Surface: removed from the scene first
     };
     TMap<int32, TArray<FGpuFadeVariant>> GpuFadeVariants;
+    TSet<int32> GpuPerView; // #285: the entries whose variants are one per view (LiberaDrawViews)
     // #175 GPU Decal Renderers, by Definition->GpuModels entry: the decals placed from the read-back rows.
     TMap<int32, TUniquePtr<FLiberaDecalPool>> GpuDecals;
     TMap<int32, int32> GpuDecalCounts; // how many of each pool show the newest rows
@@ -591,8 +606,12 @@ inline FLiberaDrawPlacement InstancePlacement(const FLiberaDrawPlacement& placem
         placement.LodEntry, 0);
     if (placement.FadeToken.PrimIDValue == templateFade.PrimIDValue)
         result.FadeToken = LiberaLodViews::FadeToken(instance.Lod, placement.LodEntry, 0);
+    result.Views = LiberaDrawViews::Filter(); // #285: the view being built
     return result;
 }
+
+// The runtime of a definition's particle program (GpuIndex counts those; the instance's runtimes put fluids first).
+ULiberaGpuEffectRuntime* GpuModelRuntime(const FInstance& instance, int32 gpuIndex);
 }
 using namespace LiberaSpawnableRender;
 
@@ -759,8 +778,11 @@ struct FLiberaSpawnableRenderState::FImpl
         bool bBounds = false; // Positions and Reach are this frame's (else the game thread computes them)
         liberafx::CpuSpriteGpuBox Positions;
         double Reach = -1;
+        FPreparedCpuSprite Copy() const; // the arrays too (MaterialBytes makes the struct move-only)
     };
     TArray<FPreparedCpuSprite> PreparedCpuSprites;
+    // #285: the packed particles of the CPU draw being built per view: read once, used by each of its views.
+    TOptional<FPreparedCpuSprite> PerViewPacked;
     bool PackCpuSprite(liberafx::SpawnableHost& host, const FInstance& instance, const FCpuParticleDraw& system,
         const LiberaCpuParticleRendering::FBatch& batch, int32 count, const double* context, FPreparedCpuSprite& out,
         FString& error) const;

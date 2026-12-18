@@ -323,24 +323,28 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      inspection reads the GPU instances back. Verified by `Libera.Editor.ModelDraw.CpuModelRoutes` (both routes, and
      the unflagged material: nothing drawn, the message in the statistics, the flag unchanged). The vertex-expansion
      route built first was removed by the §1.2 decision.
-   - **Unreal per view: next** (2026-12-18). GPU Scene instance data is per primitive, so every view sees the same
-     instances; today CPU sprites and models are evaluated for the scope's camera only. Plan: when the draw's
-     `viewDependent` bit is set, one instanced primitive per view that draws the scope, each written by the chain with
-     that view's camera and hidden from the other views by the per-view `HiddenPrimitives` tokens (as the #249 LOD
-     Fade variants are); a view-independent draw keeps one shared primitive, so one view costs what it does today.
-     Per-view instance data is needed only for facing, Camera Wrap and LOD fade: exposure compensation is on the
-     material side (#284).
-     Findings (2026-12-18): GPU particle sprites and models write GPU Scene once too (`WriteModelInstances`, for the
-     player camera), so this is one Unreal step for every ISM draw, CPU and GPU. Design: generalize the #249 LOD Fade
-     variants (`LiberaLodViews`: up to `kLbMaxLodFadeVariants` = 4 primitives per entry, each with a token, `Apply` in
-     `SetupView` hides every variant token but the view's own, `FScopedVariant` builds one variant) into view
-     variants. For an entry whose draw is view-dependent (`MarkViewDependent`, like `MarkFades`), each view that draws
-     it is its own group: `LodFade` gives that view's fade and a new `VariantView(scope, entry, variant, view, projection)`
-     that view's camera from the last `SetupView` (one frame late, as the fades are). Needed for that: a scope registered
-     for every scope with a view-dependent draw, not only one with drawLevels (an entry per draw); the CPU update
-     (`UpdateCpuSprite` / `UpdateCpuModel` through `ReadRenderGraphView`) and the GPU write (`WriteModelInstances`,
-     `FLiberaGpuCpuSprites::Write`) taking the variant's camera. One view, or a view-independent draw: one group, as
-     today. Tests: `Libera.Runtime.RenderViews`-style two captures of one view name, facing sprites, CPU and GPU.
+   - **Unreal per view** (2026-12-18, `LiberaDrawViews.h`). GPU Scene instance data belongs to a primitive, so a draw
+     that depends on the view (facing, Camera Wrap, projection, a View Depth / Distance sort) has one primitive per view
+     while several views draw it: CPU and GPU sprites and models, CPU and GPU metaballs, GPU ribbon surfaces. Each is
+     built with its view's camera and LOD Fade. One view, or a draw that does not depend on the view, keeps one
+     primitive, as before.
+     - **Which views.** `SetupView` notes each view (`LiberaDrawViews::Note`): key, LOD key, camera, hidden Render View
+       tokens. The next build asks `Of(scope)` for the views that draw the scope's Render View and the entry at their LOD
+       band. Cameras are read live (player camera manager, scene capture), so a build does not use last frame's camera;
+       other views use the last one noted. A view is forgotten after 60 rounds (a build followed by views) without it.
+       Both eyes of a stereo pair are one view with the centre camera (`Libera.RenderViews.StereoFacing 1`: two).
+     - **Which primitive a view draws.** The proxies carry the set's view keys and their own index
+       (`FLiberaViewFilter`), tested in `GetViewRelevance`. A view the set does not know (new since the last build, or
+       the effect is paused) draws the first one. The plan before used a `HiddenPrimitives` token per view; it was
+       dropped because such a view would draw nothing until the next build, and because tokens keep a draw out of the
+       #265 batches. The filter can change on a live primitive, so going from one view to two recreates nothing.
+     - **How it is built.** `FScopedView` makes one view current: `LiberaReadRenderCamera` and `LiberaLodViews::LodFade`
+       answer for it and new primitives take its filter, so the CPU and GPU chains need no view argument. Packed CPU
+       particles are read once and used by every view. The batch key holds the filter: copies of different effects for
+       one view batch together.
+     - **Limits.** 16 views per draw; more share the first one's (logged once). Render Texture slots and decals stay
+       evaluated once (one texture, and engine decal components, for every view).
+     - **Test.** `Libera.Runtime.PerView`.
 
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
    (`GpuTopologySurface`, generalized):
@@ -354,7 +358,7 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 4. **Metaballs.** CPU metaballs move to the GPU metaball chain. The CPU mesher stays for no-compute only.
 5. **Decals.** Run the Render Graph on the GPU and read back, for CPU decals too (GPU decals already do this).
 6. **Batching.** Per-view dispatches go across effects in one list / one dispatch (#265, #278).
-7. **Unreal per-view pass** (#285 remainder). Primitives per view, or the pulling vertex factory, inside #265's batches.
+7. **Unreal per view** (#285): done with primitives per view (stage 2 above), inside #265's batches.
 
 **Becomes deletable on compute platforms:** the CPU sprite / model instance builds, CPU ribbon strip generation and
 upload, the CPU metaball mesh upload, and per-engine copies of facing math. The CPU VM and builders stay as the

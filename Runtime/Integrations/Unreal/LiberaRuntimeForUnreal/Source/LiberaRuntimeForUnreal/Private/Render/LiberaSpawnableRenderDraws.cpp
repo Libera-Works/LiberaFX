@@ -149,6 +149,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             : item.kind == draw::Kind::Model ? ReadCpuModel(item, particles)
             : ReadCpuSprite(item, particles);
         if (!ok) return false;
+        particles.ViewDependent = item.viewDependent;
         definition.CpuParticles.Add(MoveTemp(particles));
     }
     return true;

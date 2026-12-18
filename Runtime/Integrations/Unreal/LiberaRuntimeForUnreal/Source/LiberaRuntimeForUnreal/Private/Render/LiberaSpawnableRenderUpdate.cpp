@@ -273,18 +273,28 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             }
             // #249 (quality-lod.md §8.2.8): one set of render data per group of views that see the same LOD Fade
             // (one while they agree); each further set is evaluated with its group's value and drawn in its views only.
-            const auto variants = system.TargetSlot.IsNone()
+            // #285: a draw that depends on the view has one set per view instead while several views draw it (a slot is one
+            // texture for every view).
+            const auto views = system.TargetSlot.IsNone() && system.Placement.Slot.IsNone() && NeedsViews(system.ViewDependent)
+                ? LiberaDrawViews::Of(Owner, system.Placement.ViewToken, instance->Lod, system.Placement.LodEntry)
+                : TArray<LiberaDrawViews::FView>{};
+            const auto perView = views.Num() > 1;
+            const auto variants = perView ? views.Num() : system.TargetSlot.IsNone()
                 ? LiberaLodViews::FadeVariants(instance->Lod, system.Placement.LodEntry) : 1;
+            if (batch.bPerView != perView) batch.FadeVariants.Reset();
+            batch.bPerView = perView;
+            PerViewPacked.Reset();
             if (batch.FadeVariants.Num() != variants - 1) batch.FadeVariants.SetNum(variants - 1);
             for (auto variant = 0; variant < variants; ++variant)
             {
                 auto variantSystem = TOptional<FCpuParticleDraw>{};
-                if (variants > 1)
+                if (variants > 1 && !perView)
                 {
                     variantSystem.Emplace(system);
                     variantSystem->Placement.FadeToken = LiberaLodViews::FadeToken(instance->Lod,
                         system.Placement.LodEntry, variant);
                 }
+                const LiberaDrawViews::FScopedView view(views, variant);
                 if (variant > 0 && !batch.FadeVariants[variant - 1])
                 {
                     batch.FadeVariants[variant - 1] = MakeUnique<LiberaCpuParticleRendering::FBatch>();
@@ -293,6 +303,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 auto& drawn = variant == 0 ? batch : *batch.FadeVariants[variant - 1];
                 const auto& drawnSystem = variantSystem ? *variantSystem : system;
                 const LiberaLodViews::FScopedVariant scoped(variant);
+                // A primitive made for another set of views serves this one from now on (new ones take the filter).
+                if (drawn.Primitive) drawn.Primitive->SetViews(LiberaDrawViews::Filter());
+                if (drawn.GpuSpritePrimitive) drawn.GpuSpritePrimitive->SetViews(LiberaDrawViews::Filter());
+                if (drawn.MetaballPrimitive) drawn.MetaballPrimitive->SetViews(LiberaDrawViews::Filter());
                 if (system.bMetaball)
                 {
                     if (!UpdateCpuMetaball(*instance, drawnSystem, drawn, static_cast<int32>(particleCount))) return false;

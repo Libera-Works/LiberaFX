@@ -2793,6 +2793,14 @@
         {
           "from": "draw-order/per-view-gpu-ribbon.lfxp",
           "to": "per-view-gpu-ribbon.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-model.lfxp",
+          "to": "per-view-model.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu-model.lfxp",
+          "to": "per-view-gpu-model.lfxp"
         }
       ],
       "repoFiles": [],
@@ -2806,7 +2814,7 @@
       },
       "args": [],
       "timeoutSeconds": 120,
-      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite) and per-view-gpu.lfxp (GPU sprites, RenderingDevice renderers) and per-view-gpu-ribbon.lfxp (GPU ribbons) colour a sprite by the camera's side; two SubViewport cameras on either side each see their own colour (red / green); one camera alone sees one colour."
+      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite) and per-view-gpu.lfxp (GPU sprites, RenderingDevice renderers) and per-view-gpu-ribbon.lfxp (GPU ribbons) colour a sprite by the camera's side; two SubViewport cameras on either side each see their own colour (red / green); one camera alone sees one colour. per-view-model.lfxp and per-view-gpu-model.lfxp scale a cube by the camera: one camera sees it, the other none of it."
     }
   }
 }

@@ -10,6 +10,7 @@
 #include "Render/LiberaCameraProjection.h"
 #include "Components/LiberaRenderViewsComponent.h"
 #include "LiberaLodViews.h"
+#include "LiberaDrawViews.h"
 
 #include "liberafx/LbPostProcess.h"
 
@@ -42,6 +43,8 @@ void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& V
     if (const auto* owner = Owner.Get())
     {
         LiberaRenderViewSetup::Apply(owner->GetWorld(), View);
+        // #285: the views (and their cameras) the next build makes camera-dependent render data for.
+        LiberaDrawViews::Note(owner->GetWorld(), View);
         // #146/#185: then hide every quality / LOD entry not drawn at this view's band.
         LiberaLodViews::Apply(owner->GetWorld(), View);
         // #265: the views a batched draw's members are culled against for the #135 skip.

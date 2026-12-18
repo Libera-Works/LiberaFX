@@ -10,6 +10,8 @@ extends SceneTree
 #   - not one pixel of the other camera's colour in either view, in any frame (a copy that ignores culling also
 #     skips the cameras' layer test and shows to both: Godot GPU variants are culled by their box);
 #   - with only one view rendering, that view still sees its own colour (no split, no copy).
+#   - per-view-model.lfxp (a CPU model) and per-view-gpu-model.lfxp (GPU models) scale a cube by the camera: the view at
+#     X >= 0 sees it, the other none of it; after the cameras changed places, the other way around.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
 const SIZE := Vector2i(160, 120)
 const MIN_PIXELS := 20
@@ -48,6 +50,8 @@ func run() -> void:
 	if rendering_device:
 		await check(left, right, "per-view-gpu.lfxp")
 		await check(left, right, "per-view-gpu-ribbon.lfxp")
+		await check_model(left, right, "per-view-model.lfxp")
+		await check_model(left, right, "per-view-gpu-model.lfxp")
 	else:
 		print("OBS: no RenderingDevice: GPU Particle part skipped")
 	print("per_view_smoke: %d failure(s)" % failures)
@@ -125,6 +129,58 @@ func check(left: SubViewport, right: SubViewport, file: String) -> void:
 	player.stop()
 	holder.queue_free()
 	await process_frame
+
+
+func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
+	var package := FileAccess.get_file_as_bytes("res://" + file)
+	if package.is_empty():
+		fail("compiler fixture res://%s is missing" % file)
+		return
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(1, 0, 1)
+	var cube := BoxMesh.new()
+	cube.material = material
+	var holder := Node3D.new()
+	left.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	holder.add_child(player)
+	if player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube) != 0 or player.play_package(package) != 0 or not player.is_playing():
+		fail("%s does not play" % file)
+		holder.queue_free()
+		return
+	player.set_process(false)
+	var left_camera := left.get_camera_3d()
+	var right_camera := right.get_camera_3d()
+	var seen := []
+	for step in 2:
+		for i in range(8):
+			player.advance(1.0 / 60.0)
+			await process_frame
+			await RenderingServer.frame_post_draw
+		seen.append([cubes(left.get_texture().get_image()), cubes(right.get_texture().get_image())])
+		var transform := left_camera.global_transform
+		left_camera.global_transform = right_camera.global_transform
+		right_camera.global_transform = transform
+	print("OBS: %s [left, right], then with the cameras' places changed: %s" % [file, str(seen)])
+	var side := 0 if seen[0][0] > 0 else 1
+	if seen[0][side] <= MIN_PIXELS or seen[0][1 - side] != 0:
+		fail("%s: one view sees the cube, the other none of it: %s" % [file, str(seen)])
+	if seen[1][1 - side] <= MIN_PIXELS or seen[1][side] != 0:
+		fail("%s: after the cameras changed places the other view sees it: %s" % [file, str(seen)])
+	player.stop()
+	holder.queue_free()
+	await process_frame
+
+
+func cubes(image: Image) -> int:
+	var total := 0
+	for y in range(0, image.get_height(), 2):
+		for x in range(0, image.get_width(), 2):
+			var c := image.get_pixel(x, y)
+			if min(c.r, c.b) - c.g > 0.4:
+				total += 1
+	return total
 
 
 func count(image: Image) -> Dictionary:

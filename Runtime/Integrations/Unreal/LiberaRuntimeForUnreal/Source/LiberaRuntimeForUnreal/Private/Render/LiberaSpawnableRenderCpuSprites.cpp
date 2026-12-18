@@ -608,6 +608,31 @@ bool FLiberaSpawnableRenderState::FImpl::PackCpuSprite(liberafx::SpawnableHost& 
     return true;
 }
 
+FLiberaSpawnableRenderState::FImpl::FPreparedCpuSprite FLiberaSpawnableRenderState::FImpl::FPreparedCpuSprite::Copy() const
+{
+    auto copy = FPreparedCpuSprite{};
+    copy.Instance = Instance;
+    copy.System = System;
+    copy.Count = Count;
+    copy.bOk = bOk;
+    copy.Particles = Particles;
+    copy.Custom = Custom;
+    copy.Materials = Materials;
+    copy.Extras = Extras;
+    copy.Randoms = Randoms;
+    if (MaterialBytes)
+    {
+        const auto bytes = static_cast<SIZE_T>(liberafx::procedural::kLbParticleMaterialWidth) * MaterialRows * 16;
+        copy.MaterialBytes = TUniquePtr<uint8[]>(new uint8[bytes]);
+        FMemory::Memcpy(copy.MaterialBytes.Get(), MaterialBytes.Get(), bytes);
+    }
+    copy.MaterialRows = MaterialRows;
+    copy.bBounds = bBounds;
+    copy.Positions = Positions;
+    copy.Reach = Reach;
+    return copy;
+}
+
 // #256: every CPU sprite draw of this effect that took the GPU sprite path at its last update and still has its
 // instance, read and packed now (any thread; nothing else touches this render state meanwhile). StageUpdate takes the
 // result for the first (or only) LOD Fade variant; anything it does not take is dropped when the update ends.
@@ -664,6 +689,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     // a transition read their own), else read and pack them here.
     auto own = FPreparedCpuSprite{};
     auto* packed = static_cast<FPreparedCpuSprite*>(nullptr);
+    const auto& placementViews = LiberaDrawViews::Filter(); // #285
     if (LiberaLodViews::CurrentVariant() == 0)
     {
         const auto systemIndex = static_cast<int32>(&system - instance.Definition->CpuParticles.GetData());
@@ -671,6 +697,12 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         {
             return item.Instance == &instance && item.System == systemIndex && item.bOk && item.Count == count;
         });
+    }
+    const auto perView = placementViews.IsSplit();
+    if (perView && placementViews.Index > 0 && PerViewPacked && PerViewPacked->Count == count)
+    {
+        own = PerViewPacked->Copy();
+        packed = &own;
     }
     if (!packed)
     {
@@ -690,6 +722,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
             return Fail(error.IsEmpty() ? FString(TEXT("CPU Sprite Render Graph input read failed.")) : error);
         packed = &own;
     }
+    if (perView && placementViews.Index == 0) PerViewPacked = packed->Copy();
     // #265: a batched draw hands its particle values to the batch (one texture for every member) instead.
     // A card in a draw stack (#130: other cards of the scope in its Sort Group) stays on its own primitive too: a batch
     // per card would interleave the stacks of overlapping effects (one effect's second card over another's first).
@@ -699,7 +732,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         stacked |= &other != &system && other.Placement.bSorted && system.Placement.bSorted && other.Placement.Group == system.Placement.Group;
     // #262: the instance's own placement (its anchor and LOD scope), as a separate primitive would get.
     const auto placement = InstancePlacement(system.Placement, instance);
-    const auto batching = LiberaCpuSpriteBatches::Collecting() && !stacked && LiberaLodViews::CurrentVariant() == 0 &&
+    const auto batching = LiberaCpuSpriteBatches::Collecting() && !stacked &&
+        (LiberaLodViews::CurrentVariant() == 0 || perView) &&
         !placement.LodToken.IsValid() && !placement.FadeToken.IsValid() && placement.Slot.IsNone() && system.TargetSlot.IsNone();
     // #285 stage 1: a sprite with its own quads under a Render Texture target goes to the slot pass, which runs the
     // chain itself (Engine Material sprites keep their primitive, drawn into the slot by #132).

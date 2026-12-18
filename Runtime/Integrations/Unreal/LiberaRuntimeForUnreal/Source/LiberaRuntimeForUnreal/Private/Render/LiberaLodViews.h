@@ -38,7 +38,7 @@ struct FScope
     TArray<bool> Off;
     // #249 (quality-lod.md §8.2): an entry some draw's Render Graph reads LOD Fade for (it takes part in transition
     // windows; the others switch at once). Per entry (§8.2.8) the LOD Fade each view that drew it saw last (ViewFades,
-    // forgotten after kLbForgetViewFrames builds without the view), Built the groups of views the current render data
+    // forgotten after kLbForgetViewFrames rounds of views without it, LiberaDrawViews::Round), Built the groups of views the current render data
     // was built for (taken at the first build of an update, BuiltSerial = BeginBuild's serial), and per group a token (VariantTokens[entry * kLbMaxLodFadeVariants + group]): a view hides
     // every group's token but its own, so each view draws the render data built with its own LOD Fade.
     TArray<bool> Fades;
@@ -71,7 +71,10 @@ bool DrawnAnywhere(const TSharedPtr<FScope>& scope, int32 entry);
 bool Builds(const TSharedPtr<FScope>& scope, int32 entry);
 /// #249: marks an entry whose draw reads LOD Fade (game thread; called when the draw is set up each frame).
 void MarkFades(const TSharedPtr<FScope>& scope, int32 entry);
-/// #249: the entry's LOD Fade for the render data being built: the current variant's (FScopedVariant; variant 0
+/// #285: whether the view with this ViewKey drew the entry when it last rendered (true for kLbNoLevels, without a scope
+/// and before that view decided). Game thread.
+bool DrawnIn(const TSharedPtr<FScope>& scope, int32 entry, uint64 viewKey);
+/// #249: the entry's LOD Fade for the render data being built: the view's inside LiberaDrawViews::FScopedView (#285), else the current variant's (FScopedVariant; variant 0
 /// otherwise) from the views of the last frame (1, 1, 0, 0 when no window runs, for kLbNoLevels and without a scope).
 /// Game thread.
 void LodFade(const TSharedPtr<FScope>& scope, int32 entry, double out[4]);

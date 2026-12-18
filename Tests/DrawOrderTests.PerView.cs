@@ -24,6 +24,78 @@ public static partial class DrawOrderTests
     /// <summary>#285 per-view-gpu-ribbon.lfxp: the same camera colour on the GpuGlowTrails sample's GPU ribbons.</summary>
     public const string PerViewGpuRibbonFixture = "per-view-gpu-ribbon.lfxp";
 
+    /// <summary>
+    /// #285 per-view-model.lfxp: a Direct Draw of the engine cube at the owner whose Render Graph scales it by the camera:
+    /// full size when the Render View's position X (effect space) is at least 0, nothing below. A camera on the one side
+    /// sees the cube while one on the other side sees none.
+    /// </summary>
+    public const string PerViewModelFixture = "per-view-model.lfxp";
+
+    /// <summary>#285 per-view-gpu-model.lfxp: the same camera scale on the default GPU Particle's cubes.</summary>
+    public const string PerViewGpuModelFixture = "per-view-gpu-model.lfxp";
+
+    /// <summary>#285 per-view-procedural-model.lfxp: per-view-model.lfxp with a Procedural Model (its default box).</summary>
+    public const string PerViewProceduralModelFixture = "per-view-procedural-model.lfxp";
+
+    // A model renderer whose scale is step(view X, 0) on every axis.
+    private static GraphNodeSnapshot CameraScaleRenderer(GraphNodeSnapshot renderer)
+    {
+        renderer = RenderGraphSchema.WithDefault(renderer);
+        var graph = renderer.ChildGraph!;
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var view = MakeFadeNode(RenderGraphSchema.ViewKind);
+        var rows = MakeFadeNode("MatrixBreak");
+        var lanes = MakeFadeNode("BreakVector4");
+        var side = MakeFadeNode("Step", FadeValue("b", "float", 0.0));
+        var scale = MakeFadeNode("ComposeVector3");
+        return renderer with
+        {
+            ChildGraph = graph with
+            {
+                Nodes = [.. graph.Nodes, view, rows, lanes, side, scale],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "scale"),
+                    new(view.Id, rows.Id, "matrix", "matrix"), new(rows.Id, lanes.Id, "a", "row0"),
+                    new(lanes.Id, side.Id, "a", "w"), new(side.Id, scale.Id, "x", "value"), new(side.Id, scale.Id, "y", "value"),
+                    new(side.Id, scale.Id, "z", "value"), new(scale.Id, output.Id, "scale", "value")]
+            }
+        };
+    }
+
+    private static void WritePerViewModelFixtures(string directory)
+    {
+        static GraphNodeSnapshot Scaled(GraphNodeSnapshot owner, Func<GraphNodeKind, bool> renderer) => owner with
+        {
+            ChildGraph = owner.ChildGraph! with
+            {
+                Nodes = owner.ChildGraph.Nodes.Select(node => renderer(node.Kind) ? CameraScaleRenderer(node) : node).ToArray()
+            }
+        };
+        // The Direct model at the owner instead of the sample's fixed matrix.
+        var sample = DirectDrawTests.Sample(out var draw, "model");
+        var owner = MakeFadeNode("OwnerMatrix");
+        var direct = sample with
+        {
+            Nodes = [owner, .. sample.Nodes.Where(node => node.Name != "Matrix Compose" && node.Kind.Value != "MatrixCompose")
+                .Select(node => node.Id == draw.Id ? Scaled(node, DrawOrder.IsRenderer) : node)],
+            Connections = [.. sample.Connections.Where(edge => edge.TargetNodeId != draw.Id || edge.TargetPortId != "drawMatrix"),
+                new(owner.Id, draw.Id, "drawMatrix", "value")]
+        };
+        WritePerViewFixture(directory, PerViewModelFixture, direct, "cpu");
+        // The same with a Procedural Model on the Model pin.
+        var engine = direct.Nodes.Single(node => node.Kind.Value == "EngineModel");
+        var procedural = MakeFadeNode("ProceduralModel");
+        WritePerViewFixture(directory, PerViewProceduralModelFixture, direct with
+        {
+            Nodes = [.. direct.Nodes.Where(node => node.Id != engine.Id), procedural],
+            Connections = [.. direct.Connections.Select(edge => edge.SourceNodeId == engine.Id ? edge with { SourceNodeId = procedural.Id } : edge)]
+        }, "cpu");
+        var gpu = GpuModelRendererTests.Sample(out var particle);
+        WritePerViewFixture(directory, PerViewGpuModelFixture, gpu with
+        {
+            Nodes = gpu.Nodes.Select(node => node.Id == particle.Id ? Scaled(node, GpuRenderGraph.IsRenderer) : node).ToArray()
+        }, "gpu");
+    }
+
     // A renderer whose colour is (step(view X, 0), 1 − that, 0, 1) and size 1 m.
     private static GraphNodeSnapshot CameraColorRenderer(GraphNodeSnapshot renderer)
     {
@@ -95,6 +167,7 @@ public static partial class DrawOrderTests
         Require(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms).Contains("\"viewDependent\":17", StringComparison.Ordinal),
             $"{PerViewGpuRibbonFixture} marks its GPU ribbon view-dependent (view rows, camera facing).");
         File.WriteAllBytes(Path.Combine(directory, PerViewGpuRibbonFixture), SpawnableGroupPackageBinary.Serialize(package));
+        WritePerViewModelFixtures(directory);
     }
 
     private static GraphSnapshot CameraColorRibbons(GraphSnapshot graph, ref int replaced)

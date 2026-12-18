@@ -59,6 +59,9 @@ bool FLiberaSpawnableRenderState::FImpl::BudgetHidden() const
 float FLiberaSpawnableRenderState::FImpl::LastRenderTime(const LiberaCpuParticleRendering::FBatch& batch)
 {
     auto last = -1000.0f;
+    // The copies for the other views (#249, #285) count too: one view may see the draw while the first does not.
+    for (const auto& variant : batch.FadeVariants)
+        if (variant) last = FMath::Max(last, LastRenderTime(*variant));
     LiberaCpuParticleRendering::ForEach(batch, [&last](const LiberaCpuParticleRendering::FBatch& part)
     {
         if (part.Primitive) last = FMath::Max(last, part.Primitive->GetLastDrawnTime());

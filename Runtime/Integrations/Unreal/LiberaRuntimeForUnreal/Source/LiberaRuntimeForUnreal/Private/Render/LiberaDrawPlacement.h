@@ -34,6 +34,22 @@ struct FLiberaInstanceAnchor
     FVector Position = FVector::ZeroVector;
 };
 
+// #285 (LiberaDrawViews.h): which views draw a primitive that was built for one view of several: Keys are the views its
+// draw has render data for, Index its own. A view not in Keys draws index 0. Empty Keys: every view.
+struct FLiberaViewFilter
+{
+    TArray<uint64> Keys;
+    int32 Index = 0;
+    bool IsSplit() const { return !Keys.IsEmpty(); }
+    bool Shows(uint64 key) const
+    {
+        if (Keys.IsEmpty()) return true;
+        const auto found = Keys.Find(key);
+        return (found == INDEX_NONE ? 0 : found) == Index;
+    }
+    bool operator==(const FLiberaViewFilter& other) const { return Index == other.Index && Keys == other.Keys; }
+};
+
 struct FLiberaDrawPlacement
 {
     // #262: the instance this renderer draws for (null: the effect root, anchored at the owner).
@@ -68,6 +84,9 @@ struct FLiberaDrawPlacement
     // #249 (quality-lod.md §8.2.8): the token of the LOD Fade variant whose render data this primitive draws (variant 0
     // unless the draw builds one set per group of views; LiberaLodViews::FadeToken). Hidden in the other groups' views.
     FPrimitiveComponentId FadeToken;
+    // #285: the views this primitive was built for; while it is split per view its FadeToken does not count (each view's
+    // render data has that view's LOD Fade).
+    FLiberaViewFilter Views;
     // #265 draw batching: a batch of several effects' draws sorts at the centre of its members' anchors (each member
     // keeps its own anchor for its order inside the batch). Unset = the owner's anchor.
     TOptional<FVector> BatchAnchor;

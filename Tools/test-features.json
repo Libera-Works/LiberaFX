@@ -1302,6 +1302,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/**",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuBillboard.usf",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderGpu.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderGpuWrite.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGpuFrameBoundary.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGpuScopeRetirement.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMixedGpuScene.h",
@@ -4091,6 +4092,8 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaRenderViewsComponent.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaRenderViewsComponent.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderCamera.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawViews.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPerViewTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaRenderViewTests.cpp"
       ],
       "dependsOn": ["draw-order"],
@@ -4099,7 +4102,7 @@
         "dotnet": ["--draw-order", "--particle-sort"],
         "godot": ["render_view_smoke", "per_view_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run", "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run"],
-        "unreal": ["Libera.Runtime.RenderViews"]
+        "unreal": ["Libera.Runtime.RenderViews", "Libera.Runtime.PerView"]
       },
       "smoke": {
         "ctest": ["liberafx_render_views_tests"]

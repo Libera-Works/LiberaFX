@@ -1,0 +1,221 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SceneComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
+#include "LiberaTestCapture.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "RenderingThread.h"
+#include "ShaderCompiler.h"
+#include "TextureResource.h"
+
+// #285 everything that depends on the view is evaluated per view (docs/design/camera-views.md "Per-view evaluation",
+// render-graph-compute.md §6): two cameras on opposite sides of the effect see it in the same frames. Fixtures
+// (-LiberaDrawOrderFixtures=<dir>, `CommentImageSmokeTests --draw-order-fixtures <dir>`):
+//  - per-view*.lfxp colour the draw by the camera's side (red or green): each view sees its own colour only, then, after
+//    the cameras changed places, the other one;
+//  - per-view*-model.lfxp scale a model by the camera's side: one view sees it, the other sees none of it, then vice versa.
+// CPU draws run on the GPU chain and on the CPU path (Libera.CpuSprites.Gpu 1 / 0). With one view left the draw goes back to
+// one set of render data. Needs -LiberaDrawOrderPixels on a real RHI.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPerViewTest, "Libera.Runtime.PerView",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace LiberaPerViewTest
+{
+constexpr int32 Size = 128;
+
+struct FSeen
+{
+    int32 Red = 0, Green = 0, Any = 0;
+};
+
+FSeen Count(const TArray<FFloat16Color>& pixels)
+{
+    auto seen = FSeen{};
+    for (const auto& pixel : pixels)
+    {
+        const auto red = pixel.R.GetFloat(), green = pixel.G.GetFloat(), blue = pixel.B.GetFloat();
+        if (FMath::Max3(red, green, blue) < 0.05f) continue;
+        ++seen.Any;
+        if (red > 4 * green) ++seen.Red;
+        else if (green > 4 * red) ++seen.Green;
+    }
+    return seen;
+}
+}
+
+bool FLiberaPerViewTest::RunTest(const FString&)
+{
+    using namespace LiberaPerViewTest;
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
+    {
+        AddWarning(TEXT("Fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir> to check real packages."));
+        return !HasAnyErrors();
+    }
+    if (GUsingNullRHI || !FParse::Param(FCommandLine::Get(), TEXT("LiberaDrawOrderPixels")))
+    {
+        AddInfo(TEXT("Pixels not checked (-LiberaDrawOrderPixels on a real RHI)."));
+        return !HasAnyErrors();
+    }
+    auto* gpuPath = IConsoleManager::Get().FindConsoleVariable(TEXT("Libera.CpuSprites.Gpu"));
+    if (!TestNotNull(TEXT("Libera.CpuSprites.Gpu"), gpuPath)) return false;
+    const auto previousPath = gpuPath->GetInt();
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    ULiberaSpawnableComponent* effect = nullptr;
+    ON_SCOPE_EXIT
+    {
+        gpuPath->Set(previousPath, ECVF_SetByCode);
+        if (effect) effect->Stop();
+        FlushRenderingCommands();
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    const auto origin = FVector(200, 100, 50);
+    // Opposite directions: the effect's X changes sign whichever horizontal Unreal axis it is.
+    const auto place = [&](USceneCaptureComponent2D* view, double side)
+    {
+        const auto offset = FVector(400, 300, 0) * side;
+        view->GetOwner()->SetActorLocationAndRotation(origin + offset, (-offset).Rotation());
+    };
+    const auto capture = [&]() -> USceneCaptureComponent2D*
+    {
+        auto* actor = world->SpawnActor<ASceneCapture2D>();
+        auto* view = actor->GetCaptureComponent2D();
+        auto* target = NewObject<UTextureRenderTarget2D>(actor);
+        target->ClearColor = FLinearColor::Black;
+        target->InitCustomFormat(Size, Size, PF_FloatRGBA, true);
+        target->UpdateResourceImmediate();
+        view->TextureTarget = target;
+        view->bCaptureEveryFrame = false;
+        view->bCaptureOnMovement = false;
+        view->bAlwaysPersistRenderingState = true; // one view, as a game's views: not a new one per capture
+        view->FOVAngle = 60;
+        view->ShowFlags.SetTemporalAA(false);
+        view->ShowFlags.SetAntiAliasing(false);
+        view->ShowFlags.SetEyeAdaptation(false);
+        view->ShowFlags.SetMotionBlur(false);
+        view->ShowFlags.SetBloom(false);
+        view->ShowFlags.SetFog(false);
+        view->ShowFlags.SetAtmosphere(false);
+        view->ShowFlags.SetLensFlares(false);
+        view->ShowFlags.SetGrain(false);
+        return view;
+    };
+    USceneCaptureComponent2D* views[] = {capture(), capture()};
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    actor->SetActorLocation(origin);
+
+    // One engine frame: the effect updates, then the given views render in it.
+    const auto frame = [&](int32 count)
+    {
+        ++GFrameCounter;
+        effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        effect->UpdateOwnerPresentation();
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        world->SendAllEndOfFrameUpdates();
+        for (auto index = 0; index < count; ++index) views[index]->CaptureScene();
+        FlushRenderingCommands();
+        if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+        {
+            GShaderCompilingManager->FinishAllCompilation();
+            GShaderCompilingManager->ProcessAsyncResults(false, true);
+        }
+    };
+    const auto look = [&](int32 frames, const FString& name, FSeen (&seen)[2])
+    {
+        for (auto step = 0; step < frames; ++step) frame(2);
+        for (auto index = 0; index < 2; ++index)
+        {
+            TArray<FFloat16Color> pixels;
+            views[index]->TextureTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+            LiberaTestCapture::Save(FString::Printf(TEXT("%s-%d"), *name, index), views[index]->TextureTarget.Get(), pixels);
+            seen[index] = Count(pixels);
+        }
+        AddInfo(FString::Printf(TEXT("%s: view 0 red %d green %d any %d; view 1 red %d green %d any %d"), *name, seen[0].Red,
+            seen[0].Green, seen[0].Any, seen[1].Red, seen[1].Green, seen[1].Any));
+    };
+
+    struct FCase
+    {
+        const TCHAR* Fixture;
+        bool bModel, bCpu;
+        int32 Frames;
+    };
+    const FCase cases[] = {{TEXT("per-view.lfxp"), false, true, 6}, {TEXT("per-view-model.lfxp"), true, true, 6},
+        {TEXT("per-view-procedural-model.lfxp"), true, true, 6}, {TEXT("per-view-gpu.lfxp"), false, false, 60},
+        {TEXT("per-view-gpu-model.lfxp"), true, false, 60}, {TEXT("per-view-gpu-ribbon.lfxp"), false, false, 60}};
+    for (const auto& item : cases)
+    {
+        TArray<uint8> bytes;
+        auto* package = NewObject<ULiberaSpawnableAsset>();
+        if (!TestTrue(*FString::Printf(TEXT("Read %s"), item.Fixture),
+                FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, item.Fixture))) ||
+            !TestEqual(*FString::Printf(TEXT("Accept %s"), item.Fixture), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+            return false;
+        for (auto path = item.bCpu ? 0 : 1; path < 2; ++path)
+        {
+            gpuPath->Set(path, ECVF_SetByCode);
+            const auto name = FPaths::GetBaseFilename(item.Fixture) + (!item.bCpu ? TEXT("") : path ? TEXT("-gpu-chain") : TEXT("-cpu-path"));
+            for (auto* view : views) view->CaptureSource = item.bModel ? ESceneCaptureSource::SCS_BaseColor : ESceneCaptureSource::SCS_FinalColorHDR;
+            place(views[0], 1);
+            place(views[1], -1);
+            effect = NewObject<ULiberaSpawnableComponent>(actor);
+            effect->bAutoPlay = false;
+            effect->Package = package;
+            actor->AddInstanceComponent(effect);
+            effect->RegisterComponent();
+            if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), *name, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
+                return false;
+            FSeen first[2], swapped[2], paused[2];
+            look(item.Frames, name, first);
+            // The cameras change places: each view follows its own camera.
+            place(views[0], -1);
+            place(views[1], 1);
+            look(4, name + TEXT("-swapped"), swapped);
+            const auto split = [&](const FSeen (&seen)[2], int32 side)
+            {
+                const auto& one = seen[side];
+                const auto& other = seen[1 - side];
+                return item.bModel ? one.Any > 20 && other.Any == 0
+                    : one.Red > 20 && one.Green == 0 && other.Green > 20 && other.Red == 0;
+            };
+            const auto side = split(first, 0) ? 0 : 1; // which view is on effect X >= 0
+            TestTrue(*(name + TEXT(": each view draws what its own camera decides")), split(first, side));
+            TestTrue(*(name + TEXT(": after the cameras changed places, the other way around")), split(swapped, 1 - side));
+            // Views rendering without a new build keep what was built for them.
+            for (auto* view : views) view->CaptureScene();
+            FlushRenderingCommands();
+            for (auto index = 0; index < 2; ++index)
+            {
+                TArray<FFloat16Color> pixels;
+                views[index]->TextureTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+                paused[index] = Count(pixels);
+            }
+            TestTrue(*(name + TEXT(": the same in a frame without an update")), split(paused, 1 - side));
+            effect->Stop();
+            effect->UnregisterComponent();
+            effect = nullptr;
+        }
+    }
+    return !HasAnyErrors();
+}
+#endif

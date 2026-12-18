@@ -75,6 +75,8 @@ public:
     static FBoxSphereBounds SceneWideBounds();
     bool GetSortInfo(FLiberaPrimitiveSortInfo& info) const;
     void SetVisible(bool visible);
+    // #285: the views this primitive was built for, from the next rendered frame on (Placement.Views before Create).
+    void SetViews(const FLiberaViewFilter& views);
     void Remove();
     ~FLiberaNativeInstancedMeshPrimitive();
     int32 GetAllocatedInstanceCapacity() const;
@@ -155,6 +157,7 @@ public:
         FRenderCommandFence& uploadFence, const FTransform& worldTransform);
     void SetTransform(const FTransform& worldTransform);
     void SetVisible(bool visible);
+    void SetViews(const FLiberaViewFilter& views); // #285, as FLiberaNativeInstancedMeshPrimitive
     void Remove();
     // As FLiberaNativeInstancedMeshPrimitive::RefreshBounds (GPU metaball surfaces).
     void RefreshBounds();

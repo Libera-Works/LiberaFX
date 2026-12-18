@@ -15,7 +15,9 @@ namespace LiberaFx.Unity.Editor
     /// on the GPU sprite chain), per-view-gpu.lfxp (GPU sprites) and per-view-gpu-ribbon.lfxp (GPU ribbons) colour their
     /// cards by the camera: red when the Render View's position X is at least 0, green below. Two Game cameras on either
     /// side look at the owner in one scene (as in split screen): each sees only its own colour, not one pixel of the
-    /// other's, in every frame. One camera alone sees one colour. LIBERAFX_PER_VIEW_ARTIFACTS keeps the captures. Exits the
+    /// other's, in every frame. One camera alone sees one colour. per-view-model.lfxp (a CPU model) and
+    /// per-view-gpu-model.lfxp (GPU models) scale the engine cube by the camera: the camera at X of at least 0 sees it, the
+    /// other one sees nothing. LIBERAFX_PER_VIEW_ARTIFACTS keeps the captures. Exits the
     /// Editor (0 = pass).
     /// </summary>
     public static class LiberaPerViewVerification
@@ -45,6 +47,8 @@ namespace LiberaFx.Unity.Editor
             var right = MakeCamera("Right Camera", 3);
             foreach (var file in new[] { "per-view.lfxp", "per-view-gpu.lfxp", "per-view-gpu-ribbon.lfxp" })
                 Check(directory, file, left, right);
+            foreach (var file in new[] { "per-view-model.lfxp", "per-view-gpu-model.lfxp" })
+                CheckModel(directory, file, left, right);
         }
 
         static void Check(string directory, string file, Camera left, Camera right)
@@ -96,6 +100,66 @@ namespace LiberaFx.Unity.Editor
             right.enabled = true;
             component.Stop();
             Object.DestroyImmediate(component.gameObject);
+        }
+
+        // Models: exactly one camera sees the white cube, and after the cameras changed places the other one does.
+        static void CheckModel(string directory, string file, Camera left, Camera right)
+        {
+            var path = Path.Combine(directory, file);
+            Require(File.Exists(path), "Missing fixture " + path);
+            var bytes = File.ReadAllBytes(path);
+            var shader = Shader.Find("Libera/GPU Model Unlit");
+            Require(shader != null && shader.isSupported, "The Libera/GPU Model Unlit shader is unavailable.");
+            var material = new Material(shader);
+            var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var mesh = primitive.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(primitive);
+            var bindings = GpuBindings(bytes) ?? ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
+                    mesh = mesh, defaultMaterials = new[] { material } } });
+            var component = Play(file, bytes, bindings);
+            var time = 3 / 60d;
+            var first = Look(component, left, right, ref time, 6);
+            var position = left.transform.position;
+            var rotation = left.transform.rotation;
+            left.transform.SetPositionAndRotation(right.transform.position, right.transform.rotation);
+            right.transform.SetPositionAndRotation(position, rotation);
+            var swapped = Look(component, left, right, ref time, 4);
+            right.transform.SetPositionAndRotation(left.transform.position, left.transform.rotation);
+            left.transform.SetPositionAndRotation(position, rotation);
+            Debug.Log($"OBS: per view {file}: left {first.left}, right {first.right}; swapped left {swapped.left}, right {swapped.right}");
+            Check(first.left > MinimumPixels && first.right == 0 || first.right > MinimumPixels && first.left == 0,
+                $"{file}: one camera sees the model and the other none of it: {first}.");
+            Check(first.left > 0 ? swapped.right > MinimumPixels && swapped.left == 0 : swapped.left > MinimumPixels && swapped.right == 0,
+                $"{file}: after the cameras changed places the other one sees it: {first} then {swapped}.");
+            component.Stop();
+            Object.DestroyImmediate(component.gameObject);
+            Object.DestroyImmediate(material);
+        }
+
+        // The pixels that are not background after some frames in which both cameras render.
+        static (int left, int right) Look(LiberaFxSpawnableComponent component, Camera left, Camera right, ref double time, int frames)
+        {
+            (int left, int right) seen = default;
+            for (var frame = 0; frame < frames; ++frame)
+            {
+                Require(component.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + component.LastError);
+                var leftImage = Capture(left);
+                var rightImage = Capture(right);
+                seen = (Drawn(leftImage), Drawn(rightImage));
+                Object.DestroyImmediate(leftImage);
+                Object.DestroyImmediate(rightImage);
+            }
+            return seen;
+        }
+
+        static int Drawn(Texture2D image)
+        {
+            var drawn = 0;
+            foreach (var pixel in image.GetPixels())
+                if (Mathf.Max(pixel.r, pixel.g, pixel.b) > 0.1f) drawn++;
+            return drawn;
         }
 
         // A camera at (x, 0, -6) looking at the owner.

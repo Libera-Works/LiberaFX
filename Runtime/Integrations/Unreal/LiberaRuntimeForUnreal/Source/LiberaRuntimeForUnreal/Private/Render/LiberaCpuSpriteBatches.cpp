@@ -185,6 +185,9 @@ uint64 Key(const FLiberaCpuSpriteBatchMember& member)
     hash = MixBytes(hash, order, sizeof order);
     hash = Mix(hash, GetTypeHash(placement.View));
     hash = Mix(hash, placement.ViewToken.PrimIDValue);
+    // #285: copies built per view batch with the same view's copies of other effects.
+    hash = Mix(hash, uint64(placement.Views.Index));
+    for (const auto key : placement.Views.Keys) hash = Mix(hash, key);
     if (member.Frame)
     {
         // The coordinate basis (rows 0-2) and the batch-wide values: the projection and whether the material reads

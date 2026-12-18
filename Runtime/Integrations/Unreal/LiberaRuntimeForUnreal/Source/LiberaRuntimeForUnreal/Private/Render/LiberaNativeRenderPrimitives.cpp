@@ -5,6 +5,7 @@
 #include "LiberaProceduralGeometry.h"
 #include "LiberaGpuMetaballSurface.h"
 #include "Render/LiberaRenderViewTokens.h"
+#include "LiberaDrawViews.h"
 
 #include "LiberaSpawnableComponent.h"
 #include "Engine/StaticMesh.h"
@@ -25,6 +26,23 @@
 #include "StaticMeshSceneProxy.h"
 #include "StaticMeshSceneProxyDesc.h"
 #include <utility>
+
+// #249 / #285: whether a view draws the primitive's variant: the copy built for it while the draw is split per view, else
+// the copy built with its LOD Fade.
+static bool DrawsVariant(const FSceneView& view, const FLiberaViewFilter& views, FPrimitiveComponentId fadeToken)
+{
+    return views.IsSplit() ? views.Shows(LiberaDrawViews::Key(view)) : LiberaRenderViews::Draws(view, fadeToken);
+}
+
+template <typename TProxy>
+static void SetProxyViews(FPrimitiveSceneDesc& scene, FLiberaDrawPlacement& placement, const FLiberaViewFilter& views)
+{
+    check(IsInGameThread());
+    if (placement.Views == views) return;
+    placement.Views = views;
+    if (auto* proxy = static_cast<TProxy*>(scene.GetSceneProxy()))
+        ENQUEUE_RENDER_COMMAND(LiberaPrimitiveViews)([proxy, views](FRHICommandListImmediate&) { proxy->Views = views; });
+}
 
 class FLiberaMutableInstanceDataSceneProxy final : public FInstanceDataSceneProxy
 {
@@ -98,7 +116,7 @@ public:
     {
         auto relevance = FInstancedStaticMeshSceneProxy::GetViewRelevance(view);
         if (!bOwnerVisible.load(std::memory_order_relaxed) || !LiberaRenderViews::Draws(*view, ViewToken) ||
-            (!LiberaRenderViews::Draws(*view, LodToken) || !LiberaRenderViews::Draws(*view, FadeToken)))
+            !LiberaRenderViews::Draws(*view, LodToken) || !DrawsVariant(*view, Views, FadeToken))
         {
             relevance.bDrawRelevance = false;
             relevance.bShadowRelevance = false;
@@ -116,6 +134,7 @@ public:
     // #146/#185: the renderer's quality / LOD token (LiberaLodViews.h), set before the proxy is added.
     FPrimitiveComponentId LodToken;
     FPrimitiveComponentId FadeToken; // #249
+    FLiberaViewFilter Views; // #285, render thread once the proxy is added
 
 private:
     std::atomic<bool> bOwnerVisible = true;
@@ -133,7 +152,7 @@ public:
     {
         auto relevance = FStaticMeshSceneProxy::GetViewRelevance(view);
         if (!bOwnerVisible.load(std::memory_order_relaxed) || !LiberaRenderViews::Draws(*view, ViewToken) ||
-            (!LiberaRenderViews::Draws(*view, LodToken) || !LiberaRenderViews::Draws(*view, FadeToken)))
+            !LiberaRenderViews::Draws(*view, LodToken) || !DrawsVariant(*view, Views, FadeToken))
         {
             relevance.bDrawRelevance = false;
             relevance.bShadowRelevance = false;
@@ -149,6 +168,7 @@ public:
     FPrimitiveComponentId ViewToken;
     FPrimitiveComponentId LodToken; // #146/#185
     FPrimitiveComponentId FadeToken; // #249
+    FLiberaViewFilter Views; // #285, render thread once the proxy is added
 
 private:
     std::atomic<bool> bOwnerVisible = true;
@@ -228,7 +248,7 @@ public:
         auto relevance = FPrimitiveViewRelevance{};
         relevance.bDrawRelevance = IsShown(view) && bOwnerVisible.load(std::memory_order_relaxed) &&
             LiberaRenderViews::Draws(*view, ViewToken) && LiberaRenderViews::Draws(*view, LodToken) &&
-            LiberaRenderViews::Draws(*view, FadeToken); // #249 the view's own LOD Fade variant
+            DrawsVariant(*view, Views, FadeToken); // #249 the view's own LOD Fade variant, #285 or its own copy
         relevance.bDynamicRelevance = true;
         relevance.bRenderInMainPass = ShouldRenderInMainPass();
         relevance.bShadowRelevance = false;
@@ -260,6 +280,7 @@ public:
     // #146/#185: the renderer's quality / LOD token (LiberaLodViews.h), set before the proxy is added.
     FPrimitiveComponentId LodToken;
     FPrimitiveComponentId FadeToken; // #249
+    FLiberaViewFilter Views; // #285, render thread once the proxy is added
     mutable FLiberaRenderTargetCapture SlotCapture;
 
 private:
@@ -524,6 +545,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     instancedProxy->ViewToken = Placement.ViewToken;
     instancedProxy->LodToken = Placement.LodToken;
     instancedProxy->FadeToken = Placement.FadeToken;
+    instancedProxy->Views = Placement.Views;
     impl.SceneData.SceneProxy = instancedProxy;
     impl.Scene->AddPrimitive(&impl.SceneDesc);
     impl.bAdded = true;
@@ -792,6 +814,7 @@ bool FLiberaNativeMeshPrimitive::Create(ULiberaSpawnableComponent& owner, UStati
     meshProxy->ViewToken = Placement.ViewToken;
     meshProxy->LodToken = Placement.LodToken;
     meshProxy->FadeToken = Placement.FadeToken;
+    meshProxy->Views = Placement.Views;
     SceneData.SceneProxy = meshProxy;
     Scene->AddPrimitive(&SceneDesc);
     bAdded = true;
@@ -830,6 +853,16 @@ void FLiberaNativeMeshPrimitive::SetVisible(bool visible)
 bool FLiberaNativeMeshPrimitive::HasSceneProxy() const
 {
     return SceneDesc.GetSceneProxy() != nullptr;
+}
+
+void FLiberaNativeInstancedMeshPrimitive::SetViews(const FLiberaViewFilter& views)
+{
+    SetProxyViews<FLiberaInstancedStaticMeshSceneProxy>(Impl->SceneDesc, Placement, views);
+}
+
+void FLiberaNativeRibbonPrimitive::SetViews(const FLiberaViewFilter& views)
+{
+    SetProxyViews<FLiberaRibbonSceneProxy>(SceneDesc, Placement, views);
 }
 
 float FLiberaNativeMeshPrimitive::GetLastDrawnTime() const
@@ -912,6 +945,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     proxy->ViewToken = Placement.ViewToken;
     proxy->LodToken = Placement.LodToken;
     proxy->FadeToken = Placement.FadeToken;
+    proxy->Views = Placement.Views;
     SceneData.SceneProxy = proxy;
     Scene->AddPrimitive(&SceneDesc);
     bAdded = true;
