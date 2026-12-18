@@ -45,7 +45,8 @@ auto readHeader(const std::uint8_t* bytes, std::size_t count, std::uint32_t& fla
     // Every known flag; the identity is always the last 16 bytes, so the other blocks need no parsing here.
     return (flags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
                kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies | kLbPackageHeaderFixedSeed |
-               kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix)) == 0 &&
+               kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
+               kLbPackageHeaderRootGpuLifetime)) == 0 &&
         (!(flags & kLbPackageHeaderAssetId) || count >= kHeaderBytes + sizeof(AssetId));
 }
 

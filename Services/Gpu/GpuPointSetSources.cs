@@ -140,6 +140,10 @@ public static class GpuPointSetSources
         return changed ? graph with { Nodes = nodes } : graph;
     }
 
+    /// <summary>The Event Points sets this system's particles write.</summary>
+    internal static IEnumerable<int> EventSets(GraphNodeSnapshot node) =>
+        (Read(node) ?? []).Where(item => item.Events != 0).Select(item => item.Set);
+
     private static Pending[]? Read(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == ParameterId)?.Value is { ValueKind: JsonValueKind.String } text
             ? JsonSerializer.Deserialize<Pending[]>(text.GetString() ?? "[]") : null;

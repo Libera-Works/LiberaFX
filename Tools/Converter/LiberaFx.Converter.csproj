@@ -32,6 +32,7 @@
     <Compile Include="..\..\Services\Gpu\GpuPointSetSources.cs" Link="Services\GpuPointSetSources.cs" />
     <Compile Include="..\..\Services\Gpu\GpuConstraintLinks.cs" Link="Services\GpuConstraintLinks.cs" />
     <Compile Include="..\..\Services\Gpu\GpuEventSpawnLowering.cs" Link="Services\GpuEventSpawnLowering.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuRootLifetime.cs" Link="Services\GpuRootLifetime.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFieldReadback.cs" Link="Services\GpuFieldReadback.cs" />
     <Compile Include="..\..\Services\Gpu\GpuParticleFieldBinding.cs" Link="Services\GpuParticleFieldBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFluidField.cs" Link="Services\GpuFluidField.cs" />

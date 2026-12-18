@@ -127,6 +127,9 @@ inline constexpr std::uint32_t kLbPackageHeaderCostWeight = 128u;
 // template's inputs of its Instance Matrix's row 0 (rows 0..3 are consecutive width-4 inputs), or
 // kLbNoInstanceMatrix (docs/design/instance-matrix.md).
 inline constexpr std::uint32_t kLbPackageHeaderInstanceMatrix = 256u;
+// #290: header flag: f64 seconds (finite, 0 or more) the root's GPU particles can outlive emission, then one boolean:
+// every root GPU program has a known longest lifetime (docs/design/game-api.md §6). It follows the Instance Matrix rows.
+inline constexpr std::uint32_t kLbPackageHeaderRootGpuLifetime = 512u;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).
@@ -200,6 +203,10 @@ struct SpawnablePackage final {
     std::optional<std::uint32_t> fixedSeed;
     // #251: the compiler's static cost weight (0 = none): orders the first frames before measured time exists.
     std::uint64_t costWeight = 0;
+    // #290: Finish keeps the root this long after emission ends for GPU particles the CPU cannot count. Not known: some
+    // root GPU particles may live forever or a fluid runs there; Finish does not wait for those.
+    double rootGpuLifetime = 0;
+    bool rootGpuLifetimeKnown = false;
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;

@@ -108,6 +108,14 @@ public:
         return true;
     }
 
+    auto readF64(double& out) noexcept -> bool
+    {
+        auto bits = std::uint64_t{};
+        if (!readU64(bits)) return false;
+        std::memcpy(&out, &bits, sizeof(out));
+        return true;
+    }
+
     auto readBoolean(bool& out) noexcept -> bool
     {
         auto value = std::uint8_t{};
@@ -311,7 +319,8 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
             kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies | kLbPackageHeaderFixedSeed |
-            kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix)) != 0)
+            kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix |
+            kLbPackageHeaderRootGpuLifetime)) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -519,6 +528,13 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                         return Result::InvalidBinary;
                 template_.instanceMatrixInput = row;
             }
+        }
+        // #290: how long the root's GPU particles can outlive emission.
+        if (headerFlags & kLbPackageHeaderRootGpuLifetime)
+        {
+            if (!reader.readF64(package.rootGpuLifetime) || !std::isfinite(package.rootGpuLifetime) ||
+                package.rootGpuLifetime < 0 || !reader.readBoolean(package.rootGpuLifetimeKnown))
+                return Result::InvalidBinary;
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)

@@ -46,6 +46,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     public int? InstanceMatrixInput { get; init; }
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
+/// <summary>#290: seconds the root's GPU particles can outlive the end of emission; Known is false when some of them (or
+/// a fluid) have no known longest lifetime, so Seconds covers the others only (game-api.md §6).</summary>
+public sealed record PackageGpuLifetime(double Seconds, bool Known);
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
 {
     public const int FormatVersion = LiberaFx.Models.FormatVersions.SpawnablePackage;
@@ -82,6 +85,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // #251: the static cost weight (header flag 128, thread-provider.md §6b): orders the effect on its first frames
     // in a parallel effect world, before measured time exists. 0 = none (not written).
     public ulong CostWeight { get; init; }
+    // #290: how long GPU particles at the root can outlive emission (header flag 512); null: the root has none.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PackageGpuLifetime? RootGpuLifetime { get; init; }
     public bool HasLiveInputs => Templates.Any(template => template.Inputs.Any(input => input.IsLive));
     public bool HasSignalPorts => Templates.Any(template =>
         template.SignalInputs is { Count: > 0 } || template.SignalOutputs is { Count: > 0 });
@@ -417,7 +423,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
-            CostWeight = PackageCostWeight.Of(graph)
+            CostWeight = PackageCostWeight.Of(graph),
+            RootGpuLifetime = GpuRootLifetime.Of(rootBuild.Graph) is { } gpu ? new(gpu.Seconds, gpu.Unbounded.Count == 0) : null
         };
         return package;
     }

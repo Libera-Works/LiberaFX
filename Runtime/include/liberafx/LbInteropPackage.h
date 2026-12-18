@@ -16,8 +16,11 @@ enum {
     LIBERA_PACKAGE_HAS_ON_START = 1u << 2,
     LIBERA_PACKAGE_HAS_ON_DESTROY = 1u << 3,
     /* The root keeps itself alive while its particle emission can continue, so AutoDestroyWhenIdle does not end it
-       at once. A host that cannot drain root GPU particles on its own accepts AutoDestroyWhenIdle only with this. */
-    LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE = 1u << 4
+       at once. A host accepts AutoDestroyWhenIdle with GPU work at the root only with this or the next flag. */
+    LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE = 1u << 4,
+    /* #290: every GPU particle system at the root has a known longest lifetime, so Finish and AutoDestroyWhenIdle
+       keep the root until the last of them can have died. Clear: no GPU work at the root, or some without a bound. */
+    LIBERA_PACKAGE_ROOT_GPU_LIFETIME_KNOWN = 1u << 5
 };
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageInfo {
     uint32_t structSize;

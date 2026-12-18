@@ -83,6 +83,7 @@ internal static partial class Program
             Run("Particle Goal spring and arrive lowering", VerifyGoals);
             Run("Collide Shape lowering matches the CPU Collide nodes", VerifyCollideShapes);
             Run("Scalability and Quality Tier in GPU programs", VerifyScalability);
+            Run("the longest lifetime of GPU particles", VerifyLifetimeBounds);
             Run("Matrix pins, lowering and Decompose Transform (#182)", VerifyMatrices);
             Run("strict JSON", () =>
             {
