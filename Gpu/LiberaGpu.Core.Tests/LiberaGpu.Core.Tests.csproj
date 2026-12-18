@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <!-- #291: the expected values come from the native Core (CoreGpu.cs); the library is built and copied beside the tests. -->
+  <Import Project="..\..\Tools\Packaging\Native\LiberaFxNative.targets" />
   <ItemGroup>
     <ProjectReference Include="..\LiberaGpu.Core\LiberaGpu.Core.csproj" />
   </ItemGroup>

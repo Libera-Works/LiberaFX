@@ -107,7 +107,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -277,9 +277,9 @@ float LiberaMathSin(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathKernelCos(reduced.x);
 )LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+R"LFX(    if (q == 1u) return LiberaMathKernelCos(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
     return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
@@ -421,7 +421,7 @@ vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y)
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -519,10 +519,10 @@ float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIs
 float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
 float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
-float LiberaGpuPow(float a, float b)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+R"LFX(float LiberaGpuPow(float a, float b)
+{
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
     if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
@@ -776,7 +776,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). Reference: Gpu/LiberaGpu.Core/GpuDecompose.cs.
+// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -1619,7 +1619,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -1789,9 +1789,9 @@ float LiberaMathSin(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathKernelCos(reduced.x);
 )LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+R"LFX(    if (q == 1u) return LiberaMathKernelCos(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
     return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
@@ -1933,7 +1933,7 @@ vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y)
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -2031,10 +2031,10 @@ float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIs
 float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
 float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
-float LiberaGpuPow(float a, float b)
-{
 )LFX"
-R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+R"LFX(float LiberaGpuPow(float a, float b)
+{
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
     if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
@@ -2288,7 +2288,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). Reference: Gpu/LiberaGpu.Core/GpuDecompose.cs.
+// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;

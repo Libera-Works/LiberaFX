@@ -114,7 +114,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -285,9 +285,9 @@ float LiberaMathSin(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
@@ -428,7 +428,7 @@ vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y)
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -528,9 +528,9 @@ float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZer
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
 {
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
 )LFX"
-R"LFX(    if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
+R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+    if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
@@ -731,9 +731,9 @@ void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0
         vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         float w = weights.x * weights.y * weights.z;
         vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
-        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
 )LFX"
-R"LFX(        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+R"LFX(        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
     }
@@ -783,7 +783,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). Reference: Gpu/LiberaGpu.Core/GpuDecompose.cs.
+// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -965,13 +965,13 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
-    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -1223,11 +1223,11 @@ LiberaParticle LiberaCustomLoad(uint slot)
     LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
-    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
+)LFX"
+R"LFX(    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
         dot(pc.PointRows[2], position));
     p.velocityLifetime.xyz = vec3(dot(pc.PointRows[0], velocity), dot(pc.PointRows[1], velocity),
-)LFX"
-R"LFX(        dot(pc.PointRows[2], velocity));
+        dot(pc.PointRows[2], velocity));
     return p;
 }
 
@@ -1526,7 +1526,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -1697,9 +1697,9 @@ float LiberaMathSin(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
@@ -1840,7 +1840,7 @@ vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y)
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -1940,9 +1940,9 @@ float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZer
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
 {
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
 )LFX"
-R"LFX(    if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
+R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+    if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
@@ -2143,9 +2143,9 @@ void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0
         vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         float w = weights.x * weights.y * weights.z;
         vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
-        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
 )LFX"
-R"LFX(        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+R"LFX(        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
     }
@@ -2195,7 +2195,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). Reference: Gpu/LiberaGpu.Core/GpuDecompose.cs.
+// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -2377,13 +2377,13 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
-    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -2635,11 +2635,11 @@ LiberaParticle LiberaCustomLoad(uint slot)
     LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
-    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
+)LFX"
+R"LFX(    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
         dot(pc.PointRows[2], position));
     p.velocityLifetime.xyz = vec3(dot(pc.PointRows[0], velocity), dot(pc.PointRows[1], velocity),
-)LFX"
-R"LFX(        dot(pc.PointRows[2], velocity));
+        dot(pc.PointRows[2], velocity));
     return p;
 }
 
@@ -2938,7 +2938,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -3109,9 +3109,9 @@ float LiberaMathSin(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
@@ -3252,7 +3252,7 @@ vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y)
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -3352,9 +3352,9 @@ float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZer
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
 {
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
 )LFX"
-R"LFX(    if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
+R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+    if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
@@ -3555,9 +3555,9 @@ void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0
         vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         float w = weights.x * weights.y * weights.z;
         vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
-        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
 )LFX"
-R"LFX(        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+R"LFX(        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
     }
@@ -3607,7 +3607,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). Reference: Gpu/LiberaGpu.Core/GpuDecompose.cs.
+// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -3789,13 +3789,13 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
-    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -4047,11 +4047,11 @@ LiberaParticle LiberaCustomLoad(uint slot)
     LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
-    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
+)LFX"
+R"LFX(    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
         dot(pc.PointRows[2], position));
     p.velocityLifetime.xyz = vec3(dot(pc.PointRows[0], velocity), dot(pc.PointRows[1], velocity),
-)LFX"
-R"LFX(        dot(pc.PointRows[2], velocity));
+        dot(pc.PointRows[2], velocity));
     return p;
 }
 

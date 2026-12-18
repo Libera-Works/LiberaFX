@@ -84,7 +84,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -300,9 +300,9 @@ float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
 // y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
 float LiberaMathLogPrecise(float x, float y)
 {
-    vec2 split = LiberaMathSplit(x);
 )LFX"
-R"LFX(    float f = split.y - 1.0;
+R"LFX(    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
     float s = f / (2.0 + f);
     float z = s * s;
     float twoS = 2.0 * s;
@@ -560,7 +560,8 @@ void main()
 {
     VolumeVaryings o=VolumeVertexMain(uint(gl_VertexIndex));
     gl_Position=o.position;
-    libera_domain=o.domain;
+)LFX"
+R"LFX(    libera_domain=o.domain;
 }
 )LFX"
 ;
@@ -647,7 +648,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -863,9 +864,9 @@ float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
 // y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
 float LiberaMathLogPrecise(float x, float y)
 {
-    vec2 split = LiberaMathSplit(x);
 )LFX"
-R"LFX(    float f = split.y - 1.0;
+R"LFX(    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
     float s = f / (2.0 + f);
     float z = s * s;
     float twoS = 2.0 * s;
@@ -1123,9 +1124,9 @@ layout(location=0) out vec4 libera_target;
 void main()
 {
     VolumeVaryings i;
-    i.position=gl_FragCoord;
 )LFX"
-R"LFX(    i.domain=libera_domain;
+R"LFX(    i.position=gl_FragCoord;
+    i.domain=libera_domain;
     libera_target=VolumePixelMain(i);
 }
 )LFX"

@@ -137,7 +137,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -451,7 +451,7 @@ vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y)
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -806,7 +806,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). Reference: Gpu/LiberaGpu.Core/GpuDecompose.cs.
+// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -957,9 +957,9 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     uint bits = (flags >> 16u) & 0xffu;
     float q = (time - header.x) * header.y;
     q = q >= 0.0 ? q : 0.0;
-    float last = float((samples - 1u) * 256u);
 )LFX"
-R"LFX(    q = q < last ? q : last;
+R"LFX(    float last = float((samples - 1u) * 256u);
+    q = q < last ? q : last;
     uint steps = uint(q);
     uint index = min(steps / 256u, samples - 2u);
     uint fraction = steps - index * 256u;
@@ -1216,9 +1216,9 @@ vec3 LiberaWorldFieldPoint(uint base, vec3 v)
 {
     vec3 result = vec3(0.0, 0.0, 0.0);
     result.x = dot(LiberaWorldFieldFloat3(base), v) + LiberaWorldFieldFloat(base + 3u);
-    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
 )LFX"
-R"LFX(    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
+R"LFX(    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
+    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
     return result;
 }
 vec3 LiberaWorldFieldVector(uint base, vec3 v)
@@ -1482,9 +1482,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
-        uint at = cells + cellIndex * 4u;
 )LFX"
-R"LFX(        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+R"LFX(        uint at = cells + cellIndex * 4u;
+        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
     return sum;
 }
@@ -1750,9 +1750,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
 )LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -1989,10 +1989,10 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
-            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
-            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
 )LFX"
-R"LFX(            float tangentLength = length(tangent);
+R"LFX(            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
+            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -2254,13 +2254,13 @@ vec4 LiberaPointSetLanes(uint column, uint index, uint width)
     value.x = LiberaPointSetFloat(base);
     value.y = LiberaPointSetFloat(base + 1u);
     if (width > 2u) value.z = LiberaPointSetFloat(base + 2u);
-    if (width > 3u) value.w = LiberaPointSetFloat(base + 3u);
+)LFX"
+R"LFX(    if (width > 3u) value.w = LiberaPointSetFloat(base + 3u);
     return value;
 }
 
 // One point's attribute; skinned sets (header word 11 bit 2) skin Position (as a point) and Normal and
-)LFX"
-R"LFX(// Tangent (as directions) with the point's four bones: sum of weight * pose matrix (3x4, row-major).
+// Tangent (as directions) with the point's four bones: sum of weight * pose matrix (3x4, row-major).
 vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint width)
 {
     uint values = block + LiberaPointSetWord(header + 2u + column);
@@ -2498,12 +2498,12 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(location.x >= 0.0) || !(location.y >= 0.0) || column >= 16u) return zero;
     uint packed = uint(location.x);
-    uint domain = packed % 4u;
+)LFX"
+R"LFX(    uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, packed / 4u);
     if (header == 0u || domain > 1u) return zero;
-)LFX"
-R"LFX(    uint table = LiberaPointSetWord(header + 24u);
+    uint table = LiberaPointSetWord(header + 24u);
     if (table == 0u) return zero;
     uint offset = LiberaPointSetWord(block + table + column);
     uint index = uint(location.y);
@@ -2759,10 +2759,10 @@ vec3 LiberaGpuSceneToEffect(uint row, vec3 view, bool direction)
     vec4 r0 = _FieldMappings[row];
     vec4 r1 = _FieldMappings[row + 1u];
     vec4 r2 = _FieldMappings[row + 2u];
-    vec3 local = direction ? view : view - vec3(r0.w, r1.w, r2.w);
-    // The rows are a rotation with a uniform scale: the inverse is the transpose over the squared scale.
 )LFX"
-R"LFX(    return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
+R"LFX(    vec3 local = direction ? view : view - vec3(r0.w, r1.w, r2.w);
+    // The rows are a rotation with a uniform scale: the inverse is the transpose over the squared scale.
+    return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
 }
 
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
@@ -3018,10 +3018,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
-        // Header word 12: Update ages particles by DeltaTime before the packet runs.
-        if (_Instructions[3u].x != 0u)
 )LFX"
-R"LFX(            p.positionAge.w += LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
+R"LFX(        // Header word 12: Update ages particles by DeltaTime before the packet runs.
+        if (_Instructions[3u].x != 0u)
+            p.positionAge.w += LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
     }
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
@@ -3284,7 +3284,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -3598,7 +3598,7 @@ vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y)
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -3953,7 +3953,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). Reference: Gpu/LiberaGpu.Core/GpuDecompose.cs.
+// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -4104,9 +4104,9 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     uint bits = (flags >> 16u) & 0xffu;
     float q = (time - header.x) * header.y;
     q = q >= 0.0 ? q : 0.0;
-    float last = float((samples - 1u) * 256u);
 )LFX"
-R"LFX(    q = q < last ? q : last;
+R"LFX(    float last = float((samples - 1u) * 256u);
+    q = q < last ? q : last;
     uint steps = uint(q);
     uint index = min(steps / 256u, samples - 2u);
     uint fraction = steps - index * 256u;
@@ -4363,9 +4363,9 @@ vec3 LiberaWorldFieldPoint(uint base, vec3 v)
 {
     vec3 result = vec3(0.0, 0.0, 0.0);
     result.x = dot(LiberaWorldFieldFloat3(base), v) + LiberaWorldFieldFloat(base + 3u);
-    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
 )LFX"
-R"LFX(    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
+R"LFX(    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
+    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
     return result;
 }
 vec3 LiberaWorldFieldVector(uint base, vec3 v)
@@ -4629,9 +4629,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
-        uint at = cells + cellIndex * 4u;
 )LFX"
-R"LFX(        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+R"LFX(        uint at = cells + cellIndex * 4u;
+        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
     return sum;
 }
@@ -4897,9 +4897,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
 )LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -5136,10 +5136,10 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
-            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
-            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
 )LFX"
-R"LFX(            float tangentLength = length(tangent);
+R"LFX(            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
+            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -5401,13 +5401,13 @@ vec4 LiberaPointSetLanes(uint column, uint index, uint width)
     value.x = LiberaPointSetFloat(base);
     value.y = LiberaPointSetFloat(base + 1u);
     if (width > 2u) value.z = LiberaPointSetFloat(base + 2u);
-    if (width > 3u) value.w = LiberaPointSetFloat(base + 3u);
+)LFX"
+R"LFX(    if (width > 3u) value.w = LiberaPointSetFloat(base + 3u);
     return value;
 }
 
 // One point's attribute; skinned sets (header word 11 bit 2) skin Position (as a point) and Normal and
-)LFX"
-R"LFX(// Tangent (as directions) with the point's four bones: sum of weight * pose matrix (3x4, row-major).
+// Tangent (as directions) with the point's four bones: sum of weight * pose matrix (3x4, row-major).
 vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint width)
 {
     uint values = block + LiberaPointSetWord(header + 2u + column);
@@ -5645,12 +5645,12 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(location.x >= 0.0) || !(location.y >= 0.0) || column >= 16u) return zero;
     uint packed = uint(location.x);
-    uint domain = packed % 4u;
+)LFX"
+R"LFX(    uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, packed / 4u);
     if (header == 0u || domain > 1u) return zero;
-)LFX"
-R"LFX(    uint table = LiberaPointSetWord(header + 24u);
+    uint table = LiberaPointSetWord(header + 24u);
     if (table == 0u) return zero;
     uint offset = LiberaPointSetWord(block + table + column);
     uint index = uint(location.y);
@@ -5906,10 +5906,10 @@ vec3 LiberaGpuSceneToEffect(uint row, vec3 view, bool direction)
     vec4 r0 = _FieldMappings[row];
     vec4 r1 = _FieldMappings[row + 1u];
     vec4 r2 = _FieldMappings[row + 2u];
-    vec3 local = direction ? view : view - vec3(r0.w, r1.w, r2.w);
-    // The rows are a rotation with a uniform scale: the inverse is the transpose over the squared scale.
 )LFX"
-R"LFX(    return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
+R"LFX(    vec3 local = direction ? view : view - vec3(r0.w, r1.w, r2.w);
+    // The rows are a rotation with a uniform scale: the inverse is the transpose over the squared scale.
+    return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
 }
 
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
@@ -6165,10 +6165,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
-        // Header word 12: Update ages particles by DeltaTime before the packet runs.
-        if (_Instructions[3u].x != 0u)
 )LFX"
-R"LFX(            p.positionAge.w += LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
+R"LFX(        // Header word 12: Update ages particles by DeltaTime before the packet runs.
+        if (_Instructions[3u].x != 0u)
+            p.positionAge.w += LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
     }
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
@@ -6431,7 +6431,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -6745,7 +6745,7 @@ vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y)
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -7100,7 +7100,7 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). Reference: Gpu/LiberaGpu.Core/GpuDecompose.cs.
+// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -7251,9 +7251,9 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     uint bits = (flags >> 16u) & 0xffu;
     float q = (time - header.x) * header.y;
     q = q >= 0.0 ? q : 0.0;
-    float last = float((samples - 1u) * 256u);
 )LFX"
-R"LFX(    q = q < last ? q : last;
+R"LFX(    float last = float((samples - 1u) * 256u);
+    q = q < last ? q : last;
     uint steps = uint(q);
     uint index = min(steps / 256u, samples - 2u);
     uint fraction = steps - index * 256u;
@@ -7510,9 +7510,9 @@ vec3 LiberaWorldFieldPoint(uint base, vec3 v)
 {
     vec3 result = vec3(0.0, 0.0, 0.0);
     result.x = dot(LiberaWorldFieldFloat3(base), v) + LiberaWorldFieldFloat(base + 3u);
-    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
 )LFX"
-R"LFX(    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
+R"LFX(    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
+    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
     return result;
 }
 vec3 LiberaWorldFieldVector(uint base, vec3 v)
@@ -7776,9 +7776,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
-        uint at = cells + cellIndex * 4u;
 )LFX"
-R"LFX(        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+R"LFX(        uint at = cells + cellIndex * 4u;
+        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
     return sum;
 }
@@ -8044,9 +8044,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
 )LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -8283,10 +8283,10 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
-            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
-            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
 )LFX"
-R"LFX(            float tangentLength = length(tangent);
+R"LFX(            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
+            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -8548,13 +8548,13 @@ vec4 LiberaPointSetLanes(uint column, uint index, uint width)
     value.x = LiberaPointSetFloat(base);
     value.y = LiberaPointSetFloat(base + 1u);
     if (width > 2u) value.z = LiberaPointSetFloat(base + 2u);
-    if (width > 3u) value.w = LiberaPointSetFloat(base + 3u);
+)LFX"
+R"LFX(    if (width > 3u) value.w = LiberaPointSetFloat(base + 3u);
     return value;
 }
 
 // One point's attribute; skinned sets (header word 11 bit 2) skin Position (as a point) and Normal and
-)LFX"
-R"LFX(// Tangent (as directions) with the point's four bones: sum of weight * pose matrix (3x4, row-major).
+// Tangent (as directions) with the point's four bones: sum of weight * pose matrix (3x4, row-major).
 vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint width)
 {
     uint values = block + LiberaPointSetWord(header + 2u + column);
@@ -8792,12 +8792,12 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(location.x >= 0.0) || !(location.y >= 0.0) || column >= 16u) return zero;
     uint packed = uint(location.x);
-    uint domain = packed % 4u;
+)LFX"
+R"LFX(    uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, packed / 4u);
     if (header == 0u || domain > 1u) return zero;
-)LFX"
-R"LFX(    uint table = LiberaPointSetWord(header + 24u);
+    uint table = LiberaPointSetWord(header + 24u);
     if (table == 0u) return zero;
     uint offset = LiberaPointSetWord(block + table + column);
     uint index = uint(location.y);
@@ -9053,10 +9053,10 @@ vec3 LiberaGpuSceneToEffect(uint row, vec3 view, bool direction)
     vec4 r0 = _FieldMappings[row];
     vec4 r1 = _FieldMappings[row + 1u];
     vec4 r2 = _FieldMappings[row + 2u];
-    vec3 local = direction ? view : view - vec3(r0.w, r1.w, r2.w);
-    // The rows are a rotation with a uniform scale: the inverse is the transpose over the squared scale.
 )LFX"
-R"LFX(    return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
+R"LFX(    vec3 local = direction ? view : view - vec3(r0.w, r1.w, r2.w);
+    // The rows are a rotation with a uniform scale: the inverse is the transpose over the squared scale.
+    return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
 }
 
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
@@ -9312,10 +9312,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
-        // Header word 12: Update ages particles by DeltaTime before the packet runs.
-        if (_Instructions[3u].x != 0u)
 )LFX"
-R"LFX(            p.positionAge.w += LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
+R"LFX(        // Header word 12: Update ages particles by DeltaTime before the packet runs.
+        if (_Instructions[3u].x != 0u)
+            p.positionAge.w += LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
     }
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {

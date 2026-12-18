@@ -90,6 +90,17 @@ LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_random_unit(uint32_t seed, 
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_instance_system_seed(uint32_t systemSeed, uint32_t instanceSeed);
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_particle_seed(uint32_t systemSeed, uint64_t id);
 
+/* #291: one operation of the GPU interpreter that reads only its operands, computed by the shader source itself
+   (GpuShared/GpuInterpreterCore.lsl LiberaGpuPureOperation with GpuSupport.lsl, LiberaMath.lsl and Random.lsl, compiled
+   into this library): the GPU's value, which the tools and the engine GPU references compare with. instruction: the
+   packet's eight words (op | type << 16, destination, a, b, c, d, aux, integer); an operand reference carries its
+   value type in bits 24-27. operands: a, b, c and d, four words each. constants: the packet's constant pool (Curve LUT
+   reads its table there). LIBERA_INVALID_ARGUMENT for an operation that needs the particle, the globals, the outputs
+   or a resource. A GPU may round differently (fused multiply-add, approximate reciprocal square root), so compare
+   with a tolerance, not bits. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pure_operation(const uint32_t instruction[8],
+    const uint32_t operands[16], const uint32_t* constants, uint32_t constantWords, uint32_t result[4]);
+
 #ifdef LIBERA_INTEROP_ASSERT
 LIBERA_INTEROP_ASSERT(sizeof(LiberaMathDeterminismReport) == 40 && LIBERA_INTEROP_ALIGNOF(LiberaMathDeterminismReport) == 8);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaVmOperationInfo) == 40 && LIBERA_INTEROP_ALIGNOF(LiberaVmOperationInfo) == 8);

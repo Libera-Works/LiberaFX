@@ -1,8 +1,8 @@
 using LiberaGpu.Core;
 
 // Particle Goal (#99, docs/design/particle-goal.md): Spring, Arrive and Arrive Progress lower to existing math,
-// and a declared Home records the Spawn position. A small managed evaluator runs the lowered kernels with the
-// reference math (GpuMath) to check the motion numerically.
+// and a declared Home records the Spawn position. A small managed evaluator runs the lowered kernels with the GPU
+// interpreter's values from Core (CoreGpu, #291) to check the motion numerically.
 internal static partial class Program
 {
     private static void VerifyGoals()
@@ -85,7 +85,7 @@ internal static partial class Program
                 var want = state["Home"][axis] + (state["Target"][axis] - state["Home"][axis]) * expected;
                 Check(Math.Abs(state["Position"][axis] - want) < 1e-5f, $"Arrive at age {age}, axis {axis}.");
             }
-            Check(Math.Abs(state["Color"][3] - GpuMath.Ease(age / 2, 9)) < 1e-5f, $"Arrive Progress at age {age} is eased.");
+            Check(Math.Abs(state["Color"][3] - CoreGpu.Scalar(GpuOp.Ease, age / 2, 9)) < 1e-5f, $"Arrive Progress at age {age} is eased.");
         }
         // A zero arrival time arrives at once instead of dividing by zero.
         var instant = Lower("@Position = arrive(@Home, @Target, @Age, 0, 0);", options);
@@ -127,10 +127,10 @@ internal static partial class Program
                 GpuOp.Max => Map(lane => Math.Max(Lane(0, lane), Lane(1, lane))),
                 GpuOp.LessThan => Map(lane => Lane(0, lane) < Lane(1, lane) ? 1 : 0),
                 GpuOp.Select => Map(lane => inputs[0][0] != 0 ? Lane(1, lane) : Lane(2, lane)),
-                GpuOp.Sqrt => Map(lane => GpuMath.Sqrt(Lane(0, lane))),
-                GpuOp.Saturate => Map(lane => GpuMath.Saturate(Lane(0, lane))),
-                GpuOp.Ease => Map(lane => GpuMath.Ease(Lane(0, lane), Lane(1, lane))),
-                GpuOp.Lerp => Map(lane => GpuMath.Lerp(Lane(0, lane), Lane(1, lane), Lane(2, lane))),
+                GpuOp.Sqrt => Map(lane => CoreGpu.Scalar(GpuOp.Sqrt, Lane(0, lane))),
+                GpuOp.Saturate => Map(lane => CoreGpu.Scalar(GpuOp.Saturate, Lane(0, lane))),
+                GpuOp.Ease => Map(lane => CoreGpu.Scalar(GpuOp.Ease, Lane(0, lane), Lane(1, lane))),
+                GpuOp.Lerp => Map(lane => CoreGpu.Scalar(GpuOp.Lerp, Lane(0, lane), Lane(1, lane), Lane(2, lane))),
                 GpuOp.Compose => inputs.SelectMany(input => input).ToArray(),
                 GpuOp.Component => [inputs[0][node.ComponentIndex!.Value]],
                 _ => throw new InvalidOperationException($"The goal evaluator does not run {node.Op}.")

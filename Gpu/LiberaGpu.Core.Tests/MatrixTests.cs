@@ -74,25 +74,35 @@ internal static partial class Program
         Check(GpuCompiler.Validate(With(identity)).Count == 0, "An unconnected Matrix pin validates (identity).");
         GpuCompiler.Compile(With(identity));
 
-        // 4. The reference port (CPU algorithm): position, Euler degrees, quaternion, scale with the reflection on X.
+        // 4. The GPU interpreter's Decompose Transform (the shader compiled into Core, #291): position, Euler degrees,
+        // quaternion, scale with the reflection on X.
         var cases = MathReferenceDecompose();
         var rotated = cases[0];
         Near(rotated.Position.X, 1, 1e-6f, "Translation x"); Near(rotated.Position.Y, 2, 1e-6f, "Translation y"); Near(rotated.Position.Z, -3, 1e-6f, "Translation z");
-        Near(rotated.RotationDegrees.X, 10, 1e-3f, "Roll"); Near(rotated.RotationDegrees.Y, -20, 1e-3f, "Pitch"); Near(rotated.RotationDegrees.Z, 30, 1e-3f, "Yaw");
+        Near(rotated.Rotation.X, 10, 1e-3f, "Roll"); Near(rotated.Rotation.Y, -20, 1e-3f, "Pitch"); Near(rotated.Rotation.Z, 30, 1e-3f, "Yaw");
         Near(rotated.Scale.X, 2, 1e-5f, "Scale x"); Near(rotated.Scale.Y, 0.5f, 1e-5f, "Scale y"); Near(rotated.Scale.Z, 1.5f, 1e-5f, "Scale z");
-        var q = GpuDecompose.QuaternionFromEuler(new(10, -20, 30));
-        Check(Vector4.Distance(rotated.Quaternion, q) < 1e-6f && MathF.Abs(q.Length() - 1) < 1e-6f, "The quaternion is the rotation's, unit length.");
+        var q = CoreGpu.Vm("QuaternionFromEuler", 10, -20, 30);
+        var expectedQuaternion = new Vector4(q[0], q[1], q[2], q[3]);
+        Check(Vector4.Distance(rotated.Quaternion, expectedQuaternion) < 1e-6f && MathF.Abs(rotated.Quaternion.Length() - 1) < 1e-6f,
+            "The quaternion is the rotation's (the CPU's Quaternion From Euler), unit length.");
         var mirrored = cases[1];
-        Check(mirrored.Valid && Vector3.Distance(mirrored.Scale, new(-1, 2, 3)) < 1e-5f && Vector3.Distance(mirrored.RotationDegrees, new(0, 0, 90)) < 1e-3f,
-            $"A reflection is a negative X scale ({mirrored.Scale}, {mirrored.RotationDegrees}).");
-        Check(cases[2].Valid && MathF.Abs(cases[2].RotationDegrees.Y - 90) < 1e-3f, "A gimbal-lock pitch decomposes.");
-        Check(cases[3].Valid && Vector3.Distance(cases[3].Scale, new(0.001f, 0.001f, 0.001f)) < 1e-8f, "A tiny uniform scale decomposes.");
-        Check(cases[4] == GpuDecomposed.Failure && cases[4].Output(4) == new Vector4(0, 0, 0, 1) && cases[4].Output(3) == Vector4.Zero,
-            "A shear is not TRS: zeros, the identity quaternion and Valid 0.");
-        Check(GpuDecompose.Decompose(Vector4.UnitX, Vector4.UnitY, Vector4.UnitZ, new(0, 0, 1, 1)) == GpuDecomposed.Failure,
-            "A projective row 3 is not TRS.");
+        var mirroredScale = new Vector3(mirrored.Scale.X, mirrored.Scale.Y, mirrored.Scale.Z);
+        var mirroredRotation = new Vector3(mirrored.Rotation.X, mirrored.Rotation.Y, mirrored.Rotation.Z);
+        Check(mirrored.Valid == 1 && Vector3.Distance(mirroredScale, new(-1, 2, 3)) < 1e-5f && Vector3.Distance(mirroredRotation, new(0, 0, 90)) < 1e-3f,
+            $"A reflection is a negative X scale ({mirroredScale}, {mirroredRotation}).");
+        Check(cases[2].Valid == 1 && MathF.Abs(cases[2].Rotation.Y - 90) < 1e-3f, "A gimbal-lock pitch decomposes.");
+        Check(cases[3].Valid == 1 && Vector3.Distance(new(cases[3].Scale.X, cases[3].Scale.Y, cases[3].Scale.Z), new(0.001f, 0.001f, 0.001f)) < 1e-8f,
+            "A tiny uniform scale decomposes.");
+        Check(cases[4].Valid == 0 && cases[4].Quaternion == new Vector4(0, 0, 0, 1) && cases[4].Position == Vector4.Zero &&
+            cases[4].Scale == Vector4.Zero, "A shear is not TRS: zeros, the identity quaternion and Valid 0.");
+        Check(CoreGpu.Decompose(Vector4.UnitX, Vector4.UnitY, Vector4.UnitZ, new(0, 0, 1, 1), 3).X == 0, "A projective row 3 is not TRS.");
     }
 
-    private static GpuDecomposed[] MathReferenceDecompose() => [.. DecomposeReferenceMatrices()
-        .Select(rows => GpuDecompose.Decompose(rows.Row0, rows.Row1, rows.Row2, new(0, 0, 0, 1)))];
+    private sealed record Decomposed(Vector4 Position, Vector4 Rotation, Vector4 Scale, float Valid, Vector4 Quaternion);
+
+    private static Decomposed[] MathReferenceDecompose() => [.. DecomposeReferenceMatrices().Select(rows =>
+    {
+        Vector4 Output(uint selector) => CoreGpu.Decompose(rows.Row0, rows.Row1, rows.Row2, new(0, 0, 0, 1), selector);
+        return new Decomposed(Output(0), Output(1), Output(2), Output(3).X, Output(4));
+    })];
 }

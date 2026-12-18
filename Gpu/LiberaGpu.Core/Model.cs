@@ -68,7 +68,7 @@ public enum GpuOp
     // #175 Emit Event (interpreter opcode 69): input condition; when it is > 0.5 the particle as it is now (the step's
     // start, after aging, as on the CPU) becomes a GPU Event Points event. The result is 0 and unused.
     EmitEvent = 69,
-    // #144 Fast math (interpreter opcodes 70-76; LiberaMath.lsl LiberaMathF*, Core LbFastMath, C# GpuShaderMath.F*):
+    // #144 Fast math (interpreter opcodes 70-76; LiberaMath.lsl LiberaMathF*, Core LbFastMath):
     // less accurate, faster, deterministic. Float lanes; nonfinite input or result gives zero, as Exp/Log/Pow.
     // FAtan2: inputs y, x. FPow: inputs a, b.
     FSin = 70, FCos = 71, FTan = 72, FExp = 73, FLog = 74, FAtan2 = 75, FPow = 76
@@ -94,7 +94,7 @@ public sealed record GpuProgram
     public uint Capacity { get; init; } = 4096;
     /// <summary>
     /// #213: the system Seed (null = 1, as a CPU Particle's default). With a particle's birth order it makes the particle's
-    /// Seed, the same number a CPU particle of the same Seed and order gets (<see cref="GpuRandom.ParticleSeed"/>).
+    /// Seed, the same number a CPU particle of the same Seed and order gets (Core's particleSeed, libera_random_particle_seed).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public uint? Seed { get; init; }

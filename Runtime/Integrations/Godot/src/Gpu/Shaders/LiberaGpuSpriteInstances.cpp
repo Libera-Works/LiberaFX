@@ -101,7 +101,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
+// Runtime/Core/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -287,10 +287,10 @@ float LiberaMathCos(float x)
 }
 float LiberaMathTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
 )LFX"
-R"LFX(    vec2 reduced = LiberaMathReduce(x);
+R"LFX(    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0) return x;
+    vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
@@ -415,7 +415,7 @@ vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y)
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -547,10 +547,10 @@ void LiberaSpriteFlipbook(uint part, float age, bool frameBlend, out vec4 curren
     vec4 f = LiberaSpriteRead(uint(h.z) + low * 2u);
     vec4 g = LiberaSpriteRead(uint(h.z) + low * 2u + 1u);
     current = vec4(f.yzw, g.x);
-    uint following = low + 1u < count ? low + 1u : (loop ? 0u : low);
-    vec4 nf = LiberaSpriteRead(uint(h.z) + following * 2u);
 )LFX"
-R"LFX(    vec4 ng = LiberaSpriteRead(uint(h.z) + following * 2u + 1u);
+R"LFX(    uint following = low + 1u < count ? low + 1u : (loop ? 0u : low);
+    vec4 nf = LiberaSpriteRead(uint(h.z) + following * 2u);
+    vec4 ng = LiberaSpriteRead(uint(h.z) + following * 2u + 1u);
     next = vec4(nf.yzw, ng.x);
     float start = low > 0u ? LiberaSpriteRead(uint(h.z) + (low - 1u) * 2u).x : 0.0;
     float fraction = f.x > start ? saturate((ticks - start) / (f.x - start)) : 0.0;

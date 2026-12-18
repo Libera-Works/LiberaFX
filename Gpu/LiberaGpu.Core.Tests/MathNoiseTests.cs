@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using LiberaGpu.Core;
 
 internal static partial class Program
 {
@@ -59,24 +60,24 @@ internal static partial class Program
         });
         Run("guarded scalar math numerical edges", () =>
         {
-            Near(LiberaGpu.Core.GpuMath.Mod(-5.5f, 2), -1.5f, 0, "Float mod follows dividend sign");
-            Check(LiberaGpu.Core.GpuMath.Mod(-5, 2) == -1 && LiberaGpu.Core.GpuMath.Mod(int.MinValue, -1) == 0, "Signed remainder and overflow guard");
-            Check(LiberaGpu.Core.GpuMath.Abs(int.MinValue) == int.MinValue, "Int abs wrapping minimum");
-            Check(LiberaGpu.Core.GpuMath.Sign(uint.MaxValue) == 1 && LiberaGpu.Core.GpuMath.Mod(uint.MaxValue, 0) == 0, "Exact uint guards");
+            Near(CoreGpu.Scalar(GpuOp.Mod, -5.5f, 2f), -1.5f, 0, "Float mod follows dividend sign");
+            Check(CoreGpu.Scalar(GpuOp.Mod, -5, 2) == -1 && CoreGpu.Scalar(GpuOp.Mod, int.MinValue, -1) == 0, "Signed remainder and overflow guard");
+            Check(CoreGpu.Scalar(GpuOp.Abs, int.MinValue) == int.MinValue, "Int abs wrapping minimum");
+            Check(CoreGpu.Scalar(GpuOp.Sign, uint.MaxValue) == 1u && CoreGpu.Scalar(GpuOp.Mod, uint.MaxValue, 0u) == 0u, "Exact uint guards");
             foreach (var (a, b) in new[] { (2.5f, 2f), (3.5f, 4f), (-2.5f, -2f), (-3.5f, -4f) })
-                Near(LiberaGpu.Core.GpuMath.Round(a), b, 0, "Ties-to-even round");
-            Near(LiberaGpu.Core.GpuMath.Frac(-1.25f), 0.75f, 0, "Frac is floor-relative");
-            Near(LiberaGpu.Core.GpuMath.Pow(-2, 3), -8, 1e-5f, "Negative integer power");
-            Check(LiberaGpu.Core.GpuMath.Pow(-2, 0.5f) == 0 && LiberaGpu.Core.GpuMath.Pow(0, 0) == 1 && LiberaGpu.Core.GpuMath.Pow(0, -1) == 0, "Power domain");
-            Check(LiberaGpu.Core.GpuMath.Exp(100) == 0 && LiberaGpu.Core.GpuMath.Sqrt(-1) == 0 && LiberaGpu.Core.GpuMath.Log(0) == 0, "Overflow/domain sanitization");
-            Near(LiberaGpu.Core.GpuMath.Lerp(0, 10, 2), 20, 0, "Lerp not clamped");
-            Near(LiberaGpu.Core.GpuMath.Smoothstep(0, 1, 0.5f), 0.5f, 0, "Smoothstep midpoint");
-            Check(LiberaGpu.Core.GpuMath.Smoothstep(1, 1, 1) == 0, "Equal-edge smoothstep");
-            Near(LiberaGpu.Core.GpuMath.Remap(3, new(0, 1), new(10, 20)), 40, 0, "Remap not clamped");
-            Check(LiberaGpu.Core.GpuMath.Remap(3, new(0, 0), new(10, 20)) == 0, "Degenerate remap");
-            Near(LiberaGpu.Core.GpuMath.Dot(new Vector3(1, 2, 3), new Vector3(4, 5, 6)), 32, 0, "Dot");
-            Near(LiberaGpu.Core.GpuMath.Dot(new Vector4(1, 2, 3, 4), new Vector4(5, 6, 7, 8)), 70, 0, "Four-component dot");
-            Check(LiberaGpu.Core.GpuMath.Cross(Vector3.UnitX, Vector3.UnitY) == Vector3.UnitZ, "Right-handed cross");
+                Near(CoreGpu.Scalar(GpuOp.Round, a), b, 0, "Ties-to-even round");
+            Near(CoreGpu.Scalar(GpuOp.Frac, -1.25f), 0.75f, 0, "Frac is floor-relative");
+            Near(CoreGpu.Scalar(GpuOp.Pow, -2f, 3f), -8, 1e-5f, "Negative integer power");
+            Check(CoreGpu.Scalar(GpuOp.Pow, -2f, 0.5f) == 0 && CoreGpu.Scalar(GpuOp.Pow, 0f, 0f) == 1 && CoreGpu.Scalar(GpuOp.Pow, 0f, -1f) == 0, "Power domain");
+            Check(CoreGpu.Scalar(GpuOp.Exp, 100f) == 0 && CoreGpu.Scalar(GpuOp.Sqrt, -1f) == 0 && CoreGpu.Scalar(GpuOp.Log, 0f) == 0, "Overflow/domain sanitization");
+            Near(CoreGpu.Scalar(GpuOp.Lerp, 0f, 10f, 2f), 20, 0, "Lerp not clamped");
+            Near(CoreGpu.Scalar(GpuOp.Smoothstep, 0f, 1f, 0.5f), 0.5f, 0, "Smoothstep midpoint");
+            Check(CoreGpu.Scalar(GpuOp.Smoothstep, 1f, 1f, 1f) == 0, "Equal-edge smoothstep");
+            Near(CoreGpu.Remap(3, new(0, 1), new(10, 20)), 40, 0, "Remap not clamped");
+            Check(CoreGpu.Remap(3, new(0, 0), new(10, 20)) == 0, "Degenerate remap");
+            Near(CoreGpu.Dot(new Vector3(1, 2, 3), new Vector3(4, 5, 6)), 32, 0, "Dot");
+            Near(CoreGpu.Dot(new Vector4(1, 2, 3, 4), new Vector4(5, 6, 7, 8)), 70, 0, "Four-component dot");
+            Check(CoreGpu.Cross(Vector3.UnitX, Vector3.UnitY) == Vector3.UnitZ, "Right-handed cross");
             foreach (var op in LiberaGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o is >= 19 and <= 36 && o is not (LiberaGpu.Core.GpuOp.Dot or LiberaGpu.Core.GpuOp.Cross or LiberaGpu.Core.GpuOp.Distance)))
                 foreach (var a in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
                     Check(ScalarMath(op, a, 2) == 0, $"Nonfinite math guard {op}");
@@ -196,37 +197,32 @@ internal static partial class Program
             Check(LiberaGpu.Core.GpuCompiler.Validate(wrongKind).Any(d => d.Code == "FlowMapResource"),
                 "Flow-map sampling cannot bind an ordinary Texture2D declaration");
         });
-        Run("noise range determinism derivatives and lattice continuity", () =>
+        Run("noise range determinism and lattice continuity", () =>
         {
-            float maxDerivativeError = 0;
+            // The values are the GPU interpreter's (the shader source compiled into Core, #291). The analytic derivatives
+            // are checked through curl's divergence below and by liberafx_gpu_reference_tests against the CPU nodes.
             bool seedVaries = false;
             foreach (uint seed in new[] { 0u, 7u, uint.MaxValue })
                 for (int i = 0; i < 30; i++)
                 {
                     var p = new Vector3(i * 0.173f - 2.11f, i * 0.239f + 0.417f, 1.73f - i * 0.127f);
-                    var sample = LiberaGpu.Core.GpuNoise.GradientNoiseDerivative3D(p, seed);
-                    Check(sample.Value is >= -1 and <= 1, "Gradient noise range");
-                    Check(LiberaGpu.Core.GpuNoise.GradientNoise3D(p, seed) == LiberaGpu.Core.GpuNoise.GradientNoise3D(p, seed), "Noise determinism");
-                    seedVaries |= MathF.Abs(sample.Value - LiberaGpu.Core.GpuNoise.GradientNoise3D(p, seed + 1)) > 1e-4f;
-                    const float h = 0.001f;
-                    foreach (var (axis, expected) in new[] { (Vector3.UnitX, sample.Derivative.X), (Vector3.UnitY, sample.Derivative.Y), (Vector3.UnitZ, sample.Derivative.Z) })
-                    {
-                        var central = (LiberaGpu.Core.GpuNoise.GradientNoise3D(p + axis * h, seed) - LiberaGpu.Core.GpuNoise.GradientNoise3D(p - axis * h, seed)) / (2 * h);
-                        maxDerivativeError = MathF.Max(maxDerivativeError, MathF.Abs(central - expected));
-                    }
+                    var value = CoreGpu.Noise(GpuOp.GradientNoise3D, p, seed);
+                    Check(value is >= -1 and <= 1, "Gradient noise range");
+                    Check(value == CoreGpu.Noise(GpuOp.GradientNoise3D, p, seed), "Noise determinism");
+                    seedVaries |= MathF.Abs(value - CoreGpu.Noise(GpuOp.GradientNoise3D, p, seed + 1)) > 1e-4f;
                     for (int octaves = 1; octaves <= 8; octaves++)
                     {
-                        float fbm = LiberaGpu.Core.GpuNoise.Fbm(p, seed, octaves);
-                        float turbulence = LiberaGpu.Core.GpuNoise.Turbulence(p, seed, octaves);
-                        var curl = LiberaGpu.Core.GpuNoise.CurlNoise(p, seed, octaves);
+                        float fbm = CoreGpu.Noise(GpuOp.Fbm, p, seed, octaves);
+                        float turbulence = CoreGpu.Noise(GpuOp.Turbulence, p, seed, octaves);
+                        var curl = CoreGpu.CurlNoise(p, seed, octaves);
                         Check(fbm is >= -1 and <= 1 && turbulence is >= 0 and <= 1, "Fractal output ranges");
                         Check(MathF.Abs(curl.X) <= 1.6f && MathF.Abs(curl.Y) <= 1.6f && MathF.Abs(curl.Z) <= 1.6f, "Curl component bound (not vector normalization)");
                     }
                 }
-            Check(seedVaries && maxDerivativeError < 0.0015f, $"Seed variation and analytic derivatives {maxDerivativeError}");
-            var left = LiberaGpu.Core.GpuNoise.GradientNoiseDerivative3D(new(-0.0001f, 0.23f, 0.47f), 3);
-            var right = LiberaGpu.Core.GpuNoise.GradientNoiseDerivative3D(new(0.0001f, 0.23f, 0.47f), 3);
-            Check(MathF.Abs(left.Value - right.Value) < 0.001f && Vector3.Distance(left.Derivative, right.Derivative) < 0.003f, "C1 lattice boundary");
+            Check(seedVaries, "Seed variation");
+            var left = CoreGpu.Noise(GpuOp.GradientNoise3D, new(-0.0001f, 0.23f, 0.47f), 3);
+            var right = CoreGpu.Noise(GpuOp.GradientNoise3D, new(0.0001f, 0.23f, 0.47f), 3);
+            Check(MathF.Abs(left - right) < 0.001f, "Continuous across a lattice boundary");
         });
         Run("curl noise RMS magnitude is about 0.5 for every octave count and gain", () =>
         {
@@ -242,7 +238,7 @@ internal static partial class Program
                     double sum = 0, longest = 0;
                     foreach (var p in points)
                     {
-                        var length = LiberaGpu.Core.GpuNoise.CurlNoise(p, 17, octaves, gain).Length();
+                        var length = CoreGpu.CurlNoise(p, 17, octaves, gain).Length();
                         sum += length * length;
                         longest = Math.Max(longest, length);
                     }
@@ -257,9 +253,9 @@ internal static partial class Program
             for (int i = 0; i < 25; i++)
             {
                 var p = new Vector3(0.123f + i * 0.091f, 0.456f - i * 0.063f, -0.789f + i * 0.043f);
-                var dx = (LiberaGpu.Core.GpuNoise.CurlNoise(p + Vector3.UnitX * h, 7, 3) - LiberaGpu.Core.GpuNoise.CurlNoise(p - Vector3.UnitX * h, 7, 3)) / (2 * h);
-                var dy = (LiberaGpu.Core.GpuNoise.CurlNoise(p + Vector3.UnitY * h, 7, 3) - LiberaGpu.Core.GpuNoise.CurlNoise(p - Vector3.UnitY * h, 7, 3)) / (2 * h);
-                var dz = (LiberaGpu.Core.GpuNoise.CurlNoise(p + Vector3.UnitZ * h, 7, 3) - LiberaGpu.Core.GpuNoise.CurlNoise(p - Vector3.UnitZ * h, 7, 3)) / (2 * h);
+                var dx = (CoreGpu.CurlNoise(p + Vector3.UnitX * h, 7, 3) - CoreGpu.CurlNoise(p - Vector3.UnitX * h, 7, 3)) / (2 * h);
+                var dy = (CoreGpu.CurlNoise(p + Vector3.UnitY * h, 7, 3) - CoreGpu.CurlNoise(p - Vector3.UnitY * h, 7, 3)) / (2 * h);
+                var dz = (CoreGpu.CurlNoise(p + Vector3.UnitZ * h, 7, 3) - CoreGpu.CurlNoise(p - Vector3.UnitZ * h, 7, 3)) / (2 * h);
                 max = MathF.Max(max, MathF.Abs(dx.X + dy.Y + dz.Z));
             }
             Check(max < 0.0015f, $"Curl central-difference divergence {max}");
@@ -269,15 +265,15 @@ internal static partial class Program
         {
             foreach (var p in new[] { new Vector3(float.NaN, 0, 0), new(float.PositiveInfinity, 0, 0), new(1048577, 0, 0) })
             {
-                Check(LiberaGpu.Core.GpuNoise.GradientNoise3D(p) == 0 && LiberaGpu.Core.GpuNoise.Fbm(p) == 0 &&
-                    LiberaGpu.Core.GpuNoise.Turbulence(p) == 0 && LiberaGpu.Core.GpuNoise.CurlNoise(p) == Vector3.Zero, "Invalid noise domain zero");
+                Check(CoreGpu.Noise(GpuOp.GradientNoise3D, p) == 0 && CoreGpu.Noise(GpuOp.Fbm, p) == 0 &&
+                    CoreGpu.Noise(GpuOp.Turbulence, p) == 0 && CoreGpu.CurlNoise(p) == Vector3.Zero, "Invalid noise domain zero");
             }
             foreach (int octave in new[] { int.MinValue, 0, 9, int.MaxValue })
-                Check(LiberaGpu.Core.GpuNoise.CurlNoise(new(1, 2, 3), 3, octave) == Vector3.Zero && LiberaGpu.Core.GpuNoise.Fbm(new(1, 2, 3), 3, octave) == 0, "Octaves never unbounded");
+                Check(CoreGpu.CurlNoise(new(1, 2, 3), 3, octave) == Vector3.Zero && CoreGpu.Noise(GpuOp.Fbm, new(1, 2, 3), 3, octave) == 0, "Octaves never unbounded");
             foreach (float gain in new[] { -1f, 1.1f, float.NaN, float.PositiveInfinity })
-                Check(LiberaGpu.Core.GpuNoise.Turbulence(new(1, 2, 3), 3, 4, gain) == 0, "Gain guard");
-            Check(LiberaGpu.Core.GpuNoise.Fbm(new(8193, 0, 0), 0, 8) == 0, "Highest octave coordinate bound");
-            Near(LiberaGpu.Core.GpuNoise.Fbm(new(0.2f, 0.3f, 0.4f), 7, 8, 0), LiberaGpu.Core.GpuNoise.Fbm(new(0.2f, 0.3f, 0.4f), 7, 1, 0), 0, "Zero gain leaves first octave");
+                Check(CoreGpu.Noise(GpuOp.Turbulence, new(1, 2, 3), 3, 4, gain) == 0, "Gain guard");
+            Check(CoreGpu.Noise(GpuOp.Fbm, new(8193, 0, 0), 0, 8) == 0, "Highest octave coordinate bound");
+            Near(CoreGpu.Noise(GpuOp.Fbm, new(0.2f, 0.3f, 0.4f), 7, 8, 0), CoreGpu.Noise(GpuOp.Fbm, new(0.2f, 0.3f, 0.4f), 7, 1, 0), 0, "Zero gain leaves first octave");
         });
         Run("append-only typed packet operands for math and noise", () =>
         {
@@ -314,27 +310,13 @@ internal static partial class Program
             Check((uint)LiberaGpu.Core.GpuInstructionOpcode.WriteAttribute == 18 && (int)LiberaGpu.Core.GpuOp.CurlNoise == 40, "Store18 reservation");
         });
     }
+    // The GPU interpreter's value of a scalar operation (Core, libera_gpu_pure_operation; #291).
     private static float ScalarMath(LiberaGpu.Core.GpuOp op, float a, float b) => op switch
     {
-        LiberaGpu.Core.GpuOp.Abs => LiberaGpu.Core.GpuMath.Abs(a),
-        LiberaGpu.Core.GpuOp.Floor => LiberaGpu.Core.GpuMath.Floor(a),
-        LiberaGpu.Core.GpuOp.Ceil => LiberaGpu.Core.GpuMath.Ceil(a),
-        LiberaGpu.Core.GpuOp.Round => LiberaGpu.Core.GpuMath.Round(a),
-        LiberaGpu.Core.GpuOp.Frac => LiberaGpu.Core.GpuMath.Frac(a),
-        LiberaGpu.Core.GpuOp.Mod => LiberaGpu.Core.GpuMath.Mod(a, b),
-        LiberaGpu.Core.GpuOp.Sign => LiberaGpu.Core.GpuMath.Sign(a),
-        LiberaGpu.Core.GpuOp.Pow => LiberaGpu.Core.GpuMath.Pow(a, b),
-        LiberaGpu.Core.GpuOp.Sqrt => LiberaGpu.Core.GpuMath.Sqrt(a),
-        LiberaGpu.Core.GpuOp.Exp => LiberaGpu.Core.GpuMath.Exp(a),
-        LiberaGpu.Core.GpuOp.Log => LiberaGpu.Core.GpuMath.Log(a),
-        LiberaGpu.Core.GpuOp.Lerp => LiberaGpu.Core.GpuMath.Lerp(a, b, 0.25f),
-        LiberaGpu.Core.GpuOp.Smoothstep => LiberaGpu.Core.GpuMath.Smoothstep(-1, 1, a),
-        LiberaGpu.Core.GpuOp.Remap => LiberaGpu.Core.GpuMath.Remap(a, new(-1, 1), new(0, 10)),
-        LiberaGpu.Core.GpuOp.Saturate => LiberaGpu.Core.GpuMath.Saturate(a),
-        LiberaGpu.Core.GpuOp.Sin => LiberaGpu.Core.GpuShaderMath.Sin(a),
-        LiberaGpu.Core.GpuOp.Cos => LiberaGpu.Core.GpuShaderMath.Cos(a),
-        >= LiberaGpu.Core.GpuOp.FSin and <= LiberaGpu.Core.GpuOp.FPow => LiberaGpu.Core.GpuMath.Fast(op, a, b),
-        _ => throw new InvalidOperationException()
+        LiberaGpu.Core.GpuOp.Lerp => CoreGpu.Scalar(op, a, b, 0.25f),
+        LiberaGpu.Core.GpuOp.Smoothstep => CoreGpu.Scalar(op, -1, 1, a),
+        LiberaGpu.Core.GpuOp.Remap => CoreGpu.Remap(a, new(-1, 1), new(0, 10)),
+        _ => CoreGpu.Scalar(op, a, b)
     };
     private static float[] Array(Vector3 p) => [p.X, p.Y, p.Z];
     private static void ExportReferenceCases(string directory)
@@ -355,10 +337,10 @@ internal static partial class Program
             label = x.Label,
             inputPosition = Array(x.P),
             seed = x.Seed,
-            expectedPosition = Array(LiberaGpu.Core.GpuNoise.CurlNoise(x.P, x.Seed, 3, 0.5f)),
-            expectedVelocity = new[] { LiberaGpu.Core.GpuNoise.GradientNoise3D(x.P, x.Seed), LiberaGpu.Core.GpuNoise.Fbm(x.P, x.Seed, 3, 0.5f), LiberaGpu.Core.GpuNoise.Turbulence(x.P, x.Seed, 3, 0.5f) },
-            expectedColor = new[] { LiberaGpu.Core.GpuNoise.GradientNoise3D(x.P, unchecked(x.Seed + 1)), LiberaGpu.Core.GpuNoise.Fbm(x.P, x.Seed, 8, 1), LiberaGpu.Core.GpuNoise.Turbulence(x.P, x.Seed, 8, 1), 1f },
-            expectedSize = new[] { LiberaGpu.Core.GpuNoise.Fbm(x.P, x.Seed, 1, 0), LiberaGpu.Core.GpuNoise.Turbulence(x.P, x.Seed, 1, 0) }
+            expectedPosition = Array(CoreGpu.CurlNoise(x.P, x.Seed, 3, 0.5f)),
+            expectedVelocity = new[] { CoreGpu.Noise(GpuOp.GradientNoise3D, x.P, x.Seed), CoreGpu.Noise(GpuOp.Fbm, x.P, x.Seed, 3, 0.5f), CoreGpu.Noise(GpuOp.Turbulence, x.P, x.Seed, 3, 0.5f) },
+            expectedColor = new[] { CoreGpu.Noise(GpuOp.GradientNoise3D, x.P, unchecked(x.Seed + 1)), CoreGpu.Noise(GpuOp.Fbm, x.P, x.Seed, 8, 1), CoreGpu.Noise(GpuOp.Turbulence, x.P, x.Seed, 8, 1), 1f },
+            expectedSize = new[] { CoreGpu.Noise(GpuOp.Fbm, x.P, x.Seed, 1, 0), CoreGpu.Noise(GpuOp.Turbulence, x.P, x.Seed, 1, 0) }
         }).ToArray();
         var options = new JsonSerializerOptions { WriteIndented = true };
         File.WriteAllText(Path.Combine(directory, "noise.reference.json"), JsonSerializer.Serialize(new { floatTolerance = 0.0002, finiteDifferenceEpsilon = h, divergenceTolerance = 0.006, cases }, options));
@@ -369,9 +351,9 @@ internal static partial class Program
                 // ±1e30 also covers the 2 pi wrap of huge angles: its products are exact, so GPUs that fuse its
                 // multiply-subtract give the same wrapped angle as the CPU (LiberaMathWrapTwoPi).
                 var a = new Vector3(1, 2, 3); var b = new Vector3(4, 5, 6);
-                float[] expected = op == LiberaGpu.Core.GpuOp.Cross ? Array(LiberaGpu.Core.GpuMath.Cross(a, b)) :
-                    op == LiberaGpu.Core.GpuOp.Dot ? [LiberaGpu.Core.GpuMath.Dot(a, b)] :
-                    op == LiberaGpu.Core.GpuOp.Distance ? [LiberaGpu.Core.GpuMath.Distance(a, b)] :
+                float[] expected = op == LiberaGpu.Core.GpuOp.Cross ? Array(CoreGpu.Cross(a, b)) :
+                    op == LiberaGpu.Core.GpuOp.Dot ? [CoreGpu.Dot(a, b)] :
+                    op == LiberaGpu.Core.GpuOp.Distance ? [CoreGpu.Distance(a, b)] :
                     inputs.Select((x, i) => ScalarMath(op, x, new[] { 0.5f, 2, -2, 0 }[i])).ToArray();
                 mathCases.Add(new
                 {
@@ -384,14 +366,13 @@ internal static partial class Program
                 });
             }
         // #182 Decompose Transform: rotation with non-uniform scale, a reflection (negative scale), a gimbal-lock pitch,
-        // a tiny uniform scale and a shear (not TRS: zeros, quaternion identity, Valid 0). Expected values are the CPU
-        // algorithm's (GpuDecompose is its port; --matrix-nodes checks the native CPU against the same matrices).
+        // a tiny uniform scale and a shear (not TRS: zeros, quaternion identity, Valid 0). Expected values are the shader's
+        // own, compiled into Core (#291); --matrix-nodes checks the native CPU against the same matrices.
         foreach (var (row0, row1, row2) in DecomposeReferenceMatrices())
         {
-            var result = LiberaGpu.Core.GpuDecompose.Decompose(row0, row1, row2, new(0, 0, 0, 1));
             for (var selector = 0; selector < LiberaGpu.Core.GpuOperationRegistry.DecomposeOutputs.Count; selector++)
             {
-                var value = result.Output(selector);
+                var value = CoreGpu.Decompose(row0, row1, row2, new(0, 0, 0, 1), (uint)selector);
                 var output = LiberaGpu.Core.GpuOperationRegistry.DecomposeOutputs[selector];
                 mathCases.Add(new
                 {
@@ -415,9 +396,7 @@ internal static partial class Program
     {
         (Vector4, Vector4, Vector4) Trs(Vector3 degrees, Vector3 scale, float x)
         {
-            var r = LiberaGpu.Core.GpuDecompose.Rotation(degrees);
-            return (new(r[0] * scale.X, r[1] * scale.Y, r[2] * scale.Z, x), new(r[3] * scale.X, r[4] * scale.Y, r[5] * scale.Z, 2),
-                new(r[6] * scale.X, r[7] * scale.Y, r[8] * scale.Z, -3));
+            return CoreGpu.ComposeTrs(new(x, 2, -3), degrees, scale);
         }
         return
         [

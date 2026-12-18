@@ -589,8 +589,8 @@ internal static partial class Program
                     GpuOp.Div => Map(lane => Lane(1, lane) == 0 ? 0 : Lane(0, lane) / Lane(1, lane)),
                     GpuOp.Min => Map(lane => Math.Min(Lane(0, lane), Lane(1, lane))),
                     GpuOp.Max => Map(lane => Math.Max(Lane(0, lane), Lane(1, lane))),
-                    GpuOp.Mod => Map(lane => GpuMath.Mod(Lane(0, lane), Lane(1, lane))),
-                    GpuOp.Floor => Map(lane => GpuMath.Floor(Lane(0, lane))),
+                    GpuOp.Mod => Map(lane => CoreGpu.Scalar(GpuOp.Mod, Lane(0, lane), Lane(1, lane))),
+                    GpuOp.Floor => Map(lane => CoreGpu.Scalar(GpuOp.Floor, Lane(0, lane))),
                     GpuOp.Compose => inputs.SelectMany(input => input).ToArray(),
                     GpuOp.Component => [inputs[0][node.ComponentIndex!.Value]],
                     _ => throw new InvalidOperationException($"The constraint twin does not run {node.Op}.")

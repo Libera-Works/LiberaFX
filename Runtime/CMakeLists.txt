@@ -191,6 +191,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropGpuVerification.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropMath.cpp)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/Core/Gpu/GpuReference.cmake")
     target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp Core/LbInteropGpuPayload.cpp Core/LbInteropFrameInputs.cpp Core/LbInteropLiveGame.cpp
         Core/LbInteropAssetOverrides.cpp Core/LbInteropCustomNodes.cpp Core/LbInteropPlayback.cpp
         Core/LbInteropAdapters.cpp Core/LbInteropPreview.cpp

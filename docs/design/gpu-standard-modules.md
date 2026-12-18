@@ -54,5 +54,5 @@ position step, Velocity over Life, Color over Life (fades), Size over Life and R
   - Unity `LiberaGpuModulesVerification`
 
 Random modules are checked by the same comparison: the sample's random Life, size and rotation give each GPU particle the
-CPU values of its birth order (decision b, #213). `--gpu-modules` also checks the CPU row's Life against the C# twin of
-the rule.
+CPU values of its birth order (decision b, #213). `--gpu-modules` also checks the CPU row's Life against the rule as Core
+computes it (`libera_random_*`, #291).

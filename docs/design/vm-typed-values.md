@@ -1112,8 +1112,8 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - **GPU math.** `Runtime/Shared/Shaders/GpuShared/LiberaMath.lsl` holds float-only, fixed-order sin, cos, tan, exp,
     exp2, log, log2, pow, atan, atan2, asin and acos, plus vector helpers. Every `.lsl` calls them instead of the
     hardware functions: 14 modules import the file. The GPU interpreter's Sin and Cos run per lane. Results no longer
-    depend on the GPU vendor's transcendental approximations. The C# twin is `Gpu/LiberaGpu.Core/GpuShaderMath.cs`;
-    `GpuMath` Exp/Log/Pow/Ease use it.
+    depend on the GPU vendor's transcendental approximations. The tools read the interpreter's values from this source
+    compiled into Core (`libera_gpu_pure_operation`, #291); no C# copy exists.
   - **Tolerance (accurate GPU functions against Core's double-evaluated `LbDeterministicMath`), measured by
     `liberafx_gpu_math_parity_tests`.** The `.lsl` is compiled as C++, with float literals suffixed at configure
     time. Error is measured relative to max(|expected|, 1):
@@ -1153,7 +1153,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
       - Interpreter: the VM table group `FastFunction`, appended after the existing groups so no opcode moved.
         System opcodes are numbered after the table, so they shifted by 7 (pre-release, `versions = 1`).
       - GPU: opcodes 70-76, `LiberaMathF*`.
-      - C#: `GpuShaderMath.F*`.
+      - Tools: `libera_gpu_pure_operation` (the `.lsl` compiled into Core, #291).
       - Render Graph: lowering to the same GPU ops.
     - Every place that offers Sin offers the F nodes too (`places` as Sin).
     - The Fast algorithms are the same in Core, `.lsl` and C#:

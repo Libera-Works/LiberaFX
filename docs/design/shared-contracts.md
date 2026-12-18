@@ -60,8 +60,8 @@ fine. What is missing is one record per **operation** that both number spaces ha
 
 ### 2.3 Values computed twice (C# and native)
 
-C# copies of runtime maths, all in the GPU converter project. Production converter code does not call them; only tests
-and a few constants do.
+C# copies of runtime maths, all in the GPU converter project, as found on 2026-12-17. Production converter code did not
+call them; only tests and a few constants did. **Stage 1c removed every row below except the SDF bake** (§4).
 
 | C# | Native twin | Used by |
 |---|---|---|
@@ -212,9 +212,18 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
   C# evaluator gave them, so the move kept every bit. `ExpandWeightedCurves` (splitting weighted segments for the
   package) still computes in C#; it moves next.
 - Constant folding in the #270 converter IR (pass 4) uses `libera_vm_evaluate`, in the editor and in the CLI alike.
-- C# twins (`GpuMath`, `GpuShaderMath`, `GpuDecompose`, `GpuNoise`, the value functions of `GpuRandom`) are deleted
-  once their callers move. The `.lsl` stays checked by the C++ shim (`GpuMathParityTests`) and the engine GPU suites,
-  which compare against Core directly.
+- The GPU interpreter's operand-only operations (`LiberaGpuPureOperation` in `GpuInterpreterCore.lsl`, with
+  `GpuSupport.lsl`, `LiberaMath.lsl` and `Random.lsl`) are compiled **from the shader source** into `liberafx_native`
+  and exposed as `libera_gpu_pure_operation` (`Runtime/Core/Gpu/`: `GpuReference.cmake` turns the shader text into C++
+  at configure time, `LbLslCpp.h` is the small shader-language layer). So the GPU's expected values have one source,
+  the shader itself: the gpu-core tests (`Gpu/LiberaGpu.Core.Tests/CoreGpu.cs`) and the engine reference cases
+  (`math.reference.json`, `noise.reference.json`, written by `--export`) read it there. A GPU may still round differently
+  (fused multiply-add, approximate `rsqrt`), so the engines compare with the tolerance the cases state.
+  `liberafx_gpu_reference_tests` checks it against Core's CPU functions (fast maths bit for bit, noise against the CPU
+  noise nodes). The exported reference values moved by at most 1e-5 (the Decompose test matrices now come from
+  Core's Compose Transform); the noise cases are identical.
+- The C# twins `GpuMath`, `GpuShaderMath`, `GpuDecompose`, `GpuNoise` and the value functions of `GpuRandom` are
+  deleted (stage 1c). `GpuRandom` keeps the reserved samples and streams the compiler writes into programs.
 
 ## 5. CPU / GPU difference tests over the whole operator set
 

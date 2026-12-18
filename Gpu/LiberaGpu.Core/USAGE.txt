@@ -242,8 +242,9 @@ Shared frontends / support / verification:
   Graph -> generated DSL -> typed IR preserves mapped node IDs for new ops too.
   Portable math/noise helpers live in the shader SDK (.lsl) and are compiled
     into the shared interpreter for every engine.
-  GpuNoise/GpuMath are CPU numerical references for validation, NOT a CPU
-    particle runtime or automatic engine fallback.
+  The GPU interpreter's operand-only maths are read for validation through the
+    native library (libera_gpu_pure_operation, #291), NOT a CPU particle runtime
+    or automatic engine fallback.
   CreateNoiseProbe/CreateNoiseGuardProbe/CreateMathProbe produce validation IR.
     MathProbe has18 separate kernels; default flow references abs only. A harness
     can select each kernel by metadata ID and reset inputs before dispatch.

@@ -9,8 +9,8 @@
 // #144 Fast math (the FSin family). Float only: every step is one IEEE float operation (or an exact integer/bit
 // operation), written in a fixed order with contraction off, so x64 and ARM64 give the same bits. One reduction and
 // one low-degree minimax polynomial per function, without branches on the data. The same algorithm, constant for
-// constant, is the .lsl module (Runtime/Shared/Shaders/GpuShared/LiberaMath.lsl, LiberaMathF*) and the C# twin
-// (Gpu/LiberaGpu.Core/GpuShaderMath.cs, F*). docs/design/vm-typed-values.md, "Fast math".
+// constant, is the .lsl module (Runtime/Shared/Shaders/GpuShared/LiberaMath.lsl, LiberaMathF*).
+// docs/design/vm-typed-values.md, "Fast math".
 namespace liberafx::math::fast
 {
 namespace fast_math_detail
