@@ -69,6 +69,7 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotRenderTargetLayers.cpp
     src/Render/LiberaFxGodotBounds.cpp
     src/Render/LiberaFxGodotDrawOrder.cpp
+    src/Render/LiberaFxGodotSharedMaterials.cpp
     src/Render/LiberaFxGodotRenderSubmission.cpp
     src/Render/LiberaFxGodotDrawVisibility.cpp
     src/Render/LiberaFxGodotCpuSpritesGpu.cpp

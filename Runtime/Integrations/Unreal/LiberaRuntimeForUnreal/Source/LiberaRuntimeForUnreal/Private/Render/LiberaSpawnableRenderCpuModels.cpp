@@ -3,6 +3,7 @@
 // instanced primitive, or to UV6/UV7 on the vertex-expansion route (#285 stage 2, LiberaSpawnableRenderCpuModelsGpu.cpp:
 // the route follows the materials, which the plugin never changes).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSharedMaterials.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "Render/LiberaCameraProjection.h"
 #include "LiberaProceduralMaterial.h"
@@ -109,7 +110,10 @@ bool FLiberaSpawnableRenderState::FImpl::MakeModelMaterials(const FDraw& draw,
         auto* material = draw.Materials[slot].Get();
         if (parameterized)
         {
-            auto* instance = UMaterialInstanceDynamic::Create(material, &Owner);
+            // #300: one instance for every effect, unless an input is wired (UpdateModelMaterialInputs sets it each frame).
+            const auto constant = !draw.Inputs.ContainsByPredicate(
+                [&](const auto& input) { return input.bMaterial && input.Slot == slot && input.Source.IsValid(); });
+            auto* instance = UMaterialInstanceDynamic::Create(material, constant ? static_cast<UObject*>(GetTransientPackage()) : &Owner);
             if (!instance) return Fail(TEXT("Could not create a CPU model material."));
             for (const auto& input : draw.Inputs)
             {
@@ -120,7 +124,7 @@ bool FLiberaSpawnableRenderState::FImpl::MakeModelMaterials(const FDraw& draw,
             }
             for (const auto& texture : draw.Textures)
                 if (texture.Slot == slot) instance->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
-            material = instance;
+            material = constant ? LiberaSharedMaterials::Share(instance) : instance;
         }
         // The material is never changed (#285): no usage flag is set; the route follows the flags it has.
         materials.Emplace(material);

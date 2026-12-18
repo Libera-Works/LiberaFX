@@ -15,6 +15,8 @@ using LiberaFx.Services.Samples;
 //   engine-fountain-particle-color-1k.lfxp  #265: sim-1k whose Procedural Material's colour is a per-particle
 //                                    value (Spawn's random direction in Custom 0-2, linked to a material
 //                                    Parameter): a batch that loses its members' material values draws differently
+//   engine-fountain-time-1k.lfxp     #300: sim-1k whose Procedural Material's colour is half the effect's local time:
+//                                    effects of different ages share one draw and must each keep their own time
 //   engine-fountain-template.lfxp    #151 stage 0: the engine's Fountain template rebuilt at 10000/s
 //                                    (EngineComparisonTemplateFixture)
 //   engine-fountain-spec.json        the sample's values (lifetime, size, colour, velocity, gravity, curves, rates)
@@ -67,6 +69,9 @@ internal static class EngineComparisonFixtures
             if (label == "1k")
                 File.WriteAllBytes(Path.Combine(directory, "engine-fountain-particle-color-1k.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithParticleColor(variant))));
+            if (label == "1k")
+                File.WriteAllBytes(Path.Combine(directory, "engine-fountain-time-1k.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithTimeColor(variant))));
         }
         var saved = SharedPointNames.Current;
         SharedPointNames.Current = [new SharedPointName(PointsId, PointsName, [])];
@@ -165,6 +170,36 @@ internal static class EngineComparisonFixtures
                 return node with { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != ParticleMaterialBindings.ParameterId),
                     new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(TintId, "Custom", 0, "XYZ")]))] };
             return node;
+        }).ToArray() };
+        return Rewrite(graph);
+    }
+
+    // Every colour channel = local time x 0.5 (below 1 for the first two seconds); alpha = the texture's.
+    static GraphSnapshot WithTimeColor(GraphSnapshot graph)
+    {
+        var half = ProceduralResourceSchema.CreatePixel(1, 0) with { Id = new("30000000-0000-0000-0000-000000000003"), Values = [.5f, .5f, .5f, 1, 0, 0, 0, 0, 0, 0, 0, 0] };
+        var recipe = new ProceduralRecipe
+        {
+            Operations =
+            [
+                new() { Id = new("30000000-0000-0000-0000-000000000001"), Kind = 30 }, // Texture Sample
+                ProceduralResourceSchema.CreatePixel(2, 0) with { Id = new("30000000-0000-0000-0000-000000000002") }, // Time
+                half,
+                ProceduralResourceSchema.CreatePixel(18, 2) with { Id = new("30000000-0000-0000-0000-000000000004"), InputB = 3 }, // Multiply
+            ],
+            OutputRegister = 1,
+            OutputChannels =
+            [
+                new() { Register = 4, Channel = 0 }, new() { Register = 4, Channel = 1 },
+                new() { Register = 4, Channel = 2 }, new() { Register = 1, Channel = 3 },
+            ],
+        };
+        GraphSnapshot Rewrite(GraphSnapshot current) => current with { Nodes = current.Nodes.Select(node =>
+        {
+            node = node with { ChildGraph = node.ChildGraph is { } nested ? Rewrite(nested) : null };
+            return node.Kind.Value != "ProceduralMaterial" ? node : node with { Parameters =
+                [.. (node.Parameters ?? []).Where(item => item.Id != "proceduralState"),
+                    new("proceduralState", "string", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
         }).ToArray() };
         return Rewrite(graph);
     }

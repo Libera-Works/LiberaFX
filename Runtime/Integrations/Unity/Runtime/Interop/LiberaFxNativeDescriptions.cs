@@ -308,7 +308,7 @@ namespace LiberaFx.Unity
         internal const uint DrawHasDrawMatrix = 1u << 0, DrawHasSpriteAnimation = 1u << 1, DrawHasProceduralTexture = 1u << 2,
             DrawHasProceduralMaterial = 1u << 3, DrawHasProceduralModel = 1u << 4, DrawFrameBlend = 1u << 5,
             DrawModelBillboard = 1u << 6, DrawHasRenderGraph = 1u << 7;
-        internal const uint DrawStringMaterial = 0, DrawStringTargetSlot = 1, DrawStringText = 2, DrawStringModelAsset = 3;
+        internal const uint DrawStringMaterial = 0, DrawStringTargetSlot = 1, DrawStringText = 2, DrawStringModelAsset = 3, DrawStringUnmerged = 6;
         internal const uint ListMaterials = 0, ListTextures = 1, ListInputs = 2, ListModelMaterials = 3, ListModelTextures = 4,
             ListModelInputs = 5, ListSpriteAnimation = 6, ListMaterialCustomSlots = 7, ListRibbonPoints = 8, ListRibbonProgram = 9;
 

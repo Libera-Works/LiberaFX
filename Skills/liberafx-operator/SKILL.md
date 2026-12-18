@@ -1364,6 +1364,11 @@ particleFields, instanceFluid, worldFields). `storage` (`sharedGpuPool` or
 These are current limits of the batch that are being extended:
 mention them when the user asks why many hits cost GPU time, but never tell the
 user to avoid those nodes.
+Materials (#300): `unmerged` lists each Sprite, Model or Decal Renderer whose
+Engine Material has a parameter wired to the graph (`nodeId`, `name`, `reason`).
+Every effect then keeps its own material, so its draws do not merge with other
+effects. When the user spawns many of them, suggest a constant parameter or the
+per-particle colour instead.
 CPU cost (#271, `cpuCost`, on by default): `libera_statistics` also times the
 effect's CPU side on this machine after a 1 s warm-up, on 1 thread (`single`)
 and on up to 8 threads (`parallel`): `meanMs` / `p95Ms` / `maxMs` a frame and

@@ -49,7 +49,9 @@ enum {
     /* #151 2b CPU sprites (liberafx/LbInteropCpuSpriteGpu.h): why the sprite has no GPU program, and why its Auto
        bounds cannot come from the CPU positions (empty when they can). */
     LIBERA_DRAW_STRING_GPU_RENDER_FALLBACK = 4,
-    LIBERA_DRAW_STRING_BOUNDS_FALLBACK = 5
+    LIBERA_DRAW_STRING_BOUNDS_FALLBACK = 5,
+    /* #300 sprite, model, decal: why each effect keeps its own material, so its draws do not merge (empty when shared). */
+    LIBERA_DRAW_STRING_UNMERGED = 6
 };
 /* Lists of a draw. The MODEL_* lists are the model's after the Material pin merge. */
 enum {

@@ -269,6 +269,15 @@ struct FLiberaEffectStatistics
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     TArray<FString> NotDrawn;
 
+    /** #300: renderers whose material is this effect's own, so their draws do not merge with the same effect's other
+        instances, and why (an engine material parameter animated by the graph). */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    TArray<FString> Unmerged;
+
+    /** #300: material instances LIBERA FX shares, over every effect in the process: one per template, not per effect. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int32 SharedMaterials = 0;
+
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     TArray<FLiberaStatisticsCounter> Counters;
 };

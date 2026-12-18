@@ -711,6 +711,7 @@ namespace LiberaFx.Unity
                 LastError = null;
                 templateDefinitions.Clear();
                 foreach (var pair in plan.templates) templateDefinitions.Add(pair.Key, pair.Value);
+                SetUnmerged(plan); // #300
                 rootDefinition = plan.root;
                 rootRenderScope = LiberaFxRenderScope.CreatePending(transform, plan.root,
                     true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,

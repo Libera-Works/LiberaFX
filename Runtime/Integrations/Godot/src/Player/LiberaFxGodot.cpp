@@ -1,6 +1,7 @@
 // The shared effect world and the GDExtension entry point.
 #include <optional>
 #include "LiberaFxGodotGpuWorldBatch.h"
+#include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotLibrary.h"
@@ -248,6 +249,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
         sprites::releaseShaders();
         lod_fade_material::releaseShaders();
+        shared_materials::release();
         gpu_runtime_detail::releaseSpriteShaders();
         metaball_shaders::releaseShaders();
         render_targets::shutdownLayers();

@@ -1,6 +1,7 @@
 // Metaball Renderer materials in Godot. See LiberaFxGodotMetaballShaders.h.
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotMetaballShaders.h"
+#include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaMetaballInclude.h"
 #include "LiberaProceduralMaterialShader.h"
 #include <godot_cpp/classes/base_material3d.hpp>
@@ -65,10 +66,14 @@ void releaseShaders()
 
 auto defaultCpuMaterial() -> godot::Ref<godot::Material>
 {
+    auto key = godot::Array{}; // #300: one for every effect
+    key.append("metaball default");
+    if (const auto shared = godot::Ref<godot::Material>(shared_materials::find(key)); shared.is_valid()) return shared;
     auto material = godot::Ref<godot::StandardMaterial3D>{};
     material.instantiate();
     material->set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
     material->set_cull_mode(godot::BaseMaterial3D::CULL_BACK);
+    shared_materials::store(key, material);
     return material;
 }
 

@@ -88,24 +88,34 @@ namespace LiberaFx.Unity.Editor
                     ("particle-sprite/cpu-composition.lfxp", new Vector3(-2, 2, 1), 0),
                     ("particle-sprite/cpu-composition.lfxp", new Vector3(2, 2, 3), 0),
                 };
-                foreach (var (file, position, turn) in layout)
-                {
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
-                    asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(root, file)));
-                    var owner = new GameObject("Draw batching " + Path.GetFileNameWithoutExtension(file));
-                    owner.transform.position = position;
-                    owner.transform.rotation = Quaternion.Euler(0, turn, 0);
-                    owner.SetActive(false);
-                    var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
-                    Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, file + ": configure: " + effect.LastError);
-                    owner.SetActive(true);
-                    Require(effect.Play() == NativeResult.Ok, file + ": play: " + effect.LastError);
-                    objects.Add(owner);
-                }
+                fixtureBindings = bindings;
+                foreach (var (file, position, turn) in layout) Add(root, file, position, turn);
                 frame = 0;
                 EditorApplication.update += Step;
             }
             catch (Exception error) { Finish(error); }
+        }
+
+        static LiberaFxUnityBindingAsset fixtureBindings;
+
+        // #300: effects whose Procedural Material colour is their own local time, started at different frames.
+        const string TimeFixture = "comparison/engine-fountain-time-1k.lfxp";
+        static readonly (int frame, Vector3 position)[] timeEffects =
+            { (1, new Vector3(-9, 0, 2)), (25, new Vector3(-8, 4, -4)), (50, new Vector3(9, 0, 2)) };
+
+        static void Add(string root, string file, Vector3 position, float turn)
+        {
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(root, file)));
+            var owner = new GameObject("Draw batching " + Path.GetFileNameWithoutExtension(file));
+            owner.transform.position = position;
+            owner.transform.rotation = Quaternion.Euler(0, turn, 0);
+            owner.SetActive(false);
+            var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, file + ": configure: " + effect.LastError);
+            owner.SetActive(true);
+            Require(effect.Play() == NativeResult.Ok, file + ": play: " + effect.LastError);
+            objects.Add(owner);
         }
 
         static void Step()
@@ -113,6 +123,8 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 ++frame;
+                foreach (var (start, position) in timeEffects)
+                    if (frame == start) Add(Environment.GetEnvironmentVariable("LIBERAFX_DRAW_BATCHING_FIXTURES"), TimeFixture, position, 0);
                 if (frame == 80)
                 {
                     // Time stops: the next frames draw the same particles.
@@ -125,8 +137,9 @@ namespace LiberaFx.Unity.Editor
                     report += "batching on: batches=" + batches + " members=" + members + "\n" + LiberaFxCpuSpriteBatches.Describe();
                     // One batch of the fountains (the turned one too: both fixtures simulate in world space, so its owner's
                     // turn changes nothing the batch keys on) and one of the compositions.
-                    Check(batches == 2, "two batches (" + batches + " batches)");
-                    Check(members == 7, "every draw in a batch (" + members + " members)");
+                    // #300: and one of the effects whose material reads their own local time, whatever their ages.
+                    Check(batches == 3, "three batches (" + batches + " batches)");
+                    Check(members == 10, "every draw in a batch (" + members + " members)");
                     on = Capture();
                     LiberaFxCpuSpriteBatches.Enabled = false;
                     return;
@@ -143,7 +156,7 @@ namespace LiberaFx.Unity.Editor
                 if (frame == 89)
                 {
                     LiberaFxCpuSpriteBatches.Counts(out var batches, out _);
-                    Check(batches == 2, "the batches return (" + batches + ")");
+                    Check(batches == 3, "the batches return (" + batches + ")");
                     Compare("on again", on, Capture());
                     Finish(null);
                 }

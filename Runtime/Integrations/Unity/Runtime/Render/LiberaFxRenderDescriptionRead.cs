@@ -122,10 +122,11 @@ namespace LiberaFx.Unity
         private LiberaFxLodLevels scopeLevels;
 
         private unsafe void ReadRender(byte[] bytes, LiberaFxGeneratedRenderTexturePayload[] generated,
-            out string renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out List<LiberaFxRenderNodePayload> nodes)
+            out string renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out string[] unmerged, out List<LiberaFxRenderNodePayload> nodes)
         {
             renderView = LiberaFxRenderViewFilter.Game;
             cpuParticles = Array.Empty<LiberaFxPreparedCpuParticleRenderer>();
+            unmerged = Array.Empty<string>();
             nodes = new List<LiberaFxRenderNodePayload>();
             scopeLevels = null;
             if (bytes == null || bytes.Length == 0) return;
@@ -135,9 +136,12 @@ namespace LiberaFx.Unity
             // #146/#185: the scope's quality / LOD table; every renderer's sort names its entry (GPU programs too).
             scopeLevels = description.Levels();
             var particles = new List<LiberaFxPreparedCpuParticleRenderer>();
+            var reasons = new List<string>();
             for (var index = 0u; index < description.Info.drawCount; ++index)
             {
                 var draw = Describe(description, index, renderView, scopeLevels);
+                var reason = description.DrawString(index, NativeDescriptions.DrawStringUnmerged);
+                if (!string.IsNullOrEmpty(reason)) reasons.Add(reason);
                 var own = generated.Where(binding => binding.nodeId == draw.nodeId).ToArray();
                 switch (draw.info.kind)
                 {
@@ -150,6 +154,7 @@ namespace LiberaFx.Unity
                 }
             }
             cpuParticles = particles.ToArray();
+            unmerged = reasons.ToArray();
         }
 
         private unsafe LiberaFxPreparedCpuParticleRenderer ResolveCpuSprite(NativeRenderDescription description, DescribedDraw draw)

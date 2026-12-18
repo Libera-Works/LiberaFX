@@ -202,3 +202,8 @@ void FLiberaSpawnableRenderState::GetNotDrawn(TArray<FString>& reasons) const
 {
     reasons = Impl->NotDrawn;
 }
+
+void FLiberaSpawnableRenderState::GetUnmerged(TArray<FString>& reasons) const
+{
+    reasons = Impl->Unmerged;
+}

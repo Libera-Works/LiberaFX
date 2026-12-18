@@ -64,7 +64,8 @@ internal static class AuthoredLifecycleTests
 
     }
 
-    private static void VerifyPreset(string directory)
+    // Returns the graph of PhasePresetRender: an Engine Material whose Color follows the phase.
+    internal static GraphSnapshot VerifyPreset(string directory)
     {
         var profiles = new TeamProfilesService(Path.Combine(directory, "phase-profiles.json"));
         using var catalog = new GroupAssetCatalog(profiles);
@@ -121,6 +122,7 @@ internal static class AuthoredLifecycleTests
         using var renderedProject = new MemoryStream();
         new ProjectFileService().SaveAsync(renderedProject, graph).GetAwaiter().GetResult();
         File.WriteAllBytes(Path.Combine(directory, "PhasePresetRender.lfxproj"), renderedProject.ToArray());
+        return graph.CreateSnapshot();
 
         void Connect(GraphNodeViewModel source, GraphNodeViewModel target, string port, string? output = null)
         {

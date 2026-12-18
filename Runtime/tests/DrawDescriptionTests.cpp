@@ -203,6 +203,35 @@ void materialPin()
         model.inputs[2].id == "position");
 }
 
+// #300: a wired engine parameter is named with its material; constant ones, placement inputs and kinds that are one draw
+// per effect anyway give no reason.
+void unmerged()
+{
+    auto draw = Draw{};
+    draw.kind = Kind::Model;
+    draw.model = Model{};
+    draw.model->materials = {{0, "/M0"}, {1, "/M1"}};
+    auto glow = Input{};
+    glow.parameter = MaterialParameter{"Glow", false, 1, 0, -1};
+    auto placement = Input{};
+    placement.source = Id{};
+    draw.model->inputs = {glow, placement};
+    require(detail::unmergedReason(draw).empty());
+    draw.model->inputs[0].source = Id{};
+    const auto reason = detail::unmergedReason(draw);
+    require(reason.starts_with("/M1: ") && reason.find("parameter Glow:") != std::string::npos);
+    draw.kind = Kind::Metaball;
+    require(detail::unmergedReason(draw).empty());
+    auto sprite = Draw{};
+    sprite.material = "builtin:engine-material";
+    sprite.materials = {{0, "/Sprite"}};
+    glow.source = Id{};
+    glow.parameter->slot = 0;
+    sprite.inputs = {glow, glow};
+    sprite.inputs[1].parameter->name = "Rim";
+    require(detail::unmergedReason(sprite).starts_with("/Sprite: animated material parameter Glow, Rim"));
+}
+
 // ---- procedural resources ----
 
 auto base64(const std::vector<std::uint8_t>& bytes) -> std::string
@@ -472,6 +501,7 @@ void viewDependenceRules()
 int main(int argc, char** argv)
 {
     rules();
+    unmerged();
     materialPin();
     procedural();
     decalRules();

@@ -115,6 +115,8 @@ auto makeMaterial(const MaterialChoice& choice, double metresPerUnit) -> godot::
     auto material = godot::Ref<godot::Material>{};
     if (choice.engine.is_valid())
     {
+        // #300: nothing sets a value on a material that is not a ShaderMaterial, so the draws use it as it is.
+        if (!godot::Object::cast_to<godot::ShaderMaterial>(choice.engine.ptr())) return choice.engine;
         material = godot::Ref<godot::Material>(choice.engine->duplicate());
     }
     else

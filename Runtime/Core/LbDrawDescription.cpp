@@ -469,6 +469,26 @@ auto sprite(Reader& reader, const json::Value& item, const std::string& path, Dr
 } // namespace draw_description_detail
 using namespace draw_description_detail;
 
+// #300 an engine parameter wired to a graph value is set on the material each frame, so every effect has its own.
+auto detail::unmergedReason(const Draw& draw) -> std::string
+{
+    if (draw.kind != Kind::Sprite && draw.kind != Kind::Model && draw.kind != Kind::Decal) return {};
+    const auto& inputs = draw.model ? draw.model->inputs : draw.inputs;
+    const auto& materials = draw.model ? draw.model->materials : draw.materials;
+    auto names = std::string{};
+    const std::string* path = nullptr;
+    for (const auto& input : inputs)
+    {
+        if (!input.parameter || !input.source) continue;
+        for (const auto& material : materials)
+            if (!path && material.slot == input.parameter->slot) path = &material.path;
+        names += (names.empty() ? "" : ", ") + input.parameter->name;
+    }
+    if (names.empty()) return {};
+    return (path ? *path : draw.material) + ": animated material parameter " + names +
+        ": each effect has its own material, so its draws do not merge with other effects";
+}
+
 // The Material pin merge: the card's Engine Material slots replace the model's slots of the same number, and the
 // model's textures and material parameters for those slots give way to the card's.
 void detail::mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials, std::vector<Texture> textures,
@@ -730,6 +750,7 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
                 : kind == "decal" ? decal(reader, item, path, draw)
                 : reader.fail(path, "unknown renderer kind");
             if (!ok) return finish(false);
+            draw.unmerged = detail::unmergedReason(draw);
             result.draws.push_back(std::move(draw));
         }
         for (auto index = 0u; index < result.draws.size(); ++index)

@@ -1791,6 +1791,26 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
+    "shared_material_smoke": {
+      "files": [
+        {
+          "from": "metaball/cpu-metaball.lfxp",
+          "to": "cpu-metaball.lfxp"
+        },
+        {
+          "from": "gpu-model.lfxp",
+          "to": "gpu-model.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "material_smoke": {
       "files": [
         {

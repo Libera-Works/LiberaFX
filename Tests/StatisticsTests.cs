@@ -137,6 +137,18 @@ internal static class StatisticsTests
         Require(childrenJson.Contains("\"storage\":\"sharedGpuPool\"") && childrenJson.Contains("\"slotBytes\":") &&
             children.GpuBatch is [{ Engines: var engines, SlotBytes: > 0 }] && engines.Values.All(engine => engine == "batch"),
             "MCP gpuBatch: every engine batches, in the shared GPU pool: " + childrenJson);
+        // #300: a wired Engine Material parameter is named with its renderer, through Core as in the engines.
+        Require(children.Unmerged is [], "a package without wired material parameters merges");
+        var wiredDirectory = Directory.CreateTempSubdirectory("liberafx-unmerged").FullName;
+        try
+        {
+            var wired = EffectStatisticsMeasurement.Measure(AuthoredLifecycleTests.VerifyPreset(wiredDirectory), library, 0.1);
+            Require(wired.Unmerged is [{ Name.Length: > 0 } row] && row.Reason.StartsWith("builtin:unlit-color: ", StringComparison.Ordinal) &&
+                row.Reason.Contains(" Color:") && wired.Lines().Count(line => line.StartsWith("Not merged: ", StringComparison.Ordinal)) == 1,
+                "the wired Color keeps a material per effect: " + string.Join(" | ", wired.Lines()));
+            Require(JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(wired)).Contains("\"unmerged\":[{"), "MCP unmerged");
+        }
+        finally { Directory.Delete(wiredDirectory, true); }
         foreach (var reason in new[] { "topology", "constraints", "events", "pointSetPublish", "particleFields", "instanceFluid", "worldFields" })
             Require(GpuBatchReport.Describe(reason) != reason, "a text for the batch reason " + reason);
         Console.WriteLine($"Statistics: {report.Last.CpuParticles} particles, {report.AdvanceAverageMs:0.000} ms a frame; " +

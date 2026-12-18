@@ -6,6 +6,7 @@
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
+#include "../Render/LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotAssetOverride.h"
 #include "liberafx/math/LbMathDeterminism.h"
 #include "liberafx/LbLibraries.h"
@@ -652,6 +653,7 @@ godot::Dictionary LiberaEffectPlayer::get_render_stats() const
 {
     auto result = playback_ && playback_->renderer
         ? playback_->renderer->renderStats() : godot::Dictionary{};
+    result["shared_materials"] = shared_materials::count(); // #300: over every effect
     result["simulation_shared_frame_effects"] = sharedFrameEffects_;
     result["simulation_workers"] = sharedFrameWorkers_;
     result["simulation_world_advance_ms"] = sharedFrameAdvanceMs_; // #251: the whole shared world's last advance

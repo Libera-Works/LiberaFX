@@ -72,6 +72,20 @@ namespace LiberaFx.Unity
             return true;
         }
 
+        private string[] unmerged = Array.Empty<string>(); // #300, of the played package
+
+        private void SetUnmerged(PlaybackPlan plan)
+        {
+            var reasons = new List<string>();
+            void Add(LiberaFxPreparedScope scope)
+            {
+                foreach (var reason in scope.unmerged) if (!reasons.Contains(reason)) reasons.Add(reason);
+            }
+            Add(plan.root);
+            foreach (var scope in plan.templates.Values) Add(scope);
+            unmerged = reasons.ToArray();
+        }
+
         /// <summary>#128 CPU time, particles, memory and every counter with the limit behind it; null when nothing plays.</summary>
         public LiberaFxEffectStatistics GetEffectStatistics()
         {
@@ -98,6 +112,8 @@ namespace LiberaFx.Unity
                 CpuBytes = statistics.cpuBytes,
                 Instances = statistics.instances,
                 RenderBytes = statistics.renderBytes,
+                Unmerged = unmerged,
+                SharedMaterials = LiberaFxSharedMaterials.Count,
                 Counters = counters
             };
         }

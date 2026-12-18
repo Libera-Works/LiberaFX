@@ -5,6 +5,7 @@
 // GPU time is not measured (limit gpu-time-per-effect).
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "Render/LiberaSharedMaterials.h"
 
 #include "Stats/Stats.h"
 #include "liberafx/LbStatistics.h"
@@ -146,6 +147,8 @@ bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out
     Out.Instances = int64(statistics.engine.instances);
     Out.RenderBytes = int64(statistics.engine.renderBytes);
     if (RenderState) RenderState->GetNotDrawn(Out.NotDrawn); // #285
+    if (RenderState) RenderState->GetUnmerged(Out.Unmerged); // #300
+    Out.SharedMaterials = LiberaSharedMaterials::Count();
     for (auto index = size_t{}; index < statistics.counters.size(); ++index)
     {
         const auto& entry = liberafx::limits::kLbCounters[index];

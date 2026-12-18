@@ -61,7 +61,7 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     }
     auto result = readDraws(package.rootRenderConfiguration, meshBindings,
         textureBindings, materialBindings, candidate->rootDraws_,
-        candidate->rootCpuParticles_, gpu ? &gpu->drawBindings({}) : nullptr, candidate->rootRenderView_); // #128
+        candidate->rootCpuParticles_, gpu ? &gpu->drawBindings({}) : nullptr, candidate->rootRenderView_, candidate->unmerged_); // #128
     if (result != Result::Ok) {
         return result;
     }
@@ -72,7 +72,7 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
         auto view = godot::String{};
         result = readDraws(item.renderConfiguration, meshBindings, textureBindings,
             materialBindings, definition.draws, definition.cpuParticles,
-            gpu ? &gpu->drawBindings(item.containerId) : nullptr, view);
+            gpu ? &gpu->drawBindings(item.containerId) : nullptr, view, candidate->unmerged_);
         if (result != Result::Ok) {
             return result;
         }

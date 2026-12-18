@@ -143,7 +143,7 @@ namespace LiberaFx.Unity
         {
             using var payload = NativeGpuPayload.Read(gpuContainerBytes, gpuProgramBytes, renderBytes);
             var generatedDrawBindings = GeneratedDrawBindings(payload);
-            ReadRender(renderBytes, generatedDrawBindings, out var renderView, out var cpuParticles, out var renderNodes);
+            ReadRender(renderBytes, generatedDrawBindings, out var renderView, out var cpuParticles, out var unmerged, out var renderNodes);
             var procedural = LiberaFxProceduralDescription.Read(renderBytes);
             var info = payload.Info;
             if (info.fluid2DCount != 0) LiberaFluid2DInstance.ValidateAssets();
@@ -161,6 +161,7 @@ namespace LiberaFx.Unity
                 procedural = procedural,
                 renderNodes = renderNodes.Select(ResolveRenderNode).ToArray(),
                 cpuParticles = cpuParticles,
+                unmerged = unmerged,
                 gpuPrograms = programs,
                 fluidPrograms = Enumerable.Range(0, (int)info.fluid2DCount).Select(index => Fluid2D(payload, (uint)index)).ToArray(),
                 fluid3DPrograms = Enumerable.Range(0, (int)info.fluid3DCount).Select(index => Fluid3D(payload, (uint)index)).ToArray()

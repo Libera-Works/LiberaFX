@@ -2,6 +2,7 @@
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotRender.h"
+#include "LiberaFxGodotSharedMaterials.h"
 #include "liberafx/LbParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotGpuCpuSprites.h"
@@ -29,6 +30,7 @@
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <algorithm>
+#include <map>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -138,7 +140,9 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         out.spriteMaterial = godot::Ref<godot::ShaderMaterial>(out.drawMaterial);
     }
     if (out.drawMaterial.is_null()) return Result::InvalidArgument;
-    draw_order::prioritize(out.drawMaterial, draw.sort); // the renderer's own material (Global Order)
+    // Global Order: on the renderer's own material, or (#300) a copy shared per priority of one it does not own.
+    if (godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr())) draw_order::prioritize(out.drawMaterial, draw.sort);
+    else out.drawMaterial = draw_order::prioritized(out.drawMaterial, draw.sort);
     quad->set_material(out.drawMaterial);
     out.quad = quad;
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
@@ -234,10 +238,17 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
         return Result::InvalidArgument;
     }
     auto mesh = found->second;
+    // #300: a model with constant parameters is one mesh and material set for every effect.
+    const auto constant = hasConstantMaterials(draw.modelDraw);
+    const auto key = constant ? modelKey(mesh, draw.modelDraw, draw.sort.priority) : godot::Array{};
+    const auto shared = constant ? godot::Ref<godot::Mesh>(shared_materials::find(key)) : godot::Ref<godot::Mesh>{};
     auto materials = RenderInstance{};
-    auto result = applyMaterials(mesh, draw.modelDraw, materials);
+    auto result = Result::Ok;
+    if (shared.is_valid()) mesh = shared;
+    else result = applyMaterials(mesh, draw.modelDraw, materials);
     if (result != Result::Ok) return result;
     for (const auto& parameter : draw.modelDraw.parameters) {
+        if (shared.is_valid()) break;
         if (parameter.texture.is_valid()) continue;
         materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name,
             parameterValue(parameter.type, parameter.input.defaults));
@@ -256,7 +267,11 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     // Global Order (sort-order.md): this renderer's material copies change in place, shared ones are copied.
     auto ownedMaterials = std::vector<godot::Ref<godot::Material>>{};
     for (const auto& [slot, material] : materials.shaderMaterials) ownedMaterials.push_back(material);
-    mesh = draw_order::prioritizedMesh(mesh, draw.sort, mesh != found->second, ownedMaterials);
+    if (shared.is_null())
+    {
+        mesh = draw_order::prioritizedMesh(mesh, draw.sort, mesh != found->second, ownedMaterials);
+        if (constant) shared_materials::store(key, mesh);
+    }
     out.modelMesh = mesh;
     out.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
         mesh->get_aabb().get_center().length());
@@ -327,6 +342,37 @@ auto PackageRenderRenderer::updateCpuModelInputs(SpawnableHost& host, const Spaw
     return Result::Ok;
 }
 
+// #300: nothing sets a material value after the model is made (no wired input, no texture another node generates).
+auto PackageRenderRenderer::hasConstantMaterials(const Draw& draw) -> bool
+{
+    return !draw.materials.empty() && draw.generatedTextures.empty() &&
+        std::none_of(draw.parameters.begin(), draw.parameters.end(),
+            [](const auto& parameter) { return parameter.texture.is_null() && parameter.input.connected; });
+}
+
+// Everything that makes two prepared models differ: the mesh, its materials as they are now, the values and the priority.
+auto PackageRenderRenderer::modelKey(const godot::Ref<godot::Mesh>& mesh, const Draw& draw, int priority) -> godot::Array
+{
+    auto key = godot::Array{};
+    key.append("model");
+    key.append(priority);
+    shared_materials::appendMeshState(key, mesh);
+    auto slots = std::map<std::int32_t, godot::Ref<godot::Material>>(draw.materials.begin(), draw.materials.end());
+    for (const auto& [slot, material] : slots)
+    {
+        key.append(slot);
+        shared_materials::appendState(key, material);
+    }
+    for (const auto& parameter : draw.parameters)
+    {
+        key.append(parameter.slot);
+        key.append(parameter.name);
+        if (parameter.texture.is_valid()) key.append(shared_materials::id(parameter.texture));
+        else key.append(parameterValue(parameter.type, parameter.input.defaults));
+    }
+    return key;
+}
+
 auto PackageRenderRenderer::applyMaterials(godot::Ref<godot::Mesh>& mesh, const Draw& draw,
     RenderInstance& out) -> Result
 {
@@ -378,6 +424,16 @@ auto PackageRenderRenderer::prepareModelMesh(const draw::Model& model, const Mes
     auto found = meshBindings.find(draw.assetIdentity);
     if (found == meshBindings.end() || !found->second.is_valid()) return Result::InvalidArgument;
     auto prepared = found->second;
+    const auto constant = hasConstantMaterials(draw); // #300
+    const auto key = constant ? modelKey(prepared, draw, 0) : godot::Array{};
+    if (constant)
+    {
+        if (const auto shared = godot::Ref<godot::Mesh>(shared_materials::find(key)); shared.is_valid())
+        {
+            mesh = shared;
+            return Result::Ok;
+        }
+    }
     auto materials = RenderInstance{};
     result = applyMaterials(prepared, draw, materials);
     if (result != Result::Ok) return result;
@@ -399,6 +455,7 @@ auto PackageRenderRenderer::prepareModelMesh(const draw::Model& model, const Mes
         }
     }
     mesh = prepared;
+    if (constant) shared_materials::store(key, mesh);
     return Result::Ok;
 }
 }

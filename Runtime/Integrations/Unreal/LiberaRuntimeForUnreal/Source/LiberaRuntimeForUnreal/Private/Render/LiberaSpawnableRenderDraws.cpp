@@ -81,6 +81,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     using EKind = ELiberaPackageResourceKind;
     for (auto& item : description.draws)
     {
+        if (!item.unmerged.empty()) Unmerged.AddUnique(Text(item.unmerged)); // #300
         if (item.kind == draw::Kind::DebugText || item.kind == draw::Kind::DebugModel)
         {
             definition.DebugDraws.push_back(std::move(item));

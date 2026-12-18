@@ -5,6 +5,7 @@
 // textures), a Procedural Material, or the built-in vertex-colour surface. A dynamic mesh uses the
 // local vertex factory, so the material needs no instanced-mesh usage flag.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSharedMaterials.h"
 #include "LiberaProceduralMaterial.h"
 #include "liberafx/LbCoordinateBasis.h"
 
@@ -53,7 +54,8 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMateri
             return nullptr;
         }
     }
-    auto* material = UMaterialInstanceDynamic::Create(base, &Owner);
+    const auto constant = HasConstantMaterial(system);
+    auto* material = UMaterialInstanceDynamic::Create(base, constant ? static_cast<UObject*>(GetTransientPackage()) : &Owner);
     if (!material)
     {
         Fail(TEXT("Could not create a metaball material."));
@@ -74,7 +76,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMateri
     }
     for (const auto& texture : system.SpriteMaterial.Textures)
         material->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
-    return material;
+    return constant ? LiberaSharedMaterials::Share(material) : material;
 }
 
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuMetaball(const FCpuParticleDraw& system,

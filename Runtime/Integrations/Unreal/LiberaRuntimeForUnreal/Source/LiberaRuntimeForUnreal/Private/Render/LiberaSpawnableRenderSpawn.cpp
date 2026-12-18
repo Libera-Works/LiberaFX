@@ -1,5 +1,6 @@
 // Instance spawn: renderers, GPU runtimes and their generated textures.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSharedMaterials.h"
 
 ULiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProducer(
     const FInstance& instance, const FGuid& producer, bool volume) const
@@ -295,6 +296,9 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
             auto* material = Cast<UMaterialInstanceDynamic>(batch.MetaballMaterial.Get());
             auto* texture = resolveGenerated(binding);
             if (!material || !texture || binding.Slot != 0) return Fail(TEXT("Generated metaball material texture is unavailable."));
+            material = LiberaSharedMaterials::Own(material, Owner); // #300: this effect's own texture
+            batch.MetaballMaterial.Reset(material);
+            if (!material) return Fail(TEXT("Could not create a CPU metaball material."));
             material->SetTextureParameterValueByInfo(binding.Parameter, texture);
         }
         return true;
@@ -309,6 +313,9 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
                 ? Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[binding.Slot].Get()) : nullptr;
             auto* texture = resolveGenerated(binding);
             if (!material || !texture) return Fail(TEXT("Generated model material texture is unavailable."));
+            material = LiberaSharedMaterials::Own(material, Owner); // #300: this effect's own texture
+            if (!material) return Fail(TEXT("Could not create a CPU model material."));
+            batch.ModelMaterials[binding.Slot].Reset(material);
             material->SetTextureParameterValueByInfo(binding.Parameter, texture);
         }
         return true;

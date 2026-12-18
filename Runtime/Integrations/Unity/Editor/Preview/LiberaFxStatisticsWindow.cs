@@ -48,6 +48,7 @@ namespace LiberaFx.Unity
                 if (stats == null) continue;
                 builder.AppendLine($"{component.name}: CPU {stats.CpuMsLast:0.000} ms (max {stats.CpuMsMax:0.000}), " +
                     $"particles {stats.CpuParticles}/{stats.CpuCapacity}, {stats.CpuBytes / 1024.0:0.0} KiB, {stats.Systems} systems");
+                foreach (var reason in stats.Unmerged) builder.AppendLine("    not merged: " + reason);
                 foreach (var counter in stats.Counters)
                 {
                     if (counter.Value == 0) continue;

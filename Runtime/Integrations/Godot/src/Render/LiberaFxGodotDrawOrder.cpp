@@ -1,5 +1,6 @@
 // Draw order (docs/design/sort-order.md §2, #130): shared sort point, sorting offsets and Global Order.
 #include "LiberaFxGodotDrawOrder.h"
+#include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "liberafx/LbRenderViews.h"
@@ -136,9 +137,16 @@ void prioritize(const godot::Ref<godot::Material>& material, const Key& key)
 auto prioritized(const godot::Ref<godot::Material>& material, const Key& key) -> godot::Ref<godot::Material>
 {
     if (key.priority == 0 || material.is_null() || material->get_render_priority() == key.priority) return material;
+    // #300: one copy per (material, priority) for every effect.
+    auto shared = godot::Array{};
+    shared.append("priority");
+    shared.append(key.priority);
+    shared_materials::appendState(shared, material);
+    if (const auto found = godot::Ref<godot::Material>(shared_materials::find(shared)); found.is_valid()) return found;
     auto copy = godot::Ref<godot::Material>(material->duplicate());
     if (copy.is_null()) return material;
     copy->set_render_priority(key.priority);
+    shared_materials::store(shared, copy);
     return copy;
 }
 
@@ -146,6 +154,15 @@ auto prioritizedMesh(const godot::Ref<godot::Mesh>& mesh, const Key& key, bool m
     const std::vector<godot::Ref<godot::Material>>& owned) -> godot::Ref<godot::Mesh>
 {
     if (key.priority == 0 || mesh.is_null()) return mesh;
+    auto shared = godot::Array{};
+    const auto shares = !meshOwned && owned.empty(); // nothing of this draw's own in it
+    if (shares)
+    {
+        shared.append("mesh priority");
+        shared.append(key.priority);
+        shared_materials::appendMeshState(shared, mesh);
+        if (const auto found = godot::Ref<godot::Mesh>(shared_materials::find(shared)); found.is_valid()) return found;
+    }
     auto out = mesh;
     for (auto surface = 0; surface < out->get_surface_count(); ++surface)
     {
@@ -165,6 +182,7 @@ auto prioritizedMesh(const godot::Ref<godot::Mesh>& mesh, const Key& key, bool m
         }
         out->surface_set_material(surface, prioritized(material, key));
     }
+    if (shares && out != mesh) shared_materials::store(shared, out);
     return out;
 }
 

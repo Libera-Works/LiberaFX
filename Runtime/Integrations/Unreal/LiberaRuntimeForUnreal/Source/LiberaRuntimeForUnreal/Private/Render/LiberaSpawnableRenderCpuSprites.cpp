@@ -5,6 +5,7 @@
 // (cell rects, blend, frame position / count, phase, age, normalized age, lifetime, random) and 20
 // the particle index (procedural materials read their particle values texture with it).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSharedMaterials.h"
 #include "LiberaCpuSpriteInstances.h"
 #include "LiberaSpriteMaterials.h"
 #include "LiberaRenderCamera.h"
@@ -138,7 +139,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString&
 
 UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial(const FCpuParticleDraw& system)
 {
-    auto* material = UMaterialInstanceDynamic::Create(system.Material.Get(), &Owner);
+    const auto constant = HasConstantMaterial(system);
+    auto* material = UMaterialInstanceDynamic::Create(system.Material.Get(), constant ? static_cast<UObject*>(GetTransientPackage()) : &Owner);
     if (!material) return nullptr;
     // #282: the built-in sprite is an untextured quad in the particle colour, as in every engine; a round look comes only
     // from what the effect wires (a Procedural Texture, a material).
@@ -161,7 +163,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial
         else material->SetVectorParameterValueByInfo(input.Parameter,
             FLinearColor(input.Defaults.X, input.Defaults.Y, input.Defaults.Z, input.Defaults.W));
     }
-    return material;
+    return constant ? LiberaSharedMaterials::Share(material) : material;
 }
 
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch)

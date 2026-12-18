@@ -85,6 +85,11 @@ namespace LiberaFx.Unity
         /// <summary>Sprite and model instances submitted in the last frame.</summary>
         public ulong Instances { get; internal set; }
         public ulong RenderBytes { get; internal set; }
+        /// <summary>#300: renderers whose material is this effect's own, so their draws do not merge with the same effect's
+        /// other instances, and why (an engine material parameter animated by the graph).</summary>
+        public IReadOnlyList<string> Unmerged { get; internal set; } = Array.Empty<string>();
+        /// <summary>#300: materials LIBERA FX shares, over every effect in the process: one per template, not per effect.</summary>
+        public int SharedMaterials { get; internal set; }
         public IReadOnlyList<LiberaFxStatisticsCounter> Counters { get; internal set; } = Array.Empty<LiberaFxStatisticsCounter>();
     }
 

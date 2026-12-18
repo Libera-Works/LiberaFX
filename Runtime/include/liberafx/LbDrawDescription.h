@@ -227,6 +227,9 @@ struct Draw final {
     // #285 why the draw depends on the camera that draws it (ViewDependence bits, docs/design/camera-views.md
     // "Per-view evaluation"); 0 = evaluated once per step and shared by every camera.
     std::uint32_t viewDependent = 0;
+    // #300 (docs/design/shared-materials.md) Sprite, Model, Decal: why each effect needs a material of its own, so its
+    // draws do not merge with the same draw of another effect; empty = the material is shared.
+    std::string unmerged;
     std::optional<std::array<Id, 4>> drawMatrix;
     std::optional<SpriteAnimation> spriteAnimation;
     std::optional<Id> proceduralTexture, proceduralMaterial, proceduralModel;

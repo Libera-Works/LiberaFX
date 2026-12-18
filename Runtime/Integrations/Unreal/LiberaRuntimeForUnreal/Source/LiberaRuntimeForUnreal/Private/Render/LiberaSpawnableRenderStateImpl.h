@@ -681,6 +681,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // once and listed in NotDrawn (statistics). The flag is read, never set. True when every material allows it.
     bool CheckInstancedUsage(FDraw& draw, const TCHAR* what);
     TArray<FString> NotDrawn;
+    TArray<FString> Unmerged; // #300: Core's draw::Draw::unmerged of every scope (statistics)
 
     bool ValidateGpuScope(const FInstance& instance, bool registered = true);
 
@@ -755,6 +756,13 @@ struct FLiberaSpawnableRenderState::FImpl
         const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
         const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft, FCpuParticleDraw& draw);
     UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system);
+    // #300: nothing sets this renderer's material after it is made (no pixel program, no animated parameter), so every
+    // effect of the template draws with one instance (LiberaSharedMaterials).
+    static bool HasConstantMaterial(const FCpuParticleDraw& system)
+    {
+        return system.ProceduralMaterial.IsEmpty() && !system.SpriteMaterial.Inputs.ContainsByPredicate(
+            [](const auto& input) { return input.bMaterial && input.Source.IsValid(); });
+    }
     bool SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     // One CPU particle draw's batch (materials, evaluator, generated textures); #249 also for a LOD Fade variant.
     bool SpawnCpuBatch(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);

@@ -5,6 +5,7 @@
 // (depth, width, length). Color goes to the decal's Decal Color (alpha fades it in a material that reads it); Max
 // angle has no Unreal decal setting and is ignored (docs/site/engine-differences.md).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSharedMaterials.h"
 #include "LiberaSpriteMaterials.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "Runtime/Launch/Resources/Version.h"
@@ -35,7 +36,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeDecalMaterial(
     auto error = FString{};
     auto* base = system.Material.IsValid() ? system.Material.Get() : LiberaSpriteMaterials::DefaultDecal(error);
     if (!base) base = UMaterial::GetDefaultMaterial(MD_DeferredDecal);
-    auto* material = base ? UMaterialInstanceDynamic::Create(base, &Owner) : nullptr;
+    auto* material = base ? UMaterialInstanceDynamic::Create(base, GetTransientPackage()) : nullptr;
     if (!material) return nullptr;
     if (!system.Material.IsValid()) material->SetTextureParameterValue(TEXT("Texture"), MakeWhiteTexture());
     for (const auto& input : system.SpriteMaterial.Inputs)
@@ -47,7 +48,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeDecalMaterial(
     }
     for (const auto& texture : system.SpriteMaterial.Textures)
         material->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
-    return material;
+    return LiberaSharedMaterials::Share(material); // #300: nothing sets it later; the colour is the component's
 }
 
 bool FLiberaSpawnableRenderState::FImpl::PlaceDecal(FLiberaDecalPool& pool, int32 index, const double box[16],

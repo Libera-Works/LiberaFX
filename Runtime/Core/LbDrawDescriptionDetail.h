@@ -42,6 +42,9 @@ struct Reader final {
 void mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials, std::vector<Texture> textures,
     std::vector<Input> inputs);
 
+// #300 Draw::unmerged: the wired engine parameters that make each effect keep its own material; empty = shared.
+auto unmergedReason(const Draw& draw) -> std::string;
+
 // A Ribbon renderer entry of cpuParticles[] (LbDrawDescriptionRibbon.cpp).
 auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
 // #285 "viewDependent" of a CPU or GPU draw (absent = 0). Null, or why it is refused: a bit that does not fit the draw

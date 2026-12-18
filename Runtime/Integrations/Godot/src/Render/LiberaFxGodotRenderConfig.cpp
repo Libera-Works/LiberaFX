@@ -84,7 +84,8 @@ auto place(const draw::Draw& described, const godot::String& view, bool layer, r
 auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     const MeshBindings& meshBindings, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, std::vector<Draw>& out, std::vector<CpuParticleDraw>& cpuParticles,
-    const std::vector<GeneratedGpuDrawTexture>* generated, godot::String& renderView) -> Result
+    const std::vector<GeneratedGpuDrawTexture>* generated, godot::String& renderView,
+    godot::PackedStringArray& unmerged) -> Result
 {
     out.clear();
     cpuParticles.clear();
@@ -106,6 +107,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     for (const auto& described : description.draws)
     {
         auto result = Result::Ok;
+        if (const auto reason = text(described.unmerged); !reason.is_empty() && !unmerged.has(reason)) unmerged.append(reason); // #300
         if (described.kind == draw::Kind::Ribbon)
         {
             draws.emplace_back();

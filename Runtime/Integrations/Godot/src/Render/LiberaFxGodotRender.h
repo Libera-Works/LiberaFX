@@ -17,6 +17,7 @@
 #include "liberafx/LbParticleSprite.h"
 #include "liberafx/LbRenderGraph.h"
 #include <godot_cpp/variant/packed_float32_array.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include "liberafx/LbSceneBindings.h"
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/node3d.hpp>
@@ -77,6 +78,8 @@ public:
         godot::String& gpuError) -> Result;
     auto updateValues(SpawnableHost& host, double effectTime) -> Result;
     auto renderStats() const -> godot::Dictionary;
+    // #300: why renderers of this effect keep a material per effect (Core's draw::Draw::unmerged of every scope).
+    auto unmerged() const -> const godot::PackedStringArray& { return unmerged_; }
     // #257: the three numbers the player reports every frame (renderStats' ribbon_vertices,
     // cpu_particle_active_records, draw_skips), without building the dictionary.
     void engineCounts(std::uint64_t& ribbonVertices, std::uint64_t& cpuActiveRecords, std::uint64_t& drawSkips) const;
@@ -306,13 +309,15 @@ private:
                           std::vector<Draw>& out,
                           std::vector<CpuParticleDraw>& cpuParticles,
                           const std::vector<GeneratedGpuDrawTexture>* generated,
-                          godot::String& renderView) -> Result;
+                          godot::String& renderView, godot::PackedStringArray& unmerged) -> Result;
     static auto readRibbon(const draw::Draw& described, const godot::String& view,
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
         const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result;
     static auto readModel(const draw::Model& model, const draw::Id& nodeId, const MeshBindings& meshBindings,
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
         const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result;
+    static auto hasConstantMaterials(const Draw& draw) -> bool;
+    static auto modelKey(const godot::Ref<godot::Mesh>& mesh, const Draw& draw, int priority) -> godot::Array;
     static auto applyMaterials(godot::Ref<godot::Mesh>& mesh, const Draw& draw,
                                RenderInstance& out) -> Result;
 public:
@@ -462,6 +467,7 @@ private:
 
     MeshBindings meshBindings_;
     TextureBindings textureBindings_;
+    godot::PackedStringArray unmerged_;
     std::vector<Draw> rootDraws_;
     std::vector<CpuParticleDraw> rootCpuParticles_;
     std::vector<TemplateDraws> templates_;

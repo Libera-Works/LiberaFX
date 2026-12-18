@@ -188,8 +188,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_string(LiberaRen
         : which == LIBERA_DRAW_STRING_TEXT ? draw->text
         : which == LIBERA_DRAW_STRING_MODEL_ASSET && draw->model ? draw->model->assetPath
         : which == LIBERA_DRAW_STRING_GPU_RENDER_FALLBACK ? draw->gpuRenderFallback
-        : which == LIBERA_DRAW_STRING_BOUNDS_FALLBACK && draw->gpuRenderGraph ? draw->gpuRenderGraph->boundsFallback : empty;
-    if (which > LIBERA_DRAW_STRING_BOUNDS_FALLBACK) return LIBERA_INVALID_ARGUMENT;
+        : which == LIBERA_DRAW_STRING_BOUNDS_FALLBACK && draw->gpuRenderGraph ? draw->gpuRenderGraph->boundsFallback
+        : which == LIBERA_DRAW_STRING_UNMERGED ? draw->unmerged : empty;
+    if (which > LIBERA_DRAW_STRING_UNMERGED) return LIBERA_INVALID_ARGUMENT;
     return copyText(text, destination, capacity, outByteCount);
 }
 

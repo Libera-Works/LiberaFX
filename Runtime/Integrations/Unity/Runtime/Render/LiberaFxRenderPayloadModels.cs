@@ -169,6 +169,8 @@ namespace LiberaFx.Unity
         public string[] parentScopes;
         public LiberaFxPreparedRenderNode[] renderNodes;
         public LiberaFxPreparedCpuParticleRenderer[] cpuParticles;
+        // #300: Core's reasons why a renderer of this scope keeps a material per effect (statistics).
+        public string[] unmerged = Array.Empty<string>();
         public LiberaFxPreparedGpuProgram[] gpuPrograms;
         public LiberaFxPreparedFluidProgram[] fluidPrograms;
         internal LiberaFxPreparedFluid3DProgram[] fluid3DPrograms;

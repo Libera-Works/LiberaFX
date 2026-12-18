@@ -103,7 +103,9 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
     {
         out.drawMaterial = metaball_shaders::defaultCpuMaterial();
     }
-    draw_order::prioritize(out.drawMaterial, draw.sort); // this renderer's own material (Global Order)
+    // Global Order: on this renderer's own material, or (#300) a copy shared per priority of one it does not own.
+    if (godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr())) draw_order::prioritize(out.drawMaterial, draw.sort);
+    else out.drawMaterial = draw_order::prioritized(out.drawMaterial, draw.sort);
     out.metaballMesh.instantiate();
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || out.drawMaterial.is_null()) return Result::InvalidArgument;

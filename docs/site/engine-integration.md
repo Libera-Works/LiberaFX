@@ -537,6 +537,11 @@ of dropped, truncated and skipped work, each with the limit behind it: Unreal
 `liberafx_statistics_overlay.gd`. A custom host uses the C ABI in
 `liberafx/LbInteropStatistics.h`. See [Limits and costs](limits-and-costs.md).
 
+Effects of one template share one material, whatever their number. The statistics
+name each renderer that cannot, with the reason (`Unmerged`; Godot `unmerged`), and
+count the shared materials of the whole process (`SharedMaterials`; Godot
+`shared_materials`). See [which draws do not merge](limits-and-costs.md#unmerged-draws).
+
 ## Engine materials
 
 LIBERA FX draws with your engine's materials, or with materials it generates
