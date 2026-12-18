@@ -363,6 +363,11 @@ setting. A Stop row is stopped where its **effective** membership (the row met w
 
 ## 8.2 LOD transition window (#249)
 
+**LOD Fade moves to the material (#285, user decision 2026-12-18; design below, not built yet).** The window, its state
+per (scope, view) and its rules (§8.2.1) stay. What changes is who reads the value: the **material**, as a constant of
+the (scope, view), instead of the Render Graph. §8.2.2 to §8.2.8 describe what is built today, with the Render Graph
+node; §8.2.9 replaces their Render Graph and per-group evaluation parts.
+
 Status: design 2026-12-16 (batch 6). At a band border a draw that turns off keeps drawing for a short **time** while the
 draw that turns on starts, and the Render Graph reads how far the switch has gone, so an artist can fade one, the other,
 both or neither. It replaces the instant switch at the border (the hysteresis of §3.3 stays: it decides *when* the band
@@ -523,6 +528,61 @@ every view (ribbons, see §8.2.8) read the value of the view that shows them mos
   ribbon) (`--draw-order-fixtures`). Native: `liberafx_interop_adapters_tests` checks the ribbon C ABI with
   `quality-lod-fade-ribbon.lfxp` and `quality-lod-fade-chain-ribbon.lfxp` (a particle topology): group 0's colour, a
   variant's colour, the shared strip untouched, and a skipped build.
+
+### 8.2.9 LOD Fade as a per-view material constant (#285, design 2026-12-18)
+
+**Why.** The value is the same for every particle of a draw. Through the Render Graph it is written into each particle's
+colour, so every group of views needs its own evaluation, sort and instance data. Read by the material it is one float4
+per (scope, view), and the particle data is shared.
+
+**Value.** As the GPU constant today: (1 - fade, 1 - progress, direction, 0). An engine that sets nothing gives zeros,
+which read "fully shown, not switching". Helpers return fade, progress and direction.
+
+**Who takes part.** Today a draw opts in by reading the node in its Render Graph. A material cannot be asked in every
+engine what it reads, so:
+- a **Procedural Material** that has the *LOD Fade* module says so in the package (`readsLodFade` on the resource, copied
+  to each draw that uses it);
+- an **engine material**: the draw takes part when the material reads the helper. Unity: the shader has the
+  `_LiberaLodFade` property. Godot: the shader lists the `libera_lod_fade` instance uniform
+  (`get_shader_uniform_list`). Unreal: the helper's Custom Primitive Data lanes are used by the material. Open: whether
+  a cooked Unreal material still tells; if not, the importer stores it on the effect asset.
+
+**Delivery per engine.**
+
+| | How the value reaches the material | Per view | Particle data |
+|---|---|---|---|
+| Unity | `_LiberaLodFade` in the draw's property block | one submission per group of cameras that see the same value (submissions are already filtered by `fadeGroup`) | shared |
+| Godot | `instance uniform vec4 libera_lod_fade`, set with `instance_geometry_set_shader_parameter` | one more RenderingServer instance per group, on that group's layers, with the **same** MultiMesh or mesh | shared |
+| Unreal | Custom Primitive Data, lanes 33 to 35 (the last of 36; `FScene::UpdateCustomPrimitiveData` changes them on a live primitive) | one more primitive per group (the groups and tokens of today) | GPU Scene instance data belongs to a primitive, so the instances are written once per group; the Render Graph and the sort run once and their result is written into each |
+
+Unreal alternatives that were looked at and dropped:
+- A constant in the View uniform buffer. The engine offers no plugin-owned member; the candidates
+  (`GeneralPurposeTweak`, `PostVolumeUserFlags`) belong to the user, and one value per view cannot tell scopes apart.
+- A material parameter or parameter collection: one value for all views. A material instance per scope also breaks the
+  merged draws of #300.
+- Per-instance custom data: 4 more floats per instance for a value that is the same for all of them, and #300 uses
+  those channels.
+
+**Views that already have their own copy** (view-dependent draws, render-graph-compute.md §6) set the value on that copy:
+no further groups.
+
+**Merged draws (#265, #300).** A group of views with a running window is one value per primitive / submission. A draw
+whose window runs leaves its batch for that time, as LOD-limited draws do today.
+
+**Removed.** The Render Graph node *LOD Fade* (`RenderLodFade`), input source `LodFade`, `setLodFade`,
+`libera_render_graph_reads_lod_fade`, the render uniform slot 25, `ViewDependence` bit 4, and the per-group evaluation
+(Unreal `LodFadeOfVariant`, Unity `FadeFor` in the compute dispatch, Godot's copies of registers and outputs,
+`ribbon_adapter` `buildVariant`). Format versions stay 1; no reader for the old node. The LOD samples and fixtures
+(`quality-lod-fade*.lfxp`) move the value into a Procedural Material.
+
+**Procedural Material module** *LOD Fade*: outputs Fade, Progress, Direction. One more pixel operation in
+`PixelInterpreter.lsl` reading a `LodFade` constant beside `LocalTime`; the Unreal masters
+(`LiberaProceduralMaterial.cpp`) feed it from the Custom Primitive Data lanes, so they are generated again.
+
+**Engine-material helper** (last, after #300's folder exists; shared-materials.md §5): `LiberaParams/LodFade.ush`,
+`LiberaParams/LodFade.hlsl` with a sub graph, `params/lodfade.gdshaderinc`.
+
+**Ribbons** take the value the same way, but their per-group geometry goes with the ribbon stage of #285.
 
 ## 8.3 Budget and significance (#233)
 
