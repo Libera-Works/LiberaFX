@@ -323,6 +323,17 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      Fade variants are); a view-independent draw keeps one shared primitive, so one view costs what it does today.
      Per-view instance data is needed only for facing, Camera Wrap and LOD fade: exposure compensation is on the
      material side (#284).
+     Findings (2026-12-18): GPU particle sprites and models write GPU Scene once too (`WriteModelInstances`, for the
+     player camera), so this is one Unreal step for every ISM draw, CPU and GPU. Design: generalize the #249 LOD Fade
+     variants (`LiberaLodViews`: up to `kLbMaxLodFadeVariants` = 4 primitives per entry, each with a token, `Apply` in
+     `SetupView` hides every variant token but the view's own, `FScopedVariant` builds one variant) into view
+     variants. For an entry whose draw is view-dependent (`MarkViewDependent`, like `MarkFades`), each view that draws
+     it is its own group: `LodFade` gives that view's fade and a new `VariantView(scope, entry, variant, view, projection)`
+     that view's camera from the last `SetupView` (one frame late, as the fades are). Needed for that: a scope registered
+     for every scope with a view-dependent draw, not only one with drawLevels (an entry per draw); the CPU update
+     (`UpdateCpuSprite` / `UpdateCpuModel` through `ReadRenderGraphView`) and the GPU write (`WriteModelInstances`,
+     `FLiberaGpuCpuSprites::Write`) taking the variant's camera. One view, or a view-independent draw: one group, as
+     today. Tests: `Libera.Runtime.RenderViews`-style two captures of one view name, facing sprites, CPU and GPU.
 
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
    (`GpuTopologySurface`, generalized):
