@@ -1,0 +1,498 @@
+# The game API: controlling an effect from a component or node (#290)
+
+Status: design, 2026-12-18. Nothing in "Proposal" is built. Questions for the user are at the end.
+
+Builds on [instance-tags-and-time.md](instance-tags-and-time.md) (#289, built),
+[time-determinism.md](time-determinism.md) (#144, #147, #250), [quality-lod.md](quality-lod.md) (#146, #231, #233) and
+[engine-resources.md](engine-resources.md) (#97).
+
+How to read it: **[code]** = read in the code at `64ee66932`; **[assumed]** = not checked. Nothing was run for this
+document, so a defect marked [code] is a reading, to be confirmed by a failing test first. Everything under
+"Proposal" is a proposal.
+
+Short paths used below:
+
+| Short | Path |
+| --- | --- |
+| `Host*` | `Runtime/Core/LbSpawnableHost*.cpp` |
+| `LbInterop*.h` | `Runtime/include/liberafx/` |
+| UE `Spawnable*`, `Effect*` | `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/{Public,Private}/Components/Libera{Spawnable,Effect}Component*` |
+| Unity `Component*` | `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent*.cs` |
+| Godot `Player*` | `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayer*` |
+
+## 0. Already decided (not reopened here)
+
+- No layers and no named clocks (#289). "Layer at creation" in #290 therefore means the **game tags** at creation.
+- The time source is a setting of the component in each engine's words. A paused effect keeps drawing.
+- One **Stop** with an optional Signal name: an empty name, or an effect without that Signal, stops at once.
+- LIBERA FX makes no game judgment. No update-rate LOD inside it: the game decides and advances by hand (#235).
+- The quality tier is LIBERA FX's own and the game passes it. Budget is unlimited unless a profile sets it.
+- Creation takes one options struct with `size` first. Core creates no threads.
+- One component per effect, made at load; fire with Signals, do not create components at fire time (#257).
+- Each engine speaks its own words; Core keeps the meaning.
+
+## 1. Inventory
+
+All of this section is [code] unless marked.
+
+### 1.1 What is public today
+
+| Engine | What a user places | What plays |
+| --- | --- | --- |
+| Unreal | `ULiberaEffectComponent` (`EffectComponent.h:21`), `ALiberaEffectActor` | `ULiberaSpawnableComponent`, created by the first (`Private/Transport/LiberaEffectPackagePlayback.cpp`, `PlayPackage`) |
+| Unity | `LiberaFxSpawnableComponent` | the same |
+| Godot | `LiberaFxEffect` (`liberafx_effect_playback.gd`) | `LiberaEffectPlayer`, created as its child; also used on its own |
+| C ABI | | `LiberaSpawnableHostHandle`, optionally in a `LiberaEffectWorldHandle` |
+
+Unreal and Godot each have an outer object with an incomplete copy of the inner one's API:
+
+- Unreal's outer component has no Game Tags, Seed, Use Real Time, `SetTimeScale`, Bool property setter, camera views or
+  prewarm. `docs/site/engine-integration.md` tells authors to use the outer one; `docs/site/game-tags.md` tells them to
+  set tags on the inner one, which is hidden from the Add Component list as "Libera Spawnable (Internal)". So a placed
+  Unreal effect can get creation tags only through the component it makes at run time.
+- Godot's `LiberaFxEffect` has play, stop, pause, resume, two state queries, bindings, autoplay and a duration. Signals,
+  properties, tags, time scale and events need the child player, which it does not expose.
+
+### 1.2 Where a frame happens
+
+| | Inputs are copied | All effects advance | Results reach the game |
+| --- | --- | --- | --- |
+| Unreal | component tick: `TG_PrePhysics`, or `TG_PostUpdateWork` with CPU programs or skeletal sources (`SpawnableComponent.cpp:351`) | on a task from `TG_StartPhysics`, or after the actors' tick; joined before the end-of-frame updates, or earlier when the game touches an effect (`LiberaSharedEffectWorld.cpp`) | game thread, when the frame completes |
+| Unity | the component's `LateUpdate` (`Component.cs:370`) | the shared object's `LateUpdate`, order 32000 (`LiberaFxSharedSimulation.cs:11`) | right after, same `LateUpdate` |
+| Godot | the player's `_process` (`Player.cpp:666`) | the shared node's `_process`, last priority (`Player.h:149`) | right after, same `_process` |
+| C ABI | `libera_frame_inputs_publish` | `libera_effect_world_advance` or `libera_spawnable_host_advance` | the caller drains events |
+
+An effect that cannot share, or that is past the shared world's limit (1,024 by default), advances in its own
+component's turn.
+
+### 1.3 Play, pause, stop, end
+
+| Operation | Core / C ABI | Unreal | Unity | Godot |
+| --- | --- | --- | --- | --- |
+| Play | create or acquire, options, `advance(0, 0)` | `Play(bRestart = true)` | `Play(restart = true)` | `play` / `play_package(bytes, duration = -1)`: always restarts |
+| When | start step inside the call; no time passes | same; with a skeletal source, at the next tick | same; with a skeletal source, at the next `LateUpdate` | same; inside a script action, at the next advance |
+| Pause | nothing: the engine stops advancing | `Pause()`, no result, accepted with nothing playing | `Pause()` with a result; `NotReady` when nothing plays | `pause()`, same as Unity |
+| Resume | nothing | no function: `Play(false)` | `Resume()` or `Play(false)` | `resume()` |
+| Stop at once | `libera_spawnable_host_stop` | `Stop()`: a result on the inner component, none on the outer | `Stop()` with a result | `stop()`, no result |
+| Natural end | `libera_spawnable_host_request_natural_end` | `RequestNaturalEnd()` | same | `request_natural_end()` |
+| Force | `libera_spawnable_host_force_terminate` | `ForceTerminate()` | same | `force_terminate()` |
+| End a child instance | scope arguments of the force and end-request functions | `ForceTerminateChild`, `NotifyChildEndRequest` | same | `force_terminate_child`; no end request |
+| Stop after a duration | engine side | none | none | the `duration` argument |
+| Autoplay | | `bAutoPlay` in `BeginPlay` | `playOnEnable`, in `OnEnable`; `OnDisable` stops | `autoplay`, on `LiberaFxEffect` only |
+| Seek | none: time only goes forward | `EvaluateAtTime` exists and always fails (`EffectComponent.cpp:212`) | `AdvancePreview(time)`, preview mode only | `advance(delta)`, forwards only |
+
+All of these act inside the call. Details that differ or surprise:
+
+1. **Play(false) on a finished effect**: Unreal `NotReady`; Unity `Ok`, and nothing plays (`Component.cs`, `Play`).
+2. **After a natural finish**: Unreal and Unity keep the instance, so statistics and values can still be read; Godot
+   drops it and stops processing.
+3. **Natural end at the root**: emission stops; the effect waits for its root CPU particles, Spawnable instances,
+   Delays and routes (`drainCount`, `finishIfQuiescent`). It does **not** wait for root GPU particles: an effect with
+   only those finishes in the same call, and the engines then release its drawing, so they vanish at once. The
+   user page says the runtime cannot wait for them (`signals-and-lifecycle.md`).
+4. **Force and Stop** differ in events: Force publishes "force terminated" and leaves a dead instance that a `Stop`
+   releases. Neither fires On Destroy.
+
+### 1.4 Signals, properties, matrices, resources
+
+| | Takes effect | Same in all engines? |
+| --- | --- | --- |
+| `fire_game_signal`, `_value` | **inside the call**, at the instance's present effect time: the graph runs now (`HostInputs.cpp`, `fireGameSignalImpl`) | Unreal and Unity also deliver the Output Signals it causes inside the call; Godot delivers them at the next advance |
+| `set_game_property`, spatial | stored now, read by the next evaluation; last write wins | yes |
+| instance property / signal | same, for one live child instance | Unreal and Unity can ask for the instance's generation; no such function was seen in Godot's bindings, nor a property getter |
+| Owner Matrix | written by the engine from the component's transform before each advance; a hand-written one is overwritten | yes |
+| Effect origin | at the next Play | yes |
+| Engine Resources (bindings) | at the next Play | yes; Unreal `AssetBindings`, Unity asset or `Engine Bindings`, Godot `set_*_binding` |
+
+Names differ: `FireGameSignalWithValues` / overload of `FireGameSignal` / `fire_game_signal_value`;
+`FireGameSignalAtLocation` / `FireGameSignalAt` / `fire_game_signal_at`. Typed forms (Float, Color, Transform) are
+complete only in Unreal; location and transform *property* setters exist only in Unreal.
+
+Nothing can be set before Play: the instance does not exist until Play, and Play runs the start step, which births the
+burst of time 0. So **a burst at time 0 always uses the package's default property values**, in every engine. A
+property set before Play returns `NotReady`.
+
+### 1.5 Time, quality, tags, states, events
+
+| | Unreal | Unity | Godot | C ABI |
+| --- | --- | --- | --- | --- |
+| Time scale | `SetTimeScale(ratio)` (inner) and `PlayRate` (both) | `TimeScale`, serialized as `playRate` | `set_time_scale` | `libera_spawnable_host_set_time_scale`, 0 to 1,000,000 |
+| Time source | Use Real Time, Tick Even When Paused | Use Unscaled Time | Process Mode, Ignore Time Scale | the delta given |
+| Advance by hand | none | none (`AdvancePreview` is for previews) | `advance`, `advance_together`: at once, outside the frame's shared advance | `advance`, `effect_world_advance` |
+| Interpolation | `SetRenderInterpolation`, C++ only | `RenderInterpolation` | `set_render_interpolation` | `..._set_render_interpolation` |
+| Quality tier | library, global | static, global | static, global, **and** per node | per host |
+| Budget priority | none | none | none | `libera_spawnable_host_set_budget_priority` |
+| Tag operations | library | static class | static class | world functions, and per host |
+| Hide, freeze, stop with a Signal on *one* component | none | none | none | `..._set_hidden`, `_set_frozen`, `_stop_with_signal` |
+| Playing? | `bIsPlaying` (false while paused) | none (`IsRootFinished`, `IsPaused`) | `is_playing()` (true while paused) | `..._game_state`, `..._root_finished` |
+| Time | `TimeSeconds` | `ElapsedTime` | `get_effect_time()` | `..._time_snapshot` |
+| Statistics | struct | struct | Dictionary | `LbInteropStatistics.h` |
+| Finished event | none | none | none | poll `..._root_finished` |
+| Instance events | `OnHostEvent` | `HostEventReceived` | none | `..._next_event` |
+| Output Signals | `OnGameIoEvent` | `GameIoEventReceived` | `game_io_event` | `..._next_game_io_event` |
+| Error | `OnRuntimeError`, `LastError` | `RuntimeError`, `LastError`, log | return code; `get_gpu_error` | result |
+| Wrong thread | `check`: stops a development build | throws, or returns `Busy` | `InvalidArgument` or `NotReady` | `Busy` |
+
+### 1.6 Likely defects found while reading
+
+Each needs a failing test before a fix. They are independent of the new API and could be fixed first.
+
+1. **A misspelled Signal name ends the effect.** Without a value, an unknown name is not rejected up front:
+   `fireGameSignalImpl` goes on, gets `NodeNotFound` and stores it as the host's permanent failure, so the next advance
+   fails and the engine tears the effect down. With a value it is rejected harmlessly. The neighbouring comment says a
+   wrong name must not fail the effect.
+2. **A full event queue during a Signal** is stored as a permanent failure the same way; during an advance the same
+   condition is recoverable.
+3. **Unreal's outer component overwrites the time scale.** It copies its own `PlayRate` to the inner component every
+   tick, while `FindEffectsByGameTags` returns the *inner* component. "Find by tag, then set the time scale" lasts
+   until the next tick.
+4. **Unreal's tag operations miss individually paused effects**: `GetGameTagHost` returns nothing when `bIsPlaying`
+   is false. Unity and Godot include them. Unity also counts finished effects; the others do not.
+5. **Godot can fail silently**: the shared advance ignores the result of `complete_shared`, so an effect that fails
+   there neither reports nor stops.
+6. **Unreal: Stop does not cancel a pending Play.** With soft Point Set libraries, Play starts a load and plays when it
+   completes; `Stop` returns early without cancelling that. Unity returns `NotReady` and does not retry, and neither
+   does Godot.
+
+### 1.7 Missing everywhere
+
+A finished event; values before the first step; advancing one instance by an amount of time inside the frame's shared
+advance; the per instance forms of hide, freeze and stop-with-Signal; a budget priority on the component; an automatic
+release when finished; seek.
+
+## 2. Proposal
+
+### 2.1 One public object per engine
+
+- **Unreal:** `ULiberaEffectComponent` has the whole API. `ULiberaSpawnableComponent`, already hidden from
+  the Add Component list, also leaves Blueprint and the documents. Everything that returns an effect (tag queries, events) returns the outer component.
+- **Unity:** `LiberaFxSpawnableComponent` is renamed `LiberaFxEffect`, the name of the thing a user places.
+- **Godot:** `LiberaEffectPlayer` gains the package, autoplay and binding properties and becomes the node a user
+  places, registered as `LiberaFxEffect`. The GDScript wrapper goes.
+- **C ABI:** the same handle. Section 3 lists what changes.
+
+### 2.2 States
+
+One state per effect, the same names everywhere, readable as one enum:
+
+| State | Meaning | Time passes | Draws |
+| --- | --- | --- | --- |
+| Idle | never played, or stopped | no | no |
+| Loading | Play was called; something it needs is still loading | no | no |
+| Playing | | yes | yes |
+| Ending | no more emission; what is alive finishes | yes | yes |
+| Finished | ended by itself; last values and statistics still readable | no | no |
+| Failed | ended by an error; `LastError` says why | no | no |
+
+**Paused**, **Hidden** and **Frozen** are flags on top of Playing and Ending. "Is playing" is true for Playing and
+Ending, paused or not (Godot's meaning today; Unreal's changes).
+
+### 2.3 Operations
+
+"Now" = inside the call. "Next step" = the next time the instance advances, which is this frame if the call comes before
+the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the function belongs to a pool or a world.
+
+**Playing**
+
+| Meaning | Unreal | Unity | Godot | C ABI | When |
+| --- | --- | --- | --- | --- | --- |
+| **Play**: start from 0; continue if paused; nothing if already playing | `Play()` | `Play()` | `play()` | acquire, options, `advance(0, 0)` | now |
+| **Restart**: stop, then play | `Restart()` | `Restart()` | `restart()` | `stop`, then acquire again | now |
+| **Pause / Resume** | `SetPaused(bool)` | `Pause()` / `Resume()` | `paused` property | no frame, or a hold frame (2.5) | now |
+| **Stop at once**: nothing is left, GPU buffers too | `Stop()` | `Stop()` | `stop()` | `stop_with_signal` with an empty name | now |
+| **Stop with a Signal**: the effect decides (#289) | `Stop(SignalName)` | `Stop(signal)` | `stop(signal)` | `stop_with_signal` | now |
+| **Finish**: stop emitting, let the rest end (name: question 1) | `Finish()` | `Finish()` | `finish()` | `request_natural_end` | now |
+| **Start late**: play as if started *t* seconds ago | `Play(StartTime)` | `Play(startTime)` | `play(start_time)` | `advance_by` (new) after the start step | now |
+| **Seek** to any time | not offered (question 3) | | | | |
+
+- Play on something already playing does nothing, where today it restarts. Restart has its own name, so the bool
+  argument goes, and a repeated Play from a state machine cannot cut an effect short.
+- `ForceTerminate` goes from the engine components: for the game it is Stop. Core keeps it for the graph's Force nodes
+  and the C ABI.
+- Godot's `duration` goes: use Life Time in the effect, or call Finish.
+
+**Creating and destroying**
+
+| Meaning | Unreal | Unity | Godot | C ABI |
+| --- | --- | --- | --- | --- |
+| Place it | component / actor | component | node | |
+| Create from code | `SpawnEffectAtLocation`, `SpawnEffectAttached` | `LiberaFxEffect.Spawn(asset, position, rotation, parent)` | `LiberaFxEffect.new()` and `add_child` | `pool_acquire_with_options` |
+| Create without playing | `bAutoPlay = false` | `playOnEnable = false` | `autoplay = false` | do not advance |
+| Prepare: the instance exists, no time has passed | `Prepare()` | `Prepare()` | `prepare()` | acquire only |
+| Options: game tags, seed, time scale, time source, origin, initial properties | arguments / properties | `LiberaFxSpawnOptions` | properties | `LiberaInstanceOptions`, extended |
+| Warm the pool while loading | `PrewarmEffect` | same | `prewarm()` | `pool_create` |
+| When finished: **nothing** / hide the object / destroy it | `WhenFinished` | `whenFinished` | `when_finished` | the caller releases |
+
+- `WhenFinished` is Nothing by default. The `Spawn…` helpers set Destroy, as a fire-and-forget effect has no owner.
+- Pooling stays inside: the native instance is pooled, so stopping and playing again reuses it. A game that pools its
+  own objects needs nothing extra. The documents keep recommending one component and Signals (#257).
+- `LiberaInstanceOptions` gains, after `gameTags`: a flags word saying which fields are set, `seed`, `timeScale`,
+  `budgetPriority`, start hidden and start frozen. A shorter `size` means defaults.
+
+**Talking to the effect**
+
+| Meaning | Unreal | Unity | Godot | C ABI | When |
+| --- | --- | --- | --- | --- | --- |
+| Signal | `SendSignal(Name)` | `SendSignal(name)` | `send_signal(name)` | `fire_game_signal` | now |
+| Signal with a value | `SendSignalFloat`, `…Color`, `…Location`, `…Transform`, `…Values` | overloads | `send_signal(name, value)`, a Variant | `fire_game_signal_value` | now |
+| Property | `SetPropertyFloat`, `…Bool`, `…Color`, `…Location`, `…Transform`, `…Values` | `SetProperty` overloads | `set_property(name, value)` | `set_game_property`, `set_game_spatial_property` | next step |
+| Read an Output Property | `GetProperty…` | `TryGetProperty` | `get_property(name)` | new: `get_game_property` | last completed step |
+| Back to the package's value | `ClearProperty` | same | `clear_property` | new: `clear_game_property` | next step |
+| Owner Matrix | the component's transform | same | the node's transform | `set_owner_matrix`, `frame_inputs_*` | next step |
+| Engine Resources | binding list, `SetResource(key, asset)` | same | `resources` Dictionary | host side | next Play |
+| List the ports | `GetGameIoPorts` | same | `get_game_io_ports` | `copy_game_io_port_name` | any time with an asset |
+
+- "Game" leaves the names: a component belongs to the game, so `SetGameProperty` says it twice. Raw numbers
+  (`…Values`) are effect space; every engine-typed form converts coordinates once, as today.
+- A Godot Vector3 is ambiguous (point, direction or plain numbers), so `send_signal` and `set_property` use the port's
+  declared kind: World Position converts as a position, Matrix as a transform, others pass unchanged. The existing
+  spatial call stays for a direction or a vector. `send_signal` must not be confused with Godot's own `emit_signal`;
+  the page shows both.
+- The same values work **before Play**: the component keeps them by name and applies them after creation and before
+  the start step, so a burst at time 0 sees them. Core already accepts inputs there: the engines write the Owner Matrix
+  and the cameras at that point today [code]. Whether the values survive a restart is question 4.
+- A Signal before Play is `NotReady`, never queued: it would fire at a moment nobody chose.
+- Child instances (`GetInstanceTarget` and the rest) keep their names and gain the missing Godot functions. They are
+  for programmers and stay out of the designer's menu.
+
+**Asking and listening**
+
+| Meaning | Unreal | Unity | Godot | C ABI |
+| --- | --- | --- | --- | --- |
+| State and flags | `GetState`, `IsPlaying`, `IsPaused` | `State`, `IsPlaying`, `IsPaused` | `state`, `is_playing()`, `paused` | `game_state`, two more bits: ending, finished |
+| Effect time | `GetEffectTime` | `EffectTime` | `get_effect_time()`, a number | `time_snapshot` |
+| Particle counts, cost, counted drops | `GetStatistics` | `Statistics` | `get_statistics()` | `LbInteropStatistics.h` |
+| Bounds | the component's `Bounds` | `Bounds` | `get_aabb()` | the draw description's bounds [assumed] |
+| **Finished** event, with a reason: Ended, Stopped, Failed | `OnFinished` | `Finished` | `finished(reason)` | `game_state` after an advance |
+| Signal from the effect | `OnSignal(Name, Values)` | `SignalReceived` | `signal_received(name, values)` | `next_game_io_event` |
+| Error | `OnError(Result, Message)` | `Error` | `failed(code, message)` | result |
+
+- Finished fires once per Play. It is the last event of that Play, after its Output Signals and after the state
+  changed, so a handler may call Play, or destroy the object.
+
+**Time, quality, tags**
+
+| Meaning | Unreal | Unity | Godot | C ABI | When |
+| --- | --- | --- | --- | --- | --- |
+| Time scale | `TimeScale` | `TimeScale` | `time_scale` | `set_time_scale` | next step |
+| Who advances it: **Engine** or **Manual** | `UpdateMode` | `UpdateMode` | `update_mode` | the caller always does | next frame |
+| **Advance by this time** (2.5) | `AdvanceBy(Seconds)` | `AdvanceBy(seconds)` | `advance_by(seconds)` | `advance_by` (new), or a frame flag | this frame's shared advance, else the next |
+| Interpolation | `bRenderInterpolation` | `RenderInterpolation` | `render_interpolation` | `set_render_interpolation` | next draw |
+| Seed | `Seed` | `Seed` | `seed` | `set_seed` | next Play |
+| Quality, everywhere | `SetLiberaQualityTier` | `LiberaFxQuality.Tier` | `LiberaFxQuality.set_tier` | `set_quality` per host | next step |
+| Quality, one effect (-1 = follow) | `QualityTierOverride` | same | `quality_tier_override` | `set_quality` | next step |
+| Budget priority | `BudgetPriority` | same | `budget_priority` | `set_budget_priority` | next step |
+| Hide, one effect | `SetEffectHidden` | `Hidden` | `effect_hidden` | `set_hidden` | now |
+| Freeze, one effect | `SetFrozen` | `Frozen` | `frozen` | `set_frozen` | next step |
+| By game tag: hide, hide and freeze, show, stop, find | as today | as today | as today | as today | as the rows above |
+
+- A cutscene needs no more API: hide or stop everything except `Cutscene` with the exclude list, and show again after.
+  Two rules to write down: an effect created while others are hidden is not hidden; and a Signal stop sent to a frozen
+  effect is delivered, but the effect cannot end until its time moves again.
+
+### 2.4 Pause, Freeze, Time scale 0, Manual
+
+They look alike, so the pages need this table (Pause and Manual as proposed in 2.5):
+
+| | Effect time | Time that passed meanwhile | Follows its owner, publishes World Fields |
+| --- | --- | --- | --- |
+| Pause | stands still | discarded | today no; proposed yes, with a hold frame |
+| Freeze (tags) | stands still | discarded | yes |
+| Time scale 0 | stands still | discarded | yes |
+| Manual, between two `AdvanceBy` | stands still | **the game keeps it and gives it later** | yes, with a hold frame |
+
+### 2.5 Advancing by hand
+
+The use from #235: find by tag, and advance far effects once every N frames by the time that piled up.
+
+**What would go wrong if an adapter just left out frames** [code]:
+
+- A host that is not in the frame's list publishes no World Fields that frame (`LbEffectWorld.cpp`: capture runs over
+  the given frames), so a far wind source would blink.
+- The shared world ages its lingering Fields by the **largest** delta in the frame, so one effect that catches up
+  0.25 s would age everyone's by 0.25 s.
+- With a fixed step, an advance runs at most 1 to 16 steps (4 by default) and **drops** the rest. Eight frames at once
+  at 60 Hz would lose half their time.
+- The owner is not read, so an attached effect stays behind its moving owner until the next advance.
+
+**The rule.** In Manual mode the component still takes its place in the frame's shared advance:
+
+- with time given: an **all-steps frame**. It runs every step the time owes, with no drop. The maximum per advance
+  protects against hitches, and this is not one: the game asked for the time. One call takes at most 10 s; more is
+  `InvalidArgument`, because a mistyped number must not hang the game. (10 s is a proposed number.)
+- without: a **hold frame**. The owner and cameras are published, Fields are published, attached draws follow (#283),
+  and no simulation runs.
+- The world ages Fields by the frame's own delta, not by a manual host's.
+
+In the C ABI this is a `flags` word in `LiberaEffectFrame` (today `reserved`) with `LIBERA_FRAME_ALL_STEPS` and
+`LIBERA_FRAME_HOLD`, plus a world delta on the advance. For a lone host,
+`libera_spawnable_host_advance_by(host, seconds)` does the same from the host's own clock. Two `AdvanceBy` calls in one
+frame add up. A hold frame must cost far less than a step, otherwise thinning saves nothing: measure with 1,000 effects
+before finishing the stage.
+
+**"The same total time gives the same result": exactly when**
+
+Compared: the simulated state, bit for bit, after the same total of given time.
+
+| Condition | Why |
+| --- | --- |
+| The effect has a **fixed step** | Without one, each advance is one step of that length, and one long step is not many short ones. No promise is made. |
+| No time is dropped | All-steps frames guarantee it for manual advances. An engine-driven frame can still drop time in a hitch. |
+| The total is the same **in ticks** (1/705,600,000 s) | Core turns time into ticks. Amounts summed as 32-bit floats may differ by some ticks, so a step can fall into the next advance. The steps are the same; one may simply not have happened yet. Compare at the same step count. |
+| Time scale 1, or a fix in Core | Today each advance rounds `ticks × scale`, so the sum depends on the split. The fix keeps the total since the last change of scale and takes differences. |
+| Inputs change at the same effect times | An input is held for the whole bulk advance. A moving owner, a camera, a property or a Signal between the skipped frames is seen later and all at once. An effect that reads none of these is exact. |
+| Nothing from outside is read | World Fields of other effects, scene depth, physics and the budget are sampled once per engine frame. |
+| Same quality tier, same machine and build | As in the existing contract. |
+
+CPU and GPU particles are each covered: the engines already run GPU programs once per step with that step's recorded
+inputs. CPU against GPU is not promised, as today. Without a fixed step a game can still repeat a result by giving the
+same sequence of amounts.
+
+**Tests**
+
+1. Native: the existing `fixed-step` fixture, 2 s at 60 Hz. Reference: 120 advances of 1/60 s. Against it: every 2nd,
+   4th, 8th and 15th frame in bulk, and an irregular pattern. Particle bytes, event times and step count are equal, and
+   dropped time is 0.
+2. The same at time scale 0.3 and with a scale change halfway, at equal effect times.
+3. A negative control: the same effect without a fixed step must differ, so the test is known to be able to fail.
+4. World: a manual Field source and an engine-driven reader; the reader sees the Field on hold frames, and lingering
+   ages by the frame's delta.
+5. Each engine: the fixture through the component, every frame against every 8th, CPU particles and the GPU buffer bit
+   for bit; and an attached effect that follows its owner during hold frames.
+
+**Example for the documents** (Unity; the others in their own words):
+
+```csharp
+foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
+    effect.UpdateMode = LiberaFxUpdateMode.Manual;
+    owed[effect] = owed.GetValueOrDefault(effect) + Time.deltaTime;
+    if ((Time.frameCount + effect.GetInstanceID()) % 8 != 0) continue;
+    effect.AdvanceBy(owed[effect]);
+    owed[effect] = 0;
+}
+```
+
+### 2.6 Threads, timing, errors
+
+- **Thread.** The engine's main thread. From any other, the call does nothing and returns `Busy`, in all three engines,
+  with a message naming the call: no assertion, no exception. Jobs hand their values to the main thread.
+- **Where in the frame.** "Now" calls wait for an advance in flight (Unreal) and then run. A property set before the
+  effects advance (1.2) is seen this frame, after it next frame. The safe place is the ordinary update: an actor tick
+  in `TG_PrePhysics`, `Update`, `_process`.
+- **Events** come on the main thread. Output Signals caused by `SendSignal` arrive **with the next completed advance**
+  in all engines (Godot's way today). A handler is then never called from inside the game's own call, which removes
+  a class of re-entrancy. Cost: an answer is up to a frame later.
+- **Calls from inside a handler** are allowed: Stop, Play, Restart, destroying the object, properties and Signals.
+  An `action.*` script handler still refuses Signals (`Busy`), as today.
+- **Before loading has finished.** Play returns `Ok` and the state becomes Loading; it plays when everything has
+  arrived. Properties, tags, time scale and flags are kept; a Signal is `NotReady`; Stop cancels. All three engines
+  behave alike. Something that can never load (an unbound library, a missing package) is Failed at once.
+- **A stopped or finished effect.** Stop, Finish and Pause do nothing and return `Ok`, so they are safe to repeat.
+  Signals return `NotReady`. Properties are kept for the next Play.
+- **A destroyed object.** The engine's own rule: a null or invalid object in Unreal, Unity's destroyed object, a freed
+  instance in Godot. Destroying stops at once and releases GPU work (#274), and raises no Finished. In the C ABI a
+  released handle returns an invalid-handle result.
+- **Errors.** Three kinds:
+
+| Kind | Examples | What happens |
+| --- | --- | --- |
+| The caller's mistake | unknown port, wrong width, NaN, wrong thread | the result says so, one log line per effect and name, **the effect goes on** |
+| A limit | event queue full, too many valued Signals, pool full | the result, and a counter in the statistics; the effect goes on |
+| The effect cannot go on | bad package, instruction budget, out of memory | state Failed, Error event with a message, then Finished with Failed |
+
+The unknown-name message lists the names the effect does have. The caller's mistakes do not raise the Error event,
+where Unreal and Unity raise it today for almost every result that is not `Ok`.
+
+### 2.7 For designers, without code
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| Set up | Details: package, autoplay, when finished, tags, time, priority | Inspector, same groups | Inspector, same groups |
+| **Initial values** | a list made from the package's Input Properties, with the right editor for each type and a reset arrow | same | same, as `properties/<name>` |
+| Try it | Play, Restart, Finish, Stop and one button per Input Signal in the Details panel | same in the Inspector | same in the Inspector |
+| Connect | Blueprint nodes; names are picked from the assigned package | UnityEvents for Finished and for Signals; `Play()`, `Finish()`, `SendSignal(string)` callable from a UnityEvent or Animation Event | `finished` and `signal_received` in the Node dock; methods in a Call Method track |
+| Cutscene | Sequencer event track and property track | Timeline signal track | AnimationPlayer |
+
+- Initial values make "this torch is green" possible without a new package or a line of code; today it needs a script.
+- Cutscene tools play, finish, send Signals and key properties through the engines' generic tracks [assumed: not tried].
+  Scrubbing backwards is question 3. A dedicated track type per engine is a later issue.
+- An MCP tool may list a package's ports for the game programmer; it adds no runtime path.
+
+## 3. Names that change or go
+
+Nothing has shipped, so there are no aliases.
+
+| Today | Becomes |
+| --- | --- |
+| Unreal `ULiberaSpawnableComponent` in Blueprint, tag queries and the documents | internal only |
+| Unreal `Play(bool bRestart = true)` | `Play()` and `Restart()`; the default no longer restarts |
+| Unreal `Pause()`, `Play(false)` | `SetPaused(bool)` |
+| Unreal `PlayRate`, `SetTimeScale` | `TimeScale` with a setter |
+| Unreal `EvaluateAtTime`, `OnEvaluationCompleted`, `LastEvaluatedTimeSeconds` | gone |
+| Unreal `GetScalar`, `GetVector2`… by node id | `GetProperty…` by name; reading by node id stays for tools |
+| Unreal `bIsPlaying`, `bRootFinished`, `TimeSeconds`, `RealTimeSeconds` | `GetState`, `IsPlaying`, `GetEffectTime` |
+| Unreal `OnGameIoEvent`, `OnRuntimeError`, `OnHostEvent` | `OnSignal`, `OnError`; instance events in C++ only |
+| Unreal `EventCapacity` 256 (outer) and 128 (inner) | one default, 256 |
+| Unity `LiberaFxSpawnableComponent`, `LiberaFxSpawnableAsset` | `LiberaFxEffect`, `LiberaFxEffectAsset` |
+| Unity `Play(bool restart = true)` | `Play()` and `Restart()` |
+| Unity `playRate`, `ElapsedTime`, `RealElapsedTime`, `IsRootFinished`, `IsForceTerminated` | `timeScale`, `EffectTime`, `State` |
+| Unity `GameIoEventReceived`, `RuntimeError`, `HostEventReceived` | `SignalReceived`, `Error`; instance events kept as advanced |
+| Godot `LiberaFxEffect` (script) and `LiberaEffectPlayer` | one native node, `LiberaFxEffect` |
+| Godot `play(bytes, duration)`, `play_package` | `package` property and `play()`; bytes through a `LiberaFxPackage` made in code |
+| Godot `advance`, `advance_together` | `advance_by` in Manual mode; the immediate pair stays for previews and tests, not documented |
+| Godot `quality_tier` | `quality_tier_override` |
+| Godot `pause()`, `resume()`, `is_paused()` | `paused` property |
+| Godot `game_io_event` | `signal_received` |
+| All `RequestNaturalEnd` | `Finish` (question 1) |
+| All `ForceTerminate` on components | `Stop` |
+| All `FireGameSignal…`, `SetGame…Property` | `SendSignal…`, `SetProperty…` |
+| All `NotifyEndRequest`, `DispatchSignal`, `SetNodeParameter(s)`, `ApplyParameterDelta` | off the public surface: they take node ids; the editor's live connection keeps its own way in |
+| C ABI `LiberaEffectFrame.reserved` | `flags` |
+| C ABI `libera_effect_world_advance(world, frames, count)` | gains the world delta |
+| C ABI `LiberaInstanceOptions`, `..._game_state` | more fields; two more bits |
+
+Other C ABI functions keep their names: they say what the native layer does, and a custom engine wraps them anyway.
+
+## 4. Stages
+
+Each stage ends with its tests green in Core and the three engines, and with its pages in both languages.
+
+1. **Defects of 1.6**, each with a test that fails first. No new API.
+2. **Core and C ABI**: extended options, state bits, `get_game_property`, `clear_game_property`, scaled time that does
+   not depend on the split, all-steps and hold frames, `advance_by`, world delta.
+3. **One object per engine, states, play / finish / stop, names**: Unreal, then Godot, then Unity. This touches every
+   engine test and sample, so it goes in one batch with nothing else on those files.
+4. **Values before Play, initial values in the editors, Finished and Error events, when finished.**
+5. **Manual mode** with the measurement of 2.5 and the crowd example.
+6. **Documents and sample**: page "Control an effect from the game" (operation table, states, the table of 2.4), the
+   custom-engine page, and a scene in the plugin sample (#287): one effect with buttons for every operation, a cutscene
+   that hides by tag, a crowd advanced by hand.
+
+**Tests.** One scenario, written once as a table (call, frame, expected state, time, events) and run in every engine:
+play, play again, pause, resume, restart, finish with particles alive, stop, stop with a Signal, play from the
+Finished handler, destroy from the Finished handler, set before Play with a burst at time 0, unknown names, wrong
+thread, loading then stop. The same table runs natively against the C ABI where the operation exists there. Engine
+names: `Libera.Runtime.GameApi`, `game_api_smoke`, `LiberaGameApiVerification`.
+
+**Domain check** (`liberafx-new-feature`): no new graph node and no new domain. Core gains time and state meaning that
+each engine would otherwise repeat; engines keep objects, threads and spelling.
+
+## 5. Questions for the user
+
+1. **The name of the soft end** (stop emitting, let the rest finish).
+   (a) `Finish`; (b) `StopEmitting`; (c) keep `RequestNaturalEnd`.
+   Recommended: **(a)**. It is short, reads well beside Stop, and ends in the state "Finished". (b) is more literal but
+   too narrow: Finish also tells the Spawnable instances that their owner ends.
+2. **Finish with GPU particles at the root.** Today they vanish at once.
+   (a) Wait for the longest lifetime the effect can give them, then end; when the lifetime has no known upper bound,
+   the converter says so and the effect ends at once as today; (b) leave it and document it.
+   Recommended: **(a)**. Finish then means the same for CPU and GPU. It could also lift today's refusal to play such an
+   effect with **End automatically when idle**. Whether the converter can give that bound for common graphs is
+   [assumed] and is the first thing to check.
+3. **Seek**, mostly for scrubbing cutscenes.
+   (a) No seek: forward only, plus "play as if started *t* seconds ago"; (b) seek by replaying from the start: exact only
+   for effects that read no game input, and its cost grows with the time; (c) as (b), inside the engines' editors only.
+   Recommended: **(a)** now, and (c) as its own issue with the cutscene tracks.
+4. **Values set from code, after Restart or Stop and Play.**
+   (a) Kept until cleared; (b) back to the Inspector's initial values each time.
+   Recommended: **(a)**. A component the game painted blue stays blue when it plays again, and `ClearProperty` undoes it.
