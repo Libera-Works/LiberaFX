@@ -7,9 +7,9 @@
 #include <cmath>
 #include <cstdint>
 
-#if defined(__SSE2__) || defined(_M_X64)
+#if !defined(LIBERAFX_MATH_FORCE_SCALAR) && (defined(__SSE2__) || defined(_M_X64))
 #include <emmintrin.h>
-#elif defined(__aarch64__) || defined(__arm64__)
+#elif !defined(LIBERAFX_MATH_FORCE_SCALAR) && (defined(__aarch64__) || defined(__arm64__))
 #include <arm_neon.h>
 #endif
 
@@ -121,7 +121,7 @@ inline Float4 latticeDerivative(const Lattice &at, std::uint32_t seed) noexcept
 {
     const auto hashedSeed = hash(seed);
     Float4 out;
-#if defined(__SSE2__) || defined(_M_X64)
+#if !defined(LIBERAFX_MATH_FORCE_SCALAR) && (defined(__SSE2__) || defined(_M_X64))
     auto sum = _mm_setzero_ps();
     for (auto corner = 0; corner < 8; ++corner)
     {
@@ -131,7 +131,7 @@ inline Float4 latticeDerivative(const Lattice &at, std::uint32_t seed) noexcept
         sum = _mm_add_ps(sum, _mm_add_ps(along, _mm_mul_ps(_mm_set1_ps(at.offset[corner][direction]), weight)));
     }
     _mm_storeu_ps(out.data(), sum);
-#elif defined(__aarch64__) || defined(__arm64__)
+#elif !defined(LIBERAFX_MATH_FORCE_SCALAR) && (defined(__aarch64__) || defined(__arm64__))
     auto sum = vdupq_n_f32(0.0f);
     for (auto corner = 0; corner < 8; ++corner)
     {
