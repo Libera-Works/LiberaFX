@@ -3325,7 +3325,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaCpuSpriteAlphaCandidate.*",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotSprites.*",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuSprites.cpp",
-        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.*",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites*",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuBatchUploads.h",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuSpritesGpu.cpp",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuSpriteBatches.*",
