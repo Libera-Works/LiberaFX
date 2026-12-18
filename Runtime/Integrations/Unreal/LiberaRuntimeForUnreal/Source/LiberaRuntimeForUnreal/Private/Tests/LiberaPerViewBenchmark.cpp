@@ -18,7 +18,9 @@
 #include "ShaderCompiler.h"
 
 // #285 the cost of evaluating per view: ms per frame (effects update, views render, the GPU finishes) with one view and
-// with two, for view-dependent CPU and GPU sprites. One view must cost what it did before per-view evaluation: run the
+// with two, for view-dependent CPU and GPU sprites, a draw that does not depend on the view, and no effect at all (what a
+// second view costs by itself). Sections: update = effects on the game thread, capture = the views on the game thread,
+// finish = the render thread and the GPU after that, of which gpu = waiting for the GPU. One view must cost what it did before per-view evaluation: run the
 // same test on both builds. Reports only; needs a quiet machine (the measure lock) and a real RHI.
 //   -LiberaDrawOrderFixtures=<dir>  -LiberaCpuSpriteParityPackage=<comparison/engine-fountain-sim-1k.lfxp>
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPerViewBenchmark, "Libera.Runtime.Benchmark.PerView",
@@ -39,9 +41,16 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
         FString Path;
         int32 Effects;
     };
-    const FCase cases[] = {{TEXT("cpu-1k-particles x16"), fountain, 16},
+    const FCase cases[] = {{TEXT("no effect"), fountain, 0},
+        {TEXT("gpu-model shared x16"), FPaths::Combine(directory, TEXT("../gpu-model.lfxp")), 16},
+        {TEXT("cpu-1k-particles x16"), fountain, 16},
         {TEXT("cpu-1-sprite x64"), FPaths::Combine(directory, TEXT("per-view.lfxp")), 64},
         {TEXT("gpu-particles x16"), FPaths::Combine(directory, TEXT("per-view-gpu.lfxp")), 16}};
+    // One view first for every draw: two views leave more primitives and a larger GPU Scene behind, which the next case
+    // would pay for. Repeated, so a slow stretch of the machine shows as a spread.
+    constexpr auto kLbRepeats = 2;
+    for (auto viewCount = 1; viewCount <= 2; ++viewCount)
+    for (auto repeat = 0; repeat < kLbRepeats; ++repeat)
     for (const auto& item : cases)
     {
         TArray<uint8> bytes;
@@ -49,7 +58,6 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
         if (!TestTrue(*(TEXT("Read ") + item.Path), FFileHelper::LoadFileToArray(bytes, *item.Path)) ||
             !TestEqual(*(TEXT("Accept ") + item.Path), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
             return false;
-        for (auto viewCount = 1; viewCount <= 2; ++viewCount)
         {
             auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
                 .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
@@ -93,8 +101,9 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 if (!TestEqual(*(TEXT("Play: ") + effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
                 effects.Add(effect);
             }
-            TArray<double> times;
-            constexpr auto kLbWarmFrames = 150, kLbMeasuredFrames = 400;
+            TArray<double> times, update, capture, finish, gpu;
+            auto gpuWait = 0.0;
+            constexpr auto kLbWarmFrames = 100, kLbMeasuredFrames = 250;
             for (auto frame = 0; frame < kLbWarmFrames + kLbMeasuredFrames; ++frame)
             {
                 const auto start = FPlatformTime::Seconds();
@@ -106,18 +115,30 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 }
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
                 world->SendAllEndOfFrameUpdates();
+                const auto updated = FPlatformTime::Seconds();
                 for (auto* view : views) view->CaptureScene();
-                ENQUEUE_RENDER_COMMAND(LiberaPerViewBenchmark)([](FRHICommandListImmediate& commandList)
+                const auto captured = FPlatformTime::Seconds();
+                ENQUEUE_RENDER_COMMAND(LiberaPerViewBenchmark)([&gpuWait](FRHICommandListImmediate& commandList)
                 {
+                    const auto from = FPlatformTime::Seconds();
                     commandList.SubmitAndBlockUntilGPUIdle();
+                    gpuWait = FPlatformTime::Seconds() - from;
                 });
                 FlushRenderingCommands();
                 if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) GShaderCompilingManager->FinishAllCompilation();
-                if (frame >= kLbWarmFrames) times.Add((FPlatformTime::Seconds() - start) * 1000);
+                if (frame < kLbWarmFrames) continue;
+                const auto end = FPlatformTime::Seconds();
+                times.Add((end - start) * 1000);
+                update.Add((updated - start) * 1000);
+                capture.Add((captured - updated) * 1000);
+                finish.Add((end - captured) * 1000);
+                gpu.Add(gpuWait * 1000);
             }
-            times.Sort();
-            AddInfo(FString::Printf(TEXT("PERVIEW %s, %d view(s): median %.3f ms per frame, p10 %.3f, p90 %.3f"), item.Name,
-                viewCount, times[times.Num() / 2], times[times.Num() / 10], times[times.Num() * 9 / 10]));
+            for (auto* list : {&times, &update, &capture, &finish, &gpu}) list->Sort();
+            const auto median = [](const TArray<double>& list) { return list[list.Num() / 2]; };
+            AddInfo(FString::Printf(TEXT("PERVIEW %s, %d view(s), #%d: median %.3f ms per frame, p10 %.3f, p90 %.3f; update %.3f, ")
+                TEXT("capture %.3f, finish %.3f, gpu %.3f"), item.Name, viewCount, repeat + 1, median(times),
+                times[times.Num() / 10], times[times.Num() * 9 / 10], median(update), median(capture), median(finish), median(gpu)));
         }
     }
     return !HasAnyErrors();
