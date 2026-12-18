@@ -217,23 +217,6 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
         invocation.pointSetEventTotals = pointSets->eventTotals.data();
         invocation.pointSetEventTotalSize = static_cast<std::uint32_t>(pointSets->eventTotals.size());
     }
-    // Bit tests rather than std::isfinite: some MSVC toolsets call out per element (#151).
-    const auto finiteOutputs = [&](std::size_t count, auto&& word) noexcept {
-        auto bad = 0u;
-        for (auto output = 0u; output < descriptor->outputCount; ++output)
-        {
-            if (outputSlots[output].type == kLbTypeInt32) continue;
-            for (auto w = 0u; w < outputSlots[output].words; ++w)
-                for (auto p = std::size_t{}; p < count; ++p)
-                {
-                    auto bits = std::uint32_t{};
-                    const auto value = word(outputSlots[output].offset + w, p);
-                    std::memcpy(&bits, &value, sizeof(bits));
-                    bad |= (bits & 0x7f800000u) == 0x7f800000u ? 1u : 0u;
-                }
-        }
-        return bad == 0;
-    };
     if (step.kind == BatchStepKind::CallBatch)
     {
         const float* inputColumns[kLbCustomMaxInputs * 16];
@@ -261,10 +244,26 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
     invocation.outputs = outputs;
     // #270: every per-particle Call runs through this one block loop: particles in order, the first error returned.
     // A Core particle operation is found once per block and called directly; any other node calls its function.
+    // #292: the words to gather, check and write are listed once per block, so each particle runs three flat loops
+    // (the same copies, checks and order as the nested loops over slots and words they replace).
     const auto runBlock = [&](auto&& call) noexcept -> Result {
-        const float* inputColumns[kLbCustomMaxInputs];
+        const float* gatherFrom[kLbCustomMaxInputs * 16];
+        std::uint32_t gatherTo[kLbCustomMaxInputs * 16];
+        auto gathered = 0u;
         for (auto input = 0u; input < descriptor->inputCount; ++input)
-            inputColumns[input] = plan.column(plan.inputs[step.firstInput + input]);
+        {
+            const auto* column = plan.column(plan.inputs[step.firstInput + input]);
+            for (auto word = 0u; word < inputSlots[input].words; ++word, ++gathered)
+            {
+                gatherFrom[gathered] = column + std::size_t{word} * plan.width;
+                gatherTo[gathered] = inputSlots[input].offset + word;
+            }
+        }
+        std::uint32_t checked[kLbCustomMaxOutputs * 16];
+        auto checks = 0u;
+        for (auto output = 0u; output < descriptor->outputCount; ++output)
+            if (outputSlots[output].type != kLbTypeInt32)
+                for (auto w = 0u; w < outputSlots[output].words; ++w) checked[checks++] = outputSlots[output].offset + w;
         float* outputColumns[kLbCustomMaxOutputs * 16];
         for (auto word = 0u; word < outputWords; ++word) outputColumns[word] = plan.column(step.output + word);
 #if defined(LIBERAFX_PHASE_TIMERS)
@@ -277,10 +276,7 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
             const auto t0 = phase_timers::cycleCounter();
 #endif
             const auto slot = particles[p];
-            for (auto input = 0u; input < descriptor->inputCount; ++input)
-                for (auto word = 0u; word < inputSlots[input].words; ++word)
-                    std::memcpy(inputs + inputSlots[input].offset + word, inputColumns[input] + std::size_t{word} * plan.width + p,
-                        sizeof(float));
+            for (auto word = 0u; word < gathered; ++word) std::memcpy(inputs + gatherTo[word], gatherFrom[word] + p, sizeof(float));
             setCurrent(slot);
             invocation.time = particleData.age[slot];
             invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[slot]);
@@ -292,7 +288,15 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
             const auto t2 = phase_timers::cycleCounter();
 #endif
             if (status != Result::Ok) return status;
-            if (!finiteOutputs(1, [&](std::uint32_t word, std::size_t) { return outputs[word]; })) return Result::NonFinite;
+            // Bit tests rather than std::isfinite: some MSVC toolsets call out per element (#151).
+            auto bad = 0u;
+            for (auto word = 0u; word < checks; ++word)
+            {
+                auto bits = std::uint32_t{};
+                std::memcpy(&bits, outputs + checked[word], sizeof(bits));
+                bad |= (bits & 0x7f800000u) == 0x7f800000u ? 1u : 0u;
+            }
+            if (bad != 0) return Result::NonFinite;
             for (auto word = 0u; word < outputWords; ++word) std::memcpy(outputColumns[word] + p, outputs + word, sizeof(float));
 #if defined(LIBERAFX_PHASE_TIMERS)
             const auto t3 = phase_timers::cycleCounter();
