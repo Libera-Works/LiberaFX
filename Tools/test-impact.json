@@ -253,7 +253,8 @@
         "Services/Assets/EnginePackageExport.cs", "Services/Assets/EngineResourceBindings.cs", "Services/Assets/ResourceIdentity*.cs",
         "Models/Graph/**", "Models/Resources/**", "Models/Dependencies/**", "Services/Dependencies/**",
         "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**",
-        "Gpu/LiberaGpu.Core/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**"
+        "Gpu/LiberaGpu.Core/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**",
+        "Assets/Vm/**", "Tools/Write-VmOperations.py", "Services/Native/**", "Tools/Packaging/Native/**"
       ],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["@allButPackaging"]
