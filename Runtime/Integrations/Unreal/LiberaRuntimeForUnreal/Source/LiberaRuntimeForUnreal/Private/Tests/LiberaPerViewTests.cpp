@@ -159,6 +159,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
         const TCHAR* Fixture;
         bool bModel, bCpu;
         int32 Frames;
+        bool bUnlit = false; // its own colour, not a lit material's base colour
     };
     const FCase cases[] = {{TEXT("per-view.lfxp"), false, true, 6}, {TEXT("per-view-model.lfxp"), true, true, 6},
         {TEXT("per-view-gpu.lfxp"), false, false, 60}, {TEXT("per-view-gpu-model.lfxp"), true, false, 60},
@@ -166,7 +167,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
         // Built on the CPU whichever the switch says (bCpu false: run once): a list ribbon, a ribbon over a particle
         // topology, a metaball meshed once per view.
         {TEXT("per-view-ribbon.lfxp"), false, false, 6}, {TEXT("per-view-chain-ribbon.lfxp"), false, false, 60},
-        {TEXT("per-view-metaball.lfxp"), true, false, 60}};
+        {TEXT("per-view-metaball.lfxp"), true, false, 60, true}};
     for (const auto& item : cases)
     {
         TArray<uint8> bytes;
@@ -179,7 +180,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
         {
             gpuPath->Set(path, ECVF_SetByCode);
             const auto name = FPaths::GetBaseFilename(item.Fixture) + (!item.bCpu ? TEXT("") : path ? TEXT("-gpu-chain") : TEXT("-cpu-path"));
-            for (auto* view : views) view->CaptureSource = item.bModel ? ESceneCaptureSource::SCS_BaseColor : ESceneCaptureSource::SCS_FinalColorHDR;
+            for (auto* view : views) view->CaptureSource = item.bModel && !item.bUnlit ? ESceneCaptureSource::SCS_BaseColor : ESceneCaptureSource::SCS_FinalColorHDR;
             place(views[0], 1);
             place(views[1], -1);
             effect = NewObject<ULiberaSpawnableComponent>(actor);
