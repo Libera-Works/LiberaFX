@@ -314,6 +314,42 @@ frame). One locked session, 4 fixtures × 6 widths × 3 rounds, 300 warm-up + 60
 - Running 32 wide costs the fountain template +27 % against 1024. That is the dispatch and per-step setup a
   32-particle unit pays, and it is the price any design pays that goes back to small units.
 
+#### Node bodies and the Call entry (#292, 2026-12-18)
+
+Measured on batch/10 (the #270 IR in), one lane, under the measure lock. A phase-timer build splits every
+per-particle Call into gathering its inputs from the columns, the node body, and the finite check plus write-back
+(`call_op` rows of `liberafx_particle_phase_benchmarks`, with `counter_pair_cycles`, the cost of one timer pair, about
+29 cycles, to take off each part).
+
+- **The Call entry is small next to the bodies.** Net of the timer, gather is about 2–15 cycles a particle and
+  write-back 2–10, plus about one timer pair of loop: about 26 cycles a Call particle for every node. The 75 cycles
+  in "Operation bodies" above were for table ops through `reference()`, not for Calls. It matters for cheap Calls:
+  Read Custom (0x19, about 46,000 particles a frame across the samples) has a body of about 3 cycles.
+- **Bodies, net cycles per particle:** World Field (Vector3) by the Field's shape: ribbon about 2,970
+  (`FieldWebLines`), procedural noise about 1,710 (`FieldNoiseSphere`), SDF about 1,010 (`FieldSdfCrawl`), attractors
+  and particles 90–290 (`FieldVortexPuff`, `FieldParticleVortex`, `FieldExplosion`); World Field (Float) on points up
+  to about 1,700 (`AkiraField`); Curl Noise 840–1,130 (`CpuDriftHome`, `ReferenceFire/Aura/Smoke`); Point Set Read
+  about 110, Point Set Sample about 75. World Field is 94–99 % of the value time of `FieldWebLines`,
+  `FieldNoiseSphere`, `FieldSdfCrawl` and `FieldParticleVortex`.
+- Some field samples spend most of their frame outside the VM (`FieldVortexPuff`: about 0.06 ms of values in 0.6 ms):
+  #298.
+
+**Flat Call entry (built).** The per-particle loop lists the words to gather, check and write once per block and runs
+three flat loops per particle instead of loops over slots and words: the same copies, checks and order, so the bits
+and the first error are unchanged, for every node (Core particle operations and custom nodes alike). Interleaved
+with the same base (3 rounds, 300 warm-up + 600 frames, median ms per frame):
+
+| Fixture | Before | After |
+| --- | --- | --- |
+| `BulletHell` | 0.158 | 0.144 (−9 %) |
+| `CpuLogoMorph` | 0.050 | 0.044 (−10 %) |
+| `CpuPointSetMorph` | 0.0047 | 0.0043 (−9 %) |
+| Fountain template | 0.329 | 0.319 (−3 %) |
+| `FieldParticleVortex` | 0.281 | 0.271 (−3 %) |
+| `CpuDriftHome` | 0.193 | 0.187 (−3 %) |
+| `FieldVortexPuff` | 0.597 | 0.589 (−1 %) |
+| `CpuMatrix-10000` (table ops, few Calls) | 2.916 | 2.992 (+3 %, rounds 2.91–3.01: drift) |
+
 ## Tile fusion and the converter IR (design, 2026-12-17; not built)
 
 What the numbers say, before building either (Rules: measure first; one uniform form; bit-identical):
