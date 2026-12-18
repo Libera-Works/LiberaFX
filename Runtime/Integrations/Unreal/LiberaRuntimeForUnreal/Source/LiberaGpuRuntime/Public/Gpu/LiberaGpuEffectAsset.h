@@ -140,8 +140,6 @@ struct FLiberaGpuFlowStep
     // float offsets of its Sprite contract outputs in the per-particle output row.
     UPROPERTY()
     TArray<uint8> RenderPacket;
-    // #249: the Render Graph reads LOD Fade (render uniform 25).
-    UPROPERTY()
 
     UPROPERTY()
     int32 RenderStride = 0;
