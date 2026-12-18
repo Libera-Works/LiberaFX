@@ -1,5 +1,13 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Components/SceneComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "HAL/FileManager.h"
 #include "LiberaBundleFactory.h"
+#include "LiberaSpawnableComponent.h"
+#include "Misc/PackageName.h"
+#include "UObject/SavePackage.h"
 #include "LiberaTestSkip.h"
 #include "LiberaLibraryAsset.h"
 #include "LiberaLibraryBinding.h"
@@ -11,6 +19,7 @@
 #include "Misc/Paths.h"
 #include "ObjectTools.h"
 #include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
 #include "liberafx/LbLibraries.h"
 #include "liberafx/LbSpawnablePackage.h"
 
@@ -145,6 +154,120 @@ bool FLiberaLibraryBundleTest::RunTest(const FString&)
     }
     library->ClearFlags(RF_Public | RF_Standalone);
     library->MarkAsGarbage();
+    return true;
+}
+
+// #290: Stop while Play still loads the effect's soft libraries cancels that Play. Two effects wait for one library
+// asset saved to disk and unloaded; one is stopped. Once the other plays, the stopped one must not.
+struct FLiberaPendingPlayState
+{
+    FString Mount, Folder;
+    UWorld* World = nullptr;
+    TStrongObjectPtr<ULiberaSpawnableAsset> Effect;
+    TWeakObjectPtr<ULiberaSpawnableComponent> Waiting, Stopped;
+    double Deadline = 0;
+    int32 FramesAfter = 0;
+    ~FLiberaPendingPlayState()
+    {
+        if (World)
+        {
+            World->DestroyWorld(false);
+            GEngine->DestroyWorldContext(World);
+        }
+        FPackageName::UnRegisterMountPoint(Mount, Folder);
+        IFileManager::Get().DeleteDirectory(*Folder, false, true);
+    }
+};
+
+DEFINE_LATENT_AUTOMATION_COMMAND_TWO_PARAMETER(FLiberaPendingPlayCheck, FAutomationTestBase*, Test,
+                                               TSharedPtr<FLiberaPendingPlayState>, State);
+bool FLiberaPendingPlayCheck::Update()
+{
+    auto* waiting = State->Waiting.Get();
+    auto* stopped = State->Stopped.Get();
+    if (!Test->TestTrue(TEXT("Both components live"), waiting && stopped)) return true;
+    if (!waiting->bIsPlaying && State->FramesAfter == 0)
+    {
+        if (FPlatformTime::Seconds() < State->Deadline) return false;
+        Test->AddError(FString::Printf(TEXT("The effect that was not stopped never played: %s"), *waiting->LastError));
+        return true;
+    }
+    if (++State->FramesAfter < 10) return false; // the stopped one's load would have completed in the same frames
+    Test->TestFalse(TEXT("An effect stopped while loading does not play"), stopped->bIsPlaying);
+    Test->TestNull(TEXT("It has no instance"), stopped->GetNativeHostForFields());
+    waiting->Stop();
+    stopped->Stop();
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLibraryPendingStopTest, "Libera.Runtime.LibraryPendingStop",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaLibraryPendingStopTest::RunTest(const FString&)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPointSetFixtures="), directory))
+    {
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaPointSetFixtures"));
+    }
+    if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The effect has GPU particles."));
+    TArray<uint8> soft, small;
+    if (!TestTrue(TEXT("Read the effect"), FFileHelper::LoadFileToArray(soft, *FPaths::Combine(directory, TEXT("gpu-point-set-library-soft.lfxp")))) ||
+        !TestTrue(TEXT("Read the library"), FFileHelper::LoadFileToArray(small, *FPaths::Combine(directory, TEXT("gpu-point-set-library-small.lfxpts")))))
+        return false;
+    const auto id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    auto state = MakeShared<FLiberaPendingPlayState>();
+    state->Mount = FString::Printf(TEXT("/LiberaPending%s/"), *id);
+    state->Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("LiberaPending") / id) + TEXT("/");
+    FPackageName::RegisterMountPoint(state->Mount, state->Folder);
+
+    const auto root = FString::Printf(TEXT("/Temp/LiberaPending%s"), *id);
+    auto* effectPackage = CreatePackage(*(root / TEXT("Effects/Fire")));
+    auto* effect = NewObject<ULiberaSpawnableAsset>(effectPackage, TEXT("Fire"), RF_Public | RF_Standalone | RF_Transient);
+    state->Effect.Reset(effect);
+    soft[28] = 0; // root GPU particles need a manually ended root, as in the Point Set GPU test
+    if (!TestEqual(TEXT("Accept the effect"), effect->SetPackageBytes(soft), ELiberaRuntimeResult::Ok)) return false;
+    {
+        auto* package = CreatePackage(*(state->Mount + TEXT("Shapes")));
+        auto* library = NewObject<ULiberaLibraryAsset>(package, TEXT("Shapes"), RF_Public | RF_Standalone);
+        FString error;
+        if (!TestEqual(TEXT("Accept the library"), library->SetLibraryBytes(small), ELiberaRuntimeResult::Ok) ||
+            !TestTrue(FString::Printf(TEXT("Bind the library (%s)"), *error), effect->SetSoftLibrary(0, library, error)))
+            return false;
+        FSavePackageArgs args;
+        args.TopLevelFlags = RF_Public | RF_Standalone;
+        args.SaveFlags = SAVE_NoError;
+        if (!TestTrue(TEXT("Save the library"), UPackage::SavePackage(package, library, *(state->Folder + TEXT("Shapes.uasset")), args))) return false;
+        library->ClearFlags(RF_Public | RF_Standalone);
+        package->ClearFlags(RF_Public | RF_Standalone);
+        ResetLoaders(package);
+        library->MarkAsGarbage();
+        package->MarkAsGarbage();
+    }
+    CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+    if (!TestNull(TEXT("The library is not loaded"), effect->SoftLibraries[0].Get())) return false;
+
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    state->World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated game world"), state->World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(state->World);
+    auto spawn = [&]
+    {
+        auto* actor = state->World->SpawnActor<AActor>();
+        auto* component = NewObject<ULiberaSpawnableComponent>(actor);
+        component->bAutoPlay = false;
+        component->Package = effect;
+        actor->AddInstanceComponent(component);
+        component->RegisterComponent();
+        TestEqual(*FString::Printf(TEXT("Play waits for the library (%s)"), *component->LastError), component->Play(), ELiberaRuntimeResult::NotReady);
+        return component;
+    };
+    state->Stopped = spawn();
+    state->Waiting = spawn();
+    TestEqual(TEXT("Stop while loading"), state->Stopped->Stop(), ELiberaRuntimeResult::Ok);
+    state->Deadline = FPlatformTime::Seconds() + 60;
+    ADD_LATENT_AUTOMATION_COMMAND(FLiberaPendingPlayCheck(this, state));
     return true;
 }
 #endif

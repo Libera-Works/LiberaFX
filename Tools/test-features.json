@@ -3457,7 +3457,7 @@
       "tests": {
         "dotnet": ["--shared-libraries", "--particle-sprite", "--dependency-graph", "--sprite-editor", "--point-set-gpu"],
         "ctest": ["liberafx_package_library_tests"],
-        "unreal": ["Libera.Runtime.ParticleSpriteAnimation", "Libera.GPU.Render.ParticleSpriteAnimation", "Libera.Runtime.PointSetGpu", "Libera.Runtime.LibraryBundle", "Libera.Runtime.LibraryScale"],
+        "unreal": ["Libera.Runtime.ParticleSpriteAnimation", "Libera.GPU.Render.ParticleSpriteAnimation", "Libera.Runtime.PointSetGpu", "Libera.Runtime.LibraryBundle", "Libera.Runtime.LibraryPendingStop", "Libera.Runtime.LibraryScale"],
         "godot": ["sprite_smoke", "point_set_gpu_smoke", "library_bundle_smoke"],
         "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.RunScale"]
       },

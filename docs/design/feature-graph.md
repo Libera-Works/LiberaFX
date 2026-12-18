@@ -1392,7 +1392,7 @@ CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/nex
 | UI | .NET | `--sprite-editor` |
 | Logic | .NET | `--shared-libraries` (smoke), `--particle-sprite`, `--dependency-graph`, `--point-set-gpu` |
 | Native | ctest | `liberafx_package_library_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.GPU.Render.ParticleSpriteAnimation`, `Libera.Runtime.PointSetGpu`, `Libera.Runtime.LibraryBundle`, `Libera.Runtime.LibraryScale` |
+| Engine | Unreal | `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.GPU.Render.ParticleSpriteAnimation`, `Libera.Runtime.PointSetGpu`, `Libera.Runtime.LibraryBundle`, `Libera.Runtime.LibraryPendingStop`, `Libera.Runtime.LibraryScale` |
 | Engine | Godot | `sprite_smoke` (smoke), `point_set_gpu_smoke`, `library_bundle_smoke` |
 | Engine | Unity | `LiberaFxParticleSpriteCameraVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run`, `LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.Run`, `LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.RunScale` |
 

@@ -227,6 +227,7 @@ void ULiberaSpawnableComponent::OnUnregister()
 void ULiberaSpawnableComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    CancelPendingPlay();
     ReleaseHost();
     Super::OnComponentDestroyed(bDestroyingHierarchy);
 }
@@ -544,6 +545,7 @@ auto ULiberaSpawnableComponent::Stop() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
+    CancelPendingPlay();
     if (!NativeHost)
     {
         bIsPlaying = false;
@@ -828,6 +830,12 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
         bytes = bound;
     }
     return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),bytes.GetData(),bytes.Num(),options));
+}
+
+void ULiberaSpawnableComponent::CancelPendingPlay()
+{
+    if (SoftLibraryLoad) SoftLibraryLoad->CancelHandle(); // its completion, also one already due, does not run
+    SoftLibraryLoad.Reset();
 }
 
 ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package,

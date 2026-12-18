@@ -808,6 +808,7 @@ private:
     ELiberaRuntimeResult BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package, TArray<uint8>& bound,
         bool bRestart);
     TSharedPtr<FStreamableHandle> SoftLibraryLoad;
+    void CancelPendingPlay(); // #290: a Play that waits for that load
     UPROPERTY(Transient)
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
     void DrainEvents();

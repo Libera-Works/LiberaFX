@@ -160,7 +160,8 @@ of each item.
    Unity and Unreal already report it and release the effect. Test: `advance_failure_smoke`.
 6. **Unreal: Stop does not cancel a pending Play.** With soft Point Set libraries, Play starts a load and plays when it
    completes; `Stop` returns early without cancelling that. Unity returns `NotReady` and does not retry, and neither
-   does Godot.
+   does Godot. *Confirmed and fixed in Unreal*: Stop, or destroying the component, cancels the load. Nothing can play
+   late in Unity and Godot, which do not retry. Test: `Libera.Runtime.LibraryPendingStop`.
 
 ### 1.7 Missing everywhere
 
