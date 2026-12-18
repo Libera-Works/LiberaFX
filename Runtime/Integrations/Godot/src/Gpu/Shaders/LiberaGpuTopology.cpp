@@ -396,28 +396,31 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 {
     if (last < first + 2u) return; // two points: one direction, no turn
+    uint end = closed ? last - 1u : last;
     vec3 spare = vec3(0.0, 0.0, 0.0);
     vec3 before = vec3(0.0, 0.0, 0.0);
     if (closed) before = LiberaRibbonSpareTangent(last - 1u, first, last, closed);
-    bool found = false;
-    uint end = closed ? last - 1u : last;
+    uint turned = last + 1u; // the first point with a spare direction, and the strip's direction there
+    vec3 turnedTangent = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= end; ++k)
     {
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed);
         if (length(tangent) > 0.0)
         {
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
-            if (!found && length(spare) > 0.0)
-            {
-                found = true;
-                for (uint j = first; j < k; ++j)
-                    LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), tangent,
-                        LiberaRibbonSpareTangent(j, first, last, closed)));
-            }
             before = tangent;
+        }
+        if (turned > last && length(spare) > 0.0)
+        {
+            turned = k;
+            turnedTangent = tangent;
         }
         LiberaRibbonSpareStore(k, spare);
     }
+    if (turned > last) return; // it never turns
+    for (uint j = first; j < turned; ++j)
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+            LiberaRibbonSpareTangent(j, first, last, closed)));
     if (closed)
     {
         // The seam is the first point again (#186).
@@ -540,14 +543,14 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
-    float result = emitted + step;
+)LFX"
+R"LFX(    float result = emitted + step;
     vec4 uv = pc.Uv;
     if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
-)LFX"
-R"LFX(// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
+// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
@@ -850,14 +853,14 @@ void BuildMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Capacity) return;
-    uint rule = LiberaTopologyRuleId();
+)LFX"
+R"LFX(    uint rule = LiberaTopologyRuleId();
     if (LiberaTopologyNeighbourRule(rule))
     {
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
-)LFX"
-R"LFX(    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
+    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     if (rule == 1u)
     {
@@ -1503,28 +1506,31 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 {
     if (last < first + 2u) return; // two points: one direction, no turn
+    uint end = closed ? last - 1u : last;
     vec3 spare = vec3(0.0, 0.0, 0.0);
     vec3 before = vec3(0.0, 0.0, 0.0);
     if (closed) before = LiberaRibbonSpareTangent(last - 1u, first, last, closed);
-    bool found = false;
-    uint end = closed ? last - 1u : last;
+    uint turned = last + 1u; // the first point with a spare direction, and the strip's direction there
+    vec3 turnedTangent = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= end; ++k)
     {
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed);
         if (length(tangent) > 0.0)
         {
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
-            if (!found && length(spare) > 0.0)
-            {
-                found = true;
-                for (uint j = first; j < k; ++j)
-                    LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), tangent,
-                        LiberaRibbonSpareTangent(j, first, last, closed)));
-            }
             before = tangent;
+        }
+        if (turned > last && length(spare) > 0.0)
+        {
+            turned = k;
+            turnedTangent = tangent;
         }
         LiberaRibbonSpareStore(k, spare);
     }
+    if (turned > last) return; // it never turns
+    for (uint j = first; j < turned; ++j)
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+            LiberaRibbonSpareTangent(j, first, last, closed)));
     if (closed)
     {
         // The seam is the first point again (#186).
@@ -1647,14 +1653,14 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
-    float result = emitted + step;
+)LFX"
+R"LFX(    float result = emitted + step;
     vec4 uv = pc.Uv;
     if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
-)LFX"
-R"LFX(// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
+// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
@@ -1957,14 +1963,14 @@ void BuildMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Capacity) return;
-    uint rule = LiberaTopologyRuleId();
+)LFX"
+R"LFX(    uint rule = LiberaTopologyRuleId();
     if (LiberaTopologyNeighbourRule(rule))
     {
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
-)LFX"
-R"LFX(    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
+    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     if (rule == 1u)
     {
@@ -2610,28 +2616,31 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 {
     if (last < first + 2u) return; // two points: one direction, no turn
+    uint end = closed ? last - 1u : last;
     vec3 spare = vec3(0.0, 0.0, 0.0);
     vec3 before = vec3(0.0, 0.0, 0.0);
     if (closed) before = LiberaRibbonSpareTangent(last - 1u, first, last, closed);
-    bool found = false;
-    uint end = closed ? last - 1u : last;
+    uint turned = last + 1u; // the first point with a spare direction, and the strip's direction there
+    vec3 turnedTangent = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= end; ++k)
     {
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed);
         if (length(tangent) > 0.0)
         {
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
-            if (!found && length(spare) > 0.0)
-            {
-                found = true;
-                for (uint j = first; j < k; ++j)
-                    LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), tangent,
-                        LiberaRibbonSpareTangent(j, first, last, closed)));
-            }
             before = tangent;
+        }
+        if (turned > last && length(spare) > 0.0)
+        {
+            turned = k;
+            turnedTangent = tangent;
         }
         LiberaRibbonSpareStore(k, spare);
     }
+    if (turned > last) return; // it never turns
+    for (uint j = first; j < turned; ++j)
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+            LiberaRibbonSpareTangent(j, first, last, closed)));
     if (closed)
     {
         // The seam is the first point again (#186).
@@ -2754,14 +2763,14 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
-    float result = emitted + step;
+)LFX"
+R"LFX(    float result = emitted + step;
     vec4 uv = pc.Uv;
     if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
-)LFX"
-R"LFX(// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
+// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
@@ -3064,14 +3073,14 @@ void BuildMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Capacity) return;
-    uint rule = LiberaTopologyRuleId();
+)LFX"
+R"LFX(    uint rule = LiberaTopologyRuleId();
     if (LiberaTopologyNeighbourRule(rule))
     {
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
-)LFX"
-R"LFX(    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
+    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     if (rule == 1u)
     {
@@ -3717,28 +3726,31 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 {
     if (last < first + 2u) return; // two points: one direction, no turn
+    uint end = closed ? last - 1u : last;
     vec3 spare = vec3(0.0, 0.0, 0.0);
     vec3 before = vec3(0.0, 0.0, 0.0);
     if (closed) before = LiberaRibbonSpareTangent(last - 1u, first, last, closed);
-    bool found = false;
-    uint end = closed ? last - 1u : last;
+    uint turned = last + 1u; // the first point with a spare direction, and the strip's direction there
+    vec3 turnedTangent = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= end; ++k)
     {
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed);
         if (length(tangent) > 0.0)
         {
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
-            if (!found && length(spare) > 0.0)
-            {
-                found = true;
-                for (uint j = first; j < k; ++j)
-                    LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), tangent,
-                        LiberaRibbonSpareTangent(j, first, last, closed)));
-            }
             before = tangent;
+        }
+        if (turned > last && length(spare) > 0.0)
+        {
+            turned = k;
+            turnedTangent = tangent;
         }
         LiberaRibbonSpareStore(k, spare);
     }
+    if (turned > last) return; // it never turns
+    for (uint j = first; j < turned; ++j)
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+            LiberaRibbonSpareTangent(j, first, last, closed)));
     if (closed)
     {
         // The seam is the first point again (#186).
@@ -3861,14 +3873,14 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
-    float result = emitted + step;
+)LFX"
+R"LFX(    float result = emitted + step;
     vec4 uv = pc.Uv;
     if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
-)LFX"
-R"LFX(// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
+// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
@@ -4171,14 +4183,14 @@ void BuildMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Capacity) return;
-    uint rule = LiberaTopologyRuleId();
+)LFX"
+R"LFX(    uint rule = LiberaTopologyRuleId();
     if (LiberaTopologyNeighbourRule(rule))
     {
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
-)LFX"
-R"LFX(    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
+    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     if (rule == 1u)
     {
@@ -4824,28 +4836,31 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 {
     if (last < first + 2u) return; // two points: one direction, no turn
+    uint end = closed ? last - 1u : last;
     vec3 spare = vec3(0.0, 0.0, 0.0);
     vec3 before = vec3(0.0, 0.0, 0.0);
     if (closed) before = LiberaRibbonSpareTangent(last - 1u, first, last, closed);
-    bool found = false;
-    uint end = closed ? last - 1u : last;
+    uint turned = last + 1u; // the first point with a spare direction, and the strip's direction there
+    vec3 turnedTangent = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= end; ++k)
     {
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed);
         if (length(tangent) > 0.0)
         {
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
-            if (!found && length(spare) > 0.0)
-            {
-                found = true;
-                for (uint j = first; j < k; ++j)
-                    LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), tangent,
-                        LiberaRibbonSpareTangent(j, first, last, closed)));
-            }
             before = tangent;
+        }
+        if (turned > last && length(spare) > 0.0)
+        {
+            turned = k;
+            turnedTangent = tangent;
         }
         LiberaRibbonSpareStore(k, spare);
     }
+    if (turned > last) return; // it never turns
+    for (uint j = first; j < turned; ++j)
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+            LiberaRibbonSpareTangent(j, first, last, closed)));
     if (closed)
     {
         // The seam is the first point again (#186).
@@ -4968,14 +4983,14 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
-    float result = emitted + step;
+)LFX"
+R"LFX(    float result = emitted + step;
     vec4 uv = pc.Uv;
     if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
-)LFX"
-R"LFX(// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
+// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
@@ -5278,14 +5293,14 @@ void BuildMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Capacity) return;
-    uint rule = LiberaTopologyRuleId();
+)LFX"
+R"LFX(    uint rule = LiberaTopologyRuleId();
     if (LiberaTopologyNeighbourRule(rule))
     {
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
-)LFX"
-R"LFX(    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
+    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     if (rule == 1u)
     {
@@ -5931,28 +5946,31 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 {
     if (last < first + 2u) return; // two points: one direction, no turn
+    uint end = closed ? last - 1u : last;
     vec3 spare = vec3(0.0, 0.0, 0.0);
     vec3 before = vec3(0.0, 0.0, 0.0);
     if (closed) before = LiberaRibbonSpareTangent(last - 1u, first, last, closed);
-    bool found = false;
-    uint end = closed ? last - 1u : last;
+    uint turned = last + 1u; // the first point with a spare direction, and the strip's direction there
+    vec3 turnedTangent = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= end; ++k)
     {
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed);
         if (length(tangent) > 0.0)
         {
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
-            if (!found && length(spare) > 0.0)
-            {
-                found = true;
-                for (uint j = first; j < k; ++j)
-                    LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), tangent,
-                        LiberaRibbonSpareTangent(j, first, last, closed)));
-            }
             before = tangent;
+        }
+        if (turned > last && length(spare) > 0.0)
+        {
+            turned = k;
+            turnedTangent = tangent;
         }
         LiberaRibbonSpareStore(k, spare);
     }
+    if (turned > last) return; // it never turns
+    for (uint j = first; j < turned; ++j)
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+            LiberaRibbonSpareTangent(j, first, last, closed)));
     if (closed)
     {
         // The seam is the first point again (#186).
@@ -6075,14 +6093,14 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
-    float result = emitted + step;
+)LFX"
+R"LFX(    float result = emitted + step;
     vec4 uv = pc.Uv;
     if (pc.UvMode == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
     return result;
 }
 
-)LFX"
-R"LFX(// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
+// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
@@ -6385,14 +6403,14 @@ void BuildMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Capacity) return;
-    uint rule = LiberaTopologyRuleId();
+)LFX"
+R"LFX(    uint rule = LiberaTopologyRuleId();
     if (LiberaTopologyNeighbourRule(rule))
     {
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
-)LFX"
-R"LFX(    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
+    uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     if (rule == 1u)
     {

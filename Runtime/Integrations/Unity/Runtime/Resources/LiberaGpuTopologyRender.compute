@@ -1343,28 +1343,31 @@ void LiberaRibbonSpareStore(uint i, float3 spare)
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 {
     if (last < first + 2u) return; // two points: one direction, no turn
+    uint end = closed ? last - 1u : last;
     float3 spare = float3(0.0, 0.0, 0.0);
     float3 before = float3(0.0, 0.0, 0.0);
     if (closed) before = LiberaRibbonSpareTangent(last - 1u, first, last, closed);
-    bool found = false;
-    uint end = closed ? last - 1u : last;
+    uint turned = last + 1u; // the first point with a spare direction, and the strip's direction there
+    float3 turnedTangent = float3(0.0, 0.0, 0.0);
     [loop] for (uint k = first; k <= end; ++k)
     {
         float3 tangent = LiberaRibbonSpareTangent(k, first, last, closed);
         if (length(tangent) > 0.0)
         {
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
-            if (!found && length(spare) > 0.0)
-            {
-                found = true;
-                [loop] for (uint j = first; j < k; ++j)
-                    LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(float3(0.0, 0.0, 0.0), tangent,
-                        LiberaRibbonSpareTangent(j, first, last, closed)));
-            }
             before = tangent;
+        }
+        if (turned > last && length(spare) > 0.0)
+        {
+            turned = k;
+            turnedTangent = tangent;
         }
         LiberaRibbonSpareStore(k, spare);
     }
+    if (turned > last) return; // it never turns
+    [loop] for (uint j = first; j < turned; ++j)
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(float3(0.0, 0.0, 0.0), turnedTangent,
+            LiberaRibbonSpareTangent(j, first, last, closed)));
     if (closed)
     {
         // The seam is the first point again (#186).
