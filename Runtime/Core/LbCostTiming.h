@@ -105,7 +105,11 @@ private:
 class PartScope
 {
 public:
-    explicit PartScope(Part part) noexcept : sink_(thread().sink), start_(sink_ ? now() : 0), part_(part) {}
+    // counted: false when the effect has none of this work (the section still counts the check that found so).
+    explicit PartScope(Part part, bool counted = true) noexcept
+        : sink_(counted ? thread().sink : nullptr), start_(sink_ ? now() : 0), part_(part)
+    {
+    }
     ~PartScope()
     {
         if (sink_) sink_->partNs[static_cast<std::size_t>(part_)] += now() - start_;
@@ -177,11 +181,14 @@ private:
     Scope scope_{Section::FieldTopology};
 };
 
-// A timed host's share of the world's one lingering wind.
-inline void addSharedWind(Totals& sink, std::uint64_t ns) noexcept
+// A timed host's share of the world's one lingering wind; usesFields: the host has World Fields, so its parts count it.
+inline void addSharedWind(Totals& sink, std::uint64_t ns, bool usesFields) noexcept
 {
-    sink.partNs[static_cast<std::size_t>(Part::WorldFields)] += ns;
-    sink.partNs[static_cast<std::size_t>(Part::LingeringWind)] += ns;
+    if (usesFields)
+    {
+        sink.partNs[static_cast<std::size_t>(Part::WorldFields)] += ns;
+        sink.partNs[static_cast<std::size_t>(Part::LingeringWind)] += ns;
+    }
     sink.sectionNs[static_cast<std::size_t>(Section::FieldTopology)] += ns;
     sink.totalNs += ns;
 }

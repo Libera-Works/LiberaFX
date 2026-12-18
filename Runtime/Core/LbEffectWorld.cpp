@@ -261,10 +261,14 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         }
         impl.sharedPoints.endAdvance();
         auto timedHosts = std::uint64_t{};
+        // #298: only a timed host with World Fields counts their parts.
+        const auto countsFields = [](const SpawnableHost &host) {
+            return host.costTimingSink() != nullptr && host.usesWorldFields();
+        };
         for (auto i = std::size_t{}; i < count; ++i)
         {
             const auto cost = cost_timing::SharedWork{frames[i].host->costTimingSink()};
-            const auto part = cost_timing::PartScope{cost_timing::Part::WorldFields};
+            const auto part = cost_timing::PartScope{cost_timing::Part::WorldFields, countsFields(*frames[i].host)};
             frames[i].host->captureWorldFields(impl.fieldFrame);
             if (frames[i].host->costTimingSink()) ++timedHosts;
         }
@@ -279,13 +283,13 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
             const auto share = (cost_timing::now() - settleStart) / timedHosts;
             for (auto i = std::size_t{}; i < count; ++i)
                 if (auto *sink = frames[i].host->costTimingSink())
-                    cost_timing::addSharedWind(*sink, share);
+                    cost_timing::addSharedWind(*sink, share, frames[i].host->usesWorldFields());
         }
         for (auto i = std::size_t{}; i < count; ++i)
         {
             // #298: a host's bindings are its own (its Simulation Fields step here).
             const auto cost = cost_timing::SharedWork{frames[i].host->costTimingSink()};
-            const auto part = cost_timing::PartScope{cost_timing::Part::WorldFields};
+            const auto part = cost_timing::PartScope{cost_timing::Part::WorldFields, countsFields(*frames[i].host)};
             frames[i].host->bindWorldFields(&impl.fieldFrame);
         }
     }
