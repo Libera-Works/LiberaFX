@@ -695,7 +695,22 @@ remaining per-node dispatch (an estimated 3–5 ns of the 10–13): about 0.2 ms
 lever for the 64-hit case is locality: the pool's slots, work and defaults in one block per pool (a slot also holds
 128 deferred signals, 2 KB), so the instance loop walks memory in order.
 
-Not here: removing the constant moves (converter IR, #270); the per-instance setup (`instance_setup`, 1.15 ms at 64
+**Built for #297** (both parts help every template, whatever its graph):
+
+1. **Nodes that only read constants run once**, and again after a parameter write (vm-speed.md, "Constant moves in root
+   and child programs", also says why readers do not read the parameter words directly). An ElementHits child runs 4.8
+   nodes per evaluation instead of 20.8.
+2. **A pool's slots lie in shared blocks** (`SlotBlock`, `LbGeneratorPoolInternal.h`): per instance the slot with its
+   `Instance`, the work buffer and the defaults side by side on their own cache lines, and the deferred Signals (2 KB an
+   instance) behind all of them. A prepared pool is one block. A pool that grows while playing adds as many slots as
+   it has, so 2,240 instances lie in 13 blocks and a template with one instance still takes one slot. One block for
+   `maxActivePerTemplate` up front would reserve megabytes for templates that use two or three; instances cannot move
+   to a larger block, because the host and their Signal observers point to them. The memory budget and
+   `reservedBytes` count whole blocks.
+
+Timings follow (the measure lock).
+
+Not here: the per-instance setup (`instance_setup`, 1.15 ms at 64
 hits, of which the owner reads 0.29) is the next largest host part and is measured separately.
 
 ## Part 2, first step: more particle reads on the batch path

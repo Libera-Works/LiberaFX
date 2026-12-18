@@ -109,7 +109,7 @@ host->advance(0.0, 0.0);                 // the first frame starts the root at t
 
 With the C ABI the same is `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` and `libera_spawnable_host_advance(host, time, delta)`.
 
-The memory budget is per Spawnable template (4 MiB by default). It pays for the template's event queues first, then for each instance slot, a few KiB each (the effect's values plus its inputs). A large `eventCapacity` therefore leaves fewer instances: 8192 events take about 1.3 MiB of the 4 MiB. Size it from what one frame starts and ends. For example, 64 hits a frame over three templates is about 22 starts and 22 ends a template, so 1024 is enough. When a spawn is refused for memory, the result is `InsufficientWork`.
+The memory budget is per Spawnable template (4 MiB by default). It pays for the template's event queues first, then for each instance slot, a few KiB each (the effect's values plus its inputs). Slots are added as instances need them, as many again as there are (1, 2, 4, 8, ...), so the memory in use can be up to twice what the live instances need; the budget and `maxActivePerTemplate` still cap it. A large `eventCapacity` therefore leaves fewer instances: 8192 events take about 1.3 MiB of the 4 MiB. Size it from what one frame starts and ends. For example, 64 hits a frame over three templates is about 22 starts and 22 ends a template, so 1024 is enough. When a spawn is refused for memory, the result is `InsufficientWork`.
 
 ### The frame loop
 
