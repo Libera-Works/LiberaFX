@@ -414,6 +414,41 @@ void crossRibbonGeometry()
     }
 }
 
+// #301: a path that folds back 180 degrees reverses its tangent: neither plane of a cross ribbon may turn its side over
+// from one point to the next (a bow-tie). With and without a width profile (its prepared points).
+void crossRibbonFold()
+{
+    auto nodes = std::array<Node, 5>{node(1, 0), node(2, 2), node(3, 4), node(4, 3), node(5, 1)};
+    auto edges = std::array<Edge, 4>{edge(nodes.data(), 0, 1), edge(nodes.data(), 1, 2), edge(nodes.data(), 2, 3),
+        edge(nodes.data(), 3, 4)};
+    auto styles = std::array<RibbonStyle, 5>{};
+    for (auto i = std::size_t{}; i < styles.size(); ++i) styles[i].ref = nodes[i].ref;
+    auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
+    auto options = LiberaRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto f = RibbonFixture{};
+    auto key = RibbonProfileKey{};
+    auto check = [&] {
+        const auto planeVertices = f.counts.vertices / 2;
+        LIBERAFX_CHECK(planeVertices >= nodes.size() * 2);
+        for (auto plane = 0u; plane < 2; ++plane)
+        {
+            for (auto i = plane * planeVertices + 2; i < (plane + 1) * planeVertices; i += 2)
+            {
+                const auto& a = f.vertices[i - 2];
+                const auto& b = f.vertices[i - 1];
+                const auto& c = f.vertices[i];
+                const auto& d = f.vertices[i + 1];
+                LIBERAFX_CHECK((b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y) + (b.z - a.z) * (d.z - c.z) > 0.5f);
+            }
+        }
+    };
+    LIBERAFX_CHECK(f.run(view, styles.data(), styles.size(), options, RibbonMode::Cross) == Result::Ok);
+    check();
+    auto profileWork = RibbonProfileWork{{&key, 1}, {2, 1, 0}, f.prepared.data(), f.prepared.size()};
+    LIBERAFX_CHECK(f.run(view, styles.data(), styles.size(), options, RibbonMode::Cross, profileWork) == Result::Ok);
+    check();
+}
+
 void crossRibbonBoundaries()
 {
     auto nodes = std::array<Node, 2>{node(1, 0), node(2, 1)};
@@ -1189,6 +1224,7 @@ int main()
     validationAndOrdering();
     ribbonGeometry();
     crossRibbonGeometry();
+    crossRibbonFold();
     crossRibbonBoundaries();
     waveRibbonGeometry();
     profiledRibbonGeometry();
