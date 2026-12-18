@@ -226,7 +226,7 @@ void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
     if (PackagePlayback && Package)
     {
         auto playback = PackagePlayback;
-        playback->PlayRate = PlayRate;
+        SyncPlayRate();
         playback->EffectCameraOverride = EffectCameraOverride;
         SyncOwnerDiscontinuitySettings();
         playback->UpdateOwnerPresentation();

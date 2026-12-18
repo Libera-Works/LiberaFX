@@ -365,4 +365,7 @@ private:
     bool bStopping = false;
     bool ReadComponents(FGuid nodeId, double (&values)[4], uint8 width) const;
     void SyncOwnerDiscontinuitySettings();
+    // #290: PlayRate and the package playback's own (which a game-tag query hands out): the latest change wins.
+    void SyncPlayRate();
+    double SyncedPlayRate = 1;
 };

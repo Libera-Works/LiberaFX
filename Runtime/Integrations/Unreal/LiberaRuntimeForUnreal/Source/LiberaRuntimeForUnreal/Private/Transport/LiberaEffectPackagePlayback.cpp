@@ -43,6 +43,7 @@ auto ULiberaEffectComponent::PlayPackage(bool bRestart) -> ELiberaRuntimeResult
     {
         PackagePlayback = NewObject<ULiberaSpawnableComponent>(GetOwner(), NAME_None, RF_Transient);
         PackagePlayback->bAutoPlay = false;
+        PackagePlayback->PlayRate = SyncedPlayRate = PlayRate;
         PackagePlayback->OnHostEvent.AddDynamic(this, &ULiberaEffectComponent::ForwardHostEvent);
         PackagePlayback->OnGameIoEvent.AddDynamic(this, &ULiberaEffectComponent::ForwardGameIoEvent);
         PackagePlayback->OnRuntimeError.AddDynamic(this, &ULiberaEffectComponent::ForwardRuntimeError);
@@ -66,7 +67,7 @@ auto ULiberaEffectComponent::PlayPackage(bool bRestart) -> ELiberaRuntimeResult
     playback->MemoryBudgetBytesPerTemplate = MemoryBudgetBytesPerTemplate;
     playback->EventCapacity = EventCapacity;
     playback->InstructionBudget = PackageInstructionBudget;
-    playback->PlayRate = PlayRate;
+    SyncPlayRate();
     playback->EffectCameraOverride = EffectCameraOverride;
     SyncOwnerDiscontinuitySettings();
     if (bSuppressPreviewDebugDraw) playback->ClearPreviewDebugDraw();
@@ -74,6 +75,14 @@ auto ULiberaEffectComponent::PlayPackage(bool bRestart) -> ELiberaRuntimeResult
     if (PackagePlayback != playback) return LastResult;
     SyncPackageState();
     return LastResult = result;
+}
+
+void ULiberaEffectComponent::SyncPlayRate()
+{
+    if (!PackagePlayback) return;
+    if (PlayRate != SyncedPlayRate) PackagePlayback->PlayRate = PlayRate;
+    else PlayRate = PackagePlayback->PlayRate;
+    SyncedPlayRate = PlayRate;
 }
 
 void ULiberaEffectComponent::SyncOwnerDiscontinuitySettings()

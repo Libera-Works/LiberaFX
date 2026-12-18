@@ -5,6 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaGameTagsLibrary.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
@@ -149,6 +150,35 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     const auto halfMark = timeOf(plain);
     frames(6);
     TestTrue(TEXT("The owner's Custom Time Dilation scales the game delta"), FMath::IsNearlyEqual(timeOf(plain) - halfMark, 0.05, 1e-4));
+
+    // #290: the effect a query finds keeps the time scale the game gives it, also under the placed (outer) component,
+    // which has a Play Rate of its own: the latest change of either wins.
+    auto* outerActor = world->SpawnActor<AActor>();
+    auto* outer = NewObject<ULiberaEffectComponent>(outerActor);
+    outer->bAutoPlay = false;
+    outer->bUseSharedSimulation = false;
+    outer->Package = fountain;
+    outerActor->SetRootComponent(outer);
+    outer->RegisterComponent();
+    TestEqual(TEXT("The outer component plays"), outer->Play(), ELiberaRuntimeResult::Ok);
+    ULiberaSpawnableComponent* handle = nullptr;
+    for (auto* effect : ULiberaGameTagsLibrary::FindEffectsByGameTags(world, none, false, none))
+        if (effect->GetOwner() == outerActor) handle = effect;
+    if (!TestNotNull(TEXT("Find returns the outer component's effect"), handle)) return false;
+    auto outerFrames = [&](int32 count)
+    {
+        const auto before = timeOf(handle);
+        for (auto index = 0; index < count; ++index) outer->TickComponent(1.0f / 60, LEVELTICK_All, &outer->PrimaryComponentTick);
+        return timeOf(handle) - before;
+    };
+    TestTrue(TEXT("It runs at its Play Rate of 1"), FMath::IsNearlyEqual(outerFrames(6), 0.1, 1e-4));
+    TestEqual(TEXT("Set the found effect's time scale"), handle->SetTimeScale(0.5), ELiberaRuntimeResult::Ok);
+    const auto half = outerFrames(6);
+    TestTrue(*FString::Printf(TEXT("The found effect's time scale lasts (%f)"), half), FMath::IsNearlyEqual(half, 0.05, 1e-4));
+    outer->PlayRate = 2;
+    const auto twice = outerFrames(6);
+    TestTrue(*FString::Printf(TEXT("The outer component's Play Rate still applies (%f)"), twice), FMath::IsNearlyEqual(twice, 0.2, 1e-4));
+    outer->Stop();
     for (auto* effect : all) effect->Stop();
     return true;
 }

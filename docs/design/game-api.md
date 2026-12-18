@@ -148,7 +148,8 @@ of each item.
    the next advance finishes it once. Test: `liberafx_instance_game_io_tests`.
 3. **Unreal's outer component overwrites the time scale.** It copies its own `PlayRate` to the inner component every
    tick, while `FindEffectsByGameTags` returns the *inner* component. "Find by tag, then set the time scale" lasts
-   until the next tick.
+   until the next tick. *Confirmed and fixed in Unreal*: the latest change of either component wins. Unity and Godot
+   have one object. Test: `Libera.Runtime.GameTags`.
 4. **Unreal's tag operations miss individually paused effects**: `GetGameTagHost` returns nothing when `bIsPlaying`
    is false. Unity and Godot include them. Unity also counts finished effects; the others do not.
 5. **Godot can fail silently**: the shared advance ignores the result of `complete_shared`, so an effect that fails
