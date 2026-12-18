@@ -598,8 +598,17 @@ Bits: the checksum of every frame of all 94 sample packages is unchanged (plain,
 1, 2 and 8 lanes). The lingering wind used to add neighbours in the order of the standard library's hash map, which
 differs between platforms; the order is now fixed.
 
-What is left in the Simulation Field's step is mostly sampling its Source Field at each cell (about 60 %), which #292
-changes; then advection and the pressure iterations. The step runs on one thread.
+What was left in the Simulation Field's step was mostly sampling its Source Field at each cell (about 60 %). The faster
+node bodies of #292 help there too, and the step now asks for the force only (`world_field::NeedForce`). Then come
+advection and the pressure iterations. The step runs on one thread. Both changes together, 15 interleaved rounds under
+the measure lock, median ms per frame:
+
+| Sample, frames | Before | #298 | #298 and #292 |
+| --- | --- | --- | --- |
+| `FieldVortexPuff`, first 300 | 2.246 | 0.931 | 0.706 |
+| `FieldVortexPuff`, 600 after 300 | 0.657 | 0.271 | 0.217 |
+| `FieldExplosion`, first 300 | 0.696 | 0.159 | 0.146 |
+| `FieldExplosion`, 600 after 300 | 0.565 | 0.108 | 0.110 (no change from #298) |
 
 The sections also show without the phase-timer build: `Measure CPU cost` in the editor and `libera_statistics` over MCP
 name World Fields, the lingering wind and the Simulation Fields.
