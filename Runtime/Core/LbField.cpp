@@ -1,4 +1,3 @@
-#include "LbDoublePair.h"
 #include "liberafx/LbField.h"
 #include "liberafx/math/LbDeterministicMath.h"
 
@@ -305,39 +304,25 @@ auto PolylineIndex::query(const double* position, const ProximitySettings& setti
         }
         return std::array<std::uint32_t, 4>{cell[2], cell[1], cell[0], index};
     };
-    const auto measure = [&](std::uint32_t index) {
-        const auto& s = _segments[index];
-        const auto ab = sub(s.b, s.a);
-        const auto denominator = dot(ab, ab);
-        const auto t = denominator > 0 ? std::clamp(dot(sub(p, s.a), ab) / denominator, 0.0, 1.0) : 0.0;
-        const auto distance = length(sub(add(s.a, scale(ab, t)), p));
-        if (distance < best || (distance == best && index != nearest && first(index) < first(nearest)))
-        {
-            best = distance;
-            nearest = index;
-            nearestT = t;
-        }
-    };
-    // The bounding spheres are tested two at a time, against the best before the pair: a larger bound skips less.
-    const math::DoublePair px = p[0], py = p[1], pz = p[2];
     const auto search = [&](std::size_t cell) {
-        auto member = _cellStart[cell];
-        const auto end = _cellStart[cell + 1];
-        for (; member + 1 < end; member += 2)
+        for (auto member = _cellStart[cell]; member < _cellStart[cell + 1]; ++member)
         {
-            const auto one = _cellSegments[member], two = _cellSegments[member + 1];
-            const auto& s = _segments[one];
-            const auto& t = _segments[two];
-            const auto x = px - math::DoublePair(s.center[0], t.center[0]);
-            const auto y = py - math::DoublePair(s.center[1], t.center[1]);
-            const auto z = pz - math::DoublePair(s.center[2], t.center[2]);
-            const auto reach = math::DoublePair(std::min(best, settings.radius) + slack) + math::DoublePair(s.reach, t.reach);
-            const auto outside = greater(x * x + y * y + z * z, reach * reach);
-            if (outside == 3) continue;
-            if ((outside & 1) == 0) measure(one);
-            if ((outside & 2) == 0) measure(two);
+            const auto index = _cellSegments[member];
+            const auto& s = _segments[index];
+            const auto reach = std::min(best, settings.radius) + s.reach + slack;
+            const auto toCenter = sub(p, s.center);
+            if (dot(toCenter, toCenter) > reach * reach) continue;
+            const auto ab = sub(s.b, s.a);
+            const auto denominator = dot(ab, ab);
+            const auto t = denominator > 0 ? std::clamp(dot(sub(p, s.a), ab) / denominator, 0.0, 1.0) : 0.0;
+            const auto distance = length(sub(add(s.a, scale(ab, t)), p));
+            if (distance < best || (distance == best && index != nearest && first(index) < first(nearest)))
+            {
+                best = distance;
+                nearest = index;
+                nearestT = t;
+            }
         }
-        if (member < end) measure(_cellSegments[member]);
     };
     const auto homeCell = (std::size_t(home[2]) * _cells[1] + home[1]) * _cells[0] + home[0];
     search(homeCell);

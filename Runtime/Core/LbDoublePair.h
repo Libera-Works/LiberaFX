@@ -36,8 +36,6 @@ struct DoublePair final
     // maxpd(x, y) is x > y ? x : y, and minpd(x, y) is x < y ? x : y.
     friend DoublePair maxOf(DoublePair a, DoublePair b) noexcept { return DoublePair(_mm_max_pd(b.v, a.v)); }
     friend DoublePair minOf(DoublePair a, DoublePair b) noexcept { return DoublePair(_mm_min_pd(b.v, a.v)); }
-    // Bit 0: the first a > b; bit 1: the second.
-    friend int greater(DoublePair a, DoublePair b) noexcept { return _mm_movemask_pd(_mm_cmpgt_pd(a.v, b.v)); }
 #elif !defined(LIBERAFX_MATH_FORCE_SCALAR) && (defined(__aarch64__) || defined(__arm64__))
     float64x2_t v;
     DoublePair() noexcept : v(vdupq_n_f64(0)) {}
@@ -56,7 +54,6 @@ struct DoublePair final
     // Not vmaxq / vminq: they order the zeros and propagate NaN.
     friend DoublePair maxOf(DoublePair a, DoublePair b) noexcept { return DoublePair(vbslq_f64(vcgtq_f64(b.v, a.v), b.v, a.v)); }
     friend DoublePair minOf(DoublePair a, DoublePair b) noexcept { return DoublePair(vbslq_f64(vcltq_f64(b.v, a.v), b.v, a.v)); }
-    friend int greater(DoublePair a, DoublePair b) noexcept { return (a.first() > b.first() ? 1 : 0) | (a.second() > b.second() ? 2 : 0); }
 #else
     double v[2];
     DoublePair() noexcept : v{0, 0} {}
@@ -73,7 +70,6 @@ struct DoublePair final
     friend DoublePair sqrtOf(DoublePair a) noexcept { return {std::sqrt(a.v[0]), std::sqrt(a.v[1])}; }
     friend DoublePair maxOf(DoublePair a, DoublePair b) noexcept { return {std::max(a.v[0], b.v[0]), std::max(a.v[1], b.v[1])}; }
     friend DoublePair minOf(DoublePair a, DoublePair b) noexcept { return {std::min(a.v[0], b.v[0]), std::min(a.v[1], b.v[1])}; }
-    friend int greater(DoublePair a, DoublePair b) noexcept { return (a.v[0] > b.v[0] ? 1 : 0) | (a.v[1] > b.v[1] ? 2 : 0); }
 #endif
 };
 
