@@ -12,7 +12,7 @@ using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
 using LiberaFx.Models.Commands;

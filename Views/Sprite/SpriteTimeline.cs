@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;
 

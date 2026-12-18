@@ -3,7 +3,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 /// <summary>
 /// #230: the bundled SolarSystem sample builds every frame with Transform nodes (Parent + Position / Rotation in

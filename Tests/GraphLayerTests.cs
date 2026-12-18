@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 using LiberaFx.Views.Graph;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;

@@ -1,5 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Panels;

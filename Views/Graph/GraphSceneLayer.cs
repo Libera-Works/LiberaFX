@@ -4,7 +4,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;

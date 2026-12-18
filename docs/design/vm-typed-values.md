@@ -277,7 +277,7 @@ Not equivalent and stated as such: the timing runs in the Editor's Play Mode (th
 
 ## Today (what the code does)
 
-### C# compiler (`Services/Compilation/VfxProgram*.cs`)
+### C# compiler (`Converter/Cpu/VfxProgram*.cs`)
 
 **LFXB layout**
 - 16-byte header (`"LFXB"`, u16 version 1, instruction count, u16 instruction size 256).

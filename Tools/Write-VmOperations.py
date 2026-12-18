@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Write the VM operation tables from Assets/Vm/Operations.json (#144): the C++ header
-Runtime/include/liberafx/LbVmOperations.generated.h and the C# table Services/Compilation/VmOperations.generated.cs.
+Runtime/include/liberafx/LbVmOperations.generated.h and the C# table Converter/Cpu/VmOperations.generated.cs.
 #291 (docs/design/shared-contracts.md): also the GPU packet instruction opcodes (the file's gpuInstructions part):
 Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs,
 and a scan of the GPU interpreter shaders: every number they compare `op` with must be a listed opcode, and every listed
@@ -18,7 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Assets" / "Vm" / "Operations.json"
 TARGET = ROOT / "Runtime" / "include" / "liberafx" / "LbVmOperations.generated.h"
-CSHARP_TARGET = ROOT / "Services" / "Compilation" / "VmOperations.generated.cs"
+CSHARP_TARGET = ROOT / "Converter" / "Cpu" / "VmOperations.generated.cs"
 GPU_TARGET = ROOT / "Runtime" / "include" / "liberafx" / "gpu" / "LbGpuInstructions.generated.h"
 GPU_CSHARP_TARGET = ROOT / "Converter" / "Gpu" / "GpuInstructionOpcode.generated.cs"
 # The shaders that interpret LGPK instructions (WorldField.lsl has an `op` of its own: SDF combine modes).
@@ -161,7 +161,7 @@ def render_csharp() -> str:
     type_names = {entry["suffix"]: entry["name"] for entry in types}
     lines = [
         "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
-        "namespace LiberaFx.Services.Compilation;",
+        "namespace LiberaFx.Converter.Cpu;",
         "",
         "/// <summary>VM value types, numbered as in the C++ LbVmType and the custom node ABI.</summary>",
         "public enum VmType : byte",

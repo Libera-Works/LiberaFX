@@ -1,6 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 /// <summary>
 /// #291: the values these tests expect, computed by Core over the C ABI (LbInteropMath.h): the shared random rule, the

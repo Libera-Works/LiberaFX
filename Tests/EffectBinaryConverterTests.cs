@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
 using LiberaFx.ViewModels.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 internal static class EffectBinaryConverterTests
 {

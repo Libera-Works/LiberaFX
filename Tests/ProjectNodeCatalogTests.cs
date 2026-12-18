@@ -9,7 +9,7 @@ using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;

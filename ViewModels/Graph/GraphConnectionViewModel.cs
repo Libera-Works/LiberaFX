@@ -2,7 +2,7 @@ using Avalonia;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;

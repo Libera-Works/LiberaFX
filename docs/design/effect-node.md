@@ -20,7 +20,7 @@ An Effect node is not a new kind of node. It is a **Spawnable Group** (`Spawnabl
 
 Everything after that is ordinary Spawnable machinery: the Spawn signal, Then (immediate), Destroy (natural),
 templates, the package, preview, and all three runtimes. That machinery is in `Models/Graph/SpawnableGroupSchema.cs`
-and `Services/Compilation/SpawnableGroupPackage.cs`. Nothing in the engines changed.
+and `Converter/Cpu/SpawnableGroupPackage.cs`. Nothing in the engines changed.
 
 ### The conversion (root → template)
 

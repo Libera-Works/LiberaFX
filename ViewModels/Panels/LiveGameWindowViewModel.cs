@@ -6,7 +6,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Resources;
 
 namespace LiberaFx.ViewModels.Panels;

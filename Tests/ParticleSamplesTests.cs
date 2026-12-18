@@ -2,7 +2,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 
 internal static class ParticleSamplesTests

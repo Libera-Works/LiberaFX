@@ -4,7 +4,7 @@ using LiberaFx.Models.Dependencies;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Project;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Dependencies;
 using LiberaFx.Services.Mcp;
 using LiberaFx.ViewModels.Main;

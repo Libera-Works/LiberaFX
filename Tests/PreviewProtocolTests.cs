@@ -7,7 +7,7 @@ using System.Text.Json;
 using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
@@ -68,16 +68,16 @@ internal static partial class PreviewProtocolTests
             fountainPath = Path.GetFullPath(Path.Combine("Assets", "Samples", "CpuFountain.lfxproj"));
         using var stream = File.OpenRead(fountainPath);
         var snapshot = Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult().Graph;
-        var package = LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(snapshot, includePreviewSignalKeys: true);
-        var bytes = LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(package);
+        var package = LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(snapshot, includePreviewSignalKeys: true);
+        var bytes = LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(package);
         if (bytes.Length < 16 || !bytes.AsSpan(0, 4).SequenceEqual("LFXP"u8))
             throw new InvalidOperationException("CpuFountain did not compile to a valid LFXP package.");
 
         var beamPath = Path.Combine(Path.GetDirectoryName(fountainPath)!, "ProceduralBeam.lfxproj");
         using var beamStream = File.OpenRead(beamPath);
         var beamSnapshot = Task.Run(() => ProjectDocumentReader.LoadAsync(beamStream)).GetAwaiter().GetResult().Graph;
-        var beamPackage = LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(beamSnapshot, includePreviewSignalKeys: true);
-        var beamBytes = LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(beamPackage);
+        var beamPackage = LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(beamSnapshot, includePreviewSignalKeys: true);
+        var beamBytes = LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(beamPackage);
         if (beamBytes.Length < 16 || !beamBytes.AsSpan(0, 4).SequenceEqual("LFXP"u8))
             throw new InvalidOperationException("ProceduralBeam did not compile to a valid LFXP package.");
         using (var beamScene = JsonDocument.Parse(beamPackage.RootRenderConfiguration))

@@ -61,7 +61,7 @@ public static class RendererBounds
         if (mode is not (Auto or Fixed or Camera))
             throw new InvalidDataException($"{Name()} has bounds mode '{mode}'; use Auto, Fixed or Camera.");
         // #128: a Camera Wrap draws around the view, so a box at the owner would cull it wrongly.
-        if (mode == Fixed && LiberaFx.Services.Compilation.RenderGraphCameraWrapLowering.Contains(renderer.ChildGraph))
+        if (mode == Fixed && LiberaFx.Converter.Cpu.RenderGraphCameraWrapLowering.Contains(renderer.ChildGraph))
             throw new InvalidDataException($"{Name()} draws around the camera (Camera Wrap in its Render Graph): set its bounds " +
                 "to Camera (the box placed at the camera)" + (gpu ? "." : " or Auto."));
         if (gpu && mode == Auto)

@@ -1,4 +1,4 @@
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Samples;
 
 // #270: counts what the converter IR passes do (docs/design/vm-speed.md, "Converter IR"). Compiles every particle

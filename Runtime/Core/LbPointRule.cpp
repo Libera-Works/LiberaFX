@@ -14,7 +14,7 @@ constexpr std::uint32_t MaximumSlots = 32;
 constexpr std::size_t SlotBytes = 16;
 constexpr std::uint32_t MaximumTextures = 4, MaximumIdentityBytes = 1024, MaximumDefinitionBytes = 4096;
 
-// Matches SlotKind in Services/Compilation/PointAttributeCompilation.cs.
+// Matches SlotKind in Converter/Cpu/PointAttributeCompilation.cs.
 enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6 };
 
 // Noise: octaves, seed, frequency. Texture (#102): octaves = lane (bits 0-1) | UV1 (bit 2) | clamp (bit 3), seed = the

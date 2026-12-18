@@ -25,7 +25,7 @@ public static class RenderTargetMeshFixtures
     public static void Write(string directory)
     {
         void Save(string file, GraphSnapshot graph) => File.WriteAllBytes(Path.Combine(directory, file),
-            LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(graph)));
+            LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(graph)));
         var model = DirectDrawTests.Sample(out var modelDraw, "model");
         Save(Files[0], Replace(model, modelDraw.Id, node => Targeted(node, CpuParticleSchema.IsRenderer)));
         var gpu = GpuModelRendererTests.Sample(out var gpuNode);

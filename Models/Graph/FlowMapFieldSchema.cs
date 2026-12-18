@@ -6,7 +6,7 @@ namespace LiberaFx.Models.Graph;
 /// <summary>
 /// Flow Map Field: a Local Field from a texture. It has no runtime of its own: compilation lowers
 /// each GPU particle field that reads it into that particle's FlowMap2D resource
-/// (Services/Compilation/FlowMapFieldLowering.cs).
+/// (Converter/Cpu/FlowMapFieldLowering.cs).
 /// </summary>
 public static class FlowMapFieldSchema
 {

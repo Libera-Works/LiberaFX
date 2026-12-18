@@ -9,7 +9,7 @@ using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Controls;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 internal static class MaterialAuthoringTests
 {

@@ -3,7 +3,7 @@ using System.Text.Json;
 using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;

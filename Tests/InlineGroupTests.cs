@@ -7,7 +7,7 @@ using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 // Model/source regressions, intentionally no window, native engine, or user settings.
 // Invoked by the existing GroupBoundaryTests suite.

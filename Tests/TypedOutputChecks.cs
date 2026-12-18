@@ -1,5 +1,5 @@
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 /// <summary>
 /// #144: native fixture checks name the node that holds a value in the typed VM program. A matrix is one

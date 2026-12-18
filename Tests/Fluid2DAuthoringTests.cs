@@ -19,7 +19,7 @@ using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Gpu;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Tests;
 

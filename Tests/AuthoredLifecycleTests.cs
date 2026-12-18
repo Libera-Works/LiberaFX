@@ -6,7 +6,7 @@ using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 internal static class AuthoredLifecycleTests
 {

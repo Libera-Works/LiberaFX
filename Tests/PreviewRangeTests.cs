@@ -26,7 +26,7 @@ internal static class PreviewRangeTests
             try
             {
                 var length = EffectLengthMeasurement.Measure(ParticleSamples.Create(name), library, 60, 20);
-                var package = LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(
+                var package = LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(
                     ParticleSamples.Create(name) with { AutoDestroyWhenIdle = true }, includePreviewSignalKeys: true);
                 Console.WriteLine($"{name}: {length.Kind} {length.Seconds:0.###} {length.Reason}" +
                     (package.DynamicEmissionKeepAlive || package.Templates.Any(t => t.DynamicEmissionKeepAlive) ? " [emission keep-alive]" : ""));

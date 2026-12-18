@@ -8,10 +8,10 @@ public static class FieldSampler
     /// <summary>8 doubles per effect-space position (BakeHost.SampleStride): force xyz, influence, distance, direction xyz.</summary>
     public static double[] Sample(LiberaFx.Models.Graph.GraphSnapshot graph, string fieldName, double seconds, double[] positions, string nativeLibrary)
     {
-        var table = LiberaFx.Services.Compilation.WorldFieldTable.Extract(graph);
+        var table = LiberaFx.Converter.Cpu.WorldFieldTable.Extract(graph);
         var field = table.Find(fieldName);
         if (field < 0) throw new InvalidDataException($"'{fieldName}' is not a World Field of this effect.");
-        var package = LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(graph));
+        var package = LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(graph));
         using var native = new BakeHost(nativeLibrary);
         var host = native.Create(package);
         try

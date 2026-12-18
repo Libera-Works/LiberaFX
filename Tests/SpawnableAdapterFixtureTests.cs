@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.ViewModels.Graph;
 
 internal static class SpawnableAdapterFixtureTests

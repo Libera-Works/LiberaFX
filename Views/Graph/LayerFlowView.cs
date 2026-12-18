@@ -348,7 +348,7 @@ public sealed partial class LayerFlowView : UserControl
             Focus();
             e.Handled = true;
             // A double click on a Point Set Output opens its viewer (#106), on a fluid its Fluid Flow (#183).
-            if (e.ClickCount == 2 && node.Definition.Kind.Value == Services.Compilation.PointSetTable.OutputKind)
+            if (e.ClickCount == 2 && node.Definition.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.OutputKind)
                 PointSets.PointSetViewerLauncher.Open(this, node);
             else if (e.ClickCount == 2 && GpuParticleEditorService.IsFluid(node.Definition.Kind))
                 OpenFluid(graph, node);

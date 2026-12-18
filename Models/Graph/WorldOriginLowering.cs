@@ -41,7 +41,7 @@ public static class WorldOriginLowering
     private static bool Connected(GraphSnapshot graph, Guid node, string port) =>
         graph.Connections.Any(edge => edge.TargetNodeId == node && edge.TargetPortId == port) ||
         port is "drawMatrix" or "emitterMatrix" &&
-        graph.Nodes.Any(item => item.Id == LiberaFx.Services.Compilation.CpuEmitterMatrixLowering.RowIds(node, port[..^"Matrix".Length])[0]);
+        graph.Nodes.Any(item => item.Id == LiberaFx.Converter.Cpu.CpuEmitterMatrixLowering.RowIds(node, port[..^"Matrix".Length])[0]);
 
     // The ports of this scope's nodes that take the world identity.
     private static IEnumerable<(Guid Node, string Port)> Targets(GraphSnapshot graph)

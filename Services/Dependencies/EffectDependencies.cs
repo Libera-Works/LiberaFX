@@ -1,7 +1,7 @@
 using LiberaFx.Models.Dependencies;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Services.Dependencies;
 

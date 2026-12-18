@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;

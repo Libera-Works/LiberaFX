@@ -119,7 +119,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private static int CountFluids(GraphSnapshot graph) => graph.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind))
         .Sum(node => (LiberaFx.Services.Gpu.GpuParticleEditorService.IsFluid(node.Kind) || FlowMapFieldSchema.Is(node.Kind) ||
-                      LiberaFx.Services.Compilation.WorldFieldTable.IsLocalKind(node.Kind.Value) ? 1 : 0) +
+                      LiberaFx.Converter.Cpu.WorldFieldTable.IsLocalKind(node.Kind.Value) ? 1 : 0) +
             (node.ChildGraph is { } child ? CountFluids(child) : 0));
 
     // #183: the World Topology Sources that read a Point Set (the Attribute card's arrow to World Topology), and the
@@ -256,7 +256,7 @@ public sealed partial class GraphWorkspaceViewModel
     public IReadOnlyList<string> WorldFieldNames() =>
         // Outside the World Field graph its container in the root snapshot is current; avoid a full snapshot.
         (GraphLayers.Find(IsFieldLayer ? _document.CreateSnapshot() : _document._rootSnapshot, GraphLayer.Field)?.ChildGraph?.Nodes ?? [])
-            .Where(node => LiberaFx.Services.Compilation.WorldFieldTable.IsFieldKind(node.Kind.Value))
+            .Where(node => LiberaFx.Converter.Cpu.WorldFieldTable.IsFieldKind(node.Kind.Value))
             .Select(node => node.Parameters?.FirstOrDefault(parameter => parameter.Id == "fieldName")?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
                 ? value.GetString()?.Trim() ?? "" : "")
             .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
@@ -285,12 +285,12 @@ public sealed partial class GraphWorkspaceViewModel
         var root = IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return [];
         var list = new List<(string, GraphNodeSnapshot?)>();
-        foreach (var output in graph.Nodes.Where(node => node.Kind.Value == LiberaFx.Services.Compilation.PointSetTable.OutputKind))
+        foreach (var output in graph.Nodes.Where(node => node.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.OutputKind))
         {
-            var name = LiberaFx.Services.Compilation.PointSetTable.EffectiveValue(output, "name").GetString()?.Trim() ?? "";
+            var name = LiberaFx.Converter.Cpu.PointSetTable.EffectiveValue(output, "name").GetString()?.Trim() ?? "";
             if (name.Length == 0) continue;
             GraphNodeSnapshot? source = null;
-            try { source = LiberaFx.Services.Compilation.PointSetTable.Source(graph, output.Id)?.Source; }
+            try { source = LiberaFx.Converter.Cpu.PointSetTable.Source(graph, output.Id)?.Source; }
             catch (InvalidDataException) { } // listed without a source; compiling reports why the source is invalid
             list.Add((name, source));
         }
@@ -303,7 +303,7 @@ public sealed partial class GraphWorkspaceViewModel
         var root = IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return [];
         var columns = new List<PointAttributeColumns.Column>();
-        foreach (var card in graph.Nodes.Where(node => node.Kind.Value == LiberaFx.Services.Compilation.PointSetTable.AttributesKind))
+        foreach (var card in graph.Nodes.Where(node => node.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.AttributesKind))
         {
             IReadOnlyList<PointAttributeColumns.Column> declared;
             try { declared = PointAttributeColumns.Of(card); }
@@ -315,7 +315,7 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     public IReadOnlyList<string> PointSetNames() =>
-        LiberaFx.Services.Compilation.PointSetTable.Names(IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
+        LiberaFx.Converter.Cpu.PointSetTable.Names(IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
 
     /// <summary>#155: Add Node ▸ ◆ name: a Direct Draw whose Direct Ribbon Renderer card draws the topology.</summary>
     public GraphNodeViewModel CreateTopologyDrawNode(string name, double? x = null, double? y = null)
@@ -393,7 +393,7 @@ public sealed partial class GraphWorkspaceViewModel
     {
         var collector = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0, node.BaseDefinition.PortType,
             node.BaseDefinition.PortCategory, Parameters: node.Parameters);
-        if (collector.Kind.Value == LiberaFx.Services.Compilation.WorldFieldTable.GatherKind)
+        if (collector.Kind.Value == LiberaFx.Converter.Cpu.WorldFieldTable.GatherKind)
             return ParticleFieldLag(_document._rootSnapshot, collector);
         var sources = LiberaFx.Services.Gpu.GpuFieldReadback.Sources(_document._rootSnapshot, collector);
         if (collector.Kind.Value == "WorldFieldCollectFluids")

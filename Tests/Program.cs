@@ -7,7 +7,7 @@ using Avalonia.Platform.Storage;
 using LiberaFx;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Crash;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
@@ -226,8 +226,8 @@ internal static class Program
         if (args is ["--direct-draw-fixture", var directDrawPath, ..] && args.Length <= 3)
         {
             InitializeIsolatedUi();
-            File.WriteAllBytes(directDrawPath, LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(
-                LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(LiberaFx.Tests.DirectDrawTests.Sample(out _,
+            File.WriteAllBytes(directDrawPath, LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(
+                LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(LiberaFx.Tests.DirectDrawTests.Sample(out _,
                     args.Length == 3 ? args[2] : "sprite"))));
             return;
         }
@@ -305,15 +305,15 @@ internal static class Program
         if (args is ["--gpu-model-fixture", var gpuModelPath])
         {
             InitializeIsolatedUi();
-            File.WriteAllBytes(gpuModelPath, LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(
-                LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(LiberaFx.Tests.GpuModelRendererTests.Sample(out _))));
+            File.WriteAllBytes(gpuModelPath, LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(
+                LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(LiberaFx.Tests.GpuModelRendererTests.Sample(out _))));
             return;
         }
         if (args is ["--gpu-procedural-model-fixture", var gpuProceduralModelPath])
         {
             InitializeIsolatedUi();
-            File.WriteAllBytes(gpuProceduralModelPath, LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(
-                LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(LiberaFx.Tests.GpuModelRendererTests.ProceduralSample(out _))));
+            File.WriteAllBytes(gpuProceduralModelPath, LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(
+                LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(LiberaFx.Tests.GpuModelRendererTests.ProceduralSample(out _))));
             return;
         }
         if (args is ["--direct-draw"])
@@ -1414,7 +1414,7 @@ internal static class Program
                     !project.Graph.Nodes.Any(node => node.Kind == GraphNodeKind.SpawnableGroup && node.Name == "Burst"))
                     throw new InvalidOperationException("Refusing to overwrite an unrelated project with Fireworks instructions.");
                 previousPackage = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
-                    LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(project.Graph));
+                    LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(project.Graph));
                 var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
                 workspace.InitializeFromSnapshot(project.Graph);
                 if (project.History is not null) workspace.History.LoadSnapshot(project.History);
@@ -1439,7 +1439,7 @@ internal static class Program
             var saved = new LiberaFx.Services.Project.ProjectFileService().LoadAsync(memory).GetAwaiter().GetResult();
             if (saved.History is null) throw new InvalidOperationException("Fireworks sample lacks project history.");
             if (previousPackage is not null && !previousPackage.AsSpan().SequenceEqual(
-                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(saved.Graph))))
+                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(saved.Graph))))
                 throw new InvalidOperationException("Layout update changed compiled Fireworks IDs, values or lifecycle metadata.");
             foreach (var node in saved.Graph.Nodes)
                 if (LiberaFx.Services.Samples.FireworksSample.RootPosition(node.Name) is { } placement &&

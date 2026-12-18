@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Sprite;
 
 // #215/#227 (docs/design/shared-libraries.md): the library store, Sprite Animation links and their compile-time

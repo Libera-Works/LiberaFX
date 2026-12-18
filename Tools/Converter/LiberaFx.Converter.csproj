@@ -37,16 +37,16 @@
     <Compile Include="..\..\Services\Gpu\GpuFluidField.cs" Link="Services\GpuFluidField.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.CpuSprite.cs" Link="Services\GpuRenderGraph.CpuSprite.cs" />
-    <Compile Include="..\..\Services\Compilation\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\OwnerDrawRows.cs" Link="Services\OwnerDrawRows.cs" />
+    <Compile Include="..\..\Converter\Cpu\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\OwnerDrawRows.cs" Link="Services\OwnerDrawRows.cs" />
     <Compile Include="..\..\Models\Graph\OwnerMatrixLowering.cs" Link="Models\OwnerMatrixLowering.cs" />
     <Compile Include="..\..\Models\Graph\InstanceMatrixLowering.cs" Link="Models\InstanceMatrixLowering.cs" />
     <Compile Include="..\..\Models\Graph\WorldOriginLowering.cs" Link="Models\WorldOriginLowering.cs" />
     <Compile Include="..\..\Models\Graph\SpawnInputMatrixLowering.cs" Link="Models\SpawnInputMatrixLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\TimeOutputLowering.cs" Link="Services\TimeOutputLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\PostProcessLowering.cs" Link="Services\PostProcessLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\FlowMapFieldLowering.cs" Link="Services\FlowMapFieldLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\LocalFieldLowering.cs" Link="Services\LocalFieldLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\TimeOutputLowering.cs" Link="Services\TimeOutputLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\PostProcessLowering.cs" Link="Services\PostProcessLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\FlowMapFieldLowering.cs" Link="Services\FlowMapFieldLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\LocalFieldLowering.cs" Link="Services\LocalFieldLowering.cs" />
     <Compile Include="..\..\Models\Graph\FlowMapFieldSchema.cs" Link="Models\FlowMapFieldSchema.cs" />
     <Compile Include="..\..\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />
     <Compile Include="..\..\Models\Graph\SharedPointNames.cs" Link="Models\SharedPointNames.cs" />
@@ -62,11 +62,11 @@
     <Compile Include="..\..\Models\Graph\RendererParameters.cs" Link="Models\RendererParameters.cs" />
     <Compile Include="..\..\Models\Graph\RendererInputs.cs" Link="Models\RendererInputs.cs" />
     <Compile Include="..\..\Models\Graph\DrawOrderEdits.cs" Link="Models\DrawOrderEdits.cs" />
-    <Compile Include="..\..\Services\Compilation\DrawOrderLowering.cs" Link="Services\DrawOrderLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\DrawLevelsLowering.cs" Link="Services\DrawLevelsLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\DrawOrderLowering.cs" Link="Services\DrawOrderLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\DrawLevelsLowering.cs" Link="Services\DrawLevelsLowering.cs" />
     <Compile Include="..\..\Models\Graph\ParticleMaterialBindings.cs" Link="Models\ParticleMaterialBindings.cs" />
-    <Compile Include="..\..\Services\Compilation\ParticleMaterialCompilation.cs" Link="Services\ParticleMaterialCompilation.cs" />
-    <Compile Include="..\..\Services\Compilation\ParticleMaterialRenderCompilation.cs" Link="Services\ParticleMaterialRenderCompilation.cs" />
+    <Compile Include="..\..\Converter\Cpu\ParticleMaterialCompilation.cs" Link="Services\ParticleMaterialCompilation.cs" />
+    <Compile Include="..\..\Converter\Cpu\ParticleMaterialRenderCompilation.cs" Link="Services\ParticleMaterialRenderCompilation.cs" />
     <Compile Include="..\..\Models\Graph\CommentImage.cs" Link="Models\CommentImage.cs" />
     <Compile Include="..\..\Models\Graph\FCurve.cs" Link="Models\FCurve.cs" />
     <Compile Include="..\..\Models\Graph\FCurveLut.cs" Link="Models\FCurveLut.cs" />
@@ -98,15 +98,15 @@
     <Compile Include="..\..\Models\Graph\RenderGraphSchema.cs" Link="Models\RenderGraphSchema.cs" />
     <Compile Include="..\..\Models\Graph\PointAttributeColumns.cs" Link="Models\PointAttributeColumns.cs" />
     <Compile Include="..\..\Models\Graph\PointAttributeReadSchema.cs" Link="Models\PointAttributeReadSchema.cs" />
-    <Compile Include="..\..\Services\Compilation\RenderGraphCompilation.cs" Link="Services\RenderGraphCompilation.cs" />
-    <Compile Include="..\..\Services\Compilation\ViewDependence.cs" Link="Services\ViewDependence.cs" />
-    <Compile Include="..\..\Services\Compilation\CustomTopologyCompilation.cs" Link="Services\CustomTopologyCompilation.cs" />
-    <Compile Include="..\..\Services\Compilation\PointAttributeCompilation.cs" Link="Services\PointAttributeCompilation.cs" />
+    <Compile Include="..\..\Converter\Cpu\RenderGraphCompilation.cs" Link="Services\RenderGraphCompilation.cs" />
+    <Compile Include="..\..\Converter\Cpu\ViewDependence.cs" Link="Services\ViewDependence.cs" />
+    <Compile Include="..\..\Converter\Cpu\CustomTopologyCompilation.cs" Link="Services\CustomTopologyCompilation.cs" />
+    <Compile Include="..\..\Converter\Cpu\PointAttributeCompilation.cs" Link="Services\PointAttributeCompilation.cs" />
     <Compile Include="..\..\Models\Graph\QuaternionRandomNodeCatalog.cs" Link="Models\QuaternionRandomNodeCatalog.cs" />
     <Compile Include="..\..\Models\Graph\GraphMatrixLowering.cs" Link="Models\GraphMatrixLowering.cs" />
     <Compile Include="..\..\Models\Graph\GraphMatrixTypes.cs" Link="Models\GraphMatrixTypes.cs" />
     <Compile Include="..\..\Models\Graph\GraphTypedMatrixLowering.cs" Link="Models\GraphTypedMatrixLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\VmOperations.generated.cs" Link="Services\VmOperations.generated.cs" />
+    <Compile Include="..\..\Converter\Cpu\VmOperations.generated.cs" Link="Services\VmOperations.generated.cs" />
     <Compile Include="..\..\Models\Graph\GraphPolymorphism.cs" Link="Models\GraphPolymorphism.cs" />
     <Compile Include="..\..\Models\Graph\QuaternionConstantLowering.cs" Link="Models\QuaternionConstantLowering.cs" />
     <Compile Include="..\..\Models\Graph\ParticleRandomLowering.cs" Link="Models\ParticleRandomLowering.cs" />
@@ -116,33 +116,33 @@
     <Compile Include="..\..\Models\Graph\EffectNodeSchema.cs" Link="Models\EffectNodeSchema.cs" />
     <Compile Include="..\..\Models\Graph\ParticleEmission.cs" Link="Models\ParticleEmission.cs" />
     <Compile Include="..\..\Models\Graph\TemporalValueSchema.cs" Link="Models\TemporalValueSchema.cs" />
-    <Compile Include="..\..\Services\Compilation\EmitterContextLowering.cs" Link="Services\EmitterContextLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\ParticleEmissionLowering.cs" Link="Services\ParticleEmissionLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\EmitterContextLowering.cs" Link="Services\EmitterContextLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\ParticleEmissionLowering.cs" Link="Services\ParticleEmissionLowering.cs" />
     <Compile Include="..\..\Models\Graph\CpuParticleSchema.cs" Link="Models\CpuParticleSchema.cs" />
     <Compile Include="..\..\Models\Graph\RibbonRendererSchema.cs" Link="Models\RibbonRendererSchema.cs" />
     <Compile Include="..\..\Models\Graph\DirectDrawSchema.cs" Link="Models\DirectDrawSchema.cs" />
-    <Compile Include="..\..\Services\Compilation\ParticleModelPayload.cs" Link="Services\ParticleModelPayload.cs" />
+    <Compile Include="..\..\Converter\Cpu\ParticleModelPayload.cs" Link="Services\ParticleModelPayload.cs" />
     <Compile Include="..\..\Models\Graph\CpuParticleNodeCatalog.cs" Link="Models\CpuParticleNodeCatalog.cs" />
-    <Compile Include="..\..\Services\Compilation\CpuParticleCompilation*.cs" Link="Services\%(Filename)%(Extension)" />
-    <Compile Include="..\..\Services\Compilation\WorldFieldTable.cs" Link="Services\WorldFieldTable.cs" />
-    <Compile Include="..\..\Services\Compilation\WorldFieldTable.Kinds.cs" Link="Services\WorldFieldTable.Kinds.cs" />
-    <Compile Include="..\..\Services\Compilation\WorldFieldTable.Sdf.cs" Link="Services\WorldFieldTable.Sdf.cs" />
-    <Compile Include="..\..\Services\Compilation\WorldFieldTable.Local.cs" Link="Services\WorldFieldTable.Local.cs" />
-    <Compile Include="..\..\Services\Compilation\WorldFieldTable.Gather.cs" Link="Services\WorldFieldTable.Gather.cs" />
+    <Compile Include="..\..\Converter\Cpu\CpuParticleCompilation*.cs" Link="Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\Converter\Cpu\WorldFieldTable.cs" Link="Services\WorldFieldTable.cs" />
+    <Compile Include="..\..\Converter\Cpu\WorldFieldTable.Kinds.cs" Link="Services\WorldFieldTable.Kinds.cs" />
+    <Compile Include="..\..\Converter\Cpu\WorldFieldTable.Sdf.cs" Link="Services\WorldFieldTable.Sdf.cs" />
+    <Compile Include="..\..\Converter\Cpu\WorldFieldTable.Local.cs" Link="Services\WorldFieldTable.Local.cs" />
+    <Compile Include="..\..\Converter\Cpu\WorldFieldTable.Gather.cs" Link="Services\WorldFieldTable.Gather.cs" />
     <Compile Include="..\..\Models\Graph\LocalFieldScopes.cs" Link="Models\LocalFieldScopes.cs" />
     <Compile Include="..\..\Models\Graph\RenderViews.cs" Link="Models\RenderViews.cs" />
-    <Compile Include="..\..\Services\Compilation\RenderGraphOrientationLowering.cs" Link="Services\RenderGraphOrientationLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\RenderGraphCameraWrapLowering.cs" Link="Services\RenderGraphCameraWrapLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\CameraLoweringBuilder.cs" Link="Services\CameraLoweringBuilder.cs" />
-    <Compile Include="..\..\Services\Compilation\TwoPointTransformLowering.cs" Link="Services\TwoPointTransformLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\CameraFollowLowering.cs" Link="Services\CameraFollowLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\OwnerDiscontinuityLowering.cs" Link="Services\OwnerDiscontinuityLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\GpuDiscontinuityLowering.cs" Link="Services\GpuDiscontinuityLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\PointSetTable.cs" Link="Services\PointSetTable.cs" />
-    <Compile Include="..\..\Services\Compilation\PointSetConstraintCompilation.cs" Link="Services\PointSetConstraintCompilation.cs" />
-    <Compile Include="..\..\Services\Compilation\PointSetCountBinding.cs" Link="Services\PointSetCountBinding.cs" />
-    <Compile Include="..\..\Services\Compilation\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
-    <Compile Include="..\..\Services\Compilation\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\RenderGraphOrientationLowering.cs" Link="Services\RenderGraphOrientationLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\RenderGraphCameraWrapLowering.cs" Link="Services\RenderGraphCameraWrapLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\CameraLoweringBuilder.cs" Link="Services\CameraLoweringBuilder.cs" />
+    <Compile Include="..\..\Converter\Cpu\TwoPointTransformLowering.cs" Link="Services\TwoPointTransformLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\CameraFollowLowering.cs" Link="Services\CameraFollowLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\OwnerDiscontinuityLowering.cs" Link="Services\OwnerDiscontinuityLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\GpuDiscontinuityLowering.cs" Link="Services\GpuDiscontinuityLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\PointSetTable.cs" Link="Services\PointSetTable.cs" />
+    <Compile Include="..\..\Converter\Cpu\PointSetConstraintCompilation.cs" Link="Services\PointSetConstraintCompilation.cs" />
+    <Compile Include="..\..\Converter\Cpu\PointSetCountBinding.cs" Link="Services\PointSetCountBinding.cs" />
+    <Compile Include="..\..\Converter\Cpu\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
+    <Compile Include="..\..\Converter\Cpu\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />
     <Compile Include="..\..\Models\Graph\GroupBoundarySchema.cs" Link="Models\GroupBoundarySchema.cs" />
     <Compile Include="..\..\Models\Graph\GroupBoundaryLowering.cs" Link="Models\GroupBoundaryLowering.cs" />
     <Compile Include="..\..\Models\Graph\RenderNodeSchema.cs" Link="Models\RenderNodeSchema.cs" />
@@ -173,28 +173,28 @@
     <Compile Include="..\..\Services\Assets\GroupCompilationResolver.cs" Link="Services\GroupCompilationResolver.cs" />
     <Compile Include="..\..\Services\Assets\EffectNodeAssets.cs" Link="Services\EffectNodeAssets.cs" />
     <Compile Include="..\..\Services\Assets\EffectNodeAssets.Expand.cs" Link="Services\EffectNodeAssets.Expand.cs" />
-    <Compile Include="..\..\Services\Compilation\VfxProgram*.cs" Link="Services\%(Filename)%(Extension)" />
-    <Compile Include="..\..\Services\Compilation\CurveLutPool.cs" Link="Services\CurveLutPool.cs" />
-    <Compile Include="..\..\Services\Compilation\SpawnableGroupPackage.cs" Link="Services\SpawnableGroupPackage.cs" />
-    <Compile Include="..\..\Services\Compilation\PackageCostWeight.cs" Link="Services\PackageCostWeight.cs" />
-    <Compile Include="..\..\Services\Compilation\RenderTargetCompilation.cs" Link="Services\RenderTargetCompilation.cs" />
-    <Compile Include="..\..\Services\Compilation\SpawnableGroupPackageBinary.cs" Link="Services\SpawnableGroupPackageBinary.cs" />
-    <Compile Include="..\..\Services\Compilation\SpawnableGroupPackageBinary.Dependencies.cs" Link="Services\SpawnableGroupPackageBinary.Dependencies.cs" />
-    <Compile Include="..\..\Services\Compilation\SpawnableGroupPackageBinary.Libraries.cs" Link="Services\SpawnableGroupPackageBinary.Libraries.cs" />
-    <Compile Include="..\..\Services\Compilation\PackageDependency.cs" Link="Services\PackageDependency.cs" />
+    <Compile Include="..\..\Converter\Cpu\VfxProgram*.cs" Link="Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\Converter\Cpu\CurveLutPool.cs" Link="Services\CurveLutPool.cs" />
+    <Compile Include="..\..\Converter\Cpu\SpawnableGroupPackage.cs" Link="Services\SpawnableGroupPackage.cs" />
+    <Compile Include="..\..\Converter\Cpu\PackageCostWeight.cs" Link="Services\PackageCostWeight.cs" />
+    <Compile Include="..\..\Converter\Cpu\RenderTargetCompilation.cs" Link="Services\RenderTargetCompilation.cs" />
+    <Compile Include="..\..\Converter\Cpu\SpawnableGroupPackageBinary.cs" Link="Services\SpawnableGroupPackageBinary.cs" />
+    <Compile Include="..\..\Converter\Cpu\SpawnableGroupPackageBinary.Dependencies.cs" Link="Services\SpawnableGroupPackageBinary.Dependencies.cs" />
+    <Compile Include="..\..\Converter\Cpu\SpawnableGroupPackageBinary.Libraries.cs" Link="Services\SpawnableGroupPackageBinary.Libraries.cs" />
+    <Compile Include="..\..\Converter\Cpu\PackageDependency.cs" Link="Services\PackageDependency.cs" />
     <Compile Include="..\..\Services\Dependencies\EffectDependencies.cs" Link="Services\EffectDependencies.cs" />
     <Compile Include="..\..\Models\Dependencies\DependencyGraph.cs" Link="Models\DependencyGraph.cs" />
-    <Compile Include="..\..\Services\Compilation\EffectBinary.cs" Link="Services\EffectBinary.cs" />
-    <Compile Include="..\..\Services\Compilation\SignalTimelineLowering.cs" Link="Services\SignalTimelineLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\RerouteLowering.cs" Link="Services\RerouteLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\RenderProgramBindings.cs" Link="Services\RenderProgramBindings.cs" />
-    <Compile Include="..\..\Services\Compilation\RibbonRendererCompiler.cs" Link="Services\RibbonRendererCompiler.cs" />
+    <Compile Include="..\..\Converter\Cpu\EffectBinary.cs" Link="Services\EffectBinary.cs" />
+    <Compile Include="..\..\Converter\Cpu\SignalTimelineLowering.cs" Link="Services\SignalTimelineLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\RerouteLowering.cs" Link="Services\RerouteLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\RenderProgramBindings.cs" Link="Services\RenderProgramBindings.cs" />
+    <Compile Include="..\..\Converter\Cpu\RibbonRendererCompiler.cs" Link="Services\RibbonRendererCompiler.cs" />
     <Compile Include="..\..\Models\Graph\ProceduralResourceSchema.cs" Link="Models\ProceduralResourceSchema.cs" />
-    <Compile Include="..\..\Services\Compilation\ProceduralProgramBindings.cs" Link="Services\ProceduralProgramBindings.cs" />
-    <Compile Include="..\..\Services\Compilation\ProceduralLowering.cs" Link="Services\ProceduralLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\ProceduralDefinitionWriter.cs" Link="Services\ProceduralDefinitionWriter.cs" />
-    <Compile Include="..\..\Services\Compilation\ProceduralPixelCompilation.cs" Link="Services\ProceduralPixelCompilation.cs" />
-    <Compile Include="..\..\Services\Compilation\PreviewDebugDraw.cs" Link="Services\PreviewDebugDraw.cs" />
+    <Compile Include="..\..\Converter\Cpu\ProceduralProgramBindings.cs" Link="Services\ProceduralProgramBindings.cs" />
+    <Compile Include="..\..\Converter\Cpu\ProceduralLowering.cs" Link="Services\ProceduralLowering.cs" />
+    <Compile Include="..\..\Converter\Cpu\ProceduralDefinitionWriter.cs" Link="Services\ProceduralDefinitionWriter.cs" />
+    <Compile Include="..\..\Converter\Cpu\ProceduralPixelCompilation.cs" Link="Services\ProceduralPixelCompilation.cs" />
+    <Compile Include="..\..\Converter\Cpu\PreviewDebugDraw.cs" Link="Services\PreviewDebugDraw.cs" />
     <Compile Include="..\..\Services\Sprite\SpriteAnimationData.cs" Link="Services\SpriteAnimationData.cs" />
     <Compile Include="..\..\Services\Sprite\ParticleSpriteAnimation.cs" Link="Services\ParticleSpriteAnimation.cs" />
     <Compile Include="..\..\Services\Sprite\SpriteMaterial.cs" Link="Services\SpriteMaterial.cs" />
@@ -210,8 +210,8 @@
     <Compile Include="..\..\Services\Assets\ResourceIdentityExport.cs" Link="Services\ResourceIdentityExport.cs" />
     <Compile Include="..\..\Services\Assets\EnginePackageExport.cs" Link="Services\EnginePackageExport.cs" />
     <Compile Include="..\..\Services\Assets\EffectBundle.cs" Link="Services\EffectBundle.cs" />
-    <Compile Include="..\..\Services\Compilation\EngineTextureWiring.cs" Link="Services\EngineTextureWiring.cs" />
-    <Compile Include="..\..\Services\Compilation\PointSetMeshResolution.cs" Link="Services\PointSetMeshResolution.cs" />
+    <Compile Include="..\..\Converter\Cpu\EngineTextureWiring.cs" Link="Services\EngineTextureWiring.cs" />
+    <Compile Include="..\..\Converter\Cpu\PointSetMeshResolution.cs" Link="Services\PointSetMeshResolution.cs" />
     <Compile Include="..\..\Services\Assets\EngineAsset.cs" Link="Services\EngineAsset.cs" />
     <Compile Include="..\..\Services\Assets\EngineAssetPath.cs" Link="Services\EngineAssetPath.cs" />
     <EmbeddedResource Include="..\..\Assets\Nodes\*.json" LogicalName="LiberaFx.Assets.Nodes.%(Filename)%(Extension)" />

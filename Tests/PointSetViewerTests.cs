@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Samples;
 using LiberaFx.Views.PointSets;
@@ -217,7 +217,7 @@ internal static class PointSetViewerTests
             var root = LiberaFx.Tests.PointSetGpuTests.EngineMesh(ParticleSamples.Create("CpuMeshSurface"));
             var layer = GraphLayers.Find(root, GraphLayer.Attribute)!;
             var graph = layer.ChildGraph!;
-            var mesh = graph.Nodes.Single(node => node.Kind.Value == LiberaFx.Services.Compilation.PointSetTable.EngineMeshKind);
+            var mesh = graph.Nodes.Single(node => node.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.EngineMeshKind);
             mesh = mesh with { Parameters = [new("mesh", "string", System.Text.Json.JsonSerializer.SerializeToElement(identity))] };
             graph = graph with { Nodes = graph.Nodes.Select(node => node.Id == mesh.Id ? mesh : node).ToArray() };
             var output = graph.Nodes.Single(node => node.Kind.Value == "PointSetOutput");
@@ -240,9 +240,9 @@ internal static class PointSetViewerTests
             root = root with { Nodes = root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = graph } : node).ToArray() };
             var library = Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY");
             if (string.IsNullOrEmpty(library)) return;
-            using var session = new LiberaFx.Services.Preview.EditorNativeHostSession(LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(root), library);
+            using var session = new LiberaFx.Services.Preview.EditorNativeHostSession(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(root), library);
             session.Advance(0);
-            var package = LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(root));
+            var package = LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(root));
             Require(package.Length > 0 && session.RootVisible, "The editor host plays the Engine Mesh effect with the cached mesh.");
         }
         finally { EngineMeshPreviews.Clear(); }

@@ -6,7 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
@@ -684,7 +684,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 Button(_toolbar, "Back", CloseWorkspace);
                 _toolbar.Children.Add(_breadcrumb);
             }
-            Button(_toolbar, "Compile", () => { try { _ = LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(_workspace.CreateSnapshot()); _status.Text = T("Valid"); } catch (Exception error) { _status.Text = T("Invalid") + " " + error.Message; } });
+            Button(_toolbar, "Compile", () => { try { _ = LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(_workspace.CreateSnapshot()); _status.Text = T("Valid"); } catch (Exception error) { _status.Text = T("Invalid") + " " + error.Message; } });
             if (_workspace.IsReadOnly)
             {
                 _flowScroll.ContextMenu = null;

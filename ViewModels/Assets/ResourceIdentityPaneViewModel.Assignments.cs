@@ -3,7 +3,7 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.Input;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 

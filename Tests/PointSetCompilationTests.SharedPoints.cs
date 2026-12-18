@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using LiberaFx.Models.Dependencies;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Dependencies;
 
 // #201 Shared Point Sets (docs/design/shared-point-sets.md): the registry, External Points reading a shared name

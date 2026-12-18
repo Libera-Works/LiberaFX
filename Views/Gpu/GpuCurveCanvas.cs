@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using LiberaFx.Converter.Gpu;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Views.Gpu;
 

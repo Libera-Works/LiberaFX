@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 internal static class GodotBreakpointTests
 {

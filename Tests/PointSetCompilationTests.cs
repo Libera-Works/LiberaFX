@@ -3,7 +3,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 // Point Sets (docs/design/point-sets-attributes.md): source graph → package → native CPU particles.
 internal static partial class PointSetCompilationTests

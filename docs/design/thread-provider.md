@@ -170,7 +170,7 @@ the measured time of each effect.
   Never 0 when present (the reader rejects 0); a package without the flag has no weight. Written by
   `SpawnableGroupPackageBinary`, read by it and by `loadSpawnablePackage` (`SpawnablePackage::costWeight`); the host
   gives it as `SpawnableHost::costWeight()`.
-- Formula (`Services/Compilation/PackageCostWeight.cs`, over the lowered graph, every level): 1 per node, and per CPU
+- Formula (`Converter/Cpu/PackageCostWeight.cs`, over the lowered graph, every level): 1 per node, and per CPU
   Particle system its capacity × ⌈stage nodes / 8⌉ (at least 1) plus its stage nodes. It is in the unit of the work
   estimate (nodes + particles): a typical system weighs about its capacity. Rate and lifetime are graph-driven
   (Emission stage, Update program), so the capacity, the most particles a system can hold, stands for them; GPU

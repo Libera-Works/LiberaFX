@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Samples;
 
 // #105 curve picks and curve nodes on CPU particles, on the closed Catmull-Rom circle of ProceduralSpline()

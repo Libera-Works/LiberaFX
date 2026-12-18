@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Tests;
 
@@ -115,7 +115,7 @@ public static class Int32CompilationTests
         Require(Enumerable.Range(0, expectedTypes.Length).All(index =>
             {
                 var values = LfxbReader.Values(bytes, index);
-                var expected = LiberaFx.Services.Compilation.VfxProgram.VmTypeOf(expectedTypes[index]);
+                var expected = LiberaFx.Converter.Cpu.VfxProgram.VmTypeOf(expectedTypes[index]);
                 return expectedTypes[index] == GraphValueType.None ? values.Length == 0 :
                     values.Length != 0 && values[0].Type == expected &&
                     ((values[0].Flags & 2) != 0) == (expectedTypes[index] == GraphValueType.Enum);

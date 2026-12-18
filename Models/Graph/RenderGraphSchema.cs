@@ -21,13 +21,13 @@ public static class RenderGraphSchema
 
     public static bool IsContextNode(GraphNodeKind kind) =>
         kind.Value is ViewKind or ParticleKind or ParticleCustomKind or ContextKind or OutputKind or LodFadeKind ||
-        Services.Compilation.CustomTopologyCompilation.IsContextNode(kind) ||
-        Services.Compilation.PointAttributeCompilation.IsContextNode(kind);
+        LiberaFx.Converter.Cpu.CustomTopologyCompilation.IsContextNode(kind) ||
+        LiberaFx.Converter.Cpu.PointAttributeCompilation.IsContextNode(kind);
 
     // Custom Topology (custom-topology-plan) owns a rule graph through the same contract machinery.
-    private static bool IsTopologyRule(GraphNodeKind kind) => Services.Compilation.CustomTopologyCompilation.IsCustom(kind);
+    private static bool IsTopologyRule(GraphNodeKind kind) => LiberaFx.Converter.Cpu.CustomTopologyCompilation.IsCustom(kind);
     // Point Attributes (#106) owns a per-point value graph the same way.
-    private static bool IsPointRule(GraphNodeKind kind) => Services.Compilation.PointAttributeCompilation.IsOwner(kind);
+    private static bool IsPointRule(GraphNodeKind kind) => LiberaFx.Converter.Cpu.PointAttributeCompilation.IsOwner(kind);
 
     /// <summary>A renderer node that owns a mandatory Render Graph.</summary>
     public static bool IsRenderer(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.RenderGraph is not null;
@@ -100,8 +100,8 @@ public static class RenderGraphSchema
     /// </summary>
     public static GraphSnapshot CreateDefault(GraphNodeKind rendererKind)
     {
-        if (IsTopologyRule(rendererKind)) return Services.Compilation.CustomTopologyCompilation.CreateDefault(rendererKind);
-        if (IsPointRule(rendererKind)) return Services.Compilation.PointAttributeCompilation.CreateDefault(rendererKind);
+        if (IsTopologyRule(rendererKind)) return LiberaFx.Converter.Cpu.CustomTopologyCompilation.CreateDefault(rendererKind);
+        if (IsPointRule(rendererKind)) return LiberaFx.Converter.Cpu.PointAttributeCompilation.CreateDefault(rendererKind);
         var renderer = GraphNodeDefinition.Find(rendererKind)
             ?? throw new InvalidDataException($"Unknown renderer '{rendererKind}'.");
         var contract = renderer.RenderGraph
@@ -126,8 +126,8 @@ public static class RenderGraphSchema
         if (contract.Find("right") is { PortType: "FloatX3" } && contract.Find("up") is { PortType: "FloatX3" })
         {
             // #127: a sprite faces the camera (Facing, mode Camera) and rolls by the particle's Rotation.
-            var facing = Node(Services.Compilation.RenderGraphOrientationLowering.FacingKind, 80, 60);
-            var roll = Node(Services.Compilation.RenderGraphOrientationLowering.RollAxesKind, 480, 60);
+            var facing = Node(LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.FacingKind, 80, 60);
+            var roll = Node(LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.RollAxesKind, 480, 60);
             edges.Add(new(facing.Id, roll.Id, "right", "right"));
             edges.Add(new(facing.Id, roll.Id, "up", "up"));
             edges.Add(new(particle.Id, roll.Id, "angle", "rotation"));
@@ -141,7 +141,7 @@ public static class RenderGraphSchema
             // #127: a model's axes are Draw Matrix x Orientation (a CPU or Direct Draw model turns and scales with its
             // Draw Matrix, a Direct Draw's Transform, as its position does; then by the particle's Orientation).
             var context = Node(ContextKind, 80, 460);
-            var orient = Node(Services.Compilation.RenderGraphOrientationLowering.OrientAxesKind, 460, 460);
+            var orient = Node(LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.OrientAxesKind, 460, 460);
             edges.Add(new(context.Id, orient.Id, "matrix", "drawMatrix"));
             edges.Add(new(particle.Id, orient.Id, "orientation", "orientation"));
             foreach (var axis in new[] { "xAxis", "yAxis", "zAxis" }) edges.Add(new(orient.Id, output.Id, axis, axis));

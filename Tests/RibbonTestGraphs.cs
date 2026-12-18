@@ -29,7 +29,7 @@ internal static class RibbonTestGraphs
             var definition = GraphNodeDefinition.Find(DirectDrawSchema.Kind)!;
             var direct = new GraphNodeSnapshot(Derived(node.Id, "direct"), definition.Kind, node.Name, node.X, node.Y,
                 definition.PortType, definition.PortCategory, ChildGraph: new GraphSnapshot([], []));
-            var card = node with { X = 720, Y = 80, ChildGraph = node.ChildGraph ?? LiberaFx.Services.Compilation.RibbonRendererCompiler.DefaultRenderGraph(node) };
+            var card = node with { X = 720, Y = 80, ChildGraph = node.ChildGraph ?? LiberaFx.Converter.Cpu.RibbonRendererCompiler.DefaultRenderGraph(node) };
             var childNodes = new List<GraphNodeSnapshot> { card };
             var childEdges = new List<GraphConnectionSnapshot>();
             foreach (var edge in edges.Where(edge => edge.TargetNodeId == node.Id).ToArray())

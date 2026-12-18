@@ -7,7 +7,7 @@ using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 internal static class BillboardGroupTests
 {

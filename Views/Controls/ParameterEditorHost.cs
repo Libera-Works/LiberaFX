@@ -13,7 +13,7 @@ using System.Globalization;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Appearance;
 using Avalonia.Markup.Xaml.MarkupExtensions;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Extensions;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;

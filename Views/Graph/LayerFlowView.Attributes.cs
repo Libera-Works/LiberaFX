@@ -6,7 +6,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -42,7 +42,7 @@ public sealed partial class LayerFlowView
             case PointSetTable.SortKind:
                 lines.Add(SortLine(model));
                 break;
-            case LiberaFx.Services.Compilation.PointSetConstraintCompilation.Kind:
+            case LiberaFx.Converter.Cpu.PointSetConstraintCompilation.Kind:
                 lines.Add(text.Get("Layers.Card.Constrain", Parameter(model, "stretchTopology")));
                 break;
             case PointSetTable.EngineSplineKind:

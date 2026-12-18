@@ -62,10 +62,10 @@ public sealed partial class GraphWorkspaceViewModel
     {
         foreach (var node in level.Nodes)
         {
-            if (Services.Compilation.CpuParticleCompilation.CameraProblem(node) is not { } problem) continue;
+            if (LiberaFx.Converter.Cpu.CpuParticleCompilation.CameraProblem(node) is not { } problem) continue;
             var reads = new List<string>();
-            foreach (var (bit, key) in new[] { (Services.Compilation.ViewDependence.ViewRows, "ViewRows"),
-                         (Services.Compilation.ViewDependence.Projection, "Projection"), (Services.Compilation.ViewDependence.Sort, "Sort") })
+            foreach (var (bit, key) in new[] { (LiberaFx.Converter.Cpu.ViewDependence.ViewRows, "ViewRows"),
+                         (LiberaFx.Converter.Cpu.ViewDependence.Projection, "Projection"), (LiberaFx.Converter.Cpu.ViewDependence.Sort, "Sort") })
                 if (problem.Bits.HasFlag(bit)) reads.Add(LocalizationService.Shared.Get("Camera.PerView.Reads." + key));
             yield return (node.Id, LocalizationService.Shared.Get("Camera.PerView.NotOnGpu", node.Name,
                 string.Join(LocalizationService.Shared.Get("Camera.PerView.ReadsSeparator"), reads), problem.Reason));

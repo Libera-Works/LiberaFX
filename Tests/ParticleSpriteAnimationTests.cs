@@ -10,7 +10,7 @@ using LiberaFx.Services.Sprite;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using LiberaFx.ViewModels.Panels;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using ManagedSprite = LiberaFx.Unity.ParticleSpriteAnimation;
 
 internal static class ParticleSpriteAnimationTests

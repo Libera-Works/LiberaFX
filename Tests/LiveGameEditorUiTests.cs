@@ -9,7 +9,7 @@ using LiberaFx.Services.Preview;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.Windows;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 internal static class LiveGameEditorUiTests
 {

@@ -1,5 +1,5 @@
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;

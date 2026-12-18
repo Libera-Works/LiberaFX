@@ -25,7 +25,7 @@ Inputs: Start, End (FloatX3, metres), Up (FloatX3, default +Y), Width (Float, de
 
 ## Implementation
 
-Both nodes compile into existing nodes before anything else (`Services/Compilation/TwoPointTransformLowering.cs`,
+Both nodes compile into existing nodes before anything else (`Converter/Cpu/TwoPointTransformLowering.cs`,
 called first in `GraphPolymorphism.LowerWithOutputs`, recursing into child graphs). Compose Vector2/3 become Compose
 Vector4 + Vector4 to Vector2/3. Transform Between Points becomes Subtract/Length/Normalize/Cross/Lerp/Step/Multiply
 Vector3 nodes and a Compose Matrix (3x4); the fallbacks are Step + Lerp selections, so there is no branch. No VM op,

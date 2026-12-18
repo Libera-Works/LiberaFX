@@ -1,6 +1,6 @@
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
 
@@ -166,7 +166,7 @@ internal static class Converter
         if (pointSet is not null)
         {
             var attributeGraph = LiberaFx.Models.Graph.GraphLayers.Find(project.Graph, LiberaFx.Models.Graph.GraphLayer.Attribute)?.ChildGraph;
-            var outputNode = attributeGraph?.Nodes.FirstOrDefault(node => node.Kind.Value == LiberaFx.Services.Compilation.PointSetTable.OutputKind &&
+            var outputNode = attributeGraph?.Nodes.FirstOrDefault(node => node.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.OutputKind &&
                 node.Parameters?.FirstOrDefault(item => item.Id == "name")?.Value.GetString()?.Trim() == pointSet)
                 ?? throw new InvalidDataException($"No Point Set Output named '{pointSet}'.");
             var frozen = LiberaFx.Services.Bake.PointSetBaker.Freeze(project.Graph, outputNode, native);
@@ -178,7 +178,7 @@ internal static class Converter
         if (sdf is not null)
         {
             var fieldGraph = LiberaFx.Models.Graph.GraphLayers.Find(project.Graph, LiberaFx.Models.Graph.GraphLayer.Field)?.ChildGraph;
-            var sdfNode = fieldGraph?.Nodes.FirstOrDefault(node => node.Kind.Value == LiberaFx.Services.Compilation.WorldFieldTable.SdfKind &&
+            var sdfNode = fieldGraph?.Nodes.FirstOrDefault(node => node.Kind.Value == LiberaFx.Converter.Cpu.WorldFieldTable.SdfKind &&
                 node.Parameters?.FirstOrDefault(item => item.Id == "fieldName")?.Value.GetString()?.Trim() == sdf)
                 ?? throw new InvalidDataException($"No SDF Field named '{sdf}'.");
             var grid = LiberaFx.Services.Bake.SdfBaker.Bake(project.Graph, sdfNode, Path.GetDirectoryName(Path.GetFullPath(input)));

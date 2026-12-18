@@ -3,7 +3,7 @@ using LiberaFx.Models;
 using LiberaFx.Models.Graph;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Sprite;
 
@@ -101,7 +101,7 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     public double MaxLength { get; init; }
     /// <summary>Custom Topology: the rule graph's register packet and inputs (GpuTopologyCustom); null for the built-in rules.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public LiberaFx.Services.Compilation.CustomTopologyCompilation.GpuProgram? Custom { get; init; }
+    public LiberaFx.Converter.Cpu.CustomTopologyCompilation.GpuProgram? Custom { get; init; }
     /// <summary>
     /// #92: a Direct Draw card's Draw Matrix rows (RibbonRendererCompiler.BindDrawMatrices) when connected; with
     /// <see cref="Direct"/> the topology is built with them alone (#286). Null: identity.

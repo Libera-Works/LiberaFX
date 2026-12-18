@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Views.Graph;
 

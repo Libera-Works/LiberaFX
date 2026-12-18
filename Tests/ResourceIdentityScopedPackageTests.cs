@@ -2,7 +2,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 // Parent test runner should call Run(); uses only an explicit in-memory binding snapshot.
 internal static class ResourceIdentityScopedPackageTests

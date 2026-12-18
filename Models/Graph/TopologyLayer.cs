@@ -83,7 +83,7 @@ public static partial class TopologyLayer
         public bool Closed { get; init; }
         // Custom rule: the LFTP binary (base64) of the rule graph; on GPU particles, its register packet.
         public string? Program { get; init; }
-        public LiberaFx.Services.Compilation.CustomTopologyCompilation.GpuProgram? GpuProgram { get; init; }
+        public LiberaFx.Converter.Cpu.CustomTopologyCompilation.GpuProgram? GpuProgram { get; init; }
         private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
         public string Encode() => JsonSerializer.Serialize(this, Options);
         public static ParticleRoute? Decode(GraphNodeSnapshot draw) =>
@@ -247,21 +247,21 @@ public static partial class TopologyLayer
     /// </summary>
     /// <remarks>#202: compilation passes the tables it built before the Local Field graphs were stripped, so a topology
     /// Source can name a Local Field (its rows follow the World rows in the same table).</remarks>
-    public static GraphSnapshot Lower(GraphSnapshot root, LiberaFx.Services.Compilation.WorldFieldTable? fields = null,
-        LiberaFx.Services.Compilation.PointSetTable? pointSets = null)
+    public static GraphSnapshot Lower(GraphSnapshot root, LiberaFx.Converter.Cpu.WorldFieldTable? fields = null,
+        LiberaFx.Converter.Cpu.PointSetTable? pointSets = null)
     {
         // #202: every ◆ read of a Local Topology is checked against the scope rule before the scopes are merged.
         ValidateLocalReads(root);
         root = HoistParticleTopologies(RibbonRendererSchema.Lift(root));
         var topologies = Resolve(root);
         if (topologies.Count == 0)
-            return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Empty, LiberaFx.Services.Compilation.PointSetTable.Empty);
-        return LowerScope(root, topologies, fields ?? LiberaFx.Services.Compilation.WorldFieldTable.Extract(root),
-            pointSets ?? LiberaFx.Services.Compilation.PointSetTable.Extract(root));
+            return LowerScope(root, topologies, LiberaFx.Converter.Cpu.WorldFieldTable.Empty, LiberaFx.Converter.Cpu.PointSetTable.Empty);
+        return LowerScope(root, topologies, fields ?? LiberaFx.Converter.Cpu.WorldFieldTable.Extract(root),
+            pointSets ?? LiberaFx.Converter.Cpu.PointSetTable.Extract(root));
     }
 
     private static GraphSnapshot LowerScope(GraphSnapshot scope, IReadOnlyDictionary<string, IReadOnlyList<Route>> topologies,
-        LiberaFx.Services.Compilation.WorldFieldTable fields, LiberaFx.Services.Compilation.PointSetTable pointSets)
+        LiberaFx.Converter.Cpu.WorldFieldTable fields, LiberaFx.Converter.Cpu.PointSetTable pointSets)
     {
         var nodes = scope.Nodes.Select(node => node.ChildGraph is { } child && !GraphLayers.IsLayer(node.Kind)
             ? node with { ChildGraph = LowerScope(child, topologies, fields, pointSets) } : node).ToList();
@@ -317,7 +317,7 @@ public static partial class TopologyLayer
 
     // One branch of a named topology on one Ribbon renderer: the lowered draw (and a wire for point lists).
     private static GraphNodeSnapshot LowerBranch(IReadOnlyList<GraphNodeSnapshot> nodes, GraphNodeSnapshot draw, string name, Route route,
-        LiberaFx.Services.Compilation.WorldFieldTable fields, LiberaFx.Services.Compilation.PointSetTable pointSets,
+        LiberaFx.Converter.Cpu.WorldFieldTable fields, LiberaFx.Converter.Cpu.PointSetTable pointSets,
         List<GraphConnectionSnapshot> added)
     {
         var sourceName = route.SourceName;
@@ -414,7 +414,7 @@ public static partial class TopologyLayer
 
     // branch: -1 for Topology Points (one branch only); #193 Constraint link sets name the branch they build.
     public static ParticleRoute PointSetRoute(GraphSnapshot root, string topology, string pointSet,
-        LiberaFx.Services.Compilation.PointSetTable pointSets, int branch = -1)
+        LiberaFx.Converter.Cpu.PointSetTable pointSets, int branch = -1)
     {
         root = HoistParticleTopologies(RibbonRendererSchema.Lift(root));
         if (!Resolve(root).TryGetValue(topology, out var routes))
@@ -426,7 +426,7 @@ public static partial class TopologyLayer
         var picked = routes[Math.Max(branch, 0)];
         // #202: a root Local Field (a remembering Local Collect) can be the Source too.
         var fields = GraphLayers.Find(root, GraphLayer.Field) is null && GraphLayers.LocalField(root) is null
-            ? LiberaFx.Services.Compilation.WorldFieldTable.Empty : LiberaFx.Services.Compilation.WorldFieldTable.Extract(root);
+            ? LiberaFx.Converter.Cpu.WorldFieldTable.Empty : LiberaFx.Converter.Cpu.WorldFieldTable.Extract(root);
         var definition = GraphNodeDefinition.Find(RibbonRendererSchema.CpuKind)!;
         var draw = new GraphNodeSnapshot(Guid.Empty, RibbonRendererSchema.CpuKind, pointSet, 0, 0, definition.PortType, definition.PortCategory, Parameters: []);
         var lowered = LowerBranch(root.Nodes.ToList(), draw, topology, picked, fields, pointSets, []);
@@ -469,7 +469,7 @@ public static partial class TopologyLayer
             var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
             return new ParticleRoute(system.Id, "custom", 0, 0, 0, capacity, 1, 1, 0, 1, Gpu: true)
             {
-                GpuProgram = LiberaFx.Services.Compilation.CustomTopologyCompilation.CompileGpu(rule, state.Program.Attributes)
+                GpuProgram = LiberaFx.Converter.Cpu.CustomTopologyCompilation.CompileGpu(rule, state.Program.Attributes)
             };
         }
         var route = Rule(rule, name, capacity) with { System = system.Id, Gpu = true };
@@ -513,7 +513,7 @@ public static partial class TopologyLayer
         if (rule.Kind == CustomKind)
             return new ParticleRoute(Guid.Empty, "custom", 0, 0, 0, capacity, 1, 1, 0, 1)
             {
-                Program = Convert.ToBase64String(LiberaFx.Services.Compilation.CustomTopologyCompilation.Compile(rule))
+                Program = Convert.ToBase64String(LiberaFx.Converter.Cpu.CustomTopologyCompilation.Compile(rule))
             };
         if (rule.Kind == SequentialKind)
             return new ParticleRoute(Guid.Empty, "sequential", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing);

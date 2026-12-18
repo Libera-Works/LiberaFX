@@ -38,7 +38,7 @@ User decisions (2026-12-17, issue #291):
 
 | Definition | Generator | Outputs | Check |
 |---|---|---|---|
-| `Assets/Vm/Operations.json` (CPU VM operations × types, result records, batch eligibility, system instructions) | `Tools/Write-VmOperations.py` | `Runtime/include/liberafx/LbVmOperations.generated.h`, `Services/Compilation/VmOperations.generated.cs` | ctest `liberafx_vm_operations_generated` (`--check`) |
+| `Assets/Vm/Operations.json` (CPU VM operations × types, result records, batch eligibility, system instructions) | `Tools/Write-VmOperations.py` | `Runtime/include/liberafx/LbVmOperations.generated.h`, `Converter/Cpu/VmOperations.generated.cs` | ctest `liberafx_vm_operations_generated` (`--check`) |
 | `Assets/Limits/Limits.json` (limits and the counters they drive) | `Tools/Write-LimitsHeader.py` | `Runtime/include/liberafx/LbLimits.generated.h`; the editor and MCP read the JSON | `--check` in CI |
 | `Runtime/Shared/Shaders/**/*.shader.json` + `.lsl` (Shader SDK modules) | `Tools/Converter` `shaders` command (`LiberaFx.Shaders.Backends`) | Unity `.compute`, Unreal `.usf`, Godot `Shaders/*.cpp` | `shaders --verify` |
 
@@ -71,7 +71,7 @@ call them; only tests and a few constants did. **Stage 1c removed every row belo
 | `GpuNoise.cs` (gradient / fractal noise) | `Runtime/Core/Noise/`, noise `.lsl` | `MathNoiseTests.cs`, `Tests/NoiseNodeTests.cs` |
 | `GpuRandom.cs` (sample streams, particle seed) | Core shared random (`docs/design/shared-random.md`), `Random.lsl` | stream **constants** in `GpuEmitterShapeLowering.cs` and `Services/Gpu/GpuRenderGraph.cs` (keep); value functions in `GpuRandomTests.cs`, `Tests/ParticleRandomTests.cs`, `Tests/GpuModuleTests.cs` |
 | `Models/Graph/FCurve.cs` `Evaluate` (key interpolation in double) | Core's curve evaluation (`LbVfxInstanceEvaluation.cpp`, exact-keys mode) | `FCurveLut.Bake` (the LUT is baked from the C# evaluation), curve previews |
-| `Services/Compilation/WorldFieldTable.Sdf.cs`, `Services/Bake/SdfBaker.cs` | `Runtime/Core/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
+| `Converter/Cpu/WorldFieldTable.Sdf.cs`, `Services/Bake/SdfBaker.cs` | `Runtime/Core/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
 
 Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a runtime value and stays in C#.
 
@@ -301,9 +301,10 @@ names must not make the CLI ambiguous.
 **Decided (user, 2026-12-18): A.** The rename is done in one go at the end of batch 10, after the batch's other branches
 land, then the full batch run. It stays in commits separate from any functional change.
 
-**Done (2026-12-18, GPU half):** `Gpu/LiberaGpu.Core/` is `Converter/Gpu/` (`LiberaFx.Converter.Gpu`), its tests
-`Converter/Gpu.Tests/`. The Unreal export stays in `Gpu/LiberaGpu.UnrealExport/`. The tables above keep the old names
-they were written with.
+**Done (2026-12-18):** `Gpu/LiberaGpu.Core/` is `Converter/Gpu/` (`LiberaFx.Converter.Gpu`), its tests
+`Converter/Gpu.Tests/`; `Services/Compilation/` is `Converter/Cpu/` (`LiberaFx.Converter.Cpu`, still compiled into the editor
+assembly). The Unreal export stays in `Gpu/LiberaGpu.UnrealExport/`; the CLI stays `Tools/Converter/`. The tables above
+keep the names they were written with.
 
 ## 7. GPU side and `EffectWorld`: who owns what
 

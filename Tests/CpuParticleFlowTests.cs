@@ -7,7 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
@@ -104,7 +104,7 @@ internal static class CpuParticleFlowTests
             Open("CpuParticleSpriteDraw");
             Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2 &&
                 graph.Nodes.Any(node => node.Definition.Kind.Value == RenderGraphSchema.OutputKind) &&
-                graph.Nodes.Any(node => node.Definition.Kind.Value == LiberaFx.Services.Compilation.RenderGraphOrientationLowering.FacingKind),
+                graph.Nodes.Any(node => node.Definition.Kind.Value == LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.FacingKind),
                 "The renderer card must open its real, editable Render Graph child graph.");
             Require(!graph.CanCreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticleSpawn").Kind, out _) &&
                 !graph.CanCreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == RenderGraphSchema.OutputKind).Kind, out _) &&

@@ -8,7 +8,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;

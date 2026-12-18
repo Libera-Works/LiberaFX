@@ -49,8 +49,8 @@ public static class GraphTypedMatrixLowering
 
         GraphSnapshot Rewrite(GraphSnapshot current)
         {
-            current = LiberaFx.Services.Compilation.RenderGraphCameraWrapLowering.Lower(current);
-            current = LiberaFx.Services.Compilation.RenderGraphOrientationLowering.Lower(current);
+            current = LiberaFx.Converter.Cpu.RenderGraphCameraWrapLowering.Lower(current);
+            current = LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.Lower(current);
             var original = current.Nodes.ToDictionary(node => node.Id);
             var incoming = current.Connections.ToLookup(edge => edge.TargetNodeId);
             var nodes = new List<GraphNodeSnapshot>();

@@ -1,6 +1,6 @@
 using Avalonia;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Services.Project;

@@ -17,7 +17,7 @@ using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.Sprite;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 internal static class SpriteEditorTests
 {

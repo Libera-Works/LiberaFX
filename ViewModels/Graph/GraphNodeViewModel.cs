@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
@@ -114,13 +114,13 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         LocalizationService.Shared.Get(Parameters?.FirstOrDefault(item => item.Id == "enabled")?.Value.GetBoolean() == false
             ? "DebugDraw.Disabled" : "DebugDraw.Active");
     private bool CollectsField => BaseDefinition.Kind.Value is "WorldFieldCollectParticles" or "WorldFieldCollectFluids" or
-        LiberaFx.Services.Compilation.WorldFieldTable.GatherKind;
+        LiberaFx.Converter.Cpu.WorldFieldTable.GatherKind;
     // Also a World Field node that reads a Local Field (#120): its lag note.
     public bool IsFieldCollect => CollectsField || FieldReadbackSummary.Length > 0;
     public string FieldReadbackSummary => CollectsField ? _workspace.FieldReadbackSummary(this)
         : BaseDefinition.Kind == GraphWorkspaceViewModel.WorldFieldReadKind ? _workspace.LocalFieldLagSummary(this)
         // #140: Particle Points / Topology Points of GPU particles note how their readers see them.
-        : BaseDefinition.Kind.Value is LiberaFx.Services.Compilation.PointSetTable.ParticlesKind or LiberaFx.Services.Compilation.PointSetTable.TopologyKind
+        : BaseDefinition.Kind.Value is LiberaFx.Converter.Cpu.PointSetTable.ParticlesKind or LiberaFx.Converter.Cpu.PointSetTable.TopologyKind
             ? _workspace.PointSetSourceLag(this) : string.Empty;
     public bool IsPreviewSignal => SignalTimeline.Supports(BaseDefinition.Kind);
     public bool CanSendPreviewSignal => _workspace.CanSendPreviewSignal(this);

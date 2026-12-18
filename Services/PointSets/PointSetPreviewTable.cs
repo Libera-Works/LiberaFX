@@ -107,7 +107,7 @@ public sealed class PointSetPreviewTable : IPointSetSheetSource
     private double[]? _pointWeights, _primitiveWeights;
     public bool Weighted => _pointWeights is not null;
 
-    public void Weigh(LiberaFx.Services.Compilation.PointSetWeighting? weighting)
+    public void Weigh(LiberaFx.Converter.Cpu.PointSetWeighting? weighting)
     {
         // Bone groups and material sections need the engine's skin and sub-meshes, which the preview does not have.
         if (weighting is null || weighting.HasNames)

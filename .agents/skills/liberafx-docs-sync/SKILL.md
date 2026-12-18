@@ -70,7 +70,7 @@ behavior, find where the code decides it:
   `Models/Graph/` (for example `GraphLayers.cs`, `TopologyLayer.cs`).
 - Editor flows and labels: `Views/`, `ViewModels/`, `Assets/Translations/`.
   Quote the visible UI label in the user's language.
-- Compilation and limits: `Services/Compilation/`, `Runtime/Core/`.
+- Compilation and limits: `Converter/Cpu/`, `Runtime/Core/`.
 - Engines: `Runtime/Integrations/<Engine>/` and their `USAGE.txt`.
 - Samples: `Services/Samples/` (generators) and `Assets/Samples/`.
 - MCP tools: `Services/Mcp/` (names, descriptions, what they actually write).

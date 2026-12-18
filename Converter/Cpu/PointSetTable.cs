@@ -1,0 +1,596 @@
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Converter.Cpu;
+
+// The Attribute Graph's Point Sets (docs/design/point-sets-attributes.md), by name. Each
+// is a source definition the runtime evaluates into a Point Set: a Procedural Model (its PFX1
+// definition) or the live particles of a CPU particle system of the same scope (by name).
+// Tags (node tags on its Point Set Output) publish its points into the World Field like a tagged particle system.
+public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, string? ParticleSystem = null)
+{
+    public IReadOnlyList<string> Tags { get; init; } = [];
+    // Topology Points: the topology's name and its rule over particles, a Field or another Point Set.
+    public string? Topology { get; init; }
+    // #193: the merged branch a Constraint link set builds (-1: Topology Points, one branch only).
+    public int TopologyBranch { get; init; } = -1;
+    public TopologyLayer.ParticleRoute? TopologyRoute { get; init; }
+    // Engine Mesh: the engine asset identity the host supplies the mesh for.
+    public string? EngineMesh { get; init; }
+    // #103 phase 5: the engine mesh is a skeletal mesh; the engine supplies its skin and each pose.
+    public bool Skinned { get; init; }
+    // Point Set Weight between the source and the output: picks favour heavy points.
+    public PointSetWeighting? Weighting { get; init; }
+    // #105 Procedural Spline: a curve whose points are its knots and primitives its segments.
+    public ProceduralCurve? Curve { get; init; }
+    // #105 Engine Spline: spline SlotIndex of the slot the game binds (SlotCount sets in all; the first keeps the
+    // Point Set's name, the others are "Name#1", "Name#2" …). External Points: the slot of a game point list.
+    public string? CurveSlot { get; init; }
+    public int SlotIndex { get; init; }
+    public int SlotCount { get; init; } = 1;
+    public string? PointSlot { get; init; }
+    // #201 Shared Points: External Points reading a registered shared name instead of a slot (kind 12).
+    public SharedPointRead? Shared { get; init; }
+    // #106 Point Attributes between the source and the output: an "LFPA" per-point value graph run when the set is built.
+    public byte[]? AttributeRule { get; init; }
+    // #110 Use Frozen: the Point Set LFBK the output froze (bake.md §2.1); the live source is not read.
+    public byte[]? Frozen { get; init; }
+    // #140: something on the CPU reads this set (GpuPointSetSources.CpuReads); a GPU source is read back only then.
+    public bool CpuRead { get; init; }
+    // #152 Event Points: the event kinds of ParticleSystem the set holds (1 deaths, 2 Emit Event); 0 = its live particles.
+    public byte Events { get; init; }
+    // #183 Sort Points between the source and the output: the order (and strips) a topology joins the points in.
+    public PointSetSortOrder? Sort { get; init; }
+    // #193 Constrain Points between the source and the output: the Constraint owns the set's positions.
+    public PointSetConstraint? Constraint { get; init; }
+    // #215: the set comes from a Point Set library; its table source goes into the package's library block (kind 13 +
+    // key in the table), or, soft, into the library's own .lfxpts file (#244: the package keeps a slot naming the output).
+    public Services.PointSets.PointSetLibraryUse? Library { get; init; }
+}
+
+// #215: the table sources of library sets a compilation wrote (key = SpawnableGroupPackageBinary.LibraryKey(2, payload)).
+// #244: Output is the library's Point Set Output; PointKind 1 points, 2 a curve (what a bound .lfxpts file must match).
+public sealed record PointSetLibraryPayload(Guid Id, string Name, long Revision, bool Soft, byte[] Key, byte[] Payload)
+{
+    public string Output { get; init; } = "";
+    public byte PointKind { get; init; } = 1;
+    // #244: the attribute columns the library output gives (built-in + its Point Attributes), and the ones of them the
+    // effect reads (a soft slot lists these; a bound .lfxpts file must give each with the same type).
+    public IReadOnlyList<PointAttributeColumns.Column> Columns { get; init; } = [];
+    public IReadOnlyList<PointAttributeColumns.Column> Reads { get; init; } = [];
+    public static byte PointKindOf(byte[] payload) => payload.Length > 0 && payload[0] == 5 ? (byte)2 : (byte)1;
+}
+
+public sealed class PointSetLibraryPayloads
+{
+    private readonly Dictionary<string, PointSetLibraryPayload> _entries = new(StringComparer.Ordinal);
+    public IReadOnlyList<PointSetLibraryPayload> Entries
+    {
+        get { lock (_entries) return _entries.Values.OrderBy(entry => Convert.ToHexString(entry.Key), StringComparer.Ordinal).ToArray(); }
+    }
+
+    public void Add(PointSetLibraryPayload entry)
+    {
+        lock (_entries)
+        {
+            var hex = Convert.ToHexString(entry.Key);
+            // The same content read hard and soft is stored in the package (hard wins).
+            if (!_entries.TryGetValue(hex, out var known) || (known.Soft && !entry.Soft)) _entries[hex] = entry;
+        }
+    }
+}
+
+// #201 (shared-point-sets.md §3): the registry entry an External Points card reads, the names it expands to, and the
+// user column (0-based, PointAttributeColumns numbering) each attribute fills; Alive is one of them.
+public sealed record SharedPointRead(Guid Id, string Name, IReadOnlyList<string> Names,
+    IReadOnlyList<(string Attribute, int Column)> Columns);
+
+// #183 Sort Points (Core point_set::SortOrder). Key: 0 keep, 1 along Axis, 2 angle around Axis through Center, 3
+// distance from Center, 4 attribute value. Strips: 0 one, 1 Parts equal runs, 2 by the strip attribute rounded to Step.
+public sealed record PointSetSortOrder(int Key, int Axis, bool Descending, double[] Center, int Attribute, int Lane,
+    int Strips, int Parts, int StripAttribute, int StripLane, float StripStep);
+
+// An attribute lane (Position, Normal, Tangent, UV0, UV1, Color; x..w) mapped to weight 0 at Low and 1 at High.
+// Attribute 6 (bone groups, Skeletal Mesh only): the summed skin weight on the named bones ("Name*" = prefix).
+// Attribute 7 (#101 material sections): 1 in the named sections ("Name*" = prefix, "#k" = section k), else 0.
+public sealed record PointSetWeighting(int Attribute, int Lane, float Low, float High)
+{
+    public const int BonesAttribute = 6, SectionsAttribute = 7;
+    // Bone names (attribute 6) or section names (attribute 7).
+    public IReadOnlyList<string> Names { get; init; } = [];
+    public bool HasNames => Attribute is BonesAttribute or SectionsAttribute;
+}
+
+public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
+{
+    public static PointSetTable Empty { get; } = new([]);
+    // #107 user attribute columns of the scope, in first-declared order: column k is runtime attribute
+    // PointAttributeColumns.FirstColumn + k on every set; a set whose Point Attributes do not declare it reads zeros.
+    public IReadOnlyList<PointAttributeColumns.Column> Columns { get; init; } = [];
+    // #215: library sources the compilation wrote as table kind 13 (filled while the CPU programs are written).
+    public PointSetLibraryPayloads LibraryPayloads { get; init; } = new();
+
+    // The runtime attribute number of a user column, or throws with a readable message.
+    public int ColumnAttribute(string name, string reader)
+    {
+        for (var index = 0; index < Columns.Count; index++)
+            if (Columns[index].Name == name) return PointAttributeColumns.FirstColumn + index;
+        throw new InvalidDataException(name.Length == 0
+            ? $"'{reader}' needs an attribute name."
+            : $"'{reader}' reads attribute '{name}', which no Point Attributes card declares. Add '{name}' to a Point Attributes card's Render Output.");
+    }
+
+    public PointAttributeColumns.Column? FindColumn(string name) => Columns.FirstOrDefault(column => column.Name == name);
+    public const string OutputKind = "PointSetOutput";
+    public const string ParticlesKind = "PointSetParticles";
+    public const string EventsKind = "PointSetEvents";
+    public const string TopologyKind = "PointSetTopology";
+    public const string EngineMeshKind = "PointSetEngineMesh";
+    public const string SkeletalMeshKind = "PointSetSkeletalMesh";
+    public const string WeightKind = "PointSetWeight";
+    public const string SortKind = "PointSetSort";
+    public const string AttributesKind = PointAttributeCompilation.OwnerKind;
+    public const string ProceduralSplineKind = "PointSetProceduralSpline";
+    public const string EngineSplineKind = "PointSetEngineSpline";
+    public const string ExternalPointsKind = "PointSetExternalPoints";
+    public const int MaxSplinesPerSlot = 16;
+
+    // The name of spline `index` of an Engine Spline Point Set.
+    public static string SplineName(string name, int index) => index == 0 ? name : $"{name}#{index}";
+    private static readonly string[] WeightAttributes = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color"];
+    private static readonly int[] WeightWidths = [3, 3, 4, 2, 2, 4];
+
+    // The node feeding a Point Set Output (through any Point Set Weight and Point Attributes) and the weighting, or null
+    // when unwired.
+    public static (GraphNodeSnapshot Source, PointSetWeighting? Weighting)? Source(GraphSnapshot graph, Guid outputId) =>
+        Chain(graph, outputId) is { } chain ? (chain.Source, chain.Weighting) : null;
+
+    // #110: the frozen LFBK of a Point Set Output with Use Frozen on, or null when it is off.
+    public static byte[]? FrozenData(GraphNodeSnapshot output)
+    {
+        if (Effective(output, "useFrozen").ValueKind != System.Text.Json.JsonValueKind.True) return null;
+        var data = Effective(output, "frozenData");
+        var text = data.ValueKind == System.Text.Json.JsonValueKind.String ? data.GetString() ?? "" : "";
+        if (text.Length == 0)
+            throw new InvalidDataException($"Point Set '{Text(output).Trim()}': Use Frozen is on but nothing is frozen. Press Freeze, or turn Use Frozen off.");
+        var bytes = Convert.FromBase64String(text);
+        if (Services.Bake.BakeFile.Read(bytes).Header.Kind != Services.Bake.BakeFile.BakeKind.PointSet)
+            throw new InvalidDataException($"Point Set '{Text(output).Trim()}': the frozen data is not a Point Set.");
+        return bytes;
+    }
+
+    // The Point Attributes card between a Point Set Output and its source, or null.
+    public static GraphNodeSnapshot? Attributes(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Attributes;
+
+    // #193: the Constrain Points card between a Point Set Output and its source, or null (at most one).
+    public static GraphNodeSnapshot? Constrain(GraphSnapshot graph, Guid outputId)
+    {
+        GraphNodeSnapshot? found = null;
+        var edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == outputId && item.TargetPortId == "model");
+        for (var hops = 0; edge is not null && hops < 64; hops++)
+        {
+            var node = graph.Nodes.FirstOrDefault(item => item.Id == edge.SourceNodeId);
+            if (node is null) break;
+            if (node.Kind.Value == PointSetConstraintCompilation.Kind)
+            {
+                if (found is not null) throw new InvalidDataException($"'{node.Name}': a Point Set has one Constrain Points card; remove the extra one.");
+                found = node;
+            }
+            edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
+        }
+        return found;
+    }
+
+    // #183: the Sort Points card between a Point Set Output and its source, or null.
+    public static PointSetSortOrder? SortOrder(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Sort;
+
+    private static (GraphNodeSnapshot Source, PointSetWeighting? Weighting, GraphNodeSnapshot? Attributes, PointSetSortOrder? Sort)? Chain(GraphSnapshot graph, Guid outputId)
+    {
+        var edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == outputId && item.TargetPortId == "model");
+        PointSetWeighting? weighting = null;
+        GraphNodeSnapshot? attributes = null;
+        PointSetSortOrder? sort = null;
+        for (var hops = 0; edge is not null && hops < 64; hops++)
+        {
+            var node = graph.Nodes.FirstOrDefault(item => item.Id == edge.SourceNodeId);
+            if (node is null) return null;
+            if (node.Kind.Value == SortKind)
+            {
+                if (sort is not null)
+                    throw new InvalidDataException($"'{node.Name}': a Point Set has one Sort Points card; remove the extra one.");
+                sort = Sort(node);
+            }
+            else if (node.Kind.Value == WeightKind)
+            {
+                if (weighting is not null)
+                    throw new InvalidDataException($"'{node.Name}': a Point Set has one Point Set Weight; remove the extra one.");
+                weighting = Weighting(node);
+            }
+            else if (node.Kind.Value == AttributesKind)
+            {
+                if (attributes is not null)
+                    throw new InvalidDataException($"'{node.Name}': a Point Set has one Point Attributes card; put everything in one graph.");
+                attributes = node;
+            }
+            else if (node.Kind.Value == PointSetConstraintCompilation.Kind)
+            {
+                // #193: read by Constrain(); it changes positions only, after everything else.
+            }
+            else return (node, weighting, attributes, sort);
+            edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
+            if (edge is null) throw new InvalidDataException($"'{node.Name}' has no source: connect a Procedural Model, Engine Mesh, Particle Points or Topology Points.");
+        }
+        return null;
+    }
+
+    // #183 Sort Points: the card's settings, checked.
+    private static PointSetSortOrder Sort(GraphNodeSnapshot node)
+    {
+        static int Lane(string text) => text switch { "x" => 0, "y" => 1, "z" => 2, "w" => 3, _ => -1 };
+        int Attribute(string id) => Array.IndexOf(WeightAttributes, EffectiveValue(node, id).GetString() ?? "");
+        var key = (EffectiveValue(node, "sortBy").GetString() ?? "") switch
+        {
+            "keep" => 0, "axis" => 1, "angle" => 2, "distance" => 3, "attribute" => 4,
+            var other => throw new InvalidDataException($"'{node.Name}': unknown Sort by '{other}'.")
+        };
+        var axis = Lane(EffectiveValue(node, "axis").GetString() ?? "");
+        if (axis is < 0 or > 2) throw new InvalidDataException($"'{node.Name}': the axis is X, Y or Z.");
+        var centerValue = EffectiveValue(node, "center");
+        var center = centerValue.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? centerValue.EnumerateArray().Select(item => item.ValueKind == System.Text.Json.JsonValueKind.Number ? item.GetDouble() : double.NaN).ToArray()
+            : [0d, 0, 0];
+        if (center.Length != 3 || center.Any(value => !double.IsFinite(value) || Math.Abs(value) > float.MaxValue))
+            throw new InvalidDataException($"'{node.Name}' needs a finite center.");
+        var attribute = Attribute("attribute");
+        var lane = Lane(EffectiveValue(node, "lane").GetString() ?? "");
+        if (key == 4 && (attribute < 0 || lane < 0 || lane >= WeightWidths[attribute]))
+            throw new InvalidDataException($"'{node.Name}': choose an attribute and one of its channels to sort by.");
+        var strips = (EffectiveValue(node, "strips").GetString() ?? "") switch
+        {
+            "one" => 0, "parts" => 1, "attribute" => 2,
+            var other => throw new InvalidDataException($"'{node.Name}': unknown Split into strips '{other}'.")
+        };
+        var parts = EffectiveValue(node, "parts") is { ValueKind: System.Text.Json.JsonValueKind.Number } partsValue ? partsValue.GetDouble() : 1;
+        if (strips == 1 && (parts is < 1 or > 65536 || parts != Math.Floor(parts)))
+            throw new InvalidDataException($"'{node.Name}': Parts is a whole number from 1 to 65536.");
+        var stripAttribute = Attribute("stripAttribute");
+        var stripLane = Lane(EffectiveValue(node, "stripLane").GetString() ?? "");
+        var step = EffectiveValue(node, "stripStep") is { ValueKind: System.Text.Json.JsonValueKind.Number } stepValue ? stepValue.GetSingle() : 1f;
+        if (strips == 2 && (stripAttribute < 0 || stripLane < 0 || stripLane >= WeightWidths[stripAttribute] || !float.IsFinite(step) || step <= 0))
+            throw new InvalidDataException($"'{node.Name}': choose the strip attribute, one of its channels and a Strip step above 0.");
+        return new PointSetSortOrder(key, axis, EffectiveValue(node, "descending").ValueKind == System.Text.Json.JsonValueKind.True,
+            center, Math.Max(attribute, 0), Math.Max(lane, 0), strips, strips == 1 ? (int)parts : 1,
+            Math.Max(stripAttribute, 0), Math.Max(stripLane, 0), strips == 2 ? step : 1f);
+    }
+
+    private static PointSetWeighting Weighting(GraphNodeSnapshot node)
+    {
+        var low = Number(node, "low", 0);
+        var high = Number(node, "high", 1);
+        if (!float.IsFinite(low) || !float.IsFinite(high) || high < low)
+            throw new InvalidDataException($"'{node.Name}': High must be at least Low.");
+        if (Parameter(node, "attribute") is "Bones" or "Sections")
+        {
+            var sections = Parameter(node, "attribute") == "Sections";
+            var names = Parameter(node, sections ? "sections" : "bones").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.Ordinal).ToArray();
+            if (names.Length == 0)
+                throw new InvalidDataException(sections ? $"'{node.Name}': name the sections, for example Visor or #1." : $"'{node.Name}': name the bones, for example Hand_L*.");
+            if (names.Length > 256 || names.Any(name => System.Text.Encoding.UTF8.GetByteCount(name) > 256 || name == "*"))
+                throw new InvalidDataException($"'{node.Name}': use at most 256 names of up to 256 bytes (a lone * is not a name).");
+            return new PointSetWeighting(sections ? PointSetWeighting.SectionsAttribute : PointSetWeighting.BonesAttribute, 0, low, high) { Names = names };
+        }
+        var attribute = Array.IndexOf(WeightAttributes, Parameter(node, "attribute") is { Length: > 0 } text ? text : "Color");
+        if (attribute < 0) throw new InvalidDataException($"'{node.Name}' has an unknown attribute.");
+        var lane = (Parameter(node, "lane") is { Length: > 0 } laneText ? laneText : "x") switch
+        {
+            "x" => 0, "y" => 1, "z" => 2, "w" => 3, _ => throw new InvalidDataException($"'{node.Name}' has an unknown channel.")
+        };
+        if (lane >= WeightWidths[attribute])
+            throw new InvalidDataException($"'{node.Name}': {WeightAttributes[attribute]} has only {WeightWidths[attribute]} channels.");
+        return new PointSetWeighting(attribute, lane, low, high);
+    }
+    public static bool IsEngineMeshKind(string kind) => kind is EngineMeshKind or SkeletalMeshKind;
+    // Engine Mesh identities the package needs (the engine supplies each).
+    public IReadOnlyList<string> EngineMeshes => Sets.Select(set => set.EngineMesh).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+
+    public PointSetDefinition? Find(string name) => Sets.FirstOrDefault(set => set.Name == name);
+    // A tagged Point Set is a World Field source even when nothing in the scope samples it.
+    public bool PublishesToWorldField => Sets.Any(set => set.Tags.Count > 0);
+    public int IndexOf(string name)
+    {
+        for (var index = 0; index < Sets.Count; index++) if (Sets[index].Name == name) return index;
+        return -1;
+    }
+
+    public static IReadOnlyList<string> Names(GraphSnapshot root)
+    {
+        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph) return [];
+        var names = new List<string>();
+        foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
+        {
+            var name = Text(output).Trim();
+            if (name.Length == 0) continue;
+            // An Engine Spline holding several splines names each one.
+            var splines = Source(graph, output.Id) is ({ } source, _) && source.Kind.Value == EngineSplineKind ? SplineCount(source) : 1;
+            for (var index = 0; index < splines; index++) names.Add(SplineName(name, index));
+        }
+        return names.Distinct(StringComparer.Ordinal).ToArray();
+    }
+
+    private static int SplineCount(GraphNodeSnapshot node) =>
+        Math.Clamp((int)Math.Round(Effective(node, "count").GetDouble()), 1, MaxSplinesPerSlot);
+
+    public static PointSetTable Extract(GraphSnapshot root)
+    {
+        var derived = WorldFieldTable.DerivedTopologies(root);
+        // #193: the ◆ topologies Constraint Solvers link with are built by hidden Topology Points sets too.
+        var constraints = CpuParticleCompilation.ConstraintTopologies(root);
+        if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph)
+        {
+            if (derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root).Count == 0) return Empty;
+            graph = new GraphSnapshot([], []);
+        }
+        // #215: library-reading External Points become the library's nodes (marked with their library).
+        graph = Services.PointSets.PointSetLibrary.Lower(graph);
+        var libraryUses = new Dictionary<string, Services.PointSets.PointSetLibraryUse>(StringComparer.Ordinal);
+        var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
+        var sets = new List<PointSetDefinition>();
+        // Derived Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
+        foreach (var (hiddenName, hiddenTopology, tag) in derived)
+            sets.Add(new PointSetDefinition(hiddenName, []) { Tags = [tag], Topology = hiddenTopology });
+        foreach (var (hiddenName, hiddenTopology, branch) in constraints)
+            sets.Add(new PointSetDefinition(hiddenName, []) { Topology = hiddenTopology, TopologyBranch = branch });
+        var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule, PointSetSortOrder? Sort)>();
+        // #107: the user columns every Point Attributes card declares, numbered once for the scope.
+        var columns = new List<PointAttributeColumns.Column>();
+        foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
+        {
+            var name = Text(output).Trim();
+            if (name.Length == 0) throw new InvalidDataException("A Point Set Output needs a Point Set name.");
+            if (sets.Any(set => set.Name == name))
+                throw new InvalidDataException($"Two Point Set Outputs are named '{name}'. Point Set names must be unique.");
+            if (FrozenData(output) is { } frozen)
+            {
+                var frozenTags = GraphLayers.ReadTags(output);
+                foreach (var tag in frozenTags)
+                    if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
+                ruleStarts.Add((sets.Count, null, SortOrder(graph, output.Id)));
+                sets.Add(new PointSetDefinition(name, [])
+                {
+                    Tags = frozenTags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray(),
+                    Frozen = frozen,
+                    Weighting = Source(graph, output.Id)?.Weighting
+                });
+                continue;
+            }
+            var (model, weighting) = Source(graph, output.Id)
+                ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
+            if (Services.PointSets.PointSetLibrary.Use(model) is { } libraryUse) libraryUses[name] = libraryUse;
+            if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
+                throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
+            // #101: sections are a mesh's sub-meshes (a Procedural Model is one section, #0).
+            if (weighting?.Attribute == PointSetWeighting.SectionsAttribute && !IsEngineMeshKind(model.Kind.Value) && ProceduralResourceSchema.Name(model.Kind) != "ProceduralModel")
+                throw new InvalidDataException($"Point Set '{name}': weighting by sections needs a mesh source (Engine Mesh, Skeletal Mesh or Procedural Model).");
+            // Every set this output makes (an Engine Spline's several) takes the output's Point Attributes.
+            var attributes = Attributes(graph, output.Id);
+            if (attributes is not null)
+                foreach (var column in PointAttributeColumns.Of(attributes))
+                {
+                    if (columns.FirstOrDefault(item => item.Name == column.Name) is { } known)
+                    {
+                        if (known.Width != column.Width)
+                            throw new InvalidDataException($"Attribute '{column.Name}' is {known.Type} on one Point Set and {column.Type} on another. Give it one type.");
+                    }
+                    else columns.Add(column);
+                }
+            ruleStarts.Add((sets.Count, attributes, SortOrder(graph, output.Id)));
+            var tags = GraphLayers.ReadTags(output);
+            foreach (var tag in tags)
+                if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
+            tags = tags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray();
+            if (IsEngineMeshKind(model.Kind.Value))
+            {
+                var skinned = model.Kind.Value == SkeletalMeshKind;
+                var mesh = Parameter(model, "mesh").Trim();
+                if (mesh.Length == 0)
+                    throw new InvalidDataException($"Point Set '{name}': choose the mesh asset of its {(skinned ? "Skeletal Mesh" : "Engine Mesh")}.");
+                if (System.Text.Encoding.UTF8.GetByteCount(mesh) > 1024) throw new InvalidDataException($"Point Set '{name}': the mesh asset identity is longer than 1024 bytes.");
+                if (sets.Any(set => set.EngineMesh == mesh && set.Skinned != skinned))
+                    throw new InvalidDataException($"Point Set '{name}': '{mesh}' is used both as an Engine Mesh and as a Skeletal Mesh.");
+                sets.Add(new PointSetDefinition(name, []) { Tags = tags, EngineMesh = mesh, Skinned = skinned, Weighting = weighting });
+                continue;
+            }
+            if (model.Kind.Value is EngineSplineKind or ExternalPointsKind)
+            {
+                if (weighting?.Attribute == PointSetWeighting.BonesAttribute)
+                    throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
+                if (model.Kind.Value == ExternalPointsKind && IsShared(model))
+                {
+                    sets.Add(new PointSetDefinition(name, []) { Tags = tags, Shared = SharedRead(model, name, columns), Weighting = weighting });
+                    continue;
+                }
+                var slot = (Effective(model, "slot").GetString() ?? "").Trim();
+                if (slot.Length == 0) throw new InvalidDataException($"Point Set '{name}': name the slot the game fills.");
+                if (System.Text.Encoding.UTF8.GetByteCount(slot) > 1000) throw new InvalidDataException($"Point Set '{name}': the slot name is too long.");
+                if (model.Kind.Value == ExternalPointsKind)
+                {
+                    sets.Add(new PointSetDefinition(name, []) { Tags = tags, PointSlot = slot, Weighting = weighting });
+                    continue;
+                }
+                var count = Effective(model, "count").GetDouble();
+                if (count is < 1 or > MaxSplinesPerSlot || Math.Truncate(count) != count)
+                    throw new InvalidDataException($"Point Set '{name}': Most splines is a whole number from 1 to {MaxSplinesPerSlot}.");
+                if (sets.Any(set => set.CurveSlot == slot))
+                    throw new InvalidDataException($"Point Set '{name}': slot '{slot}' is used by two Engine Splines. Raise Most splines on one instead.");
+                for (var index = 0; index < (int)count; index++)
+                {
+                    var splineName = SplineName(name, index);
+                    if (sets.Any(set => set.Name == splineName))
+                        throw new InvalidDataException($"Two Point Sets are named '{splineName}'. Point Set names must be unique.");
+                    sets.Add(new PointSetDefinition(splineName, []) { Tags = tags, CurveSlot = slot, SlotIndex = index, SlotCount = (int)count, Weighting = weighting });
+                }
+                continue;
+            }
+            if (model.Kind.Value == TopologyKind)
+            {
+                var topology = Parameter(model, "topology").Trim();
+                if (topology.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the topology of its Topology Points.");
+                sets.Add(new PointSetDefinition(name, []) { Tags = tags, Topology = topology, Weighting = weighting });
+                continue;
+            }
+            if (model.Kind.Value == ProceduralSplineKind)
+            {
+                if (weighting?.Attribute == PointSetWeighting.BonesAttribute)
+                    throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
+                var curve = ProceduralSplineKnots.Parse(Effective(model, "curveType").GetString() ?? "",
+                    Effective(model, "closed").ValueKind == System.Text.Json.JsonValueKind.True, Effective(model, "knots").GetString() ?? "", name);
+                sets.Add(new PointSetDefinition(name, []) { Tags = tags, Curve = curve, Weighting = weighting });
+                continue;
+            }
+            if (model.Kind.Value is ParticlesKind or EventsKind)
+            {
+                var system = Parameter(model, "system").Trim();
+                var events = model.Kind.Value == EventsKind ? EventKinds(model, name) : (byte)0;
+                if (system.Length == 0)
+                    throw new InvalidDataException($"Point Set '{name}': choose the particle system of its {(events != 0 ? "Event Points" : "Particle Points")}.");
+                sets.Add(new PointSetDefinition(name, [], system) { Tags = tags, Weighting = weighting, Events = events });
+                continue;
+            }
+            if (ProceduralResourceSchema.Name(model.Kind) != "ProceduralModel")
+                throw new InvalidDataException($"Point Set '{name}' needs a Procedural Model, Engine Mesh, Particle Points or Topology Points as its Source.");
+            if (incoming[model.Id].Any())
+                throw new InvalidDataException($"Point Set '{name}': connected Procedural Model parameters are not supported yet; set them in its Flow.");
+            var definition = GraphNodeDefinition.Find(model.Kind)!;
+            sets.Add(new PointSetDefinition(name, Convert.FromBase64String(ProceduralDefinitionWriter.Encode("ProceduralModel",
+                ProceduralResourceSchema.ReadEffective(definition, model.Parameters), model, incoming))) { Tags = tags, Weighting = weighting });
+        }
+        if (columns.Count > PointAttributeColumns.MaximumColumns)
+            throw new InvalidDataException($"The Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all. Share names between Point Sets or remove some.");
+        for (var range = 0; range < ruleStarts.Count; range++)
+        {
+            var end = range + 1 < ruleStarts.Count ? ruleStarts[range + 1].Start : sets.Count;
+            // #183: Sort Points does not reorder a curve; its knots are already in order along it.
+            if (ruleStarts[range].Sort is { } sort)
+                for (var index = ruleStarts[range].Start; index < end; index++)
+                {
+                    if (sets[index].Curve is not null || sets[index].CurveSlot is not null)
+                        throw new InvalidDataException($"Point Set '{sets[index].Name}': a spline's points are already in order along it. Remove Sort Points.");
+                    sets[index] = sets[index] with { Sort = sort };
+                }
+            if (ruleStarts[range].Rule is not { } owner) continue;
+            var rule = PointAttributeCompilation.Compile(owner, columns);
+            for (var index = ruleStarts[range].Start; index < end; index++) sets[index] = sets[index] with { AttributeRule = rule };
+        }
+        // #215: the sets read from a Point Set library (their source is stored once, in the library block).
+        if (libraryUses.Count != 0)
+            for (var index = 0; index < sets.Count; index++)
+                if (libraryUses.TryGetValue(sets[index].Name, out var use))
+                    sets[index] = sets[index] with { Library = use };
+        // Curve Fields (#105) read a curve Point Set (an Engine Spline's extra splines too) through their internal tag.
+        foreach (var (curveName, tag) in WorldFieldTable.DerivedCurves(root))
+        {
+            var found = false;
+            for (var index = 0; index < sets.Count; index++)
+            {
+                var set = sets[index];
+                if (set.Name != curveName && !(set.CurveSlot is not null && set.Name.StartsWith(curveName + "#", StringComparison.Ordinal))) continue;
+                if (set.Curve is null && set.CurveSlot is null)
+                    throw new InvalidDataException($"Curve Field: Point Set '{curveName}' is not a curve. Use a Procedural Spline or an Engine Spline.");
+                sets[index] = set with { Tags = [.. set.Tags, tag] };
+                found = true;
+            }
+            if (!found) throw new InvalidDataException($"Curve Field: there is no Point Set named '{curveName}'.");
+        }
+        // Topology rules resolve against the whole table: their Source may name another Point Set.
+        if (sets.Any(set => set.Topology is not null))
+        {
+            var table = new PointSetTable(sets);
+            for (var index = 0; index < sets.Count; index++)
+                if (sets[index].Topology is { } topology)
+                {
+                    var route = TopologyLayer.PointSetRoute(root, topology, sets[index].Name, table, sets[index].TopologyBranch);
+                    if (route.PointSet >= 0 && sets[route.PointSet].Topology is not null)
+                        throw new InvalidDataException($"Point Set '{sets[index].Name}': topology '{topology}' is built from Topology Points '{sets[route.PointSet].Name}'. Build it from particles, a Field or a mesh Point Set.");
+                    sets[index] = sets[index] with { TopologyRoute = route };
+                }
+        }
+        // #193 Constrain Points: the card's settings, checked against the set's source, then its link sets and columns.
+        foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
+        {
+            if (Constrain(graph, output.Id) is not { } card) continue;
+            var name = Text(output).Trim();
+            var index = sets.FindIndex(set => set.Name == name);
+            if (index < 0) continue;
+            var set = sets[index];
+            if (set.ParticleSystem is not null || set.Topology is not null || set.Curve is not null || set.CurveSlot is not null || set.Skinned || set.Shared is not null)
+                throw new InvalidDataException($"Point Set '{name}': Constrain Points works on a Procedural Model, Engine Mesh, External Points or frozen points. Particles use the Constraint Solver in their Update; splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet.");
+            sets[index] = set with { Constraint = PointSetConstraintCompilation.Resolve(PointSetConstraintCompilation.Read(card, name), sets, index, columns) };
+        }
+        // #140: GPU sources are read back only when something on the CPU reads them.
+        for (var index = 0; index < sets.Count; index++)
+            sets[index] = sets[index] with { CpuRead = LiberaFx.Services.Gpu.GpuPointSetSources.CpuReads(root, sets, index) };
+        return new PointSetTable(sets) { Columns = columns };
+    }
+
+    // #201: External Points set to read a shared name.
+    public static bool IsShared(GraphNodeSnapshot node) => (EffectiveValue(node, "source").GetString() ?? "slot") == "shared";
+
+    // The registry entry an External Points card means: its id, then the name it last saw (a recreated list).
+    public static SharedPointName? SharedEntry(GraphNodeSnapshot node) =>
+        SharedPointNames.Resolve(Guid.TryParse(Parameter(node, "shared"), out var id) ? id : Guid.Empty, Parameter(node, "sharedName").Trim());
+
+    // #201: resolves the card's shared name and gives each attribute (and Alive) a user column of the scope.
+    private static SharedPointRead SharedRead(GraphNodeSnapshot model, string name, List<PointAttributeColumns.Column> columns)
+    {
+        var seen = Parameter(model, "sharedName").Trim();
+        var entry = SharedEntry(model) ?? throw new InvalidDataException(Parameter(model, "shared").Length == 0 && seen.Length == 0
+            ? $"Point Set '{name}': choose the shared name its External Points reads."
+            : $"Point Set '{name}': shared name '{(seen.Length > 0 ? seen : Parameter(model, "shared"))}' is not registered in this project. Register it, or choose another.");
+        var read = new List<(string, int)>();
+        foreach (var column in entry.Attributes.Select(item => new PointAttributeColumns.Column(item.Name, item.Width))
+                     .Append(new PointAttributeColumns.Column(SharedPointNames.AliveAttribute, 1)))
+        {
+            var index = columns.FindIndex(item => item.Name == column.Name);
+            if (index >= 0 && columns[index].Width != column.Width)
+                throw new InvalidDataException($"Attribute '{column.Name}' is {columns[index].Type} here and {column.Type} on shared name '{entry.Name}'. Give it one type.");
+            if (index < 0)
+            {
+                index = columns.Count;
+                columns.Add(column);
+            }
+            read.Add((column.Name, index));
+        }
+        return new SharedPointRead(entry.Id, entry.Name, SharedPointNames.Expand(entry), read);
+    }
+
+    // A Point Set Output's Point Set name ("Mesh" when unset).
+    public static string OutputName(GraphNodeSnapshot node) => Text(node).Trim();
+
+    private static string Text(GraphNodeSnapshot node) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
+            ? value.GetString() ?? "" : "Mesh";
+
+    private static float Number(GraphNodeSnapshot node, string id, float fallback) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: System.Text.Json.JsonValueKind.Number } value
+            ? value.GetSingle() : fallback;
+
+    // A parameter's value, or the node definition's default when the snapshot does not carry it.
+    internal static System.Text.Json.JsonElement EffectiveValue(GraphNodeSnapshot node, string id) => Effective(node, id);
+    private static System.Text.Json.JsonElement Effective(GraphNodeSnapshot node, string id) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value
+        ?? GraphNodeDefinition.Find(node.Kind)?.Parameters.FirstOrDefault(parameter => parameter.Id == id)?.DefaultValue
+        ?? default;
+
+    private static string Parameter(GraphNodeSnapshot node, string id) =>
+        node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
+            ? value.GetString() ?? "" : "";
+
+    // #152 Event Points: the Events choice as the runtime's kind mask (1 deaths, 2 Emit Event).
+    public static byte EventKinds(GraphNodeSnapshot node, string name) => (EffectiveValue(node, "events").GetString() ?? "death") switch
+    {
+        "death" => 1,
+        "emitted" => 2,
+        "all" => 3,
+        var other => throw new InvalidDataException($"Point Set '{name}': unknown Events '{other}'.")
+    };
+}

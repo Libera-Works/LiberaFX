@@ -13,7 +13,7 @@ using LiberaFx.Services.Project;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.Timeline;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 internal static class SignalTimelineTests
 {

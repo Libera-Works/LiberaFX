@@ -104,7 +104,7 @@ public static class EffectBundle
                 throw new InvalidDataException("Invalid bundle entry: one effect first, then one library per slot.");
             var bytes = Encoding.UTF8.GetByteCount(entry.FileName);
             if (bytes is 0 or > MaximumNameBytes || entry.FileName != Path.GetFileName(entry.FileName) || !names.Add(entry.FileName) ||
-                !entry.FileName.EndsWith(entry.Kind == EffectKind ? Compilation.EffectBinary.FileExtension : PointSetLibrary.ContainerExtension,
+                !entry.FileName.EndsWith(entry.Kind == EffectKind ? Converter.Cpu.EffectBinary.FileExtension : PointSetLibrary.ContainerExtension,
                     StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Invalid bundle file name '{entry.FileName}'.");
         }

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 /// <summary>#144: reads the typed LFXB layout (Runtime/BYTECODE.md) for compiler tests.</summary>
 internal static class LfxbReader

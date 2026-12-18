@@ -9,7 +9,7 @@ using Avalonia.Input.Raw;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
 using ModelContextProtocol;

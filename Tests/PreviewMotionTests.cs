@@ -235,8 +235,8 @@ internal static class PreviewMotionTests
     }
 
     private static byte[] PackageBytes(GraphSnapshot snapshot) =>
-        LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(
-            LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(snapshot with { AssetId = null }));
+        LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(
+            LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(snapshot with { AssetId = null }));
 
     // The motion pad, driven with in-process pointer events (never the OS mouse).
     private static void Pad()

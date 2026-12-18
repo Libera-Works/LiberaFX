@@ -15,7 +15,7 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 internal static class CompiledPreviewProtocolTests
 {

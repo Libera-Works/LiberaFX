@@ -1,6 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 /// <summary>#144: matrix nodes compile as typed VM operations; boundaries and mixed types.</summary>
 internal static class TypedMatrixCompilationTests

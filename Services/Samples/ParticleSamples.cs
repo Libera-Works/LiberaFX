@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Project;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Samples;
@@ -929,6 +929,6 @@ public static partial class ParticleSamples
     // A sample's Field source: its tags, and Write to World Field on (off by default).
     internal static IReadOnlyList<NodeParameterSnapshot> WritingToWorldField(IReadOnlyList<NodeParameterSnapshot>? parameters,
         IReadOnlyList<string> tags) =>
-        [.. GraphLayers.WithTags(parameters, tags).Where(parameter => parameter.Id != LiberaFx.Services.Compilation.WorldFieldTable.WriteParameter),
-            new NodeParameterSnapshot(LiberaFx.Services.Compilation.WorldFieldTable.WriteParameter, "bool", System.Text.Json.JsonSerializer.SerializeToElement(true))];
+        [.. GraphLayers.WithTags(parameters, tags).Where(parameter => parameter.Id != LiberaFx.Converter.Cpu.WorldFieldTable.WriteParameter),
+            new NodeParameterSnapshot(LiberaFx.Converter.Cpu.WorldFieldTable.WriteParameter, "bool", System.Text.Json.JsonSerializer.SerializeToElement(true))];
 }

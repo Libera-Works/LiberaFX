@@ -34,7 +34,7 @@ public sealed class LocalFieldScope
     public GraphNodeSnapshot? Container { get; internal set; }
     /// <summary>The Field nodes of the scope's Local Field graph that are rows of the Field table (#120).</summary>
     public IEnumerable<GraphNodeSnapshot> Kinds => Container?.ChildGraph?.Nodes.Where(node =>
-        LiberaFx.Services.Compilation.WorldFieldTable.IsLocalKind(node.Kind.Value)) ?? [];
+        LiberaFx.Converter.Cpu.WorldFieldTable.IsLocalKind(node.Kind.Value)) ?? [];
     /// <summary>The scope's Local Topology graph container (#202), or null when the scope has none.</summary>
     public GraphNodeSnapshot? TopologyContainer { get; internal set; }
     /// <summary>The ◆ names of the scope's Local Topology graph (#202), in graph order.</summary>
@@ -70,7 +70,7 @@ public sealed class LocalFieldScope
 public static class LocalFieldScopes
 {
     /// <summary>Whether a node kind is a Local Field provider (Fluid 2D, Fluid 3D, Flow Map Field). Providers live in a
-    /// scope's Local Field graph next to the Field kinds (#183); Services.Compilation.LocalFieldLowering moves them into the scope
+    /// scope's Local Field graph next to the Field kinds (#183); LiberaFx.Converter.Cpu.LocalFieldLowering moves them into the scope
     /// graph when the effect compiles.</summary>
     public static bool IsProvider(GraphNodeKind kind) => GpuParticleEditorService.IsFluid(kind) || FlowMapFieldSchema.Is(kind);
 

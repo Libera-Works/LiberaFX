@@ -279,7 +279,7 @@ public static class GraphPolymorphism
     public static MatrixLoweringResult LowerWithOutputs(GraphSnapshot graph, bool typedMatrices = false)
     {
         // #205 / #206: Compose Vector2/3 and Transform Between Points become ordinary vector and matrix nodes first.
-        graph = LiberaFx.Services.Compilation.TwoPointTransformLowering.Lower(graph);
+        graph = LiberaFx.Converter.Cpu.TwoPointTransformLowering.Lower(graph);
         graph = ParticleRandomLowering.LowerSampleIndices(QuaternionConstantLowering.Lower(TemporalValueSchema.Lower(graph)));
         var ids = new HashSet<Guid>();
         void Collect(GraphSnapshot current)

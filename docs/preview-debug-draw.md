@@ -206,7 +206,7 @@ independently of the engine acceptance runs above.
   `Translations/DebugDraw.en.json`, `Translations/DebugDraw.ja.json`.
 - Models/Graph: additive UUID entries in `GraphNodeDefinition.cs`;
   four-row terminal routing in `GraphMatrixLowering.cs`.
-- Services/Compilation: `PreviewDebugDraw.cs`, `VfxProgram.cs`,
+- Converter/Cpu: `PreviewDebugDraw.cs`, `VfxProgram.cs`,
   `SpawnableGroupPackage.cs`, `RenderProgramBindings.cs`.
 - Services: `CompiledPreviewProtocol.cs`,
   `EditorPlayback.cs`, `LiveGameGraphCompiler.cs`, `PreviewHost.cs`,

@@ -1,4 +1,4 @@
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Samples;
 
 // #270: the converter IR passes (docs/design/vm-speed.md, "Converter IR: built"). They run on distribution CPU

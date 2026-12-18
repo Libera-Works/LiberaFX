@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Models.Project;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Project;
 using LiberaFx.ViewModels.Main;
 
@@ -80,7 +80,7 @@ internal static class ResourceIdentityExportTests
         }], []), nodeId), map, target, probe), "Legacy path cannot silently become portable");
 
         var mappedLfxp = ResourceIdentityExport.CompileMappedBinary(loaded, map, target, probe);
-        var pkg = LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Deserialize(mappedLfxp);
+        var pkg = LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Deserialize(mappedLfxp);
         Require(pkg.ParentBytecode.Length > 0 &&
                 System.Text.Encoding.UTF8.GetString(pkg.RootRenderConfiguration).Contains("/Game/New/New.New", StringComparison.Ordinal),
             "CompileMappedBinary must emit a playable package with resolved engine resource paths.");
@@ -92,7 +92,7 @@ internal static class ResourceIdentityExportTests
         var godotProbe = new ResourceIdentitySnapshotProbe(new(1, godotProject, true,
             [new(godotBinding, ResourceResolutionStatus.Resolved, "model")], []));
         var godotLfxp = ResourceIdentityExport.CompileMappedBinary(loaded, godotMap, godotProject, godotProbe);
-        var godotPkg = LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Deserialize(godotLfxp);
+        var godotPkg = LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Deserialize(godotLfxp);
         Require(System.Text.Encoding.UTF8.GetString(godotPkg.RootRenderConfiguration).Contains("res://models/cube.mesh", StringComparison.Ordinal),
             "Godot CompileMappedBinary must embed resolved res:// paths.");
 

@@ -1,6 +1,6 @@
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Compilation;
+using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Services.Gpu;
 
