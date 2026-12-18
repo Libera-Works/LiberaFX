@@ -174,6 +174,7 @@ namespace LiberaFx.Unity.Editor
             LiberaGpuPool.Enabled = pooled;
             var owners = new List<GameObject>();
             var effects = new List<LiberaFxSpawnableComponent>();
+            ComputeBuffer fence = null;
             try
             {
                 for (var index = 0; index < count; ++index)
@@ -197,8 +198,10 @@ namespace LiberaFx.Unity.Editor
                     effects.Add(effect);
                 }
                 var time = 0d;
-                var sample = new LiberaGpuParticle[1];
-                LiberaGpuParticleRuntime probe = null;
+                // Wait for the GPU through a 1-value buffer of its own (the queue runs in order), the same for both modes: reading
+                // a system's particles back would copy its slot range out of the pool chunk and time that copy, not the frame.
+                fence = new ComputeBuffer(1, 4);
+                var fenceValue = new uint[1];
                 var advancing = new System.Diagnostics.Stopwatch();
                 void Frame()
                 {
@@ -211,8 +214,8 @@ namespace LiberaFx.Unity.Editor
                     }
                     finally { LiberaGpuPool.EndScope(); }
                     advancing.Stop();
-                    probe ??= effects[0].GetComponentInChildren<LiberaGpuParticleRuntime>(true);
-                    if (probe != null) probe.ReadbackForDiagnostics(new LiberaGpuParticle[probe.Capacity]);
+                    fence.SetData(fenceValue);
+                    fence.GetData(fenceValue);
                 }
                 for (var child = 0; child < children; ++child)
                 {
@@ -231,6 +234,7 @@ namespace LiberaFx.Unity.Editor
             }
             finally
             {
+                fence?.Release();
                 foreach (var owner in owners) Destroy(owner);
                 LiberaGpuPool.Enabled = true;
             }

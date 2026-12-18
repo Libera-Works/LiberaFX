@@ -1,6 +1,6 @@
 # GPU children of one template run together (#274)
 
-Status: design, measuring (2026-12-17). Related: #264 (the CPU side), #265 (draw batching), #257 (emit without new
+Status: built (stage 1 batch 8, stage 2 #278 batch 9; measured on stage 2 2026-12-18, §8.4). Related: #264 (the CPU side), #265 (draw batching), #257 (emit without new
 effects), #262 (Instance Matrix).
 
 ## 1. Problem
@@ -201,6 +201,29 @@ takes); MCP `gpuBatch[].storage` (`sharedGpuPool` or `own`) and `slotBytes`. The
 
 The matrix: effects 1 / 16 / 100 / 500 × children 1 / 4 / 16 on gpu-children-small (256 particles a child), the 4,096
 fixture and sparse, stage 1 (batch/8) against stage 2, 3 alternating repetitions under the measure lock.
+
+Stage 2, one effect, 1 / 4 / 16 / 64 children (2026-12-18, batch 10, measure lock; ms per frame in a steady state after
+the 2 s particle life; unbatched → batched). Unreal 5.9 `Libera.Runtime.GpuChildren.Timings` (game + render thread + GPU
+wait, no drawing); Godot 4.8 Forward+ `gpu_children_smoke` (wall clock with drawing, vsync off); Unity 6.3
+`LiberaGpuPoolVerification` with `LIBERAFX_POOL_SCOPE_TIMINGS=1 LIBERAFX_POOL_SCOPE_EFFECTS=1
+LIBERAFX_POOL_SCOPE_CHILDREN=1,4,16,64` (advance in one pool scope, then a wait on a 1-value fence buffer).
+
+| Children | Unreal (graphs / passes / uploads) | Godot (simulation dispatches) | Unity (simulation dispatches) |
+|---|---|---|---|
+| 1 | 0.53 → 0.55 (1 / 6 / 3 in both) | 0.65 → 0.49 (1.1 in both) | 0.40 → 0.35 (2 in both) |
+| 4 | 0.83 → 0.57 (4 / 24 / 12 → 1 / 6 / 4) | 0.68 → 0.59 (4.3 → 1.1) | 0.49 → 0.40 (8 → 2) |
+| 16 | 1.96 → 0.62 (16 / 96 / 48 → 1 / 6 / 4) | 1.35 → 0.70 (18 → 1.2) | 0.81 → 0.53 (32 → 2) |
+| 64 | 6.05 → 0.93 (64 / 384 / 192 → 1 / 6 / 4) | 4.93 → 1.31 (95 → 4.1) | 1.99 → 1.34 (128 → 6) |
+| sparse 16 | 2.08 → 0.69 | 1.91 → 1.24 | 0.82 → 0.75 |
+| sparse 64 (Godot 60) | 6.36 → 1.07 | 6.70 → 4.53 | 2.20 → 1.58 |
+
+No case is slower (1 child takes the same path in both columns; its difference is noise). Unreal runs one pass per
+kernel for every count; Godot and Unity one per pool chunk (chunks double, so 64 children take 2 or 3). What remains at
+64 children is the CPU work per child (Unreal game thread 0.31 ms, Unity advancing 0.46 ms: each child's Effect Graph
+and pump, #276) and, on Godot, drawing: a GPU system draws its whole capacity as MultiMesh instances, so the sparse
+children (16,384 slots, about 100 alive) cost in the draw, not in the simulation. The Unity timing used to wait for the
+GPU by reading a system's particles back, which copied its slot range out of the pool chunk every frame and made the
+sparse pooled cases look slower than unbatched (1 child 2.61 against 1.36 ms); it now waits on a buffer of its own.
 
 ## 7. Tests
 
