@@ -258,10 +258,9 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         auto* alpha = multiply(multiply(alphaMask, 0, tintAlpha, 0), 0, tint, 4);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, rgb);
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
-        if (sprite)
-        {
-            material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
-        }
+        // #285: sprites and models draw only on instanced primitives (drawing.md), so every master LIBERA FX ships
+        // carries the usage. These are our own assets; a user's material is never changed.
+        material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
         material->UpdateCachedExpressionData();
         material->PostEditChange();
         // Populate the expression metadata and matching shader map before saving

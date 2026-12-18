@@ -883,6 +883,11 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         }
         AddInfo(FString::Printf(TEXT("Procedural %s render objects=%d"), sample, component->GetRenderObjectCount()));
         AddInfo(FString::Printf(TEXT("Procedural playing=%d error=%s"), component->bIsPlaying, *component->LastError));
+        // #285: the shipped procedural masters carry the instanced usage, so nothing they draw is reported undrawn.
+        auto statistics = FLiberaEffectStatistics{};
+        component->GetEffectStatistics(statistics);
+        TestTrue(FString::Printf(TEXT("%s reports nothing undrawn: %s"), sample, *FString::Join(statistics.NotDrawn, TEXT(" | "))),
+            statistics.NotDrawn.IsEmpty());
         auto first = TArray<FColor>{};
         if (!TestTrue(TEXT("Procedural capture succeeds"), CapturePixels(*world, capture, first)))
         {
