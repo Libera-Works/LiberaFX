@@ -14,7 +14,7 @@ namespace LiberaFx.Tests;
 // Morph colours (#102, docs/design/morph-colors.md): Point Texture in Point Attributes (procedural and engine textures),
 // Source Color recorded like Home, and Arrive Color = lerp(Source Color, Target Color, saturate(Progress)) on CPU and GPU.
 // The CPU runtime runs through the C ABI the engines use; the GPU side is the lowered kernel evaluated with the
-// reference math, compared with the CPU colours particle by particle.
+// values of Core's nodes (#291), compared with the CPU colours particle by particle.
 public static class MorphColorTests
 {
     /// <summary>The Engine Texture identity of the test fixtures (each engine binds it to a 2 x 2 texture).</summary>
@@ -119,7 +119,7 @@ public static class MorphColorTests
         foreach (var age in new[] { 0f, .5f, 1.25f, 2.5f, 4f })
         {
             var color = GpuColor(update, Blue, target, age);
-            var p = Math.Clamp(GpuMath.Ease(age / (float)ParticleSamples.LogoArrivalSeconds, 9), 0, 1);
+            var p = Math.Clamp(CoreValues.Ease(age / (float)ParticleSamples.LogoArrivalSeconds, 9), 0, 1);
             for (var lane = 0; lane < 4; lane++)
                 Require(Math.Abs(color[lane] - (Blue[lane] + (target[lane] - Blue[lane]) * p)) < 1e-6, $"GPU Arrive Color at age {age}, lane {lane}.");
         }
@@ -194,7 +194,7 @@ public static class MorphColorTests
             {
                 // Logo B's palette has red 1, so red is the progress (blue's red is 0).
                 var progress = color[0];
-                var candidates = new[] { age, age - step }.Select(a => Math.Clamp(GpuMath.Ease((float)(a / ParticleSamples.LogoArrivalSeconds), 9), 0, 1)).ToArray();
+                var candidates = new[] { age, age - step }.Select(a => Math.Clamp(CoreValues.Ease((float)(a / ParticleSamples.LogoArrivalSeconds), 9), 0, 1)).ToArray();
                 Require(candidates.Any(p => Math.Abs(p - progress) < 1e-4), $"CPU colour follows the eased progress (red {progress}, age {age}).");
                 if (progress < .05) continue;
                 // The target colour this particle carries, recovered from the blend, lies on logo B's palette.
@@ -336,7 +336,7 @@ public static class MorphColorTests
         return state["Color"];
     }
 
-    /// <summary>Evaluates a lowered kernel for one particle with the reference math (as LiberaGpu.Core.Tests GoalTests).</summary>
+    /// <summary>Evaluates a lowered kernel for one particle with Core's node values (#291).</summary>
     private static void Evaluate(KernelGraph kernel, Dictionary<string, float[]> state)
     {
         var values = new Dictionary<string, float[]>(StringComparer.Ordinal);
@@ -361,9 +361,9 @@ public static class MorphColorTests
                 GpuOp.Max => Map(lane => Math.Max(Lane(0, lane), Lane(1, lane))),
                 GpuOp.LessThan => Map(lane => Lane(0, lane) < Lane(1, lane) ? 1 : 0),
                 GpuOp.Select => Map(lane => inputs[0][0] != 0 ? Lane(1, lane) : Lane(2, lane)),
-                GpuOp.Saturate => Map(lane => GpuMath.Saturate(Lane(0, lane))),
-                GpuOp.Ease => Map(lane => GpuMath.Ease(Lane(0, lane), Lane(1, lane))),
-                GpuOp.Lerp => Map(lane => GpuMath.Lerp(Lane(0, lane), Lane(1, lane), Lane(2, lane))),
+                GpuOp.Saturate => Map(lane => CoreValues.Saturate(Lane(0, lane))),
+                GpuOp.Ease => Map(lane => CoreValues.Ease(Lane(0, lane), Lane(1, lane))),
+                GpuOp.Lerp => Map(lane => CoreValues.Lerp(Lane(0, lane), Lane(1, lane), Lane(2, lane))),
                 GpuOp.Compose => [.. inputs.SelectMany(input => input)],
                 GpuOp.Component => [inputs[0][node.ComponentIndex!.Value]],
                 _ => throw new InvalidOperationException($"The morph colour evaluator does not run {node.Op}.")

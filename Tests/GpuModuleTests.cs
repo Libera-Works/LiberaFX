@@ -111,12 +111,12 @@ internal static class GpuModuleTests
             finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
         }
         // #213: the CPU row's random Life is the shared rule's value for the instance seed in use, the one the GPU row's
-        // particle of the same birth order draws (GpuRandom is the C# twin of the GPU interpreter).
+        // particle of the same birth order draws (the shared rule, from Core over the C ABI, #291).
         void RequireSharedLives(uint instanceSeed, List<(ulong Id, double Life)> lives)
         {
             foreach (var (id, life) in lives)
             {
-                var unit = GpuRandom.Unit(GpuRandom.ParticleSeed(GpuRandom.InstanceSystemSeed(1, instanceSeed), id), 1000);
+                var unit = CoreValues.RandomUnit(CoreValues.ParticleSeed(CoreValues.InstanceSystemSeed(1, instanceSeed), id), 1000);
                 var expected = 2.0 * (1 - unit) + 3.0 * unit;
                 Require(Math.Abs(life - expected) < 1e-6, $"CPU particle {id} (instance seed {instanceSeed}): Life {life} is the shared random value {expected}.");
             }

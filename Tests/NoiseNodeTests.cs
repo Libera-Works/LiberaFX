@@ -53,7 +53,7 @@ internal static class NoiseNodeTests
                 finally { Check(release(host)); }
             }
 
-            // 1. Position = Curl Noise(Position, seed 5, 3 octaves, gain 0.5): each step is the GPU formula.
+            // 1. Position = Curl Noise(Position, seed 5, 3 octaves, gain 0.5): each step is Core's Curl Noise node called once.
             var curlFrames = Play(EditUpdate((input, output, nodes, edges) =>
             {
                 var curl = Node("CurlNoise", ("seed", "float", 5d), ("octaves", "float", 3d), ("gain", "float", .5));
@@ -68,12 +68,12 @@ internal static class NoiseNodeTests
                 foreach (var (id, before) in curlFrames[frame - 1])
                 {
                     if (!curlFrames[frame].TryGetValue(id, out var after)) continue;
-                    var expected = LiberaGpu.Core.GpuNoise.CurlNoise(before, 5, 3, .5f);
+                    var expected = CoreValues.CurlNoise(before, 5, 3, .5f);
                     worst = MathF.Max(worst, (after - expected).Length());
                     ++compared;
                 }
-            Require(compared > 50 && worst < 2e-6f, $"CPU Curl Noise matches the GPU formula: {compared} steps, worst {worst:G4}.");
-            Console.WriteLine($"  CPU Curl Noise = GPU reference over {compared} particle steps (worst {worst:G3})");
+            Require(compared > 50 && worst < 2e-6f, $"The CPU VM steps are Core's Curl Noise: {compared} steps, worst {worst:G4}.");
+            Console.WriteLine($"  CPU VM Curl Noise = Core node over {compared} particle steps (worst {worst:G3})");
 
             // 2. Noise Force module: compiles, moves particles away from the plain fountain, same result twice.
             Require(CpuParticleModuleLibrary.TryCreate(CpuParticleModuleLibrary.NoiseForceId, out var noiseForce) &&

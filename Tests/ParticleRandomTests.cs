@@ -148,11 +148,11 @@ public static class ParticleRandomTests
         Require(a.Zip(b).All(pair => pair.First.X != pair.Second.X), "Another Node Seed draws other values.");
         Require(b.SequenceEqual(c), "The same Node Seed draws the same values.");
         // CPU Particle Seed 1 (the default), root instance seed 0; X and Z do not move in the first step.
-        var system = GpuRandom.InstanceSystemSeed(1, 0);
+        var system = CoreValues.InstanceSystemSeed(1, 0);
         for (var index = 0; index < b.Count; ++index)
         {
-            var seed = GpuRandom.ParticleSeed(system, ids[index]);
-            double Expected(uint lane) { var u = GpuRandom.Unit(seed, 5, GpuRandom.NodeSeedStream(7) + lane); return -1 * (1 - u) + 1 * u; }
+            var seed = CoreValues.ParticleSeed(system, ids[index]);
+            double Expected(uint lane) { var u = CoreValues.RandomUnit(seed, 5, GpuRandom.NodeSeedStream(7) + lane); return -1 * (1 - u) + 1 * u; }
             Require(Math.Abs(b[index].X - Expected(0)) < 1e-6 && Math.Abs(b[index].Z - Expected(2)) < 1e-6,
                 $"Particle {ids[index]}: ({b[index].X}, {b[index].Z}) is the shared rule's ({Expected(0)}, {Expected(2)}).");
         }
@@ -188,7 +188,7 @@ public static class ParticleRandomTests
             }
             finally { Export<Release>("libera_spawnable_host_release")(host); }
         }
-        double Expected(uint instanceSeed) => GpuRandom.Unit(GpuRandom.InstanceSystemSeed(0, instanceSeed), 5);
+        double Expected(uint instanceSeed) => CoreValues.RandomUnit(CoreValues.InstanceSystemSeed(0, instanceSeed), 5);
         var zero = Read(graph, null);
         var five = Read(graph, 5);
         var again = Read(graph, 5);

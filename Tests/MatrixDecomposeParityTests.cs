@@ -6,8 +6,8 @@ using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 
-// #182 Decompose Transform: the native CPU Render Graph gives the reference results (GpuDecompose, which the GPU
-// canonical math cases check in every engine) for rotation with non-uniform scale, a reflection, gimbal lock, a tiny
+// #182 Decompose Transform: the native CPU Render Graph gives Core's results (the VM's Decompose Transform over the C
+// ABI, #291; the GPU canonical math cases check the same in every engine) for rotation with non-uniform scale, a reflection, gimbal lock, a tiny
 // scale and a shear, including the quaternion output; the GPU Render Graph lowers the same nodes to opcode 66.
 internal static class MatrixDecomposeParityTests
 {
@@ -20,9 +20,7 @@ internal static class MatrixDecomposeParityTests
     {
         (Vector4, Vector4, Vector4) Trs(Vector3 degrees, Vector3 scale, float x)
         {
-            var r = LiberaGpu.Core.GpuDecompose.Rotation(degrees);
-            return (new(r[0] * scale.X, r[1] * scale.Y, r[2] * scale.Z, x), new(r[3] * scale.X, r[4] * scale.Y, r[5] * scale.Z, 2),
-                new(r[6] * scale.X, r[7] * scale.Y, r[8] * scale.Z, -3));
+            return CoreValues.ComposeTrs(new(x, 2, -3), degrees, scale);
         }
         return
         [
@@ -47,7 +45,6 @@ internal static class MatrixDecomposeParityTests
             var compared = 0;
             foreach (var (row0, row1, row2) in Matrices())
             {
-                var reference = LiberaGpu.Core.GpuDecompose.Decompose(row0, row1, row2, new(0, 0, 0, 1));
                 foreach (var output in new[] { "position", "rotation", "scale", "valid" })
                 {
                     var renderer = Renderer("CpuParticleModelDraw", row0, row1, row2, output);
@@ -62,12 +59,12 @@ internal static class MatrixDecomposeParityTests
                         BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
                         Require(evaluate(graph, particle, 1, IntPtr.Zero, 0, values) == 0, "evaluate");
                         var selector = LiberaGpu.Core.GpuOperationRegistry.DecomposeOutputs.ToList().IndexOf(output);
-                        var expected = reference.Output(selector);
+                        var expected = CoreValues.DecomposeOutput(row0, row1, row2, selector);
                         var lanes = output == "valid" ? 1 : 3;
                         for (var lane = 0; lane < lanes; lane++)
                             Close(values[scale + lane], expected[lane], $"CPU {output}[{lane}] of {row0} {row1} {row2}");
                         for (var lane = 0; lane < 4; lane++)
-                            Close(values[color + lane], reference.Quaternion[lane], $"CPU quaternion[{lane}] of {row0} {row1} {row2}");
+                            Close(values[color + lane], CoreValues.DecomposeOutput(row0, row1, row2, 4)[lane], $"CPU quaternion[{lane}] of {row0} {row1} {row2}");
                         compared++;
                     }
                     finally { destroy(graph); }
