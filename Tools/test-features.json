@@ -3570,6 +3570,7 @@
         "Tests/RibbonRendererCompilerTests.cs",
         "Runtime/tests/RibbonDrawTests.cpp",
         "Runtime/tests/RibbonLoopTests.cpp",
+        "Runtime/tests/RibbonDegenerateTests.cpp",
         "docs/design/ribbon-loop.md",
         "Runtime/tests/RibbonProfileTests.cpp",
         "Runtime/tests/RibbonTopologyTests.cpp",
@@ -3591,7 +3592,8 @@
           "liberafx_ribbon_profile_tests",
           "liberafx_ribbon_topology_tests",
           "liberafx_ribbon_adapter_tests",
-          "liberafx_ribbon_topology_draw_matrix_tests"
+          "liberafx_ribbon_topology_draw_matrix_tests",
+          "liberafx_ribbon_degenerate_tests"
         ],
         "unreal": ["Libera.Runtime.TopologyRibbon", "Libera.Runtime.ReferenceEffects", "Libera.Runtime.VisualDecalSoft"],
         "godot": ["topology_ribbon_smoke", "ribbon_render_submission_smoke", "visual_decal_soft_smoke"],
