@@ -62,3 +62,8 @@
 - One effective level = min(quality, LOD, budget) with per-effect / per-instance overrides; LOD never changes the graph (no LOD wiring for authors); Stop keeps connections valid.
 - **Quality and LOD only change drawing**; spawn and simulation never stop by tier or LOD (#247, 2026-12-16). Per-tier simulation cost stays with the Scalability node. One unified table (Spawnable Group ▸ draw ▸ renderer card, parent wins), one LOD set per effect, no LOD by default.
 - **No update-rate LOD inside LIBERA FX** (user, 2026-12-18, #235 closed): simulation runs once for every view, and distance to a camera is known only per view at draw time, so LIBERA FX cannot pick a simulation rate by distance without a "one camera only" rule, which is not allowed. The game decides instead (game tags #289, and the manual step / time scale in #290).
+- **The game API** (user, 2026-12-19, #290; design in `docs/design/game-api.md`):
+  - The soft end (stop emitting, let the rest end) is called **`Finish`** in every engine; it replaces `RequestNaturalEnd`.
+  - **No seek.** Forward only, plus "play as if started *t* seconds ago". Scrubbing inside the engines' editors is a separate issue with the cutscene tracks.
+  - **Values set from code stay after Restart or Stop and Play** until they are cleared (`ClearProperty`).
+  - Open: what Finish does with GPU particles at the effect root (question 2).
