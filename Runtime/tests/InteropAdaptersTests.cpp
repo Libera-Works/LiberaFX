@@ -1,6 +1,7 @@
 // #139: ribbon and procedural adapters through the C ABI (liberafx/LbInteropAdapters.h).
 #include "liberafx/LbInteropAdapters.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
