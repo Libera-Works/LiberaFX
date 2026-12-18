@@ -358,6 +358,7 @@
         "Services/Compilation/VmOperations.generated.cs",
         "Tests/LfxbReader.cs",
         "Tests/VmIrReportTool.cs",
+        "Tests/VmIrPassTests.cs",
         "Services/Compilation/EffectBinary.cs",
         "Services/Compilation/RerouteLowering.cs",
         "Services/Compilation/TimeOutputLowering.cs",

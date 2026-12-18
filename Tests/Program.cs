@@ -698,6 +698,7 @@ internal static class Program
             EffectBinaryTests.Run();
             EffectBinaryConverterTests.Run();
             ResourceIdentityConverterTests.Run();
+            VmIrPassTests.Run();
             return;
         }
         if (args is ["--engine-parity"])
