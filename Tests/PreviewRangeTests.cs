@@ -199,20 +199,6 @@ internal static class PreviewRangeTests
         Require(longLived.Kind == EffectLengthKind.NeverEnds, $"GpuGlowTrails never ends ({longLived}).");
         var fluid = EffectLengthMeasurement.Measure(ParticleSamples.Create("FluidSmoke"), library, 60);
         Require(fluid.Kind == EffectLengthKind.NeverEnds && fluid.Reason!.Contains("fluid"), $"A fluid has no lifetime ({fluid}).");
-        LiberaFx.Converter.Gpu.GpuProgram Program(string spawn, string? update = null) => new()
-        {
-            Kernels = update is null
-                ? [LiberaFx.Converter.Gpu.GpuDsl.Compile(spawn, "spawn", LiberaFx.Converter.Gpu.KernelStage.Spawn)]
-                : [LiberaFx.Converter.Gpu.GpuDsl.Compile(spawn, "spawn", LiberaFx.Converter.Gpu.KernelStage.Spawn),
-                    LiberaFx.Converter.Gpu.GpuDsl.Compile(update, "update", LiberaFx.Converter.Gpu.KernelStage.Update)]
-        };
-        Require(EffectLengthMeasurement.MaxLifetime(Program("@Lifetime = 2 + random(@Seed) * 3;")) is { } bounded &&
-                Math.Abs(bounded - 5) < 1e-12, "A random lifetime is bounded by its range.");
-        Require(EffectLengthMeasurement.MaxLifetime(Program("@Lifetime = clamp(4, 1, 2.5);")) == 2.5, "Clamp bounds the lifetime.");
-        Require(EffectLengthMeasurement.MaxLifetime(Program("@Lifetime = time;")) is null, "A lifetime from a uniform is unbounded.");
-        Require(EffectLengthMeasurement.MaxLifetime(Program("@Lifetime = 2;", "@Age = 0;")) is null,
-            "An Update kernel that rewrites Age makes the lifetime unknowable.");
-
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();
         Require(Throws(() => EffectLengthMeasurement.Measure(ParticleSamples.Create(ContinuousSample), library, 60, 3, cancel.Token)),

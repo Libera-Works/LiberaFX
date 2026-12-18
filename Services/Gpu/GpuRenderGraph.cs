@@ -672,11 +672,15 @@ public static partial class GpuRenderGraph
                     case "Time" when cpuParticles: Output(Scalar(0)); break;
                     case "Time": Output(Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "time")); break;
                     // #109: the same tier select as GPU programs, on the render-graph qualityTier uniform (slot 22).
-                    case "Scalability" or "QualityTier" when topology:
+                    case "Scalability" or "QualityTier" or "FinishState" when topology:
                         throw new InvalidDataException($"'{node.Name}' is not available in a GPU Custom Topology ('{renderer.Name}').");
                     case "Scalability":
                         Output(Emit(GpuOp.Scalability, GpuType.Float, value: new[] { "low", "medium", "high", "ultra", "cinematic" }
                             .Select(tier => Default(definition, node, tier, 1)[0]).ToArray()));
+                        break;
+                    case "FinishState": // #290
+                        foreach (var (port, uniform) in GpuFinishUniforms.Ports)
+                            Output(Emit(GpuOp.ReadUniform, GpuType.Float, uniform: uniform), port);
                         break;
                     case "QualityTier": Output(Emit(GpuOp.ReadUniform, GpuType.Float, uniform: GpuScalabilityLowering.TierUniform)); break;
                     case "Floor":

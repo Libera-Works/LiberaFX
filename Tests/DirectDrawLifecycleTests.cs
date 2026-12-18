@@ -67,7 +67,7 @@ public static class DirectDrawLifecycleTests
             try
             {
                 Require(Run(ringsHost, 0, 5) < 0, "A root of Direct Ribbons of a Point Set topology stays until it is ended.");
-                Check(end(ringsHost));
+                Check(end(ringsHost, -1));
                 var at = Run(ringsHost, 5 + 1.0 / 30, 6);
                 Require(at >= 5 && at < 5.2, $"A natural end finishes the rings at once (finished at {at}).");
             }

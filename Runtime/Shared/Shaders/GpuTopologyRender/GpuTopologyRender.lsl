@@ -71,7 +71,8 @@ bool LiberaRenderStrip(uint i, out uint first, out uint last, out bool closed)
     return first <= i && i <= last && last < LiberaRenderPointCount();
 }
 
-// Render uniforms: 1 time, 13-16 view rows, 17-20 the identity draw rows, 22 quality tier, 23 projection, 24 tangent.
+// Render uniforms: 1 time, 13-16 view rows, 17-20 the identity draw rows, 22 quality tier, 23 projection, 24 tangent,
+// 64-66 Finish State (#290).
 uint4 LiberaRenderUniform(uint aux, float3 tangent)
 {
     if (aux == 1u) return asuint(float4(LIBERA_CONST(Time), 0.0, 0.0, 0.0));
@@ -87,6 +88,7 @@ uint4 LiberaRenderUniform(uint aux, float3 tangent)
     if (aux == 22u) return asuint(float4(LIBERA_CONST(QualityTier) == 0u ? 2.0 : float(min(LIBERA_CONST(QualityTier) - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(LIBERA_CONST(ViewProjection));
     if (aux == 24u) return asuint(float4(tangent, 0.0));
+    if (aux >= 64u) return LiberaGpuFinishUniform(aux, LIBERA_CONST(FinishTime), LIBERA_CONST(FinishProgress));
     return uint4(0u, 0u, 0u, 0u);
 }
 

@@ -883,6 +883,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
 
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
+// #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
+// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
+{
+    float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
@@ -957,7 +965,8 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
     return _Registers[offset * stride + particle];
 }
 
-// The lanes of an operand (the rest zero); a missing operand is zero.
+)LFX"
+R"LFX(// The lanes of an operand (the rest zero); a missing operand is zero.
 uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
 {
     uvec4 v = uvec4(0u, 0u, 0u, 0u);
@@ -965,8 +974,7 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
-)LFX"
-R"LFX(    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
+    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
@@ -1211,7 +1219,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+)LFX"
+R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 #endif
 
@@ -1223,8 +1232,7 @@ LiberaParticle LiberaCustomLoad(uint slot)
     LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
-)LFX"
-R"LFX(    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
+    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
         dot(pc.PointRows[2], position));
     p.velocityLifetime.xyz = vec3(dot(pc.PointRows[0], velocity), dot(pc.PointRows[1], velocity),
         dot(pc.PointRows[2], velocity));
@@ -2295,6 +2303,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
 
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
+// #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
+// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
+{
+    float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
@@ -2369,7 +2385,8 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
     return _Registers[offset * stride + particle];
 }
 
-// The lanes of an operand (the rest zero); a missing operand is zero.
+)LFX"
+R"LFX(// The lanes of an operand (the rest zero); a missing operand is zero.
 uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
 {
     uvec4 v = uvec4(0u, 0u, 0u, 0u);
@@ -2377,8 +2394,7 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
-)LFX"
-R"LFX(    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
+    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
@@ -2623,7 +2639,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+)LFX"
+R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 #endif
 
@@ -2635,8 +2652,7 @@ LiberaParticle LiberaCustomLoad(uint slot)
     LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
-)LFX"
-R"LFX(    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
+    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
         dot(pc.PointRows[2], position));
     p.velocityLifetime.xyz = vec3(dot(pc.PointRows[0], velocity), dot(pc.PointRows[1], velocity),
         dot(pc.PointRows[2], velocity));
@@ -3707,6 +3723,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
 
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
+// #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
+// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
+{
+    float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
@@ -3781,7 +3805,8 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
     return _Registers[offset * stride + particle];
 }
 
-// The lanes of an operand (the rest zero); a missing operand is zero.
+)LFX"
+R"LFX(// The lanes of an operand (the rest zero); a missing operand is zero.
 uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
 {
     uvec4 v = uvec4(0u, 0u, 0u, 0u);
@@ -3789,8 +3814,7 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
-)LFX"
-R"LFX(    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
+    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
@@ -4035,7 +4059,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+)LFX"
+R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 #endif
 
@@ -4047,8 +4072,7 @@ LiberaParticle LiberaCustomLoad(uint slot)
     LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
-)LFX"
-R"LFX(    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
+    p.positionAge.xyz = vec3(dot(pc.PointRows[0], position), dot(pc.PointRows[1], position),
         dot(pc.PointRows[2], position));
     p.velocityLifetime.xyz = vec3(dot(pc.PointRows[0], velocity), dot(pc.PointRows[1], velocity),
         dot(pc.PointRows[2], velocity));

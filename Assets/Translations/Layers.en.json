@@ -378,7 +378,7 @@
   "Root.TopologyToField": "A Derived Field reads a topology's lines (one frame late: topologies are built after the step).",
   "Root.Order": "Order: Field (frame start) → effect step → Topology. A Field reading a topology sees the previous frame.",
   "Root.Waits": "Waits for signals (no auto end)",
-  "Root.WaitsHelp": "End automatically when idle is off: the effect stays, even with nothing alive, and keeps taking signals until the game stops it (Stop or Natural End). Change it in the inspector: click empty space in the root Effect Graph, Effect lifetime card.",
+  "Root.WaitsHelp": "End automatically when idle is off: the effect stays, even with nothing alive, and keeps taking signals until the game stops it (Finish or Stop). Change it in the inspector: click empty space in the root Effect Graph, Effect lifetime card.",
   "Root.AttributeToWorld": "World Field and World Topology read Point Sets (a tagged Point Set Output, a Source or a Derived Field naming it).",
   "Root.AttributeToEffect": "The Effect Graph reads Point Sets (Point Set Sample and the other Point Set nodes).",
   "Root.EffectToAttribute": "Particles go back to the Attribute Graph (Particle Points, event points, Topology Points).",

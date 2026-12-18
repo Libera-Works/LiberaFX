@@ -40,6 +40,17 @@ internal static class RootLifecycleInspectorTests
             if (graph.AutoDestroyWhenIdle || !hint.IsVisible || !graph.History.Undo() || !graph.AutoDestroyWhenIdle ||
                 box.IsChecked != true || hint.IsVisible || !graph.History.Redo() || graph.AutoDestroyWhenIdle || box.IsChecked != false)
                 throw new InvalidOperationException("Toggling the lifecycle checkbox did not change the flag with undo and redo.");
+
+            // #290: GPU particles at the root with no known longest lifetime are named; bounded ones are not.
+            var unbounded = inspector.FindControl<TextBlock>("RootUnboundedGpuHint")!;
+            if (unbounded.IsVisible) throw new InvalidOperationException("An empty effect has no GPU particles to name.");
+            graph.InitializeFromSnapshot(LiberaFx.Tests.FinishFixtures.Automatic());
+            Pump(window);
+            if (unbounded.IsVisible) throw new InvalidOperationException("A bounded GPU burst needs no hint.");
+            graph.InitializeFromSnapshot(LiberaFx.Tests.FinishFixtures.Forever());
+            Pump(window);
+            if (!unbounded.IsVisible || unbounded.Text?.Contains("gpu", StringComparison.Ordinal) != true)
+                throw new InvalidOperationException("The inspector does not name GPU particles without a longest lifetime.");
         }
         finally { window.Close(); }
     }

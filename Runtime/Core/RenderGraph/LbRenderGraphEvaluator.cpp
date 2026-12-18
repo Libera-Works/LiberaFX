@@ -233,6 +233,13 @@ auto RenderGraphEvaluator::setQuality(const HostQualitySnapshot& snapshot) noexc
     return impl_->instance.setHostQuality(snapshot);
 }
 
+auto RenderGraphEvaluator::setFinishState(const EffectFinishState& state) noexcept -> Result
+{
+    auto quality = impl_->instance.hostQuality();
+    quality.finish = state;
+    return impl_->instance.setHostQuality(quality);
+}
+
 auto RenderGraphEvaluator::Impl::evaluateParticle(const RenderParticle& particle, const double* customRow,
     double* target) noexcept -> Result
 {

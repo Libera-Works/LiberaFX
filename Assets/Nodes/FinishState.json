@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4a94e882-39e8-4efb-92c7-180000000056",
+  "namespace": "LiberaFx",
+  "kind": "FinishState",
+  "name": "Finish State",
+  "displayNameKey": "Lifecycle.FinishState",
+  "descriptionKey": "Lifecycle.FinishStateHelp",
+  "group": "Lifecycle",
+  "groupNameKey": "Editor.NodeGroup.Lifecycle",
+  "portType": "Bool",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "finishing", "name": "Is Finishing", "displayNameKey": "Lifecycle.FinishActive", "portType": "Bool", "category": "Parameter" },
+    { "id": "time", "name": "Time Since Finish", "displayNameKey": "Lifecycle.FinishTime", "portType": "Float", "category": "Parameter" },
+    { "id": "progress", "name": "Progress", "displayNameKey": "Lifecycle.FinishProgress", "portType": "Float", "category": "Parameter" }
+  ]
+}

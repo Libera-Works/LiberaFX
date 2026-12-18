@@ -17,13 +17,13 @@ uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 }
 
 // #265: one particle of the Render Graph with the draw's own globals: the draw rows (render uniforms 17-20), Draw
-// scale and quality tier + 1. The view rows, time and
+// scale, quality tier + 1 and the #290 Finish State. The view rows, time and
 // projection are the dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own
 // effect space. GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
 // segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
 // i: the particle's row in Outputs and its register words; at: the particle in Particles and CustomData (#278: its
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
-void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier)
+void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier, float2 finish)
 {
     LiberaParticle p = LIBERA_LOAD(Particles, at);
     if (p.seedAlive.y == 0u)
@@ -64,6 +64,7 @@ void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4
             else if (aux == 22u) result = asuint(float4(qualityTier == 0u ? 2.0 : float(min(qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
             else if (aux == 23u) result = asuint(LIBERA_CONST(ViewProjection));
+            else if (aux >= 64u) result = LiberaGpuFinishUniform(aux, finish.x, finish.y);
         }
         else if (op == 18u)
         {

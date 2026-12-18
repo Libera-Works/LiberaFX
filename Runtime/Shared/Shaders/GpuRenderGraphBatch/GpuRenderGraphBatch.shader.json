@@ -7,7 +7,7 @@
   // coordinate basis is part of the batch key, so every member shares it).
   "schemaVersion": 1,
   "id": "gpu-render-graph-batch",
-  "version": 2,
+  "version": 3,
   "prefix": "LiberaGpuRenderBatch",
   "source": "GpuRenderGraphBatch.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuRenderGraph/GpuRenderGraphEval.lsl" ],
@@ -19,7 +19,7 @@
     { "name": "Outputs", "kind": "rwBuffer", "type": "float" },
     // 10 float4 per member: 0-3 view rows, 4-7 draw rows (both in the member's effect space, relative to its own
     // origin), 8 (its origin minus the batch origin in effect space, Draw scale), 9 (quality tier + 1 as float
-    // bits, 0, 0, 0).
+    // bits, #290 Finish State: time + 1 while finishing else 0, progress; 0).
     { "name": "Segments", "kind": "buffer", "type": "float4" },
     // The member of each particle (an index into Segments).
     { "name": "SegmentOf", "kind": "buffer", "type": "uint" }

@@ -251,6 +251,10 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000002")] = "LifecycleRuntimeNormalizedAge",
         [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000050")] = "Scalability",
         [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000051")] = "QualityTier",
+        [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000053")] = "FinishStateActive",
+        [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000054")] = "FinishStateTime",
+        [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000055")] = "FinishStateProgress",
+        [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000056")] = "FinishState",
         [Guid.Parse("5e1d0166-7a1d-4e2b-9c3f-000000000001")] = "GradientNoise",
         [Guid.Parse("5e1d0166-7a1d-4e2b-9c3f-000000000002")] = "Fbm",
         [Guid.Parse("5e1d0166-7a1d-4e2b-9c3f-000000000003")] = "Turbulence",
@@ -457,6 +461,7 @@ public sealed record GraphNodeDefinition(
          TypeName.StartsWith("MatrixRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("LifecycleRuntime", StringComparison.Ordinal) ||
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
+         TypeName is "FinishStateActive" or "FinishStateTime" or "FinishStateProgress" ||
          TypeName is "CpuParticleDeltaRow0" or "CpuParticleDeltaRow1" or "CpuParticleDeltaRow2" or "CpuParticleDeltaRow3" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||

@@ -242,7 +242,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             // 27 Offset Float3, 28-31 Delta Matrix rows Float4. #182 Emitter Delta (FieldMappings rows 22-26):
             // 7-10 Delta Matrix rows Float4, 11 Delta Position Float3.
             // #212: 13 Spawn Index Float (Spawn and Update packets).
-            valid = aux == 12 || aux == 13 || aux == 22 || (aux >= 24 && aux <= 26) ? type == 0 : aux == 27 || aux == 11 ? type == 5
+            // #290: 64 Is Finishing, 65 Time Since Finish, 66 Finish Progress, Float.
+            valid = aux == 12 || (aux >= 64 && aux <= 66) || aux == 13 || aux == 22 || (aux >= 24 && aux <= 26) ? type == 0 : aux == 27 || aux == 11 ? type == 5
                 : (aux >= 28 && aux <= 31) || (aux >= 7 && aux <= 10) ? type == 6 : aux < 7 && type == uniformTypes[aux];
         }
         else if (basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48 || op == 75 || op == 76)
@@ -503,7 +504,7 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
     // Uniforms: 1 time; 13-20 view and draw rows, 21 size scale, 22 quality tier, 23 projection; a
     // ribbon: 13-20, 22, 23 and 24 the strip tangent (Float3).
     const auto uniform = [ribbon](std::uint32_t aux, std::uint32_t type) {
-        if (aux == 1) return true;
+        if (aux == 1 || (aux >= 64 && aux <= 66)) return true; // #290: 64-66 the Finish State
         if (!ribbon) return aux >= 13 && aux <= 23;
         return (aux >= 13 && aux <= 20) || aux == 22 || aux == 23 || (aux == 24 && type == 5);
     };

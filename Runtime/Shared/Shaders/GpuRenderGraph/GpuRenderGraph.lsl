@@ -14,5 +14,5 @@ void RenderMain(uint3 id)
     if (i >= LIBERA_CONST(Capacity)) return;
     LiberaGpuRenderEvaluate(i, LIBERA_CONST(ParticleBase) + i, LIBERA_CONST(Rows)[0], LIBERA_CONST(Rows)[1], LIBERA_CONST(Rows)[2], LIBERA_CONST(Rows)[3],
         LIBERA_CONST(Rows)[4], LIBERA_CONST(Rows)[5], LIBERA_CONST(Rows)[6], LIBERA_CONST(Rows)[7],
-        LIBERA_CONST(SizeScale), LIBERA_CONST(QualityTier));
+        LIBERA_CONST(SizeScale), LIBERA_CONST(QualityTier), float2(LIBERA_CONST(FinishTime), LIBERA_CONST(FinishProgress)));
 }

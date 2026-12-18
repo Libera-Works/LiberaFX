@@ -279,6 +279,9 @@ public partial class GpuWorkspaceView
                      ("discontinuityDistance", GpuType.Float), ("discontinuityOffset", GpuType.Float3),
                      ("discontinuityDeltaMatrix", GpuType.Matrix) })
             emitterItems.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), type, true));
+        // #290: the effect's Finish State.
+        foreach (var (_, key) in GpuFinishUniforms.Ports)
+            emitterItems.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuType.Float, true));
 
         var minX = _nodeVisuals.Values.Select(v => v.Position.X).DefaultIfEmpty(300).Min();
         var minY = _nodeVisuals.Values.Select(v => v.Position.Y).DefaultIfEmpty(40).Min();

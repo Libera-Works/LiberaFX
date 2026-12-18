@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
@@ -211,6 +212,14 @@ public sealed partial class LiberaFxMcpTools
                 rootGpuProgramsBase64 = Convert.ToBase64String(package.RootGpuPrograms),
                 cpuProgramsBase64 = Convert.ToBase64String(package.CpuPrograms),
                 package.RootGpuContainers,
+                // #290: what Finish without a time waits for, for GPU particles at the effect root.
+                rootGpuLifetime = GpuRootLifetime.Of(snapshot) is { } gpuLife ? new
+                {
+                    seconds = gpuLife.Seconds,
+                    withoutLongestLifetime = gpuLife.Unbounded,
+                    note = gpuLife.Unbounded.Count == 0 ? null
+                        : "Finish without a time does not wait for these (give Finish a time, or write a Lifetime with an upper limit), and engines do not play the effect with End automatically when idle on."
+                } : null,
                 package.OnStartNodeId,
                 package.OnDestroyNodeId,
                 package.HasDeferredSignals,
@@ -236,7 +245,7 @@ public sealed partial class LiberaFxMcpTools
                     template.GpuContainers
                 }),
                 lifecycle = new { life = "valid only inside a Spawnable Group; absent means that instance is infinite",
-                    root = "no Life Time; AutoDestroyWhenIdle ends after root-local work drains when Spawnables exist; otherwise the host must End",
+                    root = "no Life Time; AutoDestroyWhenIdle starts the end once root-local work drains; otherwise the host calls Finish (natural end: Owner Destroy, On Destroy; optional time) or Stop (immediate, no On Destroy)",
                     destroy = "natural expiry only; frozen outputs routed before finalize",
                     stop = "no Destroy", reset = "no Destroy", instanceIdScope = "pool" }
             }, JsonOptions);

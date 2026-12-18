@@ -9,6 +9,28 @@ internal static class TimeOutputLowering
     internal static Guid RealOutputId(Guid id) => new(SHA256.HashData(
         Encoding.UTF8.GetBytes("LiberaFx.real-time.v1:" + id.ToString("D"))).AsSpan(0, 16), true);
 
+    /// <summary>#290 Finish State: the values of the effect's Finish (docs/design/game-api.md §6).</summary>
+    internal const string FinishKind = "FinishState";
+
+    // One runtime node per connected output; the node itself becomes Is Finishing.
+    private static void LowerFinishState(int index, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges)
+    {
+        var node = nodes[index];
+        nodes[index] = node with { Kind = new("FinishStateActive") };
+        foreach (var (port, kind) in new[] { ("time", "FinishStateTime"), ("progress", "FinishStateProgress") })
+        {
+            if (!edges.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == port)) continue;
+            var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.finish-{port}.v1:{node.Id:D}")).AsSpan(0, 16), true);
+            var definition = GraphNodeDefinition.Find(new(kind))!;
+            nodes.Add(new(id, definition.Kind, definition.Name, node.X, node.Y, definition.PortType, definition.PortCategory));
+            for (var edge = 0; edge < edges.Count; edge++)
+                if (edges[edge].SourceNodeId == node.Id && edges[edge].SourcePortId == port)
+                    edges[edge] = edges[edge] with { SourceNodeId = id, SourcePortId = "value" };
+        }
+        for (var edge = 0; edge < edges.Count; edge++)
+            if (edges[edge].SourceNodeId == node.Id) edges[edge] = edges[edge] with { SourcePortId = "value" };
+    }
+
     internal static GraphSnapshot Lower(GraphSnapshot graph)
     {
         var nodes = graph.Nodes.Select(node => node with { ChildGraph = node.ChildGraph is { } child ? Lower(child) : null }).ToList();
@@ -16,6 +38,11 @@ internal static class TimeOutputLowering
         for (var index = 0; index < graph.Nodes.Count; index++)
         {
             var node = nodes[index];
+            if (node.Kind.Value == FinishKind)
+            {
+                LowerFinishState(index, nodes, edges);
+                continue;
+            }
             if (node.Kind.Value is not ("EffectAge" or "InstanceAge")) continue;
             var effect = node.Kind.Value == "EffectAge";
             var scaled = GraphNodeDefinition.Find(new(effect ? "RuntimeEffectAge" : "Time"))!;

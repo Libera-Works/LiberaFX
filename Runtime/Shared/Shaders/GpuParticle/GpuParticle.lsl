@@ -471,6 +471,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
                 float4 row = LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuDiscontinuityRow());
                 result = asuint(float4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
             }
+            // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
+            else if (aux >= 64u)
+                result = LiberaGpuFinishUniform(aux, LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuDiscontinuityRow() + 1u).w,
+                    LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuDiscontinuityRow()).w);
             else if (aux >= 27u && aux <= 31u) result = asuint(LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u));
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, at, type);

@@ -16,11 +16,11 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 403 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 404 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
-  - [Lifecycle (15)](#family-7)
+  - [Lifecycle (16)](#family-7)
   - [Spawnable Group (19)](#family-16)
     - [Instance events and age (3)](#family-16-scope)
     - [Spawnable inputs (8)](#family-16-inputs)
@@ -165,6 +165,15 @@ This reference covers 403 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+
+<span id="node-finishstate"></span>
+#### Finish State
+
+`FinishState` — Reads whether the effect is finishing: the game called Finish, or End automatically when idle began. Is Finishing is true from then on. Time Since Finish is effect time in seconds (0 before). Progress runs from 0 to 1 over the time given to Finish, or without one over the longest time the particles at the effect root can still live; it stays 0 when that is not known. The values are the same for every particle and, inside a Spawnable Group, those of the whole effect.
+
+- **Inputs:** None
+- **Outputs:** Is Finishing `finishing`: `Bool`, Time Since Finish (s) `time`: `Float`, Progress (0 to 1) `progress`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-forcecurrent"></span>
 #### Force Current

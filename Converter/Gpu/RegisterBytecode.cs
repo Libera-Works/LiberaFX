@@ -32,7 +32,9 @@ public enum GpuUniformSlot : uint
     // #128, render stage of a GPU ribbon's Render Graph only (GpuTopologyRender): the strip point's unit tangent.
     RibbonTangent = 24,
     // Custom Topology only: host inputs 0..31 of the rule graph (TopologyInput0 + k).
-    TopologyInput0 = 32
+    TopologyInput0 = 32,
+    // #290 Finish State in Spawn, Update and Render Graph kernels (GpuFinishUniforms), all Float.
+    IsFinishing = 64, TimeSinceFinish = 65, FinishProgress = 66
 }
 
 /// <summary>
@@ -150,6 +152,9 @@ public sealed class CompiledRegisterKernel
                     "spawnIndex" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.SpawnIndex,
                     // #109: Spawn/Update read it from the gpu-particle constants, render kernels from the render-graph constants.
                     "qualityTier" => (uint)GpuUniformSlot.QualityTier,
+                    GpuFinishUniforms.Finishing => (uint)GpuUniformSlot.IsFinishing,
+                    GpuFinishUniforms.Time => (uint)GpuUniformSlot.TimeSinceFinish,
+                    GpuFinishUniforms.Progress => (uint)GpuUniformSlot.FinishProgress,
                     "viewRow0" or "viewRow1" or "viewRow2" or "viewRow3" when k.Stage == KernelStage.Render => 13u + (uint)(n.Uniform[^1] - '0'),
                     "drawRow0" or "drawRow1" or "drawRow2" or "drawRow3" when k.Stage == KernelStage.Render => 17u + (uint)(n.Uniform[^1] - '0'),
                     "sizeScale" when k.Stage == KernelStage.Render => 21u,

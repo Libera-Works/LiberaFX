@@ -34,5 +34,10 @@
   "Lifecycle.ForceCurrent": "Force Current",
   "Lifecycle.ForceCurrentHelp": "Interrupt this Spawnable instance, or the whole effect at its root. Discards pending signals and rendering without End or natural Destroy.",
   "Lifecycle.ForceEffect": "Force Effect",
-  "Lifecycle.ForceEffectHelp": "Interrupt the whole effect and all its generated instances. Does not run End or natural Destroy; the host releases rendering at the completed job boundary."
+  "Lifecycle.ForceEffectHelp": "Interrupt the whole effect and all its generated instances. Does not run End or natural Destroy; the host releases rendering at the completed job boundary.",
+  "Lifecycle.FinishState": "Finish State",
+  "Lifecycle.FinishStateHelp": "Reads whether the effect is finishing: the game called Finish, or End automatically when idle began. Is Finishing is true from then on. Time Since Finish is effect time in seconds (0 before). Progress runs from 0 to 1 over the time given to Finish, or without one over the longest time the particles at the effect root can still live; it stays 0 when that is not known. The values are the same for every particle and, inside a Spawnable Group, those of the whole effect.",
+  "Lifecycle.FinishActive": "Is Finishing",
+  "Lifecycle.FinishTime": "Time Since Finish (s)",
+  "Lifecycle.FinishProgress": "Progress (0 to 1)"
 }

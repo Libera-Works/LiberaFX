@@ -34,5 +34,10 @@
   "Lifecycle.ForceCurrent": "現在を強制終了",
   "Lifecycle.ForceCurrentHelp": "現在の Spawnable インスタンス（ルートではエフェクト全体）を中断します。End・自然 Destroy を発火せず、待機 Signal と描画を破棄します。",
   "Lifecycle.ForceEffect": "全体を強制終了",
-  "Lifecycle.ForceEffectHelp": "エフェクトと全生成インスタンスを中断します。End・自然 Destroy は実行せず、ジョブ完了境界でホストが描画を解放します。"
+  "Lifecycle.ForceEffectHelp": "エフェクトと全生成インスタンスを中断します。End・自然 Destroy は実行せず、ジョブ完了境界でホストが描画を解放します。",
+  "Lifecycle.FinishState": "Finish の状態",
+  "Lifecycle.FinishStateHelp": "エフェクトが終わりに向かっているかを読みます。ゲームが Finish を呼んだとき、または「アイドル時に自動で終了」が終わらせ始めたときからです。「終了中」はそこから true、「Finish からの時間」はエフェクト時間の秒数です（それまでは 0）。「進み具合」は Finish に渡した時間で 0 から 1 へ進みます。時間を渡さないときは、エフェクトの一番上のパーティクルがまだ生きていられる最長の時間で進み、それが分からないときは 0 のままです。値はどのパーティクルでも同じで、Spawnable Group の中でもエフェクト全体の値です。",
+  "Lifecycle.FinishActive": "終了中",
+  "Lifecycle.FinishTime": "Finish からの時間（秒）",
+  "Lifecycle.FinishProgress": "進み具合（0〜1）"
 }

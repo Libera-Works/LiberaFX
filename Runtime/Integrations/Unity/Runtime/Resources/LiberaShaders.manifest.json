@@ -828,7 +828,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 7,
+      "moduleVersion": 8,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
       "bindings": [
@@ -1178,7 +1178,7 @@
     },
     {
       "module": "gpu-render-graph-batch",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuRenderGraphBatch.compute",
       "bindings": [
@@ -1246,7 +1246,7 @@
     },
     {
       "module": "gpu-render-graph",
-      "moduleVersion": 7,
+      "moduleVersion": 8,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuRenderGraph.compute",
       "bindings": [
@@ -1308,6 +1308,16 @@
         {
           "name": "ParticleBase",
           "engineName": "_ParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "FinishTime",
+          "engineName": "_FinishTime",
+          "slot": -1
+        },
+        {
+          "name": "FinishProgress",
+          "engineName": "_FinishProgress",
           "slot": -1
         },
         {
@@ -1598,7 +1608,7 @@
     },
     {
       "module": "gpu-topology-render",
-      "moduleVersion": 4,
+      "moduleVersion": 5,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyRender.compute",
       "bindings": [
@@ -1655,6 +1665,16 @@
         {
           "name": "ViewProjection",
           "engineName": "_ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "FinishTime",
+          "engineName": "_FinishTime",
+          "slot": -1
+        },
+        {
+          "name": "FinishProgress",
+          "engineName": "_FinishProgress",
           "slot": -1
         }
       ]

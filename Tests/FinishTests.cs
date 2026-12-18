@@ -1,7 +1,9 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
+using System.Runtime.InteropServices;
 
 namespace LiberaFx.Tests;
 
@@ -11,8 +13,187 @@ internal static class FinishTests
     public static void Run()
     {
         Samples();
+        Package();
+        var library = PreviewNativeLibrary.ResolveLibraryPath();
+        Values(library);
+        FinishAndStop(library);
+        Endings(library);
+        RenderGraphs(library);
         Console.WriteLine("Finish: passed.");
     }
+
+    // What the converter tells Core, and where the GPU reads the node's values.
+    private static void Package()
+    {
+        var package = SpawnableGroupPackage.Compile(FinishFixtures.Graph());
+        Require(package.RootGpuLifetime is { Known: true, Seconds: >= FinishFixtures.Life and < FinishFixtures.Life + 1e-3 }, "The fixture's GPU particles live 2 s.");
+        Require(!package.DynamicEmissionKeepAlive || !package.AutoDestroyWhenIdle, "The fixture ends only when asked to.");
+        Require(SpawnableGroupPackage.Compile(FinishFixtures.Forever()).RootGpuLifetime is { Known: false }, "A lifetime of 1,000,000 s counts as forever.");
+        var automatic = SpawnableGroupPackage.Compile(FinishFixtures.Automatic());
+        Require(automatic is { AutoDestroyWhenIdle: true, DynamicEmissionKeepAlive: false, RootGpuLifetime.Known: true }, "A bounded GPU burst may end automatically.");
+        var bytes = SpawnableGroupPackageBinary.Serialize(automatic);
+        Require(SpawnableGroupPackageBinary.Deserialize(bytes).RootGpuLifetime == automatic.RootGpuLifetime, "The bound survives the package.");
+        var configuration = System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration);
+        Require(configuration.Contains("\"gpuDiscontinuity\":[{", StringComparison.Ordinal), "A GPU program that reads Finish State gets its rows.");
+    }
+
+    // CPU particles, the rows the GPU reads, and the host agree on every frame; a timed Finish runs Progress over its time.
+    private static void Values(string library)
+    {
+        foreach (var seconds in new[] { -1.0, 1.0 })
+        {
+            var graph = FinishFixtures.Graph();
+            var package = SpawnableGroupPackage.Compile(graph);
+            var cpu = graph.Nodes.Single(node => node.Name == "cpu").Id;
+            using var session = new EditorNativeHostSession(package, library);
+            var rows = System.Text.Json.JsonDocument.Parse(package.RootRenderConfiguration).RootElement.GetProperty("gpuDiscontinuity")[0]
+                .GetProperty("rowNodeIds").EnumerateArray().Select(item => item.GetGuid()).ToArray();
+            session.Advance(0);
+            for (var frame = 1; frame <= 30; frame++) session.Advance(frame / 60.0, 1 / 60.0);
+            Same((false, 0, 0), "before Finish");
+            session.Finish(seconds);
+            for (var frame = 31; frame < 80; frame++)
+            {
+                session.Advance(frame / 60.0, 1 / 60.0);
+                var time = (frame - 30) / 60.0;
+                var state = session.ReadFinishState();
+                // Without a time: the GPU particles' 2 s (no CPU particle lives longer than that).
+                Require(state.Finishing && Math.Abs(state.Time - time) < 1e-6 && Math.Abs(state.Progress - time / (seconds < 0 ? FinishFixtures.Life : seconds)) < 1e-4,
+                    $"Frame {frame}: the host reports {state}.");
+                Same(state, $"frame {frame}");
+            }
+
+            void Same((bool Finishing, double Time, double Progress) expected, string when)
+            {
+                var particles = session.CpuParticlePositions(cpu);
+                Require(particles.Count > 0, "The fixture has no CPU particles " + when);
+                foreach (var position in particles)
+                    Require(Math.Abs(position[0] + FinishFixtures.Side - (expected.Finishing ? 1 : 0)) < 1e-5 && Math.Abs(position[1] - expected.Time) < 1e-5 &&
+                        Math.Abs(position[2] - expected.Progress) < 1e-5, $"A CPU particle read {string.Join(", ", position)} {when}, not {expected}.");
+                var progress = session.ReadRoot(rows[0]).Lanes[3];
+                var shifted = session.ReadRoot(rows[1]).Lanes[3];
+                Require(Math.Abs(progress - expected.Progress) < 1e-5 && Math.Abs(shifted - (expected.Finishing ? expected.Time + 1 : 0)) < 1e-5,
+                    $"The GPU rows hold {progress} and {shifted} {when}, not {expected}.");
+            }
+        }
+    }
+
+    // The same effect ended by Finish(0) and by Stop: what the game hears.
+    private static void FinishAndStop(string library)
+    {
+        EditorNativeHostSession Start()
+        {
+            var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(FinishFixtures.Graph()), library);
+            session.Advance(0);
+            session.Advance(0.5, 0.5);
+            Require(session.ActiveCount == 1 && session.GameIoEvents.Count == 0, "The fixture must play one instance.");
+            return session;
+        }
+        static string Heard(EditorNativeHostSession session) => string.Join(",", session.GameIoEvents.Select(item => item.PortName));
+        using (var finished = Start())
+        {
+            finished.Finish(0);
+            Require(!finished.RootVisible && finished.ActiveCount == 0 && Heard(finished) == "ownerEnded,finished",
+                $"Finish(0) must send Owner Destroy and On Destroy ({Heard(finished)}).");
+        }
+        using (var stopped = Start())
+        {
+            stopped.Stop();
+            Require(stopped.ActiveCount == 0 && Heard(stopped) == "", $"Stop sends neither ({Heard(stopped)}).");
+        }
+        using (var both = Start())
+        {
+            both.Finish(5);
+            both.Advance(1, 0.5);
+            both.Stop();
+            Require(Heard(both) == "ownerEnded", $"Stop during a Finish sends no On Destroy ({Heard(both)}).");
+        }
+        using (var timed = Start())
+        {
+            timed.Finish(1); // the instance (10 s) and the particles (2 s) are left
+            timed.Advance(1.4, 0.9);
+            Require(timed.RootVisible && timed.ActiveCount == 1, "The instance lives until the time runs out.");
+            timed.Advance(1.5, 0.1);
+            Require(!timed.RootVisible && timed.ActiveCount == 0 && Heard(timed) == "ownerEnded,finished" &&
+                timed.Events.All(item => item.Kind != 3), $"A Finish whose time runs out still ends naturally ({Heard(timed)}).");
+        }
+    }
+
+    private static double EndOf(EditorNativeHostSession session, double from, double until)
+    {
+        for (var frame = (int)Math.Round(from * 60) + 1; frame <= until * 60 + 0.5; frame++)
+        {
+            session.Advance(frame / 60.0, 1 / 60.0);
+            if (!session.RootVisible) return frame / 60.0;
+        }
+        return double.PositiveInfinity;
+    }
+
+    // When effects with GPU particles at the root end.
+    private static void Endings(string library)
+    {
+        double End(GraphSnapshot graph, double? seconds)
+        {
+            using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
+            session.Advance(0);
+            for (var frame = 1; frame <= 30; frame++) session.Advance(frame / 60.0, 1 / 60.0);
+            if (seconds is { } given) session.Finish(given);
+            if (!session.RootVisible) return 0.5;
+            var end = EndOf(session, 0.5, 20);
+            Require(double.IsInfinity(end) || session.GameIoEvents.Count(item => item.PortName == "finished") == 1, "On Destroy fires once.");
+            return end;
+        }
+        var withoutInstance = FinishFixtures.Graph();
+        withoutInstance = withoutInstance with
+        {
+            Nodes = withoutInstance.Nodes.Where(node => node.Name != "child" && node.Kind.Value != "OnStart").ToArray(),
+            Connections = withoutInstance.Connections.Where(edge => withoutInstance.Nodes.Single(node => node.Id == edge.SourceNodeId).Kind.Value == "OnDestroy").ToArray()
+        };
+        Near(End(withoutInstance, -1), 2.5, "the longest lifetime of the GPU particles");
+        Near(End(FinishFixtures.Graph(), -1), 10, "the instance of 10 s");
+        Near(End(FinishFixtures.Forever(), -1), 0.5, "no known bound: at once");
+        Near(End(FinishFixtures.Forever(), 1.5), 2, "the given time keeps particles that live forever");
+        Require(double.IsInfinity(End(FinishFixtures.Forever(), null)), "Particles that live forever play on.");
+        Near(End(FinishFixtures.Automatic(), null), FinishFixtures.AutoLife + 1 / 60.0, "the automatic end waits for the GPU burst");
+        static void Near(double actual, double expected, string what) =>
+            Require(Math.Abs(actual - expected) < 0.02, $"{what}: ended at {actual}, not {expected}.");
+    }
+
+    // The CPU evaluator follows the state it is given; the GPU Render Graph reads uniform 66 only where it is wired.
+    private static void RenderGraphs(string path)
+    {
+        var library = NativeLibrary.Load(path);
+        try
+        {
+            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+            var compiled = RenderGraphCompilation.Compile(FinishFixtures.Faded(GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw").Kind));
+            var alpha = compiled.Outputs.Single(output => output.Id == "color").Offset + 3;
+            Require(Export<GraphCreate>("libera_render_graph_create")(compiled.Binary, (ulong)compiled.Binary.Length, out var graph) == 0, "The Finish State Render Graph loads.");
+            try
+            {
+                var output = new double[compiled.Stride];
+                double Alpha()
+                {
+                    Require(Export<GraphEvaluate>("libera_render_graph_evaluate")(graph, new byte[160], 1, IntPtr.Zero, 0, output) == 0, "The Render Graph evaluates.");
+                    return output[alpha];
+                }
+                Require(Alpha() == 1, "Without a state the graph reads: not finishing.");
+                Require(Export<GraphFinish>("libera_render_graph_set_finish_state")(graph, [1, 0.5, 0.25]) == 0 && Math.Abs(Alpha() - 0.75) < 1e-7, "The graph follows Progress.");
+            }
+            finally { Export<GraphDestroy>("libera_render_graph_destroy")(graph); }
+        }
+        finally { NativeLibrary.Free(library); }
+        var gpu = GpuRenderGraph.Compile(FinishFixtures.Faded(GpuRenderGraph.SpriteRendererKind), new GpuEditorState());
+        Require(Converter.Gpu.GpuPacketReader.Instructions(Convert.FromBase64String(gpu.Base64)).Any(item =>
+            item.Opcode == Converter.Gpu.GpuInstructionOpcode.ReadUniform && item.Aux == (uint)Converter.Gpu.GpuUniformSlot.FinishProgress),
+            "The GPU Render Graph reads render uniform 66.");
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphFinish(IntPtr graph, double[] values);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
+    private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
 
     // The longest lifetime of every bundled sample with GPU work at its root.
     private static void Samples()

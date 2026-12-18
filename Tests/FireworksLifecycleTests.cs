@@ -365,7 +365,7 @@ internal static class FireworksLifecycleTests
                     "A persistent root must accept game signals while idle.");
                 persistentRoot.DispatchSignal(gameSignal.Id);
                 Require(persistentRoot.ActiveCount == 2, "A persistent root must accept repeated game signals.");
-                persistentRoot.End();
+                persistentRoot.Finish();
                 var rejectedSignal = false;
                 try { persistentRoot.DispatchSignal(gameSignal.Id); }
                 catch (InvalidOperationException) { rejectedSignal = true; }
@@ -922,7 +922,7 @@ internal static class FireworksLifecycleTests
             {
                 requestedAtExpiry.Advance(0);
                 requestedAtExpiry.Advance(2);
-                requestedAtExpiry.End();
+                requestedAtExpiry.Finish();
                 Require(requestedAtExpiry.ActiveCount == 1 && requestedAtExpiry.RootVisible &&
                         requestedAtExpiry.Events.Any(item => item.ContainerId == launch.Id && item.Kind == 3),
                     "A child Destroy at explicit root end must create the sibling before owner notification.");

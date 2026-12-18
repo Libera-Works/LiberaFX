@@ -59,6 +59,11 @@ public sealed class GpuParticleMcpTools
             "Spawn/Update also read emitterDeltaMatrix (Matrix) and emitterDeltaPosition (Float3): the Emitter Matrix change since the previous step, identity / zero on the first step, as the CPU Emitter Input. " +
             "Matrix values (emitterMatrix, emitterDeltaMatrix, discontinuityDeltaMatrix, matrix(16 numbers row by row)) feed only decompose(\"position|rotation|scale|valid|quaternion\", m), transformPoint(m, p) and transformDirection(m, d). " +
             "The Discontinuity Delta Matrix is what you wire (e.g. Camera Anchor of New x inverse of Camera Anchor of Previous).",
+        finishState = "#290: after the game calls Finish (the soft end; an automatic end counts too) Spawn/Update read isFinishing (0/1), timeSinceFinish (effect seconds) and " +
+            "finishProgress (0..1 over the game's time, or over the longest lifetime left) as Float uniforms, the same for every particle and equal to the CPU's Finish State node, " +
+            "e.g. fade with @Color.a = @Color.a * (1 - finishProgress) or shorten life with @Lifetime = min(@Lifetime, @Age + 0.5) under isFinishing. " +
+            "A GPU renderer's Render Graph takes the Finish State node (not Custom Topology rules). " +
+            "Finish without a time waits for the longest lifetime the converter finds; libera_graph_compile_spawnable reports rootGpuLifetime and the programs without one.",
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
         resourcePlanActions = "resource-plan uses text: version-1 resource plan JSON; resource-plan-reset restores the built-in plan. Arbitrary plans are source contracts and are rejected for engine playback.",

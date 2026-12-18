@@ -824,6 +824,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
 
 uint LiberaGpuInstructionCount() { return LiberaGpuTopologyCustomInstructions[0u].w; }
 
+// #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
+// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+uint4 LiberaGpuFinishUniform(uint aux, float time, float progress)
+{
+    float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
+    return asuint(float4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }

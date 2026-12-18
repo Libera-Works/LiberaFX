@@ -7,7 +7,7 @@
   // only when the Ribbon Draw carries a renderGraph packet.
   "schemaVersion": 1,
   "id": "gpu-topology-render",
-  "version": 4,
+  "version": 5,
   "prefix": "LiberaGpuTopologyRender",
   "source": "GpuTopologyRender.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
@@ -33,7 +33,10 @@
     // rows (17-20) are the identity: the points are already in effect world, as on CPU ribbons.
     { "name": "ViewRows", "type": "float4", "arrayLength": 4 },
     // #124: the view's projection (render uniform 23).
-    { "name": "ViewProjection", "type": "float4" }
+    { "name": "ViewProjection", "type": "float4" },
+    // #290 Finish State (render uniforms 64-66): effect seconds since Finish + 1 while finishing, else 0; progress 0..1.
+    { "name": "FinishTime", "type": "float" },
+    { "name": "FinishProgress", "type": "float" }
   ],
   "kernels": [
     { "name": "Evaluate", "threads": [64, 1, 1] },

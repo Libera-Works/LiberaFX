@@ -85,6 +85,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_quality(LiberaRenderGra
     return toLiberaResult(graph->evaluator->setQuality(snapshot));
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_finish_state(LiberaRenderGraphHandle graph, const double values[3])
+{
+    if (!graph || !values) return LIBERA_INVALID_ARGUMENT;
+    return toLiberaResult(graph->evaluator->setFinishState({values[0] != 0, values[1], values[2]}));
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(LiberaRenderGraphHandle graph, const LiberaRenderParticle* particles,
     uint64_t count, const double* custom, uint64_t customStride, double* out)
 {

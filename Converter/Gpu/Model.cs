@@ -325,6 +325,8 @@ public static class ParticleAbi
             ["emitterDeltaPosition"] = GpuType.Float3,
             // #109: the live quality tier, 0 Low .. 4 Cinematic (High when the host provides none). Spawn and Update only.
             ["qualityTier"] = GpuType.Float,
+            // #290 Finish State: 1 while the effect is finishing (else 0), effect seconds since Finish, progress 0..1.
+            ["isFinishing"] = GpuType.Float, ["timeSinceFinish"] = GpuType.Float, ["finishProgress"] = GpuType.Float,
             // #128: Owner Discontinuity, per frame through the GPU Particle's discontinuity inputs (FieldMappings rows 16-21,
             // docs/design/camera-views.md "Owner discontinuity"): Happened (1 on the frame, else 0), Kind, Distance,
             // Offset (new - previous position) and the Delta Matrix (new x previous^-1), effect space. Spawn and Update only.

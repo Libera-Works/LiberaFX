@@ -394,6 +394,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_cont
    libera_instance_set_quality. Without it (or when availability is not Known) the graph reads High. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_quality(
     LiberaRenderGraphHandle graph, uint8_t availability, uint8_t tier, uint8_t source, uint64_t frameSerial);
+/* #290: what Finish State nodes read, as libera_spawnable_host_finish_state gives it. Call it after set_quality, which
+   resets it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_finish_state(
+    LiberaRenderGraphHandle graph, const double values[3]);
 /* custom holds customStride doubles per particle (customStride >= customSlotCount;
    NULL when 0); out holds count * stride doubles. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(

@@ -108,6 +108,14 @@ auto evaluateQualityTier(CustomNodeInvocation& call) noexcept -> Result
     return Result::Ok;
 }
 
+// #290 Finish State: 0 Is Finishing, 1 Time Since Finish, 2 Progress. All 0 outside a host and before Finish.
+template <unsigned kind> auto evaluateFinishState(CustomNodeInvocation& call) noexcept -> Result
+{
+    const auto state = call.quality ? call.quality->finish : EffectFinishState{};
+    call.outputs[0] = kind == 0 ? (state.active ? 1.0 : 0.0) : kind == 1 ? state.time : state.progress;
+    return Result::Ok;
+}
+
 // #101 Point Set Count (Emission): inputs[0] = the set's index in the scope's table, inputs[1] = domain (0 points,
 // 1 primitives, 2 #152 events so far of an Event Points set); the compiler bakes both. A set the world has not
 // published yet counts 0.
@@ -169,7 +177,10 @@ auto qualityNodeDescriptors() noexcept -> const QualityNodeDescriptors&
     static const auto descriptors = QualityNodeDescriptors{
         builtin_time_detail::makeQualityDescriptor(0x50, 2, builtin_time_detail::evaluateScalability),
         builtin_time_detail::makeQualityDescriptor(0x51, 0, builtin_time_detail::evaluateQualityTier),
-        builtin_time_detail::makeQualityDescriptor(0x52, 1, builtin_time_detail::evaluatePointSetCount)};
+        builtin_time_detail::makeQualityDescriptor(0x52, 1, builtin_time_detail::evaluatePointSetCount),
+        builtin_time_detail::makeQualityDescriptor(0x53, 0, builtin_time_detail::evaluateFinishState<0>),
+        builtin_time_detail::makeQualityDescriptor(0x54, 0, builtin_time_detail::evaluateFinishState<1>),
+        builtin_time_detail::makeQualityDescriptor(0x55, 0, builtin_time_detail::evaluateFinishState<2>)};
     return descriptors;
 }
 } // namespace liberafx::builtin_node_detail

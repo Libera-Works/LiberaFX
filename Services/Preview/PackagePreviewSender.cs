@@ -93,17 +93,15 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
             {
                 return new(deltaBytes!, CompiledPreviewKind.Scene, publication);
             }
-            var compileGraph = publication.Graph.AutoDestroyWhenIdle &&
-                GpuProgramDeliveryService.Containers(publication.Graph).Any()
-                ? publication.Graph with { AutoDestroyWhenIdle = false }
-                : publication.Graph;
-            var package = SpawnableGroupPackage.Compile(compileGraph, includePreviewSignalKeys: true,
+            var package = SpawnableGroupPackage.Compile(publication.Graph, includePreviewSignalKeys: true,
                 options: new VfxCompileOptions
                 {
                     IncludePreviewDebugDraw = publication.IncludePreviewDebugDraw &&
                         publication.Playback?.DebugDrawStopped != true,
                     HiddenPreviewNodeIds = publication.HiddenPreviewNodeIds
                 }, resourceContext: resources);
+            // An automatic end does not wait for GPU particles without a known longest lifetime (#290): engines refuse it.
+            if (package.RootGpuLifetime is { Known: false }) package = package with { AutoDestroyWhenIdle = false };
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length > MaxPackageBytes)
                 throw new InvalidDataException("The preview package exceeds the 16 MiB packet limit.");

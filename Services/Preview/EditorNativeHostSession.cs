@@ -147,15 +147,6 @@ public sealed partial class EditorNativeHostSession : IDisposable
         _finished = finished != 0;
     }
 
-    /// <summary>#290: what Finish State nodes read now: is finishing, seconds since Finish, progress.</summary>
-    public (bool Finishing, double Time, double Progress) ReadFinishState()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        var values = new double[3];
-        Check(Fn<FinishState>("libera_spawnable_host_finish_state")(_handle, values));
-        return (values[0] != 0, values[1], values[2]);
-    }
-
     public void ForceTerminate(Guid container, ulong instance)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -289,10 +280,6 @@ public sealed partial class EditorNativeHostSession : IDisposable
         uint[] indices, uint indexCount);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int Dispatch(ulong handle, byte[] node);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int FinishHost(ulong handle, double seconds);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int FinishState(ulong handle, double[] values);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int Force(ulong handle, uint scope, byte[] container, ulong instance);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

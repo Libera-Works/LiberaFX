@@ -41,6 +41,15 @@ public static class GpuDiscontinuityLowering
             kernel.Nodes.Any(item => item.Op == GpuOp.ReadUniform && ParticleAbi.IsDiscontinuityUniform(item.Uniform)));
     }
 
+    /// <summary>#290: true when the GPU Particle's Spawn or Update reads the effect's Finish State.</summary>
+    public static bool ReadsFinishState(GraphNodeSnapshot node)
+    {
+        if (node.Kind != GpuParticleEditorService.Kind) return false;
+        var state = GpuParticleEditorService.ReadState(node);
+        return !state.IsFluid && state.Program.Kernels.Any(kernel => kernel.Stage != KernelStage.Render &&
+            kernel.Nodes.Any(item => item.Op == GpuOp.ReadUniform && GpuFinishUniforms.Is(item.Uniform)));
+    }
+
     /// <summary>
     /// Unconnected discontinuity inputs of GPU Particles that read them take the effect's Owner Discontinuity (one
     /// added per GPU Particle, lowered right after this by <see cref="OwnerDiscontinuityLowering"/>).
@@ -67,13 +76,15 @@ public static class GpuDiscontinuityLowering
     /// <summary>
     /// After Matrix lowering: Happened, Kind and Distance become row 0 (w = 0) and Offset row 1 (w = 0), each a FloatX4
     /// value the engine reads, like the Emitter Matrix rows. A GPU Particle with an unwired input gets zeros there.
+    /// #290: a program that reads the Finish State gets its progress in row 0's w and, in row 1's w, its time + 1 while
+    /// finishing, else 0 (GpuFinishUniforms).
     /// </summary>
     public static GraphSnapshot ComposeRows(GraphSnapshot graph)
     {
         var nodes = graph.Nodes.Select(node => node.ChildGraph is { } child && !GpuParticleEditorService.IsGpu(node.Kind)
             ? node with { ChildGraph = ComposeRows(child) } : node).ToList();
         var gpus = nodes.Where(node => node.Kind == GpuParticleEditorService.Kind &&
-            graph.Connections.Any(edge => edge.TargetNodeId == node.Id && IsPort(edge.TargetPortId))).ToArray();
+            (graph.Connections.Any(edge => edge.TargetNodeId == node.Id && IsPort(edge.TargetPortId)) || ReadsFinishState(node))).ToArray();
         if (gpus.Length == 0) return nodes.SequenceEqual(graph.Nodes) ? graph : graph with { Nodes = nodes.ToArray() };
         var edges = graph.Connections.ToList();
         foreach (var gpu in gpus)
@@ -90,11 +101,28 @@ public static class GpuDiscontinuityLowering
             var compose = b.Node("ComposeVector4", "row0", ("r", "float", 0d), ("g", "float", 0d), ("b", "float", 0d), ("a", "float", 0d));
             foreach (var (port, lane) in new[] { (HappenedPort, "r"), (KindPort, "g"), (DistancePort, "b") })
                 if (Take(port) is { } source) b.Wire(source, compose, lane);
+            var finish = ReadsFinishState(gpu);
+            if (finish) b.Wire(new(b.Node("FinishStateProgress", "finishProgress"), "value"), compose, "a");
             var row0 = b.Named("FloatX4", "row0Value", $"{gpu.Name}: discontinuity row 0", ("value", "vector4", new double[4]));
             b.Wire(new(compose, CameraLoweringBuilder.OutputPort("ComposeVector4")), row0, null);
             edges.Add(new(row0, gpu.Id, Row0Port));
             var row1 = b.Named("FloatX4", "row1Value", $"{gpu.Name}: discontinuity row 1", ("value", "vector4", new double[4]));
-            if (Take(OffsetPort) is { } offsetSource)
+            var offsetEdge = Take(OffsetPort);
+            if (finish)
+            {
+                var time = b.Op("Add", "finishTime", ("a", new Source(b.Node("FinishStateTime", "finishTimeSince"), "value")),
+                    ("b", new Source(b.Node("FinishStateActive", "finishing"), "value")));
+                var packed = b.Node("ComposeVector4", "offsetAndFinish", ("r", "float", 0d), ("g", "float", 0d), ("b", "float", 0d), ("a", "float", 0d));
+                b.Wire(time, packed, "a");
+                if (offsetEdge is { } wired)
+                {
+                    var lanes = b.Node("BreakVector3", "offsetLanes");
+                    b.Wire(wired, lanes, "a");
+                    foreach (var (from, to) in new[] { ("x", "r"), ("y", "g"), ("z", "b") }) b.Wire(new(lanes, from), packed, to);
+                }
+                b.Wire(new(packed, CameraLoweringBuilder.OutputPort("ComposeVector4")), row1, null);
+            }
+            else if (offsetEdge is { } offsetSource)
             {
                 var offset = b.Node("Vector3ToVector4", "offset", ("fill", "float", 0d));
                 b.Wire(offsetSource, offset, "a");

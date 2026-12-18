@@ -384,6 +384,7 @@ public:
     double realFrameDelta() const noexcept { return realFrameDelta_; }
     Result clearTimeContext() noexcept;
     Result setHostQuality(const HostQualitySnapshot& snapshot) noexcept;
+    const HostQualitySnapshot& hostQuality() const noexcept { return quality_; }
     // #213: the effect instance's seed for this VM's Random nodes (docs/design/shared-random.md, "Instance seeds");
     // set by the spawnable host for the root and spawned instances. Kept across initialize.
     void setInstanceSeed(std::uint32_t seed) noexcept { instanceSeed_ = seed; hasInstanceSeed_ = true; }

@@ -16,11 +16,11 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 403 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 404 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
-  - [ライフサイクル (15)](#family-7)
+  - [ライフサイクル (16)](#family-7)
   - [Spawnable Group (19)](#family-16)
     - [インスタンスのイベントと経過時間 (3)](#family-16-scope)
     - [Spawnable の入力 (8)](#family-16-inputs)
@@ -165,6 +165,15 @@ title: 標準ノード図鑑
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+
+<span id="node-finishstate"></span>
+#### Finish の状態
+
+`FinishState` — エフェクトが終わりに向かっているかを読みます。ゲームが Finish を呼んだとき、または「アイドル時に自動で終了」が終わらせ始めたときからです。「終了中」はそこから true、「Finish からの時間」はエフェクト時間の秒数です（それまでは 0）。「進み具合」は Finish に渡した時間で 0 から 1 へ進みます。時間を渡さないときは、エフェクトの一番上のパーティクルがまだ生きていられる最長の時間で進み、それが分からないときは 0 のままです。値はどのパーティクルでも同じで、Spawnable Group の中でもエフェクト全体の値です。
+
+- **入力:** なし
+- **出力:** 終了中 `finishing`: `Bool`, Finish からの時間（秒） `time`: `Float`, 進み具合（0〜1） `progress`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-forcecurrent"></span>
 #### 現在を強制終了

@@ -488,6 +488,12 @@ internal static class Program
             LiberaFx.Tests.EngineResourceTests.Run();
             return;
         }
+        if (args is ["--finish-fixtures", var finishDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FinishFixtures.Write(finishDirectory);
+            return;
+        }
         if (args is ["--finish"])
         {
             InitializeIsolatedUi();

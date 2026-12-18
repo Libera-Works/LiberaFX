@@ -378,7 +378,7 @@
   "Root.TopologyToField": "Derived Field がトポロジーの線を読んでいます（トポロジーはステップの後に作るので 1 フレーム遅れ）。",
   "Root.Order": "順番：Field（フレームの最初）→ エフェクトのステップ → Topology。トポロジーを読む Field は前のフレームの値です。",
   "Root.Waits": "Signal を待ち続ける（自動で終わらない）",
-  "Root.WaitsHelp": "「End automatically when idle」がオフです。何も生きていなくてもエフェクトは残り、ゲームが止めるまで（Stop か Natural End）Signal を受け取り続けます。変えるには、ルートの Effect Graph の何もないところをクリックし、インスペクターの Effect lifetime カードを使います。",
+  "Root.WaitsHelp": "「End automatically when idle」がオフです。何も生きていなくてもエフェクトは残り、ゲームが止めるまで（Finish か Stop）Signal を受け取り続けます。変えるには、ルートの Effect Graph の何もないところをクリックし、インスペクターの Effect lifetime カードを使います。",
   "Root.AttributeToWorld": "World Field と World Topology が Point Set を読みます（タグ付きの Point Set Output、名前を指定したソースや Derived Field）。",
   "Root.AttributeToEffect": "Effect Graph が Point Set を読みます（Point Set Sample などの Point Set のノード）。",
   "Root.EffectToAttribute": "パーティクルが Attribute Graph に戻ります（Particle Points、イベントの点、Topology Points）。",
