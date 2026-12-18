@@ -7,13 +7,14 @@
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/string.hpp>
 
 namespace liberafx::godot_adapter::lod_fade_material {
 // The declaration a built-in Procedural Material shader starts with: the instance uniform when its program has the LOD
 // Fade operation, else a constant (an instance uniform costs every instance a slot in the global uniform buffer).
 inline constexpr auto kLbInstanceUniform = "instance uniform vec4 libera_lod_fade = vec4(0.0);\n";
 inline constexpr auto kLbShown = "const vec4 libera_lod_fade = vec4(0.0);\n";
-inline auto declaration(bool reads) -> const char* { return reads ? kLbInstanceUniform : kLbShown; }
+inline auto declaration(bool reads) -> godot::String { return reads ? kLbInstanceUniform : kLbShown; }
 
 // Whether the material's shader (or a next pass') reads the value; remembered per shader, looked at again every
 // kLbRescanFrames frames so an edited shader counts. Main thread.

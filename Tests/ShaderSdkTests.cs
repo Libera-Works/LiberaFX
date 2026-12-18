@@ -205,7 +205,7 @@ internal static partial class ShaderSdkTests
                             _ => "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
                                 "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n" +
                                 "    p.spriteCurrent=vec4(0.0); p.spriteNext=vec4(0.0); p.spriteTime=vec4(0.0);\n" +
-                                "    p.view=LiberaSceneView(SCREEN_UV,VERTEX,INV_PROJECTION_MATRIX);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n"
+                                "    p.view=LiberaSceneView(SCREEN_UV,VERTEX,INV_PROJECTION_MATRIX); p.lodFade=vec4(0.0);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n"
                         };
                         // A library that reads engine data gets the engine's reader first.
                         var reader = shader.Module.Id == "particle-sprite"
