@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #ifndef LIBERA_RUNTIME_CORE_API
@@ -397,6 +398,29 @@ LIBERA_RUNTIME_CORE_API auto readGpuPayload(const ScopeJson& scope, ScopePayload
 // bindings (those members stay empty). nodeId is the delivery's (it must be a node id when present; absent: zero).
 LIBERA_RUNTIME_CORE_API auto readGpuProgram(const std::uint8_t* delivery, std::size_t byteCount, Program& out,
     draw::DescribeError* error = nullptr) -> Result;
+
+// #294 (docs/design/shared-contracts.md 8.6): the GPU operators of an engine's shaders, by node pack. A pack's table
+// hash covers its operators' names and numbers and the packet layout.
+struct OperatorPack final {
+    std::string id;                                              // "libera.nodes.gpu"
+    std::uint32_t table = 0;                                     // instruction table hash
+    std::vector<std::pair<std::string, std::uint32_t>> operators; // operator id, the number the shaders dispatch on
+};
+using OperatorTable = std::vector<OperatorPack>;
+
+// The operators every shipped shader runs: the one pack libera.nodes.gpu (LbGpuInstructions.generated.h).
+LIBERA_RUNTIME_CORE_API auto builtInOperatorTable() -> const OperatorTable&;
+// A table hash as packages write it: 8 lowercase hex digits.
+LIBERA_RUNTIME_CORE_API auto operatorTableText(std::uint32_t table) -> std::string;
+// LGPK header word 6 (kLbGpuBuiltInPacketHash for the built-in pack alone): FNV-1a over "id=table\n" of the packs (id, table hash) a packet uses, in ordinal order.
+LIBERA_RUNTIME_CORE_API auto packetTableHash(std::vector<std::pair<std::string, std::uint32_t>> packs) -> std::uint32_t;
+
+// Checks the "operatorPacks" and "operators" lists of carrier (the JSON object that holds a packet) against table and
+// the packet's header, then writes the table's numbers into the packet's instructions. readGpuPayload, readGpuProgram
+// and the draw description do this for every packet they read. A pack that is missing or has another hash:
+// UnsupportedBinary, and the message names the pack.
+LIBERA_RUNTIME_CORE_API auto resolvePacketOperators(const char* carrier, std::size_t length,
+    std::vector<std::uint8_t>& packet, const OperatorTable& table, draw::DescribeError* error = nullptr) -> Result;
 
 // What a simulation packet reads, per resource slot.
 struct PacketUse final {

@@ -78,3 +78,12 @@ public enum GpuInstructionOpcode : uint
     /// <summary>#270 F-Curve table: a = time, immediate = (time min, steps per second, unit, bias); Aux = the kernel's table index, which the packet encoder turns into the first word of the table's samples in the constant pool; Integer0 = samples | bits &lt;&lt; 16 | steps &lt;&lt; 24 (step markers follow the levels).</summary>
     CurveLut = 77,
 }
+
+/// <summary>#294: the pack the shipped operators belong to by name, the first number of other packs, and the
+/// hash of the table above (docs/design/shared-contracts.md 8.6).</summary>
+public static class GpuBuiltInPack
+{
+    public const string Id = "libera.nodes.gpu";
+    public const uint Numbers = 1024;
+    public const uint TableHash = 0x9009a26au;
+}

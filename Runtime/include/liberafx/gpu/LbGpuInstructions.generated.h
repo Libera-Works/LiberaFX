@@ -74,6 +74,14 @@ enum class LbGpuInstruction : std::uint32_t {
 
 inline constexpr std::uint32_t kLbGpuInstructionLimit = 78;
 
+// #294: the pack these operators belong to by name, the first number of other packs, and this table's hash.
+inline constexpr char kLbGpuBuiltInPack[] = "libera.nodes.gpu";
+inline constexpr std::uint32_t kLbGpuPackNumbers = 1024;
+inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0x9009a26au;
+inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x62bb7842u; // LGPK header word 6
+inline constexpr std::uint32_t kLbGpuTableInstructionBytes = 32;
+inline constexpr std::uint32_t kLbGpuTableParticleStride = 80;
+
 // The CPU VM operation (group or id in Assets/Vm/Operations.json) an instruction shares its meaning with.
 struct LbGpuInstructionInfo final {
     LbGpuInstruction op;

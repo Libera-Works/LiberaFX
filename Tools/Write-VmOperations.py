@@ -10,6 +10,7 @@ The VM opcode is (operation, types): the compiler picks one from the resolved po
 it with no per-lane loop. docs/design/vm-typed-values.md, "Opcode x type specialisation". Run after editing
 Operations.json; --check fails when the header is out of date (ctest liberafx_vm_operations_generated runs it).
 """
+import hashlib
 import json
 import pathlib
 import re
@@ -205,6 +206,28 @@ def render_csharp() -> str:
     return "\n".join(lines)
 
 
+# #294 (docs/design/shared-contracts.md 8.6): the pack the shipped operators belong to, by name, and its numbers.
+GPU_PACK = "libera.nodes.gpu"
+GPU_PACK_NUMBERS = 1024
+GPU_INSTRUCTION_BYTES = 32
+GPU_PARTICLE_STRIDE = 80
+
+
+def gpu_table_hash(entries) -> str:
+    """The instruction table hash of the built-in pack: 8 hex digits over the contract (numbers, names, layout)."""
+    text = f"{GPU_PACK}\ninstruction {GPU_INSTRUCTION_BYTES}\nparticle {GPU_PARTICLE_STRIDE}\n"
+    text += "".join(f"{entry['op']} {entry['id']}\n" for entry in entries)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+
+
+def gpu_packet_hash(table: str) -> str:
+    """Word 6 of an LGPK header whose packet uses the built-in pack only: FNV-1a over its "id=table" line."""
+    value = 2166136261
+    for byte in f"{GPU_PACK}={table}\n".encode("utf-8"):
+        value = ((value ^ byte) * 16777619) & 0xFFFFFFFF
+    return f"{value:08x}"
+
+
 def parse_gpu(data):
     """The GPU instruction opcodes, checked: unique numbers and ids, and a cpu link that names a CPU operation group
     or operation id of the same file."""
@@ -217,6 +240,8 @@ def parse_gpu(data):
             raise SystemExit(f"duplicate GPU opcode {entry['op']} {entry['id']}")
         numbers.add(entry["op"])
         ids.add(entry["id"])
+        if not 0 <= entry["op"] < GPU_PACK_NUMBERS:
+            raise SystemExit(f"GPU opcode {entry['id']}: {entry['op']} is outside 0..{GPU_PACK_NUMBERS - 1}, the numbers of {GPU_PACK}")
         if "cpu" in entry and entry["cpu"] not in cpu:
             raise SystemExit(f"GPU opcode {entry['id']}: unknown CPU operation {entry['cpu']}")
     return sorted(entries, key=lambda entry: entry["op"])
@@ -239,6 +264,14 @@ def render_gpu() -> str:
         lines.append(f"    {entry['id']} = {entry['op']},")
     lines += ["};", "",
               f"inline constexpr std::uint32_t kLbGpuInstructionLimit = {entries[-1]['op'] + 1};",
+              "",
+              "// #294: the pack these operators belong to by name, the first number of other packs, and this table's hash.",
+              f'inline constexpr char kLbGpuBuiltInPack[] = "{GPU_PACK}";',
+              f"inline constexpr std::uint32_t kLbGpuPackNumbers = {GPU_PACK_NUMBERS};",
+              f"inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0x{gpu_table_hash(entries)}u;",
+              f"inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x{gpu_packet_hash(gpu_table_hash(entries))}u; // LGPK header word 6",
+              f"inline constexpr std::uint32_t kLbGpuTableInstructionBytes = {GPU_INSTRUCTION_BYTES};",
+              f"inline constexpr std::uint32_t kLbGpuTableParticleStride = {GPU_PARTICLE_STRIDE};",
               "",
               "// The CPU VM operation (group or id in Assets/Vm/Operations.json) an instruction shares its meaning with.",
               "struct LbGpuInstructionInfo final {",
@@ -269,7 +302,15 @@ def render_gpu_csharp() -> str:
         if "comment" in entry:
             lines.append(f"    /// <summary>{entry['comment'].replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')}</summary>")
         lines.append(f"    {entry['id']} = {entry['op']},")
-    lines += ["}", ""]
+    lines += ["}", "",
+              "/// <summary>#294: the pack the shipped operators belong to by name, the first number of other packs, and the",
+              "/// hash of the table above (docs/design/shared-contracts.md 8.6).</summary>",
+              "public static class GpuBuiltInPack",
+              "{",
+              f'    public const string Id = "{GPU_PACK}";',
+              f"    public const uint Numbers = {GPU_PACK_NUMBERS};",
+              f"    public const uint TableHash = 0x{gpu_table_hash(entries)}u;",
+              "}", ""]
     return "\n".join(lines)
 
 

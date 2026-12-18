@@ -3,6 +3,7 @@
 // renderer Render Graphs, Ribbon Render Graphs, Custom Topology rule graphs) against the opcodes, inputs and output
 // rows their kernels accept.
 #include "LbGpuPayloadDetail.h"
+#include "liberafx/gpu/LbGpuInstructions.generated.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "LbCurveLut.h"
 
@@ -157,11 +158,15 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     if (!bytes || size < kHeader || std::memcmp(bytes, "LGPK", 4) != 0) return failed(message, "missing LGPK packet header");
     if (word(bytes + 4) != gpu::kLbGpuPacketVersion)
         return failed(message, "unsupported LGPK version", Result::UnsupportedBinary);
+    if (word(bytes + 24) != gpu::kLbGpuBuiltInPacketHash)
+        return failed(message, "the packet's instruction table (" + operatorTableText(word(bytes + 24)) +
+            ") is not this engine's table of node pack '" + gpu::kLbGpuBuiltInPack + "' (" +
+            operatorTableText(gpu::kLbGpuBuiltInPacketHash) + ")", Result::UnsupportedBinary);
     const auto count = word(bytes + 12);
     const auto registerWords = word(bytes + 16);
     const auto constantWords = word(bytes + 28);
     if (stage > 1 || word(bytes + 8) != kInstruction || word(bytes + 20) != stage ||
-        word(bytes + 24) != gpu::kLbGpuParticleStrideBytes || count > gpu::kLbGpuMaxInstructions ||
+        count > gpu::kLbGpuMaxInstructions ||
         constantWords > gpu::kLbGpuMaxConstantWords ||
         word(bytes + 48) > 1 || word(bytes + 52) != customStride || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
         gpu::gpuPacketBytes(count, constantWords) != static_cast<std::uint64_t>(size))
@@ -489,6 +494,7 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
     out.stride = static_cast<std::uint32_t>(stride);
     if (!base64(graph["base64"], kLbMaxRenderPacketText, out.packet))
         return reader.fail(where + ".base64", "missing or not canonical Base64 (at most 1 MiB)");
+    if (!resolveOperators(reader, graph, where, out.packet)) return false;
     auto layout = Layout{};
     if (!renderHeader(out.packet, layout) || (customWords && word(out.packet.data() + 52) != customWords))
         return reader.fail(where, "invalid Render-stage LGPK packet");
@@ -581,6 +587,7 @@ auto customTopology(Reader& reader, const json::Value& value, const std::string&
     }
     if (!base64(value["packet"], kLbMaxRenderPacketText, out.packet))
         return reader.fail(where + ".packet", "missing or not canonical Base64 (at most 1 MiB)");
+    if (!resolveOperators(reader, value, where, out.packet)) return false;
     auto layout = Layout{};
     if (!renderHeader(out.packet, layout)) return reader.fail(where + ".packet", "invalid Custom Topology packet");
     out.instructions = layout.count;

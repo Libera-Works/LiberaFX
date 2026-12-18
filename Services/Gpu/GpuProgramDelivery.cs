@@ -9,7 +9,12 @@ using LiberaFx.Services.Sprite;
 
 namespace LiberaFx.Services.Gpu;
 
-public sealed record GpuKernelPacket(string Id, KernelStage Stage, string Base64);
+public sealed record GpuKernelPacket(string Id, KernelStage Stage, string Base64)
+{
+    /// <summary>#294: the operators the packet uses by full name, and the packs (with their table hash) they come from.</summary>
+    public IReadOnlyList<GpuPacketOperator> Operators => GpuOperatorNames.Used(Base64);
+    public IReadOnlyList<GpuPacketPack> OperatorPacks => GpuOperatorNames.Packs;
+}
 public sealed record GpuMetaballSettings(double IsoLevel, double VoxelSize, int MaxGridResolution);
 /// <summary>#175 "builtin:decal": the GPU Decal Renderer's Max angle (degrees, (0, 180]).</summary>
 public sealed record GpuDecalSettings(double MaxAngle);

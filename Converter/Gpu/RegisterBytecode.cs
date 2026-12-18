@@ -292,7 +292,7 @@ public sealed class CompiledRegisterKernel
     public const uint PacketVersion = 1;
     /// <summary>
     /// LE packet header (#225, docs/design/vm-typed-values.md): magic 'LGPK'@0, version1@4, instruction bytes 32@8,
-    /// instruction count@12, register words@16, stage@20, particle stride80@24, constant words@28,
+    /// instruction count@12, register words@16, stage@20, instruction table hash@24 (#294, GpuOperatorNames.PacketHash), constant words@28,
     /// canonical big-endian GUID@32, default-age flag@48, custom float stride@52, records-events flag@56 (#175: 1 when
     /// an Event Points set reads the system), system Seed@60 (#213). The encoded instructions follow at 64, then the
     /// constant pool padded to 16 bytes; int/bool constants never pass through float conversion.
@@ -309,7 +309,7 @@ public sealed class CompiledRegisterKernel
         s[0] = (byte)'L'; s[1] = (byte)'G'; s[2] = (byte)'P'; s[3] = (byte)'K';
         void UInt(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset, 4), value);
         UInt(4, PacketVersion); UInt(8, InstructionStride); UInt(12, (uint)encoded.Instructions.Count); UInt(16, encoded.RegisterWords);
-        UInt(20, (uint)Stage); UInt(24, 80); UInt(28, (uint)encoded.Constants.Count);
+        UInt(20, (uint)Stage); UInt(24, GpuOperatorNames.BuiltInPacketHash); UInt(28, (uint)encoded.Constants.Count);
         KernelKey.TryWriteBytes(s.Slice(32, 16), bigEndian: true, out _);
         UInt(48, AdvanceDefaultAge ? 1u : 0u);
         UInt(52, CustomFloatStride);

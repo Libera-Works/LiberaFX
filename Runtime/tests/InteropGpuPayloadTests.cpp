@@ -3,6 +3,7 @@
 #include "liberafx/LbInteropGpuPayload.h"
 #include "liberafx/LbInteropPackage.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "liberafx/gpu/LbGpuInstructions.generated.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -272,7 +273,7 @@ auto delivery(const std::string& nodeId) -> std::string
         put(8, 32); // #225: 32-byte instructions, no constants
         put(16, 1);
         put(20, stage);
-        put(24, 80);
+        put(24, liberafx::gpu::kLbGpuBuiltInPacketHash);
         put(48, stage);
         auto hex = std::string{};
         for (auto* digit = id; *digit; ++digit)
@@ -294,14 +295,18 @@ auto delivery(const std::string& nodeId) -> std::string
         return out;
     };
     const auto spawn = "44444444-4444-4444-4444-444444444444", update = "55555555-5555-5555-5555-555555555555";
+    char table[9];
+    std::snprintf(table, sizeof(table), "%08x", liberafx::gpu::kLbGpuBuiltInTableHash);
+    const auto packs = R"("operators":[],"operatorPacks":[{"id":"libera.nodes.gpu","table":")" +
+        std::string(table) + R"("}],)";
     return R"({"nodeId":")" + nodeId + R"(","canonicalJson":"{}","metadata":{"version":1,"purpose":"SourceExport",)"
         R"("runtimeExecuted":false,"particleStride":80,"programId":"p","contentHash":)"
         R"("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a","capacity":10,"customFloatStride":0,)"
         R"("hasSpawnRate":true,"spawnRate":5,"dynamicSpawnRate":false,"resources":[],"kernels":[{"id":")" + std::string(spawn) +
         R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":1},{"id":")" + update + R"(","stage":"Update","threadsX":64,)"
         R"("dispatchGroupsX":1}],"flow":[{"id":"s","kind":"Spawn","kernelId":")" + spawn + R"("},{"id":"u","kind":"Update",)"
-        R"("kernelId":")" + update + R"("}]},"registerKernels":[{"id":")" + spawn + R"(","stage":"Spawn","base64":")" +
-        kernel(spawn, 0) + R"("},{"id":")" + update + R"(","stage":"Update","base64":")" + kernel(update, 1) +
+        R"("kernelId":")" + update + R"("}]},"registerKernels":[{"id":")" + spawn + R"(","stage":"Spawn",)" + packs + R"("base64":")" +
+        kernel(spawn, 0) + R"("},{"id":")" + update + R"(","stage":"Update",)" + packs + R"("base64":")" + kernel(update, 1) +
         R"("}],"resourceAssetPaths":{},"rendererBindingsVersion":1,"rendererBindings":[]})";
 }
 

@@ -22,7 +22,12 @@ public sealed record UnrealGpuBundle
 }
 
 /// <summary>One register packet: Base64 of the little-endian LGPK bytes.</summary>
-public sealed record UnrealGpuKernelPacket(string Id, KernelStage Stage, string Base64);
+public sealed record UnrealGpuKernelPacket(string Id, KernelStage Stage, string Base64)
+{
+    /// <summary>#294: the operators the packet uses by full name, and the packs (with their table hash) they come from.</summary>
+    public IReadOnlyList<GpuPacketOperator> Operators => GpuOperatorNames.Used(Base64);
+    public IReadOnlyList<GpuPacketPack> OperatorPacks => GpuOperatorNames.Packs;
+}
 public sealed record UnrealGpuRendererBinding(
     string FlowId, string Renderer = "builtin:sprite",
     string Material = "builtin:default-sprite-alpha", float SizeScale = 1)
@@ -31,7 +36,12 @@ public sealed record UnrealGpuRendererBinding(
     public UnrealGpuRenderGraph? RenderGraph { get; init; }
 }
 public sealed record UnrealGpuRenderOutput(string Id, int Offset, int Width, string Space);
-public sealed record UnrealGpuRenderGraph(string Base64, int Stride, IReadOnlyList<UnrealGpuRenderOutput> Outputs);
+public sealed record UnrealGpuRenderGraph(string Base64, int Stride, IReadOnlyList<UnrealGpuRenderOutput> Outputs)
+{
+    /// <summary>#294: the operators the packet uses by full name, and the packs (with their table hash) they come from.</summary>
+    public IReadOnlyList<GpuPacketOperator> Operators => GpuOperatorNames.Used(Base64);
+    public IReadOnlyList<GpuPacketPack> OperatorPacks => GpuOperatorNames.Packs;
+}
 
 public static class UnrealGpuExporter
 {

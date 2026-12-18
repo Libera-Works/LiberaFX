@@ -2,7 +2,7 @@
 
 // Internal to the GPU payload reader (liberafx/gpu/LbGpuPayload.h): LbGpuPayload.cpp (scope, render configuration
 // bindings, generated draw bindings, Local Field), LbGpuPayloadProgram.cpp (programs, resources, renderers),
-// LbGpuPayloadPacket.cpp (LGPK validation), LbGpuPayloadTopology.cpp (topology draws, Field sources, Particle
+// LbGpuPayloadPacket.cpp (LGPK validation), LbGpuPayloadOperators.cpp (operator names, #294), LbGpuPayloadTopology.cpp (topology draws, Field sources, Particle
 // Fields), LbGpuPayloadFluid.cpp (Fluid 2D / 3D) and LbGpuPayloadCodec.cpp (SHA-256, Base64, ids, JSON text).
 
 #include "liberafx/gpu/LbGpuPayload.h"
@@ -47,6 +47,10 @@ auto path(const std::string& base, std::size_t index) -> std::string;
 auto rows(const json::Value& value, std::size_t count, std::vector<Id>& out) noexcept -> bool;
 // An optional "bounds" (absent: none) and a required-or-absent "target", by the draw description rules.
 auto bounds(Reader& reader, const json::Value& item, const std::string& where, std::optional<draw::Bounds>& out) -> bool;
+
+// #294: the packet's operator names (carrier's operators and operatorPacks) to table's numbers (LbGpuPayloadOperators.cpp).
+auto resolveOperators(Reader& reader, const json::Value& carrier, const std::string& where,
+    std::vector<std::uint8_t>& packet, const OperatorTable& table = builtInOperatorTable()) -> bool;
 
 // A Render-stage packet ({base64, stride, outputs}) for a renderer kind, or the Ribbon layout when ribbon is set.
 // customWords: the CustomData words per particle the packet may read as attributes 12.. (a CPU sprite's customStride,

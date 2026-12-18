@@ -407,6 +407,7 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
         const auto maximumText = 4 * ((gpu::gpuPacketBytes(gpu::kLbGpuMaxInstructions, gpu::kLbGpuMaxConstantWords) + 2) / 3);
         if (!base64(entry["base64"], static_cast<std::size_t>(maximumText), kernel.packet))
             return reader.fail(at + ".base64", "missing, oversized or not canonical Base64");
+        if (!resolveOperators(reader, entry, at, kernel.packet)) return false;
         auto message = std::string{};
         const auto valid = validateKernelPacket(kernel.packet.data(), kernel.packet.size(), kernel.id,
             static_cast<std::uint32_t>(stage), out.customFloatStride, uses[static_cast<std::size_t>(stage)], &message);

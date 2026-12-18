@@ -26,6 +26,7 @@ add_library(liberafx_runtime STATIC
     Core/LbGpuPayload.cpp
     Core/LbGpuPayloadCodec.cpp
     Core/LbGpuPayloadFluid.cpp
+    Core/LbGpuPayloadOperators.cpp
     Core/LbGpuPayloadPacket.cpp
     Core/LbGpuPayloadProgram.cpp
     Core/LbGpuBatch.cpp

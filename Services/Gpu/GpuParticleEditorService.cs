@@ -202,7 +202,12 @@ public static class GpuParticleEditorService
         if (value is null || value.Value.GetRawText() == "{}")
             return InitialState(id, kind ?? Kind);
         if (!IsStateValue(value.Value)) throw new InvalidDataException("Invalid GPU workspace state.");
-        return value.Value.Deserialize<GpuEditorState>(Json)!;
+        try { return value.Value.Deserialize<GpuEditorState>(Json)!; }
+        catch (JsonException exception) when (value.Value.TryGetProperty("program", out var program) &&
+            GpuOperatorNames.Problem(program) is not null)
+        {
+            throw new JsonException($"GPU Particle {id:D}: {GpuOperatorNames.Problem(program)}", exception);
+        }
     }
 #if !LIBERAFX_CONVERTER
     public static GpuProgram ReadProgram(GraphNodeViewModel node) => ReadState(node).Program;
@@ -888,10 +893,15 @@ public static class GpuParticleEditorService
             // The register packets the shared interpreter runs (shader SDK module GpuParticle); there is no per-effect shader.
             "packets" => System.Text.Json.JsonSerializer.Serialize(new
             {
-                kernels = compiled.RegisterKernels.Select(kernel => new
+                kernels = compiled.RegisterKernels.Select(kernel =>
                 {
-                    id = kernel.KernelId, stage = kernel.Stage.ToString(),
-                    base64 = Convert.ToBase64String(kernel.SerializeLittleEndian())
+                    var base64 = Convert.ToBase64String(kernel.SerializeLittleEndian());
+                    return new
+                    {
+                        id = kernel.KernelId, stage = kernel.Stage.ToString(), base64,
+                        operators = GpuOperatorNames.Used(base64).Select(item => new { op = item.Op, name = item.Name }),
+                        operatorPacks = GpuOperatorNames.Packs.Select(pack => new { id = pack.Id, table = pack.Table })
+                    };
                 })
             }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }),
             _ => throw new ArgumentException("Format must be json or packets.")

@@ -207,6 +207,7 @@ public sealed record GpuCurveData
 public sealed record GpuNode
 {
     public string Id { get; init; } = "";
+    [JsonConverter(typeof(GpuOpJsonConverter))]
     public GpuOp Op { get; init; }
     public GpuType Type { get; init; }
     public List<string> Inputs { get; init; } = [];

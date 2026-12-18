@@ -60,7 +60,12 @@ public static class CustomTopologyCompilation
     /// The GPU form of a Custom Topology: a Render-stage register packet (GpuTopologyCustom runs it
     /// once per live particle), its output row and the inputs as (kind, pick, parameter, 0) per slot.
     /// </summary>
-    public sealed record GpuProgram(string Packet, int Stride, int LinkTo, int Width, int Color, bool Wrap, double[] Inputs);
+    public sealed record GpuProgram(string Packet, int Stride, int LinkTo, int Width, int Color, bool Wrap, double[] Inputs)
+    {
+        /// <summary>#294: the operators the packet uses by full name, and the packs (with their table hash) they come from.</summary>
+        public IReadOnlyList<LiberaFx.Converter.Gpu.GpuPacketOperator> Operators => LiberaFx.Converter.Gpu.GpuOperatorNames.Used(Packet);
+        public IReadOnlyList<LiberaFx.Converter.Gpu.GpuPacketPack> OperatorPacks => LiberaFx.Converter.Gpu.GpuOperatorNames.Packs;
+    }
 
     public static GpuProgram CompileGpu(GraphNodeSnapshot custom, IReadOnlyList<LiberaFx.Converter.Gpu.AttributeDeclaration> attributes)
     {

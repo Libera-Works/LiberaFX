@@ -1,4 +1,5 @@
 #include "../LiberaGpuState.h"
+#include "liberafx/gpu/LbGpuInstructions.generated.h"
 #include "LiberaTestSkip.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -53,7 +54,7 @@ void TestHeader(TArray<uint8>& bytes, uint32 count, uint32 registerWords, uint32
     TestWord(bytes, 12, count);
     TestWord(bytes, 16, registerWords);
     TestWord(bytes, 20, stage);
-    TestWord(bytes, 24, 80);
+    TestWord(bytes, 24, liberafx::gpu::kLbGpuBuiltInPacketHash);
     TestWord(bytes, 28, constants);
     TestWord(bytes, 48, stage);
 }

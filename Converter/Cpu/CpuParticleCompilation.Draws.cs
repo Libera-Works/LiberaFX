@@ -448,6 +448,8 @@ public static partial class CpuParticleCompilation
         return (new
         {
             base64 = compiled.Program.Base64,
+            operators = compiled.Program.Operators,
+            operatorPacks = compiled.Program.OperatorPacks,
             stride = compiled.Program.Stride,
             outputs = compiled.Program.Outputs.Select(output => new { id = output.Id, offset = output.Offset, width = output.Width, space = output.Space }),
             customStride = compiled.CustomStride,

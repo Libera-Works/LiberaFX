@@ -11,7 +11,12 @@ namespace LiberaFx.Services.Gpu;
 public sealed record GpuRenderOutput(string Id, int Offset, int Width, string Space);
 
 /// <summary>A compiled GPU Render Graph: one Render-stage register packet plus its output row layout.</summary>
-public sealed record GpuRenderProgram(string Base64, int Stride, IReadOnlyList<GpuRenderOutput> Outputs);
+public sealed record GpuRenderProgram(string Base64, int Stride, IReadOnlyList<GpuRenderOutput> Outputs)
+{
+    /// <summary>#294: the operators the packet uses by full name, and the packs (with their table hash) they come from.</summary>
+    public IReadOnlyList<GpuPacketOperator> Operators => GpuOperatorNames.Used(Base64);
+    public IReadOnlyList<GpuPacketPack> OperatorPacks => GpuOperatorNames.Packs;
+}
 
 /// <summary>
 /// GPU renderers are ordinary renderer nodes with a Render Graph, kept in the GPU Particle's

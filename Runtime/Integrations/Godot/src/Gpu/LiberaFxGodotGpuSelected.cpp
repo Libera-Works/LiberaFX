@@ -1,5 +1,6 @@
 // Verification only (LIBERAFX_GODOT_TEST_HOOKS): selected-frame staging, commit and readback.
 #include "LiberaFxGodotGpuPool.h"
+#include "liberafx/gpu/LbGpuInstructions.generated.h"
 #include "LiberaFxGodotGpuImpl.h"
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
@@ -399,7 +400,7 @@ auto PackageGpuRenderer::Impl::createSelectedFixture(SelectedFrame& output, Stri
         putWord(packet.ptrw() + 8, kLbInstructionBytes);
         putWord(packet.ptrw() + 16, 1);
         putWord(packet.ptrw() + 20, stage);
-        putWord(packet.ptrw() + 24, kLbParticleStride);
+        putWord(packet.ptrw() + 24, liberafx::gpu::kLbGpuBuiltInPacketHash);
         putWord(packet.ptrw() + 48, stage == 1 ? 1u : 0u);
     }
     auto root = std::shared_ptr<Emitter>(new Emitter(makeEmitter(std::move(config))),

@@ -1,6 +1,7 @@
 // #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): the codec, the LGPK validator and the scope rules on hand-built
 // payloads, and (with a fixture directory) every GPU scope of every compiled package there.
 #include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/gpu/LbGpuInstructions.generated.h"
 #include "liberafx/LbSpawnablePackage.h"
 
 #include <array>
@@ -58,7 +59,7 @@ auto kernel(const std::string& id, std::uint32_t stage) -> std::vector<std::uint
     put(bytes, 8, 32);
     put(bytes, 16, 1);
     put(bytes, 20, stage);
-    put(bytes, 24, 80);
+    put(bytes, 24, gpu::kLbGpuBuiltInPacketHash);
     const auto key = kernelKey(id);
     std::memcpy(bytes.data() + 32, key.data(), key.size());
     put(bytes, 48, stage == 1 ? 1u : 0u);
@@ -76,6 +77,7 @@ auto renderPacket(std::uint32_t uniform = 0) -> std::vector<std::uint8_t>
     put(bytes, 12, 2);
     put(bytes, 16, 1);
     put(bytes, 20, 2);
+    put(bytes, 24, gpu::kLbGpuBuiltInPacketHash);
     put(bytes, 28, 1);
     constexpr auto constantZero = 0x80000000u; // pool word 0, Float
     put(bytes, 64 + 0, uniform != 0 ? 2u : 3u);
@@ -106,6 +108,13 @@ const std::string spriteOutputs = R"([{"id":"position","offset":0,"width":3},{"i
     R"({"id":"up","offset":6,"width":3},{"id":"size","offset":9,"width":2},{"id":"color","offset":11,"width":4},)"
     R"({"id":"custom","offset":15,"width":1}])";
 
+// #294: the node packs and operator names beside every packet; the render packets use operators 2 or 3, and 18.
+const std::string packs = R"("operatorPacks":[{"id":"libera.nodes.gpu","table":")" +
+    operatorTableText(builtInOperatorTable()[0].table) + R"("}])";
+const std::string noOperators = packs + R"(,"operators":[])";
+const std::string renderOperators = packs +
+    R"(,"operators":[{"op":2,"name":"libera.nodes.gpu/ReadUniform"},{"op":3,"name":"libera.nodes.gpu/Add"},{"op":18,"name":"libera.nodes.gpu/WriteAttribute"}])";
+
 auto delivery() -> std::string
 {
     const auto hash = sha256Hex(reinterpret_cast<const std::uint8_t*>("{}"), 2);
@@ -117,7 +126,7 @@ auto delivery() -> std::string
         R"("contentHash":")" + hash + R"(","capacity":100,"customFloatStride":0,"hasSpawnRate":true,"spawnRate":10,)"
         R"("dynamicSpawnRate":false,"unknownKey":[1,2],"kernels":)" + kernels + R"(,"flow":)" + flow + R"(,"resources":[]})";
     auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:default-sprite-additive","sizeScale":2,)"
-        R"("frameBlend":true,"renderGraph":{"base64":")" + base64(renderPacket()) + R"(","stride":16,"outputs":)" + spriteOutputs +
+        R"("frameBlend":true,"renderGraph":{"base64":")" + base64(renderPacket()) + R"(",)" + renderOperators + R"(,"stride":16,"outputs":)" + spriteOutputs +
         R"(},"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","extent":[1,2,3]}})";
     auto topology = R"([{"nodeId":")" + row1 + R"(","rule":"trail","trailPoints":8,"maxAge":1,"maxSegment":0,"tailWidth":0,)"
         R"("tailAlpha":1,"minDistance":0,"subdivisions":1,"center":[0,0,0],"width":0.1,"tint":[1,1,1,1],"cameraFacing":true,)"
@@ -125,8 +134,8 @@ auto delivery() -> std::string
         R"("sizeScale":1,"radius":0,"maxNeighbors":0,"maxDistance":0,"metric":0,"falloff":0,"aggregate":0,"passes":0,)"
         R"("blendWeight":0,"includeSelf":false,"filterLength":0}])";
     return R"({"programSequence":1,"nodeId":")" + program1 + R"(","canonicalJson":"{}","metadata":)" + metadata +
-        R"(,"registerKernels":[{"id":")" + spawnKernel + R"(","stage":"Spawn","base64":")" + base64(kernel(spawnKernel, 0)) +
-        R"("},{"id":")" + updateKernel + R"(","stage":"Update","base64":")" + base64(kernel(updateKernel, 1)) +
+        R"(,"registerKernels":[{"id":")" + spawnKernel + R"(","stage":"Spawn",)" + noOperators + R"(,"base64":")" + base64(kernel(spawnKernel, 0)) +
+        R"("},{"id":")" + updateKernel + R"(","stage":"Update",)" + noOperators + R"(,"base64":")" + base64(kernel(updateKernel, 1)) +
         R"("}],"resourceAssetPaths":{},"rendererBindingsVersion":1,"rendererBindings":[)" + renderer +
         R"(],"topologyDraws":)" + topology + R"(,"fieldSource":{"tags":["Wind"],"cell":0.5,"slots":1024}})";
 }
@@ -327,6 +336,59 @@ void packets()
     require(randomAt(uintConstant(1), uintConstant(2)) == Result::InvalidBinary);
 }
 
+// #294: operator names become the engine's numbers at load; a table that does not match is refused by pack name.
+void operatorNames()
+{
+    const auto& builtIn = builtInOperatorTable();
+    require(builtIn.size() == 1 && builtIn[0].id == "libera.nodes.gpu");
+    auto error = draw::DescribeError{};
+    const auto resolve = [&](const std::string& carrier, std::vector<std::uint8_t>& bytes, const OperatorTable& table) {
+        return resolvePacketOperators(carrier.data(), carrier.size(), bytes, table, &error);
+    };
+    const auto says = [&](const char* text) { return error.message.find(text) != std::string::npos; };
+    require(packetTableHash({{"libera.nodes.gpu", builtIn[0].table}}) == gpu::kLbGpuBuiltInPacketHash);
+    // The built-in pack: nothing is rewritten.
+    auto bytes = renderPacket();
+    require(resolve("{" + renderOperators + "}", bytes, builtIn) == Result::Ok && bytes == renderPacket());
+    // Another table: refused, and the pack is named; so is a packet whose header disagrees with its packs.
+    auto other = builtIn;
+    other[0].table ^= 1u;
+    require(resolve("{" + renderOperators + "}", bytes, other) == Result::UnsupportedBinary &&
+        says("'libera.nodes.gpu' does not match this engine's shaders"));
+    put(bytes, 24, 80);
+    require(resolve("{" + renderOperators + "}", bytes, builtIn) == Result::UnsupportedBinary && says("libera.nodes.gpu"));
+    auto use = PacketUse{};
+    auto message = std::string{};
+    auto simulation = kernel(spawnKernel, 0);
+    put(simulation, 24, 80);
+    require(validateKernelPacket(simulation.data(), simulation.size(), spawnKernel, 0, 0, use, &message) == Result::UnsupportedBinary &&
+        message.find("libera.nodes.gpu") != std::string::npos);
+    // Missing lists, an operator without a name, an unknown name.
+    bytes = renderPacket();
+    require(resolve("{}", bytes, builtIn) == Result::InvalidBinary && says("operatorPacks"));
+    require(resolve("{" + noOperators + "}", bytes, builtIn) == Result::InvalidBinary && says("operator number 3"));
+    require(resolve("{" + replace(renderOperators, "/Add", "/Nothing") + "}", bytes, builtIn) == Result::UnsupportedBinary &&
+        says("libera.nodes.gpu/Nothing"));
+    require(resolve("{" + replace(renderOperators, "\"libera.nodes.gpu/Add", "\"studio.nodes.fx/Add") + "}", bytes, builtIn) ==
+        Result::InvalidBinary && says("studio.nodes.fx/Add"));
+    // A project pack (#293) whose numbers moved since the package was made: names keep it working.
+    auto table = builtIn;
+    table.push_back({"studio.nodes.fx", 0x1234abcdu, {{"Twist", 1030u}}});
+    auto packed = renderPacket();
+    put(packed, 64, 1024u);
+    put(packed, 24, packetTableHash({{"studio.nodes.fx", 0x1234abcdu}, {"libera.nodes.gpu", builtIn[0].table}}));
+    const auto carrier = "{" + replace(replace(renderOperators, R"({"op":3,"name":"libera.nodes.gpu/Add"})",
+        R"({"op":1024,"name":"studio.nodes.fx/Twist"})"), R"("}],"operators")",
+        R"("},{"id":"studio.nodes.fx","table":"1234abcd"}],"operators")") + "}";
+    auto moved = packed;
+    require(resolve(carrier, moved, table) == Result::Ok);
+    auto expected = packed;
+    put(expected, 64, 1030u);
+    require(moved == expected);
+    moved = packed;
+    require(resolve(carrier, moved, builtIn) == Result::UnsupportedBinary && says("'studio.nodes.fx'"));
+}
+
 void rules()
 {
     auto payload = ScopePayload{};
@@ -396,6 +458,11 @@ void rules()
         rejects(withPrograms(padded, padded.substr(0, padded.size() - 2) + "B="), "Base64");
         rejects(withPrograms(padded, padded + "===="), "Base64");
     }
+    // #294: every packet of a package is checked against this engine's instruction table, by pack.
+    rejects(withPrograms(renderOperators, replace(renderOperators, operatorTableText(builtInOperatorTable()[0].table), "00000000")),
+        "node pack 'libera.nodes.gpu' does not match");
+    rejects(withPrograms(renderOperators, replace(renderOperators, "\"id\":\"libera.nodes.gpu\"", "\"id\":\"studio.nodes.fx\"")),
+        "node pack 'studio.nodes.fx' is not in");
     // Constraints: solver words inside the custom attributes (the stride is 0 here).
     rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":{"stretchTopology":"Links","bendTopology":"",)"
         R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"plane":[0,0,0,0],"idOffset":0,)"
@@ -635,6 +702,7 @@ int main(int argc, char** argv)
 {
     codec();
     packets();
+    operatorNames();
     rules();
     rendererRules();
     standalone();
