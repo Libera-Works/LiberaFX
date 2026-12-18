@@ -267,8 +267,15 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
             inputColumns[input] = plan.column(plan.inputs[step.firstInput + input]);
         float* outputColumns[kLbCustomMaxOutputs * 16];
         for (auto word = 0u; word < outputWords; ++word) outputColumns[word] = plan.column(step.output + word);
+#if defined(LIBERAFX_PHASE_TIMERS)
+        // #292 measure: gather / body / write-back cycles of each particle (timer builds only).
+        auto gather = std::uint64_t{}, body = std::uint64_t{}, write = std::uint64_t{};
+#endif
         for (auto p = std::size_t{}; p < size; ++p)
         {
+#if defined(LIBERAFX_PHASE_TIMERS)
+            const auto t0 = phase_timers::cycleCounter();
+#endif
             const auto slot = particles[p];
             for (auto input = 0u; input < descriptor->inputCount; ++input)
                 for (auto word = 0u; word < inputSlots[input].words; ++word)
@@ -277,11 +284,37 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
             setCurrent(slot);
             invocation.time = particleData.age[slot];
             invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[slot]);
+#if defined(LIBERAFX_PHASE_TIMERS)
+            const auto t1 = phase_timers::cycleCounter();
+#endif
             const auto status = call(slot);
+#if defined(LIBERAFX_PHASE_TIMERS)
+            const auto t2 = phase_timers::cycleCounter();
+#endif
             if (status != Result::Ok) return status;
             if (!finiteOutputs(1, [&](std::uint32_t word, std::size_t) { return outputs[word]; })) return Result::NonFinite;
             for (auto word = 0u; word < outputWords; ++word) std::memcpy(outputColumns[word] + p, outputs + word, sizeof(float));
+#if defined(LIBERAFX_PHASE_TIMERS)
+            const auto t3 = phase_timers::cycleCounter();
+            gather += t1 - t0;
+            body += t2 - t1;
+            write += t3 - t2;
+#endif
         }
+#if defined(LIBERAFX_PHASE_TIMERS)
+        {
+            auto& steps = phase_timers::stepTotals();
+            const auto op = (descriptor->typeId[15] | (descriptor->typeId[14] & 3u) << 8) % phase_timers::kLbStepOps;
+            steps.callGather[op] += gather;
+            steps.callBody[op] += body;
+            steps.callWrite[op] += write;
+            steps.callParticles[op] += size;
+            const auto* named = descriptor->function == System::invoke && descriptor->context != nullptr
+                ? static_cast<const Callback*>(descriptor->context) : nullptr;
+            steps.callOperation[op] = named != nullptr ? named->operation : UINT32_MAX;
+            std::memcpy(steps.callTypeId[op], descriptor->typeId, 16);
+        }
+#endif
         return Result::Ok;
     };
     const auto* callback = descriptor->function == System::invoke && descriptor->context != nullptr

@@ -78,6 +78,15 @@ struct StepTotals
     // #270: by the step's change class (cpu_particle_detail::ValueChange: constant, instance, frame, particle).
     std::uint64_t classCycles[4]{};
     std::uint64_t classBlocks[4]{};
+    // #292: per-particle Calls (kind Call) by the same key: cycles gathering the inputs from the columns (and setting
+    // the current particle), in the node body, and checking and writing the outputs back; the Core particle operation
+    // (Callback::operation, or UINT32_MAX for another node) and the node's type id, to name the row.
+    std::uint64_t callGather[kLbStepOps]{};
+    std::uint64_t callBody[kLbStepOps]{};
+    std::uint64_t callWrite[kLbStepOps]{};
+    std::uint64_t callParticles[kLbStepOps]{};
+    std::uint32_t callOperation[kLbStepOps]{};
+    std::uint8_t callTypeId[kLbStepOps][16]{};
 };
 
 inline auto cycleCounter() noexcept -> std::uint64_t

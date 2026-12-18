@@ -173,6 +173,35 @@ int main(int argc, char** argv)
         if (!rows.empty()) std::cout << "step_kind,op,kcycles_per_frame,blocks_per_frame,particles_per_frame,column_words_per_frame\n";
         for (const auto& row : rows)
             std::cout << row.kind << ',' << row.op << ',' << row.cycles / 1000 << ',' << row.blocks << ',' << row.particles << ',' << row.words << '\n';
+        // #292: per-particle Calls split into gathering the inputs, the node body and writing back, in cycles per
+        // particle; the counter's own cost (a back-to-back pair) is printed so it can be taken off each part.
+        auto calls = std::vector<std::size_t>{};
+        for (auto op = std::size_t{}; op < phase_timers::kLbStepOps; ++op)
+            if (steps.callParticles[op] != 0) calls.push_back(op);
+        std::sort(calls.begin(), calls.end(), [&](std::size_t a, std::size_t b) {
+            return steps.callGather[a] + steps.callBody[a] + steps.callWrite[a] > steps.callGather[b] + steps.callBody[b] + steps.callWrite[b];
+        });
+        if (!calls.empty())
+        {
+            auto pair = std::uint64_t{};
+            for (auto i = 0; i < 1000; ++i)
+            {
+                const auto a = phase_timers::cycleCounter();
+                pair += phase_timers::cycleCounter() - a;
+            }
+            std::cout << "counter_pair_cycles," << static_cast<double>(pair) / 1000 << '\n'
+                      << "call_op,operation,type_id,particles_per_frame,gather_cycles_per_particle,body_cycles_per_particle,write_cycles_per_particle\n";
+        }
+        for (const auto op : calls)
+        {
+            const auto n = static_cast<double>(steps.callParticles[op]);
+            std::cout << op << ',';
+            if (steps.callOperation[op] == UINT32_MAX) std::cout << "node"; else std::cout << "0x" << std::hex << steps.callOperation[op] << std::dec;
+            std::cout << ',';
+            for (const auto byte : steps.callTypeId[op]) std::cout << std::hex << std::setw(2) << std::setfill('0') << unsigned{byte};
+            std::cout << std::dec << std::setfill(' ') << std::setprecision(1) << ',' << n / frames << ',' << steps.callGather[op] / n << ','
+                      << steps.callBody[op] / n << ',' << steps.callWrite[op] / n << std::setprecision(4) << '\n';
+        }
         // #270: the value steps by how often their result can change (docs/design/vm-speed.md B).
         if (!rows.empty()) std::cout << "step_changes,kcycles_per_frame,blocks_per_frame\n";
         constexpr const char* kChanges[4] = {"constant", "instance", "frame", "particle"};
