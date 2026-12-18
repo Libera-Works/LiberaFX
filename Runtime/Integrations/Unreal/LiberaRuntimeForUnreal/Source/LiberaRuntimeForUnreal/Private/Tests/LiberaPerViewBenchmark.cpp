@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
@@ -23,6 +24,7 @@
 // finish = the render thread and the GPU after that, of which gpu = waiting for the GPU. One view must cost what it did before per-view evaluation: run the
 // same test on both builds. Reports only; needs a quiet machine (the measure lock) and a real RHI.
 //   -LiberaDrawOrderFixtures=<dir>  -LiberaCpuSpriteParityPackage=<comparison/engine-fountain-sim-1k.lfxp>
+//   -LiberaOneView: one view only (a short before/after run)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPerViewBenchmark, "Libera.Runtime.Benchmark.PerView",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::PerfFilter)
 
@@ -49,7 +51,7 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
     // One view first for every draw: two views leave more primitives and a larger GPU Scene behind, which the next case
     // would pay for. Repeated, so a slow stretch of the machine shows as a spread.
     constexpr auto kLbRepeats = 2;
-    for (auto viewCount = 1; viewCount <= 2; ++viewCount)
+    for (auto viewCount = 1; viewCount <= (FParse::Param(FCommandLine::Get(), TEXT("LiberaOneView")) ? 1 : 2); ++viewCount)
     for (auto repeat = 0; repeat < kLbRepeats; ++repeat)
     for (const auto& item : cases)
     {
@@ -86,6 +88,10 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 view->bAlwaysPersistRenderingState = true;
                 views.Add(view);
             }
+            // A camera-facing ribbon starts with a camera: the first view's.
+            auto* lens = NewObject<UCameraComponent>(views[0]->GetOwner());
+            lens->SetupAttachment(views[0]);
+            lens->RegisterComponent();
             for (auto index = 0; index < item.Effects; ++index)
             {
                 auto* actor = world->SpawnActor<AActor>();
@@ -96,6 +102,7 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
                 effect->bAutoPlay = false;
                 effect->Package = package;
+                effect->EffectCameraOverride = lens;
                 actor->AddInstanceComponent(effect);
                 effect->RegisterComponent();
                 if (!TestEqual(*(TEXT("Play: ") + effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;

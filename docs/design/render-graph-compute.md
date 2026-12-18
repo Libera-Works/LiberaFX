@@ -371,7 +371,7 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 | 4. LOD Fade read by the material (quality-lod.md §8.2.9) | Built in every engine; the Render Graph node is gone (branch `feat/285-ribbons`). |
 | 5. CPU ribbons, CPU metaballs, Unity GPU ribbons | Built (`feat/285-ribbons`; camera-views.md, "Status (2026-12-18)"). |
 | 6. C ABI, MCP, docs | Done for stages 1 to 4. The C ABI needed no new function; a test evaluates one graph for two cameras. |
-| 7. Timings | Unreal and Godot measured (below). |
+| 7. Timings | Unreal, Godot and Unity measured (below). |
 
 Unreal 5.9, `Libera.Runtime.Benchmark.PerView`, ms per frame (effects, views and GPU), mean of four medians, builds in
 the order A B C C B A. Before = batch/11; after = the branch with stages 1 to 4 (stage 1 alone measures the same).
@@ -406,6 +406,42 @@ Godot 4.8, ms per frame, mean of four medians, before = batch/11 without #285 (c
 | No effect | 0.31 | 0.39 | 0.51 | 0.53 |
 
 The same within the noise (the empty scene alone differs by 0.08 ms): Godot already made one copy per camera.
+
+**CPU ribbons and metaballs** (stage 5, 2026-12-19). ms per frame, mean of the medians, before = batch/11 (9ccf6b5b6),
+after = `feat/285-ribbons` (01380a13c). `CpuRibbonFaceCamera` (camera-facing) and `direct-metaball` (does not read the
+camera). Builds alternate in each series.
+
+| Engine, draw | 1 view, before | 1 view, after | 2 views, before | 2 views, after |
+|---|---|---|---|---|
+| Unreal 5.9, 16 ribbons | 4.46 | 4.45 | 13.7 | 15.0 |
+| Unreal 5.9, 64 ribbons | 12.61 | 12.59 | 42.2 | 47.2 |
+| Unreal 5.9, 16 metaballs | 17.19 | 17.15 | 26.6 | 26.1 |
+| Godot 4.8, 16 ribbons | 1.14 | 1.14 | 1.19 | 1.86 |
+| Godot 4.8, 4 metaballs | 3.88 | 3.79 | 4.03 | 3.84 |
+| Unity 6000.3, 16 ribbons | 1.62 | 1.57 | 1.92 | 2.45 |
+| Unity 6000.3, 4 metaballs | 6.50 | 6.53 | 6.77 | 6.85 |
+
+- Samples: Unreal 1 view 8, Unreal 2 views 2 (one run per build, so a rough figure), Godot and Unity 4.
+- One view costs what it did in every engine.
+- With two views, "before" drew the second view with the first one's facing. A ribbon now builds one strip per view; a
+  metaball that does not read the camera stays one mesh and costs the same.
+- Unreal's times rise within a run in both builds (the same 16 ribbons: 3.8 ms, then 5.1 ms later in the run), so
+  compare only the two builds, not the rows with each other or with the first table.
+- Unreal: `Libera.Runtime.Benchmark.PerView` with these packages in its slots (a fixtures folder of their own: the test
+  runner's own arguments win over `-Extra`), and `-LiberaOneView` for the 1-view series.
+
+Unity 6000.3, the other draws, four samples; "before #285" = c44b9ee24:
+
+| Draw | 1 view, before #285 | 1 view, batch/11 | 1 view, after | 2 views, before #285 | 2 views, batch/11 | 2 views, after |
+|---|---|---|---|---|---|---|
+| 64 effects of one CPU sprite | 2.05 | 2.08 | 1.99 | 9.31 | 9.21 | 8.83 |
+| 16 effects of 1,000 CPU particles | 3.44 | 3.70 | 3.67 | 29.7 | 30.5 | 29.9 |
+| 16 effects of a GPU model that does not read the view | 2.29 | 2.21 | 2.21 | 3.81 | 3.81 | 3.72 |
+| 16 effects of GPU particles | 2.40 | 2.35 | 2.37 | 4.15 | 3.63 | 3.81 |
+| No effect | 0.48 | 0.50 | 0.41 | 0.70 | 0.70 | 0.59 |
+
+- A second camera on 1,000 CPU particles costs about 26 ms in all three builds, so it predates #285. Cause not
+  investigated.
 
 **Becomes deletable on compute platforms:** the CPU sprite / model instance builds, CPU ribbon strip generation and
 upload, the CPU metaball mesh upload, and per-engine copies of facing math. The CPU VM and builders stay as the
