@@ -357,6 +357,7 @@
         "Services/Compilation/VfxProgram*.cs",
         "Services/Compilation/VmOperations.generated.cs",
         "Tests/LfxbReader.cs",
+        "Tests/VmIrReportTool.cs",
         "Services/Compilation/EffectBinary.cs",
         "Services/Compilation/RerouteLowering.cs",
         "Services/Compilation/TimeOutputLowering.cs",

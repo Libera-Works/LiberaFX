@@ -8,7 +8,8 @@ public sealed record VfxIrReport(bool Optimized, int Nodes, int InstructionsBefo
     int CodeWordsBefore, int CodeWordsAfter, int ValueWordsBefore, int ValueWordsAfter, int ConstantWordsBefore,
     int ConstantWordsAfter, int AttributeReadsBefore, int AttributeReadsAfter, int BytesBefore, int BytesAfter,
     int MergedReads = 0, int SharedValues = 0, int RemovedUnused = 0, int UnusedMayFail = 0,
-    int ConstantMoves = 0, int ConstantMovesGone = 0, int DryInstructionsGone = 0);
+    int ConstantMoves = 0, int ConstantMovesGone = 0, int DryInstructionsGone = 0,
+    int BatchColumns = 0, int BatchColumnsReused = 0);
 
 public sealed partial class VfxProgram
 {
@@ -54,7 +55,54 @@ public sealed partial class VfxProgram
         t_irReports?.Invoke(new(options.Optimize, _typedInstructions.Length, instructionsBefore, instructionsAfter,
             codeBefore, codeAfter, valuesBefore, valuesAfter, constantsBefore, constantsAfter, reads,
             readsAfter, before.Length, after.Length, ir.MergedReads, ir.SharedValues, ir.RemovedUnused, ir.UnusedMayFail,
-            moves, movesGone, dryGone));
+            moves, movesGone, dryGone, IrColumns(ir, reuse: false), IrColumns(ir, reuse: true)));
+    }
+
+    // Estimate of the CPU particle batch plan's columns (LbCpuParticleBatch.cpp decodeBatch): every result block of a
+    // node with code gets fresh columns, and every distinct constant source its own. With reuse, a block's columns are
+    // free again after its last reader; a Signal node's inputs (commands) are read after every value, so they stay.
+    private static int IrColumns(ProgramIr ir, bool reuse)
+    {
+        var plans = ir.Plans;
+        var owners = new int[plans.Length][];
+        var lastUse = Enumerable.Repeat(-1, plans.Length).ToArray();
+        var constants = new HashSet<string>();
+        var constantColumns = 0;
+        int Owner(Operand operand) => operand.Constant >= 0 || operand.Node < 0 ? -1 : owners[operand.Node][operand.Port];
+        for (var index = 0; index < plans.Length; index++)
+        {
+            var plan = plans[index];
+            foreach (var source in plan.Sources)
+            {
+                if (source.Constant >= 0)
+                {
+                    if (!plan.HasCode) continue;
+                    var constant = plan.Constants[source.Constant];
+                    var key = string.Join(",", constant.Values.Select(BitConverter.DoubleToInt64Bits)) + "|" + (int)constant.Type;
+                    if (constant.Pmap || constants.Add(key)) constantColumns += VmOperations.TypeWords[(int)constant.Type];
+                    continue;
+                }
+                var owner = Owner(source);
+                if (owner >= 0) lastUse[owner] = plan.Kind == 3 ? int.MaxValue : Math.Max(lastUse[owner], index);
+            }
+            owners[index] = plan.Outputs.Select(output => output.AliasConstant >= 0 ? -1 :
+                output.AliasOperand >= 0 ? Owner(plan.Sources[output.AliasOperand]) : index).ToArray();
+        }
+        var live = 0;
+        var peak = 0;
+        var frees = new List<int>[plans.Length];
+        for (var index = 0; index < plans.Length; index++)
+        {
+            foreach (var freed in frees[index] ?? []) live -= plans[freed].ResultWords;
+            var plan = plans[index];
+            if (!plan.HasCode || plan.ResultWords == 0) continue;
+            live += plan.ResultWords;
+            peak = Math.Max(peak, live);
+            if (reuse && lastUse[index] >= index && lastUse[index] < plans.Length - 1)
+                (frees[lastUse[index] + 1] ??= []).Add(index);
+            else if (reuse && lastUse[index] < 0) (frees[Math.Min(index + 1, plans.Length - 1)] ??= []).Add(index);
+        }
+        return peak + constantColumns;
     }
 
     // Instructions (SMAP records with code), CODE words, value words and constant words of an LFXB stream.

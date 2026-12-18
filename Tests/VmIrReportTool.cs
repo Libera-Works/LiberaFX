@@ -41,8 +41,46 @@ internal static class VmIrReportTool
             $"{Merged},{Shared},{Removed},{MayFail},{Moves},{MovesGone},{DryGone},{PlainInstructions},{PlainMoves},{PlainMovesGone},{PlainDryGone}";
     }
 
+    // --vm-ir-variants <folder> <name>...: each sample's graph is made once and compiled with LIBERAFX_IR_PASSES 0, 1 and
+    // unset (all), into <folder>/<passes>/<name>.lfxp, so the packages differ only by the passes (ids are the same).
+    public static void Variants(string directory, IEnumerable<string> names)
+    {
+        foreach (var name in names)
+        {
+            var graph = ParticleSamples.Create(name);
+            foreach (var passes in new[] { "0", "1", "all" })
+            {
+                Environment.SetEnvironmentVariable("LIBERAFX_IR_PASSES", passes == "all" ? null : passes);
+                Directory.CreateDirectory(Path.Combine(directory, passes));
+                File.WriteAllBytes(Path.Combine(directory, passes, name + ".lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            }
+        }
+        Environment.SetEnvironmentVariable("LIBERAFX_IR_PASSES", null);
+    }
+
     public static void Run(string directory)
     {
+        if (Environment.GetEnvironmentVariable("LIBERAFX_IR_COLUMNS") is { Length: > 0 })
+        {
+            // Per optimized program: estimated batch columns now and with column reuse, and the chunk width each allows.
+            static int Width(int columns) { var lanes = 32; while (lanes * 2 <= 1024 && columns * lanes * 2 * 4 <= 256 * 1024) lanes *= 2; return lanes; }
+            void Columns(string name, Action compile)
+            {
+                using (VfxProgram.CollectIrReports(report =>
+                {
+                    if (report.Optimized && report.InstructionsAfter > 0)
+                        Console.WriteLine($"{name},{report.InstructionsAfter},{report.BatchColumns},{Width(report.BatchColumns)}," +
+                                          $"{report.BatchColumnsReused},{Width(report.BatchColumnsReused)}");
+                })) compile();
+            }
+            Console.WriteLine("program,instructions,columns,width,columns_reused,width_reused");
+            foreach (var name in ParticleSamples.Names)
+                Columns(name, () => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
+            Columns("benchmark", () => ParticleBenchmarkFixtures.Write(Path.Combine(directory, "bench")));
+            Columns("comparison", () => EngineComparisonFixtures.Write(Path.Combine(directory, "comparison")));
+            return;
+        }
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use an absolute new scratch folder.");
         Console.WriteLine("group,programs,optimized,nodes,instructions_before,instructions_after,code_words_before," +

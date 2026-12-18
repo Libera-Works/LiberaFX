@@ -111,6 +111,20 @@ every other kernel under 5 seconds, and all graphics passes (every sprite varian
 together. Unity 7.0 takes about the same. Times scale with the PC. The time is paid once per
 project's shader cache (Unity's `Library` folder); deleting that folder pays it again.
 
+### How a graph is compiled {#how-a-graph-is-compiled}
+
+When you export, the converter shortens each CPU particle stage before it writes it. It reads the graph's data flow,
+not particular nodes, so it works the same way however a graph is built:
+
+- A particle attribute (or the particle's age) read in several places is read once.
+- A calculation that appears twice with the same inputs is done once.
+- A copy whose result nothing uses is dropped. A calculation that could stop the particle with an error stays, so
+  errors happen where they did.
+
+The particles come out bit for bit the same as without these steps. There is no node to avoid and no way of wiring
+that is faster for its own sake: build the graph that reads well. Live preview and the debugger keep every node as
+it is.
+
 ## What is counted {#what-is-counted}
 
 | Counter | Kind | Limit |
