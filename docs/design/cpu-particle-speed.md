@@ -708,7 +708,24 @@ lever for the 64-hit case is locality: the pool's slots, work and defaults in on
    to a larger block, because the host and their Signal observers point to them. The memory budget and
    `reservedBytes` count whole blocks.
 
-Timings follow (the measure lock).
+Phase-timer builds, one launcher, one thread on one pinned core, the measure lock, 8 alternating rounds; each value is
+the 10th percentile of the frames of a round, median of the rounds, ms per frame (2026-12-18):
+
+| Hits a frame (instances) | Part | Before | Constant nodes once | and shared blocks |
+| --- | --- | --- | --- | --- |
+| 16 (576) | node loop (`evaluate_vm`) | 0.122 | 0.079 | 0.070 |
+| 16 | `instance_evaluate`, the node loop inside | 0.235 | 0.191 | 0.183 |
+| 16 | `instance_setup` | 0.210 | 0.197 | 0.187 |
+| 16 | whole frame, sparks included | 2.347 | 2.246 | 2.215 |
+| 64 (2,304) | node loop | 0.894 | 0.872 | 0.680 |
+| 64 | `instance_evaluate` | 1.385 | 1.353 | 1.155 |
+| 64 | `instance_setup` | 1.590 | 1.562 | 1.375 |
+| 64 | whole frame | 17.00 | 17.14 | 16.74 |
+
+With 16 hits the instances fit the caches and fewer nodes is what helps; with 64 the loop waits for memory, so running a
+quarter of the nodes alone changes almost nothing and the shared blocks do. The whole frame is mostly the sparks' own
+simulation. Bits unchanged (the identity digests of `liberafx_instance_group_tests`: plain, fixed step, changing time
+scale, 1 / 2 / 8 lanes).
 
 Not here: the per-instance setup (`instance_setup`, 1.15 ms at 64
 hits, of which the owner reads 0.29) is the next largest host part and is measured separately.
