@@ -239,8 +239,8 @@ auto freezeFlowMaps(RenderingDevice& device, const std::array<RID, kLbMaxFlowRes
 auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool
 {
     const auto& resourceOwner = emitter.particleResources();
-    if (resourceOwner.writeSealed || !gpu::captureGeneration(resourceOwner.epoch).isCurrent() ||
-        !gpu::captureGeneration(resourceOwner.scopeEpoch).isCurrent())
+    if (resourceOwner.writeSealed || !gpu::generationOpen(resourceOwner.epoch) ||
+        !gpu::generationOpen(resourceOwner.scopeEpoch))
     {
         return false;
     }

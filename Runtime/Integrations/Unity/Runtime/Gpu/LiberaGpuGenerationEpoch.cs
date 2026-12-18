@@ -9,6 +9,9 @@ namespace LiberaFx.Unity
         long value = 1;
         internal Ticket Capture() => new Ticket(this, Interlocked.Read(ref value));
         internal void Close() => Interlocked.Exchange(ref value, 0);
+        // Still open (Close revokes; Invalidate only moves it on). Use it, not Capture().IsCurrent, to ask "not revoked"
+        // now: that also fails when another thread invalidates between its read and its compare (#296).
+        internal bool IsOpen => Interlocked.Read(ref value) != 0;
         internal void Invalidate()
         {
             long previous = Interlocked.Read(ref value);

@@ -74,7 +74,7 @@ auto PackageGpuRenderer::Impl::stageFromExpectedSource(const SelectedFrame& expe
         expected->host->clock().effectTime != expected->elapsed ||
         expected->host->clock().realTime != expected->elapsed ||
         !expected->owner->privateSelectionFixture || proposal.candidate ||
-        !gpu::captureGeneration(expected->admission).isCurrent() ||
+        !gpu::generationOpen(expected->admission) ||
         !std::isfinite(delta) || delta < 0 || !std::isfinite(elapsed) ||
         elapsed != expected->elapsed + delta)
     {
@@ -188,7 +188,7 @@ auto PackageGpuRenderer::Impl::commitSelected(SelectedFrame& selected, FrameProp
         proposal.candidate.use_count() != 1 || !proposal.candidate->writeSealed ||
         proposal.candidate->verificationHost != proposal.host ||
         !proposal.candidate->privateSelectionFixture ||
-        !gpu::captureGeneration(proposal.candidate->epoch).isCurrent() ||
+        !gpu::generationOpen(proposal.candidate->epoch) ||
         proposal.candidate->sourceTicket.origin != proposal.sourceTicket.origin ||
         proposal.candidate->sourceTicket.revision != proposal.sourceTicket.revision ||
         proposal.elapsed != selected->elapsed + proposal.delta)

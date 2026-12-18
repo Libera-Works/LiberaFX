@@ -128,9 +128,9 @@ namespace LiberaFx.Unity
         internal ConsumerLease AcquireConsumer(bool requireImmutable = false)
         {
             if (retired) throw new ObjectDisposedException(nameof(LiberaGpuParticleResources));
-            if (!scopeEpoch.Capture().IsCurrent)
+            if (!scopeEpoch.IsOpen)
                 throw new InvalidOperationException("The particle scope has been closed.");
-            if (requireImmutable && (!writeSealed || !epoch.Capture().IsCurrent ||
+            if (requireImmutable && (!writeSealed || !epoch.IsOpen ||
                 !SourceIsCurrent))
                 throw new InvalidOperationException("Generation is mutable or its source ticket was invalidated.");
             return new ConsumerLease(this);
@@ -153,7 +153,7 @@ namespace LiberaFx.Unity
             EnsureWritable();
             epoch.Invalidate();
             scopeEpoch.Invalidate();
-            if (!epoch.Capture().IsCurrent || !scopeEpoch.Capture().IsCurrent)
+            if (!epoch.IsOpen || !scopeEpoch.IsOpen)
                 throw new InvalidOperationException("The particle generation admission counter is exhausted.");
         }
 
@@ -161,7 +161,7 @@ namespace LiberaFx.Unity
         {
             EnsureWritable();
             epoch.Invalidate(); // Candidate writes do not revoke its shared scope.
-            if (!epoch.Capture().IsCurrent)
+            if (!epoch.IsOpen)
                 throw new InvalidOperationException("Particle physical admission exhausted.");
         }
 
@@ -172,7 +172,7 @@ namespace LiberaFx.Unity
 
         internal void EnsureWritable()
         {
-            if (retired || writeSealed || !epoch.Capture().IsCurrent || !scopeEpoch.Capture().IsCurrent)
+            if (retired || writeSealed || !epoch.IsOpen || !scopeEpoch.IsOpen)
                 throw new InvalidOperationException("Cannot mutate a sealed, retired or closed particle generation.");
         }
 
@@ -206,7 +206,7 @@ namespace LiberaFx.Unity
             using var sourceLease = AcquireConsumer();
             var sourceDraw = sourceLease.Draw;
             var capturedSource = scopeEpoch.Capture();
-            if ((writeSealed && receipt == null) || !epoch.Capture().IsCurrent || !capturedSource.IsCurrent ||
+            if ((writeSealed && receipt == null) || !epoch.IsOpen || !capturedSource.IsCurrent ||
                 !SourceIsCurrent)
                 throw new InvalidOperationException("Inactive recording requires a current legacy source or a sealed receipt owner with a current root ticket.");
             var particleCount = ParticleCount;

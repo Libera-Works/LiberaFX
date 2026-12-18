@@ -103,8 +103,8 @@ auto PackageGpuRenderer::Impl::prepareExclusiveSpatial(const std::shared_ptr<Com
     const auto& version = godot::gdextension_interface::godot_version;
     if (kind != SceneAliasKind::ExclusiveNative || !Thread::is_main_thread() || stopping || !frame || !frame->owner ||
         !frame->host || !frame->host->isCurrent() || frame->host->terminal() || !frame->owner->privateSelectionFixture ||
-        !gpu::captureGeneration(frame->admission).isCurrent() ||
-        !gpu::captureGeneration(frame->owner->epoch).isCurrent() ||
+        !gpu::generationOpen(frame->admission) ||
+        !gpu::generationOpen(frame->owner->epoch) ||
         !frame->owner->sourceTicket.isCurrent() ||
         !frame->owner->selectedPresentation || frame->owner->material.is_null() ||
         frame->owner->capacity > 4096 || version.major != 4 || version.minor < 7 ||
@@ -123,7 +123,7 @@ auto PackageGpuRenderer::Impl::prepareExclusiveSpatial(const std::shared_ptr<Com
         frame->scenes = std::move(registry);
     }
     const auto& registry = frame->scenes;
-    if (!gpu::captureGeneration(registry->admission).isCurrent() ||
+    if (!gpu::generationOpen(registry->admission) ||
         registry->used == registry->consumers.size() ||
         registry->owner != frame->owner || registry->host != frame->host ||
         registry->receipt != frame->receipt || registry->selector != frame->selector)

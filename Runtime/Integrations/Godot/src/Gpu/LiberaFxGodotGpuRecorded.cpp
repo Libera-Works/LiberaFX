@@ -338,8 +338,8 @@ auto PackageGpuRenderer::Impl::recordInactiveFrame(const Emitter& source, const 
 {
     error = String{};
     if (!Thread::is_main_thread() || stopping || pending || !device || !source.epoch || !source.scopeEpoch ||
-        !gpu::captureGeneration(source.epoch).isCurrent() ||
-        !gpu::captureGeneration(source.scopeEpoch).isCurrent() ||
+        !gpu::generationOpen(source.epoch) ||
+        !gpu::generationOpen(source.scopeEpoch) ||
         (source.sourceTicket.origin && source.sourceTicket.origin != source.scopeEpoch) ||
         (source.writeSealed && !source.particleReceipt.is_valid()) ||
         (source.sourceTicket.origin && !source.sourceTicket.isCurrent()) ||
