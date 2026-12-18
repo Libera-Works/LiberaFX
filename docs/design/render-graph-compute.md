@@ -67,6 +67,83 @@ sets LIBERA FX's own runtime settings.
 3. **Godot minimum: 4.8** (done: `compatibility_minimum`, godot-cpp API 4.8, docs and skills; the 4.7.2 suite is gone).
 4. Statistics and the editor show which route each draw took.
 
+### 1.2 Per-model values: options study (#285, 2026-12-18, open with the user)
+
+The user asked whether to rethink the colour / custom-data route ("one model = one colour from a custom buffer")
+instead of a per-vertex channel. The rules still hold: LIBERA FX never rewrites user materials or engine project
+settings, and never multiplies into the vertex colour.
+
+**(a) Today.** A model renderer's Render Graph has one colour output (slots: position, X/Y/Z axes, scale, colour). So
+a particle gives a model exactly **one float4**: that colour, which we deliver as "custom data". There is no second
+custom float4 and no per-vertex value. What reaches the material:
+
+| Engine / route | Vertex colour | UVs | Per-model value |
+|---|---|---|---|
+| Unreal, instanced (CPU or GPU) | the mesh's, untouched | the mesh's | `PerInstanceCustomData` 0-3 |
+| Unreal, expanded (CPU or GPU) | the mesh's, copied | the mesh's + UV6 = xy, UV7 = zw | the same value in every vertex of the copy |
+| Unity, CPU path | the mesh's | the mesh's | `_LiberaCustomData` (a property per submission: one draw per model) |
+| Unity, expanded (GPU) | the mesh's, copied | the mesh's + float4 in the highest free TexCoord | per vertex, as Unreal |
+| Godot, MultiMesh (CPU or GPU) | the mesh's | the mesh's | `INSTANCE_CUSTOM` |
+
+**Unreal UVs are two floats each.** This was checked in the installed UE 5.9:
+- `Engine/Source/Runtime/Engine/Public/Rendering/StaticMeshVertexBuffer.h:62-63`: `TStaticMeshVertexUVsDatum { UVTypeT UVs; }`, a `FVector2f` / half2.
+- `Engine/Source/Runtime/Engine/Public/Components.h:20`: `MAX_STATIC_TEXCOORDS = 8`.
+- `HLSLMaterialTranslator.cpp:6744-6783` (`TextureCoordinate`): emits `Parameters.TexCoords[i].xy` as `MCT_Float2`.
+- `Shaders/Private/MaterialTemplate.ush:432, 728`: `float2 TexCoords[...]`.
+- `Shaders/Private/LocalVertexFactory.ush:63-87`: the vertex factory packs two UV channels per float4 attribute,
+  but a material still sees each channel as a float2.
+
+So the TexCoord node returns two values. Four values need two channels.
+
+**(b) Per-instance values an unmodified material can read.**
+- **Unreal:** `PerInstanceCustomData` (any count of floats, ISM / GPU Scene). It needs the instanced-static-mesh
+  usage flag on the material: the editor sets it by itself and dirties the asset, and a cooked game draws the
+  default material instead. Custom Primitive Data is per primitive, so "one value per model" there means one primitive
+  per particle (one draw each, too slow for particle counts).
+- **Unity:** BatchRendererGroup / DOTS instancing. The URP Lit shader declares `_BaseColor`, `_EmissionColor` and
+  others as DOTS-instanced (`com.unity.render-pipelines.universal/Shaders/LitInput.hlsl:43-49`), so BRG can feed a
+  per-instance `_BaseColor` to an unmodified URP Lit material. But it is a tint of base colour, not free custom data.
+  A Shader Graph property is per instance only when its author ticks per-instance override. It also needs the
+  project to keep the BRG variants (a project setting). The built-in pipeline has no BRG.
+  `RenderMeshInstanced` property arrays need properties declared in the shader's instancing buffer, which the stock
+  shaders do not do for colour.
+- **Godot:** MultiMesh `INSTANCE_COLOR` / `INSTANCE_CUSTOM`, any material, no flag (today's route).
+
+**(c) The expanded route: one value per model?** An unmodified material reads only per-vertex attributes and its own
+parameters. A per-model buffer read by `vertex_id / verticesPerModel` needs code in the material: an Unreal Custom
+node, Unity shader code, a Godot shader. So "one value per model" on the expanded route is possible only through a
+material function LIBERA FX ships and the user adds (an opt-in material edit by the user, not by the plugin).
+Without that, the value has to be per vertex: the same float4 written into each vertex of the copy. The cost is
+16 B per vertex.
+
+**(d) Cost and what the material does.**
+
+| Option | Memory | Material work | Unchanged material sees |
+|---|---|---|---|
+| Unreal ISM + PerInstanceCustomData | 16 B / instance | reads PerInstanceCustomData 0-3; needs the usage flag (user sets it) | nothing |
+| Unreal expanded + UV6/UV7 | 16 B / vertex | reads TexCoord 6 and 7 | nothing |
+| Unity BRG + DOTS `_BaseColor` | 16 B / instance + BRG metadata | none for URP Lit (tint only); custom data needs a per-instance Shader Graph property | URP Lit base colour tinted |
+| Unity expanded + TexCoord float4 | 16 B / vertex | Shader Graph UV node (Vector4) on that channel | nothing |
+| Godot MultiMesh INSTANCE_CUSTOM | 16 B / instance | reads INSTANCE_CUSTOM | nothing |
+| Per-model buffer by vertex id (all engines) | 16 B / instance + 0 per vertex | a LIBERA material function / include the user adds | nothing |
+
+The expansion itself costs (instances × vertices) × ~40-90 B. The extra 16 B per vertex adds 20-40 % to that. In
+time it is one more write in the same compute pass: below the noise next to the expansion (not measured separately).
+
+**Recommendation (to decide with the user).** Keep one per-model float4 everywhere ("custom data").
+1. Ship one LIBERA material function per engine, "Libera Particle Color", that each route fills its own way. A user who
+   wants the colour adds it once; nothing is changed for them.
+   - Unreal: `PerInstanceCustomData(0..3) + float4(UV6, UV7)`. On ISM the mesh has no UV6/UV7 (0); on the expanded
+     route PerInstanceCustomData reads 0.
+   - Unity: a Shader Graph sub-graph reading the custom TexCoord on the expanded route, `_LiberaCustomData` on the
+     CPU path.
+   - Godot: `INSTANCE_CUSTOM`.
+2. Keep writing the per-vertex copy on the expanded route (no vertex-id buffer). It works with that function and
+   with any hand-written material.
+3. Unity BRG: only as a later speed route for URP when the project already keeps the variants. Its unmodified-material
+   result is a base-colour tint, so it does not replace the function.
+4. Never vertex colour.
+
 ## 2. Values the CPU still needs
 
 | Value | Today | Under compute |
