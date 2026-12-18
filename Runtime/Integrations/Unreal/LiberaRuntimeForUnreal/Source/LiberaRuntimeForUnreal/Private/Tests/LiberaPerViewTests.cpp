@@ -166,7 +166,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
         // Built on the CPU whichever the switch says (bCpu false: run once): a list ribbon, a ribbon over a particle
         // topology, a metaball meshed once per view.
         {TEXT("per-view-ribbon.lfxp"), false, false, 6}, {TEXT("per-view-chain-ribbon.lfxp"), false, false, 60},
-        {TEXT("per-view-metaball.lfxp"), false, false, 60}};
+        {TEXT("per-view-metaball.lfxp"), true, false, 60}};
     for (const auto& item : cases)
     {
         TArray<uint8> bytes;

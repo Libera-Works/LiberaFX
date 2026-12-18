@@ -158,12 +158,13 @@ func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
 	var left_camera := left.get_camera_3d()
 	var right_camera := right.get_camera_3d()
 	var seen := []
+	var surface := file.contains("metaball") # its own lit colour, not the bound cube's
 	for step in 2:
 		for i in range(8):
 			player.advance(1.0 / 60.0)
 			await process_frame
 			await RenderingServer.frame_post_draw
-		seen.append([cubes(left.get_texture().get_image()), cubes(right.get_texture().get_image())])
+		seen.append([cubes(left.get_texture().get_image(), surface), cubes(right.get_texture().get_image(), surface)])
 		var transform := left_camera.global_transform
 		left_camera.global_transform = right_camera.global_transform
 		right_camera.global_transform = transform
@@ -178,12 +179,17 @@ func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
 	await process_frame
 
 
-func cubes(image: Image) -> int:
+# Pixels of the magenta cube; of a surface in its own colour: what differs from the background (the corner).
+func cubes(image: Image, surface: bool) -> int:
 	var total := 0
+	var empty := image.get_pixel(0, 0)
 	for y in range(0, image.get_height(), 2):
 		for x in range(0, image.get_width(), 2):
 			var c := image.get_pixel(x, y)
-			if min(c.r, c.b) - c.g > 0.4:
+			if surface:
+				if max(abs(c.r - empty.r), abs(c.g - empty.g), abs(c.b - empty.b)) > 0.1:
+					total += 1
+			elif min(c.r, c.b) - c.g > 0.4:
 				total += 1
 	return total
 

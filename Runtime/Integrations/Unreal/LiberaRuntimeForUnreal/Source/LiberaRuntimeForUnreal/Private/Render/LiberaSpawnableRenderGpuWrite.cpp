@@ -264,19 +264,19 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             if (surface)
             {
                 auto* runtime = GpuModelRuntime(*instance, model.GpuIndex);
-                const auto write = [&](const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& target, int32 group)
+                const auto write = [&](const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& target)
                 {
                     if (model.bRibbonSurface)
-                        runtime->WriteTopologySurface(target, model.TopologyIndex, inverseView, origin, projection, time, group);
+                        runtime->WriteTopologySurface(target, model.TopologyIndex, inverseView, origin, projection, time);
                     else
-                        runtime->WriteMetaballSurface(target, model.FlowId, inverseView, origin, projection, time, group);
+                        runtime->WriteMetaballSurface(target, model.FlowId, inverseView, origin, projection, time);
                 };
                 if (runtime && instance->GpuMetaballSurfaces.IsValidIndex(index) && instance->GpuMetaballSurfaces[index])
                 {
-                    build(0, instance->GpuMetaballs[index], [&] { write(instance->GpuMetaballSurfaces[index], 0); });
+                    build(0, instance->GpuMetaballs[index], [&] { write(instance->GpuMetaballSurfaces[index]); });
                     if (variants)
                         for (auto group = 0; group < variants->Num(); ++group)
-                            build(group + 1, (*variants)[group].SurfacePrimitive, [&] { write((*variants)[group].Surface, group + 1); });
+                            build(group + 1, (*variants)[group].SurfacePrimitive, [&] { write((*variants)[group].Surface); });
                 }
                 continue;
             }
@@ -298,7 +298,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                             build(group + 1, extra, [&]
                             {
                                 runtime->WriteModelInstances(extra->GetScene(), extra->GetSceneDesc(), model.FlowId, inverseView,
-                                    origin, projection, time, group + 1);
+                                    origin, projection, time);
                             });
             }
         }
