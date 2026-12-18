@@ -1806,7 +1806,7 @@
       "renderers": [
         "forward_plus"
       ],
-      "window": false,
+      "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180
