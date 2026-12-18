@@ -77,7 +77,9 @@ namespace LiberaFx.Unity
             if (modelRenderer != null) foreach (var item in modelRenderer.Submissions) Take(item);
             else if (metaballRenderer != null) Take(metaballRenderer.Submission);
             else Take(submission);
-            return any || !submitted;
+            any |= !submitted;
+            foreach (var copy in viewCopies) any |= copy.TakeSeen(); // #307: a further camera's copy counts too
+            return any;
         }
 
         internal string VisibilityKind => modelRenderer != null ? "cpuModel" : metaballRenderer != null ? "cpuMetaball" : "cpuSprite";
@@ -458,6 +460,13 @@ namespace LiberaFx.Unity
             return (float)value;
         }
         private static Vector4 Vector(NativeParticleFloat4 value) => new Vector4(value.x, value.y, value.z, value.w);
+
+        /// <summary>Tests (#307): LiberaFxCpuSpriteGpu.ReachForDiagnostics of this sprite or model on the GPU chain.</summary>
+        internal void ReachForDiagnostics(out double measured, out double reference)
+        {
+            if (modelRenderer != null) modelRenderer.ReachForDiagnostics(out measured, out reference);
+            else gpuSprites.ReachForDiagnostics(InstanceCount / gpuSprites.Parts, out measured, out reference);
+        }
 
         // Explicit diagnostics only: the last uploaded instances (rows and colour) and their channels 4-19.
         internal void ReadInstancesForDiagnostics(out Vector4[] rows, out Vector4[] channels)

@@ -394,8 +394,10 @@ it when the draw has a program (`LiberaFxCpuParticleRenderInstance.Gpu.cs`). The
 kernel's rows are effect world to Unity world), as on the CPU path. Procedural Material sprites keep the CPU path's
 material values; sorted, they are per particle and the sprite pass reads each instance's by the drawn slot
 (`_LiberaSpriteSlots`, `_LiberaSpriteSorted`, now declared for CPU sprites too; the CPU path binds a one-entry stand-in).
-Bounds as in "Bounds": the position box in Unity world, the reach from `AsyncGPUReadback` of the instances (at most
-two in flight).
+Bounds as in "Bounds": the position box in Unity world, and the reach. A small kernel (`LiberaInstanceReach.compute`,
+Core's `cpuSpriteGpuReach` rule) reduces the drawn instances to one number, and `AsyncGPUReadback` reads those 4 bytes (at
+most two in flight). Never read the instances back whole: on D3D12 Unity makes a new committed resource for each large
+read-back, about 0.5 ms of the main thread per draw and frame for 1,000 particles (#307).
 
 - On the CPU path: sprites under a Render Texture target, devices without compute shaders, a timeline the GPU cannot
   hold exactly (`ValidateGpuPrecision`), and `LIBERAFX_CPU_SPRITES_GPU=0` (`LiberaFxCpuSpriteGpu.Enabled`).

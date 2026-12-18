@@ -372,7 +372,8 @@ the same for every node: no node patterns get special treatment.
   once and counted (`get_effect_statistics()["cameras_without_view_layer"]`, overlay, limit `godot-camera-view-layers`).
   Test: `per_view_smoke` (two SubViewport cameras, zero pixels of the other camera's colour in every frame).
 - **Unity.** CPU sprites on the GPU chain and GPU ribbons build one copy per camera group (`LiberaFxLodViews.CameraGroups`);
-  submissions are filtered per camera. Test: `LiberaPerViewVerification`.
+  submissions are filtered per camera. The sprite copies of one camera batch across effects (#307, draw-batching.md).
+  Tests: `LiberaPerViewVerification`, `LiberaSplitScreenVerification` (the work per camera, counted).
 - CPU ribbons and metaballs: done 2026-12-18 (above).
 
 ### Open questions (answered above)

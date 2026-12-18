@@ -44,6 +44,10 @@ namespace LiberaFx.Unity
             internal float drawScale;
             internal int tier;
             internal Vector3 camera;
+            // #307: a card split per camera (#285) joins with one member per camera: its group and that camera (in the key:
+            // a batch holds one camera's copies); -1 and null = every camera.
+            internal int viewGroup = -1;
+            internal Camera viewCamera;
             // Auto bounds: this frame's position box (Unity world) and the reach estimate (negative: unknown).
             internal bool measure;
             internal NativeCpuSpriteGpuBox positions;
@@ -169,6 +173,7 @@ namespace LiberaFx.Unity
             hash = Mix(hash, (ulong)member.sort.mode);
             hash = Mix(hash, (ulong)(member.sort.renderView?.GetHashCode() ?? 0));
             hash = Mix(hash, member.procedural ? 1UL : 0UL);
+            hash = Mix(hash, member.viewGroup >= 0 && member.viewCamera ? (ulong)(uint)member.viewCamera.GetHashCode() + 1 : 0UL); // #307
             // The effect-to-world basis (3x3), not its origin: members at other places move by their origin's offset in the
             // batch (DrawBatch), as on Godot and Unreal.
             for (var column = 0; column < 3; ++column)
@@ -456,6 +461,14 @@ namespace LiberaFx.Unity
             var submission = batch.submission;
             submission.owner = first.owner;
             submission.sort = first.sort;
+            // #307: one camera's copies show to that camera. The member that updated last answers (a paused effect's cameras
+            // are out of date).
+            var latest = first;
+            foreach (var member in list)
+                if (member.serial > latest.serial) latest = member;
+            submission.viewGroup = latest.viewGroup;
+            submission.viewOwner = latest.owner;
+            submission.viewSort = latest.sort;
             submission.Configure(first.quad, first.material, 0, first.layer, batch.statistics);
             submission.effectToWorld = first.effectToWorld;
             submission.SetProceduralInstances(total * parts, bounds);

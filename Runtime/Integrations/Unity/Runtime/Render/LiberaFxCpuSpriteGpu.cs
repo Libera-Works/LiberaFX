@@ -1,5 +1,4 @@
 using System;
-using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -46,7 +45,7 @@ namespace LiberaFx.Unity
     // GPU interpreter (Resources/LiberaGpuRenderGraph.compute), the sort (LiberaGpuParticleSort.compute) and the
     // sprite-instances kernel with its CPU flag (LiberaGpuSpriteInstances.compute: part-major, channel 19 the CPU random)
     // write the same instance buffers the CPU path uploads. Auto bounds: this frame's CPU position box grown by how far
-    // the drawn instances reach past it (an async download, at most two in flight, never waited for).
+    // the drawn instances reach past it (one number measured on the GPU and read back later, at most two in flight).
     internal sealed unsafe class LiberaFxCpuSpriteGpu : IDisposable
     {
         static readonly int ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
@@ -364,6 +363,7 @@ namespace LiberaFx.Unity
         // The sort (#168) and the sprite instances over count Render Graph outputs.
         void WriteInstances(int count, Matrix4x4 view, Matrix4x4 effectToWorld)
         {
+            ++Chains;
             // #168 the Sort Mode over this frame's particles (#226 Cells / Buckets over the Fixed box).
             Sorted = sortSize > 0 && count > 1;
             if (Sorted)
@@ -468,29 +468,74 @@ namespace LiberaFx.Unity
             return reach;
         }
 
-        // After Draw: downloads the drawn instances (unless two downloads are in flight) to measure their reach past box.
+        // After Draw: measures on the GPU how far the drawn instances reach past box and reads the one number back (unless
+        // two read-backs are in flight). #307: the instances themselves are never read back: 64 KB or more cost a committed
+        // resource each time.
         internal void Measure(int count, NativeCpuSpriteGpuBox box)
         {
             if (pending >= 2 || box.valid == 0 || count <= 0 || !SystemInfo.supportsAsyncGPUReadback) return;
             var instances = count * parts;
+            measuredBox = box;
+            if (reachShader == null)
+            {
+                reachShader = Load("LiberaInstanceReach", "Reach");
+                reachKernel = reachShader.FindKernel("Reach");
+                reachWords = new ComputeBuffer(1, 4);
+            }
+            static Vector4 Lanes(double* value) => new Vector4((float)value[0], (float)value[1], (float)value[2], 0);
+            fixed (double* centre = meshCentre)
+            fixed (double* extent = meshExtent)
+            {
+                reachShader.SetVector(MeshCentreId, Lanes(centre));
+                reachShader.SetVector(MeshExtentId, Lanes(extent));
+            }
+            reachShader.SetVector(BoxMinId, Lanes(box.min));
+            reachShader.SetVector(BoxMaxId, Lanes(box.max));
+            reachShader.SetInt(InstanceCountId, instances);
+            reachShader.SetBuffer(reachKernel, InstancesId, Instances);
+            reachShader.SetBuffer(reachKernel, ReachId, reachWords);
+            reachWords.SetData(NoReach);
+            reachShader.Dispatch(reachKernel, (instances + 63) / 64, 1, 1);
             var owner = generation;
             ++pending;
-            AsyncGPUReadback.Request(Instances, instances * 64, 0, request =>
+            ReadBackBytes += ReachBytes;
+            AsyncGPUReadback.Request(reachWords, ReachBytes, 0, request =>
             {
                 --pending;
                 if (disposed || request.hasError || owner != generation) return;
-                var data = request.GetData<float>();
-                double reach;
-                var positions = box;
-                fixed (double* centre = meshCentre)
-                fixed (double* extent = meshExtent)
-                    if (NativeCpuSpriteGpu.libera_cpu_sprite_gpu_reach((float*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(data),
-                            (ulong)instances, centre, extent, ref positions, out reach) != 0)
-                        return;
-                if (!(reach >= 0)) return;
+                var word = request.GetData<uint>()[0];
+                if (word == 0) return; // nothing drawn
                 previous = latest;
-                latest = reach;
+                latest = BitConverter.Int32BitsToSingle((int)(word - 1));
             });
+        }
+
+        ComputeShader reachShader;
+        int reachKernel;
+        ComputeBuffer reachWords;
+        const int ReachBytes = 4;
+        static readonly uint[] NoReach = { 0 };
+        static readonly int ReachId = Shader.PropertyToID("_Reach"), InstanceCountId = Shader.PropertyToID("_InstanceCount"),
+            BoxMinId = Shader.PropertyToID("_BoxMin"), BoxMaxId = Shader.PropertyToID("_BoxMax"),
+            MeshCentreId = Shader.PropertyToID("_MeshCentre"), MeshExtentId = Shader.PropertyToID("_MeshExtent");
+        /// <summary>Tests (#307): the chains run (Draw and DrawBatch) and the bytes asked back since the start, all draws.</summary>
+        internal static long Chains, ReadBackBytes;
+
+        NativeCpuSpriteGpuBox measuredBox;
+
+        /// <summary>Tests (#307): the last measured reach (after every read-back arrived) and Core's over the same instances
+        /// read back whole.</summary>
+        internal void ReachForDiagnostics(int count, out double measured, out double reference)
+        {
+            AsyncGPUReadback.WaitAllRequests();
+            measured = latest;
+            var rows = new Vector4[count * parts * 4];
+            Instances.GetData(rows, 0, 0, rows.Length);
+            fixed (Vector4* values = rows)
+            fixed (double* centre = meshCentre)
+            fixed (double* extent = meshExtent)
+                NativeCpuSpriteGpu.Require(NativeCpuSpriteGpu.libera_cpu_sprite_gpu_reach((float*)values,
+                    (ulong)(count * parts), centre, extent, ref measuredBox, out reference), "libera_cpu_sprite_gpu_reach");
         }
 
         // The margin around the position box: 1.25 x the larger of the last two measured reaches, else of estimate
@@ -532,14 +577,15 @@ namespace LiberaFx.Unity
             instructions?.Release();
             timeline?.Release();
             segments?.Release();
-            instructions = timeline = segments = null;
-            foreach (var shader in new[] { render, sprite, sort, batchRender })
+            reachWords?.Release();
+            instructions = timeline = segments = reachWords = null;
+            foreach (var shader in new[] { render, sprite, sort, batchRender, reachShader })
                 if (shader != null)
                 {
                     if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
                     else UnityEngine.Object.DestroyImmediate(shader);
                 }
-            render = sprite = sort = batchRender = null;
+            render = sprite = sort = batchRender = reachShader = null;
         }
     }
 }

@@ -166,6 +166,7 @@ ENDCG } } }";
                 var renderer = models[0];
                 var model = renderer.Model;
                 var host = played.component.PreviewHost;
+                UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // so this update measures the reach (#307)
                 renderer.Update(host, null, 0);
                 if (!Check(model.Route == "expanded", name + ": the model stays on the CPU path (" + model.CpuReason + ")")) return;
                 Check(played.component.RenderStatistics.cpuModelExpandedDraws > 0, name + ": statistics count no expanded model draw");
@@ -173,6 +174,11 @@ ENDCG } } }";
                 if (!Check(count > 0, name + ": no live particles")) return;
                 Check(model.CustomDataChannel == 7, name + ": the custom data rides UV channel " + model.CustomDataChannel + ", not 7");
                 model.Expansion.Read(count, out var gpuPositions, out var gpuCustom);
+                // #307: the reach is measured on the GPU; Core's rule over the same instances is the reference.
+                renderer.ReachForDiagnostics(out var measured, out var reference);
+                Debug.Log("OBS " + name + ": reach GPU " + measured + ", Core " + reference);
+                Check(reference >= 0 && Math.Abs(measured - reference) <= 1e-4 * Math.Max(1, reference),
+                    name + ": the GPU measures a reach of " + measured + ", Core " + reference);
                 LiberaFxCpuSpriteGpu.Enabled = false;
                 renderer.Update(host, null, 0);
                 Check(model.Route == "cpu", name + ": the switch keeps the model on the GPU route");

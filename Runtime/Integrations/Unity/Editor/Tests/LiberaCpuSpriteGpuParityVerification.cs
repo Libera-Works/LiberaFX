@@ -97,9 +97,16 @@ namespace LiberaFx.Unity.Editor
                 var host = component.PreviewHost;
                 // Both paths draw the particles as they are now: the playback's own last draw can be a frame or two
                 // older than the simulation it stepped to, and the CPU path below draws the current state.
+                UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // so this update measures the reach (#307)
                 renderer.Update(host, null, 0);
                 Check(renderer.DrawnOnGpu, name + ": the sprite left the GPU sprite chain.");
                 renderer.ReadInstancesForDiagnostics(out var gpuRows, out var gpuChannels);
+                // #307: the reach is measured on the GPU; Core's rule over the same instances is the reference
+                // (-1 on both: a draw whose bounds do not follow its particles is not measured).
+                renderer.ReachForDiagnostics(out var measured, out var reference);
+                Debug.Log("OBS " + name + ": reach GPU " + measured + ", Core " + reference);
+                Check(reference < 0 ? !timing && measured < 0 : Math.Abs(measured - reference) <= 1e-4 * Math.Max(1, reference),
+                    name + ": the GPU measures a reach of " + measured + ", Core " + reference);
                 // The same particles on the CPU path.
                 LiberaFxCpuSpriteGpu.Enabled = false;
                 renderer.Update(host, null, 0);

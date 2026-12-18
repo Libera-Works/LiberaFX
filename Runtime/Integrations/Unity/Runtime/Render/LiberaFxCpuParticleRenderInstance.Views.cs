@@ -32,18 +32,18 @@ namespace LiberaFx.Unity
             }
             while (viewCopies.Count < groups - 1)
                 viewCopies.Add(Create(parent, definition, statistics, proceduralResources, resolveGenerated, metresPerUnit));
-            using (LiberaFxLodViews.BuildGroup(groups > 1 ? 0 : -1)) UpdateCore(host, containerId, instanceId);
-            SetViewGroup(groups > 1 ? 0 : -1);
+            UpdateView(groups > 1 ? 0 : -1, host, containerId, instanceId);
             for (var group = 1; group < groups; ++group)
-            {
-                var copy = viewCopies[group - 1];
-                using (LiberaFxLodViews.BuildGroup(group)) copy.UpdateCore(host, containerId, instanceId);
-                copy.SetViewGroup(group);
-            }
+                viewCopies[group - 1].UpdateView(group, host, containerId, instanceId);
         }
 
-        private void SetViewGroup(int group)
+        // The camera group this copy is built for (-1: every camera).
+        private int viewGroup = -1;
+
+        private void UpdateView(int group, NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
+            viewGroup = group;
+            using (LiberaFxLodViews.BuildGroup(group)) UpdateCore(host, containerId, instanceId);
             if (modelRenderer != null) modelRenderer.ViewGroup = group;
             else if (metaballRenderer?.Submission != null) metaballRenderer.Submission.viewGroup = group;
             else if (submission != null) submission.viewGroup = group;

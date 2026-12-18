@@ -1064,6 +1064,14 @@
       "timeoutSeconds": 900,
       "$comment": "No namespace. Unity 7000 refuses to run without -enable-builtin-rp-fallback. Optional LIBERA_PARTICLE_SPRITE_PIPELINE=builtin skips the isolated SRP."
     },
+    "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run": {
+      "env": {
+        "LIBERAFX_SPLIT_SCREEN_FIXTURES": "{fixtures}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#307 split screen in play mode: CPU sprites of several effects stay one batch per camera (GPU chains counted per frame, not timed), no read-back grows with the particles, the picture equals the unbatched one, and an effect only the second camera sees is built every frame."
+    },
     "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run": {
       "env": {
         "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",

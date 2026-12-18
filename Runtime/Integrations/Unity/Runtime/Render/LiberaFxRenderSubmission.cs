@@ -253,6 +253,9 @@ namespace LiberaFx.Unity
         internal bool enabled;
         /// <summary>#285: the camera group (LiberaFxLodViews.CameraGroups) this render data was built for; -1 = every camera.</summary>
         internal int viewGroup = -1;
+        // #307: whose cameras viewGroup counts (null: this submission's own sort and owner); a batch draws several effects.
+        internal Transform viewOwner;
+        internal LiberaFxDrawSort viewSort;
         // #135: a camera's frustum held CullBoundsFor(camera) since the renderer last asked (TakeSeen).
         internal bool seen;
         internal Bounds worldBounds;
@@ -506,7 +509,8 @@ namespace LiberaFx.Unity
                 return false;
             }
             // #285: render data built for one camera shows to that camera.
-            if (submission.viewGroup >= 0 && LiberaFxLodViews.GroupOf(camera, submission.sort, submission.owner) != submission.viewGroup)
+            if (submission.viewGroup >= 0 && LiberaFxLodViews.GroupOf(camera, submission.viewSort ?? submission.sort,
+                    submission.viewSort != null ? submission.viewOwner : submission.owner) != submission.viewGroup)
             {
                 return false;
             }

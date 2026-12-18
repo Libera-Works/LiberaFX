@@ -440,8 +440,28 @@ Unity 6000.3, the other draws, four samples; "before #285" = c44b9ee24:
 | 16 effects of GPU particles | 2.40 | 2.35 | 2.37 | 4.15 | 3.63 | 3.81 |
 | No effect | 0.48 | 0.50 | 0.41 | 0.70 | 0.70 | 0.59 |
 
-- A second camera on 1,000 CPU particles costs about 26 ms in all three builds, so it predates #285. Cause not
-  investigated.
+- A second camera on 1,000 CPU particles cost about 26 ms in all three builds, so it predates #285. Fixed in #307, below.
+
+Unity 6000.3, split screen (#307, 2026-12-19): play mode, two enabled cameras with half-screen viewports on one 1280x720
+target, URP, D3D12, no manual Render; median ms per frame, two runs per build (before, after, after, before):
+
+| Draw | 1 camera, before | 1 camera, after | 2 cameras, before | 2 cameras, after |
+|---|---|---|---|---|
+| 16 effects of 1,000 CPU sprites | 4.47, 4.51 | 2.89, 2.98 | 31.6, 30.8 | 5.35, 5.53 |
+| 16 effects of 1,000 CPU models that do not read the view | 15.9, 16.1 | 3.93, 3.43 | 16.4, 16.4 | 3.26, 3.09 |
+| 16 effects of 1,000 CPU models that read the view | 16.0, 15.9 | 3.02, 2.90 | 31.8, 31.9 | 7.94, 6.84 |
+| No effect | 0.77, 0.77 | 0.78, 0.78 | 1.07, 1.07 | 1.09, 1.12 |
+
+- The table above was taken on the built-in pipeline with a full target per camera. There the sprites went from 4.05 to 2.99
+  (one camera) and from 31.5 to 5.49 (two), one run each.
+- Cause: each GPU chain of a CPU sprite or model read all its instances back every frame to measure the Auto bounds. On
+  D3D12 Unity makes a committed resource for each such read-back, about 0.5 ms of the main thread. One camera hid it for
+  sprites, because 16 effects were one batch and so one chain; a card built per camera was not batched, so two cameras
+  ran 32 chains. CPU models never batch and paid it with one camera too.
+- Fix: the GPU reduces the instances to one number and 4 bytes are read back (cpu-particle-speed.md, "Bounds"), and the
+  copies of one camera batch across effects (draw-batching.md). The batching is needed as well: without the read-back but
+  unbatched, two cameras on the sprites still cost 11.5 ms (one run).
+- Test: `LiberaSplitScreenVerification` counts the chains and the bytes read back per frame; it does not time.
 
 **Becomes deletable on compute platforms:** the CPU sprite / model instance builds, CPU ribbon strip generation and
 upload, the CPU metaball mesh upload, and per-engine copies of facing math. The CPU VM and builders stay as the

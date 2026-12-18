@@ -3378,6 +3378,8 @@
         "Runtime/Integrations/Godot/Tests/cpu_sprite_gpu_parity_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaCpuSpriteGpuParityVerification.cs",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuSpriteGpu.cs",
+        "Runtime/Integrations/Unity/Runtime/Resources/LiberaInstanceReach.compute",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaSplitScreenVerification.cs",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuParticleRenderInstance.Gpu.cs",
         "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeCpuSpriteGpu.cs",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaParticleSprite.*",
@@ -3422,7 +3424,7 @@
           "Libera.Runtime.VisibilitySkip"
         ],
         "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "cpu_sprite_gpu_parity_smoke", "draw_batching_smoke", "engine_content_attach_smoke", "bounds_smoke", "visibility_skip_smoke"],
-        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run", "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
+        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run", "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--particle-sprite"],
@@ -4150,7 +4152,7 @@
         "ctest": ["liberafx_render_views_tests", "liberafx_draw_description_tests"],
         "dotnet": ["--draw-order", "--particle-sort"],
         "godot": ["render_view_smoke", "per_view_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run", "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run", "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run"],
         "unreal": ["Libera.Runtime.RenderViews", "Libera.Runtime.PerView"]
       },
       "smoke": {

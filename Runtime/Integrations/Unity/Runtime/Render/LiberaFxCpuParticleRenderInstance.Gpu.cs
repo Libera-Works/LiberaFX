@@ -96,6 +96,8 @@ namespace LiberaFx.Unity
                 member.drawScale = definition.drawScale;
                 member.tier = tier;
                 member.camera = cam ? cam.transform.position : Vector3.zero;
+                member.viewGroup = viewGroup;
+                member.viewCamera = viewGroup >= 0 ? cam : null;
                 member.measure = measure;
                 member.positions = positions;
                 member.estimate = estimate;
@@ -188,12 +190,13 @@ namespace LiberaFx.Unity
         internal bool Stacked;
 
         // Whether this frame's draw joins a batch: the shared simulation is collecting, and nothing views hide per effect
-        // (LOD entry, a copy per camera) and it is not in a draw stack; a Position output carries the members' places.
+        // (LOD entry) and it is not in a draw stack; a Position output carries the members' places. A card split per camera
+        // joins with each camera's copy (#307): 16 effects seen by two cameras are two batches, not 32 draws.
         private bool BatchesOnGpu(bool procedural, int extraCount)
         {
             var sort = definition.sort;
             return LiberaFxCpuSpriteBatches.Collecting && !Stacked && slotDraw == null && extraCount == 0 && sort.order == 0 &&
-                (sort.lod == null || sort.lodEntry < 0) && submission.viewGroup < 0 &&
+                (sort.lod == null || sort.lodEntry < 0) &&
                 definition.cpuSpriteGpu.slots[0] >= 0 && (!procedural || spriteMaterial.procedural != null);
         }
 

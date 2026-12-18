@@ -28,6 +28,8 @@ namespace LiberaFx.Unity
         /// <summary>The UV channel that carries the custom data on the expansion route (-1: none or the CPU path).</summary>
         internal int CustomDataChannel => gpu != null ? expansion.CustomChannel : -1;
         internal LiberaFxCpuModelExpansion Expansion => expansion;
+        internal void ReachForDiagnostics(out double measured, out double reference) =>
+            gpu.ReachForDiagnostics(ActiveParticles, out measured, out reference);
 
         private void CreateGpuRoute()
         {
