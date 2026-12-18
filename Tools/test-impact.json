@@ -435,6 +435,11 @@
       "suites": ["unreal", "docs-links"]
     },
     {
+      "name": "GPU operator name conversion tool (#294)",
+      "globs": ["Tools/Convert-GpuOperatorNames.py", "Tools/Test-ConvertGpuOperatorNames.py"],
+      "suites": ["docs-links"]
+    },
+    {
       "name": "Engine test captures (#279: read-back images saved in full engine runs)",
       "globs": [".agents/skills/liberafx-local-test-suites/scripts/TestCaptures.psm1", "Tools/Test-TestCaptures.ps1", "Tools/Compare-EngineCaptures.py", "Tools/engine-capture-pairs.json", "Tools/Test-CompareEngineCaptures.py"],
       "suites": ["unreal", "godot", "unity", "docs-links"]
