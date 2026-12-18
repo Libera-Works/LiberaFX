@@ -178,7 +178,8 @@ void ribbonViews(const char* path)
     auto item = LiberaDrawInfo{};
     item.structSize = sizeof(item);
     require(libera_render_description_draw(description, draw, &item) == LIBERA_OK &&
-        item.viewDependent == (LIBERA_VIEW_DEPENDENT_VIEW_ROWS | LIBERA_VIEW_DEPENDENT_RIBBON_FACING));
+        (item.viewDependent & LIBERA_VIEW_DEPENDENT_VIEW_ROWS) && (item.viewDependent & LIBERA_VIEW_DEPENDENT_RIBBON_FACING) &&
+        !(item.viewDependent & LIBERA_VIEW_DEPENDENT_SORT)); // a graph may read the projection too
     libera_render_description_destroy(description);
 
     auto camera = LiberaRibbonCamera{};
@@ -214,7 +215,8 @@ void ribbonViews(const char* path)
     require(red(vertices, counts, true));
     const auto own = counts;
     auto other = camera;
-    other.position[0] = -3;
+    other.position[0] = -3; // the other colour
+    other.position[1] = 6;  // the ribbon runs along X, so only a move across it turns the strip
     const LiberaSpriteVertex* viewVertices = nullptr;
     const uint32_t* viewIndices = nullptr;
     auto view = LiberaRibbonCounts{};
@@ -233,6 +235,7 @@ void ribbonViews(const char* path)
     flat.projection[1] = 10;
     require(libera_ribbon_adapter_build_view(adapter, 2, &flat, &viewVertices, &viewIndices, &view) == LIBERA_OK);
     flat.position[0] = 6;
+    flat.position[1] = 6;
     require(libera_ribbon_adapter_build_view(adapter, 3, &flat, &again, &viewIndices, &view) == LIBERA_OK);
     require(same(again, viewVertices, view.vertices));
     require(libera_ribbon_adapter_build_view(adapter, LIBERA_RIBBON_MAX_FURTHER_VIEWS, &other, &viewVertices, &viewIndices,
