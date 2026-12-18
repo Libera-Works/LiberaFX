@@ -376,7 +376,31 @@ together, on random positions, lattice points, cell borders, exact ties and outs
 - **SDF shapes**: the normal's six distances are evaluated two at a time (`LbDoublePair.h`). One template holds the
   formulas for one and two points. Beyond the reach the force is zero, so the normal is skipped there.
 
-TIMINGS
+Time of one evaluation (benchmark in the bit test, `--time`): Curl Noise with 3 octaves 480 → 165 ns, FBM with 3 octaves
+230 → 83 ns, the force of a noise field 268 → 151 ns, the force of an SDF shape 138 → 38 ns.
+
+Whole frames, one lane, median ms per frame. The first group ran 7 interleaved rounds. The second group ran 15 paired
+rounds on a quiet machine, because shorter runs contradicted each other (`FieldParticleVortex`: −25 % and +12 %):
+
+| Fixture | Before | After |
+| --- | --- | --- |
+| `FieldNoiseSphere` | 0.238 | 0.150 (−37 %) |
+| `CpuDriftHome` | 0.305 | 0.244 (−20 %) |
+| `ReferenceFire` | 0.068 | 0.055 (−20 %) |
+| `ReferenceSmoke` | 0.033 | 0.028 (−15 %) |
+| `FieldSdfCrawl` | 0.175 | 0.148 (−15 %) |
+| `AkiraField` | 0.108 | 0.097 (−11 %) |
+| `ReferenceAura` | 0.046 | 0.043 (−7 %) |
+| `CpuMatrix-10000` | 4.192 | 4.165 (−1 %) |
+| `FieldWebLines` (15 pairs) | 0.461 | 0.450 (−4 %) |
+| `FieldVortexPuff` (15 pairs) | 0.674 | 0.653 (−4 %) |
+| `FieldParticleVortex` (15 pairs) | 0.290 | 0.278 (−3 %, within the spread) |
+| `FieldExplosion` (15 pairs) | 0.616 | 0.616 (no change) |
+
+Noise and SDF Effects gain most. Where the node body is a small part of the frame, little or nothing shows. `CpuMatrix`
+did not repeat the +3 % of the Call step, so that was drift.
+
+Tried and left out: testing two bounding spheres at a time in the ribbon query. It gained nothing measurable.
 
 ## Tile fusion and the converter IR (design, 2026-12-17; not built)
 
