@@ -316,6 +316,13 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      inspection reads the GPU instances back. Verified by `Libera.Editor.ModelDraw.CpuModelRoutes` (both routes, and
      the unflagged material: nothing drawn, the message in the statistics, the flag unchanged). The vertex-expansion
      route built first was removed by the §1.2 decision.
+   - **Unreal per view: next** (2026-12-18). GPU Scene instance data is per primitive, so every view sees the same
+     instances; today CPU sprites and models are evaluated for the scope's camera only. Plan: when the draw's
+     `viewDependent` bit is set, one instanced primitive per view that draws the scope, each written by the chain with
+     that view's camera and hidden from the other views by the per-view `HiddenPrimitives` tokens (as the #249 LOD
+     Fade variants are); a view-independent draw keeps one shared primitive, so one view costs what it does today.
+     Per-view instance data is needed only for facing, Camera Wrap and LOD fade: exposure compensation is on the
+     material side (#284).
 
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
    (`GpuTopologySurface`, generalized):

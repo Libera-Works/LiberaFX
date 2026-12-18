@@ -130,6 +130,7 @@ bool FLiberaAuthoredPhaseRenderTest::RunTest(const FString&)
     material->GetExpressionCollection().AddExpression(color);
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
     material->PostEditChange();
+    material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes); // #285: models are instances (the test's own material)
     component->AssetBindings.Add({TEXT("builtin:unlit-color"), material});
     auto cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (!TestNotNull(TEXT("Actual model fixture"), cube)) return false;
