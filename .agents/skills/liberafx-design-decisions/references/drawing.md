@@ -41,6 +41,7 @@
   - **Unity models**: BatchRendererGroup only when the project already keeps the BRG shader variants (Graphics settings, or Entities Graphics installed); otherwise compute expands into the Mesh raw vertex buffer drawn by `RenderMeshIndirect`. Built-in render pipeline: always expansion.
   - **Godot**: MultiMesh for sprites and models (any material reads the instance data); ribbons and metaballs write storage-flag mesh surfaces, so the Godot minimum is **4.8** (4.7 has no such route).
   - **CPU model custom data on the vertex-expansion route rides the last free UV channel, 4 values as they are** (user, 2026-12-18, #285). Never multiplied into vertex colour: models rarely use vertex colour as colour any more; it usually carries packed 8-bit x 4 data that a multiply would destroy. Materials read that UV channel themselves.
+  - **Unreal expansion in cooked builds needs Allow CPU Access on the mesh** (user, 2026-12-18, #285): the expansion copies LOD 0 from the mesh's CPU data; without it the draw is refused with a message naming the mesh and the fix (enable the instanced usage on the materials, or Allow CPU Access). No GPU copy of the engine's index buffer.
   - **Statistics and the editor show which route each draw took** (instanced or expanded, and why), so a slow expanded route is never hidden.
 - **No per-view decision inside shared simulation** (2026-12-16, #232 dropped): spawn amounts are decided before views are known, so per-tier amounts use separate particle cards per tier, picked per view.
 

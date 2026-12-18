@@ -88,9 +88,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReserveModelExpansion(FInstance& instan
     auto reason = FString{};
     auto expansion = FLiberaGpuModelExpansion::Create(system.Mesh.Get(), LiberaCpuSpriteBatches::Capacity(needed), reason);
     if (!expansion)
-        return Fail(FString::Printf(TEXT("A CPU model's materials lack \"Used with Instanced Static Meshes\" and its model ")
-            TEXT("cannot be expanded into vertices instead: %s. Enable the usage on the materials, or Allow CPU Access ")
-            TEXT("on the mesh."), *reason));
+        return Fail(FString::Printf(TEXT("The CPU model %s cannot be drawn: its materials lack \"Used with Instanced Static ")
+            TEXT("Meshes\" and the mesh cannot be expanded into vertices instead (%s). Enable that usage on its materials, ")
+            TEXT("or Allow CPU Access on %s."), *GetPathNameSafe(system.Mesh.Get()), *reason, *GetNameSafe(system.Mesh.Get())));
     if (expansion->CustomChannel() < 0)
         UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a CPU model uses all 8 UV channels; its expanded copies carry no ")
             TEXT("custom data (UV6/UV7)."));

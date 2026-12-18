@@ -42,7 +42,6 @@ static UMaterial* NewRouteMaterial(UObject* outer, bool instanced)
     auto material = NewObject<UMaterial>(outer, NAME_None, RF_Transient);
     material->SetShadingModel(MSM_Unlit);
     // The test's own material: it may carry the usage the route reads (the plugin never sets it on any material).
-    if (instanced) material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     auto color = NewObject<UMaterialExpressionVectorParameter>(material);
     color->ParameterName = TEXT("Color");
     color->DefaultValue = FLinearColor::White;
@@ -71,6 +70,8 @@ static UMaterial* NewRouteMaterial(UObject* outer, bool instanced)
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, tinted);
     }
     material->PostEditChange();
+    // As the engine's own instanced components do on first use (the test's material, never a user's).
+    if (instanced) material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     return material;
 }
 
