@@ -36,7 +36,7 @@ The effect's tags are both sets together. Up to 64 tags, each 1 to 255 bytes; a 
 
 ## Acting on effects by tag
 
-A query names tags and matches an effect that has **any** of them (or **all** of them, when asked). It can also list tags to **exclude**. No tags matches every playing effect.
+A query names tags and matches an effect that has **any** of them (or **all** of them, when asked). It can also list tags to **exclude**. No tags matches every playing effect. A paused effect matches too: Hide and Show change its picture at once, and it stays paused. If it gets a Stop Signal, it acts on it when it resumes.
 
 | Operation | What happens |
 |---|---|

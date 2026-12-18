@@ -139,6 +139,20 @@ func run() -> void:
 	if listener.is_playing():
 		fail("the listening player survives an empty-name stop")
 
+	# #290: an individually paused player matches too, and what an operation does to it shows at once.
+	var still := spawn("res://quality-lod.lfxp", PackedStringArray(["Cutscene"]))
+	await frames(5)
+	still.pause()
+	if LiberaGameTags.hide(PackedStringArray(["Cutscene"])) != 1 or not hidden(still):
+		fail("hide misses a paused player")
+	if LiberaGameTags.show(PackedStringArray(["Cutscene"])) != 1 or hidden(still) or not still.is_paused():
+		fail("show misses a paused player, or resumes it")
+	if not LiberaGameTags.find(PackedStringArray(["Cutscene"])).has(still):
+		fail("find misses a paused player")
+	if int(LiberaGameTags.stop(PackedStringArray(["Cutscene"]))["killed"]) != 1 or still.is_playing():
+		fail("stop misses a paused player")
+	still.get_parent().queue_free()
+
 	# Time source: Engine.time_scale = 0.
 	var scaled := spawn("res://quality-lod.lfxp", PackedStringArray())
 	var real := spawn("res://quality-lod.lfxp", PackedStringArray())

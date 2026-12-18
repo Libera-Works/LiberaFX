@@ -59,7 +59,8 @@ TArray<ULiberaSpawnableComponent*> Matching(UWorld* world, const liberafx::GameT
 
 liberafx::SpawnableHost* ULiberaSpawnableComponent::GetGameTagHost() const
 {
-    return bIsPlaying ? NativeHost.Get() : nullptr;
+    // #290: a paused effect (Pause: an instance that neither ends nor plays) is a match like any other.
+    return bIsPlaying || (!bRootFinished && !bForceTerminated) ? NativeHost.Get() : nullptr;
 }
 
 liberafx::Result ULiberaSpawnableComponent::ApplyInstanceOptions(liberafx::SpawnableHost& host)
@@ -87,8 +88,11 @@ int32 ULiberaGameTagsLibrary::Apply(const UObject* WorldContextObject, const TAr
     {
         auto outcome = liberafx::StopOutcome::AlreadySignalled;
         if (component->GetGameTagHost()->applyGameTagOperation(static_cast<liberafx::GameTagOperation>(Operation),
-                nullptr, outcome) == liberafx::Result::Ok)
-            ++count;
+                nullptr, outcome) != liberafx::Result::Ok)
+            continue;
+        ++count;
+        // #290: an effect that does not tick now (its own Pause, or the game's) shows the change at once.
+        if (!component->bIsPlaying || world->IsPaused()) component->RefreshRendering();
     }
     return count;
 }

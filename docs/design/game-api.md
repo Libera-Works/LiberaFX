@@ -152,6 +152,9 @@ of each item.
    have one object. Test: `Libera.Runtime.GameTags`.
 4. **Unreal's tag operations miss individually paused effects**: `GetGameTagHost` returns nothing when `bIsPlaying`
    is false. Unity and Godot include them. Unity also counts finished effects; the others do not.
+   *Confirmed and fixed in Unreal* (#289: an operation acts on the instances that match at the call); Hide and Show also
+   change a paused effect's picture at once. Unity and Godot were right. Unity's count of finished effects is unchanged.
+   Tests: `Libera.Runtime.GameTags`, `game_tags_smoke`, `LiberaGameTagVerification`.
 5. **Godot can fail silently**: the shared advance ignores the result of `complete_shared`, so an effect that fails
    there neither reports nor stops. *Confirmed and fixed in Godot*: one error in the log, and that player stops processing.
    Unity and Unreal already report it and release the effect. Test: `advance_failure_smoke`.

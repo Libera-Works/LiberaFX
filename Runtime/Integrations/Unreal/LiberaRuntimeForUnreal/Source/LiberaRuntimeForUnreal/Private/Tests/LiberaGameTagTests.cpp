@@ -179,6 +179,34 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     const auto twice = outerFrames(6);
     TestTrue(*FString::Printf(TEXT("The outer component's Play Rate still applies (%f)"), twice), FMath::IsNearlyEqual(twice, 0.2, 1e-4));
     outer->Stop();
+
+    // #290: an individually paused effect is a match like any other, and what an operation does to it shows although it
+    // does not tick. It stays paused.
+    auto* paused = spawn(fountain, {TEXT("Cutscene")});
+    if (!paused) return false;
+    const TArray<FString> cutscene{TEXT("Cutscene")};
+    for (auto index = 0; index < 5; ++index) paused->TickComponent(1.0f / 60, LEVELTICK_All, &paused->PrimaryComponentTick);
+    paused->Pause();
+    auto draws = [&](bool off)
+    {
+        auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
+        paused->GetNativePrimitiveSortInfo(primitives);
+        auto count = 0;
+        for (const auto& primitive : primitives) count += primitive.Visibility.StartsWith(TEXT("off")) == off ? 1 : 0;
+        return count;
+    };
+    const auto pausedTime = paused->TimeSeconds;
+    TestTrue(TEXT("A paused effect is still drawn"), draws(false) > 0 && draws(true) == 0);
+    TestEqual(TEXT("Hide matches a paused effect"), ULiberaGameTagsLibrary::HideEffectsByGameTags(world, cutscene, false, none), 1);
+    TestTrue(TEXT("Hide hides a paused effect now"), paused->GetNativeHostForFields()->displayHidden() && draws(false) == 0);
+    TestEqual(TEXT("Show matches a paused effect"), ULiberaGameTagsLibrary::ShowEffectsByGameTags(world, cutscene, false, none), 1);
+    TestTrue(TEXT("Show draws a paused effect now"), !paused->GetNativeHostForFields()->displayHidden() && draws(false) > 0);
+    TestTrue(TEXT("Find returns a paused effect"),
+        ULiberaGameTagsLibrary::FindEffectsByGameTags(world, cutscene, false, none).Contains(paused));
+    TestTrue(TEXT("It stays paused"), !paused->bIsPlaying && paused->TimeSeconds == pausedTime);
+    stopped = ULiberaGameTagsLibrary::StopEffectsByGameTags(world, cutscene, FString(), false, none);
+    TestTrue(TEXT("Stop stops a paused effect"), stopped.Matched == 1 && stopped.Killed == 1 && !paused->GetNativeHostForFields());
+    paused->Stop();
     for (auto* effect : all) effect->Stop();
     return true;
 }

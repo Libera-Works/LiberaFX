@@ -351,7 +351,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Time")
     bool bUseRealTime = false;
 
-    /** #289: the playing native instance (null when not playing), for game-tag operations. */
+    /** #289: the native instance, playing or paused (null when stopped or finished), for game-tag operations. */
     liberafx::SpawnableHost* GetGameTagHost() const;
 
     UPROPERTY()

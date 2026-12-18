@@ -157,6 +157,14 @@ namespace LiberaFx.Unity.Editor
                 case 7:
                     if (Wait(5)) return;
                     Require(plain.ElapsedTime > plainMark, "After the pause the ordinary effect advances again.");
+                    // #290: an individually paused effect matches too, and stays paused.
+                    Require(field.Pause() == NativeResult.Ok, "Pause.");
+                    Require(LiberaFxGameTags.Hide(new[] { "Field" }) == 1 && LiberaFxGameTags.HiddenByGame(field.transform),
+                        "Hide misses a paused effect.");
+                    Require(LiberaFxGameTags.Show(new[] { "Field" }) == 1 && !LiberaFxGameTags.HiddenByGame(field.transform),
+                        "Show misses a paused effect.");
+                    Require(LiberaFxGameTags.Find(new[] { "Field" }).Contains(field), "Find misses a paused effect.");
+                    Require(LiberaFxGameTags.Stop(new[] { "Field" }).killed == 1 && field.GameTagHost == null, "Stop misses a paused effect.");
                     break;
                 }
                 EditorApplication.update -= Check;

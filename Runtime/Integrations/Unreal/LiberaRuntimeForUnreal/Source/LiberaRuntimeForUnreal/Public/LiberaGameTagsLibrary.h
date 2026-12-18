@@ -25,8 +25,8 @@ struct LIBERARUNTIMEFORUNREAL_API FLiberaGameTagStopResult
 
 /** #289 game tags (docs/design/instance-tags-and-time.md). Game tags are the team's game rules, never the effect tags
     of World Fields: plain strings; a query tag "Battle" matches "Battle" and "Battle.Enemy". An effect's tags are its
-    asset's Game Tags plus its component's Game Tags. Each function acts on the playing effects of the world that
-    match: any of Tags (or all, with bMatchAll; no tags = every effect), none of Exclude. LIBERA FX makes no game
+    asset's Game Tags plus its component's Game Tags. Each function acts on the effects of the world that match,
+    playing or paused: any of Tags (or all, with bMatchAll; no tags = every effect), none of Exclude. LIBERA FX makes no game
     judgment: the game picks the operation per tag. Game thread. */
 UCLASS()
 class LIBERARUNTIMEFORUNREAL_API ULiberaGameTagsLibrary : public UBlueprintFunctionLibrary
