@@ -83,7 +83,7 @@ receipts**, never instance identifiers and never transport fields.
 3. Every accepted request, including failure, has one completion, taken by ticket
    exactly once. Pending is `NotReady`; unknown/consumed/foreign is `InvalidHandle`.
    Unconsumed completions occupy capacity: no overwrite or dropped result.
-4. `NaturalEnd` asks the existing lifecycle to drain. Its completion acknowledges
+4. `Finish` asks the existing lifecycle to drain. Its completion acknowledges
    the request, **not final destruction**. Continue advancing until `finished`.
    Neither natural expiry nor session shutdown calls force-stop automatically.
    The slot/program/buffers remain alive even after natural finish.
@@ -188,7 +188,7 @@ Typical order:
 3. Owner Process; worker or owner TakeCompletion gets the usable instance ID.
 4. Owner Advance/ReadValue by opaque ID. Queue explicit Replace(Restart), then
    owner Process and consume/forward the result before resuming the target clock.
-5. NaturalEnd acknowledges an end request; Advance continues until finished.
+5. Finish acknowledges an end request; Advance continues until finished.
    Finished still retains its ID/native resources.
 6. Explicit Destroy, owner Process, consume result. Release rejects active slots,
    pending requests or unconsumed results. Close disables new work except Destroy.

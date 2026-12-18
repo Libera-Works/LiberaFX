@@ -23,7 +23,7 @@ title: エフェクトを増やさずに出す
 *ランチャー*は、レベルに置かれたまま軽く待機し、ゲームからシグナルが来るたびに粒を出すエフェクトです。
 
 1. **エフェクトを 1 度だけ置きます。** レベルや、エフェクトを持つアクターを作るときに置きます（準備済みのプールから取ってもかまいません：[再生領域の事前確保](engine-integration.md#prepared-playback)）。
-2. **「End automatically when idle」をオフにします。** ルートの Effect Graph の何もないところをクリックし、インスペクターの **Effect lifetime** カードで **End automatically when idle** のチェックを外します。オンのままだと、何も生きていなくなった時点でエフェクトが終わり、次のシグナルを受け取るエフェクトがありません。オフにすると、粒やインスタンスがすべて消えてもエフェクトは残り、ゲームが **Stop** か **Natural End** を呼ぶまでシグナルを受け取り続けます。ルートの一覧では、このエフェクトの Effect カードに **Signal を待ち続ける（自動で終わらない）** の表示が出ます。
+2. **「End automatically when idle」をオフにします。** ルートの Effect Graph の何もないところをクリックし、インスペクターの **Effect lifetime** カードで **End automatically when idle** のチェックを外します。オンのままだと、何も生きていなくなった時点でエフェクトが終わり、次のシグナルを受け取るエフェクトがありません。オフにすると、粒やインスタンスがすべて消えてもエフェクトは残り、ゲームが **Stop** か **Finish** を呼ぶまでシグナルを受け取り続けます。ルートの一覧では、このエフェクトの Effect カードに **Signal を待ち続ける（自動で終わらない）** の表示が出ます。
 3. **起こりうることごとに、Value Type を持つ Input Signal を足します。** たとえば Value Type が **World Position** の `HitFire` です（[値を持つシグナル](game-io.md#signal-values)）。
 4. **1 回の発火で見せるものを Spawnable Group に入れます。** シグナルの **Then** をグループの **Spawn** に、**Value** をグループの **Spawn Input** につなぎます。グループの中では、その Spawn Input を粒の出る場所（たとえばエミッターの位置）に使います。こうすると、1 フレームに何回発火しても、発火ごとに自分の位置を持つインスタンスができます。
 5. **ゲームから、ヒットの位置を付けてシグナルを発火します。** Unity は `FireGameSignalAt("HitFire", hit.point)`、Unreal は **Fire Game Signal At Location**、Godot は `fire_game_signal_at("HitFire", position)` です。

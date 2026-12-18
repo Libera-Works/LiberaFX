@@ -74,7 +74,7 @@ component's turn.
 | Pause | nothing: the engine stops advancing | `Pause()`, no result, accepted with nothing playing | `Pause()` with a result; `NotReady` when nothing plays | `pause()`, same as Unity |
 | Resume | nothing | no function: `Play(false)` | `Resume()` or `Play(false)` | `resume()` |
 | Stop at once | `libera_spawnable_host_stop` | `Stop()`: a result on the inner component, none on the outer | `Stop()` with a result | `stop()`, no result |
-| Natural end | `libera_spawnable_host_request_natural_end` | `RequestNaturalEnd()` | same | `request_natural_end()` |
+| Finish (§6) | `libera_spawnable_host_finish(host, seconds)` | `Finish(Seconds = -1)` | `Finish(seconds = -1)` | `finish(seconds = -1)` |
 | Force | `libera_spawnable_host_force_terminate` | `ForceTerminate()` | same | `force_terminate()` |
 | End a child instance | scope arguments of the force and end-request functions | `ForceTerminateChild`, `NotifyChildEndRequest` | same | `force_terminate_child`; no end request |
 | Stop after a duration | engine side | none | none | the `duration` argument |
@@ -86,10 +86,8 @@ All of these act inside the call. Details that differ or surprise:
 1. **Play(false) on a finished effect**: Unreal `NotReady`; Unity `Ok`, and nothing plays (`Component.cs`, `Play`).
 2. **After a natural finish**: Unreal and Unity keep the instance, so statistics and values can still be read; Godot
    drops it and stops processing.
-3. **Natural end at the root**: emission stops; the effect waits for its root CPU particles, Spawnable instances,
-   Delays and routes (`drainCount`, `finishIfQuiescent`). It does **not** wait for root GPU particles: an effect with
-   only those finishes in the same call, and the engines then release its drawing, so they vanish at once. The
-   user page says the runtime cannot wait for them (`signals-and-lifecycle.md`).
+3. **Finish at the root**: emission stops; the effect waits for its root CPU particles, Spawnable instances, Delays and
+   routes (`drainCount`, `finishIfQuiescent`), and for its root GPU particles as long as they can live (§6).
 4. **Force and Stop** differ in events: Force publishes "force terminated" and leaves a dead instance that a `Stop`
    releases. Neither fires On Destroy.
 
@@ -210,7 +208,7 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 | **Pause / Resume** | `SetPaused(bool)` | `Pause()` / `Resume()` | `paused` property | no frame, or a hold frame (2.5) | now |
 | **Stop at once**: nothing is left, GPU buffers too | `Stop()` | `Stop()` | `stop()` | `stop_with_signal` with an empty name | now |
 | **Stop with a Signal**: the effect decides (#289) | `Stop(SignalName)` | `Stop(signal)` | `stop(signal)` | `stop_with_signal` | now |
-| **Finish**: stop emitting, let the rest end (name: question 1) | `Finish()` | `Finish()` | `finish()` | `request_natural_end` | now |
+| **Finish**: stop emitting, let the rest end, at the latest after a time (§6) | `Finish(Seconds)` | `Finish(seconds)` | `finish(seconds)` | `finish` | now |
 | **Start late**: play as if started *t* seconds ago | `Play(StartTime)` | `Play(startTime)` | `play(start_time)` | `advance_by` (new) after the start step | now |
 | **Seek** to any time | not offered (question 3) | | | | |
 
@@ -452,7 +450,7 @@ Nothing has shipped, so there are no aliases.
 | Godot `quality_tier` | `quality_tier_override` |
 | Godot `pause()`, `resume()`, `is_paused()` | `paused` property |
 | Godot `game_io_event` | `signal_received` |
-| All `RequestNaturalEnd` | `Finish` (question 1) |
+| All `RequestNaturalEnd` | `Finish` (done, §6) |
 | All `ForceTerminate` on components | `Stop` |
 | All `FireGameSignal…`, `SetGame…Property` | `SendSignal…`, `SetProperty…` |
 | All `NotifyEndRequest`, `DispatchSignal`, `SetNodeParameter(s)`, `ApplyParameterDelta` | off the public surface: they take node ids; the editor's live connection keeps its own way in |
@@ -507,3 +505,72 @@ each engine would otherwise repeat; engines keep objects, threads and spelling.
 4. **Values set from code, after Restart or Stop and Play.**
    (a) Kept until cleared; (b) back to the Inspector's initial values each time.
    Recommended: **(a)**. A component the game painted blue stays blue when it plays again, and `ClearProperty` undoes it.
+
+## 6. Finish (landed)
+
+Core: `LbSpawnableHostFinish.cpp`. C ABI: `libera_spawnable_host_finish(host, seconds)` (a negative time means none),
+`libera_spawnable_host_finish_state`. Tests: `liberafx_finish_tests`, `LiberaFx.Tests --finish`, `Libera.Runtime.Finish`,
+`finish_smoke`, `LiberaFinishVerification`.
+
+### 6.1 Finish and Stop
+
+Neither is made from the other. They can look the same and mean different things: Finish leaves the end to the effect,
+Stop removes it.
+
+| | `Finish`, any time, 0 included | `Stop` |
+| --- | --- | --- |
+| Emission | stops | stops |
+| What is alive | ends by itself, or is dropped when the time is over | dropped in the call |
+| Owner Destroy of live Spawnable instances | fires | does not fire |
+| On Destroy of the root | fires once, last | does not fire |
+| Output Signals sent by those | reach the game | none; what was waiting is dropped |
+| Afterwards | finished | stopped |
+
+`Stop` during a running Finish is a Stop: no On Destroy.
+
+### 6.2 When it ends
+
+- Without a time: when nothing is left, meaning root CPU particles, Spawnable instances, Delays, routes, and the longest
+  life of the root GPU particles after the last emission. GPU particles without a known longest lifetime are not waited
+  for; the rest still is.
+- With a time: then at the latest, earlier if nothing is left. GPU particles without a known longest lifetime live until
+  the time. A further call can only shorten the wait.
+- When the time is over with work left, the work that is due in that step still runs; then instances, particles, Delays
+  and routes are dropped, then On Destroy fires. What On Destroy starts is dropped too.
+- An instance that the time cuts off leaves as a Stop event: its group fires no Destroy with natural end, as with Force.
+  It is not a Force, because a Force takes back the Signals the instance already sent, so an Output Signal wired to its
+  Owner Destroy would be lost.
+- Time is effect time: it stops in a pause and follows the time scale.
+- **End automatically when idle** starts the same clock when the root begins to end by itself. It now plays with GPU
+  particles at the root when their longest lifetime is known; without one the engines still refuse it.
+
+### 6.3 The longest lifetime
+
+`GpuLifetimeBound` (converter) reads the Spawn and Update stages of every GPU system at the root. The package carries
+the largest bound, or that there is none.
+
+- Bounded: a constant, a random range, Lerp, Clamp, Min/Max, a curve (its table's range), Scalability (the largest
+  tier), Select (both branches), arithmetic on those, custom attributes made of those. Update may shorten or limit
+  Lifetime. Age advanced by its own step k x dt gives lifetime / smallest k.
+- Event children that the GPU counts are born after emission ended (the CPU cannot stop them, and a burst of a particle
+  that is still alive is part of its end): the last parent's bound + 0.1 s + their own. Children whose
+  events the CPU counts are emission and stop; this difference was there before.
+- Not bounded: an input that comes from outside (game properties without limits, Fields, effect time), a division by a
+  range that contains 0, Lifetime that grows every step, Age that is reset or held, no Update stage, fluids, and
+  anything above 3,600 s, which is "forever" written as a number.
+
+The editor shows a hint on the root, and MCP returns `rootGpuLifetime`, when there is no bound.
+
+### 6.4 Finish State
+
+One node, readable by every CPU and GPU particle in its stages, in Render Graphs and in Signal graphs: **Is Finishing**,
+**Time Since Finish** (seconds, 0 before), **Progress** (0 to 1). The values are per effect and per frame, sent beside
+the quality level, never stored per particle. Inside a Spawnable Group they are those of the whole effect.
+
+- Progress runs over the given time. A later, shorter call shortens what it runs over: elapsed time + the new time.
+- Without a time it runs over the larger of the GPU bound and the longest remaining life of the root CPU particles at
+  the call. Spawnable instances are not counted.
+- With neither known it stays 0. It is 1 when the given time is over.
+- GPU Custom Topology cannot read it (the converter says so).
+
+Shaders get (time + 1 while finishing, else 0; progress), so one float tells both whether and how long.

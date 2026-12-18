@@ -221,7 +221,7 @@ retains the parent until its scheduled spawn and resulting child finish.
 The root's natural end begins after startup/queued work drains when
 `AutoDestroyWhenIdle` is enabled and at least one Spawnable template exists.
 With no Spawnables, or when the setting is disabled, the root remains available
-for game signals until the host explicitly requests natural end. The root On
+for game signals until the host calls finish. The root On
 Destroy signal runs once after that request and existing children and scheduled
 events have drained. If that signal starts new children,
 the root waits for them too; it does not dispatch On Destroy again. Explicit
@@ -412,10 +412,10 @@ bytecode, preserving source IDs.
 
 GPU resources are owned by their CPU scope and terminate on Stop; natural
 Destroy remains a separate notification. Finite-lifetime Spawnable GPU
-programs are supported. A root scope containing GPU programs cannot be
-truthfully auto-drained by the current core host, so adapters must reject
-`AutoDestroyWhenIdle=true` for that configuration and require
-`AutoDestroyWhenIdle=false` with explicit `RequestNaturalEnd`/Stop policy.
+programs are supported. The package says how long GPU particles at the root can
+live; Finish and the automatic end wait that long. Without that bound (fluids,
+particles that live forever) adapters must reject `AutoDestroyWhenIdle=true`
+and leave the end to `Finish(seconds)` or Stop.
 The standalone converter remains CPU-only and explicitly rejects authored GPU
 graphs rather than dropping them. Named Game I/O is supported at the root;
 template programs with named Game I/O are rejected because child named I/O is

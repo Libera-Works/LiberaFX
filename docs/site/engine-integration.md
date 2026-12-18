@@ -707,7 +707,7 @@ To exchange values and Signals with the game without code inside the effect, see
   and child programs of the `.lfxp` package. Use a native node when the graph needs the
   result within the current evaluation.
 
-- **Lifecycle & telemetry:** stop effects naturally with `RequestNaturalEnd` (Unreal/Unity) or `request_natural_end` (Godot), or immediately with `Stop` / `ForceTerminate`. Read Spawnable CPU particle drop counts with `SpawnableHost::cpuParticleDrops` or `libera_spawnable_host_cpu_particle_drops`.
+- **Lifecycle & telemetry:** `Finish(seconds)` (Unreal, Unity) or `finish(seconds)` (Godot) stops the emission and lets the effect end; without seconds it waits until everything has ended. `Stop` / `ForceTerminate` end it at once. See [Finish and Stop](signals-and-lifecycle.md#finish). Read Spawnable CPU particle drop counts with `SpawnableHost::cpuParticleDrops` or `libera_spawnable_host_cpu_particle_drops`.
 - **Adding a custom engine** (full guide: [Integrate into your own engine](custom-engine.md)): Besides the built-in Unreal, Unity and Godot definitions, the editor reads `%LOCALAPPDATA%\LiberaFx\Engines\*.json` (or `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`):
 
 ```json

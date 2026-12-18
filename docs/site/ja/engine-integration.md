@@ -624,7 +624,7 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
   Unity・Godot ではネイティブブリッジに組み込みます。`.lfxp` パッケージのルートと子に対応します。
   同じ評価中に計算結果が必要な場合はこちらを使います。
 
-- **終了制御とドロップ数:** 自然終了は `RequestNaturalEnd`（Unreal / Unity）または `request_natural_end`（Godot）、即時停止は `Stop` / `ForceTerminate` を使います。Spawnable の CPU パーティクルドロップ数は `SpawnableHost::cpuParticleDrops` または `libera_spawnable_host_cpu_particle_drops` で取得できます。
+- **終了制御とドロップ数:** `Finish(秒数)`（Unreal / Unity）または `finish(秒数)`（Godot）は放出を止めてエフェクトを終わらせます。秒数を省くと、すべてが終わるまで待ちます。即時停止は `Stop` / `ForceTerminate` です。[Finish と Stop](signals-and-lifecycle.md#finish) を参照してください。Spawnable の CPU パーティクルドロップ数は `SpawnableHost::cpuParticleDrops` または `libera_spawnable_host_cpu_particle_drops` で取得できます。
 - **独自エンジンの追加**（詳しくは [独自エンジンへの組み込み](custom-engine.md)）: 組み込みの Unreal・Unity・Godot に加え、エディターは `%LOCALAPPDATA%\LiberaFx\Engines\*.json`（または `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`）を読み込みます。
 
 ```json

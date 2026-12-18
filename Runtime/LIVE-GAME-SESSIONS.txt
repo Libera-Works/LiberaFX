@@ -121,7 +121,7 @@ Worker and owner contract
 Construct on the initialized Unity main thread / Unreal game thread. Give
 workers a stable, caller-owned session reference while producers are running.
 SubmitCreate/Replace copy caller-stable bytes before returning; SubmitDestroy,
-SubmitNaturalEnd and TakeCompletion are also worker-safe. Submission Ok is
+SubmitFinish and TakeCompletion are also worker-safe. Submission Ok is
 acceptance ONLY. Owner Process is the sole SDK creation/destruction boundary.
 The endpoint pumps Process every game frame; direct users must do likewise.
 The session facade itself must outlive/join its producers, as any C++ service.
@@ -138,12 +138,12 @@ exhausts the slot. Fresh session nonces prevent cross-connection/process reuse.
 SDK operations are rejected off owner thread and owner reentry returns Busy.
 Workers never instantiate/destroy GameObjects, UObjects, meshes or materials.
 
-NaturalEnd delegates to the actual component's existing lifecycle (including
+Finish delegates to the actual component's existing lifecycle (including
 children and scheduled operations); normal lifetime is never changed to forced
 termination by Close. Destroy is explicit forced owner destruction. Component
 evaluation/ticking is engine-owner-thread work; the session does not run a
 second numerical/evaluation copy or race a job with SDK destruction.
-Close stops new creates/replaces/natural-end requests but keeps accepting
+Close stops new creates/replaces/finish requests but keeps accepting
 Destroy, processes already accepted work, and returns NotReady until live
 instances AND all completions are drained. It never force-stops on its own.
 

@@ -36,7 +36,7 @@ Start with a small grid so you can tune the motion before increasing detail.
 5. Pick the **Simulation model / preset**, then adjust the grid, domain, source and model settings.
 6. Export the whole effect as `.lfxp` and play it in the engine. Compiling alone does not run the simulation.
 
-A fluid never goes idle. When it is in the root's Local Field graph and the effect should keep playing, turn **End automatically when idle** off and end the effect yourself, with Natural End or Stop. A Spawnable template needs a Spawn Signal and an appropriate **Life Time**.
+A fluid never goes idle. When it is in the root's Local Field graph and the effect should keep playing, turn **End automatically when idle** off and end the effect yourself, with Finish (give it a time, a fluid is not waited for) or Stop. A Spawnable template needs a Spawn Signal and an appropriate **Life Time**.
 
 ## Fluid 2D
 

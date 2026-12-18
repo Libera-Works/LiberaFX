@@ -91,16 +91,38 @@ Every effect and every Spawnable instance has one current phase: **Start**, **Lo
 | --- | --- | --- |
 | **Life Time** in a Spawnable Group | The instance stops emitting when the time is up; its particles finish their lives and its waiting Delays run out, then it is removed. | **Destroy (natural)** fires on the group. |
 | Root, **End automatically when idle** (on by default) | When the start signals and the root's waiting work are done and nothing can still emit, the root starts to end. Live Spawnable instances are told (**Owner Destroy (request)**), the effect waits for them and their work, then ends. | **On Destroy** fires. |
-| The game asks for a natural end | Same as above, started by the game (see [SDK reference](engine-integration.md)). | Yes |
+| The game calls **Finish**, with or without a time | Same as above, started by the game. With a time, what is left is dropped when the time is over ([Finish and Stop](#finish)). | **On Destroy** fires. |
 | **Force Current** / **Force Effect** in the graph | Interrupts this instance (or the whole effect at the root) / the whole effect and all its instances. Waiting Signals and drawing are dropped. | No |
-| The game or editor stops it | Immediate (from game code or the preview's **Stop** button). | No |
+| The game or editor calls **Stop** | Immediate (from game code or the preview's **Stop** button). | No |
 
 * **Life Time** goes directly inside a Spawnable Group, at most one per group. Its seconds are read once when the instance starts. Without it, the instance runs until something else ends it. The effect root has no Life Time.
 * **End automatically when idle** is in the inspector: click empty space in the root Effect Graph and use the **Effect lifetime** card. Turn it off for a "launcher" effect that sits idle waiting for game signals. An effect whose root keeps emitting never runs out of work, so it does not end by itself. A [Direct Draw](direct-draw.md) is not work: it is drawn until its scope ends and never holds the end back. An effect whose root holds only Direct Draws (nothing that ends by itself, no Spawnable Group) has no end of its own: it stays until the game stops it, with this setting on or off.
-* **GPU particles at the root:** GPU particles (and a GPU fluid) live on the GPU, so the runtime cannot tell when the last one dies and cannot wait for them. Unreal, Unity and Godot therefore refuse to play an effect whose root has GPU particles or a GPU fluid with **End automatically when idle** on, unless an emission rate in the root is wired to a value (that keeps the root alive until it is stopped anyway). Turn it off and end the effect with Natural End or Stop, or put the GPU particles in a Spawnable Group with a **Life Time**. The editor's preview turns it off for you, so the preview plays such an effect.
+* **GPU particles at the root:** the runtime cannot count them, so it waits as long as they can live. The compiler works that time out from the Lifetime in Spawn and Update; constants, random ranges, curves and clamps are all fine. When there is no upper limit (a Lifetime that comes from the game, particles whose Age is held, anything over an hour, a GPU fluid), the inspector of the root says so. Such particles are not waited for: **Finish** needs a time, and Unreal, Unity and Godot refuse to play the effect with **End automatically when idle** on, unless an emission rate in the root is wired to a value. Turn it off and call Finish with a time or Stop, or put the GPU particles in a Spawnable Group with a **Life Time**. The editor's preview turns it off for you.
 * **On Destroy** goes directly in the root, at most one. It fires after the root has ended naturally and every instance and waiting job has finished.
 * **Owner Destroy (request)** goes directly inside a Spawnable Group. It fires once when the owner (the parent) ends naturally or is ended on purpose. It does not stop the instance: use it to start a fade-out, enter End, or wire **Force Current** if the instance should stop at once.
 * The End phase does not end anything. Combine Enter End with Life Time or Force Current when the effect should actually go away.
+
+<span id="finish"></span>
+### Finish and Stop
+
+The game ends an effect in one of two ways. They can look alike and mean different things: Finish leaves the end to the effect, Stop removes it.
+
+| | `Finish()` | `Finish(seconds)` | `Stop()` |
+| --- | --- | --- | --- |
+| Emission | stops | stops | stops |
+| What is alive | lives to its end | lives to its end, at the latest until the time is over; `Finish(0)` ends now | gone at once |
+| **Owner Destroy (request)** in live Spawnable instances | fires | fires | does not fire |
+| **On Destroy** of the root | fires once, at the end | fires once, at the end | does not fire |
+| Output Signals wired to those | reach the game | reach the game | none |
+
+* The seconds are effect time: they stand still in a pause and follow the time scale. The effect ends earlier if nothing is left.
+* Calling Finish again with a shorter time shortens the wait; it never makes it longer.
+* An instance cut off by the time does not fire its group's **Destroy (natural)**, because it did not end by itself.
+* `Stop` while an effect finishes is a plain Stop: no On Destroy.
+* For particles that live forever, give Finish a time, or call Stop.
+* A burst from [Event Points](point-sets.md#event-points) that the CPU counts is emission, so it stops too. GPU particles that count the events of GPU particles are still born, and waited for: a rocket in the air still bursts.
+
+**Fade while finishing.** The node **Finish State** tells particles that the end has begun: **Is Finishing**, **Time Since Finish** in seconds and **Progress** from 0 to 1. It works in the stages of CPU and GPU particles and in Render Graphs, and every particle reads the same values. Multiply the alpha in a Render Graph by `1 - Progress` and the effect is gone exactly when the time of `Finish(seconds)` is over. Without a time, Progress runs over the longest time the particles at the root can still live; when that is not known it stays 0. Inside a Spawnable Group the values are those of the whole effect.
 
 <span id="limits"></span>
 ## Limits

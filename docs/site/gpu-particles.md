@@ -260,7 +260,7 @@ Renderer to crossfade frames in slow motion.
 
 1. Open a Spawn kernel and select the `Constant` driving **Stage Output** → **Lifetime**.
    For a first experiment, change its value in the **Inspector** panel, then compile. This
-   changes particle lifetime, not the lifetime of the enclosing CPU effect.
+   changes particle lifetime, not the lifetime of the enclosing CPU effect. When the effect [finishes](signals-and-lifecycle.md#finish), it waits for GPU particles at its root as long as this Lifetime allows.
 2. To add a calculation, press `Space` (or right-click) on the canvas, search for the operation,
    and connect its output to a compatible input. Select a node to inspect and edit its
    settings (including `X / Y / Z / W` vector components, result type, and custom attributes) in the main **Inspector** panel.

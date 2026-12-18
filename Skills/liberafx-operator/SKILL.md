@@ -283,6 +283,16 @@ preview (#263) the engine sends the count to the editor, which shows a warning
 in the status bar and in Preview Connections; `libera_preview_clients` returns
 it per peer (`statistics`, `statisticsWarning`).
 
+Ending an effect (#290): the game calls `Finish(seconds)` (stops emission, lets
+the rest end, at the latest after the seconds; without them it waits until all
+has ended; Owner Destroy and On Destroy fire, 0 seconds included) or `Stop`
+(gone at once, neither fires). To fade out, wire **Finish State** (Is
+Finishing, Time Since Finish, Progress 0-1; CPU and GPU stages, Render Graphs)
+into a Render Graph's alpha as 1 - Progress. GPU particles at the root are
+waited for as long as their Lifetime allows;
+`libera_graph_compile_spawnable` returns that as `rootGpuLifetime`. When it is
+not known, give Finish a time and turn `AutoDestroyWhenIdle` off.
+
 Emit without new effects (#257): for hits, shots and enemy moves build a
 *launcher*: one effect placed once, `AutoDestroyWhenIdle` false (the inspector's
 Effect lifetime card; the root page's Effect card then shows "Waits for

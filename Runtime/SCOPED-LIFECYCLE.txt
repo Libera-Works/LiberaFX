@@ -4,7 +4,7 @@ Core API
 --------
 SpawnableHost::notifyEndRequest(scope, userSignalNodeId) dispatches one actual
 signal arrival per call. The node ID explicitly identifies the user's logic;
-this is not requestNaturalEnd(), OwnerDestroy, Stop, or a hidden End policy.
+this is not finish(), OwnerDestroy, Stop, or a hidden End policy.
 The effect scope targets the root; the instance scope targets one exact
 (template container UUID, instance ID). Targeted GeneratorPool::dispatchSignal
 is also available. Notifications require a started, evaluated, live target.

@@ -163,7 +163,7 @@ checkbox because they cannot acknowledge debug-only cleanup.
 Debug Text/Model resources for the exact current session/slot/generation, then
 suppresses new debug scopes, including queued creates and future spawned
 children. Session `Close()` performs the same cleanup even when normal lifetime
-means it returns NotReady. No Stop, Destroy, NaturalEnd, native host mutation,
+means it returns NotReady. No Stop, Destroy, Finish, native host mutation,
 time/default reset, ordinary renderer removal or GPU stop is sent by cleanup.
 
 Explicit takeover first clears the previous debug transfer. A late old-window
