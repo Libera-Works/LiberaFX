@@ -112,7 +112,7 @@ namespace LiberaFx.Unity.Editor
             owner.transform.rotation = Quaternion.Euler(0, turn, 0);
             owner.SetActive(false);
             var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
-            Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, file + ": configure: " + effect.LastError);
+            Require(effect.ConfigureForSession(asset, fixtureBindings) == NativeResult.Ok, file + ": configure: " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, file + ": play: " + effect.LastError);
             objects.Add(owner);

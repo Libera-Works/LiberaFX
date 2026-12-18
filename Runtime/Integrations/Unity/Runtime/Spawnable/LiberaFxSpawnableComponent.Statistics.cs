@@ -72,7 +72,7 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        private string[] unmerged = Array.Empty<string>(); // #300, of the played package
+        private string[] unmerged = System.Array.Empty<string>(); // #300, of the played package
 
         private void SetUnmerged(PlaybackPlan plan)
         {
