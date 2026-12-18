@@ -17,8 +17,6 @@
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralGpu.h"
 #include "LiberaNativeRenderPrimitives.h"
-#include "LiberaNativeExpandedModelPrimitive.h"
-#include "LiberaGpuModelExpansion.h"
 #include "LiberaDrawPlacement.h"
 #include "LiberaLodViews.h"
 #include "LiberaRenderTargetRegistry.h"
@@ -90,13 +88,13 @@ inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluat
     return evaluator.setLodFade(fade);
 }
 
+#include "LiberaInstancedUsage.h"
+
 // #285 stage 2 (LiberaSpawnableRenderCpuModelsGpu.cpp): shared by the CPU sprite and model GPU chains.
 namespace LiberaCpuGpuFrames
 {
 // The basis: effect space to host (no translation), row-major, as convertCoordinates gives it.
 bool EffectToHostLanes(const liberafx::CoordinateBasis& basis, double lanes[16]);
-// Whether a material draws on an instanced primitive as it is (its base material has the instanced-static-mesh usage).
-bool UsedWithInstances(const UMaterialInterface* material);
 }
 
 namespace LiberaCpuParticleRendering
@@ -140,13 +138,10 @@ struct FBatch
     // #265: this draw's place in its world's draw batch (LiberaCpuSpriteBatches.h); while set, the batch draws it and
     // GpuSpritePrimitive is empty.
     TSharedPtr<FLiberaCpuSpriteBatchMember> BatchMember;
-    // #285 stage 2: a CPU Model Renderer's route (LiberaSpawnableRenderCpuModelsGpu.cpp): ModelRoute is instanced-gpu,
-    // expanded-gpu, instanced-cpu or expanded-cpu. The expansion route draws ExpandedPrimitive from ModelExpansion's
-    // copies; ModelFrame is the last frame the GPU chain drew (inspection reads its instances back).
-    bool bModelInstanced = true;
+    // #285 stage 2: a CPU Model Renderer's route (LiberaSpawnableRenderCpuModelsGpu.cpp): instanced-gpu, instanced-cpu or
+    // not-drawn (a material lacks the instanced-static-mesh usage); ModelFrame is the last frame the GPU chain drew
+    // (inspection reads its instances back).
     FString ModelRoute;
-    TSharedPtr<FLiberaGpuModelExpansion, ESPMode::ThreadSafe> ModelExpansion;
-    TUniquePtr<FLiberaNativeExpandedModelPrimitive> ExpandedPrimitive;
     TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> ModelFrame;
     // #256: this draw took the GPU sprite path at its last update, so the shared effect world prepares its particles.
     bool bGpuSpritePrepared = false;
@@ -349,6 +344,8 @@ struct FDraw
     TArray<TPair<int32, FName>> TintTargets;
     // #130 / #133: the entry's draw order and bounds.
     FLiberaDrawPlacement Placement;
+    // #285: why this draw is not drawn (a material lacks the instanced-static-mesh usage); empty = drawn.
+    FString NotDrawn;
 };
 
 // #168 the draw order of count evaluated particles (effect-space outputs, before the host conversion): order[rank] is
@@ -655,6 +652,11 @@ struct FLiberaSpawnableRenderState::FImpl
     ELiberaRuntimeResult Failure = ELiberaRuntimeResult::InvalidValueType;
     explicit FImpl(ULiberaSpawnableComponent& owner) : Owner(owner) {}
     bool Fail(const FString& message, ELiberaRuntimeResult result = ELiberaRuntimeResult::InvalidValueType);
+    // #285 (LiberaSpawnableRenderCpuModelsGpu.cpp, drawing.md): a draw on an instanced primitive (sprite, model) whose
+    // material lacks "Used with Instanced Static Meshes" is not drawn: draw.NotDrawn gets the material and the fix, warned
+    // once and listed in NotDrawn (statistics). The flag is read, never set. True when every material allows it.
+    bool CheckInstancedUsage(FDraw& draw, const TCHAR* what);
+    TArray<FString> NotDrawn;
 
     bool ValidateGpuScope(const FInstance& instance, bool registered = true);
 
@@ -733,18 +735,11 @@ struct FLiberaSpawnableRenderState::FImpl
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
     bool UpdateCpuSpriteOnGpu(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         int32 count, const double context[16], const double view[16], const double projection[4], bool visible);
-    // #285 stage 2 (LiberaSpawnableRenderCpuModelsGpu.cpp): a CPU Model Renderer through the GPU chain: instanced
-    // (every material already has the instanced-static-mesh usage) or expanded into vertices (UV6/UV7 custom data).
+    // #285 stage 2 (LiberaSpawnableRenderCpuModelsGpu.cpp): a CPU Model Renderer through the GPU chain, as instances.
     bool UpdateCpuModelOnGpu(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         int32 count, const double context[16], const double view[16], const double projection[4], bool visible);
     // Whether a model draw takes the GPU chain (a GPU form, not a Procedural Model, Libera.CpuModels.Gpu on).
     bool CpuModelOnGpu(const FCpuParticleDraw& system);
-    // The CPU path's instances (batch.Transforms, batch.Colors) drawn by vertex expansion (no instanced usage).
-    bool PresentCpuModelExpanded(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
-        bool visible);
-    // The expansion route's copies for count instances (created or grown); false (and Fail) when the model cannot.
-    bool ReserveModelExpansion(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
-        int32 count);
     // #256 (LiberaSpawnableRenderCpuSprites.cpp): a CPU sprite draw's particles read from the host and packed for the GPU
     // sprite chain, on any thread (PackCpuSprite touches no engine object).
     struct FPreparedCpuSprite

@@ -32,6 +32,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     if (!description.model || !ReadModel(*description.model, draw.Id, draw.ModelDraw)) return false;
     draw.bModel = true;
     draw.Mesh.Reset(draw.ModelDraw.Mesh.Get());
+    // #285: instances only; a material without the instanced-static-mesh usage leaves this renderer undrawn.
+    CheckInstancedUsage(draw.ModelDraw, TEXT("model"));
     // #285 stage 2: a Render Graph the compiler lowered to a GPU program draws through the GPU chain.
     if (description.gpuRenderGraph)
     {
@@ -49,10 +51,6 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuModel(const FCpuParticleDraw& s
     LiberaCpuParticleRendering::FBatch& batch)
 {
     if (system.ProceduralModel.IsEmpty() && !MakeModelMaterials(system.ModelDraw, batch.ModelMaterials)) return false;
-    // #285 stage 2: the instanced primitive only when every material already allows it; else vertex expansion.
-    batch.bModelInstanced = true;
-    for (const auto& material : batch.ModelMaterials)
-        batch.bModelInstanced &= LiberaCpuGpuFrames::UsedWithInstances(material.Get());
     auto evaluator = std::unique_ptr<liberafx::RenderGraphEvaluator>{};
     if (!system.RenderGraph || liberafx::RenderGraphEvaluator::create(system.RenderGraph, evaluator) != liberafx::Result::Ok)
         return Fail(TEXT("Could not create the CPU model Render Graph evaluator."));
@@ -140,6 +138,16 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     auto* actor = Owner.GetOwner();
     auto* root = actor ? actor->GetRootComponent() : nullptr;
     if (!actor || !batch.ModelEvaluator) return Fail(TEXT("A CPU model batch lost its actor or evaluator."));
+    if (!system.ModelDraw.NotDrawn.IsEmpty())
+    {
+        // #285: a material lacks the instanced-static-mesh usage (warned once, in the statistics): nothing is drawn.
+        batch.Primitive.Reset();
+        batch.GpuSpritePrimitive.Reset();
+        batch.GpuSpriteCapacity = 0;
+        batch.ModelFrame.Reset();
+        batch.ModelRoute = TEXT("not-drawn");
+        return true;
+    }
     // Simulation space -> host world: the authored Draw Matrix. Unconnected means identity, the host world
     // origin under the effect basis; the owner actor's transform is never applied implicitly.
     // #144 stage 5: effect values are relative to the instance origin O; EffectToWorld adds it (double).
@@ -249,9 +257,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     {
         return false;
     }
-    if (!batch.bModelInstanced) return PresentCpuModelExpanded(instance, system, batch, visible);
-    batch.ExpandedPrimitive.Reset();
-    batch.ModelExpansion.Reset();
     batch.ModelRoute = TEXT("instanced-cpu");
     if (!batch.Primitive.IsValid())
     {

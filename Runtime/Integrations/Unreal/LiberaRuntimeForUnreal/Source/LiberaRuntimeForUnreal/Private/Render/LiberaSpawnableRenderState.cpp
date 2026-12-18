@@ -357,7 +357,6 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                 });
                 // #151 fix 2b: the GPU-written sprite instances follow the owner at the next write.
                 if (batch.GpuSpritePrimitive.IsValid()) batch.GpuSpritePrimitive->SetVisible(visible);
-                if (batch.ExpandedPrimitive.IsValid()) batch.ExpandedPrimitive->SetVisible(visible); // #285
                 // #265: a batched draw leaves (or rejoins) its batch.
                 if (batch.BatchMember && batch.BatchMember->bVisible != visible)
                 {
@@ -385,7 +384,6 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                     if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
                 });
                 if (batch.GpuSpritePrimitive.IsValid()) batch.GpuSpritePrimitive->SetVisible(visible);
-                if (batch.ExpandedPrimitive.IsValid()) batch.ExpandedPrimitive->SetVisible(visible); // #285
                 // #265: a batched draw leaves (or rejoins) its batch.
                 if (batch.BatchMember && batch.BatchMember->bVisible != visible)
                 {
@@ -470,13 +468,6 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
                     allocatedInstanceCapacity += primitive->GetAllocatedInstanceCapacity();
                     submittedBytes += primitive->SubmittedBytes;
                 }
-                // #285: a CPU model's vertex-expansion primitive (its copies are the capacity).
-                if (frameBatch.ExpandedPrimitive && frameBatch.ModelExpansion)
-                {
-                    ++cpuParticleBatches;
-                    ++nativePrimitives;
-                    allocatedInstanceCapacity += frameBatch.ModelExpansion->GetCapacity();
-                }
             });
         }
         nativePrimitives += instance->Ribbons.Num();
@@ -539,8 +530,7 @@ void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& 
                 draw.LocalTransform = transform.GetRelativeTransform(instance->PresentationRootTransform);
                 draw.bBatched = true;
                 draw.bHasSceneProxy = (batch.Primitive.IsValid() && batch.Primitive->HasSceneProxy()) ||
-                    (batch.GpuSpritePrimitive.IsValid() && batch.GpuSpritePrimitive->HasSceneProxy()) ||
-                    batch.ExpandedPrimitive.IsValid();
+                    (batch.GpuSpritePrimitive.IsValid() && batch.GpuSpritePrimitive->HasSceneProxy());
                 draw.Route = batch.ModelRoute;
             }
         }

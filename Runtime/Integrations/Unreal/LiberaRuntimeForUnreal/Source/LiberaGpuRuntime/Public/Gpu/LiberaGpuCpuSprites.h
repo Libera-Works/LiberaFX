@@ -15,7 +15,6 @@ class FSceneInterface;
 struct FPrimitiveSceneDesc;
 struct FLiberaGpuCpuSpriteResources;
 struct FLiberaGpuCpuSpriteBounds;
-class FLiberaGpuModelExpansion;
 
 // One frame of a CPU sprite draw, packed on the game thread and read on the render thread.
 struct FLiberaGpuCpuSpriteFrame
@@ -80,10 +79,6 @@ public:
     // Queues the chain for this frame; the primitive (CreateForCompute, 20 extra floats) must hold capacity instances
     // (at least InstanceCount(frame.Count)); the rest are hidden.
     bool Write(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, int32 capacity,
-        TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame);
-    // #285 stage 2, a CPU Model Renderer's vertex-expansion route: queues the chain for this frame (model instances,
-    // rows relative to frame.HostOrigin) and expands them into expansion's copies (at most its capacity instances).
-    bool WriteExpanded(const TSharedRef<FLiberaGpuModelExpansion, ESPMode::ThreadSafe>& expansion,
         TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame);
     // Whether the chain writes model instances (the draw is a CPU Model Renderer's).
     bool IsModel() const { return Step.IsValid() && Step->bModel; }

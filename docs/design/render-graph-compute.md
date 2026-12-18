@@ -67,7 +67,22 @@ sets LIBERA FX's own runtime settings.
 3. **Godot minimum: 4.8** (done: `compatibility_minimum`, godot-cpp API 4.8, docs and skills; the 4.7.2 suite is gone).
 4. Statistics and the editor show which route each draw took.
 
-### 1.2 Per-model values: options study (#285, 2026-12-18, open with the user)
+### 1.2 Per-model values (#285, 2026-12-18): decision, then the study that led to it
+
+**Decision (user, 2026-12-18).** One rule per engine; it replaces the §1.1 model choices ("ISM or expand",
+"BRG or expand") and the UV6/UV7 and Allow CPU Access decisions made earlier the same day:
+
+| Engine | Route | Where the material reads the per-model float4 | Condition |
+|---|---|---|---|
+| Unreal | ISM / GPU Scene (CPU and GPU) | `PerInstanceCustomData` 0-3 (sprites: system channels 0-19) | the material has *Used with Instanced Static Meshes*; without it the renderer is **not drawn**, and the warning, the statistics (`NotDrawn`) and the import check name the material and the fix |
+| Unity | vertex expansion (GPU chain) | the highest unused TexCoord, a float4 (usually TexCoord7) | always (a mesh without Read/Write: CPU path, `_LiberaCustomData`) |
+| Godot | MultiMesh | `INSTANCE_CUSTOM` (and `INSTANCE_COLOR`) | any material |
+
+The plugin never sets the Unreal flag on a user's material and never multiplies into vertex colour. The Unreal
+expansion route (`LiberaGpuModelExpansion`, `LiberaNativeExpandedModelPrimitive`) was built and then removed.
+
+The study below is kept as the record.
+
 
 The user asked whether to rethink the colour / custom-data route ("one model = one colour from a custom buffer")
 instead of a per-vertex channel. The rules still hold: LIBERA FX never rewrites user materials or engine project
@@ -291,17 +306,16 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      compute keeps the CPU path. The **BatchRendererGroup** route (§1.1 item 2) is not built yet: every Unity model
      expands. Statistics: `cpuModelGpuDraws`, `cpuModelExpandedDraws`; `Route` / `CpuReason` / `CustomDataChannel` on
      the renderer. Verified by `LiberaCpuModelGpuVerification.Run`.
-   - **Unreal: built** (2026-12-18). `LiberaSpawnableRenderCpuModelsGpu.cpp`: the GPU chain
-     (`FLiberaGpuCpuSprites` configured for a model) writes model instances. When every material already has the
-     instanced-static-mesh usage they go to the compute-written instanced primitive (colour in custom data 0-3, as
-     before); otherwise `FLiberaGpuModelExpansion` (`LiberaCpuModelExpand.usf`) expands LOD 0 into
-     `FLocalVertexFactory` buffers drawn by `FLiberaNativeExpandedModelPrimitive`, each section with its material as
-     it is. Unreal UV channels hold two values, so the four custom values take the last two: UV6 = xy, UV7 = zw (a
-     model with 7 or 8 UV channels gets none, with a warning). The CPU path (no GPU form, or `Libera.CpuModels.Gpu 0`)
-     follows the same rule (instanced-cpu / expanded-cpu). The plugin no longer calls `CheckMaterialUsage`. The
-     expansion copies LOD 0 from the mesh's CPU data, so a cooked build needs Allow CPU Access on a mesh whose
-     materials lack the usage; otherwise the draw fails with that message. `FLiberaNativeDrawInfo::Route` shows the
-     route; inspection reads the GPU instances back. Verified by `Libera.Editor.ModelDraw.CpuModelRoutes`.
+   - **Unreal: built** (2026-12-18; ISM only per §1.2). `LiberaSpawnableRenderCpuModelsGpu.cpp`: the GPU chain
+     (`FLiberaGpuCpuSprites` configured for a model) writes model instances into the compute-written instanced
+     primitive (colour in custom data 0-3, as before); the CPU path (no GPU form, or `Libera.CpuModels.Gpu 0`) places
+     them as before (instanced-gpu / instanced-cpu). The plugin reads the instanced-static-mesh usage and never calls
+     `CheckMaterialUsage` on a user's material (sprites included); a sprite or model whose material lacks it is not
+     drawn (`CheckInstancedUsage`: a warning once per material, `FLiberaEffectStatistics::NotDrawn`, and at import
+     `LiberaCheckInstancedMaterials` / `CheckDependencies`). `FLiberaNativeDrawInfo::Route` shows the route;
+     inspection reads the GPU instances back. Verified by `Libera.Editor.ModelDraw.CpuModelRoutes` (both routes, and
+     the unflagged material: nothing drawn, the message in the statistics, the flag unchanged). The vertex-expansion
+     route built first was removed by the §1.2 decision.
 
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
    (`GpuTopologySurface`, generalized):

@@ -145,6 +145,7 @@ bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out
     Out.GpuBytes = int64(statistics.engine.gpuBytes);
     Out.Instances = int64(statistics.engine.instances);
     Out.RenderBytes = int64(statistics.engine.renderBytes);
+    if (RenderState) RenderState->GetNotDrawn(Out.NotDrawn); // #285
     for (auto index = size_t{}; index < statistics.counters.size(); ++index)
     {
         const auto& entry = liberafx::limits::kLbCounters[index];

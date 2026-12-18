@@ -240,6 +240,9 @@ public:
     ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;
     /** #263: adds this effect's counters to Counters (see ULiberaSpawnableComponent::ReadStatisticsCounters). */
     bool ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const;
+    /** #285: this effect's limits and costs (see ULiberaSpawnableComponent::GetEffectStatistics), NotDrawn included. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
+    bool GetEffectStatistics(FLiberaEffectStatistics& Statistics) const;
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|CPU Particles")
     ELiberaRuntimeResult PopCpuParticleEvent(FLiberaCpuParticleEvent& particleEvent, bool& hasEvent);

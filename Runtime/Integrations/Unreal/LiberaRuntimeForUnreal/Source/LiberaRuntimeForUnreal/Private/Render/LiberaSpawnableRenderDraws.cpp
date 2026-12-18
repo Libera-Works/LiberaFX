@@ -245,10 +245,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadEngineMaterial(const std::vector<li
         if (!resolved) return Fail(error);
     }
     if (!resolved) return Fail(FString::Printf(TEXT("Missing %s Material binding: "), what) + identity);
-    if (sprite && !resolved->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes))
-        return Fail(TEXT("Sprite material must support instanced static meshes: ") + identity);
     material.Materials.Reset();
     material.Materials.Emplace(resolved);
+    // #285: sprites are instances; a material without the instanced-static-mesh usage is not drawn (never set here).
+    if (sprite) CheckInstancedUsage(material, TEXT("sprite"));
     for (const auto& source : textures)
     {
         auto texture = FDraw::FTexture{source.slot, DescribedTextureParameter(source), {}};

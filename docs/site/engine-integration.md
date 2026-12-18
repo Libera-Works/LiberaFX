@@ -554,6 +554,11 @@ Graph colour, 4–19 the flipbook cells, blend, age and random values.
 | Procedural Material | Generated | Generated | Generated |
 | Engine Material | A shader with `#pragma multi_compile_instancing` and `#pragma instancing_options procedural:LiberaSpriteSetup` that includes `LiberaSprite.hlsl` (after the pipeline include) and reads `LiberaColor()` / `LiberaFlipbookSample(...)` | A material with **Used with Instanced Static Meshes** that reads the instance colour and flipbook with the plugin's `MF_LiberaColor` and `MF_LiberaFlipbook` functions | A `ShaderMaterial` whose spatial shader includes `res://addons/liberafx/shaders/libera_sprite.gdshaderinc`, calls `LIBERA_SPRITE_VERTEX` and reads `LiberaColor()` / `LiberaFlipbookSample(...)` |
 
+On Unreal, LIBERA FX only reads *Used with Instanced Static Meshes* and never
+sets it on your material: a sprite whose material lacks it is not drawn, and the
+Output Log, the effect statistics (`NotDrawn`) and the check at import name the
+material. LIBERA FX's own materials carry it already.
+
 Bind each texture the material uses in the engine like any other resource.
 See [Sprite animation](sprite-animation.md) for flipbooks made in the Sprite editor.
 
@@ -569,22 +574,25 @@ surface instead, and Godot warns once. The CPU and Direct Metaball Renderers
 take any material.
 
 **Models** draw with the model's own material slots or the materials connected
-to the renderer. Model renderers send the Render Graph colour as per-instance
-custom data (Unreal `PerInstanceCustomData` 0–3, Unity `_LiberaCustomData`,
-Godot `INSTANCE_CUSTOM`); a material that ignores it draws without that tint.
-Where compute is available, a CPU Model Renderer draws through the GPU and picks
-its route from your materials, which LIBERA FX never changes:
-- **Unreal:** when every material already has *Used with Instanced Static
-  Meshes*, the models are instances as before. Otherwise their copies are
-  expanded into one mesh, and the four values arrive in UV6 (x, y) and UV7
-  (z, w). In a packaged game such a mesh needs *Allow CPU Access*.
-- **Unity:** the copies are always expanded into one mesh, and the four values
-  arrive in the highest texture coordinate the model does not use (TexCoord7 for
-  most models). A mesh needs *Read/Write* enabled; otherwise it stays on the CPU
-  path with `_LiberaCustomData`.
+to the renderer. Each particle gives its model one colour from the Render Graph
+(four values). LIBERA FX never changes your materials; what a material reads
+depends on the engine:
+- **Unreal:** models are instances, and the four values are
+  `PerInstanceCustomData` 0–3. Every material of a model (and of a sprite) needs
+  *Used with Instanced Static Meshes*. A renderer whose material lacks it is not
+  drawn; the Output Log, the effect statistics (`NotDrawn`) and the check at
+  import name the material and the fix: open it, enable that usage, save.
+- **Unity:** where compute is available, the copies are expanded into one mesh,
+  and the four values arrive in the highest texture coordinate the model does
+  not use (TexCoord7 for most models; read it with a Vector4 UV node). A mesh
+  needs *Read/Write* enabled; otherwise it stays on the CPU path with
+  `_LiberaCustomData`.
+- **Godot:** models are MultiMesh instances, and the four values are
+  `INSTANCE_CUSTOM`. Any material works.
 
-The vertex colour is never written: it often carries packed data of your own.
-Statistics and the renderer's inspection show the route each draw took.
+A material that ignores these values draws without that colour. The vertex
+colour is never written: it often carries packed data of your own. Statistics
+and the renderer's inspection show the route each draw took.
 A Procedural Model (CPU, GPU or Direct Model Renderer) draws with the Procedural
 Material on the Material pin, or white; the GPU Model Renderer refuses an Engine
 Material on a Procedural Model and a Procedural Material on an Engine Model.

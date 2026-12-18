@@ -13,3 +13,9 @@ TArray<FString> LiberaCheckPackageDependencies(const ULiberaSpawnableAsset &asse
 
 // Logs the table and warns about each unresolved hard dependency. Returns their number.
 int32 LiberaReportPackageDependencies(const ULiberaSpawnableAsset &asset);
+
+#if WITH_EDITOR
+// #285 (LiberaSpawnableAsset.cpp): the sprite and model materials without "Used with Instanced Static Meshes", one line
+// each naming the material and the fix (those renderers are not drawn). Loads the materials and meshes: editor only.
+TArray<FString> LiberaCheckInstancedMaterials(const ULiberaSpawnableAsset &asset);
+#endif

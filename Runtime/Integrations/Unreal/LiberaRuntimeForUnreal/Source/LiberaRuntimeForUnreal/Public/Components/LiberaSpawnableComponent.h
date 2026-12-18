@@ -221,9 +221,8 @@ struct FLiberaNativeDrawInfo
     bool bBatched = false;
     /** The renderer has created the primitive's scene proxy. */
     bool bHasSceneProxy = false;
-    /** #285 stage 2, a CPU Model Renderer: how it draws: instanced-gpu, expanded-gpu (the materials lack the
-        instanced-static-mesh usage: the model's copies are expanded into vertices, the colour in UV6/UV7),
-        instanced-cpu or expanded-cpu (no GPU form). Empty for other draws. */
+    /** #285 stage 2, a CPU Model Renderer: how it draws: instanced-gpu (the GPU chain writes the instances) or
+        instanced-cpu (no GPU form). Empty for other draws. */
     FString Route;
 };
 

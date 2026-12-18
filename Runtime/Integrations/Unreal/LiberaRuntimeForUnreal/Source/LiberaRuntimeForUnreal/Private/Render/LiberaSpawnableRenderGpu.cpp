@@ -231,6 +231,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
         if (!renderer.model || !ReadModel(*renderer.model, definition.GpuNodeIds.IsValidIndex(gpuIndex)
                 ? definition.GpuNodeIds[gpuIndex] : FGuid{}, entry.Draw))
             return renderer.model ? false : Fail(TEXT("A GPU model renderer has no model."));
+        CheckInstancedUsage(entry.Draw, TEXT("model")); // #285: not drawn without the instanced usage
         break;
     }
     definition.GpuModels.Add(MoveTemp(entry));
@@ -687,6 +688,14 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             instance.GpuRenderTargets.Last() = MakeRenderTargetHandle(model.Sprite.TargetSlot, model.Sprite.TargetBlend, model.Placement.Order);
             continue;
         }
+        if (!(model.bSprite ? model.Sprite.SpriteMaterial.NotDrawn : model.Draw.NotDrawn).IsEmpty())
+        {
+            // #285: a material without the instanced-static-mesh usage (warned once, in the statistics): no primitive.
+            instance.GpuModels.Emplace();
+            instance.GpuModelMaterials.Emplace();
+            instance.GpuSpriteMaterials.Emplace();
+            continue;
+        }
         if (model.bSprite)
         {
             // The sprite quad: colour plus the system channels 4-19 per instance.
@@ -870,6 +879,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                         inverseView, origin, projection, time);
                 continue;
             }
+            if (!primitive && !(model.bSprite ? model.Sprite.SpriteMaterial.NotDrawn : model.Draw.NotDrawn).IsEmpty())
+                continue; // #285: not drawn (no instanced usage on its material)
             if (model.bSprite && !model.Sprite.TargetSlot.IsNone())
             {
                 SubmitGpuSpriteTarget(*instance, index,

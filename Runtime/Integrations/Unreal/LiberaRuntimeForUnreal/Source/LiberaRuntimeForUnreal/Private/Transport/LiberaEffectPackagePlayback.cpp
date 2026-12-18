@@ -376,6 +376,12 @@ bool ULiberaEffectComponent::ReadStatisticsCounters(TMap<FString, uint64>& Count
     return Package && PackagePlayback && PackagePlayback->ReadStatisticsCounters(Counters, SignalValuesPerFrame);
 }
 
+bool ULiberaEffectComponent::GetEffectStatistics(FLiberaEffectStatistics& Statistics) const
+{
+    Statistics = FLiberaEffectStatistics{};
+    return Package && PackagePlayback && PackagePlayback->GetEffectStatistics(Statistics);
+}
+
 auto ULiberaEffectComponent::ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
 {
     value = FVector4(0, 0, 0, 0);

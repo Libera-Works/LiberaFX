@@ -1,5 +1,6 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaPackageDependencies.h"
+#include "LiberaInstancedUsage.h"
 #include "LiberaLibraryAsset.h"
 #include "LiberaLibraryBinding.h"
 #include "Materials/Material.h"
@@ -59,6 +60,12 @@ auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELi
     PackageBytes.Reset(bytes.Num());
     PackageBytes.Append(bytes.GetData(), bytes.Num());
     (void)LiberaReportPackageDependencies(*this); // #203 stage C
+#if WITH_EDITOR
+    // #285: at import, the sprite and model materials that would not be drawn (no instanced-static-mesh usage).
+    if (GIsEditor && !IsTemplate())
+        for (const auto& problem : LiberaCheckInstancedMaterials(*this))
+            UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *problem);
+#endif
     return ELiberaRuntimeResult::Ok;
 }
 
@@ -182,6 +189,9 @@ bool ULiberaSpawnableAsset::HasResourceOverride(const FString& identity) const
 int32 ULiberaSpawnableAsset::CheckDependencies(TArray<FString>& Problems) const
 {
     Problems = LiberaCheckPackageDependencies(*this);
+#if WITH_EDITOR
+    Problems.Append(LiberaCheckInstancedMaterials(*this)); // #285
+#endif
     return Problems.Num();
 }
 
@@ -217,6 +227,22 @@ TSharedPtr<FJsonObject> ReadLiberaPackageResourceObject(const std::vector<std::u
         ? root : nullptr;
 }
 
+// #285: a sprite or model renderer's materials, drawn on an instanced primitive (they need the instanced-static-mesh
+// usage): a sprite's material, or a model's mesh with the slots its renderer replaces.
+struct FLiberaInstancedUse
+{
+    const TCHAR* What = TEXT("sprite");
+    FString Mesh;
+    TMap<int32, FString> Slots;
+    TArray<FString> Materials;
+};
+
+int32 LiberaJsonSlot(const TSharedPtr<FJsonObject>& object)
+{
+    auto slot = 0.0;
+    return object && object->TryGetNumberField(TEXT("slot"), slot) ? int32(slot) : -1;
+}
+
 bool AddLiberaPackageResourceKey(TArray<FLiberaPackageResourceOverride>& keys, const FString& identity,
     ELiberaPackageResourceKind kind)
 {
@@ -235,7 +261,7 @@ bool AddLiberaPackageResourceKey(TArray<FLiberaPackageResourceOverride>& keys, c
 }
 
 bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
-    TArray<FLiberaPackageResourceOverride>& keys)
+    TArray<FLiberaPackageResourceOverride>& keys, TArray<FLiberaInstancedUse>* uses = nullptr)
 {
     if (bytes.empty()) return true;
     const auto root = ReadLiberaPackageResourceObject(bytes);
@@ -314,6 +340,12 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
                 if (!particle->TryGetObjectField(TEXT("model"), model) || !(*model)->TryGetStringField(TEXT("assetPath"), identity) ||
                     !AddLiberaPackageResourceKey(keys, identity, ELiberaPackageResourceKind::Model))
                     return false;
+                auto* use = uses ? &uses->AddDefaulted_GetRef() : nullptr;
+                if (use)
+                {
+                    use->What = TEXT("model");
+                    use->Mesh = identity;
+                }
                 for (auto field : { TEXT("materials"), TEXT("textures") })
                 {
                     const FLiberaPackageResourceJsonArray* entries = nullptr;
@@ -325,6 +357,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
                             !AddLiberaPackageResourceKey(keys, identity, FCString::Strcmp(field, TEXT("materials")) == 0
                                 ? ELiberaPackageResourceKind::Material : ELiberaPackageResourceKind::Texture))
                             return false;
+                        if (use && FCString::Strcmp(field, TEXT("materials")) == 0) use->Slots.Add(LiberaJsonSlot(object), identity);
                     }
                 }
                 // The renderer's Material pin (an Engine Material replacing the model's slots).
@@ -340,6 +373,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
                         if (!AddLiberaPackageResourceKey(keys, identity, FCString::Strcmp(field, TEXT("materials")) == 0
                                 ? ELiberaPackageResourceKind::Material : ELiberaPackageResourceKind::Texture))
                             return false;
+                        if (use && FCString::Strcmp(field, TEXT("materials")) == 0) use->Slots.Add(LiberaJsonSlot(object), identity);
                     }
                 }
                 continue;
@@ -364,6 +398,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
                     if (!AddLiberaPackageResourceKey(keys, identity, FCString::Strcmp(field, TEXT("materials")) == 0
                             ? ELiberaPackageResourceKind::Material : ELiberaPackageResourceKind::Texture))
                         return false;
+                    if (uses && FCString::Strcmp(field, TEXT("materials")) == 0) uses->AddDefaulted_GetRef().Materials.Add(identity);
                 }
             }
         }
@@ -374,7 +409,8 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
 // The engine resources of a scope's GPU work: textures of its programs and Ribbon renderers, the Engine Materials of its
 // sprites and metaballs, and its models with their materials and textures (built-in identities ship with the plugin).
 bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
-    const std::vector<std::uint8_t>& renderConfiguration, TArray<FLiberaPackageResourceOverride>& keys)
+    const std::vector<std::uint8_t>& renderConfiguration, TArray<FLiberaPackageResourceOverride>& keys,
+    TArray<FLiberaInstancedUse>* uses = nullptr)
 {
     using EKind = ELiberaPackageResourceKind;
     auto payload = liberafx::gpu_payload::ScopePayload{};
@@ -407,6 +443,19 @@ bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& container
             if (renderer.model && (!add(renderer.model->assetPath, EKind::Model) ||
                     !addMaterials(renderer.model->materials, renderer.model->textures)))
                 return false;
+            if (!uses) continue;
+            if (renderer.model)
+            {
+                auto& use = uses->AddDefaulted_GetRef();
+                use.What = TEXT("model");
+                use.Mesh = UTF8_TO_TCHAR(renderer.model->assetPath.c_str());
+                for (const auto& material : renderer.model->materials)
+                    use.Slots.Add(int32(material.slot), UTF8_TO_TCHAR(material.path.c_str()));
+            }
+            else if (renderer.kind == liberafx::gpu_payload::RendererKind::Sprite)
+                for (const auto& material : renderer.materials)
+                    if (!material.path.empty() && material.path.rfind("builtin:", 0) != 0)
+                        uses->AddDefaulted_GetRef().Materials.Add(UTF8_TO_TCHAR(material.path.c_str()));
         }
     }
     return true;
@@ -440,6 +489,56 @@ bool ULiberaSpawnableAsset::GetPackageResourceKeys(TArray<FLiberaPackageResource
     }
     keys = MoveTemp(candidate);
     return true;
+}
+
+// #285: the sprite and model materials that lack "Used with Instanced Static Meshes": those renderers are not drawn.
+// Editor import and validation only (it loads the materials and meshes); the flag is read, never set.
+TArray<FString> LiberaCheckInstancedMaterials(const ULiberaSpawnableAsset& asset)
+{
+    using EKind = ELiberaPackageResourceKind;
+    auto problems = TArray<FString>{};
+    const auto bytes = asset.GetPackageBytes();
+    auto package = liberafx::SpawnablePackage{};
+    if (bytes.IsEmpty() || liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package) != liberafx::Result::Ok)
+        return problems;
+    auto keys = TArray<FLiberaPackageResourceOverride>{};
+    auto uses = TArray<FLiberaInstancedUse>{};
+    ReadLiberaPackageResourceDrawKeys(package.rootRenderConfiguration, keys, &uses);
+    ReadLiberaPackageResourceGpuKeys(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration,
+        keys, &uses);
+    for (const auto& entry : package.templates)
+    {
+        ReadLiberaPackageResourceDrawKeys(entry.renderConfiguration, keys, &uses);
+        ReadLiberaPackageResourceGpuKeys(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, keys, &uses);
+    }
+    const auto resolve = [&](const FString& identity, EKind kind) -> UObject*
+    {
+        if (identity.IsEmpty() || identity.StartsWith(TEXT("builtin:"))) return nullptr;
+        if (auto* bound = asset.FindResourceOverride(identity, kind)) return bound;
+        return FPackageName::IsValidObjectPath(identity)
+            ? StaticLoadObject(ULiberaSpawnableAsset::GetResourceClass(kind), nullptr, *identity, nullptr, LOAD_NoWarn) : nullptr;
+    };
+    auto reported = TSet<const UMaterialInterface*>{};
+    const auto report = [&](const UMaterialInterface* material, const TCHAR* what)
+    {
+        if (!material || LiberaCpuGpuFrames::UsedWithInstances(material) || reported.Contains(material)) return;
+        reported.Add(material);
+        problems.Add(FString::Printf(TEXT("%s: %s"), *asset.GetPathName(), *LiberaCpuGpuFrames::InstancedUsageFix(material, what)));
+    };
+    for (const auto& use : uses)
+    {
+        for (const auto& identity : use.Materials) report(Cast<UMaterialInterface>(resolve(identity, EKind::Material)), use.What);
+        const auto* mesh = use.Mesh.IsEmpty() ? nullptr : Cast<UStaticMesh>(resolve(use.Mesh, EKind::Model));
+        if (!mesh) continue;
+        const auto& slots = mesh->GetStaticMaterials();
+        for (auto slot = 0; slot < slots.Num(); ++slot)
+        {
+            const auto* replaced = use.Slots.Find(slot);
+            report(replaced ? Cast<UMaterialInterface>(resolve(*replaced, EKind::Material)) : slots[slot].MaterialInterface.Get(),
+                use.What);
+        }
+    }
+    return problems;
 }
 
 UClass* ULiberaSpawnableAsset::GetResourceClass(ELiberaPackageResourceKind kind)

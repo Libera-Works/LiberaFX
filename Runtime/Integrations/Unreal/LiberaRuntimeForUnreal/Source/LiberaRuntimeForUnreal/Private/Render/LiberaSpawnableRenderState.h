@@ -55,6 +55,9 @@ public:
     void GetPrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;
     // #135 (LiberaSpawnableRenderVisibility.cpp): render data builds and skips summed over every renderer card.
     void GetDrawVisibility(int64& built, int64& skipped, int32& skippingDraws) const;
+    // #285 (LiberaSpawnableRenderCpuModelsGpu.cpp): the renderers not drawn and why (a material lacks the
+    // instanced-static-mesh usage), one message per material.
+    void GetNotDrawn(TArray<FString>& reasons) const;
     // #128: the Render View a scope (FGuid() = the effect root) draws into; Game when the scope is unknown.
     FName GetRenderView(const FGuid& container) const;
     FPrimitiveComponentId GetRenderViewToken(const FGuid& container) const;

@@ -264,6 +264,11 @@ struct FLiberaEffectStatistics
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     int64 RenderBytes = 0;
 
+    /** #285: renderers that are not drawn and why: a sprite or model material without "Used with Instanced Static
+        Meshes" (LIBERA FX never sets it). One message per material, naming it and the fix. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    TArray<FString> NotDrawn;
+
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     TArray<FLiberaStatisticsCounter> Counters;
 };

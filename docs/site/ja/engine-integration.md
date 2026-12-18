@@ -494,6 +494,10 @@ LIBERA FX はエンジンのマテリアル、または自分で生成したマ�
 | プロシージャルマテリアル | 自動生成 | 自動生成 | 自動生成 |
 | エンジンのマテリアル | `#pragma multi_compile_instancing` と `#pragma instancing_options procedural:LiberaSpriteSetup` を書き、パイプラインの include の後で `LiberaSprite.hlsl` を include して `LiberaColor()`／`LiberaFlipbookSample(...)` を読むシェーダー | **Used with Instanced Static Meshes** を有効にし、プラグインの `MF_LiberaColor`・`MF_LiberaFlipbook` 関数でインスタンスの色とフリップブックを読むマテリアル | spatial シェーダーで `res://addons/liberafx/shaders/libera_sprite.gdshaderinc` を include し、`LIBERA_SPRITE_VERTEX` を呼んで `LiberaColor()`／`LiberaFlipbookSample(...)` を読む `ShaderMaterial` |
 
+Unreal では、LIBERA FX は *Used with Instanced Static Meshes* を読むだけで、利用者のマテリアルに付けることはしません。
+付いていないマテリアルのスプライトは描かず、Output Log、エフェクトの統計（`NotDrawn`）、インポート時の確認が、
+そのマテリアルを示します。LIBERA FX 自身のマテリアルには、はじめから付いています。
+
 マテリアルが使うテクスチャは、ほかのリソースと同じようにエンジン側で割り当てます。
 スプライトエディターで作るフリップブックは[Sprite Animation](sprite-animation.md)を参照してください。
 
@@ -506,19 +510,19 @@ spatial シェーダーで `res://addons/liberafx/shaders/libera_metaball.gdshad
 Godot が 1 回警告を出します。CPU と Direct の Metaball Renderer は、どのマテリアルでも描けます。
 
 **モデル**は、モデル自身のマテリアルスロットか、レンダラーにつないだマテリアルで描きます。
-モデルのレンダラーは Render Graph の色をインスタンスごとのカスタムデータとして渡します
-（Unreal は `PerInstanceCustomData` 0〜3、Unity は `_LiberaCustomData`、Godot は `INSTANCE_CUSTOM`）。
-これを読まないマテリアルでは、その色は反映されません。
-コンピュートが使える環境では、CPU Model Renderer は GPU で描き、マテリアルに合わせて描き方を選びます
-（LIBERA FX はマテリアルを書き換えません）。
-- **Unreal：** すべてのマテリアルに *Used with Instanced Static Meshes* がすでに付いていれば、これまでどおりインスタンスで描きます。
-  付いていなければ、モデルのコピーを 1 つのメッシュに展開し、4 つの値を UV6（x, y）と UV7（z, w）に入れます。
-  パッケージしたゲームでは、そのメッシュに *Allow CPU Access* が必要です。
-- **Unity：** 常にコピーを 1 つのメッシュに展開し、4 つの値を、モデルが使っていない一番大きい番号のテクスチャ座標
-  （たいていのモデルでは TexCoord7）に入れます。メッシュは *Read/Write* を有効にしてください。
-  無効なメッシュは CPU の描き方のまま `_LiberaCustomData` を使います。
+パーティクル 1 つごとに、Render Graph の色（4 つの値）がモデルに渡ります。
+LIBERA FX はマテリアルを書き換えません。マテリアルが読む場所はエンジンごとに次のとおりです。
+- **Unreal：** モデルはインスタンスで描き、4 つの値は `PerInstanceCustomData` 0〜3 に入ります。
+  モデル（とスプライト）のマテリアルには、すべて *Used with Instanced Static Meshes* が必要です。
+  付いていないマテリアルのレンダラーは描きません。Output Log、エフェクトの統計（`NotDrawn`）、インポート時の確認が、
+  そのマテリアルと直し方（マテリアルを開いてこの設定を有効にし、保存する）を示します。
+- **Unity：** コンピュートが使える環境では、コピーを 1 つのメッシュに展開し、4 つの値を、モデルが使っていない
+  一番大きい番号のテクスチャ座標（たいていのモデルでは TexCoord7。Vector4 の UV ノードで読みます）に入れます。
+  メッシュは *Read/Write* を有効にしてください。無効なメッシュは CPU の描き方のまま `_LiberaCustomData` を使います。
+- **Godot：** モデルは MultiMesh のインスタンスで描き、4 つの値は `INSTANCE_CUSTOM` に入ります。どのマテリアルでも描けます。
 
-頂点カラーには書き込みません。頂点カラーには、利用者が独自のデータを詰めていることが多いためです。
+これらの値を読まないマテリアルでは、その色は反映されません。頂点カラーには書き込みません。
+頂点カラーには、利用者が独自のデータを詰めていることが多いためです。
 どの描き方になったかは、統計とレンダラーの検査で確認できます。
 Procedural Model（CPU・GPU・Direct の Model Renderer）は、Material ピンの Procedural Material か白で描きます。
 GPU Model Renderer では、Procedural Model に Engine Material、Engine Model に Procedural Material はつなげません。

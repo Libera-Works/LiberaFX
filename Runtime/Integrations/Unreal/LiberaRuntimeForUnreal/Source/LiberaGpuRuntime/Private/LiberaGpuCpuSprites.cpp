@@ -2,7 +2,6 @@
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "Async/ParallelFor.h"
 #include "LiberaGpuState.h"
-#include "LiberaGpuModelExpansion.h"
 #include "GPUSceneWriter.h"
 #include "PrimitiveSceneDesc.h"
 #include "SceneInterface.h"
@@ -319,33 +318,6 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
             frame->bParticleIndex ? slots : nullptr);
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
-    return true;
-}
-
-bool FLiberaGpuCpuSprites::WriteExpanded(const TSharedRef<FLiberaGpuModelExpansion, ESPMode::ThreadSafe>& expansion,
-    TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame)
-{
-    check(IsInGameThread());
-    const auto capacity = expansion->GetCapacity();
-    if (!Step || !Step->bModel || capacity < frame->Count || !frame->HasParticles()) return false;
-    auto step = Step.ToSharedRef();
-    auto resources = Resources.ToSharedRef();
-    auto bounds = Bounds.ToSharedRef();
-    ENQUEUE_RENDER_COMMAND(LiberaGpuCpuModelExpand)([step, resources, bounds, frame, expansion, capacity](
-        FRHICommandListImmediate& commandList)
-    {
-        FRDGBuilder graph(commandList);
-        {
-            RDG_EVENT_SCOPE(graph, "LiberaGpu.CpuModelExpand");
-            auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(capacity) * 4u),
-                TEXT("LiberaGpu.CpuModelInstances"));
-            const auto built = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, 1, instances, nullptr, nullptr);
-            bounds->Update(graph, instances, built ? uint32(frame->Count) : 0u, *frame);
-            expansion->AddWritePasses(graph, instances, built ? frame->Count : 0);
-        }
-        graph.Execute();
-        expansion->InitAfterWrite(commandList);
-    });
     return true;
 }
 

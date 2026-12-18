@@ -1,14 +1,15 @@
 // #285 stage 2 (docs/design/render-graph-compute.md §1.1): a CPU Model Renderer drawn through the per-view GPU chain,
 // as CPU sprites are (#151 fix 2b): the game thread packs the live particles, the GPU runs the draw's Render Graph, the
-// sort and the model-instances kernel. The plugin never changes the user's materials, so the route follows them:
-//   - every material already has the instanced-static-mesh usage: the compute-written instanced primitive (instanced-gpu);
-//   - otherwise: the model's copies expanded into vertices (expanded-gpu; Render/LiberaGpuModelExpansion.h), the colour
-//     as custom data in UV6 (xy) and UV7 (zw), never in the vertex colour.
-// Without a GPU form (or with Libera.CpuModels.Gpu 0) the CPU path places the instances and the same rule picks the
-// instanced primitive (instanced-cpu) or the expansion (expanded-cpu).
+// sort and the model-instances kernel, into the compute-written instanced primitive (instanced-gpu); the colour is
+// PerInstanceCustomData 0-3. Without a GPU form (or with Libera.CpuModels.Gpu 0) the CPU path places the instances
+// (instanced-cpu). Instanced drawing needs "Used with Instanced Static Meshes" on every material; the plugin never sets
+// it, so a material without it is not drawn and the warning names the material and the fix (CheckInstancedUsage).
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/Material.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogLiberaInstancedUsage, Log, All);
 
 static TAutoConsoleVariable<int32> CVarLiberaCpuModelsGpu(TEXT("Libera.CpuModels.Gpu"), 1,
     TEXT("#285: CPU Model Renderers whose Render Graph lowered to a GPU program draw through the GPU chain (1, default) ")
@@ -30,6 +31,14 @@ bool UsedWithInstances(const UMaterialInterface* material)
 {
     const auto* base = material ? material->GetMaterial_Concurrent() : nullptr;
     return base && (base->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes) || base->IsDefaultMaterial());
+}
+
+FString InstancedUsageFix(const UMaterialInterface* material, const TCHAR* what)
+{
+    const auto* base = material ? material->GetMaterial_Concurrent() : nullptr;
+    return FString::Printf(TEXT("the %s material %s is not drawn: its material %s lacks \"Used with Instanced Static ")
+        TEXT("Meshes\". LIBERA FX never changes your materials: open %s, enable Usage > Used with Instanced Static ")
+        TEXT("Meshes and save it."), what, *GetPathNameSafe(material), *GetPathNameSafe(base), *GetNameSafe(base));
 }
 }
 
@@ -78,30 +87,20 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
     return true;
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReserveModelExpansion(FInstance& instance, const FCpuParticleDraw& system,
-    LiberaCpuParticleRendering::FBatch& batch, int32 count)
+bool FLiberaSpawnableRenderState::FImpl::CheckInstancedUsage(FDraw& draw, const TCHAR* what)
 {
-    const auto needed = FMath::Max(count, 1);
-    if (batch.ModelExpansion && batch.ExpandedPrimitive && batch.ModelExpansion->GetCapacity() >= needed) return true;
-    batch.ExpandedPrimitive.Reset();
-    batch.ModelExpansion.Reset();
-    auto reason = FString{};
-    auto expansion = FLiberaGpuModelExpansion::Create(system.Mesh.Get(), LiberaCpuSpriteBatches::Capacity(needed), reason);
-    if (!expansion)
-        return Fail(FString::Printf(TEXT("The CPU model %s cannot be drawn: its materials lack \"Used with Instanced Static ")
-            TEXT("Meshes\" and the mesh cannot be expanded into vertices instead (%s). Enable that usage on its materials, ")
-            TEXT("or Allow CPU Access on %s."), *GetPathNameSafe(system.Mesh.Get()), *reason, *GetNameSafe(system.Mesh.Get())));
-    if (expansion->CustomChannel() < 0)
-        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a CPU model uses all 8 UV channels; its expanded copies carry no ")
-            TEXT("custom data (UV6/UV7)."));
-    auto materials = TArray<UMaterialInterface*>{};
-    for (const auto& material : batch.ModelMaterials) materials.Add(material.Get());
-    auto created = MakeUnique<FLiberaNativeExpandedModelPrimitive>();
-    created->Placement = InstancePlacement(system.Placement, instance);
-    if (!created->Create(Owner, expansion.ToSharedRef(), materials, Owner.EffectOriginHost()))
-        return Fail(TEXT("Could not create the CPU model expansion primitive."));
-    batch.ModelExpansion = MoveTemp(expansion);
-    batch.ExpandedPrimitive = MoveTemp(created);
+    for (const auto& material : draw.Materials)
+    {
+        if (LiberaCpuGpuFrames::UsedWithInstances(material.Get())) continue;
+        draw.NotDrawn = LiberaCpuGpuFrames::InstancedUsageFix(material.Get(), what);
+        if (!NotDrawn.Contains(draw.NotDrawn))
+        {
+            NotDrawn.Add(draw.NotDrawn);
+            UE_LOG(LogLiberaInstancedUsage, Warning, TEXT("LIBERA FX: %s: %s"), *Owner.GetPathName(), *draw.NotDrawn);
+        }
+        return false;
+    }
+    draw.NotDrawn.Reset();
     return true;
 }
 
@@ -133,74 +132,28 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
         ? FBoxSphereBounds(FBox(FVector(frame->Positions.min[0], frame->Positions.min[1], frame->Positions.min[2]) - FVector(margin),
             FVector(frame->Positions.max[0], frame->Positions.max[1], frame->Positions.max[2]) + FVector(margin)).ShiftBy(frame->HostOrigin))
         : FLiberaNativeInstancedMeshPrimitive::SceneWideBounds();
-    if (batch.bModelInstanced)
+    const auto needed = FMath::Max(count, 1);
+    if (!batch.GpuSpritePrimitive || batch.GpuSpriteCapacity < needed)
     {
-        batch.ExpandedPrimitive.Reset();
-        batch.ModelExpansion.Reset();
-        const auto needed = FMath::Max(count, 1);
-        if (!batch.GpuSpritePrimitive || batch.GpuSpriteCapacity < needed)
-        {
-            const auto capacity = LiberaCpuSpriteBatches::Capacity(needed);
-            auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
-            for (const auto& material : batch.ModelMaterials) materials.Add(material.Get());
-            auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-            created->Placement = InstancePlacement(system.Placement, instance);
-            batch.GpuSpritePrimitive.Reset();
-            // Custom data 0-3: the Render Graph colour, as on the CPU path.
-            if (!created->CreateForCompute(Owner, system.Mesh.Get(), materials, capacity, 4))
-                return Fail(TEXT("Could not create the CPU model GPU primitive."));
-            batch.GpuSpritePrimitive = MoveTemp(created);
-            batch.GpuSpriteCapacity = capacity;
-        }
-        auto& primitive = *batch.GpuSpritePrimitive;
-        primitive.SetComputeBounds(bounds);
-        primitive.SetVisible(visible);
-        primitive.LiveInstanceCount = count;
-        // False only while the new primitive has no scene proxy yet (its zero-scale instances draw nothing).
-        sprites.Write(primitive.GetScene(), primitive.GetSceneDesc(), batch.GpuSpriteCapacity, frame);
-        batch.ModelRoute = TEXT("instanced-gpu");
-        return true;
+        const auto capacity = LiberaCpuSpriteBatches::Capacity(needed);
+        auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
+        for (const auto& material : batch.ModelMaterials) materials.Add(material.Get());
+        auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+        created->Placement = InstancePlacement(system.Placement, instance);
+        batch.GpuSpritePrimitive.Reset();
+        // Custom data 0-3: the Render Graph colour, as on the CPU path.
+        if (!created->CreateForCompute(Owner, system.Mesh.Get(), materials, capacity, 4))
+            return Fail(TEXT("Could not create the CPU model GPU primitive."));
+        batch.GpuSpritePrimitive = MoveTemp(created);
+        batch.GpuSpriteCapacity = capacity;
     }
-    batch.GpuSpritePrimitive.Reset();
-    batch.GpuSpriteCapacity = 0;
-    if (!ReserveModelExpansion(instance, system, batch, count)) return false;
-    batch.ExpandedPrimitive->SetBounds(bounds, frame->HostOrigin);
-    batch.ExpandedPrimitive->SetVisible(visible);
-    sprites.WriteExpanded(batch.ModelExpansion.ToSharedRef(), frame);
-    batch.ModelRoute = TEXT("expanded-gpu");
-    return true;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::PresentCpuModelExpanded(FInstance& instance, const FCpuParticleDraw& system,
-    LiberaCpuParticleRendering::FBatch& batch, bool visible)
-{
-    batch.Primitive.Reset();
-    batch.GpuSpritePrimitive.Reset();
-    batch.GpuSpriteCapacity = 0;
-    batch.ModelFrame.Reset();
-    const auto count = batch.Transforms.Num();
-    if (!ReserveModelExpansion(instance, system, batch, count)) return false;
-    // Rows relative to the effect origin (as the GPU chain writes them), then the colour.
-    const auto origin = Owner.EffectOriginHost();
-    auto rows = TArray<FVector4f>{};
-    rows.SetNumUninitialized(count * 4);
-    auto box = FBox(ForceInit);
-    const auto meshBox = system.Mesh.IsValid() ? system.Mesh->GetBoundingBox() : FBox(FVector::ZeroVector, FVector::ZeroVector);
-    for (auto index = 0; index < count; ++index)
-    {
-        const auto matrix = batch.Transforms[index].ToMatrixWithScale();
-        const auto translation = matrix.GetOrigin() - origin;
-        for (auto row = 0; row < 3; ++row)
-            rows[index * 4 + row] = FVector4f(float(matrix.M[0][row]), float(matrix.M[1][row]), float(matrix.M[2][row]),
-                float(translation[row]));
-        const auto& color = batch.Colors[index];
-        rows[index * 4 + 3] = FVector4f(color.R, color.G, color.B, color.A);
-        box += meshBox.TransformBy(matrix);
-    }
-    batch.ExpandedPrimitive->SetBounds(box.IsValid ? FBoxSphereBounds(box) : FBoxSphereBounds(origin, FVector::ZeroVector, 0), origin);
-    batch.ExpandedPrimitive->SetVisible(visible);
-    batch.ModelExpansion->WriteRows(MoveTemp(rows), count);
-    batch.ModelRoute = TEXT("expanded-cpu");
+    auto& primitive = *batch.GpuSpritePrimitive;
+    primitive.SetComputeBounds(bounds);
+    primitive.SetVisible(visible);
+    primitive.LiveInstanceCount = count;
+    // False only while the new primitive has no scene proxy yet (its zero-scale instances draw nothing).
+    sprites.Write(primitive.GetScene(), primitive.GetSceneDesc(), batch.GpuSpriteCapacity, frame);
+    batch.ModelRoute = TEXT("instanced-gpu");
     return true;
 }
 
@@ -208,4 +161,9 @@ bool FLiberaSpawnableRenderState::FImpl::CpuModelOnGpu(const FCpuParticleDraw& s
 {
     return system.GpuSprites && system.GpuProgram && system.ProceduralModel.IsEmpty() &&
         CVarLiberaCpuModelsGpu.GetValueOnGameThread() != 0;
+}
+
+void FLiberaSpawnableRenderState::GetNotDrawn(TArray<FString>& reasons) const
+{
+    reasons = Impl->NotDrawn;
 }

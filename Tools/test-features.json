@@ -3490,10 +3490,7 @@
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuModelExpansion.cs",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaCpuModelExpand.compute",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaCpuModelGpuVerification.cs",
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaCpuModelExpand.usf",
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelExpansion.cpp",
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaGpuModelExpansion.h",
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeExpandedModelPrimitive.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaInstancedUsage.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuModelsGpu.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaCpuModelRouteTests.cpp"
       ],

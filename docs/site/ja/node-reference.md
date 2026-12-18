@@ -2795,7 +2795,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — 生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。モデルを 1 つのメッシュに展開して描くとき（Unity と、インスタンス用の設定がない Unreal のマテリアル）は、色は空いている最後の UV チャンネルに入ります（Unity は使われていない一番大きい TexCoord、Unreal は UV6 と UV7）。パーティクルの並べ替えで、モデルを奥から順や古い順・新しい順に描けます。
+`CpuParticleModelDraw` — 生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。Unity でモデルを 1 つのメッシュに展開して描くときは、色は使われていない一番大きい TexCoord に入ります。Unreal ではマテリアルに Used with Instanced Static Meshes が必要で、ないとレンダラーを描かず、そのマテリアルを警告で示します。パーティクルの並べ替えで、モデルを奥から順や古い順・新しい順に描けます。
 
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
