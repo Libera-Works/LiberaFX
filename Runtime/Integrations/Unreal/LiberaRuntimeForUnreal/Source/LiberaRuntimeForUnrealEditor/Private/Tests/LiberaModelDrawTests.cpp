@@ -47,6 +47,8 @@ static UMaterial* NewModelDrawColorMaterial(UObject* outer, FName name, EObjectF
     material->GetExpressionCollection().AddExpression(color);
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
     material->PostEditChange();
+    // #285: models draw as instances, which need this usage; the test (as a user) sets it on its own material.
+    material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     return material;
 }
 

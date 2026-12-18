@@ -36,9 +36,11 @@ bool UsedWithInstances(const UMaterialInterface* material)
 FString InstancedUsageFix(const UMaterialInterface* material, const TCHAR* what)
 {
     const auto* base = material ? material->GetMaterial_Concurrent() : nullptr;
-    return FString::Printf(TEXT("the %s material %s is not drawn: its material %s lacks \"Used with Instanced Static ")
-        TEXT("Meshes\". LIBERA FX never changes your materials: open %s, enable Usage > Used with Instanced Static ")
-        TEXT("Meshes and save it."), what, *GetPathNameSafe(material), *GetPathNameSafe(base), *GetNameSafe(base));
+    const auto via = base && base != material ? FString::Printf(TEXT(" (its parent material %s)"), *GetPathNameSafe(base))
+        : FString{};
+    return FString::Printf(TEXT("a %s is not drawn: its material %s%s lacks \"Used with Instanced Static Meshes\". ")
+        TEXT("LIBERA FX never changes your materials: open %s, enable Usage > Used with Instanced Static Meshes and save ")
+        TEXT("it."), what, *GetPathNameSafe(material), *via, *GetNameSafe(base));
 }
 }
 
