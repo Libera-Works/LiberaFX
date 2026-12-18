@@ -146,9 +146,10 @@ void procedural(const char* path)
     std::printf("procedural: %u resources\n", count);
 }
 
-// #258: a ribbon whose Render Graph reads LOD Fade (colour (1, -direction, 0)): the main strip reads the value set on the
-// adapter, a variant reads its own, and a skipped build draws nothing while the topology keeps running.
-void ribbonLodFade(const char* path)
+// #285: a camera-facing ribbon whose Render Graph colours it by the camera (red at X >= 0, green below): the strip of the
+// last update is for its own camera, build_view gives another camera's, and a skipped build draws nothing while the
+// topology keeps running.
+void ribbonViews(const char* path)
 {
     const auto bytes = load(path);
     auto host = LiberaSpawnableHostHandle{};
@@ -174,12 +175,15 @@ void ribbonLodFade(const char* path)
     require(draw != UINT32_MAX);
     auto adapter = LiberaRibbonAdapterHandle{};
     require(libera_ribbon_adapter_create(description, draw, &adapter) == LIBERA_OK);
+    auto item = LiberaDrawInfo{};
+    item.structSize = sizeof(item);
+    require(libera_render_description_draw(description, draw, &item) == LIBERA_OK &&
+        item.viewDependent == (LIBERA_VIEW_DEPENDENT_VIEW_ROWS | LIBERA_VIEW_DEPENDENT_RIBBON_FACING));
     libera_render_description_destroy(description);
-    auto reads = uint8_t{};
-    require(libera_ribbon_adapter_reads_lod_fade(adapter, &reads) == LIBERA_OK && reads == 1);
 
     auto camera = LiberaRibbonCamera{};
     camera.structSize = sizeof(camera);
+    camera.position[0] = 3;
     camera.position[2] = 10;
     camera.back[2] = 1;
     camera.projection[1] = 1.5707963267948966;
@@ -188,11 +192,15 @@ void ribbonLodFade(const char* path)
     const LiberaSpriteVertex* vertices = nullptr;
     const uint32_t* indices = nullptr;
     auto counts = LiberaRibbonCounts{};
-    // Every drawn vertex has the colour green (0 = red: no window or fading in; 1 = yellow: fading out).
-    const auto green = [](const LiberaSpriteVertex* v, const LiberaRibbonCounts& c, float g) {
+    const auto red = [](const LiberaSpriteVertex* v, const LiberaRibbonCounts& c, bool isRed) {
         if (c.vertices == 0) return false;
         for (auto i = 0u; i < c.vertices; ++i)
-            if (v[i].r != 1 || v[i].g != g || v[i].b != 0) return false;
+            if (v[i].r != (isRed ? 1 : 0) || v[i].g != (isRed ? 0 : 1) || v[i].b != 0) return false;
+        return true;
+    };
+    const auto same = [](const LiberaSpriteVertex* a, const LiberaSpriteVertex* b, std::uint32_t count) {
+        for (auto i = 0u; i < count; ++i)
+            if (a[i].x != b[i].x || a[i].y != b[i].y || a[i].z != b[i].z) return false;
         return true;
     };
     auto frame = 0;
@@ -203,34 +211,44 @@ void ribbonLodFade(const char* path)
         require(libera_ribbon_adapter_geometry(adapter, &vertices, &indices, &counts) == LIBERA_OK);
     };
     for (auto warm = 0; warm < 30; ++warm) step();
-    require(green(vertices, counts, 0)); // fully shown by default
-    const double out[4] = {0.5, 0.5, -1, 0}, shown[4] = {1, 1, 0, 0};
-    require(libera_ribbon_adapter_set_lod_fade(adapter, out) == LIBERA_OK);
-    step();
-    require(green(vertices, counts, 1));
-    const auto shared = counts;
-    const LiberaSpriteVertex* variantVertices = nullptr;
-    const uint32_t* variantIndices = nullptr;
-    auto variant = LiberaRibbonCounts{};
-    require(libera_ribbon_adapter_build_variant(adapter, 0, shown, &variantVertices, &variantIndices, &variant) == LIBERA_OK);
-    require(variant.vertices == shared.vertices && variant.indices == shared.indices && green(variantVertices, variant, 0));
-    for (auto i = 0u; i < variant.vertices; ++i)
-        require(variantVertices[i].x == vertices[i].x && variantVertices[i].y == vertices[i].y && variantVertices[i].z == vertices[i].z);
-    require(green(vertices, counts, 1)); // the shared strip is untouched
-    require(libera_ribbon_adapter_build_variant(adapter, LIBERA_LOD_MAX_FADE_VARIANTS - 1, shown, &variantVertices,
-        &variantIndices, &variant) == LIBERA_INVALID_ARGUMENT);
+    require(red(vertices, counts, true));
+    const auto own = counts;
+    auto other = camera;
+    other.position[0] = -3;
+    const LiberaSpriteVertex* viewVertices = nullptr;
+    const uint32_t* viewIndices = nullptr;
+    auto view = LiberaRibbonCounts{};
+    require(libera_ribbon_adapter_build_view(adapter, 0, &other, &viewVertices, &viewIndices, &view) == LIBERA_OK);
+    require(view.vertices == own.vertices && view.indices == own.indices && red(viewVertices, view, false));
+    require(!same(viewVertices, vertices, own.vertices)); // it faces the other camera
+    require(red(vertices, counts, true)); // the first camera's strip is untouched
+    // The same camera again gives the same strip, also after another one was built.
+    const LiberaSpriteVertex* again = nullptr;
+    require(libera_ribbon_adapter_build_view(adapter, 1, &camera, &again, &viewIndices, &view) == LIBERA_OK);
+    require(view.vertices == own.vertices && red(again, view, true) && same(again, vertices, own.vertices));
+    require(red(viewVertices, own, false)); // the other slot stays valid
+    // An orthographic camera faces along its direction, so its position does not turn the strip (colour aside).
+    auto flat = camera;
+    flat.projection[0] = 1;
+    flat.projection[1] = 10;
+    require(libera_ribbon_adapter_build_view(adapter, 2, &flat, &viewVertices, &viewIndices, &view) == LIBERA_OK);
+    flat.position[0] = 6;
+    require(libera_ribbon_adapter_build_view(adapter, 3, &flat, &again, &viewIndices, &view) == LIBERA_OK);
+    require(same(again, viewVertices, view.vertices));
+    require(libera_ribbon_adapter_build_view(adapter, LIBERA_RIBBON_MAX_FURTHER_VIEWS, &other, &viewVertices, &viewIndices,
+        &view) == LIBERA_INVALID_ARGUMENT);
     // #254: no view draws it: the topology keeps running, nothing is built, then it builds again at once.
     require(libera_ribbon_adapter_set_build_mesh(adapter, 0) == LIBERA_OK);
     step();
     require(counts.vertices == 0 && counts.indices == 0);
-    require(libera_ribbon_adapter_build_variant(adapter, 0, shown, &variantVertices, &variantIndices, &variant) ==
-        LIBERA_INVALID_ARGUMENT && variant.vertices == 0);
+    require(libera_ribbon_adapter_build_view(adapter, 0, &other, &viewVertices, &viewIndices, &view) ==
+        LIBERA_INVALID_ARGUMENT && view.vertices == 0);
     require(libera_ribbon_adapter_set_build_mesh(adapter, 1) == LIBERA_OK);
     step();
-    require(green(vertices, counts, 1));
+    require(red(vertices, counts, true));
     libera_ribbon_adapter_destroy(adapter);
     require(libera_spawnable_host_release(host) == LIBERA_OK);
-    std::printf("ribbon LOD Fade: %u vertices, variant and skipped build ok\n", shared.vertices);
+    std::printf("ribbon views: %u vertices, another camera and a skipped build ok\n", own.vertices);
 }
 
 } // namespace
@@ -243,7 +261,7 @@ int main(int argc, char** argv)
     }
     ribbon(argv[1]);
     procedural(argv[2]);
-    for (auto index = 3; index < argc; ++index) ribbonLodFade(argv[index]);
+    for (auto index = 3; index < argc; ++index) ribbonViews(argv[index]);
     std::puts("interop adapters: ok");
     return 0;
 }

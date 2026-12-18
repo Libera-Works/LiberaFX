@@ -38,10 +38,6 @@ auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitt
     putWord(data + 144, emitter.qualityTier);
     putWord(data + 148, emitter.particleResources().drawBase()); // #278 ParticleBase
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, emitter.renderProjection[lane]);
-    // #249: LodFade stored as 1 - fade, 1 - progress, direction, 0 (zero = fully shown).
-    putFloat(data + kLbRenderLodFadeOffset, 1.0f - emitter.lodFade[0]);
-    putFloat(data + kLbRenderLodFadeOffset + 4, 1.0f - emitter.lodFade[1]);
-    putFloat(data + kLbRenderLodFadeOffset + 8, emitter.lodFade[2]);
     if (device.buffer_update(resourceOwner.renderParameters, 0, kLbRenderParameterBytes, parameters) != OK)
     {
         return false;
@@ -67,8 +63,8 @@ using namespace godot;
 namespace {
 
 // gpu-topology-render push constants (std430): PointCapacity, OutputStride, Time, QualityTier, ViewRows[4] at 16,
-// ViewProjection at 80, LodFade at 96 (#249). Godot requires the exact reflected size.
-constexpr auto renderPushBytes = 112u;
+// ViewProjection at 80. Godot requires the exact reflected size.
+constexpr auto renderPushBytes = 96u;
 // The Ribbon output row (GpuRenderKernel.RibbonOutputs): position 0-2, size 3-4, color 5-8, normal 9-11.
 constexpr auto ribbonStride = 12u;
 
@@ -148,10 +144,6 @@ void recordTopologyRender(RenderingDevice& device, std::int64_t list, const GpuT
     putWord(bytes + 12, frame.qualityTier);
     for (auto lane = 0u; lane < 16u; ++lane) putFloat(bytes + 16 + lane * 4, frame.viewRows[lane]);
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 80 + lane * 4, frame.projection[lane]);
-    // #249: LodFade stored as 1 - fade, 1 - progress, direction, 0 (zero = fully shown).
-    putFloat(bytes + 96, 1.0f - topology.lodFade[0]);
-    putFloat(bytes + 100, 1.0f - topology.lodFade[1]);
-    putFloat(bytes + 104, topology.lodFade[2]);
     for (auto kernel = 0u; kernel < 2u; ++kernel)
     {
         device.compute_list_bind_compute_pipeline(list, pipelines.renderPipelines[kernel]);

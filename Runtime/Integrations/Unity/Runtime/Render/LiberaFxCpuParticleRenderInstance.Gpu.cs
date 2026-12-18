@@ -112,7 +112,6 @@ namespace LiberaFx.Unity
                 }
             }
             else LiberaFxCpuSpriteBatches.Leave(batchMember);
-            gpuSprites.LodFade = renderGraph.ReadsLodFade ? FadeFor() : new Vector4(1, 1, 0, 0); // #249
             gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, procedural ? randoms : null, view, gpuProjection,
                 drawMatrix, definition.drawScale, tier, effectToWorld);
             if (measure) gpuSprites.Measure(total, positions);
@@ -188,20 +187,13 @@ namespace LiberaFx.Unity
         internal bool Stacked;
 
         // Whether this frame's draw joins a batch: the shared simulation is collecting, and nothing views hide per effect
-        // (LOD entry, LOD Fade) and it is not in a draw stack; a Position output carries the members' places.
+        // (LOD entry, a copy per camera) and it is not in a draw stack; a Position output carries the members' places.
         private bool BatchesOnGpu(bool procedural, int extraCount)
         {
             var sort = definition.sort;
             return LiberaFxCpuSpriteBatches.Collecting && !Stacked && slotDraw == null && extraCount == 0 && sort.order == 0 &&
-                (sort.lod == null || sort.lodEntry < 0) && !renderGraph.ReadsLodFade && submission.fadeGroup < 0 &&
+                (sort.lod == null || sort.lodEntry < 0) && submission.viewGroup < 0 &&
                 definition.cpuSpriteGpu.slots[0] >= 0 && (!procedural || spriteMaterial.procedural != null);
-        }
-
-        // #249: this draw's LOD Fade (marks its entry as reading it).
-        private Vector4 FadeFor()
-        {
-            LiberaFxLodViews.MarkFades(definition.sort);
-            return LiberaFxLodViews.LodFade(definition.sort, parent);
         }
 
         private static float Axes(Matrix4x4 matrix) => Mathf.Max(((Vector3)matrix.GetColumn(0)).magnitude,

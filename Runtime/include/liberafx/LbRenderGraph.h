@@ -21,13 +21,9 @@ enum class RenderGraphSpace : std::uint8_t { None = 0, Position = 1, Direction =
 
 // Where a Render Graph input is sampled from. Matches the C# RenderGraphInputSource.
 // ViewProjection (#124) is the Render View's projection, one Float4 (see RenderProjection).
-// LodFade (#249) is the draw's LOD transition, one Float4: fade (1 = fully shown), progress (0..1), direction (+1 coming
-// in, -1 going out, 0 not switching), 0 (docs/design/quality-lod.md §8.2).
 enum class RenderGraphInputSource : std::uint8_t {
-    Particle = 0, ParticleCustom = 1, ViewRow = 2, DrawRow = 3, ViewProjection = 4, LodFade = 5
+    Particle = 0, ParticleCustom = 1, ViewRow = 2, DrawRow = 3, ViewProjection = 4
 };
-// What an evaluator reads before the engine sets a LOD transition: fully shown, not switching.
-inline constexpr double kLbDefaultLodFade[4]{1, 1, 0, 0};
 
 // The camera projection of a view (#124, docs/design/camera-views.md): four doubles
 // (mode, vertical size, aspect, near). Mode 0 perspective: vertical size is the vertical field of
@@ -90,8 +86,6 @@ public:
     std::uint32_t customSlotCount() const noexcept;
     bool readsParticleAttribute(RenderParticleAttribute attribute) const noexcept;
     bool readsView() const noexcept;
-    // #249: the graph reads LOD Fade, so the draw takes part in LOD transition windows.
-    bool readsLodFade() const noexcept;
 
     struct Impl;
     const Impl& impl() const noexcept { return *impl_; }
@@ -137,9 +131,6 @@ public:
     // one (or when availability is not Known) the graph reads High, like other VM
     // programs. Engines call it once per frame next to setView/setContext.
     Result setQuality(const HostQualitySnapshot& snapshot) noexcept;
-    // #249: the draw's LOD transition (fade, progress, direction, 0; see RenderGraphInputSource::LodFade). Fade and
-    // progress 0..1, direction -1, 0 or +1. Default kLbDefaultLodFade. Engines call it once per frame per draw.
-    Result setLodFade(const double values[4]) noexcept;
     // Evaluates count particles. custom holds customStride doubles per particle
     // (customStride >= program().customSlotCount(); may be null when 0).
     // out receives count * program().stride() doubles in effect space.

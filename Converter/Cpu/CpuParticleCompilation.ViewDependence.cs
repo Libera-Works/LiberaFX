@@ -3,21 +3,20 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Converter.Cpu;
 
 // #285 (docs/design/camera-views.md, "Per-view evaluation"): a CPU renderer whose Render Graph reads the camera (the
-// Render View, its projection, a View Depth / Distance sort) is evaluated once per camera that draws it, on the GPU (the
-// GPU chain of CPU sprites and models). One that cannot run there is a compile error naming it; the editor frames it red with the
-// same reason (CameraProblem).
+// Render View, its projection, a View Depth / Distance sort) is evaluated once per camera that draws it: sprites and models on
+// the GPU (the GPU chain of CPU sprites and models), metaballs and ribbons on the CPU. A sprite or model that cannot run on
+// the GPU, and a decal (one scene object for every camera), is a compile error naming it; the editor frames it red with
+// the same reason (CameraProblem).
 public static partial class CpuParticleCompilation
 {
     /// <summary>What a CPU renderer is called in the camera problem (its card), or null for other nodes.</summary>
     private static string? CameraRendererLabel(Guid typeId) =>
         typeId == SpriteDrawTypeId ? "Sprite Renderer" : typeId == ModelDrawTypeId ? "Model Renderer" :
-        typeId == MetaballDrawTypeId ? "Metaball Renderer" : typeId == DecalDrawTypeId ? "Decal Renderer" : null;
+        typeId == DecalDrawTypeId ? "Decal Renderer" : null;
 
     private const string NoGpuForm = "its Render Graph has no GPU form";
 
-    /// <summary>Why a draw of this renderer type cannot run on the GPU: only CPU sprites and models have a GPU chain.</summary>
-    private static string NoGpuChain(Guid typeId) =>
-        typeId == MetaballDrawTypeId ? "CPU metaballs are built on the CPU" : "CPU decals are placed on the CPU";
+    private const string DecalOnCpu = "CPU decals are placed on the CPU";
 
     /// <summary>
     /// The compile error a CPU renderer would give for reading the camera without a GPU form (localization-neutral
@@ -35,7 +34,7 @@ public static partial class CpuParticleCompilation
             var sorts = definition.TypeId == SpriteDrawTypeId || definition.TypeId == ModelDrawTypeId;
             var bits = ViewDependenceRules.Of(RenderGraphCompilation.Lower(node).Inputs, sorts ? ParticleSort.Resolve(node) : null);
             if ((bits & ViewDependenceRules.PerCamera) == 0) return null;
-            if (!sorts) return (label, bits, NoGpuChain(definition.TypeId));
+            if (!sorts) return (label, bits, DecalOnCpu);
             var (program, fallback) = Services.Gpu.GpuRenderGraph.CompileCpuRenderer(node);
             return program is null ? (label, bits, fallback ?? NoGpuForm) : null;
         }

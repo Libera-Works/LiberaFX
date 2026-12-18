@@ -83,38 +83,6 @@ namespace LiberaFx.Unity
         public void SetQuality(HostQualitySnapshot quality) => Check(Native.libera_render_graph_set_quality(Handle,
             (byte)quality.Availability, (byte)quality.Tier, (byte)quality.Source, quality.FrameSerial), "quality");
 
-        /// <summary>#249: the graph reads LOD Fade (its draw takes part in LOD transition windows).</summary>
-        public bool ReadsLodFade
-        {
-            get
-            {
-                if (readsLodFade < 0)
-                {
-                    Check(Native.libera_render_graph_reads_lod_fade(Handle, out var reads), "reads LOD Fade");
-                    readsLodFade = reads;
-                }
-                return readsLodFade != 0;
-            }
-        }
-        int readsLodFade = -1;
-
-        /// <summary>#249: the draw's LOD Fade (fade, progress, direction); see LiberaFxLodViews.LodFade.</summary>
-        public void SetLodFade(Vector4 fade)
-        {
-            var values = stackalloc double[4];
-            values[0] = fade.x; values[1] = fade.y; values[2] = fade.z; values[3] = 0;
-            Check(Native.libera_render_graph_set_lod_fade(Handle, values), "LOD Fade");
-        }
-
-        /// <summary>#249: SetQuality, then the draw's LOD Fade when the graph reads it (marking the draw).</summary>
-        public void SetQualityAndLodFade(HostQualitySnapshot quality, LiberaFxDrawSort sort, Transform owner)
-        {
-            SetQuality(quality);
-            if (!ReadsLodFade) return;
-            LiberaFxLodViews.MarkFades(sort);
-            SetLodFade(LiberaFxLodViews.LodFade(sort, owner));
-        }
-
         NativeResult Apply(Matrix4x4 matrix, double? scale, double* lens = null)
         {
             var values = stackalloc double[16];

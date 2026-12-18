@@ -20,7 +20,7 @@ namespace LiberaFx.Unity
             OutputsId = Shader.PropertyToID("_Outputs"), PointCapacityId = Shader.PropertyToID("_PointCapacity"),
             OutputStrideId = Shader.PropertyToID("_OutputStride"), TimeId = Shader.PropertyToID("_Time"),
             QualityTierId = Shader.PropertyToID("_QualityTier"), ViewRowsId = Shader.PropertyToID("_ViewRows"),
-            ViewProjectionId = Shader.PropertyToID("_ViewProjection"), LodFadeId = Shader.PropertyToID("_LodFade");
+            ViewProjectionId = Shader.PropertyToID("_ViewProjection");
 
         readonly ComputeShader shader;
         readonly int evaluateKernel, frameKernel;
@@ -47,10 +47,8 @@ namespace LiberaFx.Unity
         /// Evaluates the Render Graph for the points built this step (points: 3 float4 per point, counters[0] = built)
         /// and writes them back. camera / effectToWorld give the view in effect world, as the sprite Render Graph.
         /// </summary>
-        internal bool ReadsLodFade => LiberaGpuProgram.ReadsUniform(words, 25, 6); // #249
-
         internal void Run(GraphicsBuffer points, GraphicsBuffer counters, uint pointCapacity, float time, int qualityTier,
-            Camera camera, Matrix4x4 effectToWorld, Vector4 lodFade)
+            Camera camera, Matrix4x4 effectToWorld)
         {
             if (points == null || counters == null || pointCapacity == 0) return;
             if (outputs == null || capacity != pointCapacity)
@@ -74,8 +72,6 @@ namespace LiberaFx.Unity
             shader.SetInt(QualityTierId, qualityTier);
             shader.SetVectorArray(ViewRowsId, viewRows);
             shader.SetVector(ViewProjectionId, new Vector4((float)projection[0], (float)projection[1], (float)projection[2], (float)projection[3]));
-            // #249: the topology's LOD Fade, stored as (1 - fade, 1 - progress, direction, 0) so zero is fully shown.
-            shader.SetVector(LodFadeId, new Vector4(1 - lodFade.x, 1 - lodFade.y, lodFade.z, 0));
             var groups = Mathf.CeilToInt(pointCapacity / 64f);
             foreach (var kernel in new[] { evaluateKernel, frameKernel })
             {

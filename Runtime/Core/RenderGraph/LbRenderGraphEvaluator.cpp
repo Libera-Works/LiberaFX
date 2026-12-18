@@ -41,7 +41,6 @@ void particleValues(const RenderGraphInput& input, const RenderParticle& particl
     case RenderGraphInputSource::ViewRow:
     case RenderGraphInputSource::DrawRow:
     case RenderGraphInputSource::ViewProjection:
-    case RenderGraphInputSource::LodFade:
         return;
     case RenderGraphInputSource::ParticleCustom:
         values[0] = customRow[input.index];
@@ -194,7 +193,6 @@ auto RenderGraphEvaluator::create(std::shared_ptr<const RenderGraphProgram> prog
     status = impl->setRows(RenderGraphInputSource::ViewRow, identity);
     if (status == Result::Ok) status = impl->setRows(RenderGraphInputSource::DrawRow, identity);
     if (status == Result::Ok) status = impl->setRows(RenderGraphInputSource::ViewProjection, kLbDefaultRenderProjection);
-    if (status == Result::Ok) status = impl->setRows(RenderGraphInputSource::LodFade, kLbDefaultLodFade);
     if (status != Result::Ok) return status;
     try {
         impl->batchFallback = render_graph_batch_detail::decode(source, impl->batch);
@@ -233,16 +231,6 @@ auto RenderGraphEvaluator::setContext(const double drawMatrix[16], double drawSc
 auto RenderGraphEvaluator::setQuality(const HostQualitySnapshot& snapshot) noexcept -> Result
 {
     return impl_->instance.setHostQuality(snapshot);
-}
-
-auto RenderGraphEvaluator::setLodFade(const double values[4]) noexcept -> Result
-{
-    if (!values) return Result::InvalidArgument;
-    if (!std::all_of(values, values + 4, [](double value) { return std::isfinite(value); })) return Result::NonFinite;
-    if (values[0] < 0 || values[0] > 1 || values[1] < 0 || values[1] > 1 || values[2] < -1 || values[2] > 1)
-        return Result::InvalidArgument;
-    const double fade[4]{values[0], values[1], values[2], 0};
-    return impl_->setRows(RenderGraphInputSource::LodFade, fade);
 }
 
 auto RenderGraphEvaluator::Impl::evaluateParticle(const RenderParticle& particle, const double* customRow,

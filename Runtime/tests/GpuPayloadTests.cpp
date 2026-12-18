@@ -498,12 +498,12 @@ void rendererRules()
     {
         // #285: a ribbon's "viewDependent" (absent = 0) passes through; only whole ViewDependence bits are accepted.
         auto viewed = ScopePayload{};
-        require(read(withPrograms(R"("filterLength":0}])", R"("filterLength":0,"viewDependent":17}])"), viewed) == Result::Ok &&
+        require(read(withPrograms(R"("filterLength":0}])", R"("filterLength":0,"viewDependent":9}])"), viewed) == Result::Ok &&
             viewed.programs[0].topologyDraws[0].viewDependent == (draw::kLbViewDependentViewRows | draw::kLbViewDependentRibbonFacing));
         auto plainPayload = ScopePayload{};
         require(read(withPrograms(R"("filterLength":0}])", R"("filterLength":0}])"), plainPayload) == Result::Ok &&
             plainPayload.programs[0].topologyDraws[0].viewDependent == 0);
-        for (const auto* bad : {"32", "-1", "1.5", "\"1\""})
+        for (const auto* bad : {"16", "-1", "1.5", "\"1\""})
             rejects(withPrograms(R"("filterLength":0}])", std::string(R"("filterLength":0,"viewDependent":)") + bad + "}]"), "viewDependent");
     }
     rejects(withPrograms(R"("uvMode":0)", R"("uvMode":4)"));

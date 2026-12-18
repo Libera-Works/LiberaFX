@@ -110,9 +110,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
 enum {
     LIBERA_VIEW_DEPENDENT_VIEW_ROWS = 1,
     LIBERA_VIEW_DEPENDENT_PROJECTION = 2,
-    LIBERA_VIEW_DEPENDENT_LOD_FADE = 4,
-    LIBERA_VIEW_DEPENDENT_SORT = 8,
-    LIBERA_VIEW_DEPENDENT_RIBBON_FACING = 16
+    LIBERA_VIEW_DEPENDENT_SORT = 4,
+    LIBERA_VIEW_DEPENDENT_RIBBON_FACING = 8
 };
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInput {
@@ -230,14 +229,15 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_lo
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_view_step(const double* bands, uint32_t count,
     double distance, double hysteresis, double deltaSeconds, double window, LiberaLodViewState* state, int32_t* outBand);
 /* What a draw with this entry does in that view: *outDrawn (on in the band, or going out inside the window) and
-   outFade = fade (1 = fully shown), progress 0..1, direction (+1 in, -1 out, 0), 0 — the values for
-   libera_render_graph_set_lod_fade. */
+   outFade = fade (1 = fully shown), progress 0..1, direction (+1 in, -1 out, 0), 0 — the values
+   the engine gives the draw's material (quality-lod.md §8.2.9). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_transition(
     LiberaRenderDescriptionHandle description, int32_t entry, uint32_t tier, const LiberaLodViewState* state,
     double window, uint8_t* outDrawn, double outFade[4]);
 /* #249 per-view LOD Fade: groups the views that draw one draw by the LOD Fade they see (fades = count × (fade,
    progress, direction), in view order). outVariants[count] = each view's group; outValues = up to
-   LIBERA_LOD_MAX_FADE_VARIANTS × 3 group values; *outCount = groups (0 for no views). One group = shared render data. */
+   LIBERA_LOD_MAX_FADE_VARIANTS × 3 group values; *outCount = groups (0 for no views). Each group needs a submission
+   of its own; they share the render data. */
 #define LIBERA_LOD_MAX_FADE_VARIANTS 4u
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_fade_group(const double* fades, uint32_t count,
     uint32_t* outVariants, double* outValues, uint32_t* outCount);

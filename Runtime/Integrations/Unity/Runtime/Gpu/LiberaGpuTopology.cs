@@ -132,12 +132,9 @@ namespace LiberaFx.Unity
 
         // Draw order and bounds of this Ribbon renderer (#130, #133) and the material it draws with.
         internal LiberaFxDrawSort Sort => draw.sort ?? LiberaFxDrawSort.None;
-        /// <summary>#249: the Ribbon renderer's Render Graph reads LOD Fade; LodFade: the value its next build reads.</summary>
-        internal bool ReadsLodFade => renderPass?.ReadsLodFade ?? false;
         // #285 evaluated per camera: the Render Graph reads the view rows or projection (Camera facing alone is the strip
         // shader's own, per camera already).
         internal bool ReadsView => renderPass != null && (draw.viewDependent & 3u) != 0;
-        internal Vector4 LodFade = new Vector4(1, 1, 0, 0);
         internal Material Material => surface?.Material ?? material;
         internal LiberaGpuTopologySurface Surface => surface;
 
@@ -269,8 +266,8 @@ namespace LiberaFx.Unity
             // its copies and arguments are not made, and its Render Graph only while a link reads the built points.
             var skipped = DrawSkipped && !PublishOnly;
             if (skipped && draw.links == 0) return;
-            if (!skipped) RunFadeVariants(pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity); // #258, #285
-            renderPass?.Run(points, counters, pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity, LodFade);
+            if (!skipped) RunFurtherViews(pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity); // #285
+            renderPass?.Run(points, counters, pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity);
             if (skipped) return;
             Dispatch(argsKernel, particles, 1);
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
@@ -428,7 +425,7 @@ namespace LiberaFx.Unity
 
         void Release()
         {
-            ReleaseFadeVariants();
+            ReleaseFurtherViews();
             history?.Release(); meta?.Release(); points?.Release(); segments?.Release(); counters?.Release(); args?.Release();
             instructions?.Release(); registers?.Release(); ranks?.Release(); outputs?.Release();
             history = meta = points = segments = counters = args = null;

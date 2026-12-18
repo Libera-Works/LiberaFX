@@ -35,11 +35,10 @@ namespace liberafx::draw {
 enum ViewDependence : std::uint32_t {
     kLbViewDependentViewRows = 1,     // the Render Graph reads the Render View matrix rows
     kLbViewDependentProjection = 2,   // the Render Graph reads the Render View projection
-    kLbViewDependentLodFade = 4,      // the Render Graph reads LOD Fade (decided per camera)
-    kLbViewDependentSort = 8,         // sorted by View Depth or Distance
-    kLbViewDependentRibbonFacing = 16 // a camera-facing ribbon
+    kLbViewDependentSort = 4,         // sorted by View Depth or Distance
+    kLbViewDependentRibbonFacing = 8  // a camera-facing ribbon
 };
-inline constexpr std::uint32_t kLbViewDependentAll = 31;
+inline constexpr std::uint32_t kLbViewDependentAll = 15;
 
 using Id = std::array<std::uint8_t, 16>; // compiler big-endian GUID bytes, as everywhere in packages
 

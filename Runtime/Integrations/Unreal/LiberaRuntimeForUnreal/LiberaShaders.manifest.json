@@ -1261,7 +1261,7 @@
     },
     {
       "module": "gpu-render-graph-batch",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuRenderGraphBatch.usf",
       "bindings": [
@@ -1329,7 +1329,7 @@
     },
     {
       "module": "gpu-render-graph",
-      "moduleVersion": 6,
+      "moduleVersion": 7,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuRenderGraph.usf",
       "bindings": [
@@ -1396,11 +1396,6 @@
         {
           "name": "ViewProjection",
           "engineName": "LiberaGpuRenderViewProjection",
-          "slot": -1
-        },
-        {
-          "name": "LodFade",
-          "engineName": "LiberaGpuRenderLodFade",
           "slot": -1
         }
       ]
@@ -1686,7 +1681,7 @@
     },
     {
       "module": "gpu-topology-render",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyRender.usf",
       "bindings": [
@@ -1743,11 +1738,6 @@
         {
           "name": "ViewProjection",
           "engineName": "LiberaGpuTopologyRenderViewProjection",
-          "slot": -1
-        },
-        {
-          "name": "LodFade",
-          "engineName": "LiberaGpuTopologyRenderLodFade",
           "slot": -1
         }
       ]

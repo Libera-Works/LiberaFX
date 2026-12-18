@@ -276,7 +276,7 @@ namespace LiberaFx.Unity
             if (renderOutputs.Length < total * renderGraph.Stride) renderOutputs = new double[checked(total * renderGraph.Stride)];
             renderGraph.SetContext(drawMatrix, definition.drawScale);
             renderGraph.SetView(cam, effectToWorld);
-            renderGraph.SetQualityAndLodFade(host.HostQuality, definition.sort, parent); // #249
+            renderGraph.SetQuality(host.HostQuality);
             renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             renderGraph.Sort(definition.sortMode, definition.sortMethod, definition.sortResolution, renderParticles, total, positionSlot, renderOutputs, ref drawOrder); // #168
             var stride = renderGraph.Stride;
@@ -490,8 +490,8 @@ namespace LiberaFx.Unity
             decalRenderer = null;
             if (submission != null) submission.Dispose();
             submission = null;
-            foreach (var copy in fadeCopies) copy.Dispose(); // #249
-            fadeCopies.Clear();
+            foreach (var copy in viewCopies) copy.Dispose(); // #285
+            viewCopies.Clear();
             renderGraph?.Dispose();
             renderGraph = null;
             gpuSprites?.Dispose();

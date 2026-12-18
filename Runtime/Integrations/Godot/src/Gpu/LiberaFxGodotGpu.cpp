@@ -466,7 +466,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
             return Result::InvalidBinary;
         }
         // The copies for other cameras (#249, #285) have materials of their own: the same program, time and textures.
-        for (auto& variant : emitter.particleResources().fadeVariants)
+        for (auto& variant : emitter.particleResources().viewVariants)
         {
             if (variant.material.is_null()) continue;
             if (variant.material->get_shader() != emitter.material->get_shader()) variant.material->set_shader(emitter.material->get_shader());
@@ -640,9 +640,6 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
                 continue;
             }
-            // #258: a decal set's further camera groups first (their own LOD Fade), group 0 last.
-            if (emitter.decal && !recordGpuDecalGroups(device, impl_->renderPipeline, emitter))
-                return fail(error, "Could not read back the GPU decal rows", Result::NotReady);
             if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
@@ -684,9 +681,9 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not write the GPU sprite instances", Result::NotReady);
             }
-            // #249 (§8.2.8) the other groups of cameras' LOD Fade, while cameras disagree.
-            if (!impl_->recordFadeVariants(device, emitter))
-                return fail(error, "Could not write a LOD Fade group of GPU instances", Result::NotReady);
+            // #285 the further cameras of a draw that reads the camera, or whose material sees other LOD Fades.
+            if (!impl_->recordViewVariants(device, emitter))
+                return fail(error, "Could not write the GPU instances of a further camera", Result::NotReady);
             if (!publishParticleTexture(device, impl_->publishPipeline, emitter))
             {
                 return fail(error, "Could not publish GPU particle presentation", Result::NotReady);

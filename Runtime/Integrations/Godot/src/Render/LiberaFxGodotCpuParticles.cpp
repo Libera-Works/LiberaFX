@@ -168,8 +168,6 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 {
                     buildCpuDraw(scope, draw, renderable, true); // marks it off (quality/LOD)
                     renderable.activeCount = 0;
-                    for (auto& variant : renderable.fadeVariants)
-                        if (variant) variant->activeCount = 0;
                     showCpuDecals(renderable, node, false, false);
                     continue;
                 }
@@ -193,35 +191,46 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 if (off)
                 {
                     godot::RenderingServer::get_singleton()->instance_set_layer_mask(renderable.instance.get(), 0u);
-                    for (auto& variant : renderable.fadeVariants)
+                    for (auto& variant : renderable.viewVariants)
                         if (variant && variant->instance.isValid())
                             godot::RenderingServer::get_singleton()->instance_set_layer_mask(variant->instance.get(), 0u);
                 }
                 continue;
             }
-            // The fused surface: its own draw transform, Render View and mesh (LiberaFxGodotCpuMetaball.cpp); #249 one
-            // surface per group of cameras that see different LOD Fades, each shown to its group's cameras.
+            // The fused surface: its own draw transform, Render View and mesh (LiberaFxGodotCpuMetaball.cpp). #285 a
+            // surface whose Render Graph reads the camera is built once per camera that draws it, one whose material
+            // reads LOD Fade once per value its cameras see; each shows to its group's cameras.
             const auto key = lodKey(renderable);
             const auto materialFades = materialReadsLodFade(draw, renderable); // #285: each surface's own value
             if (materialFades) lod_views::markFades(key);
-            lod_views::splitsByFade(key);
-            const auto groups = lod_views::fadeVariants(key);
-            if (renderable.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
-                renderable.fadeVariants.resize(static_cast<std::size_t>(groups - 1));
+            constexpr auto kReadsView = draw::kLbViewDependentViewRows | draw::kLbViewDependentProjection;
+            const auto perCamera = (draw.viewDependent & kReadsView) != 0 && !renderable.renderTarget && !renderable.layer;
+            if (!perCamera) lod_views::splitsByFade(key);
+            const auto groups = perCamera ? lod_views::splitsByCamera(key, draw.sort.viewLayer) : lod_views::viewVariants(key);
+            if (renderable.viewVariants.size() > static_cast<std::size_t>(groups - 1))
+                renderable.viewVariants.resize(static_cast<std::size_t>(groups - 1));
             {
                 const lod_views::ScopedVariant scoped(0);
                 const auto result = updateCpuMetaball(host, scope, draw, renderable, node);
                 if (result != Result::Ok) return result;
                 if (materialFades) lod_fade_material::apply(renderable.instance.get(), key);
             }
+            if (perCamera && (groups > 1 || renderable.cameraSplit))
+            {
+                // Group 0 shows to its camera only while the surface splits; after, the layers it has unsplit.
+                const auto mask = groups > 1 ? lod_views::variantMask(key, 0)
+                    : draw.sort.levels.table ? 0u : draw.sort.viewLayer != 0 ? draw.sort.viewLayer : 1u;
+                if (mask != 0) godot::RenderingServer::get_singleton()->instance_set_layer_mask(renderable.instance.get(), mask);
+                renderable.cameraSplit = groups > 1;
+            }
             auto container = std::array<std::uint8_t, 16>{};
             if (scope.kind == SpawnableScopeKind::Instance)
                 std::copy(std::begin(scope.containerId), std::end(scope.containerId), container.begin());
             for (auto group = 1; group < groups; ++group)
             {
-                auto& slot = renderable.fadeVariants.size() >= static_cast<std::size_t>(group)
-                    ? renderable.fadeVariants[static_cast<std::size_t>(group - 1)]
-                    : renderable.fadeVariants.emplace_back();
+                auto& slot = renderable.viewVariants.size() >= static_cast<std::size_t>(group)
+                    ? renderable.viewVariants[static_cast<std::size_t>(group - 1)]
+                    : renderable.viewVariants.emplace_back();
                 if (!slot)
                 {
                     slot = std::make_unique<CpuParticleRenderInstance>();
@@ -237,8 +246,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             }
             continue;
         }
-        // #144 stage 5 … the draw itself (updateCpuParticleDraw); #249 (quality-lod.md §8.2.8) one set of render data per
-        // group of cameras that see the same LOD Fade (one while they agree), each shown to its group's cameras only.
+        // #144 stage 5 … the draw itself (updateCpuParticleDraw). A draw whose material reads LOD Fade (quality-lod.md §8.2.9)
+        // has one set of render data per value its cameras see (one while they agree), each shown to its group's cameras.
         const auto key = lodKey(renderable);
         // #285 (camera-views.md "Per-view evaluation"): a sprite on the GPU sprite chain whose Render Graph reads the
         // camera, or that sorts by View Depth / Distance, gets one set of render data per camera instead, each built
@@ -251,9 +260,9 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         if (materialFades) lod_views::markFades(key);
         if (!renderable.renderTarget && !renderable.layer && !perCamera) lod_views::splitsByFade(key);
         const auto groups = perCamera ? lod_views::splitsByCamera(key, draw.sort.viewLayer)
-            : renderable.renderTarget || renderable.layer ? 1 : lod_views::fadeVariants(key);
-        if (renderable.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
-            renderable.fadeVariants.resize(static_cast<std::size_t>(groups - 1));
+            : renderable.renderTarget || renderable.layer ? 1 : lod_views::viewVariants(key);
+        if (renderable.viewVariants.size() > static_cast<std::size_t>(groups - 1))
+            renderable.viewVariants.resize(static_cast<std::size_t>(groups - 1));
         {
             const lod_views::ScopedVariant scoped(0);
             const auto result = updateCpuParticleDraw(host, scope, draw, renderable, node);
@@ -280,7 +289,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         if (renderable.skipped)
         {
             // Built nothing this frame: no camera shows its groups' copies either.
-            for (auto& variant : renderable.fadeVariants)
+            for (auto& variant : renderable.viewVariants)
                 if (variant && variant->instance.isValid())
                     godot::RenderingServer::get_singleton()->instance_set_layer_mask(variant->instance.get(), 0u);
             continue;
@@ -289,9 +298,9 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         if (scope.kind == SpawnableScopeKind::Instance) std::copy(std::begin(scope.containerId), std::end(scope.containerId), container.begin());
         for (auto group = 1; group < groups; ++group)
         {
-            auto& slot = renderable.fadeVariants.size() >= static_cast<std::size_t>(group)
-                ? renderable.fadeVariants[static_cast<std::size_t>(group - 1)]
-                : renderable.fadeVariants.emplace_back();
+            auto& slot = renderable.viewVariants.size() >= static_cast<std::size_t>(group)
+                ? renderable.viewVariants[static_cast<std::size_t>(group - 1)]
+                : renderable.viewVariants.emplace_back();
             if (!slot)
             {
                 slot = std::make_unique<CpuParticleRenderInstance>();
@@ -641,8 +650,6 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     }
     // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
     if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
-    if (result == Result::Ok) // #249
-        result = lod_views::applyLodFade(*renderable.renderEvaluator, lodKey(renderable));
     if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
         customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
     if (result != Result::Ok) return result;

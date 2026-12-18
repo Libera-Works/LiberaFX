@@ -74,7 +74,7 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotCpuSpritesGpu.cpp
     src/Render/LiberaFxGodotCpuSpriteBatches.cpp
     src/Render/LiberaFxGodotRibbon.cpp
-    src/Render/LiberaFxGodotRibbonFade.cpp
+    src/Render/LiberaFxGodotRibbonViews.cpp
     src/Render/LiberaFxGodotTopologyCompute.cpp
     src/Gpu/LiberaFxGodotGpu.cpp
     src/Gpu/LiberaFxGodotGpuCreate.cpp
@@ -101,7 +101,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuCpuSpritesApi.cpp
     src/Gpu/LiberaFxGodotGpuDrawOrder.cpp
     src/Gpu/LiberaFxGodotGpuVisibility.cpp
-    src/Gpu/LiberaFxGodotGpuLodFade.cpp
+    src/Gpu/LiberaFxGodotGpuViews.cpp
     src/Render/LiberaFxGodotLodFadeMaterial.cpp
     src/Gpu/LiberaFxGodotGpuStatistics.cpp
     src/Gpu/LiberaFxGodotGpuImpl.cpp
@@ -112,7 +112,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuPayload.cpp
     src/Gpu/LiberaFxGodotGpuWords.cpp
     src/Gpu/LiberaFxGodotGpuTopology.cpp
-    src/Gpu/LiberaFxGodotGpuTopologyFade.cpp
+    src/Gpu/LiberaFxGodotGpuTopologyViews.cpp
     src/Gpu/LiberaFxGodotGpuTopologyCustom.cpp
     src/Gpu/LiberaFxGodotGpuTopologySurface.cpp
     src/Gpu/LiberaFxGodotGpuRenderGraphs.cpp

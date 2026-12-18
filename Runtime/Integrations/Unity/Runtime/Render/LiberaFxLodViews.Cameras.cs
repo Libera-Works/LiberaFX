@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     // Graph reads the camera, or it sorts by View Depth / Distance) built on the CPU side for one camera would show that
     // camera's result to every camera. Such a card instead builds one copy of its render data per camera that draws it
     // (the enabled cameras and those rendered in the last two frames, through the card's layer, Render View and LOD), each with that camera's
-    // view, and each copy's submissions show only to its camera (LiberaFxRenderSubmission.fadeGroup, GroupOf). One
+    // view, and each copy's submissions show only to its camera (LiberaFxRenderSubmission.viewGroup, GroupOf). One
     // camera: no copy.
     internal static partial class LiberaFxLodViews
     {

@@ -446,10 +446,10 @@ void viewDependenceRules()
     auto description = RenderDescription{};
     require(describe(config(""), description) == Result::Ok && description.draws[0].viewDependent == 0);
     const auto with = [](const std::string& bits) { return config(R"({"kind":"framebuffer"},"viewDependent":)" + bits); };
-    require(describe(with("17"), description) == Result::Ok &&
+    require(describe(with("9"), description) == Result::Ok &&
         description.draws[0].viewDependent == (kLbViewDependentViewRows | kLbViewDependentRibbonFacing));
-    require(describe(with("31"), description) == Result::Ok && description.draws[0].viewDependent == kLbViewDependentAll);
-    rejects(with("32"));
+    require(describe(with("15"), description) == Result::Ok && description.draws[0].viewDependent == kLbViewDependentAll);
+    rejects(with("16"));
     rejects(with("-1"));
     rejects(with("1.5"));
     rejects(with("\"8\""));

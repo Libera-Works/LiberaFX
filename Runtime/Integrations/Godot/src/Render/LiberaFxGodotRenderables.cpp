@@ -82,6 +82,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
             return Result::InvalidArgument;
         }
         out.ribbon->setSort(draw.sort, coordinates_.unitsPerMetre);
+        out.ribbon->setViewDependent(draw.ribbonViewDependent);
         out.ribbon->setBounds(draw.bounds);
         if (draw.target.renderTexture)
         {

@@ -25,17 +25,28 @@ public static partial class DrawOrderTests
     public const string PerViewGpuRibbonFixture = "per-view-gpu-ribbon.lfxp";
 
     /// <summary>
+    /// #285 per-view-ribbon.lfxp: the same camera colour on the Direct Draw's list ribbon (DirectDrawTests.Sample "ribbon"),
+    /// camera-facing: a CPU ribbon. per-view-chain-ribbon.lfxp: the same on the CpuRibbonFaceCamera sample (a CPU Particle
+    /// drawn as a Chain ribbon: a particle topology).
+    /// </summary>
+    public const string PerViewRibbonFixture = "per-view-ribbon.lfxp";
+    public const string PerViewChainRibbonFixture = "per-view-chain-ribbon.lfxp";
+
+    /// <summary>
     /// #285 per-view-model.lfxp: a Direct Draw of the engine cube at the owner whose Render Graph scales it by the camera:
     /// full size when the Render View's position X (effect space) is at least 0, nothing below. A camera on the one side
     /// sees the cube while one on the other side sees none.
     /// </summary>
     public const string PerViewModelFixture = "per-view-model.lfxp";
 
+    /// <summary>#285 per-view-metaball.lfxp: the DirectMetaball sample's surface at the owner, its Radius the same camera scale.</summary>
+    public const string PerViewMetaballFixture = "per-view-metaball.lfxp";
+
     /// <summary>#285 per-view-gpu-model.lfxp: the same camera scale on the default GPU Particle's cubes.</summary>
     public const string PerViewGpuModelFixture = "per-view-gpu-model.lfxp";
 
-    // A model renderer whose scale is step(view X, 0) on every axis.
-    private static GraphNodeSnapshot CameraScaleRenderer(GraphNodeSnapshot renderer)
+    // A model renderer whose scale (a metaball renderer: whose radius) is step(view X, 0).
+    private static GraphNodeSnapshot CameraScaleRenderer(GraphNodeSnapshot renderer, bool radius = false)
     {
         renderer = RenderGraphSchema.WithDefault(renderer);
         var graph = renderer.ChildGraph!;
@@ -50,10 +61,11 @@ public static partial class DrawOrderTests
             ChildGraph = graph with
             {
                 Nodes = [.. graph.Nodes, view, rows, lanes, side, scale],
-                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "scale"),
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != (radius ? "radius" : "scale")),
                     new(view.Id, rows.Id, "matrix", "matrix"), new(rows.Id, lanes.Id, "a", "row0"),
                     new(lanes.Id, side.Id, "a", "w"), new(side.Id, scale.Id, "x", "value"), new(side.Id, scale.Id, "y", "value"),
-                    new(side.Id, scale.Id, "z", "value"), new(scale.Id, output.Id, "scale", "value")]
+                    new(side.Id, scale.Id, "z", "value"),
+                    radius ? new(side.Id, output.Id, "radius", "value") : new(scale.Id, output.Id, "scale", "value")]
             }
         };
     }
@@ -166,11 +178,44 @@ public static partial class DrawOrderTests
         var ribbons = CameraColorRibbons(LiberaFx.Services.Samples.ParticleSamples.Create("GpuGlowTrails"), ref replaced);
         Require(replaced > 0, $"{PerViewGpuRibbonFixture} has a Ribbon renderer.");
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(ribbons with { AutoDestroyWhenIdle = false }));
-        // The GPU ribbon says its Render Graph reads the view rows and it faces the camera (#285: 1 | 16).
-        Require(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms).Contains("\"viewDependent\":17", StringComparison.Ordinal),
+        // The GPU ribbon says its Render Graph reads the view rows and it faces the camera (#285: 1 | 8).
+        Require(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms).Contains("\"viewDependent\":9", StringComparison.Ordinal),
             $"{PerViewGpuRibbonFixture} marks its GPU ribbon view-dependent (view rows, camera facing).");
         File.WriteAllBytes(Path.Combine(directory, PerViewGpuRibbonFixture), SpawnableGroupPackageBinary.Serialize(package));
+
+        // CPU ribbons: a list ribbon made camera-facing, and a particle topology.
+        var list = DirectDrawTests.Sample(out _, "ribbon");
+        list = list with { Nodes = list.Nodes.Select(node => node.ChildGraph is null ? node : node with
+        {
+            ChildGraph = node.ChildGraph with
+            {
+                Nodes = node.ChildGraph.Nodes.Select(item => !RibbonRendererSchema.Is(item.Kind) ? item : item with
+                {
+                    Parameters = [.. (item.Parameters ?? []).Where(parameter => parameter.Id != "cameraFacing"),
+                        new("cameraFacing", "bool", JsonSerializer.SerializeToElement(true))]
+                }).ToArray()
+            }
+        }).ToArray() };
+        foreach (var (source, file) in new[] { (list, PerViewRibbonFixture),
+                     (LiberaFx.Services.Samples.ParticleSamples.Create("CpuRibbonFaceCamera"), PerViewChainRibbonFixture) })
+        {
+            replaced = 0;
+            var colored = CameraColorRibbons(source, ref replaced);
+            Require(replaced > 0, $"{file} has a Ribbon renderer.");
+            WritePerViewFixture(directory, file, colored, "cpu");
+        }
         WritePerViewModelFixtures(directory);
+        var surface = LiberaFx.Services.Samples.ParticleSamples.Create("DirectMetaball");
+        WritePerViewFixture(directory, PerViewMetaballFixture, surface with
+        {
+            Nodes = surface.Nodes.Select(node => node.Kind != DirectDrawSchema.Kind ? node : node with
+            {
+                ChildGraph = node.ChildGraph! with
+                {
+                    Nodes = node.ChildGraph.Nodes.Select(item => DrawOrder.IsRenderer(item.Kind) ? CameraScaleRenderer(item, radius: true) : item).ToArray()
+                }
+            }).ToArray()
+        }, "cpu");
     }
 
     private static GraphSnapshot CameraColorRibbons(GraphSnapshot graph, ref int replaced)
@@ -179,7 +224,7 @@ public static partial class DrawOrderTests
         foreach (var node in graph.Nodes)
         {
             var current = node;
-            if (RibbonRendererSchema.Is(node.Kind))
+            if (CpuParticleSchema.IsRibbonRenderer(node.Kind) || RibbonRendererSchema.Is(node.Kind))
             {
                 current = CameraColorRenderer(node.ChildGraph is null ? node with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(node) } : node);
                 replaced++;

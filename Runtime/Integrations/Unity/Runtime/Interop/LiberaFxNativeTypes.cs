@@ -550,11 +550,6 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_render_graph_set_context(IntPtr graph, double* drawMatrix, double drawScale);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_render_graph_set_quality(IntPtr graph, byte availability, byte tier, byte source, ulong frameSerial);
-        // #249 LOD Fade (fade, progress, direction, 0) and whether the graph reads it.
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_render_graph_set_lod_fade(IntPtr graph, double* values);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_render_graph_reads_lod_fade(IntPtr graph, out byte reads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_render_graph_evaluate(IntPtr graph, NativeRenderParticle* particles, ulong count,
             double* custom, ulong customStride, double* output);

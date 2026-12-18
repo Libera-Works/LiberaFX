@@ -71,22 +71,6 @@ namespace LiberaFx.Unity
         public bool SortBox { get; }
         internal readonly double[] sortBoxCenter = new double[3], sortBoxExtent = new double[3];
         public bool HasRenderGraph => renderWords != null;
-        /// <summary>#249: the Render Graph reads LOD Fade (a ReadUniform of render uniform 25, Float4).</summary>
-        public bool ReadsLodFade => readsLodFade ??= ReadsUniform(renderWords, 25, 6);
-        bool? readsLodFade;
-
-        // An LGPK packet: 64-byte header (instruction count at word 3), 32-byte instructions (op | type << 16, ..., aux at word 6).
-        internal static bool ReadsUniform(uint[] words, uint aux, uint type)
-        {
-            if (words == null || words.Length < 16) return false;
-            var count = words[3];
-            for (var n = 0u; n < count && 16 + n * 8 + 7 < words.Length; ++n)
-            {
-                var head = words[16 + n * 8];
-                if ((head & 0xffff) == 2 && ((head >> 16) & 0xff) == type && words[16 + n * 8 + 6] == aux) return true;
-            }
-            return false;
-        }
         // Texture2D resources: never sampled by the simulation and never bound (a sprite's or model's textures come
         // through its material).
         internal string[] UnboundTextures()

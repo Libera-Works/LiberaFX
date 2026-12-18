@@ -260,10 +260,6 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         for (auto index = 0u; index < frame.renderRows.size(); ++index) putFloat(data + 16 + index * 4, frame.renderRows[index]);
         putWord(data + 144, frame.qualityTier);
         for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, frame.projection[lane]);
-        // #249: LodFade stored as 1 - fade, 1 - progress, direction, 0 (zero = fully shown).
-        putFloat(data + kLbRenderLodFadeOffset, 1.0f - frame.lodFade[0]);
-        putFloat(data + kLbRenderLodFadeOffset + 4, 1.0f - frame.lodFade[1]);
-        putFloat(data + kLbRenderLodFadeOffset + 8, frame.lodFade[2]);
         device->buffer_update(renderParameters, 0, kLbRenderParameterBytes, parameters);
         auto list = device->compute_list_begin();
         if (list < 0) return;

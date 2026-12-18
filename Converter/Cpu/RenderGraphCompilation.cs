@@ -14,9 +14,7 @@ public enum RenderGraphInputSource : byte
     ViewRow = 2,
     DrawRow = 3,
     /// <summary>#124: the Render View's projection, one Float4 (mode, vertical size, aspect, near).</summary>
-    ViewProjection = 4,
-    /// <summary>#249: the draw's LOD transition, one Float4 (fade, progress, direction, 0); quality-lod.md §8.2.</summary>
-    LodFade = 5
+    ViewProjection = 4
 }
 
 /// <summary>
@@ -182,40 +180,6 @@ public static class RenderGraphCompilation
                     inputs.Add(new(projection.Value, RenderGraphInputSource.ViewProjection, 4, 0));
                 }
                 edges[index] = edge with { SourceNodeId = projection.Value, SourcePortId = null };
-            }
-        }
-
-        // #249: LOD Fade is one host-sampled Float4 (fade, progress, direction, 0) split by a Break Vector4.
-        Guid? lodFade = null, lodFadeBreak = null;
-        foreach (var fade in graph.Nodes.Where(node => node.Kind.Value == RenderGraphSchema.LodFadeKind))
-        {
-            nodes.Remove(fade);
-            for (var index = 0; index < edges.Count; index++)
-            {
-                var edge = edges[index];
-                if (edge.SourceNodeId != fade.Id)
-                {
-                    continue;
-                }
-                var lane = edge.SourcePortId switch
-                {
-                    "fade" => "x",
-                    "progress" => "y",
-                    "direction" => "z",
-                    _ => throw new InvalidDataException($"LOD Fade has no output '{edge.SourcePortId}'.")
-                };
-                if (lodFade is null)
-                {
-                    lodFade = Id($"LiberaFx.render.lodFade:{renderer.Id:D}");
-                    lodFadeBreak = Id($"LiberaFx.render.lodFade.break:{renderer.Id:D}");
-                    nodes.Add(Value(lodFade.Value, "FloatX4", "LOD Fade", fade.X, fade.Y, [1, 1, 0, 0]));
-                    var breaker = definitions[new GraphNodeKind("BreakVector4")];
-                    nodes.Add(new GraphNodeSnapshot(lodFadeBreak.Value, breaker.Kind, "LOD Fade: split", fade.X, fade.Y,
-                        breaker.PortType, breaker.PortCategory));
-                    edges.Add(new(lodFade.Value, lodFadeBreak.Value, "a"));
-                    inputs.Add(new(lodFade.Value, RenderGraphInputSource.LodFade, 4, 0));
-                }
-                edges[index] = edge with { SourceNodeId = lodFadeBreak!.Value, SourcePortId = lane };
             }
         }
 

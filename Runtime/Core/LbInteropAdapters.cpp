@@ -13,8 +13,8 @@ struct LiberaRibbonAdapter final {
     liberafx::ribbon_adapter::Definition definition;
     liberafx::ribbon_adapter::Geometry geometry;
     liberafx::ribbon_adapter::HistoryScope history;
-    // #258: one strip per further group of views (LIBERA_LOD_MAX_FADE_VARIANTS - 1).
-    std::array<liberafx::ribbon_adapter::Geometry::Mesh, LIBERA_LOD_MAX_FADE_VARIANTS - 1> variants;
+    // #285: the last update's strip for further cameras (libera_ribbon_adapter_build_view).
+    std::array<liberafx::ribbon_adapter::Geometry::Mesh, LIBERA_RIBBON_MAX_FURTHER_VIEWS> views;
     explicit LiberaRibbonAdapter(const liberafx::ribbon_adapter::Definition& source)
         : definition(source), geometry(definition) {}
 };
@@ -37,6 +37,15 @@ auto readScope(const LiberaAdapterScope* scope, SpawnableScope& out) -> bool
     std::memcpy(out.containerId, scope->container, sizeof(out.containerId));
     out.instanceId = scope->instance;
     return true;
+}
+
+auto cameraOf(const LiberaRibbonCamera& camera) -> ribbon_adapter::Camera
+{
+    auto result = ribbon_adapter::Camera{};
+    std::copy(camera.position, camera.position + 3, result.position);
+    std::copy(camera.back, camera.back + 3, result.back);
+    std::copy(camera.projection, camera.projection + 4, result.projection);
+    return result;
 }
 
 // The value reader the adapters share: a node's output in the scope.
@@ -120,10 +129,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update(LiberaRibbonAdapte
     if (!readScope(scope, readFrom)) return LIBERA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LiberaResult {
         auto& native = *findSpawnableHost(host);
-        auto view = liberafx::ribbon_adapter::Camera{};
-        std::copy(camera->position, camera->position + 3, view.position);
-        std::copy(camera->back, camera->back + 3, view.back);
-        std::copy(camera->projection, camera->projection + 4, view.projection);
+        const auto view = cameraOf(*camera);
         const auto& definition = adapter->definition;
         const auto readParticles = definition.particles
             ? liberafx::ribbon_adapter::ReadParticles([&](std::uint32_t first, LiberaCpuParticleSnapshot* output,
@@ -159,32 +165,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_geometry(LiberaRibbonAdap
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_lod_fade(LiberaRibbonAdapterHandle adapter, const double fade[4])
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_build_view(LiberaRibbonAdapterHandle adapter, uint32_t slot,
+    const LiberaRibbonCamera* camera, const LiberaSpriteVertex** outVertices, const uint32_t** outIndices,
+    LiberaRibbonCounts* outCounts)
 {
     if (!adapter) return LIBERA_INVALID_HANDLE;
     if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
-    if (!fade || !std::all_of(fade, fade + 4, [](double lane) { return std::isfinite(lane); })) return LIBERA_INVALID_ARGUMENT;
-    adapter->geometry.setLodFade(fade);
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_reads_lod_fade(LiberaRibbonAdapterHandle adapter, uint8_t* outReads)
-{
-    if (!adapter) return LIBERA_INVALID_HANDLE;
-    if (!outReads) return LIBERA_INVALID_ARGUMENT;
-    *outReads = liberafx::ribbon_adapter::Geometry::readsLodFade(adapter->definition) ? 1 : 0;
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_build_variant(LiberaRibbonAdapterHandle adapter, uint32_t slot,
-    const double fade[4], const LiberaSpriteVertex** outVertices, const uint32_t** outIndices, LiberaRibbonCounts* outCounts)
-{
-    if (!adapter) return LIBERA_INVALID_HANDLE;
-    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
-    if (!fade || !outVertices || !outIndices || !outCounts || slot >= adapter->variants.size()) return LIBERA_INVALID_ARGUMENT;
+    if (!camera || camera->structSize < sizeof(LiberaRibbonCamera) || !outVertices || !outIndices || !outCounts ||
+        slot >= adapter->views.size())
+        return LIBERA_INVALID_ARGUMENT;
     return guardedAdapter([&]() -> LiberaResult {
-        auto& mesh = adapter->variants[slot];
-        const auto result = adapter->geometry.buildVariant(fade, mesh);
+        auto& mesh = adapter->views[slot];
+        const auto result = adapter->geometry.buildView(cameraOf(*camera), mesh);
         *outVertices = mesh.vertices.data();
         *outIndices = mesh.indices.data();
         *outCounts = mesh.counts;

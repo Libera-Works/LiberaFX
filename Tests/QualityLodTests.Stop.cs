@@ -52,7 +52,6 @@ public static partial class QualityLodTests
         {
             NativeCpuStop();
             NativeGroupStop();
-            NativeFade();
         }
         finally { QualityLevels.Presets = presets; }
         Console.WriteLine("Quality Stop: CPU systems and Spawnable Groups stop and resume with the tier, deterministically.");

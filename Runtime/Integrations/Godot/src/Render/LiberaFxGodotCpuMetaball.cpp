@@ -214,7 +214,10 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         auto projection = defaultHostProjection();
         auto* viewport = node.get_viewport();
-        if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr)) // #128
+        auto* chosen = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr); // #128
+        if (const auto id = lod_views::variantCamera(lodKey(renderable))) // #285 a surface split per camera
+            if (auto* own = godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(id))) chosen = own;
+        if (auto* camera = chosen)
         {
             // #144 stage 5: through the placement (instance at the sort anchor), not world coordinates far out.
             const auto local = godot::Transform3D(godot::Basis(), drawOffset - surfacePlacement.shift) *
@@ -237,8 +240,6 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, draw.drawScale);
         // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
-        if (result == Result::Ok) // #249
-            result = lod_views::applyLodFade(*renderable.renderEvaluator, lodKey(renderable));
         if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), count,
             customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
         if (result != Result::Ok) return result;

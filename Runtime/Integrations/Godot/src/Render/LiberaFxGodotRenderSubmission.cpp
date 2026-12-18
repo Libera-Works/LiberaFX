@@ -69,7 +69,7 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
     for (auto& renderable : renderables)
     {
         all.push_back(&renderable);
-        for (auto& variant : renderable.fadeVariants)
+        for (auto& variant : renderable.viewVariants)
             if (variant) all.push_back(variant.get());
     }
     for (auto* pointer : all)

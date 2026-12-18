@@ -19,8 +19,6 @@ namespace liberafx::godot_adapter::gpu_detail {
 
 using namespace godot;
 
-// #258: at most this many further camera groups (lod_views groups up to four).
-constexpr auto kLbMaxDecalGroups = 3u;
 
 namespace gpu_decals_detail {
 
@@ -126,82 +124,20 @@ auto recordGpuDecalReadback(RenderingDevice& device, Emitter& emitter) -> bool
     return gpu_decals_detail::readBack(device, emitter, emitter.particleResources().decals);
 }
 
-void updateGpuDecalGroups(Emitter& emitter)
-{
-    const auto& shared = emitter.particleResources().decals;
-    if (!shared) return;
-    auto& state = *shared;
-    if (state.lodKey == 0) state.lodKey = lod_views::nextDrawKey();
-    const auto key = state.lodKey;
-    const auto readsFade = emitter.readsLodFade && emitter.sort.levels.table;
-    if (readsFade)
-    {
-        lod_views::markFades(key);
-        lod_views::splitsByFade(key);
-    }
-    const auto groups = readsFade ? std::min(lod_views::fadeVariants(key), 1 + static_cast<int>(kLbMaxDecalGroups)) : 1;
-    emitter.lodFadeGroups.assign(static_cast<std::size_t>(groups), std::array<float, 4>{1.0f, 1.0f, 0.0f, 0.0f});
-    for (auto group = 0; readsFade && group < groups; ++group)
-    {
-        const lod_views::ScopedVariant scoped(group);
-        double fade[4];
-        lod_views::lodFade(key, fade);
-        for (auto lane = 0; lane < 4; ++lane)
-            emitter.lodFadeGroups[static_cast<std::size_t>(group)][static_cast<std::size_t>(lane)] = static_cast<float>(fade[lane]);
-    }
-    emitter.lodFade = emitter.lodFadeGroups.front();
-    while (state.groups.size() > static_cast<std::size_t>(groups - 1))
-    {
-        releaseGpuDecals(state.groups.back().get());
-        state.groups.pop_back();
-    }
-    while (state.groups.size() < static_cast<std::size_t>(groups - 1))
-    {
-        auto group = std::make_shared<GpuDecalState>();
-        group->albedo = state.albedo;
-        group->normal = state.normal;
-        group->emission = state.emission;
-        group->tint = state.tint;
-        group->normalFade = state.normalFade;
-        group->lodKey = key;
-        state.groups.push_back(std::move(group));
-    }
-}
-
-auto recordGpuDecalGroups(RenderingDevice& device, const RID& renderPipeline, Emitter& emitter) -> bool
-{
-    const auto& shared = emitter.particleResources().decals;
-    if (!shared || shared->groups.empty()) return true;
-    const auto own = emitter.lodFade;
-    auto ok = true;
-    for (auto index = std::size_t{}; ok && index < shared->groups.size() && index + 1 < emitter.lodFadeGroups.size(); ++index)
-    {
-        emitter.lodFade = emitter.lodFadeGroups[index + 1];
-        ok = gpu_runtime_detail::recordRenderGraph(device, renderPipeline, emitter) && gpu_decals_detail::readBack(device, emitter, shared->groups[index]);
-    }
-    emitter.lodFade = own;
-    return ok;
-}
-
 namespace gpu_decals_detail {
 
-// The layers of one decal: group 0 the LOD view layers (#146/#185; Godot culls decals by the camera's cull mask, so
-// they are updated every frame because the cameras move), a further group its cameras' layers (#258).
-void applyLayers(const RID& instance, Emitter& emitter, const GpuDecalState& state, int group)
+// The LOD view layers of one decal (#146/#185; Godot culls decals by the camera's cull mask, so they are updated every
+// frame because the cameras move).
+void applyLayers(const RID& instance, Emitter& emitter, const GpuDecalState& state)
 {
-    if (group > 0)
-    {
-        if (auto* server = RenderingServer::get_singleton())
-            server->instance_set_layer_mask(instance, lod_views::variantMask(state.lodKey, group));
-    }
-    else if (emitter.sort.levels.table)
+    if (emitter.sort.levels.table)
         draw_order::applyInstance(instance, emitter.sort, emitter.lodUnitsPerMetre, &emitter.sortAnchor, emitter.lodTier, state.lodKey);
 }
 
-void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state, int group)
+void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
 {
     for (auto index = std::uint32_t{}; index < state.active && index < state.instances.size(); ++index)
-        applyLayers(state.instances[index], emitter, state, group);
+        applyLayers(state.instances[index], emitter, state);
     auto rows = std::vector<float>{};
     {
         std::lock_guard<std::mutex> guard(state.lock);
@@ -252,7 +188,7 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state, int group)
             Color(values[slots[5]], values[slots[5] + 1], values[slots[5] + 2], values[slots[5] + 3]) * state.tint);
         server->instance_set_scenario(state.instances[shown], scenario);
         server->instance_set_transform(state.instances[shown], placed);
-        applyLayers(state.instances[shown], emitter, state, group);
+        applyLayers(state.instances[shown], emitter, state);
         server->instance_set_visible(state.instances[shown], root.is_visible_in_tree());
         state.placed[shown] = placed;
         ++shown;
@@ -267,9 +203,8 @@ void placeGpuDecals(Emitter& emitter, Node3D& root)
 {
     const auto& shared = emitter.particleResources().decals;
     if (!shared) return;
-    gpu_decals_detail::placeRows(emitter, root, *shared, 0);
-    for (auto index = std::size_t{}; index < shared->groups.size(); ++index)
-        gpu_decals_detail::placeRows(emitter, root, *shared->groups[index], static_cast<int>(index) + 1);
+    if (shared->lodKey == 0) shared->lodKey = lod_views::nextDrawKey();
+    gpu_decals_detail::placeRows(emitter, root, *shared);
 }
 
 void releaseGpuDecals(GpuDecalState* state)
@@ -284,8 +219,6 @@ void releaseGpuDecals(GpuDecalState* state)
     state->decals.clear();
     state->placed.clear();
     state->active = 0;
-    for (const auto& group : state->groups) releaseGpuDecals(group.get());
-    state->groups.clear();
 }
 
 } // namespace liberafx::godot_adapter::gpu_detail

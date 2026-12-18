@@ -43,7 +43,6 @@ namespace LiberaFx.Unity
             internal readonly double[] projection = new double[4];
             internal float drawScale;
             internal int tier;
-            internal Vector4 lodFade = new Vector4(1, 1, 0, 0);
             internal Vector3 camera;
             // Auto bounds: this frame's position box (Unity world) and the reach estimate (negative: unknown).
             internal bool measure;

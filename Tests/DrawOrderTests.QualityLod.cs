@@ -26,26 +26,16 @@ public static partial class DrawOrderTests
     public const string QualityStopGpuFixture = "quality-stop-gpu.lfxp";
 
     /// <summary>
-    /// #249 quality-lod-fade.lfxp (quality-lod.md §8.2.8): one 1 m Direct Draw sprite at the owner, drawn at every tier
-    /// only closer than 20 m, with a 10 s LOD transition; its Render Graph reads LOD Fade: colour (1, −direction, 0), so
-    /// red while no window runs (or one fades in) and yellow while it fades out. Engine tests: two views start near
-    /// (both red); one moves to 30 m and is read inside the window: it sees yellow, the near view still red.
+    /// #249/#285 quality-lod-fade.lfxp (quality-lod.md §8.2.9): one white 1 m Direct Draw sprite at the owner, drawn at
+    /// every tier only closer than 20 m, with a 10 s LOD transition; its Procedural Material reads LOD Fade: colour
+    /// (1, −direction, 0, 1), so red while no window runs (or one fades in) and yellow while it fades out. Engine tests:
+    /// two views start near (both red); one moves to 30 m and is read inside the window: it sees yellow, the near view
+    /// still red.
     /// </summary>
     public const string QualityLodFadeFixture = "quality-lod-fade.lfxp";
 
-    /// <summary>
-    /// #249 quality-lod-fade-gpu.lfxp: the same LOD Fade colour and window on the default GPU Particle's sprites (a
-    /// GPU Render Graph): red while no window runs, yellow while it fades out.
-    /// </summary>
+    /// <summary>#249/#285 quality-lod-fade-gpu.lfxp: the same material and window on the default GPU Particle's sprites.</summary>
     public const string QualityLodFadeGpuFixture = "quality-lod-fade-gpu.lfxp";
-
-    /// <summary>
-    /// #285 (quality-lod.md §8.2.9) quality-lod-fade-material.lfxp and quality-lod-fade-material-gpu.lfxp: the same two draws
-    /// in white, with a Procedural Material that reads LOD Fade: (1, −direction, 0, 1), so the same red and yellow per view
-    /// while the Render Graph reads no view at all.
-    /// </summary>
-    public const string QualityLodFadeMaterialFixture = "quality-lod-fade-material.lfxp";
-    public const string QualityLodFadeMaterialGpuFixture = "quality-lod-fade-material-gpu.lfxp";
 
     private static GraphNodeSnapshot FadeMaterial()
     {
@@ -78,28 +68,23 @@ public static partial class DrawOrderTests
 
     private static NodeParameterSnapshot FadeValue<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
 
-    // A renderer whose colour is (1, −LOD Fade direction, 0, 1) and size 1 m (setSize false: its own size), drawn only
-    // closer than 20 m.
-    // material: white instead (a Procedural Material reads LOD Fade).
-    private static GraphNodeSnapshot FadeColorRenderer(GraphNodeSnapshot renderer, bool setSize = true, bool material = false)
+    // A renderer in one colour (white for a material that brings its own) and size 1 m (setSize false: its own size), drawn
+    // only closer than 20 m.
+    private static GraphNodeSnapshot LimitedRenderer(GraphNodeSnapshot renderer, double green, double blue, bool setSize = true)
     {
         var graph = renderer.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-        var fade = MakeFadeNode(RenderGraphSchema.LodFadeKind);
-        var negate = MakeFadeNode("Subtract");
-        var compose = MakeFadeNode("ComposeVector4", FadeValue("r", "float", 1.0), FadeValue("a", "float", 1.0),
-            FadeValue("g", "float", 1.0), FadeValue("b", "float", 1.0));
-        if (!material) compose = compose with { Parameters = [.. compose.Parameters!.Where(parameter => parameter.Id is "r" or "a")] };
+        var compose = MakeFadeNode("ComposeVector4", FadeValue("r", "float", 1.0), FadeValue("g", "float", green),
+            FadeValue("b", "float", blue), FadeValue("a", "float", 1.0));
         var color = MakeFadeNode("Vector4ToColor");
         var size = MakeFadeNode("FloatX2", FadeValue("value", "vector2", new[] { 1.0, 1.0 }));
         return renderer with
         {
             ChildGraph = graph with
             {
-                Nodes = [.. graph.Nodes, .. material ? [] : new[] { fade, negate }, compose, color, .. setSize ? new[] { size } : []],
+                Nodes = [.. graph.Nodes, compose, color, .. setSize ? new[] { size } : []],
                 Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id ||
                     (edge.TargetPortId != "color" && (!setSize || edge.TargetPortId != "size"))),
-                    .. material ? [] : new GraphConnectionSnapshot[] { new(fade.Id, negate.Id, "b", "direction"), new(negate.Id, compose.Id, "g") },
                     new(compose.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color"),
                     .. setSize ? new[] { new GraphConnectionSnapshot(size.Id, output.Id, "size") } : []]
             },
@@ -128,35 +113,29 @@ public static partial class DrawOrderTests
     {
         var owner = MakeFadeNode("OwnerMatrix");
         var plain = Node(DirectDrawSchema.Kind, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind)) with { Name = "Fading" };
-        GraphNodeSnapshot Draw(bool material) => plain with
+        var draw = plain with
         {
             ChildGraph = plain.ChildGraph! with
             {
-                Nodes = plain.ChildGraph.Nodes.Select(node => DrawOrder.IsRenderer(node.Kind) ? FadeColorRenderer(node, material: material) : node).ToArray()
+                Nodes = plain.ChildGraph.Nodes.Select(node => DrawOrder.IsRenderer(node.Kind) ? LimitedRenderer(node, 1, 1) : node).ToArray()
             }
         };
-        var draw = Draw(false);
-        WriteFadeFixture(directory, QualityLodFadeFixture,
-            new GraphSnapshot([owner, draw], [new(owner.Id, draw.Id, "drawMatrix", "value")]));
         var pixels = FadeMaterial();
-        draw = Draw(true);
-        WriteFadeFixture(directory, QualityLodFadeMaterialFixture, new GraphSnapshot([owner, pixels, draw],
+        WriteFadeFixture(directory, QualityLodFadeFixture, new GraphSnapshot([owner, pixels, draw],
             [new(owner.Id, draw.Id, "drawMatrix", "value"), new(pixels.Id, draw.Id, MaterialPin(draw, DrawOrder.IsRenderer), "value")]));
 
         var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
         var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80,
             definition.PortType, definition.PortCategory));
         var child = GpuRenderGraph.Synchronize(gpu.ChildGraph, GpuParticleEditorService.ReadState(gpu), gpu.Id);
-        GraphNodeSnapshot Gpu(bool material) => gpu with
+        var (pinned, pin) = GpuRenderGraph.RendererPin(gpu with
         {
             ChildGraph = child with
             {
-                Nodes = child.Nodes.Select(node => GpuRenderGraph.IsRenderer(node.Kind) ? FadeColorRenderer(node, material: material) : node).ToArray()
+                Nodes = child.Nodes.Select(node => GpuRenderGraph.IsRenderer(node.Kind) ? LimitedRenderer(node, 1, 1) : node).ToArray()
             }
-        };
-        WriteFadeFixture(directory, QualityLodFadeGpuFixture, new GraphSnapshot([Gpu(false)], []));
-        var (pinned, pin) = GpuRenderGraph.RendererPin(Gpu(true));
-        WriteFadeFixture(directory, QualityLodFadeMaterialGpuFixture, new GraphSnapshot([pinned, pixels], [new(pixels.Id, pinned.Id, pin, "value")]));
+        });
+        WriteFadeFixture(directory, QualityLodFadeGpuFixture, new GraphSnapshot([pinned, pixels], [new(pixels.Id, pinned.Id, pin, "value")]));
     }
 
     private static void WriteQualityStopGpuFixture(string directory)

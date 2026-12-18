@@ -52,6 +52,8 @@ public:
     // sort anchor its next update draws from (geometry is placed relative to it).
     // unitsPerMetre: the host basis (#162), so one Draw Stack position is 1 mm in the host.
     void setSort(const draw_order::Key& key, double unitsPerMetre);
+    // #285 why the strip depends on the camera (draw::ViewDependence bits; 0: one strip for every camera).
+    void setViewDependent(std::uint32_t bits) { viewDependent_ = bits; }
     // Its RenderingServer instance (a Render Texture target puts it on the slot's layer, #132).
     auto renderingInstance() const -> godot::RID { return instance_.get(); }
     void setSortAnchor(const godot::Vector3& anchor) { sortAnchor_ = anchor; }
@@ -83,20 +85,27 @@ private:
     auto reserve(std::uint32_t vertices, std::uint32_t indices) -> bool;
     auto initializeSurface(godot::String& error) -> bool;
     auto updateSurface(godot::String& error) -> bool;
-    // #258 per-view LOD Fade (quality-lod.md §8.2.8) and #254: before the strip is built, whether any camera draws it
-    // (else only its Trail history and topology run) and the first group of cameras' LOD Fade; after it, one more
-    // instance per further group of cameras, shown only to that group (RibbonFade.cpp).
-    auto beginFade(std::uint32_t mask) -> int;
-    bool buildsMesh_ = true; // #254 (buildsMesh)
-    auto updateFadeVariants(godot::Node3D& scope, int groups, godot::String& error) -> bool;
-    void hideFadeVariants(std::size_t keep);
-    struct FadeVariant final {
-        godot::Ref<godot::ArrayMesh> mesh;
+    // #285 per-camera evaluation (camera-views.md) and #254 (LiberaFxGodotRibbonViews.cpp). beginViews: before the strip is
+    // built, whether any camera draws it (else only its Trail history and topology run) and how many groups of cameras get
+    // an instance of their own (1 = every camera shares it); updateViewVariants: after it, the further groups' instances.
+    auto beginViews(std::uint32_t mask) -> int;
+    auto perCamera() const -> bool { return viewDependent_ != 0 && sortKey_.framebuffer; }
+    // The camera in the scope's space (an orthographic camera faces strips along back, #124); false with error.
+    auto ribbonCamera(const SpawnableHost& host, const godot::Transform3D& scopeTransform, godot::Camera3D* camera,
+        ribbon_adapter::Camera& out, godot::String& error) const -> bool;
+    auto updateViewVariants(godot::Node3D& scope, const SpawnableHost& host, const godot::Transform3D& scopeTransform,
+        int groups, godot::String& error) -> bool;
+    void hideViewVariants(std::size_t keep);
+    struct ViewVariant final {
+        godot::Ref<godot::ArrayMesh> mesh; // null: it shows the ribbon's own (a group that differs only by LOD Fade)
         OwnedRenderingRid instance;
         ribbon_adapter::Geometry::Mesh data;
     };
-    std::vector<std::unique_ptr<FadeVariant>> fadeVariants_;
-    bool readsLodFade_ = false;
+    std::vector<std::unique_ptr<ViewVariant>> viewVariants_;
+    bool buildsMesh_ = true; // #254 (buildsMesh)
+    bool materialFades_ = false; // its material reads LOD Fade (checked each frame)
+    bool cameraSplit_ = false;
+    std::uint32_t viewDependent_ = 0;
 
     ribbon_adapter::Definition definition_;
     ribbon_adapter::Geometry geometry_;

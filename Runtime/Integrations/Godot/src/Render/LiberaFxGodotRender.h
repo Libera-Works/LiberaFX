@@ -114,6 +114,7 @@ private:
         std::string proceduralTexture;
         std::string proceduralMaterial;
         ribbon_adapter::Definition ribbonDefinition;
+        std::uint32_t ribbonViewDependent = 0; // #285 draw::ViewDependence bits; 0: one strip for every camera
         godot::Ref<godot::Texture2D> ribbonTexture;
         std::unordered_map<std::int32_t, godot::Ref<godot::Material>> materials;
         std::vector<Parameter> parameters;
@@ -253,7 +254,7 @@ private:
         std::uint32_t gpuTargetCapacity = 0;
         // #249 (quality-lod.md §8.2.8): while cameras see different LOD Fades, the render data of groups 1.. (group 0
         // is this one), each shown to its group's cameras only; fadeKey: a group's copy keeps its draw's LOD key.
-        std::vector<std::unique_ptr<CpuParticleRenderInstance>> fadeVariants;
+        std::vector<std::unique_ptr<CpuParticleRenderInstance>> viewVariants;
         std::uint64_t fadeKey = 0;
         bool skipped = false; // this frame built nothing (off or unseen)
         bool cameraSplit = false; // #285 split per camera: this instance shows to group 0's camera only
@@ -376,10 +377,9 @@ private:
                      bool& ribbonHidden, bool& visibleBeforeRibbonFailure) -> Result;
     // One CPU particle draw's frame (not decals or metaballs) into one set of render data (#249: one group's).
     // #249: one group's decal set (renderable) from source's Render Graph outputs; groupMask: its cameras (0 = group 0).
-    auto placeCpuDecals(SpawnableHost& host, const CpuParticleDraw& draw, const CpuParticleRenderInstance& source,
+    auto placeCpuDecals(SpawnableHost& host, const CpuParticleDraw& draw,
                         CpuParticleRenderInstance& renderable, godot::Node3D& node, const draw_order::Placement& placement,
-                        const godot::Transform3D& evalInverse, std::size_t count, std::size_t stride,
-                        std::uint32_t groupMask) -> Result;
+                        const godot::Transform3D& evalInverse, std::size_t count, std::size_t stride) -> Result;
     auto updateCpuParticleDraw(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
                                CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
     auto updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,

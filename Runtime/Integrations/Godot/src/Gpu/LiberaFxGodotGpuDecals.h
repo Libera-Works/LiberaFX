@@ -46,20 +46,14 @@ struct GpuDecalState {
     godot::Ref<godot::Texture2D> albedo, normal, emission;
     godot::Color tint{1, 1, 1, 1};
     float normalFade = 0;
-    // #258: the set's LOD key (lod_views) and the states of the further groups of cameras (main thread resizes them).
+    // The set's LOD key (lod_views).
     std::uint64_t lodKey = 0;
-    std::vector<std::shared_ptr<GpuDecalState>> groups;
 };
 
 // attachEmitter (main thread): the decal textures from the Engine Material (or one white texel: the whole box in the colour, #282) and Max angle.
 void attachGpuDecals(Emitter& emitter);
 // Render thread, after the Render Graph pass: queue one download of the output rows unless the ring is full.
 auto recordGpuDecalReadback(godot::RenderingDevice& device, Emitter& emitter) -> bool;
-// Main thread, after the visibility pass: the camera groups of a decal Render Graph that reads LOD Fade (#258); sets
-// the emitter's lodFade / lodFadeGroups and one state per further group.
-void updateGpuDecalGroups(Emitter& emitter);
-// Render thread, before group 0's Render Graph pass: each further group's Render Graph pass and download (#258).
-auto recordGpuDecalGroups(godot::RenderingDevice& device, const godot::RID& renderPipeline, Emitter& emitter) -> bool;
 // Main thread, after advance: the newest rows as decals in root's world.
 void placeGpuDecals(Emitter& emitter, godot::Node3D& root);
 // Main thread: frees the decals.

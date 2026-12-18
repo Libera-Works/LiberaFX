@@ -14,12 +14,10 @@ public enum ViewDependence : uint
     ViewRows = 1,
     /// <summary>The Render Graph reads the Render View's projection.</summary>
     Projection = 2,
-    /// <summary>The Render Graph reads LOD Fade, which each camera's LOD band decides.</summary>
-    LodFade = 4,
     /// <summary>Particles are sorted by View Depth or Distance from the camera.</summary>
-    Sort = 8,
+    Sort = 4,
     /// <summary>A ribbon faces the camera (its side vector depends on the camera).</summary>
-    RibbonFacing = 16
+    RibbonFacing = 8
 }
 
 public static class ViewDependenceRules
@@ -37,7 +35,6 @@ public static class ViewDependenceRules
             {
                 RenderGraphInputSource.ViewRow => ViewDependence.ViewRows,
                 RenderGraphInputSource.ViewProjection => ViewDependence.Projection,
-                RenderGraphInputSource.LodFade => ViewDependence.LodFade,
                 _ => ViewDependence.None
             };
         }
@@ -46,12 +43,12 @@ public static class ViewDependenceRules
         return bits;
     }
 
-    /// <summary>The bits that make a draw evaluated once per camera (LOD Fade splits by band; ribbon facing is the strip shader's).</summary>
+    /// <summary>The bits that make a draw evaluated once per camera (ribbon facing is the strip's).</summary>
     public const ViewDependence PerCamera = ViewDependence.ViewRows | ViewDependence.Projection | ViewDependence.Sort;
 
     /// <summary>
-    /// #285: a CPU draw that reads the camera is evaluated once per camera on the GPU (the GPU chain of CPU sprites and models); a draw
-    /// whose graph cannot run there is an error naming it (there is no per-camera evaluation on the CPU).
+    /// #285: a CPU sprite, model or decal that reads the camera is evaluated once per camera on the GPU (the GPU chain of
+    /// CPU sprites and models); one whose graph cannot run there is an error naming it.
     /// <paramref name="gpuFallback"/>: why its graph cannot run on the GPU (null when it can).
     /// </summary>
     public static void RequireGpu(string renderer, string name, ViewDependence bits, string? gpuFallback)

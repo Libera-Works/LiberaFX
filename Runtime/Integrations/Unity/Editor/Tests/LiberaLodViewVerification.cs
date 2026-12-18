@@ -17,9 +17,9 @@ namespace LiberaFx.Unity.Editor
     /// near camera shows red, green and blue and the far one red and green; at Low both show red only. Also checks the
     /// band rule (Core's libera_lod_band_for with hysteresis). #236: at Low green and blue are "off (quality/LOD)" and
     /// build nothing. #231: quality-stop-gpu.lfxp (a GPU Particle set to Stop, off on Low) has no particle alive on Low and
-    /// resumes empty on High. #249: quality-lod-fade.lfxp seen by two cameras: the one that moves out fades it (yellow)
-    /// while the near one still shows it (red); #258 quality-lod-fade-ribbon.lfxp and quality-lod-fade-gpu-ribbon.lfxp the same with a CPU and a GPU ribbon;
-    /// #285 quality-lod-fade-material.lfxp and quality-lod-fade-material-gpu.lfxp with the Procedural Material's LOD Fade operation. LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
+    /// resumes empty on High. #249/#285: quality-lod-fade.lfxp and quality-lod-fade-gpu.lfxp (a CPU and a GPU sprite whose
+    /// Procedural Material reads LOD Fade) seen by two cameras: the one that moves out fades it (yellow) while the near one
+    /// still shows it (red). LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaLodViewVerification
     {
@@ -137,12 +137,9 @@ namespace LiberaFx.Unity.Editor
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);
             CheckSubGraph();
+            // #249/#285 (§8.2.9) the Procedural Material reads each camera's LOD Fade: CPU and GPU sprites
             FadePerView(directory, near, far, "quality-lod-fade.lfxp");
-            FadePerView(directory, near, far, "quality-lod-fade-ribbon.lfxp"); // #258 a CPU ribbon
-            FadePerView(directory, near, far, "quality-lod-fade-gpu-ribbon.lfxp"); // #258 a GPU ribbon
-            // #285 (§8.2.9) the Procedural Material reads it, not the Render Graph: CPU and GPU sprites
-            FadePerView(directory, near, far, "quality-lod-fade-material.lfxp");
-            FadePerView(directory, near, far, "quality-lod-fade-material-gpu.lfxp");
+            FadePerView(directory, near, far, "quality-lod-fade-gpu.lfxp");
             SkipWhileUnseen(directory, near, far, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon"); // #254/#258
             SkipWhileUnseen(directory, near, far, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon");
             GpuStop(directory);

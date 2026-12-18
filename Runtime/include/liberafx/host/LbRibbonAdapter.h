@@ -28,15 +28,16 @@ class Geometry final {
     TopologyStatus topologyStatus_;
     std::vector<LiberaCpuParticleSnapshot> builtInput_; // #183: the Point Set points the topology was built from
     bool built_ = false;
-    // #258 (quality-lod.md §8.2.8): the LOD Fade the Render Graph reads, whether the next update builds the mesh
-    // (#254: false keeps Trail history and the topology running but builds and draws nothing), and what a per-view
-    // variant needs from the last built update: its strip options, the strips' layout and the evaluated count.
-    double lodFade_[4]{kLbDefaultLodFade[0], kLbDefaultLodFade[1], kLbDefaultLodFade[2], kLbDefaultLodFade[3]};
+    // Whether the next update builds the mesh (#254: false keeps Trail history and the topology running but builds and
+    // draws nothing), and what the strip for another camera (#285, buildView) needs from the last built update. points:
+    // the strip's points, or null where the topology's own are drawn.
     bool buildMesh_ = true;
     struct LastMesh {
-        bool valid = false, topology = false;
+        bool valid = false, topology = false, graph = false;
         LiberaRibbonOptions options{};
-        std::uint32_t mode = 0, loopFlags = 0, count = 0;
+        std::uint32_t facing = 0, mode = 0, loopFlags = 0, count = 0;
+        const LiberaRibbonPoint* points = nullptr;
+        float width = 1, color[4]{1, 1, 1, 1};
     } last_;
     std::vector<double> variantOutputs_;
     std::vector<LiberaRibbonPoint> variantPoints_;
@@ -80,6 +81,26 @@ class Geometry final {
         return libera_ribbon_topology_update(topology_.get(), time, particles_.data(), count);
     }
 
+    // The view of a camera: its position, Forward = -back, and a roll-free Right / Up around it (#128).
+    static void viewMatrix(const Camera& camera, double out[16]) noexcept
+    {
+        double forward[3] = {-camera.back[0], -camera.back[1], -camera.back[2]};
+        auto length = std::sqrt(forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]);
+        if (!(length > 1e-12)) { forward[0] = 0; forward[1] = 0; forward[2] = 1; length = 1; }
+        for (auto& lane : forward) lane /= length;
+        // Right = Up x Forward (X right, Y up, Z forward); a view straight up or down uses Z as the up reference.
+        const double upReference[3] = {0, std::abs(forward[1]) > 0.999 ? 0.0 : 1.0, std::abs(forward[1]) > 0.999 ? 1.0 : 0.0};
+        double right[3] = {upReference[1] * forward[2] - upReference[2] * forward[1],
+            upReference[2] * forward[0] - upReference[0] * forward[2], upReference[0] * forward[1] - upReference[1] * forward[0]};
+        const auto rightLength = std::sqrt(right[0] * right[0] + right[1] * right[1] + right[2] * right[2]);
+        for (auto& lane : right) lane /= rightLength;
+        const double up[3] = {forward[1] * right[2] - forward[2] * right[1], forward[2] * right[0] - forward[0] * right[2],
+            forward[0] * right[1] - forward[1] * right[0]};
+        const double view[16] = {right[0], up[0], forward[0], camera.position[0], right[1], up[1], forward[1], camera.position[1],
+            right[2], up[2], forward[2], camera.position[2], 0, 0, 0, 1};
+        std::copy(view, view + 16, out);
+    }
+
     // Places each point with the Render Graph: Draw Matrix context (list / history; identity for topology
     // strips, already in effect world), a view at the camera. Fills normals_ when the graph has a normal.
     // starts / stripCount (#128): the strips the points form (null: one strip), for each point's Tangent.
@@ -108,21 +129,8 @@ class Geometry final {
                 std::copy(values.begin(), values.end(), draw + row * 4);
             }
         }
-        // The view: the camera position, Forward = -back, and a roll-free Right / Up around it (#128).
-        double forward[3] = {-camera.back[0], -camera.back[1], -camera.back[2]};
-        auto length = std::sqrt(forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]);
-        if (!(length > 1e-12)) { forward[0] = 0; forward[1] = 0; forward[2] = 1; length = 1; }
-        for (auto& lane : forward) lane /= length;
-        // Right = Up x Forward (X right, Y up, Z forward); a view straight up or down uses Z as the up reference.
-        const double upReference[3] = {0, std::abs(forward[1]) > 0.999 ? 0.0 : 1.0, std::abs(forward[1]) > 0.999 ? 1.0 : 0.0};
-        double right[3] = {upReference[1] * forward[2] - upReference[2] * forward[1],
-            upReference[2] * forward[0] - upReference[0] * forward[2], upReference[0] * forward[1] - upReference[1] * forward[0]};
-        const auto rightLength = std::sqrt(right[0] * right[0] + right[1] * right[1] + right[2] * right[2]);
-        for (auto& lane : right) lane /= rightLength;
-        const double up[3] = {forward[1] * right[2] - forward[2] * right[1], forward[2] * right[0] - forward[0] * right[2],
-            forward[0] * right[1] - forward[1] * right[0]};
-        const double view[16] = {right[0], up[0], forward[0], camera.position[0], right[1], up[1], forward[1], camera.position[1],
-            right[2], up[2], forward[2], camera.position[2], 0, 0, 0, 1};
+        double view[16];
+        viewMatrix(camera, view);
         tangents_.assign(static_cast<std::size_t>(count) * 3, 0.0f);
         for (auto strip = 0u; strip < stripCount; ++strip)
         {
@@ -175,8 +183,7 @@ class Geometry final {
             for (auto lane = 0u; lane < 3u; ++lane) particle.tangent[lane] = tangents_[static_cast<std::size_t>(index) * 3 + lane];
         }
         renderOutputs_.resize(static_cast<std::size_t>(count) * program.stride());
-        if (evaluator_->setLodFade(lodFade_) != Result::Ok ||
-            evaluator_->evaluate(renderParticles_.data(), count, nullptr, 0, renderOutputs_.data()) != Result::Ok)
+        if (evaluator_->evaluate(renderParticles_.data(), count, nullptr, 0, renderOutputs_.data()) != Result::Ok)
             return LIBERA_NON_FINITE;
         return applyOutputs(program, renderOutputs_, points, count, normals_);
     }
@@ -413,7 +420,8 @@ class Geometry final {
                 static_cast<std::uint32_t>(indices_.size()), &counts_);
         }
         if (result != LIBERA_OK) counts_ = {};
-        else if (definition.renderGraph) last_ = {true, true, options, mode, loopFlags, pointCount};
+        else last_ = {true, true, definition.renderGraph != nullptr, options, definition.options.facing, mode, loopFlags,
+            pointCount, points, widthScale, {color[0], color[1], color[2], color[3]}};
         return result;
     }
 public:
@@ -440,16 +448,13 @@ public:
     // #109: the host quality the Render Graph's Scalability / Quality Tier nodes read from the next
     // update on (High until set, or when the tier is not Known).
     void setQuality(const HostQualitySnapshot& quality) noexcept { quality_ = quality; }
-    // #258: the LOD Fade (fade, progress, direction, 0) the Render Graph reads from the next update on (fully shown
-    // until set). Engines pass the value of the view that shows the ribbon most; other views get buildVariant.
-    void setLodFade(const double fade[4]) noexcept { std::copy(fade, fade + 4, lodFade_); }
     // #254: false = the next updates keep Trail history and the topology running but build no mesh (counts are 0), for a
     // ribbon no view draws at its quality tier and LOD band. True again builds from the next update on.
     void setBuildMesh(bool build) noexcept { buildMesh_ = build; }
-    // Whether the ribbon's Render Graph reads LOD Fade (only then do views with different values need a variant).
-    static auto readsLodFade(const Definition& definition) noexcept -> bool
+    static auto valid(const Camera& camera) noexcept -> bool
     {
-        return definition.renderGraph && definition.renderGraph->readsLodFade();
+        return std::all_of(camera.position, camera.position + 3, finiteFloat) &&
+            std::all_of(camera.back, camera.back + 3, finiteFloat) && validRenderProjection(camera.projection);
     }
     // #88: the host's topology backend (SpawnableHost::topologyBackend, LIBERA_TOPOLOGY_BACKEND_*) and the engine's
     // compute executor (empty when the engine cannot run compute: ComputeOnly then builds on the CPU with
@@ -482,8 +487,7 @@ public:
     auto update(const Definition& definition, HistoryScope& history, const Read& read, double time,
                 const Camera& camera, const ReadParticles& readParticles = {}) -> LiberaResult
     {
-        if (!std::isfinite(time) || !std::all_of(camera.position, camera.position + 3, finiteFloat) ||
-            !std::all_of(camera.back, camera.back + 3, finiteFloat) || !validRenderProjection(camera.projection))
+        if (!std::isfinite(time) || !valid(camera))
         {
             return LIBERA_INVALID_ARGUMENT;
         }
@@ -584,43 +588,53 @@ public:
         result = libera_ribbon_generate_strip(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
             &options, mode, loopFlags, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
             static_cast<std::uint32_t>(indices_.size()), &counts_);
-        if (result == LIBERA_OK && definition.renderGraph) last_ = {true, false, options, mode, loopFlags, count};
+        if (result == LIBERA_OK)
+            last_ = {true, false, definition.renderGraph != nullptr, options, definition.options.facing, mode, loopFlags, count,
+                points_.data()};
         return result;
     }
 
-    // #258 per-view LOD Fade (quality-lod.md §8.2.8): the last built update's mesh again, with the Render Graph reading
-    // another LOD Fade (fade, progress, direction, 0), into out. Trail history and the topology do not move: the same
-    // points are evaluated once more. INVALID_ARGUMENT when the last update built no mesh or the ribbon has no Render
-    // Graph (its mesh does not depend on LOD Fade then: draw the shared one).
+    // #285 (camera-views.md, "Per-view evaluation"): the last built update's strip again for another camera, into out: it
+    // faces that camera and its Render Graph reads it. Trail history and the topology do not move: the same points are
+    // evaluated once more. INVALID_ARGUMENT when the last update built no mesh.
     struct Mesh {
         std::vector<LiberaSpriteVertex> vertices;
         std::vector<std::uint32_t> indices;
         LiberaRibbonCounts counts{};
     };
-    auto buildVariant(const double fade[4], Mesh& out) -> LiberaResult
+    auto buildView(const Camera& camera, Mesh& out) -> LiberaResult
     {
         out.counts = {};
-        if (!last_.valid || !evaluator_ || renderParticles_.size() < last_.count) return LIBERA_INVALID_ARGUMENT;
-        for (auto lane = 0; lane < 4; ++lane)
-            if (!std::isfinite(fade[lane])) return LIBERA_INVALID_ARGUMENT;
-        const auto& program = evaluator_->program();
-        variantOutputs_.resize(static_cast<std::size_t>(last_.count) * program.stride());
-        const auto evaluated = evaluator_->setLodFade(fade) == Result::Ok &&
-            evaluator_->evaluate(renderParticles_.data(), last_.count, nullptr, 0, variantOutputs_.data()) == Result::Ok;
-        evaluator_->setLodFade(lodFade_);
-        if (!evaluated) return LIBERA_NON_FINITE;
-        variantPoints_.resize(last_.count);
-        auto result = applyOutputs(program, variantOutputs_, variantPoints_.data(), last_.count, variantNormals_);
-        if (result != LIBERA_OK) return result;
-        const auto* normals = variantNormals_.empty() ? nullptr : variantNormals_.data();
-        const float white[4] = {1, 1, 1, 1};
+        if (!last_.valid || !valid(camera)) return LIBERA_INVALID_ARGUMENT;
+        const auto* points = last_.points;
+        const auto* normals = normals_.empty() ? nullptr : normals_.data();
+        auto result = LiberaResult{LIBERA_OK};
+        if (last_.graph && evaluator_->program().readsView())
+        {
+            const auto& program = evaluator_->program();
+            double view[16];
+            viewMatrix(camera, view);
+            variantOutputs_.resize(static_cast<std::size_t>(last_.count) * program.stride());
+            // The next update sets its own view again.
+            if (evaluator_->setView(view, camera.projection) != Result::Ok ||
+                evaluator_->evaluate(renderParticles_.data(), last_.count, nullptr, 0, variantOutputs_.data()) != Result::Ok)
+                return LIBERA_NON_FINITE;
+            variantPoints_.resize(last_.count);
+            result = applyOutputs(program, variantOutputs_, variantPoints_.data(), last_.count, variantNormals_);
+            if (result != LIBERA_OK) return result;
+            points = variantPoints_.data();
+            normals = variantNormals_.empty() ? nullptr : variantNormals_.data();
+        }
+        auto options = last_.options;
+        options.facing = last_.facing; // withCamera turns 1 into 2 for an orthographic camera
+        options = withCamera(options, camera);
         const auto generate = [&](LiberaSpriteVertex* vertices, std::uint32_t vertexCount, std::uint32_t* indices,
                                   std::uint32_t indexCount) {
             return last_.topology
-                ? libera_ribbon_topology_generate_strips(topology_.get(), variantPoints_.data(), last_.count, normals,
-                      &last_.options, last_.mode, last_.loopFlags, 1, white, vertices, vertexCount, indices, indexCount,
-                      &out.counts)
-                : libera_ribbon_generate_strip(variantPoints_.data(), last_.count, normals, &last_.options, last_.mode,
+                ? libera_ribbon_topology_generate_strips(topology_.get(), points, last_.count, normals,
+                      &options, last_.mode, last_.loopFlags, last_.width, last_.color, vertices, vertexCount, indices,
+                      indexCount, &out.counts)
+                : libera_ribbon_generate_strip(points, last_.count, normals, &options, last_.mode,
                       last_.loopFlags, vertices, vertexCount, indices, indexCount, &out.counts);
         };
         out.vertices.resize(std::max(out.vertices.size(), vertices_.size()));

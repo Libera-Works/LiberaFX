@@ -4,7 +4,7 @@
   // simulation interpreter) for every live particle and writes its output row. It never writes particles.
   "schemaVersion": 1,
   "id": "gpu-render-graph",
-  "version": 6,
+  "version": 7,
   "prefix": "LiberaGpuRender",
   "source": "GpuRenderGraph.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "GpuRenderGraphEval.lsl" ],
@@ -34,11 +34,7 @@
     // #124: the view's projection, effect space (render uniform 23): mode 0 perspective / 1 orthographic, vertical
     // FOV in radians or orthographic height in metres, aspect = width / height, near in metres. After QualityTier
     // (Godot's std140 block grows from 160 to 176 bytes, the projection at offset 160).
-    { "name": "ViewProjection", "type": "float4" },
-    // #249 (quality-lod.md §8.2): the draw's LOD transition for LOD Fade (render uniform 25), stored as
-    // (1 - fade, 1 - progress, direction, 0) so all zeros (an engine that sets nothing) reads "fully shown, not
-    // switching". After ViewProjection (Godot's std140 block grows from 176 to 192 bytes, LodFade at offset 176).
-    { "name": "LodFade", "type": "float4" }
+    { "name": "ViewProjection", "type": "float4" }
   ],
   "kernels": [
     { "name": "Render", "threads": [64, 1, 1] }

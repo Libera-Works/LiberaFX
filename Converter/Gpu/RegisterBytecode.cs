@@ -31,8 +31,6 @@ public enum GpuUniformSlot : uint
     DiscontinuityDeltaRow0 = 28, DiscontinuityDeltaRow1 = 29, DiscontinuityDeltaRow2 = 30, DiscontinuityDeltaRow3 = 31,
     // #128, render stage of a GPU ribbon's Render Graph only (GpuTopologyRender): the strip point's unit tangent.
     RibbonTangent = 24,
-    // #249, render stage only (GpuRenderGraph and GpuTopologyRender): the draw's LOD Fade (fade, progress, direction, 0).
-    LodFade = 25,
     // Custom Topology only: host inputs 0..31 of the rule graph (TopologyInput0 + k).
     TopologyInput0 = 32
 }
@@ -157,7 +155,6 @@ public sealed class CompiledRegisterKernel
                     "sizeScale" when k.Stage == KernelStage.Render => 21u,
                     "viewProjection" when k.Stage == KernelStage.Render => (uint)GpuUniformSlot.ViewProjection,
                     GpuRenderKernel.RibbonTangentUniform when k.Stage == KernelStage.Render => (uint)GpuUniformSlot.RibbonTangent,
-                    "lodFade" when k.Stage == KernelStage.Render => (uint)GpuUniformSlot.LodFade, // #249
                     "discontinuity" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityHappened,
                     "discontinuityKind" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityKind,
                     "discontinuityDistance" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityDistance,

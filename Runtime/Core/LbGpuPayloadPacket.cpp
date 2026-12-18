@@ -494,11 +494,10 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
         return reader.fail(where, "invalid Render-stage LGPK packet");
     out.instructions = layout.count;
     out.registers = layout.registers;
-    // Uniforms: 1 time; 13-20 view and draw rows, 21 size scale, 22 quality tier, 23 projection, 25 LOD Fade (#249,
-    // Float4); a ribbon: 13-20, 22, 23, 24 the strip tangent (Float3) and 25.
-    const auto uniform = [ribbon, &out](std::uint32_t aux, std::uint32_t type) {
+    // Uniforms: 1 time; 13-20 view and draw rows, 21 size scale, 22 quality tier, 23 projection; a
+    // ribbon: 13-20, 22, 23 and 24 the strip tangent (Float3).
+    const auto uniform = [ribbon](std::uint32_t aux, std::uint32_t type) {
         if (aux == 1) return true;
-        if (aux == 25 && type == 6) return out.readsLodFade = true;
         if (!ribbon) return aux >= 13 && aux <= 23;
         return (aux >= 13 && aux <= 20) || aux == 22 || aux == 23 || (aux == 24 && type == 5);
     };

@@ -396,7 +396,6 @@ void flush(const void* worldKey)
             const auto& head = *first.frame;
             frame->renderRows = head.renderRows;
             frame->projection = head.projection;
-            frame->lodFade = head.lodFade;
             frame->sizeScale = head.sizeScale;
             frame->qualityTier = head.qualityTier;
             frame->instanceRows = head.instanceRows;

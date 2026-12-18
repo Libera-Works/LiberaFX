@@ -83,14 +83,6 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     frame->sizeScale = static_cast<float>(draw.drawScale);
     const auto quality = host.hostQuality();
     frame->qualityTier = quality.availability == HostQualityAvailability::Known ? static_cast<std::uint32_t>(quality.tier) + 1u : 0u;
-    if (renderable.renderEvaluator && renderable.renderEvaluator->program().readsLodFade()) // #249
-    {
-        const auto key = lodKey(renderable);
-        lod_views::markFades(key);
-        double fade[4];
-        lod_views::lodFade(key, fade);
-        for (auto lane = 0u; lane < 4u; ++lane) frame->lodFade[lane] = static_cast<float>(fade[lane]);
-    }
     for (auto row = 0; row < 3; ++row)
     {
         for (auto column = 0; column < 3; ++column)
@@ -251,7 +243,6 @@ auto PackageRenderRenderer::batchesCpuSprite(const CpuParticleDraw& draw, const 
     if (draw.sort.levels.table && draw.sort.levels.entry >= 0) return false; // views hide it per effect (#146/#185)
     // Members move by their origin's offset through the Position output: a graph without one draws alone.
     if (!draw.gpuProgram || !draw.gpuProgram->program || draw.gpuProgram->program->slots[0] < 0) return false;
-    if (renderable.renderEvaluator && renderable.renderEvaluator->program().readsLodFade()) return false; // #249
     // A card in a draw stack (#130: another CPU card of its scope in its Sort Group) keeps its own instance: a batch per
     // card would interleave the stacks of overlapping effects.
     if (scopeDraws_)

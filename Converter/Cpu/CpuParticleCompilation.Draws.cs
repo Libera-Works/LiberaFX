@@ -86,8 +86,6 @@ public static partial class CpuParticleCompilation
                     ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
                 var metaballMaterial = RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
                 var metaballGraph = RenderGraphCompilation.Compile(draw, resources, options);
-                ViewDependenceRules.RequireGpu("Metaball Renderer", draw.Name, ViewDependenceRules.Of(metaballGraph.Inputs),
-                    NoGpuChain(MetaballDrawTypeId));
                 return (object)new CpuParticleMetaballDescriptor(system.Id, "metaball",
                     Convert.ToBase64String(metaballGraph.Binary), metaballRows,
                     isoLevel, voxelSize, maxGridResolution)
@@ -120,7 +118,7 @@ public static partial class CpuParticleCompilation
                     throw new InvalidDataException(DecalRenderer.MaterialLinksUnsupported);
                 var decalGraph = RenderGraphCompilation.Compile(draw, resources, options);
                 ViewDependenceRules.RequireGpu("Decal Renderer", draw.Name, ViewDependenceRules.Of(decalGraph.Inputs),
-                    NoGpuChain(DecalDrawTypeId));
+                    DecalOnCpu);
                 return (object)new CpuParticleDecalDescriptor(system.Id, "decal",
                     Convert.ToBase64String(decalGraph.Binary), decalRows, maxAngle)
                 {

@@ -13,6 +13,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxRibbonDescription
     {
         internal uint facing;
+        internal uint viewDependent; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0: one strip for every camera
         internal byte[] renderConfiguration;
         internal uint draw;
     }
@@ -300,35 +301,8 @@ namespace LiberaFx.Unity
             // Ribbon points are in effect world; effect world is the host world under the coordinate
             // basis, relative to O (#144 stage 5), never the owner's rotation (an unconnected Draw Matrix is identity).
             var effectToWorld = host.EffectToHostMatrix();
-            // #128: a scope in another Render View faces the camera that draws that view.
-            var viewCamera = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, definition.camera);
-            var determinant = effectToWorld.determinant;
-            var invertible = !float.IsNaN(determinant) && !float.IsInfinity(determinant) && Math.Abs(determinant) >= 1e-12f;
-            if (definition.description.facing == 1)
-            {
-                if (!viewCamera) throw new InvalidOperationException("Ribbon camera is unavailable.");
-                if (!invertible) throw new InvalidOperationException("Ribbon camera transform is singular.");
-            }
-            // The camera in effect world: position, back (toward the viewer) and the effect-space projection (#124: an
-            // orthographic projection faces every point along back).
-            var camera = new NativeRibbonCamera { structSize = (uint)sizeof(NativeRibbonCamera) };
-            camera.back[2] = 1;
-            if (viewCamera && invertible)
-            {
-                var inverse = effectToWorld.inverse;
-                // #144 stage 5: relative to O first (exact for nearby floats), then the basis.
-                var position = inverse.MultiplyVector(viewCamera.transform.position - (Vector3)effectToWorld.GetColumn(3));
-                var back = inverse.MultiplyVector(-viewCamera.transform.forward).normalized;
-                if (definition.description.facing == 1 && !(back.sqrMagnitude > 0.5f))
-                    throw new InvalidOperationException("Ribbon camera direction is invalid.");
-                for (var lane = 0; lane < 3; lane++)
-                {
-                    camera.position[lane] = Checked(position[lane]);
-                    if (back.sqrMagnitude > 0.5f) camera.back[lane] = back[lane];
-                }
-            }
-            LiberaGpuParticleRuntime.RenderProjection(viewCamera, effectToWorld, projection);
-            for (var lane = 0; lane < 4; lane++) camera.projection[lane] = projection[lane];
+            var views = BeginViews(); // #285 / #254
+            var camera = RibbonCamera(ViewCamera(0, views), effectToWorld);
             var scope = new NativeAdapterScope { kind = root ? 0u : 1u, instance = root ? 0 : instance };
             if (!root)
             {
@@ -336,7 +310,6 @@ namespace LiberaFx.Unity
                 for (var index = 0; index < 16; index++) scope.container[index] = container[index];
             }
             if (!topologyConfigured) ConfigureTopology(host);
-            var fadeGroups = BeginFade(); // #258 / #254
             var updated = NativeRibbonAdapter.libera_ribbon_adapter_update(adapter, host.RuntimeHandle, ref scope, time, ref camera);
             if (updated != NativeResult.Ok)
             {
@@ -362,7 +335,7 @@ namespace LiberaFx.Unity
                 uv.Clear();
                 colors.Clear();
                 submission.enabled = false;
-                EndFade(1, effectToWorld);
+                EndViews(1, effectToWorld);
                 return;
             }
             Fill(mesh, nativeVertices, nativeIndices, counts);
@@ -371,7 +344,41 @@ namespace LiberaFx.Unity
             submission.effectToWorld = effectToWorld;
             submission.enabled = true;
             statistics?.GeometryUpload(vertices.Count);
-            EndFade(fadeGroups, effectToWorld);
+            EndViews(views, effectToWorld);
+        }
+
+        /// <summary>
+        /// The camera in effect world: position, back (toward the viewer) and the effect-space projection (#124: an
+        /// orthographic projection faces every point along back).
+        /// </summary>
+        private NativeRibbonCamera RibbonCamera(Camera viewCamera, Matrix4x4 effectToWorld)
+        {
+            var determinant = effectToWorld.determinant;
+            var invertible = !float.IsNaN(determinant) && !float.IsInfinity(determinant) && Math.Abs(determinant) >= 1e-12f;
+            if (definition.description.facing == 1)
+            {
+                if (!viewCamera) throw new InvalidOperationException("Ribbon camera is unavailable.");
+                if (!invertible) throw new InvalidOperationException("Ribbon camera transform is singular.");
+            }
+            var camera = new NativeRibbonCamera { structSize = (uint)sizeof(NativeRibbonCamera) };
+            camera.back[2] = 1;
+            if (viewCamera && invertible)
+            {
+                var inverse = effectToWorld.inverse;
+                // #144 stage 5: relative to O first (exact for nearby floats), then the basis.
+                var position = inverse.MultiplyVector(viewCamera.transform.position - (Vector3)effectToWorld.GetColumn(3));
+                var back = inverse.MultiplyVector(-viewCamera.transform.forward).normalized;
+                if (definition.description.facing == 1 && !(back.sqrMagnitude > 0.5f))
+                    throw new InvalidOperationException("Ribbon camera direction is invalid.");
+                for (var lane = 0; lane < 3; lane++)
+                {
+                    camera.position[lane] = Checked(position[lane]);
+                    if (back.sqrMagnitude > 0.5f) camera.back[lane] = back[lane];
+                }
+            }
+            LiberaGpuParticleRuntime.RenderProjection(viewCamera, effectToWorld, projection);
+            for (var lane = 0; lane < 4; lane++) camera.projection[lane] = projection[lane];
+            return camera;
         }
 
         private void Fill(Mesh target, SpriteVertex* nativeVertices, uint* nativeIndices, LiberaFxRibbonCounts counts)
@@ -502,7 +509,7 @@ namespace LiberaFx.Unity
             topologyCompute?.Dispose();
             topologyCompute = null;
             submission?.Dispose();
-            DisposeFade();
+            DisposeViews();
             DestroyOwned(mesh);
             DestroyOwned(ownedMaterial);
         }

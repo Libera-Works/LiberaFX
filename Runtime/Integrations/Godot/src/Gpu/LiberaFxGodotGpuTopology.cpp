@@ -258,9 +258,9 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
             draw.radius, draw.maxDistance, draw.blendWeight, draw.filterLength});
         publishPush.fill(0);
         putWords(publishPush.ptrw(), {topology.width, topology.texels, topology.pointCapacity, topology.pointCapacity});
-        if (!prepareTopologyFadeVariants(device, pipelines, draw, topology)) return false;
+        if (!prepareTopologyViewVariants(device, pipelines, draw, topology)) return false;
         const auto skipped = topology.drawSkipped && !draw.publishOnly; // #254
-        const auto fades = !skipped && draw.rendered() && !topology.fadeVariants.empty();
+        const auto views = !skipped && draw.rendered() && !topology.viewVariants.empty();
         auto list = device.compute_list_begin();
         if (list < 0) return false;
         const auto groups = (capacity + 63u) / 64u;
@@ -280,14 +280,14 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
             for (auto relax = 0u; relax < draw.passes; ++relax) dispatch(Relax, relax);
         if (draw.custom()) recordCustom(device, list, pipelines, capacity, topology);
         else dispatch(Build, 0);
-        if (fades) // #258: each other camera group's copy starts from the built points and is evaluated and published
+        if (views) // #285: each further camera's copy starts from the built points and is evaluated and published
                    // (each in a list of its own) before the ribbon's own Render Graph rewrites them
         {
             device.compute_list_end();
-            for (auto& variant : topology.fadeVariants)
+            for (auto& variant : topology.viewVariants)
                 if (device.buffer_copy(topology.points, variant.points, 0, 0, std::uint64_t{48} * topology.pointCapacity) != OK)
                     return false;
-            if (!recordTopologyFadeVariants(device, pipelines, own, topology, publishPush, publishPushBytes)) return false;
+            if (!recordTopologyViewVariants(device, pipelines, own, topology, publishPush, publishPushBytes)) return false;
             list = device.compute_list_begin();
             if (list < 0) return false;
         }
@@ -397,7 +397,7 @@ void detachTopologies(std::vector<GpuTopologyResources>& resources)
             node->queue_free();
         }
         topology.visualId = 0;
-        detachTopologyFadeVariants(topology);
+        detachTopologyViewVariants(topology);
         if (topology.texture.is_valid()) topology.texture->set_texture_rd_rid(RID{});
         detachMetaball(topology.surface);
     }
@@ -408,7 +408,7 @@ void releaseTopologies(RenderingDevice& device, std::vector<GpuTopologyResources
     for (auto& topology : resources)
     {
         releaseCustom(device, topology);
-        releaseTopologyFadeVariants(device, topology, true);
+        releaseTopologyViewVariants(device, topology, true);
         releaseTopologyRender(device, topology);
         releaseTopologySurface(device, topology);
         // Godot frees a uniform set with any resource it references: free only live sets.

@@ -302,6 +302,8 @@ namespace LiberaFx.Unity
         internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5, DrawDecal = 6;
         internal const uint TargetFramebuffer = 0, TargetRenderTexture = 1;
         internal const uint BlendAlpha = 0, BlendAdditive = 1;
+        // #285 LIBERA_VIEW_DEPENDENT_VIEW_ROWS | _PROJECTION | _SORT: what a CPU card evaluates again for another camera.
+        internal const uint ViewDependentPerCamera = 1u | 2u | 4u;
         internal const uint BoundsAuto = 0, BoundsFixed = 1, BoundsCamera = 2;
         internal const uint DrawHasDrawMatrix = 1u << 0, DrawHasSpriteAnimation = 1u << 1, DrawHasProceduralTexture = 1u << 2,
             DrawHasProceduralMaterial = 1u << 3, DrawHasProceduralModel = 1u << 4, DrawFrameBlend = 1u << 5,

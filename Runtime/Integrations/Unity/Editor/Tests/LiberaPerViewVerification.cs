@@ -12,11 +12,11 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #285 per-camera evaluation (docs/design/camera-views.md "Per-view evaluation"). Fixtures: CommentImageSmokeTests
     /// --draw-order-fixtures DIR (DrawOrderTests.PerView.cs); LIBERAFX_DRAW_ORDER_FIXTURES=DIR. per-view.lfxp (a CPU sprite
-    /// on the GPU sprite chain), per-view-gpu.lfxp (GPU sprites) and per-view-gpu-ribbon.lfxp (GPU ribbons) colour their
-    /// cards by the camera: red when the Render View's position X is at least 0, green below. Two Game cameras on either
+    /// on the GPU sprite chain), per-view-gpu.lfxp (GPU sprites), per-view-gpu-ribbon.lfxp (GPU ribbons), per-view-ribbon.lfxp
+    /// and per-view-chain-ribbon.lfxp (CPU ribbons: a list and a particle topology) colour their cards by the camera: red when the Render View's position X is at least 0, green below. Two Game cameras on either
     /// side look at the owner in one scene (as in split screen): each sees only its own colour, not one pixel of the
-    /// other's, in every frame. One camera alone sees one colour. per-view-model.lfxp (a CPU model) and
-    /// per-view-gpu-model.lfxp (GPU models) scale the engine cube by the camera: the camera at X of at least 0 sees it, the
+    /// other's, in every frame. One camera alone sees one colour. per-view-model.lfxp (a CPU model),
+    /// per-view-gpu-model.lfxp (GPU models) and per-view-metaball.lfxp (a CPU surface) scale what they draw by the camera: the camera at X of at least 0 sees it, the
     /// other one sees nothing. LIBERAFX_PER_VIEW_ARTIFACTS keeps the captures. Exits the
     /// Editor (0 = pass).
     /// </summary>
@@ -45,9 +45,10 @@ namespace LiberaFx.Unity.Editor
             LiberaFxLodViews.Reset();
             var left = MakeCamera("Left Camera", -3);
             var right = MakeCamera("Right Camera", 3);
-            foreach (var file in new[] { "per-view.lfxp", "per-view-gpu.lfxp", "per-view-gpu-ribbon.lfxp" })
+            foreach (var file in new[] { "per-view.lfxp", "per-view-gpu.lfxp", "per-view-gpu-ribbon.lfxp", "per-view-ribbon.lfxp",
+                         "per-view-chain-ribbon.lfxp" })
                 Check(directory, file, left, right);
-            foreach (var file in new[] { "per-view-model.lfxp", "per-view-gpu-model.lfxp" })
+            foreach (var file in new[] { "per-view-model.lfxp", "per-view-gpu-model.lfxp", "per-view-metaball.lfxp" })
                 CheckModel(directory, file, left, right);
         }
 

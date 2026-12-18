@@ -8,12 +8,9 @@ extends SceneTree
 #   - at tier Low both show red only;
 #   - each camera keeps one bit of the reserved LOD layers (default 13..20) in its cull mask;
 #   - #236: at Low green and blue are "off (quality/LOD)" and build nothing (their built count stands still);
-#   - #249 (quality-lod.md §8.2.8) quality-lod-fade.lfxp, a sprite with colour (1, -direction, 0) and a 10 s LOD
-#     transition: both cameras near see red; one moves to 30 m and fades it out (yellow) while the other still sees red;
-#     #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon (a second instance of the strip for the other camera);
-#     quality-lod-fade-gpu-ribbon.lfxp with GPU ribbons (RenderingDevice renderers: a second published image and node);
-#     #285 quality-lod-fade-material.lfxp and quality-lod-fade-material-gpu.lfxp: the Procedural Material reads it (§8.2.9);
-#     quality-lod-fade-gpu-decal.lfxp with GPU decals projected on a lit wall (a second decal set read back); every frame
+#   - #249/#285 (quality-lod.md §8.2.9) quality-lod-fade.lfxp and quality-lod-fade-gpu.lfxp (RenderingDevice renderers), a
+#     CPU and a GPU sprite whose Procedural Material reads LOD Fade (colour (1, -direction, 0)) and a 10 s LOD transition:
+#     both cameras near see red; one moves to 30 m and fades it out (yellow) while the other still sees red; every frame
 #     no pixel of the other group's colour (a copy that ignored culling showed to every camera);
 #   - #254/#258 quality-lod-skip-cpu-trail.lfxp / quality-lod-skip-gpu-trail.lfxp (RenderingDevice renderers), red
 #     Trail ribbons near-only with no transition: with both cameras at 30 m the ribbon is listed "off (quality/LOD)" and
@@ -141,16 +138,11 @@ func run() -> void:
 		if not artifact_dir.is_empty():
 			image.save_png(artifact_dir.path_join("lod-view.override%s.png" % ("30" if distance > 0.0 else "-auto")))
 	player.stop()
-	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade.lfxp")
-	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-ribbon.lfxp")
 	await fade_include(near_view)
 	if RenderingServer.get_rendering_device() != null:
 		# a Procedural Material needs a RenderingDevice
-		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-material.lfxp")
+		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
-		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-ribbon.lfxp")
-		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-material-gpu.lfxp")
-		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-decal.lfxp", true)
 		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon")
 		# the CPU trail sample's glow texture is procedural (a RenderingDevice too)
 		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon")
@@ -187,34 +179,13 @@ func camera_in(viewport: SubViewport, distance: float) -> Camera3D:
 
 
 # #249 per-view LOD Fade: each camera sees the sprite with its own LOD Fade.
-# wall: decals project along the effect's -Y; the holder turns that toward -Z (away from the cameras) onto a lit black
-# wall without specular just behind the decals' row, made of 0.5 m tiles (Mobile projects at most 8 decals on a mesh,
-# and while the cameras disagree each spot has two decal sets).
-func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Camera3D, file: String, wall := false) -> void:
+func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Camera3D, file: String) -> void:
 	var package := FileAccess.get_file_as_bytes("res://" + file)
 	if package.is_empty():
 		fail("compiler fixture res://%s is missing" % file)
 		return
 	var holder := Node3D.new()
 	near_view.add_child(holder)
-	if wall:
-		holder.rotation = Vector3(PI / 2.0, 0, 0)
-		var mesh := PlaneMesh.new()
-		mesh.size = Vector2(0.5, 3) # tiles: Mobile projects at most 8 decals on one mesh instance
-		var surface := StandardMaterial3D.new()
-		surface.albedo_color = Color.BLACK # a decal's soft rim fades to dark red, not pink
-		surface.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		surface.roughness = 1.0
-		for tile in range(16):
-			var plane := MeshInstance3D.new()
-			plane.mesh = mesh
-			plane.material_override = surface
-			plane.position = Vector3(-3.75 + 0.5 * tile, -0.1, 0)
-			holder.add_child(plane)
-		var light := DirectionalLight3D.new()
-		light.light_energy = 1.0
-		holder.add_child(light)
-		light.global_transform = Transform3D(Basis(), Vector3.ZERO) # shines along -Z: straight onto the wall
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	holder.add_child(player)
 	set_tier(2)

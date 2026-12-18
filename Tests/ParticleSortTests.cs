@@ -63,10 +63,8 @@ public static class ParticleSortTests
         Require(ViewBits(WithSort(cpu, "OldestFirst")) == unsorted && ViewBits(WithSort(cpu, "YoungestFirst")) == unsorted,
             "Age orders do not depend on the camera.");
         Require(ViewDependenceRules.Of([new(Guid.Empty, RenderGraphInputSource.ViewRow, 4, 0),
-                new(Guid.Empty, RenderGraphInputSource.DrawRow, 4, 0), new(Guid.Empty, RenderGraphInputSource.ViewProjection, 4, 0),
-                new(Guid.Empty, RenderGraphInputSource.LodFade, 4, 0)], "viewDepth", ribbonCameraFacing: true) ==
-            (ViewDependence.ViewRows | ViewDependence.Projection | ViewDependence.LodFade | ViewDependence.Sort |
-             ViewDependence.RibbonFacing) &&
+                new(Guid.Empty, RenderGraphInputSource.DrawRow, 4, 0), new(Guid.Empty, RenderGraphInputSource.ViewProjection, 4, 0)], "viewDepth", ribbonCameraFacing: true) ==
+            (ViewDependence.ViewRows | ViewDependence.Projection | ViewDependence.Sort | ViewDependence.RibbonFacing) &&
             ViewDependenceRules.Of([new(Guid.Empty, RenderGraphInputSource.Particle, 3, 0)]) == ViewDependence.None,
             "Each view input maps to its view dependence bit; particle and draw inputs to none.");
         Require(ViewDependenceRules.Of([new(Guid.Empty, RenderGraphInputSource.ViewRow, 4, 0, Live: false)]) == ViewDependence.None,

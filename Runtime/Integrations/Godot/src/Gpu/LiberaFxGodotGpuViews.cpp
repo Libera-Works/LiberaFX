@@ -1,9 +1,11 @@
-// #249 per-view LOD Fade of GPU sprite and model draws (docs/design/quality-lod.md §8.2.8). lod_views groups the
-// cameras that draw an emitter by the LOD Fade they see. While they agree nothing extra exists; while they disagree
-// each group past the first gets a node of its own (shown to that group's camera layers only) with its own MultiMesh
-// and instance resources, and present runs the Render Graph and the instance pass once more per group with that
-// group's value. Group 0 is the emitter's own node and runs last, so its Render Graph outputs are what later passes
-// (publish) read.
+// #285 per-view evaluation of GPU sprite, model and metaball draws (docs/design/camera-views.md). Godot has no per-view
+// hook, so each group of cameras past the first gets a node of its own (shown to that group's camera layers only) with
+// its own MultiMesh and instance resources. Two kinds of groups:
+//   - a draw that reads the camera has one per camera that draws it; present runs its Render Graph, sort and instance
+//     pass once more with that camera's view. Group 0 is the emitter's own node; its Render Graph runs again last, so its
+//     outputs are what later passes (publish) read.
+//   - a draw whose material reads LOD Fade (quality-lod.md §8.2.9) has one per value its cameras see, while they differ:
+//     only the instance pass runs again, and each node's material gets its group's value.
 #include "../Render/LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotGpuImpl.h"
 #include "../Render/LiberaFxGodotLodViews.h"
@@ -18,7 +20,7 @@ namespace liberafx::godot_adapter {
 
 namespace {
 
-void swapPresentation(EmitterResources& resources, GpuFadeVariant& variant)
+void swapPresentation(EmitterResources& resources, GpuViewVariant& variant)
 {
     using std::swap;
     swap(resources.material, variant.material);
@@ -42,9 +44,9 @@ void hideNode(std::uint64_t visualId)
 }
 
 // Main thread: a copy of the emitter's node for one more group of cameras.
-auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot::GeometryInstance3D& source) -> GpuFadeVariant
+auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot::GeometryInstance3D& source) -> GpuViewVariant
 {
-    auto variant = GpuFadeVariant{};
+    auto variant = GpuViewVariant{};
     if (config.metaball)
     {
         // Its own material (its own surface image); the node comes once present has set the surface up.
@@ -89,7 +91,7 @@ auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot
     node->set_multimesh(variant.multiMesh);
     node->set_material_override(source.get_material_override());
     node->set_cast_shadows_setting(source.get_cast_shadows_setting());
-    // Culled by its MultiMesh box (the emitter's, kept in step by updateFadeVariants), never ignore-culling: that also
+    // Culled by its MultiMesh box (the emitter's, kept in step by updateViewVariants), never ignore-culling: that also
     // skips the cameras' layer test, and the copy would show to every camera (#285).
     if (auto* parent = source.get_parent()) parent->add_child(node);
     variant.visualId = node->get_instance_id();
@@ -103,7 +105,7 @@ void useView(Emitter& emitter, const std::array<float, 20>& view)
     std::copy(view.begin() + 16, view.end(), emitter.renderProjection.begin());
 }
 
-void freeDevice(godot::RenderingDevice& device, GpuFadeVariant& variant)
+void freeDevice(godot::RenderingDevice& device, GpuViewVariant& variant)
 {
     if (variant.metaball) releaseMetaball(device, variant.metaballSurface);
     // The uniform sets reference the buffers (and the MultiMesh buffer): free them first.
@@ -121,7 +123,7 @@ void freeDevice(godot::RenderingDevice& device, GpuFadeVariant& variant)
 }
 
 // Render thread: a sprite group's channel storage, as the emitter's own (LiberaFxGodotGpuResources.cpp).
-auto ensureSpriteStorage(godot::RenderingDevice& device, const Emitter& emitter, GpuFadeVariant& variant) -> bool
+auto ensureSpriteStorage(godot::RenderingDevice& device, const Emitter& emitter, GpuViewVariant& variant) -> bool
 {
     const auto& resources = emitter.particleResources();
     if (variant.spriteCustom.is_valid() && variant.spriteChannels.is_valid()) return true;
@@ -154,9 +156,9 @@ auto PackageGpuRenderer::Impl::materialReadsLodFade(Emitter& emitter) -> bool
         lod_fade_material::reads(resources.multiMesh->get_mesh());
 }
 
-void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::GeometryInstance3D* node)
+void PackageGpuRenderer::Impl::updateViewVariants(Emitter& emitter, godot::GeometryInstance3D* node)
 {
-    const auto fades = emitter.readsLodFade || emitter.materialReadsLodFade;
+    const auto fades = emitter.materialReadsLodFade;
     auto& resources = emitter.particleResources();
     const auto key = node ? static_cast<std::uint64_t>(node->get_instance_id()) : 0u;
     const auto presentable = node && !emitter.decal && !emitter.target.renderTexture &&
@@ -197,7 +199,7 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
     {
         const auto eligible = presentable && fades;
         if (eligible) lod_views::splitsByFade(key);
-        groups = eligible ? lod_views::fadeVariants(key) : 1;
+        groups = eligible ? lod_views::viewVariants(key) : 1;
         // #249: the emitter's own node, too, is culled by its box while split (ignore-culling skips the layer test).
         if (groups > 1)
             if (auto* server = godot::RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), false);
@@ -212,28 +214,27 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
         }
         for (auto group = 0; group < groups; ++group) masks.push_back(lod_views::variantMask(key, group));
     }
-    emitter.lodFade = emitter.lodFadeGroups.front();
-    while (resources.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
+    while (resources.viewVariants.size() > static_cast<std::size_t>(groups - 1))
     {
-        hideNode(resources.fadeVariants.back().visualId);
-        resources.fadeVariants.back().visualId = 0;
-        if (resources.fadeVariants.back().metaball) detachMetaball(resources.fadeVariants.back().metaballSurface);
-        resources.retiredFadeVariants.push_back(std::move(resources.fadeVariants.back()));
-        resources.fadeVariants.pop_back();
+        hideNode(resources.viewVariants.back().visualId);
+        resources.viewVariants.back().visualId = 0;
+        if (resources.viewVariants.back().metaball) detachMetaball(resources.viewVariants.back().metaballSurface);
+        resources.retiredViewVariants.push_back(std::move(resources.viewVariants.back()));
+        resources.viewVariants.pop_back();
     }
-    while (resources.fadeVariants.size() < static_cast<std::size_t>(groups - 1))
+    while (resources.viewVariants.size() < static_cast<std::size_t>(groups - 1))
     {
         auto variant = makeVariant(emitter, resources, *node);
         if (variant.visualId == 0 && !variant.metaball)
         {
-            emitter.lodFadeGroups.resize(resources.fadeVariants.size() + 1);
+            emitter.lodFadeGroups.resize(resources.viewVariants.size() + 1);
             if (emitter.viewCameras.size() > emitter.lodFadeGroups.size()) emitter.viewCameras.resize(emitter.lodFadeGroups.size());
             break;
         }
-        resources.fadeVariants.push_back(std::move(variant));
+        resources.viewVariants.push_back(std::move(variant));
     }
     // A metaball group set up by present gets its node.
-    for (auto& variant : resources.fadeVariants)
+    for (auto& variant : resources.viewVariants)
         if (variant.metaball && variant.visualId == 0 && variant.metaballSurface.output.is_valid() && node->get_parent())
             if (auto* parent = godot::Object::cast_to<godot::Node3D>(node->get_parent()))
             {
@@ -252,9 +253,9 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
     };
     if (node) applyFade(*node, 0);
     // Each group's node sits where the emitter's does and shows to its group's cameras only.
-    for (auto index = std::size_t{}; index < resources.fadeVariants.size(); ++index)
+    for (auto index = std::size_t{}; index < resources.viewVariants.size(); ++index)
         if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(
-                godot::ObjectDB::get_instance(resources.fadeVariants[index].visualId)))
+                godot::ObjectDB::get_instance(resources.viewVariants[index].visualId)))
         {
             copy->set_global_transform(node->get_global_transform());
             copy->set_visible(node->is_visible());
@@ -267,18 +268,18 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
         }
 }
 
-auto PackageGpuRenderer::Impl::recordFadeVariants(godot::RenderingDevice& device, Emitter& emitter) -> bool
+auto PackageGpuRenderer::Impl::recordViewVariants(godot::RenderingDevice& device, Emitter& emitter) -> bool
 {
     auto& resources = emitter.particleResources();
-    for (auto& retired : resources.retiredFadeVariants) freeDevice(device, retired);
-    resources.retiredFadeVariants.clear();
-    if (resources.fadeVariants.empty()) return true;
-    const auto own = emitter.lodFade;
+    for (auto& retired : resources.retiredViewVariants) freeDevice(device, retired);
+    resources.retiredViewVariants.clear();
+    if (resources.viewVariants.empty()) return true;
+    // Only a group per camera evaluates the Render Graph again; LOD Fade groups read the outputs of the emitter's own run.
+    const auto perCamera = !emitter.viewCameras.empty();
     auto ok = true;
-    for (auto index = std::size_t{}; ok && index < resources.fadeVariants.size(); ++index)
+    for (auto index = std::size_t{}; ok && index < resources.viewVariants.size(); ++index)
     {
-        auto& variant = resources.fadeVariants[index];
-        if (index + 1 < emitter.lodFadeGroups.size()) emitter.lodFade = emitter.lodFadeGroups[index + 1];
+        auto& variant = resources.viewVariants[index];
         if (index + 1 < emitter.viewGroupRows.size()) useView(emitter, emitter.viewGroupRows[index + 1]);
         if (variant.metaball)
         {
@@ -298,41 +299,40 @@ auto PackageGpuRenderer::Impl::recordFadeVariants(godot::RenderingDevice& device
             frame.voxelSize = emitter.metaballVoxelSize;
             frame.maxGridResolution = static_cast<std::uint32_t>(emitter.metaballMaxGridResolution);
             frame.rows = anchoredRows(emitter);
-            ok = recordRenderGraph(device, renderPipeline, emitter) &&
+            ok = (!perCamera || recordRenderGraph(device, renderPipeline, emitter)) &&
                 recordMetaball(device, metaballPipelines, frame, variant.metaballSurface);
             continue;
         }
         if (!emitter.model && !ensureSpriteStorage(device, emitter, variant)) return false;
         swapPresentation(resources, variant);
         // #285 a per-camera group sorts for its own camera (the sort reads the view rows).
-        ok = recordRenderGraph(device, renderPipeline, emitter) &&
-            (emitter.viewCameras.empty() || recordParticleSort(device, sortPipelines, emitter)) &&
+        ok = (!perCamera || recordRenderGraph(device, renderPipeline, emitter) &&
+                recordParticleSort(device, sortPipelines, emitter)) &&
             recordModelInstances(device, modelShader, modelPipeline, emitter) &&
             recordSpriteInstances(device, spriteShader, spritePipeline, channelShader, channelPipeline, emitter);
         swapPresentation(resources, variant);
     }
     // Group 0 again: the outputs later passes read are the emitter's own.
-    emitter.lodFade = own;
     if (!emitter.viewGroupRows.empty()) useView(emitter, emitter.viewGroupRows.front());
-    return ok && recordRenderGraph(device, renderPipeline, emitter);
+    return ok && (!perCamera || recordRenderGraph(device, renderPipeline, emitter));
 }
 
-void PackageGpuRenderer::Impl::releaseFadeVariants(EmitterResources& resources)
+void PackageGpuRenderer::Impl::releaseViewVariants(EmitterResources& resources)
 {
-    for (auto& variant : resources.fadeVariants)
+    for (auto& variant : resources.viewVariants)
     {
         hideNode(variant.visualId);
         variant.visualId = 0;
         if (variant.metaball) detachMetaball(variant.metaballSurface);
-        resources.retiredFadeVariants.push_back(std::move(variant));
+        resources.retiredViewVariants.push_back(std::move(variant));
     }
-    resources.fadeVariants.clear();
+    resources.viewVariants.clear();
 }
 
-void PackageGpuRenderer::Impl::freeFadeVariants(godot::RenderingDevice& device, EmitterResources& resources)
+void PackageGpuRenderer::Impl::freeViewVariants(godot::RenderingDevice& device, EmitterResources& resources)
 {
-    for (auto& retired : resources.retiredFadeVariants) freeDevice(device, retired);
-    resources.retiredFadeVariants.clear();
+    for (auto& retired : resources.retiredViewVariants) freeDevice(device, retired);
+    resources.retiredViewVariants.clear();
 }
 
 } // namespace liberafx::godot_adapter

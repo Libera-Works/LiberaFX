@@ -97,7 +97,6 @@ struct EmitterConfig {
     // stride in floats and the offsets of position, right, up, size and color.
     godot::PackedByteArray renderPacket;
     std::uint32_t renderStride = 0;
-    bool readsLodFade = false; // #249: the Render Graph reads LOD Fade (render uniform 25)
     // #285 why the renderer depends on the camera (draw::ViewDependence bits from the package).
     std::uint32_t viewDependent = 0;
     std::array<std::uint32_t, 5> renderSlots{};
@@ -176,10 +175,11 @@ struct KernelResources {
 // Scope-local ownership only. This is NOT a generation slot or GPU fence.
 // The renderer installs cleanup before allocation and drains it before its
 // device/queue/shared FlowMap resources are destroyed.
-// #249 (quality-lod.md §8.2.8): while cameras see different LOD Fades, a GPU sprite or model draw of one more group
-// of cameras: its node (shown to that group's camera layers), MultiMesh and instance resources. The Render Graph and
-// instance passes run once more per group with the group's value (LiberaFxGodotGpuLodFade.cpp).
-struct GpuFadeVariant {
+// #285 (camera-views.md, "Per-view evaluation"): a GPU sprite or model draw for one more group of cameras: its node (shown
+// to that group's camera layers), MultiMesh and instance resources. A draw that reads the camera has a group per further
+// camera, whose Render Graph, sort and instance passes run with that camera's view; while a material reads LOD Fade and
+// cameras see different values, each further value is a group whose instances are written once more (LiberaFxGodotGpuViews.cpp).
+struct GpuViewVariant {
     std::uint64_t visualId = 0;
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
@@ -288,8 +288,8 @@ struct EmitterResources {
         swap(material, other.material);
         swap(multiMesh, other.multiMesh);
         swap(visualId, other.visualId);
-        swap(fadeVariants, other.fadeVariants);
-        swap(retiredFadeVariants, other.retiredFadeVariants);
+        swap(viewVariants, other.viewVariants);
+        swap(retiredViewVariants, other.retiredViewVariants);
         swap(executionTrace, other.executionTrace);
         swap(executionPasses, other.executionPasses);
         swap(epoch, other.epoch);
@@ -385,8 +385,8 @@ struct EmitterResources {
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
     std::uint64_t visualId = 0;
-    std::vector<GpuFadeVariant> fadeVariants;        // #249 groups 1.. of cameras (group 0 is the draw above)
-    std::vector<GpuFadeVariant> retiredFadeVariants; // their device resources are freed by the next present
+    std::vector<GpuViewVariant> viewVariants;        // groups 1.. of cameras (group 0 is the draw above)
+    std::vector<GpuViewVariant> retiredViewVariants; // their device resources are freed by the next present
     bool cameraSplit = false; // #285 the node shows to group 0's camera only (its layer mask is LIBERA's)
     std::vector<GpuTopologyResources> topologies; // One per EmitterConfig::topologyDraws once set up.
     // A GPU Metaball Renderer's surface (EmitterConfig::metaball); released by releaseMetaball.
@@ -464,9 +464,7 @@ struct EmitterFrame {
     // #124: the Render View's projection in effect space (gpu-render-graph ViewProjection).
     std::array<float, 4> renderProjection{0.0f, 1.5707964f, 1.0f, 0.1f};
     bool materialReadsLodFade = false; // #285: its material reads LOD Fade (checked each frame)
-    // #249: the draw's LOD Fade (fade, progress, direction, 0) from lod_views (gpu-render-graph LodFade).
-    std::array<float, 4> lodFade{1.0f, 1.0f, 0.0f, 0.0f};
-    // §8.2.8: each group of cameras' LOD Fade (one entry while they agree; entry 0 is lodFade).
+    // Each camera group's LOD Fade (fade, progress, direction, 0) for its instance's material (one entry while they agree).
     std::vector<std::array<float, 4>> lodFadeGroups;
     // #285: a view-dependent draw seen by more than one camera has one group per camera (the same groups as
     // lodFadeGroups): each group's camera (ObjectID), and its view rows (16) and projection (4) from updateRenderView.

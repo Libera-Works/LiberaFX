@@ -170,8 +170,8 @@ static auto groupViews(SpawnableHost& host, const std::vector<std::uint64_t>& ca
 }
 
 // The view rows of this frame: the draw's Render View camera; #285 a draw split per camera gets each group's camera
-// (emitter.viewCameras, set by updateFadeVariants), group 0's in renderRows, and so does each GPU ribbon split per camera
-// (topology.viewCameras, updateTopologyFadeVariants). Without a camera the rows stay as they were.
+// (emitter.viewCameras, set by updateViewVariants), group 0's in renderRows, and so does each GPU ribbon split per camera
+// (topology.viewCameras, updateTopologyViewVariants). Without a camera the rows stay as they were.
 auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root, double elapsed, String& error) -> Result
 {
     emitter.renderTime = static_cast<float>(std::max(0.0, elapsed - emitter.startTime));

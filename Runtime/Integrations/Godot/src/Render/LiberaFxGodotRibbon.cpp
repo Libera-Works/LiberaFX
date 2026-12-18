@@ -1,4 +1,5 @@
 #include "LiberaFxGodotRibbon.h"
+#include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotCameraProjection.h"
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -46,7 +47,6 @@ auto builtInRibbonShaderCode(bool additive, bool doubleSided, bool repeat) -> go
 RibbonRenderer::RibbonRenderer(const ribbon_adapter::Definition& definition)
     : definition_(definition), geometry_(definition)
 {
-    readsLodFade_ = ribbon_adapter::Geometry::readsLodFade(definition);
 }
 
 auto RibbonRenderer::prepare(const ribbon_adapter::Definition& described,
@@ -264,7 +264,7 @@ auto RibbonRenderer::updateSurface(godot::String& error) -> bool
 RibbonRenderer::~RibbonRenderer()
 {
     lod_views::forget(static_cast<std::uint64_t>(instance_.get().get_id()));
-    fadeVariants_.clear();
+    viewVariants_.clear();
     instance_.reset();
 }
 
@@ -328,7 +328,7 @@ void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exitin
     if (exiting || !scope.is_inside_tree()) {
         server->instance_set_visible(instance_.get(), false);
         server->instance_set_scenario(instance_.get(), godot::RID{});
-        for (auto& variant : fadeVariants_) {
+        for (auto& variant : viewVariants_) {
             server->instance_set_visible(variant->instance.get(), false);
             server->instance_set_scenario(variant->instance.get(), godot::RID{});
         }
@@ -339,12 +339,12 @@ void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exitin
         world.is_valid() ? world->get_scenario() : godot::RID{});
     server->instance_set_transform(instance_.get(), hasPlaced_ ? placed_ : scope.get_global_transform());
     server->instance_set_visible(instance_.get(), enabled && hasGeometry_ && scope.is_visible_in_tree());
-    for (auto& variant : fadeVariants_)
+    for (auto& variant : viewVariants_)
     {
         server->instance_set_scenario(variant->instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
         server->instance_set_transform(variant->instance.get(), hasPlaced_ ? placed_ : scope.get_global_transform());
         server->instance_set_visible(variant->instance.get(),
-            enabled && hasGeometry_ && variant->data.counts.indices != 0 && scope.is_visible_in_tree());
+            enabled && hasGeometry_ && (variant->mesh.is_null() || variant->data.counts.indices != 0) && scope.is_visible_in_tree());
     }
 }
 
@@ -401,55 +401,31 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     auto lodMask = draw_order::kLbUnmanagedMask;
     if (sortKey_.levels.table) // #146/#185 LOD view layers of a limited ribbon, every frame
     {
-        if (readsLodFade_ && sortKey_.framebuffer) // #258: marked before its cameras are grouped
+        materialFades_ = sortKey_.framebuffer && sortKey_.levels.entry >= 0 &&
+            lod_fade_material::reads(hostMaterial_.is_valid() ? hostMaterial_ : godot::Ref<godot::Material>(material_));
+        if (materialFades_) // marked before its cameras are grouped
         {
             lod_views::markFades(static_cast<std::uint64_t>(instance_.get().get_id()));
-            lod_views::splitsByFade(static_cast<std::uint64_t>(instance_.get().get_id()));
+            if (!perCamera()) lod_views::splitsByFade(static_cast<std::uint64_t>(instance_.get().get_id()));
         }
         const auto quality = host.hostQuality();
         lodMask = draw_order::applyInstance(instance_.get(), sortKey_, sortUnitsPerMetre_, &placement.instance.origin,
             lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
     }
-    const auto fadeGroups = beginFade(lodMask);
+    const auto groups = beginViews(lodMask);
     placed_ = placement.instance;
     sortShift_ = placement.shift;
     hasPlaced_ = true;
     server->instance_set_visible(instance_.get(), scope.is_visible_in_tree());
-    // The camera in the scope's space; an orthographic camera faces strips along back (-Forward, #124).
-    auto ribbonCamera = ribbon_adapter::Camera{};
-    auto hostLens = defaultHostProjection();
-    if (definition_.options.facing == 1)
+    // #285: a ribbon split per camera builds its own strip for the first one; else the Render View's camera.
+    if (perCamera() && buildsMesh_)
     {
-        if (!camera)
-        {
-            error = "Ribbon requires a camera.";
-            return false;
-        }
-        const auto determinant = scopeTransform.basis.determinant();
-        if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12)
-        {
-            error = "Ribbon camera transform is singular.";
-            return false;
-        }
-        // #144 stage 5: the scope's frame relative to the anchor; the camera is taken relative to the anchor too.
-        const auto inverse = hasScopeRelative_ ? scopeRelative_.affine_inverse() : scopeTransform.affine_inverse();
-        auto cameraTransform = camera->get_global_transform();
-        if (hasScopeRelative_) cameraTransform.origin -= sortAnchor_;
-        const auto localCamera = inverse.xform(cameraTransform.origin);
-        // Godot cameras look down -z: the camera's +z points toward the viewer.
-        const auto back = inverse.basis.xform(cameraTransform.basis.get_column(2)).normalized();
-        for (auto lane = 0; lane < 3; ++lane)
-        {
-            ribbonCamera.position[lane] = static_cast<float>(localCamera[lane]);
-            if (back.length_squared() > 0.5f) ribbonCamera.back[lane] = static_cast<float>(back[lane]);
-        }
+        const lod_views::ScopedVariant scoped(0);
+        if (const auto id = lod_views::variantCamera(static_cast<std::uint64_t>(instance_.get().get_id())))
+            if (auto* own = godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(id))) camera = own;
     }
-    if (camera) hostProjection(camera, hostLens);
-    if (renderProjectionFromHost(host.coordinateBasis(), hostLens.data(), ribbonCamera.projection) != Result::Ok)
-    {
-        error = "Ribbon camera projection is invalid.";
-        return false;
-    }
+    auto ribbonView = ribbon_adapter::Camera{};
+    if (!ribbonCamera(host, scopeTransform, camera, ribbonView, error)) return false;
     const auto read = [&host, container, instance](const ribbon_adapter::Id& source,
         double* values, std::uint8_t& width) -> LiberaResult {
         const auto result = container ? host.childValue(container, instance, source.data(), values, width)
@@ -484,7 +460,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     // #109: Scalability in the ribbon's Render Graph follows the player's quality_tier (High when not set).
     geometry_.setQuality(host.hostQuality());
     if (!topologyConfigured_) configureTopology(host);
-    const auto result = geometry_.update(definition_, history, read, time, ribbonCamera, readParticles);
+    const auto result = geometry_.update(definition_, history, read, time, ribbonView, readParticles);
     // #88: say once when a ComputeOnly topology runs on the CPU, and why.
     if (const auto fallback = geometry_.topologyStatus().fallback; fallback != lastTopologyFallback_)
     {
@@ -511,7 +487,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     if (counts.indices == 0) {
         hasGeometry_ = false;
         server->instance_set_visible(instance_.get(), false);
-        hideFadeVariants(0);
+        hideViewVariants(0);
         return true;
     }
     auto minimum = godot::Vector3{};
@@ -558,6 +534,6 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     hasGeometry_ = true;
     ++surfaceUpdates_;
     server->instance_set_visible(instance_.get(), scope.is_visible_in_tree());
-    return updateFadeVariants(scope, fadeGroups, error);
+    return updateViewVariants(scope, host, scopeTransform, groups, error);
 }
 }

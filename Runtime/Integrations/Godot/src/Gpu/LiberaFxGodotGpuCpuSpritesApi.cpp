@@ -118,11 +118,6 @@ void appendSegment(const CpuSpriteGpuFrame& frame, const std::array<double, 3>& 
     segments.push_back(static_cast<float>(offset[1]));
     segments.push_back(static_cast<float>(offset[2]));
     segments.push_back(frame.sizeScale);
-    // #249: as the gpu-render-graph LodFade constant stores it (1 - fade, 1 - progress, direction, 0).
-    segments.push_back(1.0f - frame.lodFade[0]);
-    segments.push_back(1.0f - frame.lodFade[1]);
-    segments.push_back(frame.lodFade[2]);
-    segments.push_back(0.0f);
     auto tier = 0.0f;
     std::memcpy(&tier, &frame.qualityTier, sizeof tier);
     segments.push_back(tier);

@@ -90,7 +90,7 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         const auto bits = value.number();
         if (!value.isNumber() || !(bits >= 0 && bits <= draw::kLbViewDependentAll) ||
             bits != static_cast<double>(static_cast<std::uint32_t>(bits)))
-            return reader.fail(where + ".viewDependent", "must be a whole number of ViewDependence bits (0..31)");
+            return reader.fail(where + ".viewDependent", "must be a whole number of ViewDependence bits (0..15)");
         draw.viewDependent = static_cast<std::uint32_t>(bits);
     }
     if (entry.has("links") && !whole("links", 2, draw.links)) return reader.fail(where + ".links", "expected 0, 1 (Stretch) or 2 (Bend)");

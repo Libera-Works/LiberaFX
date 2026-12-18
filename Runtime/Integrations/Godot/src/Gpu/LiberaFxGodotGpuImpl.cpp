@@ -9,7 +9,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         node->queue_free();
     }
     emitter.visualId = 0;
-    releaseFadeVariants(emitter); // #249 their nodes now, device resources below
+    releaseViewVariants(emitter); // #249 their nodes now, device resources below
     detachTopologies(emitter.topologies);
     detachMetaball(emitter.metaballSurface);
     releaseGpuDecals(emitter.decals.get());
@@ -95,7 +95,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.renderUniforms);
         }
         emitter.renderUniforms = RID{};
-        freeFadeVariants(*device, emitter);
+        freeViewVariants(*device, emitter);
         // The model uniform set references the MultiMesh buffer: free it before the MultiMesh goes.
         if (emitter.modelUniforms.is_valid() && device->uniform_set_is_valid(emitter.modelUniforms))
         {

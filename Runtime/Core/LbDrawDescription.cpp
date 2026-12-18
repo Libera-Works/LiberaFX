@@ -263,7 +263,7 @@ auto viewDependence(Reader& reader, const json::Value& item, const std::string& 
     const auto bits = value.number();
     if (!value.isNumber() || !(bits >= 0 && bits <= kLbViewDependentAll) ||
         bits != static_cast<double>(static_cast<std::uint32_t>(bits)))
-        return reader.fail(path + ".viewDependent", "must be a whole number of ViewDependence bits (0..31)");
+        return reader.fail(path + ".viewDependent", "must be a whole number of ViewDependence bits (0..15)");
     draw.viewDependent = static_cast<std::uint32_t>(bits);
     return true;
 }

@@ -28,15 +28,11 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
         const auto* container = emitter.instanceId != 0 ? emitter.containerId.data() : nullptr;
         // #236 (quality-lod.md §8.1.5): no camera's band draws the emitter this frame (the same key and anchor as the
         // layer mask placeSortedDraws just set, which hides it). Decals and slot draws follow LOD themselves.
-        // #249: a Render Graph that reads LOD Fade takes part in the transition window and gets the draw's value.
-        // §8.2.8: per group of cameras that see different values (LiberaFxGodotGpuLodFade.cpp).
-        // #285 (§8.2.9): or its material reads it, as a value of each group's instance.
+        // #285: one set of render data per camera for a draw that reads the camera, and per LOD Fade its cameras see for a
+        // draw whose material reads it (LiberaFxGodotGpuViews.cpp).
         emitter.materialReadsLodFade = materialReadsLodFade(emitter);
-        if (node && (emitter.readsLodFade || emitter.materialReadsLodFade)) lod_views::markFades(static_cast<std::uint64_t>(node->get_instance_id()));
-        updateFadeVariants(emitter, node);
-        if (emitter.decal) gpu_detail::updateGpuDecalGroups(emitter); // #258 one decal set per group of cameras
-        // GPU ribbons: each topology node's own LOD Fade; #258 one copy per further group of cameras (quality-lod.md
-        // §8.2.8, LiberaFxGodotGpuTopologyFade.cpp). Surfaces read the strongest camera's value.
+        if (node && emitter.materialReadsLodFade) lod_views::markFades(static_cast<std::uint64_t>(node->get_instance_id()));
+        updateViewVariants(emitter, node);
         auto& topologies = emitter.particleResources().topologies;
         for (auto index = std::size_t{}; index < topologies.size() && index < emitter.topologyDraws.size(); ++index)
         {
@@ -54,10 +50,9 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
                     true, "gpuRibbon", emitter.nodeId.data(), topology.drawSkipped);
             topology.renderSkipped = draw.links == 0 && std::none_of(emitter.pointSetPublishes.begin(),
                 emitter.pointSetPublishes.end(), [index](const auto& publish) { return publish.topology == index; });
-            // #285: a Render Graph that reads the camera, one copy per camera that draws it (the same copies).
-            if (!draw.readsLodFade && !draw.perCamera() || topology.visualId == 0) continue;
-            if (draw.readsLodFade) lod_views::markFades(topology.visualId);
-            gpu_detail::updateTopologyFadeVariants(emitter.topologyDraws[index], topology);
+            // #285: a Render Graph that reads the camera, one copy per camera that draws it.
+            if (!draw.perCamera() || topology.visualId == 0) continue;
+            gpu_detail::updateTopologyViewVariants(emitter.topologyDraws[index], topology);
         }
         // #233: an effect the budget hides builds nothing either (the same Off path; it keeps simulating).
         const auto lodOff = budgetHidden || node && !emitter.decal && !emitter.target.renderTexture &&

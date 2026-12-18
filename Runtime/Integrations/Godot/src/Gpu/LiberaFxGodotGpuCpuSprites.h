@@ -56,7 +56,6 @@ struct CpuSpriteGpuFrame final {
     // gpu-render-graph Rows: the view (camera in effect world), then the draw context, row-major.
     std::array<float, 32> renderRows{};
     std::array<float, 4> projection{};
-    std::array<float, 4> lodFade{1.0f, 1.0f, 0.0f, 0.0f}; // #249 fade, progress, direction, 0
     float sizeScale = 1;
     std::uint32_t qualityTier = 0; // tier + 1, 0 when the game has not provided one
     // Effect world to the MultiMesh instance's space, affine rows.
@@ -81,9 +80,9 @@ struct CpuSpriteGpuFrame final {
 };
 
 // #265: a member's segment in a batch frame (GpuRenderGraphBatch Segments): 0-3 view rows, 4-7 draw rows, 8 (origin
-// offset in effect space, Draw scale), 9 LOD Fade (stored as the gpu-render-graph LodFade constant), 10 (quality tier
-// + 1 as float bits, 0, 0, 0). Kept as one binding so per-view batch constants (#285) can replace the view rows later.
-constexpr std::uint32_t kLbSegmentVectors = 11;
+// offset in effect space, Draw scale), 9 (quality tier + 1
+// as float bits, 0, 0, 0). Kept as one binding so per-view batch constants (#285) can replace the view rows later.
+constexpr std::uint32_t kLbSegmentVectors = 10;
 // Appends frame's segment to segments, with offset (the member's origin minus the batch origin, effect space).
 void appendSegment(const CpuSpriteGpuFrame& frame, const std::array<double, 3>& offset, std::vector<float>& segments);
 

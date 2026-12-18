@@ -55,7 +55,6 @@ namespace LiberaFx.Unity
             OutputStrideId = Shader.PropertyToID("_OutputStride"), TimeId = Shader.PropertyToID("_Time"),
             SizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
             QualityTierId = Shader.PropertyToID("_QualityTier"), ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
-            LodFadeId = Shader.PropertyToID("_LodFade"),
             InstancesId = Shader.PropertyToID("_Instances"), CustomId = Shader.PropertyToID("_Custom"),
             DrawnSlotsId = Shader.PropertyToID("_DrawnSlots"), TimelineId = Shader.PropertyToID("_Timeline"),
             OrderId = Shader.PropertyToID("_Order"), SlotsId = Shader.PropertyToID("_Slots"),
@@ -63,9 +62,8 @@ namespace LiberaFx.Unity
             SegmentsId = Shader.PropertyToID("_Segments"), SegmentOfId = Shader.PropertyToID("_SegmentOf"),
             PositionSlotId = Shader.PropertyToID("_PositionSlot"), ParticleBaseId = Shader.PropertyToID("_ParticleBase");
         // #265: a member's segment in a batch (gpu-render-graph-batch Segments, as every engine): 0-3 view rows, 4-7 draw
-        // rows, 8 (origin offset, Draw scale), 9 LOD Fade (stored as the LodFade constant), 10 (quality tier + 1 as float
-        // bits). One binding, so per-view batch constants (#285) can replace the view rows later.
-        internal const int SegmentVectors = 11;
+        // rows, 8 (origin offset, Draw scale), 9 (quality tier + 1 as float bits). One binding, so per-view batch constants (#285) can replace the view rows later.
+        internal const int SegmentVectors = 10;
         // The drawn mesh's box the reach is measured with: the built-in unit quad (LiberaFxCpuParticleRenderInstance.CreateQuad),
         // or #285 stage 2 a model's mesh box in its host space.
         readonly double[] meshCentre = { 0, 0, 0 }, meshExtent = { 0.5, 0.5, 0 };
@@ -240,9 +238,6 @@ namespace LiberaFx.Unity
         // Draws count particles: view is the Render View camera in effect world (columns Right, Up, Forward, Position) with
         // its projection, drawMatrix and drawScale the draw context, effectToWorld the instances' placement in Unity world.
         // randoms (may be null): a Procedural Material sprite's instance random per particle (material standard.w).
-        /// <summary>#249: the draw's LOD Fade (fade, progress, direction, 0) for the next Draw.</summary>
-        internal Vector4 LodFade = new Vector4(1, 1, 0, 0);
-
         internal void Draw(NativeRenderParticle[] source, int count, double[] customValues, int customSlots, float[] randoms,
             Matrix4x4 view, double[] projection, Matrix4x4 drawMatrix, float drawScale, int qualityTier, Matrix4x4 effectToWorld)
         {
@@ -277,8 +272,6 @@ namespace LiberaFx.Unity
             render.SetInt(QualityTierId, qualityTier);
             render.SetVector(ViewProjectionId, new Vector4((float)projection[0], (float)projection[1], (float)projection[2],
                 (float)projection[3]));
-            // #249: stored as 1 - fade, 1 - progress, direction (set every dispatch: the shader object is shared).
-            render.SetVector(LodFadeId, new Vector4(1 - LodFade.x, 1 - LodFade.y, LodFade.z, 0));
             render.Dispatch(renderKernel, (count + 63) / 64, 1, 1);
             WriteInstances(count, view, effectToWorld);
         }
@@ -342,8 +335,7 @@ namespace LiberaFx.Unity
                     segmentData[s + 4 + row] = member.drawMatrix.GetRow(row);
                 }
                 segmentData[s + 8] = new Vector4(offset.x, offset.y, offset.z, member.drawScale);
-                segmentData[s + 9] = new Vector4(1 - member.lodFade.x, 1 - member.lodFade.y, member.lodFade.z, 0);
-                segmentData[s + 10] = new Vector4(BitConverter.Int32BitsToSingle(member.tier), 0, 0, 0);
+                segmentData[s + 9] = new Vector4(BitConverter.Int32BitsToSingle(member.tier), 0, 0, 0);
                 for (var particle = 0; particle < count; ++particle) segmentOfData[first + particle] = (uint)index;
                 first += count;
             }

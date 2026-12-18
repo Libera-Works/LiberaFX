@@ -123,7 +123,6 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     {
         out.renderPacket = bytes(in.renderGraph->packet);
         out.renderRegisters = in.renderGraph->registers;
-        out.readsLodFade = in.renderGraph->readsLodFade; // #249
     }
     if (in.drawMatrix)
     {
@@ -217,7 +216,6 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     out.metaballMaxGridResolution = static_cast<std::int32_t>(renderer.metaball.maxGridResolution);
     out.renderPacket = bytes(renderer.renderGraph.packet);
     out.renderStride = renderer.renderGraph.stride;
-    out.readsLodFade = renderer.renderGraph.readsLodFade;
     out.viewDependent = renderer.viewDependent; // #285
     for (auto lane = 0u; lane < out.renderSlots.size(); ++lane)
         out.renderSlots[lane] = static_cast<std::uint32_t>(std::max(renderer.renderGraph.slots[lane], 0));

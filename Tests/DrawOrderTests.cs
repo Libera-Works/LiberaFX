@@ -421,8 +421,6 @@ public static partial class DrawOrderTests
         WriteRenderViewFixtures(directory);
         WriteQualityLodFixture(directory);
         WriteQualityLodFadeFixture(directory);
-        WriteQualityLodFadeRibbonFixtures(directory);
-        WriteQualityLodFadeGpuDecalFixture(directory);
         WriteQualityLodSkipFixtures(directory);
         WriteQualityLodViewFixtures(directory);
         WriteQualityStopGpuFixture(directory);

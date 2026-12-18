@@ -82,15 +82,13 @@ namespace LiberaFx.Unity
             var quality = host.HostQuality;
             var tier = quality.Availability == HostQualityAvailability.Known ? (int)quality.Tier + 1 : 0;
             gpu.MeshToEffect = meshToEffect;
-            gpu.LodFade = renderGraph.ReadsLodFade ? LiberaFxLodViews.LodFade(definition.sort, parent) : new Vector4(1, 1, 0, 0);
-            if (renderGraph.ReadsLodFade) LiberaFxLodViews.MarkFades(definition.sort); // #249
             // Inspection (Direct Draw model cards, tests): the first particle's placement, evaluated alone on the CPU.
             if (total > 0)
             {
                 if (renderOutputs.Length < renderGraph.Stride) renderOutputs = new double[renderGraph.Stride];
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 renderGraph.SetView(camera, effectToWorld);
-                renderGraph.SetQualityAndLodFade(host.HostQuality, definition.sort, parent);
+                renderGraph.SetQuality(host.HostQuality);
                 renderGraph.Evaluate(renderParticles, 1, renderCustom, customStride, renderOutputs);
                 var scale = Vector3At(scaleSlot);
                 firstLocal = new Matrix4x4(Vector3At(xSlot) * scale.x, Vector3At(ySlot) * scale.y, Vector3At(zSlot) * scale.z,
@@ -142,7 +140,7 @@ namespace LiberaFx.Unity
                 submission.SetMatrix(Matrix4x4.identity); // the copies are in Unity world; worldBounds = the Mesh box
                 submission.effectToWorld = effectToWorld;
                 submission.enabled = total > 0;
-                submission.fadeGroup = fadeGroup;
+                submission.viewGroup = viewGroup;
                 if (total > 0) liveSubmissions.Add(submission);
             }
             if (total > 0) statistics?.CpuModelGpuDraw(true);

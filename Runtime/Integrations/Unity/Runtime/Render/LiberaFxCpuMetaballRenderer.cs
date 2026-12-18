@@ -42,7 +42,6 @@ namespace LiberaFx.Unity
         private readonly LiberaFxDrawPropertyState propertyState;
         private readonly LiberaFxRenderSubmission submission;
         internal LiberaFxRenderSubmission Submission => submission;
-        internal bool ReadsLodFade => renderGraph.ReadsLodFade; // #249
         private Mesh mesh;
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private double[] renderCustom = Array.Empty<double>(), renderOutputs = Array.Empty<double>();
@@ -127,8 +126,10 @@ namespace LiberaFx.Unity
                         throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);
                 }
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
-                renderGraph.SetView(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld); // #128
-                renderGraph.SetQualityAndLodFade(host.HostQuality, definition.sort, parent); // #249
+                // #285: the camera this copy is built for, when the card is split per camera; else the Render View's (#128).
+                var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
+                renderGraph.SetView(own ? own : LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld);
+                renderGraph.SetQuality(host.HostQuality);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
                 var stride = renderGraph.Stride;
                 for (var index = 0; index < total; ++index)

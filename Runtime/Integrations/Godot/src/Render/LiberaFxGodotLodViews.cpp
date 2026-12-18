@@ -38,7 +38,7 @@ int firstBit = kLbDefaultFirstLodViewLayer - 1;
 int layerCount = kLbDefaultLodViewLayerCount;
 bool reportedFull = false;
 levels::ViewBandTracker tracker;
-// #249: the draws (instance keys) whose Render Graph reads LOD Fade, and per draw this frame the cameras that draw it
+// #249: the draws (instance keys) whose material reads LOD Fade, and per draw this frame the cameras that draw it
 // grouped by the LOD Fade they see (§8.2.8) with each group's layer bits.
 struct FadeValue final {
     std::uint64_t frame = ~0ull;
@@ -185,7 +185,7 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
     const auto& bands = levels.table->bands[chosen];
     const auto metres = unitsPerMetre > 0 ? unitsPerMetre : 1.0;
     const auto frame = godot::Engine::get_singleton()->get_process_frames();
-    // #249: the window runs on the real clock; only a draw whose Render Graph reads LOD Fade keeps drawing through it.
+    // #249: the window runs on the real clock; only a draw whose material reads LOD Fade keeps drawing through it.
     const auto seconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     const auto window = fading.count(instanceKey) != 0 ? levels.table->transition : 0.0;
@@ -279,7 +279,7 @@ void splitsByFade(std::uint64_t instanceKey)
     splitting.insert(instanceKey);
 }
 
-auto fadeVariants(std::uint64_t instanceKey) -> int
+auto viewVariants(std::uint64_t instanceKey) -> int
 {
     const auto guard = std::lock_guard(lock);
     if (const auto split = cameraSplits.find(instanceKey); split != cameraSplits.end())

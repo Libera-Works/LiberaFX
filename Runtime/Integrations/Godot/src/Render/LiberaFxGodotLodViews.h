@@ -47,15 +47,15 @@ auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot:
 // The tier LOD uses for a host quality snapshot (Known: its tier, else High).
 auto tierOf(bool known, int tier) -> int;
 
-// #249 (quality-lod.md §8.2): marks a draw (its instance key) whose Render Graph reads LOD Fade: it then keeps drawing
-// through the scope's transition window at a LOD border. §8.2.8: its last layerMask groups the cameras that draw it by
-// the LOD Fade they see; layerMask returns group 0's cameras, fadeVariants how many groups there are (1 while the
-// cameras agree) and variantMask the cameras of a group, whose own render data (built under ScopedVariant) carries
-// that mask. lodFade: the current group's LOD Fade (fade, progress, direction, 0; 1, 1, 0, 0 when unknown). forget:
-// drop a destroyed draw.
+// #249 (quality-lod.md §8.2): marks a draw (its instance key) whose material reads LOD Fade: it then keeps drawing
+// through the scope's transition window at a LOD border. §8.2.9: its last layerMask groups the cameras that draw it by
+// the LOD Fade they see; layerMask returns group 0's cameras, viewVariants how many groups there are (1 while the
+// cameras agree) and variantMask the cameras of a group, whose own instance (set up under ScopedVariant) carries that
+// mask. lodFade: the current group's LOD Fade (fade, progress, direction, 0; 1, 1, 0, 0 when unknown). forget: drop a
+// destroyed draw.
 void markFades(std::uint64_t instanceKey);
 void lodFade(std::uint64_t instanceKey, double out[4]);
-auto fadeVariants(std::uint64_t instanceKey) -> int;
+auto viewVariants(std::uint64_t instanceKey) -> int;
 // The draw keeps render data per group (else it shows to every camera with the strongest camera's value).
 void splitsByFade(std::uint64_t instanceKey);
 // A key for a draw with no instance of its own (a CPU decal set): never an object id.
@@ -70,15 +70,6 @@ struct ScopedVariant final {
     ScopedVariant& operator=(const ScopedVariant&) = delete;
     int previous;
 };
-// A CPU Render Graph's LOD Fade for the draw instanceKey (marks it when the graph reads LOD Fade).
-inline auto applyLodFade(RenderGraphEvaluator& evaluator, std::uint64_t instanceKey) -> Result
-{
-    if (!evaluator.program().readsLodFade()) return Result::Ok;
-    markFades(instanceKey);
-    double fade[4];
-    lodFade(instanceKey, fade);
-    return evaluator.setLodFade(fade);
-}
 // #285 (camera-views.md "Per-view evaluation"): a view-dependent draw (its Render Graph reads the camera, or it sorts
 // by View Depth / Distance) keeps render data per camera. cameraGroups lists the cameras that draw it this frame: those
 // with a LOD view layer whose cull mask shows the draw's Render View layer (viewLayer, 0 = Game) and, for a draw
@@ -92,7 +83,7 @@ struct CameraGroup final {
 };
 void cameraGroups(std::uint64_t instanceKey, std::uint32_t viewLayer, std::vector<CameraGroup>& out);
 // The same for a draw built through ScopedVariant (CPU draws): from this call on this frame its groups are its cameras
-// (fadeVariants is their count, variantMask a camera's bit while there is more than one, lodFade the current group's
+// (viewVariants is their count, variantMask a camera's bit while there is more than one, lodFade the current group's
 // camera's value) and variantCamera the current group's camera (0 when the draw is not split per camera).
 auto splitsByCamera(std::uint64_t instanceKey, std::uint32_t viewLayer) -> int;
 auto variantCamera(std::uint64_t instanceKey) -> std::uint64_t;

@@ -12,6 +12,8 @@ extends SceneTree
 #   - with only one view rendering, that view still sees its own colour (no split, no copy).
 #   - per-view-model.lfxp (a CPU model) and per-view-gpu-model.lfxp (GPU models) scale a cube by the camera: the view at
 #     X >= 0 sees it, the other none of it; after the cameras changed places, the other way around.
+#   - per-view-ribbon.lfxp and per-view-chain-ribbon.lfxp (CPU ribbons: a list and a particle topology) colour their strips,
+#     per-view-metaball.lfxp (a CPU surface) scales its ball the same way, in every renderer.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
 const SIZE := Vector2i(160, 120)
 const MIN_PIXELS := 20
@@ -47,6 +49,9 @@ func run() -> void:
 	camera_in(right, 3.0)
 	var rendering_device := RenderingServer.get_rendering_device() != null
 	await check(left, right, "per-view.lfxp")
+	await check(left, right, "per-view-ribbon.lfxp")
+	await check(left, right, "per-view-chain-ribbon.lfxp")
+	await check_model(left, right, "per-view-metaball.lfxp")
 	if rendering_device:
 		await check(left, right, "per-view-gpu.lfxp")
 		await check(left, right, "per-view-gpu-ribbon.lfxp")

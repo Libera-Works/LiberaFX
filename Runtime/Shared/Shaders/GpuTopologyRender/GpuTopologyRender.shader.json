@@ -7,7 +7,7 @@
   // only when the Ribbon Draw carries a renderGraph packet.
   "schemaVersion": 1,
   "id": "gpu-topology-render",
-  "version": 3,
+  "version": 4,
   "prefix": "LiberaGpuTopologyRender",
   "source": "GpuTopologyRender.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
@@ -33,10 +33,7 @@
     // rows (17-20) are the identity: the points are already in effect world, as on CPU ribbons.
     { "name": "ViewRows", "type": "float4", "arrayLength": 4 },
     // #124: the view's projection (render uniform 23).
-    { "name": "ViewProjection", "type": "float4" },
-    // #249: the draw's LOD transition (render uniform 25), stored as gpu-render-graph's LodFade
-    // (1 - fade, 1 - progress, direction, 0); all zeros reads "fully shown, not switching".
-    { "name": "LodFade", "type": "float4" }
+    { "name": "ViewProjection", "type": "float4" }
   ],
   "kernels": [
     { "name": "Evaluate", "threads": [64, 1, 1] },

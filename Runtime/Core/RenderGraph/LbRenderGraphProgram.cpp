@@ -87,7 +87,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
         input.width = reader.read<std::uint8_t>();
         const auto padding = reader.read<std::uint16_t>();
         input.index = reader.read<std::uint32_t>();
-        if (!reader.ok || padding != 0 || source > 5 || input.width == 0 || input.width > 4) return Result::InvalidBinary;
+        if (!reader.ok || padding != 0 || source > 4 || input.width == 0 || input.width > 4) return Result::InvalidBinary;
         std::memcpy(input.node.data(), node, 16);
         input.source = static_cast<RenderGraphInputSource>(source);
         switch (input.source) {
@@ -111,11 +111,6 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
             // #124: the Render View's projection, one Float4 (mode, vertical size, aspect, near).
             if (input.width != 4 || input.index != 0) return Result::InvalidBinary;
             impl->view = true;
-            break;
-        case RenderGraphInputSource::LodFade:
-            // #249: the draw's LOD transition, one Float4 (fade, progress, direction, 0).
-            if (input.width != 4 || input.index != 0) return Result::InvalidBinary;
-            impl->lodFade = true;
             break;
         }
     }
@@ -178,5 +173,4 @@ auto RenderGraphProgram::readsParticleAttribute(RenderParticleAttribute attribut
     return (impl_->particleMask >> static_cast<unsigned>(attribute)) & 1u;
 }
 auto RenderGraphProgram::readsView() const noexcept -> bool { return impl_->view; }
-auto RenderGraphProgram::readsLodFade() const noexcept -> bool { return impl_->lodFade; }
 }
