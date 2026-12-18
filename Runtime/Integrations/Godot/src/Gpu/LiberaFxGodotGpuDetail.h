@@ -247,7 +247,7 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
 // The sprite's quad MultiMesh and material, attached under root (Impl::attachEmitter).
 auto makeSpriteMaterial(const Emitter& emitter) -> Ref<Material>;
 // A procedural GPU sprite: the procedural pixel interpreter fed from the published particle state.
-auto makeSpriteProceduralShader(bool additive) -> Ref<Shader>;
+auto makeSpriteProceduralShader(bool additive, bool lodFade = false) -> Ref<Shader>;
 // Drops the cached GPU sprite shaders (extension unload).
 void releaseSpriteShaders();
 // Quad instances per particle slot: a composition's parts (0 hides the sprite), else 1.

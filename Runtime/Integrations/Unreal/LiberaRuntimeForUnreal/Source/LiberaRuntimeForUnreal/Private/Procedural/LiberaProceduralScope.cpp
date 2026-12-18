@@ -17,6 +17,7 @@
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
+#include <algorithm>
 
 struct FLiberaProceduralScope::FImpl
 {
@@ -24,6 +25,7 @@ struct FLiberaProceduralScope::FImpl
     {
         TStrongObjectPtr<UTexture2D> Program;
         float LocalTime = 0;
+        bool bReadsLodFade = false; // #285: the pixel program has the LOD Fade operation
         liberafx::procedural_adapter::Identity Key;
         std::shared_ptr<FResource> RetainedDependencies[4];
         TUniquePtr<liberafx::procedural_adapter::Resource> Native;
@@ -91,6 +93,8 @@ struct FLiberaProceduralScope::FImpl
     static bool UploadProgram(FResource& resource)
     {
         const auto& operations = resource.Native->operations();
+        resource.bReadsLodFade = std::any_of(operations.begin(), operations.end(),
+            [](const LiberaProceduralPixelOperation& operation) { return operation.kind == LIBERA_PIXEL_LOD_FADE; });
         const auto texels = liberafx::procedural::materialProgramTexels(operations.data(), operations.size());
         if (!resource.Program.IsValid())
         {
@@ -315,6 +319,11 @@ bool FLiberaProceduralScope::IsAdditive(const FString& resourceId) const
 {
     const auto found = Impl->Resources.find(resourceId);
     return found != Impl->Resources.end() && found->second->Native->definition().blend == 1;
+}
+bool FLiberaProceduralScope::ReadsLodFade(const FString& resourceId) const
+{
+    const auto found = Impl->Resources.find(resourceId);
+    return found != Impl->Resources.end() && found->second->bReadsLodFade;
 }
 bool FLiberaProceduralScope::IsEmptyModel(const FString& resourceId) const
 {

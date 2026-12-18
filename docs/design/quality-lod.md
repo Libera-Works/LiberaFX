@@ -538,14 +538,14 @@ per (scope, view), and the particle data is shared.
 **Value.** As the GPU constant today: (1 - fade, 1 - progress, direction, 0). An engine that sets nothing gives zeros,
 which read "fully shown, not switching". Helpers return fade, progress and direction.
 
-**Who takes part.** Today a draw opts in by reading the node in its Render Graph. A material cannot be asked in every
-engine what it reads, so:
-- a **Procedural Material** that has the *LOD Fade* module says so in the package (`readsLodFade` on the resource, copied
-  to each draw that uses it);
+**Who takes part.** A draw with a quality / LOD row whose material reads the value:
+- a **Procedural Material** that has the *LOD Fade* operation (pixel operation 50). The compiled program holds only the
+  operations the output needs, so the engines look for it there; the package needs no flag;
 - an **engine material**: the draw takes part when the material reads the helper. Unity: the shader has the
-  `_LiberaLodFade` property. Godot: the shader lists the `libera_lod_fade` instance uniform
-  (`get_shader_uniform_list`). Unreal: the helper's Custom Primitive Data lanes are used by the material. Open: whether
-  a cooked Unreal material still tells; if not, the importer stores it on the effect asset.
+  `_LiberaLodFade` property. Godot: the shader's code declares the `libera_lod_fade`
+  instance uniform or includes the helper (uniform lists leave instance uniforms out). Unreal: a scalar or vector
+  parameter of the material is on the helper's Custom Primitive Data lanes; the parameter's lane is in the material's
+  cached data, which is kept when cooking (from the engine source; a cooked game was not tried).
 
 **Delivery per engine.**
 
@@ -554,6 +554,15 @@ engine what it reads, so:
 | Unity | `_LiberaLodFade` in the draw's property block | one submission per group of cameras that see the same value (submissions are already filtered by `fadeGroup`) | shared |
 | Godot | `instance uniform vec4 libera_lod_fade`, set with `instance_geometry_set_shader_parameter` | one more RenderingServer instance per group, on that group's layers, with the **same** MultiMesh or mesh | shared |
 | Unreal | Custom Primitive Data, lanes 33 to 35 (the last of 36; `FScene::UpdateCustomPrimitiveData` changes them on a live primitive) | one more primitive per group (the groups and tokens of today) | GPU Scene instance data belongs to a primitive, so the instances are written once per group; the Render Graph and the sort run once and their result is written into each |
+
+As built: while a window runs, Unreal and Godot still give each group a copy of its own through the code of §8.2.8 (the
+Render Graph runs per group there); Unity already shares. Sharing the MultiMesh and the evaluated outputs comes with the
+removal of the node. Godot, tried 2026-12-18: two instances of one MultiMesh with their own layers and uniform value
+drew correctly in Forward+, Mobile and Compatibility. An instance uniform takes every instance 16 slots of the global
+uniform buffer, so only Procedural Materials with the operation get a shader that declares it.
+
+**Reads 1 (fully shown):** decals, slots (one texture for every view) and ribbons with a Procedural Material (they draw
+its baked texture).
 
 Unreal alternatives that were looked at and dropped:
 - A constant in the View uniform buffer. The engine offers no plugin-owned member; the candidates

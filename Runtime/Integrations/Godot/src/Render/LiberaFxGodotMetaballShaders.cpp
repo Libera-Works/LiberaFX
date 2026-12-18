@@ -1,4 +1,5 @@
 // Metaball Renderer materials in Godot. See LiberaFxGodotMetaballShaders.h.
+#include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "LiberaMetaballInclude.h"
 #include "LiberaProceduralMaterialShader.h"
@@ -13,8 +14,8 @@
 namespace liberafx::godot_adapter::metaball_shaders {
 namespace {
 // Built once per process; released when the extension unloads, while the RenderingServer still exists.
-std::array<godot::Ref<godot::Shader>, 4> proceduralCpuShaders;
-std::array<godot::Ref<godot::Shader>, 4> proceduralGpuShaders;
+std::array<godot::Ref<godot::Shader>, 8> proceduralCpuShaders; // the second half reads LOD Fade (#285)
+std::array<godot::Ref<godot::Shader>, 8> proceduralGpuShaders;
 godot::Ref<godot::Shader> defaultGpu;
 
 auto make(const godot::String& code) -> godot::Ref<godot::Shader>
@@ -47,7 +48,7 @@ auto gpuVertexSource() -> godot::String
 constexpr auto proceduralFragmentSource = R"(
 void fragment() {
     ParticleMaterialValues particle = ParticleMaterialValues(vec4(0), COLOR, vec4(0), vec4(0), vec4(0), vec4(0), 0.0,
-        vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX));
+        vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * COLOR;
     ALBEDO = value.rgb;
     ALPHA = clamp(value.a, 0.0, 1.0);
@@ -71,12 +72,12 @@ auto defaultCpuMaterial() -> godot::Ref<godot::Material>
     return material;
 }
 
-auto proceduralCpuShader(bool additive, bool doubleSided) -> godot::Ref<godot::Shader>
+auto proceduralCpuShader(bool additive, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>
 {
-    auto& shader = proceduralCpuShaders[(additive ? 2 : 0) + (doubleSided ? 1 : 0)];
+    auto& shader = proceduralCpuShaders[(lodFade ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(proceduralHeader(additive, doubleSided) + godot::String(procedural_shader::kLbMaterial) +
+        shader = make(proceduralHeader(additive, doubleSided) + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
             proceduralFragmentSource);
     }
     return shader;
@@ -96,12 +97,12 @@ void fragment() {
     return defaultGpu;
 }
 
-auto proceduralGpuShader(bool additive, bool doubleSided) -> godot::Ref<godot::Shader>
+auto proceduralGpuShader(bool additive, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>
 {
-    auto& shader = proceduralGpuShaders[(additive ? 2 : 0) + (doubleSided ? 1 : 0)];
+    auto& shader = proceduralGpuShaders[(lodFade ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(proceduralHeader(additive, doubleSided) + gpuVertexSource() + godot::String(procedural_shader::kLbMaterial) +
+        shader = make(proceduralHeader(additive, doubleSided) + gpuVertexSource() + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
             proceduralFragmentSource);
     }
     return shader;

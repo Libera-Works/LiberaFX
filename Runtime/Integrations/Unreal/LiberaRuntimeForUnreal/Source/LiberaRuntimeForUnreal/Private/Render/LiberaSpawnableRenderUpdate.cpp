@@ -279,6 +279,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 ? LiberaDrawViews::Of(Owner, system.Placement.ViewToken, instance->Lod, system.Placement.LodEntry)
                 : TArray<LiberaDrawViews::FView>{};
             const auto perView = views.Num() > 1;
+            const auto materialFades = system.Placement.Slot.IsNone() &&
+                MaterialReadsLodFade(*instance, system.Placement.LodEntry, system, system.ModelDraw);
+            if (materialFades) LiberaLodViews::MarkFades(instance->Lod, system.Placement.LodEntry);
             const auto variants = perView ? views.Num() : system.TargetSlot.IsNone()
                 ? LiberaLodViews::FadeVariants(instance->Lod, system.Placement.LodEntry) : 1;
             if (batch.bPerView != perView) batch.FadeVariants.Reset();
@@ -307,6 +310,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 if (drawn.Primitive) drawn.Primitive->SetViews(LiberaDrawViews::Filter());
                 if (drawn.GpuSpritePrimitive) drawn.GpuSpritePrimitive->SetViews(LiberaDrawViews::Filter());
                 if (drawn.MetaballPrimitive) drawn.MetaballPrimitive->SetViews(LiberaDrawViews::Filter());
+                ON_SCOPE_EXIT
+                {
+                    // After the update: it may have made the primitive.
+                    if (materialFades) SetMaterialLodFade(*instance, system.Placement.LodEntry, drawn);
+                };
                 if (system.bMetaball)
                 {
                     if (!UpdateCpuMetaball(*instance, drawnSystem, drawn, static_cast<int32>(particleCount))) return false;

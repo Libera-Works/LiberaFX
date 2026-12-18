@@ -71,9 +71,10 @@ auto makeMaterial(const MaterialChoice& choice, double metresPerUnit = 1.0) -> g
 // Built-in shaders. Each starts with the include text, so its helpers are the ones user materials use.
 auto defaultShader(bool additive) -> godot::Ref<godot::Shader>;
 // A CPU Procedural Material sprite: particle values from particle_material_values (6 texels per instance).
-auto proceduralCpuShader(bool additive) -> godot::Ref<godot::Shader>;
+// lodFade (here and below): the program has the LOD Fade operation (resolveMaterialFormat).
+auto proceduralCpuShader(bool additive, bool lodFade = false) -> godot::Ref<godot::Shader>;
 // A procedural model drawn by a CPU model renderer: the Procedural Material (or white) times the instance color.
-auto proceduralModelShader(bool additive, bool doubleSided) -> godot::Ref<godot::Shader>;
+auto proceduralModelShader(bool additive, bool doubleSided, bool lodFade = false) -> godot::Ref<godot::Shader>;
 auto includeText() -> godot::String;
 // Drops the cached built-in shaders (extension unload, before the RenderingServer goes away).
 void releaseShaders();

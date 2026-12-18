@@ -12,6 +12,7 @@ extends SceneTree
 #     transition: both cameras near see red; one moves to 30 m and fades it out (yellow) while the other still sees red;
 #     #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon (a second instance of the strip for the other camera);
 #     quality-lod-fade-gpu-ribbon.lfxp with GPU ribbons (RenderingDevice renderers: a second published image and node);
+#     #285 quality-lod-fade-material.lfxp and quality-lod-fade-material-gpu.lfxp: the Procedural Material reads it (§8.2.9);
 #     quality-lod-fade-gpu-decal.lfxp with GPU decals projected on a lit wall (a second decal set read back); every frame
 #     no pixel of the other group's colour (a copy that ignored culling showed to every camera);
 #   - #254/#258 quality-lod-skip-cpu-trail.lfxp / quality-lod-skip-gpu-trail.lfxp (RenderingDevice renderers), red
@@ -142,9 +143,11 @@ func run() -> void:
 	player.stop()
 	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade.lfxp")
 	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-ribbon.lfxp")
+	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-material.lfxp")
 	if RenderingServer.get_rendering_device() != null:
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-ribbon.lfxp")
+		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-material-gpu.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-decal.lfxp", true)
 		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon")
 		# the CPU trail sample's glow texture is procedural (a RenderingDevice too)

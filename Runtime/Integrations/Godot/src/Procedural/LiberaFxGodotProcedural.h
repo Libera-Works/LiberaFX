@@ -29,7 +29,7 @@ public:
         godot::Ref<godot::Mesh>& mesh, godot::Vector3& pivot) const -> bool;
     // A Procedural Material's blend (1 additive) and sidedness in a scope.
     auto resolveMaterialFormat(const std::uint8_t* container, std::uint64_t instance, const std::string& resourceId,
-        int& blend, bool& doubleSided) const -> bool;
+        int& blend, bool& doubleSided, bool* readsLodFade = nullptr) const -> bool;
     auto bindMaterial(const std::uint8_t* container, std::uint64_t instance,
         const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material) const -> bool;
 private:

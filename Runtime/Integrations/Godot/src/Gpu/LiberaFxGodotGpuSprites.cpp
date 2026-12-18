@@ -1,6 +1,7 @@
 // GPU sprites through materials (docs/design/sprite-materials.md): the sprite material of an emitter
 // (built-in default, Engine Material or procedural) and the recording of the sprite instance kernel,
 // which writes the quad MultiMesh buffer and the material's channel data texture.
+#include "../Render/LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotGpuDetail.h"
 
 namespace liberafx::godot_adapter {
@@ -11,7 +12,7 @@ using namespace gpu_detail;
 namespace
 {
 // Built once per process; released by releaseSpriteShaders when the extension unloads.
-std::array<Ref<Shader>, 2> spriteProceduralShaders;
+std::array<Ref<Shader>, 4> spriteProceduralShaders; // the second half reads LOD Fade (#285)
 } // namespace
 
 void releaseSpriteShaders()
@@ -19,16 +20,16 @@ void releaseSpriteShaders()
     for (auto& shader : spriteProceduralShaders) shader.unref();
 }
 
-auto makeSpriteProceduralShader(bool additive) -> Ref<Shader>
+auto makeSpriteProceduralShader(bool additive, bool lodFade) -> Ref<Shader>
 {
-    auto& shader = spriteProceduralShaders[additive ? 1 : 0];
+    auto& shader = spriteProceduralShaders[(lodFade ? 2 : 0) + (additive ? 1 : 0)];
     if (shader.is_null())
     {
         shader.instantiate();
         shader->set_code(String("shader_type spatial;\n"
             "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, ") +
             (additive ? "blend_add;\n" : "blend_mix;\n") + sprites::includeText() +
-            kLbParticleCustomSource + procedural_shader::kLbMaterial + R"(
+            lod_fade_material::declaration(lodFade) + kLbParticleCustomSource + procedural_shader::kLbMaterial + R"(
 uniform int libera_parts = 1;
 // #168 with a Sort Mode: the slot each instance draws (gpu-sprite-instances DrawnSlots), 1024 instances per row.
 uniform bool libera_sorted = false;
@@ -46,7 +47,7 @@ void fragment() {
     vec4 seed_alive = texelFetch(particle_state, base + ivec2(4, 0), 0);
     ParticleMaterialValues particle = ParticleMaterialValues(ParticleMaterialStandard(position_age.w, velocity_life.w, seed_alive.x),
         LiberaColor(), vec4(size_rotation.w, seed_alive.zw, 0.0), vec4(0), vec4(0), vec4(0), float(slot),
-        libera_rect_current, libera_rect_next, libera_times, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX));
+        libera_rect_current, libera_rect_next, libera_times, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     vec4 texel = vec4(1.0);
     if (pixel_count > 0) { texel = EvaluatePixel(UV, particle); texel.rgb *= pixel_emission; }
     vec4 value = texel * LiberaColor();

@@ -2,6 +2,7 @@
 // culls with (its Fixed package box; gpuDrawBounds and ignore-culling without one, which is always in view). On the
 // main thread, before present, the box is tested against the current camera's frustum; an emitter the Core tracker
 // skips keeps its simulation and particle publication, and present skips its Render Graph and instance writes.
+#include "../Render/LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotGpuImpl.h"
 #include "../Render/LiberaFxGodotLodViews.h"
 
@@ -29,7 +30,9 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
         // layer mask placeSortedDraws just set, which hides it). Decals and slot draws follow LOD themselves.
         // #249: a Render Graph that reads LOD Fade takes part in the transition window and gets the draw's value.
         // §8.2.8: per group of cameras that see different values (LiberaFxGodotGpuLodFade.cpp).
-        if (node && emitter.readsLodFade) lod_views::markFades(static_cast<std::uint64_t>(node->get_instance_id()));
+        // #285 (§8.2.9): or its material reads it, as a value of each group's instance.
+        emitter.materialReadsLodFade = materialReadsLodFade(emitter);
+        if (node && (emitter.readsLodFade || emitter.materialReadsLodFade)) lod_views::markFades(static_cast<std::uint64_t>(node->get_instance_id()));
         updateFadeVariants(emitter, node);
         if (emitter.decal) gpu_detail::updateGpuDecalGroups(emitter); // #258 one decal set per group of cameras
         // GPU ribbons: each topology node's own LOD Fade; #258 one copy per further group of cameras (quality-lod.md

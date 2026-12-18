@@ -7,6 +7,35 @@
 #include "Engine/StaticMesh.h"
 #include "SceneInterface.h"
 
+bool FLiberaSpawnableRenderState::FImpl::MaterialReadsLodFade(const FInstance& instance, int32 entry, const FCpuParticleDraw& system,
+    const FDraw& model) const
+{
+    // A slot is one texture for every view and decals are not per view: both read fully shown (§8.2.8).
+    if (!instance.Lod || entry == liberafx::levels::kLbNoLevels || !system.TargetSlot.IsNone() || system.bDecal) return false;
+    if (!system.ProceduralMaterial.IsEmpty())
+        return instance.Procedural && instance.Procedural->ReadsLodFade(system.ProceduralMaterial);
+    const auto reads = [](const FDraw& draw)
+    {
+        return draw.Materials.ContainsByPredicate([](const TStrongObjectPtr<UMaterialInterface>& material)
+            { return LiberaMaterialLodFade::Reads(material.Get()); });
+    };
+    return reads(system.SpriteMaterial) || reads(model);
+}
+
+void FLiberaSpawnableRenderState::FImpl::SetMaterialLodFade(const FInstance& instance, int32 entry,
+    LiberaCpuParticleRendering::FBatch& drawn) const
+{
+    double fade[4];
+    LiberaLodViews::LodFade(instance.Lod, entry, fade);
+    const auto stored = LiberaMaterialLodFade::Stored(fade);
+    LiberaCpuParticleRendering::ForEach(drawn, [&stored](LiberaCpuParticleRendering::FBatch& part)
+    {
+        if (part.Primitive) part.Primitive->SetLodFade(stored);
+        if (part.GpuSpritePrimitive) part.GpuSpritePrimitive->SetLodFade(stored);
+        if (part.MetaballPrimitive) part.MetaballPrimitive->SetLodFade(stored);
+    });
+}
+
 bool FLiberaSpawnableRenderState::FImpl::CreateGpuFadeVariant(FInstance& instance, int32 index, int32 variant,
     FInstance::FGpuFadeVariant& out)
 {
@@ -204,6 +233,9 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             auto* fadeRuntime = GpuModelRuntime(*instance, model.GpuIndex);
             const auto readsFade = fadeRuntime && (model.bRibbonSurface ? fadeRuntime->TopologyReadsLodFade(model.TopologyIndex)
                 : fadeRuntime->ReadsLodFade(model.FlowId));
+            const auto materialFades = model.Placement.Slot.IsNone() &&
+                MaterialReadsLodFade(*instance, model.Placement.LodEntry, model.Sprite, model.Draw);
+            if (materialFades) LiberaLodViews::MarkFades(instance->Lod, model.Placement.LodEntry);
             // #285: an entry that depends on the view gets one primitive per view instead while several views draw it,
             // each written with its view's camera and LOD Fade (a slot is one texture for every view).
             const auto views = NeedsViews(model.ViewDependent) && model.Placement.Slot.IsNone()
@@ -231,7 +263,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 else fadeRuntime->SetLodFade(model.FlowId, fade);
             }
             const auto groups = perView ? views.Num()
-                : readsFade ? LiberaLodViews::FadeVariants(instance->Lod, model.Placement.LodEntry) : 1;
+                : readsFade || materialFades ? LiberaLodViews::FadeVariants(instance->Lod, model.Placement.LodEntry) : 1;
             if (groups <= 1) instance->GpuFadeVariants.Remove(index);
             else
             {
@@ -260,6 +292,13 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 {
                     drawnPrimitive->SetViews(LiberaDrawViews::Filter());
                     if (group > 0 || perView) drawnPrimitive->RefreshBounds();
+                    if (materialFades)
+                    {
+                        const LiberaLodViews::FScopedVariant variant(group);
+                        double fade[4];
+                        LiberaLodViews::LodFade(instance->Lod, model.Placement.LodEntry, fade);
+                        drawnPrimitive->SetLodFade(LiberaMaterialLodFade::Stored(fade));
+                    }
                 }
                 write();
             };

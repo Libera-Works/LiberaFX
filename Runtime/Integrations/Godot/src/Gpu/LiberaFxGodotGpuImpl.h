@@ -78,6 +78,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     // sprite/model emitter; render thread: the Render Graph and instance passes of groups 1..; release: their nodes
     // (main) then device resources (render).
     void updateFadeVariants(Emitter& emitter, godot::GeometryInstance3D* node);
+    static auto materialReadsLodFade(Emitter& emitter) -> bool; // #285 (quality-lod.md §8.2.9)
     auto recordFadeVariants(godot::RenderingDevice& device, Emitter& emitter) -> bool;
     void releaseFadeVariants(EmitterResources& resources);
     void freeFadeVariants(godot::RenderingDevice& device, EmitterResources& resources);

@@ -15,6 +15,7 @@
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotSprites.h"
+#include "../Render/LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotQuality.h"
@@ -246,6 +247,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
     // Cached built-in shaders must go while the RenderingServer still exists (not at DLL unload).
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
         sprites::releaseShaders();
+        lod_fade_material::releaseShaders();
         gpu_runtime_detail::releaseSpriteShaders();
         metaball_shaders::releaseShaders();
         render_targets::shutdownLayers();

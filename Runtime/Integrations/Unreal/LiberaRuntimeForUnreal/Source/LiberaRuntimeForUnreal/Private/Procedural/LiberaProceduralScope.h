@@ -27,6 +27,7 @@ public:
     UStaticMesh* GetModelMesh(const FString& resourceId, FString& error);
     bool IsEmptyModel(const FString& resourceId) const; // a model of this scope without triangles now: nothing to draw
     bool IsAdditive(const FString& resourceId) const;   // a Procedural Material that blends additively
+    bool ReadsLodFade(const FString& resourceId) const; // #285: a Procedural Material with the LOD Fade operation
     bool GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const;
     bool BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material) const;
 private:

@@ -100,6 +100,18 @@ fireball layers of the reference effects (**ReferenceSmoke**, **ReferenceFire**,
   CPU, Direct and GPU Sprite Renderer. 0 (the default) turns a fade off. With a Material connected, use the
   operations above instead; the settings are refused there.
 
+## Fade at a LOD border {#lod-fade}
+
+**LOD Fade** tells the material how far this draw's [LOD transition](quality-lod.md#lod-fade) has gone in the view it is
+drawn in. It returns three channels: **fade** (1 = fully shown), **progress** (0 to 1 through the window) and
+**direction** (+1 coming in, −1 going out, 0 not switching). Take the fade with **Channel** and multiply your alpha by it.
+
+* A draw whose material has LOD Fade keeps drawing through the transition window, as one whose Render Graph reads it.
+* Each view has its own value: with split screen, one player can see the draw fade while another sees it fully. The
+  particles are evaluated once for all of them.
+* It is 1, 1, 0 (fully shown) in the editor's preview, in texture bakes, on ribbons (a ribbon draws the baked texture),
+  on decals and under a [render target](render-targets.md).
+
 ## Map the RGBA output
 
 A Procedural Material normally writes its colour: the **Output** operation's

@@ -422,7 +422,7 @@ auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, 
 }
 
 auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* container, std::uint64_t instance,
-    const std::string& resourceId, int& blend, bool& doubleSided) const -> bool
+    const std::string& resourceId, int& blend, bool& doubleSided, bool* readsLodFade) const -> bool
 {
     if (!impl_) return false;
     auto target = procedural_godot::Id{};
@@ -432,6 +432,8 @@ auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* contai
         if (scope->container != target || scope->instance != instance) continue;
         const auto found = scope->resources.find(resourceId);
         if (found == scope->resources.end() || !found->second || !found->second->native) return false;
+        if (readsLodFade) // #285
+            for (const auto& operation : found->second->native->operations()) *readsLodFade |= operation.kind == LIBERA_PIXEL_LOD_FADE;
         blend = found->second->native->definition().blend;
         doubleSided = found->second->native->definition().doubleSided;
         return true;

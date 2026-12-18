@@ -259,6 +259,7 @@ private:
         bool cameraSplit = false; // #285 split per camera: this instance shows to group 0's camera only
     };
     // #249: the key LOD and LOD Fade use for a CPU draw (its instance, or a group copy's draw).
+    static auto materialReadsLodFade(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool; // #285
     static auto lodKey(const CpuParticleRenderInstance& renderable) -> std::uint64_t
     {
         return renderable.fadeKey != 0 ? renderable.fadeKey : static_cast<std::uint64_t>(renderable.instance.get().get_id());

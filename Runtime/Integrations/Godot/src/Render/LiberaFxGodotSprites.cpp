@@ -1,4 +1,5 @@
 // Sprite materials and the channel data texture (docs/design/sprite-materials.md).
+#include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaProceduralMaterialShader.h"
 #include "LiberaSpriteInclude.h"
@@ -141,8 +142,9 @@ namespace
 {
 // Built once per process; released when the extension unloads, while the RenderingServer still exists.
 std::array<godot::Ref<godot::Shader>, 2> defaultShaders;
-std::array<godot::Ref<godot::Shader>, 2> proceduralCpuShaders;
-std::array<godot::Ref<godot::Shader>, 4> proceduralModelShaders;
+// The second half: the Procedural Material reads LOD Fade (#285).
+std::array<godot::Ref<godot::Shader>, 4> proceduralCpuShaders;
+std::array<godot::Ref<godot::Shader>, 8> proceduralModelShaders;
 } // namespace
 
 void releaseShaders()
@@ -194,12 +196,12 @@ void fragment() {
     return shader;
 }
 
-auto proceduralCpuShader(bool additive) -> godot::Ref<godot::Shader>
+auto proceduralCpuShader(bool additive, bool lodFade) -> godot::Ref<godot::Shader>
 {
-    auto& shader = proceduralCpuShaders[additive ? 1 : 0];
+    auto& shader = proceduralCpuShaders[(lodFade ? 2 : 0) + (additive ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(mode(additive) + includeText() + godot::String(procedural_shader::kLbMaterial) + R"(
+        shader = make(mode(additive) + includeText() + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) + R"(
 uniform sampler2D particle_material_values : filter_nearest, repeat_disable;
 uniform int particle_source_count = 1;
 // #151 fix 2b, drawn through the GPU sprite chain with a Sort Mode: the particle each instance draws (its slot,
@@ -216,7 +218,7 @@ void fragment() {
     ParticleMaterialValues p = ParticleMaterialValues(particle_value(index, 0), particle_value(index, 1),
         particle_value(index, 2), particle_value(index, 3), particle_value(index, 4), particle_value(index, 5),
         float(index % max(particle_source_count, 1)), libera_rect_current, libera_rect_next, libera_times,
-        LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX));
+        LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     vec4 value = EvaluatePixel(UV, p) * LiberaColor();
     ALBEDO = value.rgb * pixel_emission;
     ALPHA = clamp(value.a, 0.0, 1.0);
@@ -226,20 +228,20 @@ void fragment() {
     return shader;
 }
 
-auto proceduralModelShader(bool additive, bool doubleSided) -> godot::Ref<godot::Shader>
+auto proceduralModelShader(bool additive, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>
 {
-    auto& shader = proceduralModelShaders[(additive ? 2 : 0) + (doubleSided ? 1 : 0)];
+    auto& shader = proceduralModelShaders[(lodFade ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
         const auto header = godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled, depth_draw_never, ") +
             (additive ? "blend_add, " : "blend_mix, ") + (doubleSided ? "cull_disabled;\n" : "cull_back;\n");
-        shader = make(header + godot::String(procedural_shader::kLbMaterial) + R"(
+        shader = make(header + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) + R"(
 varying flat vec4 libera_color;
 uniform vec3 libera_pivot; // #181 GPU models: the Procedural Model's pivot (CPU models move it in their transforms)
 void vertex() { libera_color = INSTANCE_CUSTOM; VERTEX -= libera_pivot; }
 void fragment() {
     ParticleMaterialValues particle = ParticleMaterialValues(vec4(0), libera_color, vec4(0), vec4(0), vec4(0), vec4(0), 0.0,
-        vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX));
+        vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * libera_color;
     ALBEDO = value.rgb;
     ALPHA = clamp(value.a, 0.0, 1.0);

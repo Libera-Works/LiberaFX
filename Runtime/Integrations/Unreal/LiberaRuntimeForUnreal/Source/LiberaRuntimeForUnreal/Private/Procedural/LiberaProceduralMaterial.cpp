@@ -1,4 +1,5 @@
 #include "LiberaProceduralMaterial.h"
+#include "Render/LiberaMaterialLodFade.h"
 #include "Materials/Material.h"
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
@@ -199,6 +200,15 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         auto* metresPerUnit = NewObject<UMaterialExpressionScalarParameter>(material);
         metresPerUnit->ParameterName = TEXT("MetresPerUnit"); metresPerUnit->DefaultValue = 0.01f;
         expressions.AddExpression(metresPerUnit); addInput(TEXT("MetresPerUnit"), metresPerUnit);
+        // #285: LOD Fade as stored (zero = fully shown), from the primitive's Custom Primitive Data.
+        const TCHAR* fadeNames[] = {TEXT("LodFadeHidden"), TEXT("LodFadeRemaining"), TEXT("LodFadeDirection")};
+        for (auto lane = 0; lane < LiberaMaterialLodFade::kLbLanes; ++lane)
+        {
+            auto* value = NewObject<UMaterialExpressionScalarParameter>(material);
+            value->ParameterName = fadeNames[lane]; value->DefaultValue = 0;
+            value->bUseCustomPrimitiveData = true; value->PrimitiveDataIndex = static_cast<uint8>(LiberaMaterialLodFade::kLbFirstLane + lane);
+            expressions.AddExpression(value); addInput(fadeNames[lane], value);
+        }
         evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.outputRegister=(uint)Output;context.time=LocalTime;context.extraCount=(uint)ExtraCount;context.extraWidth=(uint)ExtraWidth; ParticleMaterialValues particle;");
         evaluator->Code += sprite ? TEXT("particle.index=(uint)(InstanceMisc.w+0.5);")
             : hasParticleValues ? TEXT("particle.index=(uint)(ParticleIndex+0.5);") : TEXT("particle.index=0.0;");
@@ -232,6 +242,7 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         }
         // Only sprites carry flipbook values; elsewhere a sprite cell is the whole texture.
         if (!sprite) evaluator->Code += TEXT("particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);");
+        evaluator->Code += TEXT("particle.lodFade=float4(LodFadeHidden,LodFadeRemaining,LodFadeDirection,0);");
         evaluator->Code += TEXT("particle.view=float4(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit,CameraDistance*MetresPerUnit,0,0);");
         evaluator->Code += sprite
             ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);")

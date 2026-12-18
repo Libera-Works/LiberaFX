@@ -463,6 +463,7 @@ struct EmitterFrame {
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     // #124: the Render View's projection in effect space (gpu-render-graph ViewProjection).
     std::array<float, 4> renderProjection{0.0f, 1.5707964f, 1.0f, 0.1f};
+    bool materialReadsLodFade = false; // #285: its material reads LOD Fade (checked each frame)
     // #249: the draw's LOD Fade (fade, progress, direction, 0) from lod_views (gpu-render-graph LodFade).
     std::array<float, 4> lodFade{1.0f, 1.0f, 0.0f, 0.0f};
     // §8.2.8: each group of cameras' LOD Fade (one entry while they agree; entry 0 is lodFade).

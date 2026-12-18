@@ -1,4 +1,5 @@
 // CPU particle batches: Render Graph evaluation into MultiMesh instance data and bounds.
+#include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotWorld.h"
@@ -133,6 +134,15 @@ auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable,
     return Result::Ok;
 }
 
+auto PackageRenderRenderer::materialReadsLodFade(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool
+{
+    // Only a draw with levels fades; a slot is one texture for every camera (§8.2.8).
+    if (!draw.sort.levels.table || draw.sort.levels.entry < 0 || renderable.renderTarget || renderable.layer) return false;
+    return lod_fade_material::reads(renderable.drawMaterial.is_valid() ? renderable.drawMaterial
+            : godot::Ref<godot::Material>(renderable.spriteMaterial)) ||
+        (draw.model && draw.proceduralModel.empty() && lod_fade_material::reads(renderable.modelMesh));
+}
+
 auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,
     const std::vector<CpuParticleDraw>& draws,
     std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result
@@ -192,6 +202,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             // The fused surface: its own draw transform, Render View and mesh (LiberaFxGodotCpuMetaball.cpp); #249 one
             // surface per group of cameras that see different LOD Fades, each shown to its group's cameras.
             const auto key = lodKey(renderable);
+            const auto materialFades = materialReadsLodFade(draw, renderable); // #285: each surface's own value
+            if (materialFades) lod_views::markFades(key);
             lod_views::splitsByFade(key);
             const auto groups = lod_views::fadeVariants(key);
             if (renderable.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
@@ -200,6 +212,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 const lod_views::ScopedVariant scoped(0);
                 const auto result = updateCpuMetaball(host, scope, draw, renderable, node);
                 if (result != Result::Ok) return result;
+                if (materialFades) lod_fade_material::apply(renderable.instance.get(), key);
             }
             auto container = std::array<std::uint8_t, 16>{};
             if (scope.kind == SpawnableScopeKind::Instance)
@@ -219,6 +232,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 const lod_views::ScopedVariant scoped(group);
                 const auto result = updateCpuMetaball(host, scope, draw, *slot, node);
                 if (result != Result::Ok) return result;
+                if (materialFades) lod_fade_material::apply(slot->instance.get(), key);
                 godot::RenderingServer::get_singleton()->instance_set_layer_mask(slot->instance.get(), lod_views::variantMask(key, group));
             }
             continue;
@@ -233,6 +247,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         // A slot is not per camera, and a slot layer view copies the main camera (#132): one set of render data there.
         const auto perCamera = (draw.viewDependent & kPerCamera) != 0 && !renderable.renderTarget && !renderable.layer &&
             cpuSpriteOnGpu(draw, renderable);
+        const auto materialFades = materialReadsLodFade(draw, renderable); // #285: each instance's own value
+        if (materialFades) lod_views::markFades(key);
         if (!renderable.renderTarget && !renderable.layer && !perCamera) lod_views::splitsByFade(key);
         const auto groups = perCamera ? lod_views::splitsByCamera(key, draw.sort.viewLayer)
             : renderable.renderTarget || renderable.layer ? 1 : lod_views::fadeVariants(key);
@@ -242,6 +258,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             const lod_views::ScopedVariant scoped(0);
             const auto result = updateCpuParticleDraw(host, scope, draw, renderable, node);
             if (result != Result::Ok) return result;
+            if (materialFades)
+            {
+                lod_fade_material::apply(renderable.instance.get(), key);
+                lod_fade_material::apply(renderable.mirrorInstance.get(), key);
+            }
         }
         if (perCamera && (groups > 1 || renderable.cameraSplit))
         {
@@ -281,6 +302,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             const lod_views::ScopedVariant scoped(group);
             const auto result = updateCpuParticleDraw(host, scope, draw, *slot, node);
             if (result != Result::Ok) return result;
+            if (materialFades)
+            {
+                lod_fade_material::apply(slot->instance.get(), key);
+                lod_fade_material::apply(slot->mirrorInstance.get(), key);
+            }
             auto* server = godot::RenderingServer::get_singleton();
             const auto mask = lod_views::variantMask(key, group);
             server->instance_set_layer_mask(slot->instance.get(), mask);
@@ -372,9 +398,10 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     {
         auto blend = 0;
         auto doubleSided = true;
-        if (procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided))
+        auto lodFade = false;
+        if (procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(blend == 1));
+            renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(blend == 1, lodFade));
             renderable.proceduralBlendResolved = true;
         }
     }
@@ -385,14 +412,15 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         auto pivot = godot::Vector3{};
         auto blend = 0;
         auto doubleSided = true;
+        auto lodFade = false;
         if (!procedural_ || !procedural_->resolveModelMesh(containerPtr, scope.instanceId, draw.proceduralModel, mesh, pivot) ||
             (!draw.proceduralMaterial.empty() &&
-                !procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided)))
+                !procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade)))
         {
             return Result::InvalidBinary;
         }
         renderable.spriteMaterial.instantiate();
-        renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided));
+        renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided, lodFade));
         draw_order::prioritize(renderable.spriteMaterial, draw.sort);
         renderable.drawMaterial = renderable.spriteMaterial;
         renderable.modelMesh = mesh;

@@ -179,10 +179,11 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         if (!procedural_ || renderable.spriteMaterial.is_null()) return Result::InvalidBinary;
         auto blend = 0;
         auto doubleSided = true;
+        auto lodFade = false;
         if (!renderable.proceduralBlendResolved &&
-            procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided))
+            procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            renderable.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(blend == 1, doubleSided));
+            renderable.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(blend == 1, doubleSided, lodFade));
             renderable.proceduralBlendResolved = true;
         }
         if (!procedural_->bindMaterial(containerPtr, scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))

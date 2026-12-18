@@ -4,6 +4,7 @@
 // and instance resources, and present runs the Render Graph and the instance pass once more per group with that
 // group's value. Group 0 is the emitter's own node and runs last, so its Render Graph outputs are what later passes
 // (publish) read.
+#include "../Render/LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotGpuImpl.h"
 #include "../Render/LiberaFxGodotLodViews.h"
 
@@ -143,8 +144,19 @@ auto ensureSpriteStorage(godot::RenderingDevice& device, const Emitter& emitter,
 
 } // namespace
 
+auto PackageGpuRenderer::Impl::materialReadsLodFade(Emitter& emitter) -> bool
+{
+    const auto& levels = emitter.sort.levels;
+    if (!levels.table || levels.entry < 0 || emitter.decal || emitter.target.renderTexture) return false;
+    auto& resources = emitter.particleResources();
+    if (lod_fade_material::reads(godot::Ref<godot::Material>(resources.material))) return true;
+    return emitter.model && emitter.proceduralModel.empty() && resources.multiMesh.is_valid() &&
+        lod_fade_material::reads(resources.multiMesh->get_mesh());
+}
+
 void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::GeometryInstance3D* node)
 {
+    const auto fades = emitter.readsLodFade || emitter.materialReadsLodFade;
     auto& resources = emitter.particleResources();
     const auto key = node ? static_cast<std::uint64_t>(node->get_instance_id()) : 0u;
     const auto presentable = node && !emitter.decal && !emitter.target.renderTexture &&
@@ -165,7 +177,7 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
         {
             emitter.viewCameras.push_back(cameras[index].camera);
             masks.push_back(cameras[index].mask);
-            if (emitter.readsLodFade)
+            if (fades)
                 for (auto lane = 0; lane < 4; ++lane)
                     emitter.lodFadeGroups[index][static_cast<std::size_t>(lane)] = static_cast<float>(cameras[index].fade[lane]);
         }
@@ -183,14 +195,14 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
     }
     else
     {
-        const auto eligible = presentable && emitter.readsLodFade;
+        const auto eligible = presentable && fades;
         if (eligible) lod_views::splitsByFade(key);
         groups = eligible ? lod_views::fadeVariants(key) : 1;
         // #249: the emitter's own node, too, is culled by its box while split (ignore-culling skips the layer test).
         if (groups > 1)
             if (auto* server = godot::RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), false);
         emitter.lodFadeGroups.assign(static_cast<std::size_t>(groups), std::array<float, 4>{1.0f, 1.0f, 0.0f, 0.0f});
-        for (auto group = 0; group < groups && node && emitter.readsLodFade; ++group)
+        for (auto group = 0; group < groups && node && fades; ++group)
         {
             const lod_views::ScopedVariant scoped(group);
             double fade[4];
@@ -231,6 +243,14 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
                     if (auto* server = godot::RenderingServer::get_singleton())
                         server->instance_set_ignore_culling(copy->get_instance(), false);
             }
+    const auto applyFade = [&](godot::GeometryInstance3D& drawn, std::size_t group)
+    {
+        if (!emitter.materialReadsLodFade || group >= emitter.lodFadeGroups.size()) return;
+        double fade[4];
+        std::copy(emitter.lodFadeGroups[group].begin(), emitter.lodFadeGroups[group].end(), fade);
+        lod_fade_material::apply(drawn.get_instance(), fade);
+    };
+    if (node) applyFade(*node, 0);
     // Each group's node sits where the emitter's does and shows to its group's cameras only.
     for (auto index = std::size_t{}; index < resources.fadeVariants.size(); ++index)
         if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(
@@ -238,6 +258,7 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
         {
             copy->set_global_transform(node->get_global_transform());
             copy->set_visible(node->is_visible());
+            applyFade(*copy, index + 1);
             copy->set_layer_mask(index + 1 < masks.size() ? masks[index + 1] : 0u);
             auto* instance = godot::Object::cast_to<godot::MultiMeshInstance3D>(copy);
             if (instance && instance->get_multimesh().is_valid() && resources.multiMesh.is_valid() &&

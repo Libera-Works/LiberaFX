@@ -66,7 +66,8 @@ When a camera crosses a LOD border, a draw that turns off or on there can fade i
 - **Fade** is 1 when the draw is fully shown. Coming in it rises from 0 to 1 over the Transition time; going out it falls from 1 to 0, and the draw keeps drawing (and building) until it reaches 0.
 - **Progress** goes from 0 to 1 through the window, and is 1 outside one. **Direction** is +1 coming in, −1 going out, 0 when not switching.
 - Only draws that change at that border take part; draws on at both sides are untouched. Going back across the border inside the window reverses from where the fade is.
-- A Render Graph without LOD Fade switches at once, as before. A quality tier change always switches at once.
+- A **Procedural Material** can read it instead, with its [LOD Fade operation](procedural-resources.md#lod-fade): cheaper with several views, because the particles are evaluated once for all of them.
+- A draw that reads LOD Fade in neither place switches at once, as before. A quality tier change always switches at once.
 - Only drawing changes: the simulation is the same, so a draw coming in already has its particles.
 - One value per draw and frame: with several cameras (split screen), the draw uses the camera that shows it most.
 

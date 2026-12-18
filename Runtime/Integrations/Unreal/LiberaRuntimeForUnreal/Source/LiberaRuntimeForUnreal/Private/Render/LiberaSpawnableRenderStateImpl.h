@@ -90,6 +90,7 @@ inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluat
 }
 
 #include "LiberaInstancedUsage.h"
+#include "LiberaMaterialLodFade.h"
 
 // #285 stage 2 (LiberaSpawnableRenderCpuModelsGpu.cpp): shared by the CPU sprite and model GPU chains.
 namespace LiberaCpuGpuFrames
@@ -807,6 +808,10 @@ struct FLiberaSpawnableRenderState::FImpl
     // #181: (re)creates the instanced primitive of a GPU Model entry drawing a Procedural Model with mesh.
     // #249: the primitive of one more group of views for a GPU model entry (its mesh, materials and placement with the
     // group's FadeToken).
+    // #285 (quality-lod.md §8.2.9): whether a draw's material reads LOD Fade, and the value its primitives hold for the
+    // group of views being built.
+    bool MaterialReadsLodFade(const FInstance& instance, int32 entry, const FCpuParticleDraw& system, const FDraw& model) const;
+    void SetMaterialLodFade(const FInstance& instance, int32 entry, LiberaCpuParticleRendering::FBatch& drawn) const;
     bool CreateGpuFadeVariant(FInstance& instance, int32 index, int32 variant, FInstance::FGpuFadeVariant& out);
     bool CreateGpuProceduralModel(FInstance& instance, int32 index, UStaticMesh* mesh);
     bool ReadGpuTopologyMaterial(const liberafx::gpu_payload::TopologyDraw& draw, int32 gpuIndex, int32 topologyIndex,

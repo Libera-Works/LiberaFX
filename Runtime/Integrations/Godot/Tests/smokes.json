@@ -758,6 +758,14 @@
           "to": "quality-lod-fade-gpu-decal.lfxp"
         },
         {
+          "from": "draw-order/quality-lod-fade-material.lfxp",
+          "to": "quality-lod-fade-material.lfxp"
+        },
+        {
+          "from": "draw-order/quality-lod-fade-material-gpu.lfxp",
+          "to": "quality-lod-fade-material-gpu.lfxp"
+        },
+        {
           "from": "draw-order/quality-lod-skip-cpu-trail.lfxp",
           "to": "quality-lod-skip-cpu-trail.lfxp"
         },

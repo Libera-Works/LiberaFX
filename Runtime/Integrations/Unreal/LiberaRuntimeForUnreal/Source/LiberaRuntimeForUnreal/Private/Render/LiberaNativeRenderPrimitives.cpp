@@ -6,6 +6,7 @@
 #include "LiberaGpuMetaballSurface.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "LiberaDrawViews.h"
+#include "LiberaMaterialLodFade.h"
 
 #include "LiberaSpawnableComponent.h"
 #include "Engine/StaticMesh.h"
@@ -44,6 +45,23 @@ static void SetProxyViews(FPrimitiveSceneDesc& scene, FLiberaDrawPlacement& plac
     {
         ENQUEUE_RENDER_COMMAND(LiberaPrimitiveViews)([proxy, views](FRHICommandListImmediate&) { proxy->Views = views; });
     }
+}
+
+// #285: the value's lanes of the primitive's Custom Primitive Data; kept for a proxy made later.
+static void SetLodFadeData(FPrimitiveSceneDesc& scene, FCustomPrimitiveData& data, FSceneInterface* target, const FVector3f& stored)
+{
+    check(IsInGameThread());
+    using namespace LiberaMaterialLodFade;
+    if (data.Data.IsEmpty() && stored.IsZero()) return; // never faded: zero is what the material reads already
+    if (data.Data.Num() < kLbFirstLane + kLbLanes) data.Data.SetNumZeroed(kLbFirstLane + kLbLanes);
+    auto changed = false;
+    for (auto lane = 0; lane < kLbLanes; ++lane)
+    {
+        auto& value = data.Data[kLbFirstLane + lane];
+        changed |= value != stored[lane];
+        value = stored[lane];
+    }
+    if (changed && target && scene.GetSceneProxy()) target->UpdateCustomPrimitiveData(&scene, data);
 }
 
 class FLiberaMutableInstanceDataSceneProxy final : public FInstanceDataSceneProxy
@@ -860,6 +878,16 @@ bool FLiberaNativeMeshPrimitive::HasSceneProxy() const
 void FLiberaNativeInstancedMeshPrimitive::SetViews(const FLiberaViewFilter& views)
 {
     SetProxyViews<FLiberaInstancedStaticMeshSceneProxy>(Impl->SceneDesc, Placement, views);
+}
+
+void FLiberaNativeInstancedMeshPrimitive::SetLodFade(const FVector3f& stored)
+{
+    SetLodFadeData(Impl->SceneDesc, Impl->CustomPrimitiveData, Impl->Scene, stored);
+}
+
+void FLiberaNativeRibbonPrimitive::SetLodFade(const FVector3f& stored)
+{
+    SetLodFadeData(SceneDesc, CustomPrimitiveData, Scene, stored);
 }
 
 void FLiberaNativeRibbonPrimitive::SetViews(const FLiberaViewFilter& views)

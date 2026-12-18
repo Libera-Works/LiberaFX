@@ -271,9 +271,11 @@ bool FLiberaLodViewTest::RunTest(const FString&)
 
     // #249 (§8.2.8) per-view LOD Fade: one view fades the sprite out while the other shows it fully. #258: the same for a
     // CPU ribbon (its strip is built once more for the other group of views) and a GPU strip ribbon (its Render Graph runs
-    // per view already).
+    // per view already). #285 (§8.2.9): the same from a Procedural Material's LOD Fade operation, CPU and GPU sprites: the
+    // value is in each group's primitive, the Render Graph does not read it.
     for (const auto* fixture :
-        {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-ribbon.lfxp"), TEXT("quality-lod-fade-gpu-ribbon.lfxp")})
+        {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-ribbon.lfxp"), TEXT("quality-lod-fade-gpu-ribbon.lfxp"),
+            TEXT("quality-lod-fade-material.lfxp"), TEXT("quality-lod-fade-material-gpu.lfxp")})
     {
         TArray<uint8> fadeBytes;
         if (!TestTrue(*FString::Printf(TEXT("Read %s"), fixture),

@@ -77,6 +77,8 @@ public:
     void SetVisible(bool visible);
     // #285: the views this primitive was built for, from the next rendered frame on (Placement.Views before Create).
     void SetViews(const FLiberaViewFilter& views);
+    // #285: the LOD Fade this primitive's material reads (LiberaMaterialLodFade::Stored), from the next rendered frame on.
+    void SetLodFade(const FVector3f& stored);
     void Remove();
     ~FLiberaNativeInstancedMeshPrimitive();
     int32 GetAllocatedInstanceCapacity() const;
@@ -158,6 +160,7 @@ public:
     void SetTransform(const FTransform& worldTransform);
     void SetVisible(bool visible);
     void SetViews(const FLiberaViewFilter& views); // #285, as FLiberaNativeInstancedMeshPrimitive
+    void SetLodFade(const FVector3f& stored);      // #285, likewise
     void Remove();
     // As FLiberaNativeInstancedMeshPrimitive::RefreshBounds (GPU metaball surfaces).
     void RefreshBounds();

@@ -450,11 +450,13 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
         // A procedural sprite blends as its material says.
         auto blend = 0;
         auto doubleSided = true;
+        auto lodFade = false;
         if (procedural.resolveMaterialFormat(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
-                emitter.instanceId, emitter.proceduralMaterial, blend, doubleSided))
+                emitter.instanceId, emitter.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend == 1, doubleSided)
-                : emitter.model ? sprites::proceduralModelShader(blend == 1, doubleSided) : makeSpriteProceduralShader(blend == 1);
+            const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend == 1, doubleSided, lodFade)
+                : emitter.model ? sprites::proceduralModelShader(blend == 1, doubleSided, lodFade)
+                : makeSpriteProceduralShader(blend == 1, lodFade);
             if (emitter.material->get_shader() != shader) emitter.material->set_shader(shader);
         }
         if (!procedural.bindMaterial(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
@@ -462,6 +464,15 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
         {
             godot::UtilityFunctions::push_error(godot::String("GPU Procedural Material is unavailable in this scope: ") + emitter.proceduralMaterial.c_str());
             return Result::InvalidBinary;
+        }
+        // The copies for other cameras (#249, #285) have materials of their own: the same program, time and textures.
+        for (auto& variant : emitter.particleResources().fadeVariants)
+        {
+            if (variant.material.is_null()) continue;
+            if (variant.material->get_shader() != emitter.material->get_shader()) variant.material->set_shader(emitter.material->get_shader());
+            if (!procedural.bindMaterial(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(), emitter.instanceId,
+                    emitter.proceduralMaterial, variant.material))
+                return Result::InvalidBinary;
         }
     }
     return Result::Ok;
