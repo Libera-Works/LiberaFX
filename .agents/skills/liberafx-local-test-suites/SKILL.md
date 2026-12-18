@@ -188,6 +188,12 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - Batchmode runs thousands of tiny frames. Set `Time.captureDeltaTime` when comparing numbers with UE or Godot.
   - D3D12 skips a draw when any declared SRV is unbound, so bind a stand-in.
 
+## What must match, and what only must not break (user, 2026-12-18)
+
+- **Exact (bit-identical where possible):** particle state, Render Graph outputs, instance and custom data handed to materials, and the numbers the LIBERA material helpers (exposure, LOD Fade) return. Test these by reading the values back, CPU vs GPU, batched vs unbatched, engine vs engine.
+- **With a tolerance:** final pixels. Pixel checks exist to catch draws that are missing, black or broken (a position-only test once passed while nothing was drawn); they never require cross-engine pixel equality (tone mapping, colour space, float vs half shaders and output formats differ). The engine image comparison only reports.
+- A helper's correctness is checked on its returned numbers, not on the final colour.
+
 ## Reporting
 
 - **Results.** Report pass and fail counts per engine. Name every failure that remains, with its cause or "not investigated".
