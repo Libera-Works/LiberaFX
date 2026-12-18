@@ -411,6 +411,9 @@ auto SpawnableHost::notifyEndRequestImpl(const SpawnableScope &scope,
   }
   auto result = state->pool->dispatchSignal(
       scope.instanceId, nodeId, host.rootAge, host.options.instructionBudget);
+  if (result == Result::NodeNotFound) {
+    return result; // #290: the instance has no such signal; nothing ran
+  }
   if (result == Result::Ok) {
     result = host.pump(host.rootAge);
   }

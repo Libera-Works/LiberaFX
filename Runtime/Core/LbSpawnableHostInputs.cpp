@@ -443,6 +443,11 @@ auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result 
   if (host.failure != Result::Ok) {
     return host.failure;
   }
+  // #290: a node the root does not have is the caller's mistake, as a wrong name is in fireGameSignalImpl.
+  auto entry = SignalHandle{};
+  if (const auto bound = host.rootInstance->bindSignal(nodeId, entry); bound != Result::Ok) {
+    return bound;
+  }
   auto result =
       host.rootInstance->setTimeContext(host.rootAge, host.frameDelta, host.realTimeAt(host.rootAge),
           host.realTimeAt(host.rootAge), host.realFrameDelta);
@@ -521,16 +526,12 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
     return host.failure;
   }
   // #196: a wrong name or value is the caller's mistake: rejected without running anything or failing the effect.
-  if (values || width) {
-    const auto checked = host.gameIo->checkSignal(name, values, width);
-    if (checked != Result::Ok) return checked;
-    if (host.valuedSignalFirings >= host.options.valuedSignalFiringsPerFrame) {
-      ++host.valuedSignalRejects;
-      return Result::QueueRejected;
-    }
-  } else if (const auto checked = host.gameIo->checkSignal(name, nullptr, 0);
-             checked == Result::InvalidValueType) {
+  if (const auto checked = host.gameIo->checkSignal(name, values, width); checked != Result::Ok) {
     return checked;
+  }
+  if (values && host.valuedSignalFirings >= host.options.valuedSignalFiringsPerFrame) {
+    ++host.valuedSignalRejects;
+    return Result::QueueRejected;
   }
   auto result =
       host.rootInstance->setTimeContext(host.rootAge, host.frameDelta);

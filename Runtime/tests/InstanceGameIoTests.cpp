@@ -200,6 +200,29 @@ void verifySignalValues(const std::filesystem::path& folder)
             values[0] == 2 && values[1] == 3 && values[2] == 1,
         "An Unreal position in cm must arrive as metres on the effect axes.");
 }
+// #290: a Signal the effect does not have is the caller's mistake: it says so, and the effect goes on.
+void verifyUnknownSignal(const std::filesystem::path& folder)
+{
+    auto host = Host(read(folder / "InstanceGameIo.lfxp"));
+    require(libera_spawnable_host_advance(host.value, 0, 0) == LIBERA_OK, "Unknown signal: initial advance failed.");
+    require(libera_spawnable_host_fire_game_signal(host.value, "spwan") == LIBERA_NODE_NOT_FOUND,
+        "A misspelled signal name must be reported.");
+    require(libera_spawnable_host_advance(host.value, 1.0 / 60, 1.0 / 60) == LIBERA_OK,
+        "A misspelled signal name ended the effect.");
+    require(spawn(host) != 0, "The effect no longer takes signals after a misspelled name.");
+    auto node = std::array<std::uint8_t, 16>{};
+    node.fill(0xff);
+    require(libera_spawnable_host_dispatch_signal(host.value, node.data()) == LIBERA_NODE_NOT_FOUND,
+        "An unknown signal node must be reported.");
+    require(libera_spawnable_host_advance(host.value, 2.0 / 60, 1.0 / 60) == LIBERA_OK,
+        "An unknown signal node ended the effect.");
+    const auto container = read(folder / "InstanceGameIo.container");
+    const auto instance = spawn(host);
+    require(libera_spawnable_host_notify_end_request(host.value, LIBERA_SPAWNABLE_SCOPE_INSTANCE, container.data(), instance,
+                node.data()) == LIBERA_NODE_NOT_FOUND, "An unknown signal node of an instance must be reported.");
+    require(libera_spawnable_host_advance(host.value, 3.0 / 60, 1.0 / 60) == LIBERA_OK,
+        "An unknown signal node of an instance ended the effect.");
+}
 }
 
 auto main() -> int
@@ -209,6 +232,7 @@ auto main() -> int
     try {
         verifyRootMatrix(folder);
         verifySignalValues(folder);
+        verifyUnknownSignal(folder);
         const auto bytes = read(std::filesystem::path(folder) / "InstanceGameIo.lfxp");
         const auto container = read(std::filesystem::path(folder) / "InstanceGameIo.container");
         require(container.size() == 16, "Invalid instance container identity.");

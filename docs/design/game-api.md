@@ -135,12 +135,14 @@ property set before Play returns `NotReady`.
 
 ### 1.6 Likely defects found while reading
 
-Each needs a failing test before a fix. They are independent of the new API and could be fixed first.
+They are independent of the new API. Stage 1 gives each a test that fails first, then the fix; the result is at the end
+of each item.
 
 1. **A misspelled Signal name ends the effect.** Without a value, an unknown name is not rejected up front:
    `fireGameSignalImpl` goes on, gets `NodeNotFound` and stores it as the host's permanent failure, so the next advance
    fails and the engine tears the effect down. With a value it is rejected harmlessly. The neighbouring comment says a
-   wrong name must not fail the effect.
+   wrong name must not fail the effect. *Confirmed and fixed in Core*, with the same fault in `dispatchSignal` and the
+   instance form of `notifyEndRequest` (an unknown node id). Test: `liberafx_instance_game_io_tests`.
 2. **A full event queue during a Signal** is stored as a permanent failure the same way; during an advance the same
    condition is recoverable.
 3. **Unreal's outer component overwrites the time scale.** It copies its own `PlayRate` to the inner component every
