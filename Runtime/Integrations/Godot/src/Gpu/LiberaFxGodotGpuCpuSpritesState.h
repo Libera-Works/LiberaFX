@@ -76,7 +76,7 @@ void main()
 }
 )LFX";
 
-// The compute pipelines every CPU sprite shares; created and freed on the render thread.
+// The compute pipelines every CPU sprite shares, made on the render thread; sharedCompute owns them (#304).
 struct Pipelines final {
     RenderingDevice* device = nullptr;
     RID renderShader, renderPipeline, spriteShader, spritePipeline, channelShader, channelPipeline;
@@ -87,22 +87,10 @@ struct Pipelines final {
     RID modelShader, modelPipeline, mirrorShader, mirrorPipeline; // #285 stage 2, created with the first model
     GpuParticleSortPipelines sort;
 
-    ~Pipelines()
-    {
-        if (!device) return;
-        sort.release(*device);
-        for (auto* rid : {&renderPipeline, &renderShader, &spritePipeline, &spriteShader, &channelPipeline, &channelShader,
-                 &batchPipeline, &batchShader, &valuesPipeline, &valuesShader,
-                 &modelPipeline, &modelShader, &mirrorPipeline, &mirrorShader})
-            if (rid->is_valid()) device->free_rid(*rid);
-    }
-
     auto createValues(String& error) -> Result
     {
         if (valuesPipeline.is_valid()) return Result::Ok;
-        auto sourceObject = Ref<RDShaderSource>{};
-        sourceObject.instantiate();
-        sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, R"(#version 450
+        return compute(R"(#version 450
 layout(local_size_x = 64) in;
 layout(set = 0, binding = 0, std430) restrict readonly buffer Values { vec4 data[]; } values;
 layout(set = 0, binding = 1, rgba32f) uniform restrict writeonly image2D target;
@@ -112,40 +100,18 @@ void main() {
     if (texel >= constants.texels) return;
     imageStore(target, ivec2(int(texel % 1536u), int(texel / 1536u)), values.data[texel]);
 }
-)");
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, sourceObject);
-        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-            return fail(error, "Godot could not compile the CPU sprite batch values copy", Result::NotReady);
-        valuesShader = device->shader_create_from_spirv(spirv, "LiberaFX CPU sprite batch values");
-        valuesPipeline = valuesShader.is_valid() ? device->compute_pipeline_create(valuesShader) : RID{};
-        return valuesPipeline.is_valid() ? Result::Ok : fail(error, "Godot could not create the CPU sprite batch values copy", Result::NotReady);
+)", "batch values copy", valuesShader, valuesPipeline, error);
     }
 
     auto createBatch(String& error) -> Result
     {
         if (batchPipeline.is_valid()) return Result::Ok;
-        auto sourceObject = Ref<RDShaderSource>{};
-        sourceObject.instantiate();
-        sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbGpuRenderGraphBatch);
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, sourceObject);
-        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-            return fail(error, "Godot could not compile the CPU sprite batch Render Graph", Result::NotReady);
-        batchShader = device->shader_create_from_spirv(spirv, "LiberaFX CPU sprite batch Render Graph");
-        batchPipeline = batchShader.is_valid() ? device->compute_pipeline_create(batchShader) : RID{};
-        return batchPipeline.is_valid() ? Result::Ok : fail(error, "Godot could not create the CPU sprite batch Render Graph", Result::NotReady);
+        return compute(liberafx::gpu::shaders::kLbGpuRenderGraphBatch, "batch Render Graph", batchShader, batchPipeline, error);
     }
 
     auto compute(const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
     {
-        auto sourceObject = Ref<RDShaderSource>{};
-        sourceObject.instantiate();
-        sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, sourceObject);
-        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-            return fail(error, String("Godot could not compile the CPU sprite ") + name, Result::NotReady);
-        shader = device->shader_create_from_spirv(spirv, String("LiberaFX CPU sprite ") + name);
-        pipeline = shader.is_valid() ? device->compute_pipeline_create(shader) : RID{};
-        return pipeline.is_valid() ? Result::Ok : fail(error, String("Godot could not create the CPU sprite ") + name, Result::NotReady);
+        return sharedCompute(*device, source, String("LiberaFX CPU sprite ") + name, shader, pipeline, error) ? Result::Ok : Result::NotReady;
     }
 
     auto create(String& error) -> Result

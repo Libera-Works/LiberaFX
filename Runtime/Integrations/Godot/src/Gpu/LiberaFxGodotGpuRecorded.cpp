@@ -11,31 +11,9 @@ auto PackageGpuRenderer::Impl::ensureTracePipeline(String& error) -> Result
     {
         return Result::Ok;
     }
-    if (!traceShader.is_valid())
-    {
-        auto source = Ref<RDShaderSource>{};
-        source.instantiate();
-        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
-            String(kLbComputeSource) /* the same interpreter: a nonzero TraceCount switches the trace on */);
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, source);
-        if (spirv.is_null())
-        {
-            return fail(error, "Could not compile LGPK execution evidence", Result::NotReady);
-        }
-        const auto message = spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
-        if (!message.is_empty())
-        {
-            return fail(error, "LGPK execution evidence: " + message, Result::NotReady);
-        }
-        traceShader = device->shader_create_from_spirv(spirv, "LiberaFX LGPK execution evidence");
-        if (!traceShader.is_valid())
-        {
-            return fail(error, "Could not create LGPK execution-evidence shader", Result::NotReady);
-        }
-    }
-    tracePipeline = device->compute_pipeline_create(traceShader);
-    return tracePipeline.is_valid() ? Result::Ok :
-        fail(error, "Could not create LGPK execution-evidence pipeline", Result::NotReady);
+    // The same interpreter (and the same shared program): a nonzero TraceCount switches the trace on.
+    return sharedCompute(*device, kLbComputeSource, "LiberaFX LGPK execution evidence", traceShader, tracePipeline, error)
+        ? Result::Ok : Result::NotReady;
 }
 
 auto PackageGpuRenderer::Impl::bindSelectedPresentation(Emitter& candidate, String& error) -> Result
@@ -46,33 +24,10 @@ auto PackageGpuRenderer::Impl::bindSelectedPresentation(Emitter& candidate, Stri
     }
     if (!selectedPublishPipeline.is_valid())
     {
-        if (!selectedPublishShader.is_valid())
-        {
-            auto source = Ref<RDShaderSource>{};
-            source.instantiate();
-            source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
-                String(kLbPublishSource).replace("#version 450", "#version 450\n#define LIBERA_GPU_SELECTED_IMAGE 1"));
-            const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, source);
-            if (spirv.is_null())
-            {
-                return fail(error, "Could not compile selected image publication", Result::NotReady);
-            }
-            const auto message = spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
-            if (!message.is_empty())
-            {
-                return fail(error, "Selected image publication: " + message, Result::NotReady);
-            }
-            selectedPublishShader = device->shader_create_from_spirv(spirv, "LiberaFX selected image publication");
-        }
-        if (!selectedPublishShader.is_valid())
-        {
-            return fail(error, "Could not create selected image publication shader", Result::NotReady);
-        }
-        selectedPublishPipeline = device->compute_pipeline_create(selectedPublishShader);
-        if (!selectedPublishPipeline.is_valid())
-        {
-            return fail(error, "Could not create selected image publication pipeline", Result::NotReady);
-        }
+        const auto source = String(kLbPublishSource).replace("#version 450", "#version 450\n#define LIBERA_GPU_SELECTED_IMAGE 1").utf8();
+        if (!sharedCompute(*device, source.get_data(), "LiberaFX selected image publication", selectedPublishShader,
+                selectedPublishPipeline, error))
+            return Result::NotReady;
     }
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(storageUniform(0, candidate.particles));
@@ -101,32 +56,8 @@ auto PackageGpuRenderer::Impl::setupRecordedReceipt(const Emitter& source, Emitt
 {
     if (!receiptPipeline.is_valid())
     {
-        if (!receiptShader.is_valid())
-        {
-            auto text = Ref<RDShaderSource>{};
-            text.instantiate();
-            text->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, kLbRecordedReceiptSource);
-            const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, text);
-            if (spirv.is_null())
-            {
-                return fail(error, "Could not compile actual particle receipt", Result::NotReady);
-            }
-            const auto message = spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
-            if (!message.is_empty())
-            {
-                return fail(error, "Actual particle receipt: " + message, Result::NotReady);
-            }
-            receiptShader = device->shader_create_from_spirv(spirv, "LiberaFX actual particle receipt");
-        }
-        if (!receiptShader.is_valid())
-        {
-            return fail(error, "Could not create actual receipt shader", Result::NotReady);
-        }
-        receiptPipeline = device->compute_pipeline_create(receiptShader);
-        if (!receiptPipeline.is_valid())
-        {
-            return fail(error, "Could not create actual receipt pipeline", Result::NotReady);
-        }
+        if (!sharedCompute(*device, kLbRecordedReceiptSource, "LiberaFX actual particle receipt", receiptShader, receiptPipeline, error))
+            return Result::NotReady;
     }
     auto zero = PackedByteArray{};
     if (zero.resize(36) != OK)

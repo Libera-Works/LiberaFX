@@ -2,6 +2,8 @@
 #include "LiberaFxGodotShaderCache.h"
 
 #include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 
 #include <atomic>
 #include <map>
@@ -51,6 +53,29 @@ auto key(const godot::Ref<godot::RDShaderSource>& source) -> std::string
     return text;
 }
 
+// #304 (sharedCompute). The lock covers entries: a device of its own may be used from another thread.
+struct SharedPrograms final {
+    std::mutex lock;
+    struct Program final {
+        godot::RID shader, pipeline;
+    };
+    std::map<std::pair<godot::RenderingDevice*, std::string>, Program> entries;
+    std::atomic<std::uint64_t> created{0}, reused{0};
+};
+
+// Leaked like cache(): releaseSharedCompute empties it while the device is alive.
+auto programs() -> SharedPrograms&
+{
+    static auto* instance = new SharedPrograms{};
+    return *instance;
+}
+
+void freeProgramsOnRenderThread()
+{
+    auto* server = godot::RenderingServer::get_singleton();
+    if (auto* device = server ? server->get_rendering_device() : nullptr) releaseSharedCompute(*device);
+}
+
 } // namespace shader_cache_detail
 
 using namespace shader_cache_detail;
@@ -79,6 +104,82 @@ auto cachedSpirv(godot::RenderingDevice& device, const godot::Ref<godot::RDShade
     if (spirv.is_null()) return spirv;
     std::lock_guard<std::mutex> guard(shared.lock);
     return shared.entries.emplace(std::move(entry), spirv).first->second;
+}
+
+auto sharedCompute(godot::RenderingDevice& device, const char* source, const godot::String& name, godot::RID& shader,
+    godot::RID& pipeline, godot::String& error) -> bool
+{
+    auto& shared = programs();
+    auto entry = std::make_pair(&device, std::string(source));
+    std::lock_guard<std::mutex> guard(shared.lock);
+    if (const auto found = shared.entries.find(entry); found != shared.entries.end())
+    {
+        shared.reused.fetch_add(1, std::memory_order_relaxed);
+        shader = found->second.shader;
+        pipeline = found->second.pipeline;
+        return true;
+    }
+    auto text = godot::Ref<godot::RDShaderSource>{};
+    text.instantiate();
+    text->set_stage_source(godot::RenderingDevice::SHADER_STAGE_COMPUTE, source);
+    const auto spirv = cachedSpirv(device, text);
+    const auto message = spirv.is_null() ? godot::String{}
+        : spirv->get_stage_compile_error(godot::RenderingDevice::SHADER_STAGE_COMPUTE);
+    if (spirv.is_null() || !message.is_empty())
+    {
+        error = godot::String("Godot could not compile ") + name + (message.is_empty() ? godot::String{} : ": " + message);
+        return false;
+    }
+    auto program = SharedPrograms::Program{};
+    program.shader = device.shader_create_from_spirv(spirv, name);
+    if (program.shader.is_valid()) program.pipeline = device.compute_pipeline_create(program.shader);
+    if (!program.pipeline.is_valid())
+    {
+        // Not stored: the next request tries again.
+        if (program.shader.is_valid()) device.free_rid(program.shader);
+        error = godot::String("Godot could not create ") + name;
+        return false;
+    }
+    shared.created.fetch_add(1, std::memory_order_relaxed);
+    shader = program.shader;
+    pipeline = program.pipeline;
+    shared.entries.emplace(std::move(entry), program);
+    return true;
+}
+
+void releaseSharedCompute(godot::RenderingDevice& device)
+{
+    auto& shared = programs();
+    std::lock_guard<std::mutex> guard(shared.lock);
+    for (auto entry = shared.entries.begin(); entry != shared.entries.end();)
+    {
+        if (entry->first.first != &device)
+        {
+            ++entry;
+            continue;
+        }
+        device.free_rid(entry->second.pipeline);
+        device.free_rid(entry->second.shader);
+        entry = shared.entries.erase(entry);
+    }
+}
+
+void releaseSharedCompute()
+{
+    auto* server = godot::RenderingServer::get_singleton();
+    if (!server) return; // the device went first and took its shaders and pipelines with it
+    server->call_on_render_thread(callable_mp_static(&freeProgramsOnRenderThread));
+    server->force_sync();
+}
+
+auto sharedComputeCreated() -> std::uint64_t
+{
+    return programs().created.load(std::memory_order_relaxed);
+}
+
+auto sharedComputeReused() -> std::uint64_t
+{
+    return programs().reused.load(std::memory_order_relaxed);
 }
 
 auto shaderCacheCompiles() -> std::uint64_t

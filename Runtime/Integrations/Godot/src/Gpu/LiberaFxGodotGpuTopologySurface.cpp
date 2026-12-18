@@ -29,16 +29,7 @@ constexpr auto surfacePushBytes = 120u;
 
 auto compile(RenderingDevice& device, const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
 {
-    auto object = Ref<RDShaderSource>{};
-    object.instantiate();
-    object->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(device, object);
-    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-        return fail(error, String("Godot could not compile ") + name + (spirv.is_null() ? String{} :
-            ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
-    shader = device.shader_create_from_spirv(spirv, name);
-    pipeline = shader.is_valid() ? device.compute_pipeline_create(shader) : RID{};
-    return pipeline.is_valid() ? Result::Ok : fail(error, String("Godot could not create ") + name, Result::NotReady);
+    return liberafx::godot_adapter::sharedCompute(device, source, name, shader, pipeline, error) ? Result::Ok : Result::NotReady;
 }
 
 } // namespace

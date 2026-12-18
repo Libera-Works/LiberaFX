@@ -353,6 +353,13 @@ int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capaci
     }
     prepared.setThreads(godotThreads()); // #259: preparation, growth and freeing on the WorkerThreadPool
     const auto result = prepared.prepare(played.bytes, played.count, options);
+    if (result == Result::Ok)
+    {
+        // #304: the first play of a GPU effect also makes its compute programs; make them here, while the game loads.
+        auto package = SpawnablePackage{};
+        if (liberafx::loadSpawnablePackage(played.bytes, played.count, package) == Result::Ok)
+            PackageGpuRenderer::prewarmPrograms(package, textureBindings_);
+    }
     return code(result);
 }
 

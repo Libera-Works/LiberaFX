@@ -111,6 +111,8 @@ Dictionary LiberaEffectPlayer::_test_shader_cache()
     auto out = Dictionary{};
     out["compiles"] = static_cast<std::int64_t>(shaderCacheCompiles());
     out["hits"] = static_cast<std::int64_t>(shaderCacheHits());
+    out["programs"] = static_cast<std::int64_t>(sharedComputeCreated()); // #304: compute shaders + pipelines made
+    out["programs_reused"] = static_cast<std::int64_t>(sharedComputeReused());
     return out;
 }
 

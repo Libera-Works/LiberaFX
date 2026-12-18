@@ -426,6 +426,29 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
+    "gpu_start_programs_smoke": {
+      "$comment": "#304: compute shaders and pipelines are made once and shared: later players of a package make none, they outlive the last player, and prewarm_package makes them ahead of the first play (test hook _test_shader_cache).",
+      "files": [
+        {
+          "from": "gpu-procedural-model.lfxp",
+          "to": "gpu-procedural-model.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu-ribbon.lfxp",
+          "to": "per-view-gpu-ribbon.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "shader_cache_smoke": {
       "$comment": "#268: the Godot SPIR-V cache: a second player of a package compiles no compute shader and draws the same picture; 1000 ElementHits players compile only what the first did (test hook _test_shader_cache).",
       "files": [

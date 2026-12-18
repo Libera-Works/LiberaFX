@@ -19,23 +19,8 @@ using namespace godot;
 auto GpuBlendPipeline::create(RenderingDevice& device, String& error) -> Result
 {
     if (ready()) return Result::Ok;
-    auto source = Ref<RDShaderSource>{};
-    source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbGpuParticleBlend);
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
-    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-        return fail(error, String("Godot could not compile the GPU particle blend") + (spirv.is_null() ? String{} :
-            ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
-    shader = device.shader_create_from_spirv(spirv, "LiberaFX GPU particle blend");
-    pipeline = shader.is_valid() ? device.compute_pipeline_create(shader) : RID{};
-    return pipeline.is_valid() ? Result::Ok : fail(error, "Godot could not create the GPU particle blend", Result::NotReady);
-}
-
-void GpuBlendPipeline::release(RenderingDevice& device)
-{
-    if (pipeline.is_valid()) device.free_rid(pipeline);
-    if (shader.is_valid()) device.free_rid(shader);
-    pipeline = shader = RID{};
+    return liberafx::godot_adapter::sharedCompute(device, liberafx::gpu::shaders::kLbGpuParticleBlend, "LiberaFX GPU particle blend", shader, pipeline, error)
+        ? Result::Ok : Result::NotReady;
 }
 
 auto captureRenderPrevious(RenderingDevice& device, Emitter& emitter) -> bool

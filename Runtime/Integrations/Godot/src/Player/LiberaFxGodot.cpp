@@ -3,6 +3,7 @@
 #include "LiberaFxGodotGpuWorldBatch.h"
 #include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotGpuPool.h"
+#include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/project_settings.hpp>
@@ -255,6 +256,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         metaball_shaders::releaseShaders();
         render_targets::shutdownLayers();
         fluid_pool::shutdown(); // idle fluid grids and the shared fluid pipelines (#123)
+        releaseSharedCompute(); // #304: the compute programs every player shares, after everything that bound them
         unregisterLibraryLoader();
     }
 }

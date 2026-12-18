@@ -51,7 +51,6 @@ struct GpuConstraintPipelines {
 
     auto ready() const -> bool { return pipelines[Link].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // One emitter's solver resources: the Positions scratch (5 x capacity float4; contents need no init), the persistent

@@ -37,18 +37,7 @@ constexpr auto topologyMaterialSource =
 
 auto compile(RenderingDevice& device, const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
 {
-    auto object = Ref<RDShaderSource>{};
-    object.instantiate();
-    object->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(device, object);
-    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-    {
-        return fail(error, String("Godot could not compile ") + name + (spirv.is_null() ? String{} :
-            ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
-    }
-    shader = device.shader_create_from_spirv(spirv, name);
-    pipeline = shader.is_valid() ? device.compute_pipeline_create(shader) : RID{};
-    return pipeline.is_valid() ? Result::Ok : fail(error, String("Godot could not create ") + name, Result::NotReady);
+    return liberafx::godot_adapter::sharedCompute(device, source, name, shader, pipeline, error) ? Result::Ok : Result::NotReady;
 }
 
 auto buffer(RenderingDevice& device, std::uint64_t bytes) -> RID
@@ -104,34 +93,6 @@ auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Res
     auto result = createCustomPipelines(device, *this, error);
     if (result == Result::Ok) result = createTopologyRenderPipelines(device, *this, error);
     return result != Result::Ok ? result : createSurfacePipelines(device, *this, error);
-}
-
-void GpuTopologyPipelines::release(RenderingDevice& device)
-{
-    for (auto index = 0u; index < count; ++index)
-    {
-        if (pipelines[index].is_valid()) device.free_rid(pipelines[index]);
-        if (shaders[index].is_valid()) device.free_rid(shaders[index]);
-        pipelines[index] = shaders[index] = RID{};
-    }
-    for (auto index = 0u; index < customPipelines.size(); ++index)
-    {
-        if (customPipelines[index].is_valid()) device.free_rid(customPipelines[index]);
-        if (customShaders[index].is_valid()) device.free_rid(customShaders[index]);
-        customPipelines[index] = customShaders[index] = RID{};
-    }
-    for (auto index = 0u; index < renderPipelines.size(); ++index)
-    {
-        if (renderPipelines[index].is_valid()) device.free_rid(renderPipelines[index]);
-        if (renderShaders[index].is_valid()) device.free_rid(renderShaders[index]);
-        renderPipelines[index] = renderShaders[index] = RID{};
-    }
-    for (auto index = 0u; index < surfacePipelines.size(); ++index)
-    {
-        if (surfacePipelines[index].is_valid()) device.free_rid(surfacePipelines[index]);
-        if (surfaceShaders[index].is_valid()) device.free_rid(surfaceShaders[index]);
-        surfacePipelines[index] = surfaceShaders[index] = RID{};
-    }
 }
 
 auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const RID& particles,

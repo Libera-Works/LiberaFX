@@ -87,18 +87,8 @@ auto createTopologyRenderPipelines(RenderingDevice& device, GpuTopologyPipelines
     const char* names[] = {"LiberaFX GPU topology Render Evaluate", "LiberaFX GPU topology Render Frame"};
     for (auto index = 0u; index < 2u; ++index)
     {
-        auto source = Ref<RDShaderSource>{};
-        source.instantiate();
-        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, sources[index]);
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
-        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-            return fail(error, String("Godot could not compile ") + names[index] + (spirv.is_null() ? String{} :
-                ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
-        pipelines.renderShaders[index] = device.shader_create_from_spirv(spirv, names[index]);
-        pipelines.renderPipelines[index] = pipelines.renderShaders[index].is_valid()
-            ? device.compute_pipeline_create(pipelines.renderShaders[index]) : RID{};
-        if (!pipelines.renderPipelines[index].is_valid())
-            return fail(error, String("Godot could not create ") + names[index], Result::NotReady);
+        if (!liberafx::godot_adapter::sharedCompute(device, sources[index], names[index], pipelines.renderShaders[index], pipelines.renderPipelines[index], error))
+            return Result::NotReady;
     }
     return Result::Ok;
 }

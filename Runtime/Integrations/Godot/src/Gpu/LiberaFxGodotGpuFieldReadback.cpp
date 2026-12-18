@@ -96,23 +96,8 @@ private:
 
 auto GpuFieldReducePipeline::create(RenderingDevice& device, String& error) -> Result
 {
-    auto source = Ref<RDShaderSource>{};
-    source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbGpuFieldReduce);
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
-    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-        return fail(error, "Godot could not compile the GPU Field reduction" + (spirv.is_null() ? String{} :
-            ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
-    shader = device.shader_create_from_spirv(spirv, "LiberaFX GPU Field reduction");
-    pipeline = shader.is_valid() ? device.compute_pipeline_create(shader) : RID{};
-    return pipeline.is_valid() ? Result::Ok : fail(error, "Godot could not create the GPU Field reduction", Result::NotReady);
-}
-
-void GpuFieldReducePipeline::release(RenderingDevice& device)
-{
-    if (pipeline.is_valid()) device.free_rid(pipeline);
-    if (shader.is_valid()) device.free_rid(shader);
-    pipeline = shader = RID{};
+    return liberafx::godot_adapter::sharedCompute(device, liberafx::gpu::shaders::kLbGpuFieldReduce, "LiberaFX GPU Field reduction", shader, pipeline, error)
+        ? Result::Ok : Result::NotReady;
 }
 
 auto createFieldReadback(RenderingDevice& device, const GpuFieldSourceConfig& config,

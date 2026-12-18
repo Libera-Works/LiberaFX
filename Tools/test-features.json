@@ -1316,7 +1316,9 @@
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpu.cpp",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuCreate.cpp",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotShaderCache.*",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuPrograms.cpp",
         "Runtime/Integrations/Godot/Tests/shader_cache_smoke.gd",
+        "Runtime/Integrations/Godot/Tests/gpu_start_programs_smoke.gd",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpu.h",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDetail.h",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuImpl.*",
@@ -1408,7 +1410,7 @@
           "Libera.Runtime.Spawnable.GpuFixture",
           "Libera.Runtime.Spawnable.RootGpuFixture"
         ],
-        "godot": ["gpu_canonical", "gpu_scope_smoke", "shader_cache_smoke"],
+        "godot": ["gpu_canonical", "gpu_scope_smoke", "shader_cache_smoke", "gpu_start_programs_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaGpuVerification.Run",
           "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run",

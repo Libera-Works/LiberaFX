@@ -316,7 +316,7 @@ LIBERA FX が自分でスレッドを作ることはありません。
 | --- | --- | --- |
 | Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `PrewarmEffect()` を呼びます。 | Spawnable コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
 | Unreal | 割り当て済み `.lfxp` パッケージは Spawnable コンポーネントが `BeginPlay` で準備します。動的に割り当てる場合は `PrewarmEffect` を呼びます。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**、**Use Shared Simulation**。 |
-| Godot | シーンツリー内のプレイヤーで `prewarm_package(bytes, capacity, workers)` を呼びます。 | `play_package` より前に同時再生数を予約します。通常の処理は共有実行し、明示的な `advance(delta)` は即時実行します。 |
+| Godot | シーンツリー内のプレイヤーで `prewarm_package(bytes, capacity, workers)` を呼びます。 | `play_package` より前に同時再生数を予約します。通常の処理は共有実行し、明示的な `advance(delta)` は即時実行します。GPU パーティクルでは compute シェーダーもここで作り、すべてのプレイヤーで共有します。呼ばないと最初の `play_package` で作るため、その間ゲームが待ちます。 |
 
 ここでの容量は、パーティクル数ではなく**エフェクトの同時再生数**です。
 

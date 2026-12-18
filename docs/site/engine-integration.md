@@ -353,7 +353,7 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 | --- | --- | --- |
 | Unity | Assigned scene effects prepare in `Awake`; call `PrewarmEffect()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |
 | Unreal | Assigned `.lfxp` packages are prepared by the Spawnable component during `BeginPlay`; call `PrewarmEffect` for dynamically assigned packages. | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
-| Godot | Call `prewarm_package(bytes, capacity, workers)` on an in-tree player. | Reserve the needed concurrent playback count before `play_package`. Normal processing shares simulation; explicit `advance(delta)` stays immediate. |
+| Godot | Call `prewarm_package(bytes, capacity, workers)` on an in-tree player. | Reserve the needed concurrent playback count before `play_package`. Normal processing shares simulation; explicit `advance(delta)` stays immediate. For GPU particles it also makes the compute shaders, which every player then shares; without it the first `play_package` makes them and the game waits. |
 
 Capacity means simultaneous effect playbacks, not the number of particles.
 

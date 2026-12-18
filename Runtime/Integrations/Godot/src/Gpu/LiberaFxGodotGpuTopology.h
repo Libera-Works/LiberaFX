@@ -185,7 +185,6 @@ struct GpuTopologyPipelines {
 
     auto ready() const -> bool { return pipelines[publish].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // Custom Topology: compiles its pipelines, allocates one draw's buffers, records its passes (in place

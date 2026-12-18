@@ -18,24 +18,8 @@ namespace event_spawn = liberafx::gpu::event_spawn;
 
 auto GpuEventSpawnPipeline::create(RenderingDevice& device, String& error) -> Result
 {
-    auto source = Ref<RDShaderSource>{};
-    source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbGpuParticlePrepareSpawn);
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
-    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-        return fail(error, String("Godot could not compile PrepareSpawn") + (spirv.is_null() ? String{} :
-            ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
-    shader = device.shader_create_from_spirv(spirv, "LiberaFX GPU PrepareSpawn");
-    pipeline = shader.is_valid() ? device.compute_pipeline_create(shader) : RID{};
-    if (!pipeline.is_valid()) return fail(error, "Godot could not create PrepareSpawn", Result::NotReady);
-    return Result::Ok;
-}
-
-void GpuEventSpawnPipeline::release(RenderingDevice& device)
-{
-    if (pipeline.is_valid()) device.free_rid(pipeline);
-    if (shader.is_valid()) device.free_rid(shader);
-    pipeline = shader = RID{};
+    return liberafx::godot_adapter::sharedCompute(device, liberafx::gpu::shaders::kLbGpuParticlePrepareSpawn, "LiberaFX GPU PrepareSpawn", shader, pipeline, error)
+        ? Result::Ok : Result::NotReady;
 }
 
 auto prepareEventSpawnPipeline(RenderingDevice& device, GpuEventSpawnPipeline& pipeline, const std::vector<Emitter>& emitters,

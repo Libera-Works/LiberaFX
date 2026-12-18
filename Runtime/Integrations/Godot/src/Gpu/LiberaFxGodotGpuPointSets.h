@@ -70,7 +70,6 @@ struct GpuPointSetPipelines {
     std::array<godot::RID, count> shaders{}, pipelines{};
     auto ready() const -> bool { return pipelines[install].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // Render thread: compiles the pipelines when an emitter or a template publishes a Point Set.

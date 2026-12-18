@@ -30,7 +30,6 @@ struct GpuMetaballPipelines {
 
     auto ready() const -> bool { return pipelines[publish].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // One emitter's surface: persistent buffers (Bounds 16 uint, Grid maxRes^3 x 5 uint, DrawArgs 4 uint,

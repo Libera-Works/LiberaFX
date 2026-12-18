@@ -58,7 +58,6 @@ struct GpuParticleGatherState {
 struct GpuFieldGatherPipeline {
     godot::RID shader, pipeline;
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // Render thread: one grid and its uniform set per Particle Field against the emitter's buffers.

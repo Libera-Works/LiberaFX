@@ -315,39 +315,11 @@ PackageGpuRenderer::Impl::~Impl()
         {
             release(buffer);
         }
-        topologyPipelines.release(*device);
-        metaballPipelines.release(*device);
-        constraintPipelines.release(*device);
-        sortPipelines.release(*device);
-        livePipelines.release(*device);
-        fieldReducePipeline.release(*device);
-        fieldGatherPipeline.release(*device);
-        pointSetPipelines.release(*device);
-        eventSpawnPipeline.release(*device); // #212
-        blendPipeline.release(*device); // #250
-        release(renderPipeline);
-        release(renderShader);
-        release(modelPipeline);
-        release(modelShader);
-        release(spritePipeline);
-        release(spriteShader);
-        release(channelPipeline);
-        release(channelShader);
-        release(publishPipeline);
-        release(publishShader);
-        release(selectedPublishPipeline);
-        release(selectedPublishShader);
         release(fieldSampler);
         release(emptyField);
-        release(pipeline);
-        release(shader);
-        release(tracePipeline);
-        release(traceShader);
-        release(receiptPipeline);
-        release(receiptShader);
         return Result::Ok;
     }, error);
-    // The RenderingServer owns the global device; never delete it.
+    // The RenderingServer owns the global device; never delete it. The compute programs stay for the next player (#304).
 }
 
 } // namespace liberafx::godot_adapter

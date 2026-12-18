@@ -17,7 +17,6 @@ struct GpuEventSpawnPipeline {
     const std::array<godot::RID, 3>* standIns = nullptr;
     auto ready() const -> bool { return pipeline.is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // Render thread: compiles PrepareSpawn when an emitter or a template spawns per GPU event.

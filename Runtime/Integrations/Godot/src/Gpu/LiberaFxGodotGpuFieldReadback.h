@@ -60,7 +60,6 @@ struct GpuFieldReadbackState {
 struct GpuFieldReducePipeline {
     godot::RID shader, pipeline;
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // Render thread: the cell table, without a reduction (Fluid 3D's Collect fills it).

@@ -26,7 +26,7 @@ struct Shared final
     RID shader, pipeline, sampler, white;
     ~Shared()
     {
-        for (const auto& rid : {pipeline, shader, sampler, white})
+        for (const auto& rid : {sampler, white}) // sharedCompute owns the shader and its pipeline (#304)
         {
             if (device && rid.is_valid())
             {
@@ -48,16 +48,10 @@ auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shar
     }
     auto shared = std::make_shared<Shared>();
     shared->device = &device;
-    auto source = Ref<RDShaderSource>{}; source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(procedural_shader::kLbSource));
-    auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
-    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+    if (!sharedCompute(device, procedural_shader::kLbSource, "Libera FX procedural", shared->shader, shared->pipeline, detail))
     {
-        detail = spirv.is_valid() ? spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE) : String("Cannot compile procedural shader.");
         return {};
     }
-    shared->shader = device.shader_create_from_spirv(spirv, "Libera FX procedural");
-    shared->pipeline = shared->shader.is_valid() ? device.compute_pipeline_create(shared->shader) : RID{};
     auto format = Ref<RDTextureFormat>{}; format.instantiate();
     format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
     format->set_width(1); format->set_height(1); format->set_depth(1); format->set_array_layers(1); format->set_mipmaps(1);

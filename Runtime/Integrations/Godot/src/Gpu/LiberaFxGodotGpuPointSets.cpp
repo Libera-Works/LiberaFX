@@ -152,29 +152,10 @@ auto GpuPointSetPipelines::create(RenderingDevice& device, String& error) -> Res
         "GPU Point Set topology Count", "GPU Point Set topology Scan", "GPU Point Set topology Write", "GPU Point Set Install"};
     for (auto index = 0u; index < count; ++index)
     {
-        auto source = Ref<RDShaderSource>{};
-        source.instantiate();
-        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, sources[index]);
-        const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
-        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-            return fail(error, String("Godot could not compile the ") + names[index] + (spirv.is_null() ? String{} :
-                ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
-        shaders[index] = device.shader_create_from_spirv(spirv, String("LiberaFX ") + names[index]);
-        pipelines[index] = shaders[index].is_valid() ? device.compute_pipeline_create(shaders[index]) : RID{};
-        if (!pipelines[index].is_valid())
-            return fail(error, String("Godot could not create the ") + names[index], Result::NotReady);
+        if (!liberafx::godot_adapter::sharedCompute(device, sources[index], String("LiberaFX ") + names[index], shaders[index], pipelines[index], error))
+            return Result::NotReady;
     }
     return Result::Ok;
-}
-
-void GpuPointSetPipelines::release(RenderingDevice& device)
-{
-    for (auto index = 0u; index < count; ++index)
-    {
-        if (pipelines[index].is_valid()) device.free_rid(pipelines[index]);
-        if (shaders[index].is_valid()) device.free_rid(shaders[index]);
-        pipelines[index] = shaders[index] = RID{};
-    }
 }
 
 auto preparePointSetPipelines(RenderingDevice& device, GpuPointSetPipelines& pipelines, const std::vector<Emitter>& emitters,

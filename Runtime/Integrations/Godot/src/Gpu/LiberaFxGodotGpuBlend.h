@@ -16,7 +16,6 @@ struct GpuBlendPipeline {
     godot::RID shader, pipeline;
     auto ready() const -> bool { return pipeline.is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // Render thread, just before the emitter's last step of an advance: the particles become the previous step.

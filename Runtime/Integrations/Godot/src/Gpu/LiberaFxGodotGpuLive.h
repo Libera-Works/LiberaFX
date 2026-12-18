@@ -26,7 +26,6 @@ struct GpuLivePipelines {
 
     auto ready() const -> bool { return pipelines[Compact].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // One emitter's live draw. The buffers come with the first present (render thread); every camera group's copy

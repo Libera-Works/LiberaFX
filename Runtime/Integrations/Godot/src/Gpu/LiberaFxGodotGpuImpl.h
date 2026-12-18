@@ -18,6 +18,8 @@ using namespace gpu_runtime_detail;
 struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRenderer::Impl> {
     Ref<detail::GpuRenderTaskQueue> queue;
     godot::RenderingDevice* device = nullptr;
+    // The compute programs below are shared by every player and owned by sharedCompute (LiberaFxGodotShaderCache.h, #304):
+    // never free them here.
     godot::RID shader;
     godot::RID pipeline;
     godot::RID traceShader;
@@ -144,6 +146,9 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
 #endif
 
     void releaseResources(EmitterResources& emitter);
+
+    // Render thread (LiberaFxGodotGpuPrograms.cpp): the programs the emitters and templates need.
+    auto createPrograms(bool fixedStep, String& error) -> Result;
 
     // Main thread, each advance (#82 W8-5, as Unreal's render update): registers every GPU Field
     // source, enables its reduction while a Field collects its tags, hands fresh points to the host

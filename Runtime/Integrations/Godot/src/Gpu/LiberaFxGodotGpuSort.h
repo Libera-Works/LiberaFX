@@ -28,7 +28,6 @@ struct GpuParticleSortPipelines {
 
     auto ready() const -> bool { return pipelines[Scatter].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-    void release(godot::RenderingDevice& device);
 };
 
 // One emitter's draw order. order: the sorted (key, slot) table (8 bytes per entry of a power-of-two table), or one

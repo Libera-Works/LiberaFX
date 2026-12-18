@@ -81,7 +81,10 @@ func run() -> void:
 	check(int(before.compiles) > 0, "the first player compiled its shaders through the cache")
 	check(int(after.compiles) == int(before.compiles), "the second player compiles no shader (%d new)" %
 		(int(after.compiles) - int(before.compiles)))
-	check(int(after.hits) > int(before.hits), "the second player reuses the cached shaders")
+	# #304: the whole program (shader and pipeline) is reused, so the SPIR-V is not even asked for again.
+	check(int(after.hits) + int(after.programs_reused) > int(before.hits) + int(before.programs_reused),
+		"the second player reuses the first one's shaders")
+	check(int(after.programs) == int(before.programs), "the second player makes no shader or pipeline")
 	check(first_lit > 100, "the first player draws (%d lit pixels)" % first_lit)
 	check(first_image.get_data() == second_image.get_data(), "the second player draws the same picture (%d vs %d lit pixels)" %
 		[second_lit, first_lit])

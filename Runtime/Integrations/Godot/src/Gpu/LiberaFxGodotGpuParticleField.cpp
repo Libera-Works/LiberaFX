@@ -76,23 +76,8 @@ auto GpuParticleGatherState::consume(std::vector<std::uint32_t>& out) -> bool
 
 auto GpuFieldGatherPipeline::create(RenderingDevice& device, String& error) -> Result
 {
-    auto source = Ref<RDShaderSource>{};
-    source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbGpuFieldGatherGather);
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
-    if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-        return fail(error, "Godot could not compile the Particle Field gather" + (spirv.is_null() ? String{} :
-            ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);
-    shader = device.shader_create_from_spirv(spirv, "LiberaFX Particle Field gather");
-    pipeline = shader.is_valid() ? device.compute_pipeline_create(shader) : RID{};
-    return pipeline.is_valid() ? Result::Ok : fail(error, "Godot could not create the Particle Field gather", Result::NotReady);
-}
-
-void GpuFieldGatherPipeline::release(RenderingDevice& device)
-{
-    if (pipeline.is_valid()) device.free_rid(pipeline);
-    if (shader.is_valid()) device.free_rid(shader);
-    pipeline = shader = RID{};
+    return liberafx::godot_adapter::sharedCompute(device, liberafx::gpu::shaders::kLbGpuFieldGatherGather, "LiberaFX Particle Field gather", shader, pipeline, error)
+        ? Result::Ok : Result::NotReady;
 }
 
 auto setupParticleFields(RenderingDevice& device, const GpuFieldGatherPipeline& pipeline, const RID& particles, const RID& custom,
