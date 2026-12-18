@@ -61,6 +61,11 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
         return v;
     }
     uint b = a + 1u;
+    if (LiberaTopologyStripSegmentEmpty(LiberaTopologySurfacePosition(a), LiberaTopologySurfacePosition(b)))
+    {
+        valid = false; // #301: two points at the same place
+        return v;
+    }
     float t = float(smoothing + end) / float(steps);
     float3 derivative;
     float3 position = LiberaTopologyStripCurve(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(a, first, last, closed)),

@@ -137,6 +137,14 @@ uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
     return closed && last > first + 1u ? first + 1u : b;
 }
 
+// #301: a segment between two points at the same place (closer than the CPU strip's 1e-6, which collapses such points)
+// draws nothing: its curve has no length of its own, so its direction (and the side across it) only follows rounding
+// and turns over within the quad (a bow-tie). The strip runs on through the neighbouring segments as the CPU strip's.
+bool LiberaTopologyStripSegmentEmpty(vec3 a, vec3 b)
+{
+    return length(b - a) <= 0.000001;
+}
+
 vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 {
     float magnitude = length(v);
@@ -266,7 +274,13 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
         return v;
     }
     uint b = a + 1u;
-    float t = float(smoothing + end) / float(steps);
+    if (LiberaTopologyStripSegmentEmpty(LiberaTopologySurfacePosition(a), LiberaTopologySurfacePosition(b)))
+    {
+        valid = false; // #301: two points at the same place
+        return v;
+    }
+)LFX"
+R"LFX(    float t = float(smoothing + end) / float(steps);
     vec3 derivative;
     vec3 position = LiberaTopologyStripCurve(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(a, first, last, closed)),
         LiberaTopologySurfacePosition(a), LiberaTopologySurfacePosition(b),
@@ -277,8 +291,7 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     vec4 color = mix(_Points[a * 3u + 1u], _Points[b * 3u + 1u], t);
     float u = mix(strip.x, _Points[b * 3u + 2u].x, t);
     vec3 host = (pc.SimToHost*vec4(position, 1.0)).xyz;
-)LFX"
-R"LFX(    vec3 tangent = LiberaTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
+    vec3 tangent = LiberaTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
     // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer (orthographic, #124).
     vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;

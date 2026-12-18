@@ -36,6 +36,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     bool closed = LiberaTopologyStripClosed(strip);
     if (a < first || a >= last) return o;
     uint b = a + 1u;
+    if (LiberaTopologyStripSegmentEmpty(LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b))) return o; // #301
     float t = float(smoothing + end) / float(steps);
     float3 derivative;
     float3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed)),

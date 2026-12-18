@@ -18,3 +18,22 @@ add_test(NAME liberafx_ribbon_adapter_tests COMMAND liberafx_ribbon_adapter_test
 add_executable(liberafx_ribbon_topology_draw_matrix_tests tests/RibbonTopologyDrawMatrixTests.cpp)
 target_link_libraries(liberafx_ribbon_topology_draw_matrix_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_ribbon_topology_draw_matrix_tests COMMAND liberafx_ribbon_topology_draw_matrix_tests)
+# #301: hard ribbon geometry (a strip parallel or nearly parallel to the view, through or behind the camera, repeated
+# and folded points, widths 0 to huge) on the CPU strip (libera_ribbon_generate_strip) and on the GPU strip geometry,
+# compiled from GpuTopologyStrip.lsl itself as GpuReference.cmake does (tools-only: skipped without the .lsl sources).
+add_executable(liberafx_ribbon_degenerate_tests tests/RibbonDegenerateTests.cpp)
+target_link_libraries(liberafx_ribbon_degenerate_tests PRIVATE liberafx_runtime)
+set(LIBERAFX_RIBBON_STRIP_LSL "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuTopologyStrip/GpuTopologyStrip.lsl")
+if(EXISTS "${LIBERAFX_RIBBON_STRIP_LSL}")
+    set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated/ribbon-strip")
+    file(READ "${LIBERAFX_RIBBON_STRIP_LSL}" text)
+    string(REGEX REPLACE "([0-9]+\\.[0-9]+(e[-+]?[0-9]+)?)([^0-9a-zA-Z_])" "\\1f\\3" text "${text}")
+    string(REGEX REPLACE "\\.([xyzw][xyzw]+)([^a-zA-Z0-9_(])" ".\\1()\\2" text "${text}")
+    string(REGEX REPLACE "inout ([A-Za-z0-9_]+) " "\\1& " text "${text}")
+    string(REGEX REPLACE "([(,] *)out ([A-Za-z0-9_]+) " "\\1\\2& " text "${text}")
+    file(WRITE "${generated}/GpuTopologyStrip.lsl.inl" "${text}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LIBERAFX_RIBBON_STRIP_LSL}")
+    target_include_directories(liberafx_ribbon_degenerate_tests PRIVATE "${generated}" "${CMAKE_CURRENT_SOURCE_DIR}/Core/Gpu")
+    target_compile_definitions(liberafx_ribbon_degenerate_tests PRIVATE LIBERAFX_RIBBON_GPU_STRIP=1)
+endif()
+add_test(NAME liberafx_ribbon_degenerate_tests COMMAND liberafx_ribbon_degenerate_tests)

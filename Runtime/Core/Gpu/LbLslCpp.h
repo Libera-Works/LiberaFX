@@ -157,4 +157,10 @@ inline float length(const float2& v) { return std::sqrt(dot(v, v)); }
 inline float length(const float3& v) { return std::sqrt(dot(v, v)); }
 inline float length(const float4& v) { return std::sqrt(dot(v, v)); }
 inline float3 cross(const float3& a, const float3& b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+// #301: what the ribbon strip geometry (GpuTopology/GpuTopologyStrip.lsl) uses besides the above.
+inline float round(float v) { return std::nearbyint(v); }
+inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
+inline float3 lerp(const float3& a, const float3& b, float t) { return a + (b - a) * t; }
+inline float4 lerp(const float4& a, const float4& b, float t) { return a + (b - a) * t; }
+inline bool isfinite(float v) { return std::isfinite(v); }
 } // namespace liberafx::gpu_reference

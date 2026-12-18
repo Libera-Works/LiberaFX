@@ -136,6 +136,14 @@ uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
     return closed && last > first + 1u ? first + 1u : b;
 }
 
+// #301: a segment between two points at the same place (closer than the CPU strip's 1e-6, which collapses such points)
+// draws nothing: its curve has no length of its own, so its direction (and the side across it) only follows rounding
+// and turns over within the quad (a bow-tie). The strip runs on through the neighbouring segments as the CPU strip's.
+bool LiberaTopologyStripSegmentEmpty(vec3 a, vec3 b)
+{
+    return length(b - a) <= 0.000001;
+}
+
 vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 {
     float magnitude = length(v);
@@ -247,6 +255,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     bool closed = LiberaTopologyStripClosed(strip);
     if (a < first || a >= last) return o;
     uint b = a + 1u;
+    if (LiberaTopologyStripSegmentEmpty(LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b))) return o; // #301
     float t = float(smoothing + end) / float(steps);
     vec3 derivative;
     vec3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed)),
@@ -260,15 +269,15 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     vec3 host = (pc.SimToHost*vec4(position, 1.0)).xyz + pc.PreViewTranslation.xyz;
     vec3 tangent = LiberaTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
     // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer, -Forward (orthographic, #124).
-    vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
+)LFX"
+R"LFX(    vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;
     // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
     vec3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(asuint(strip.y)),
         LiberaTopologyStripUnpackNormal(asuint(_Points[b * 3u + 2u].y)), t, vec3(0.0, 0.0, 0.0));
     if (length(normal) > 0.000001) reference = (pc.SimToHost*vec4(normal, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
-)LFX"
-R"LFX(    float halfWidth = 0.5 * width * pc.WidthToHost;
+    float halfWidth = 0.5 * width * pc.WidthToHost;
     vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
@@ -433,6 +442,14 @@ uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
     return closed && last > first + 1u ? first + 1u : b;
 }
 
+// #301: a segment between two points at the same place (closer than the CPU strip's 1e-6, which collapses such points)
+// draws nothing: its curve has no length of its own, so its direction (and the side across it) only follows rounding
+// and turns over within the quad (a bow-tie). The strip runs on through the neighbouring segments as the CPU strip's.
+bool LiberaTopologyStripSegmentEmpty(vec3 a, vec3 b)
+{
+    return length(b - a) <= 0.000001;
+}
+
 vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 {
     float magnitude = length(v);
@@ -544,6 +561,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     bool closed = LiberaTopologyStripClosed(strip);
     if (a < first || a >= last) return o;
     uint b = a + 1u;
+    if (LiberaTopologyStripSegmentEmpty(LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b))) return o; // #301
     float t = float(smoothing + end) / float(steps);
     vec3 derivative;
     vec3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed)),
@@ -557,15 +575,15 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     vec3 host = (pc.SimToHost*vec4(position, 1.0)).xyz + pc.PreViewTranslation.xyz;
     vec3 tangent = LiberaTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
     // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer, -Forward (orthographic, #124).
-    vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
+)LFX"
+R"LFX(    vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;
     // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
     vec3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(asuint(strip.y)),
         LiberaTopologyStripUnpackNormal(asuint(_Points[b * 3u + 2u].y)), t, vec3(0.0, 0.0, 0.0));
     if (length(normal) > 0.000001) reference = (pc.SimToHost*vec4(normal, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
-)LFX"
-R"LFX(    float halfWidth = 0.5 * width * pc.WidthToHost;
+    float halfWidth = 0.5 * width * pc.WidthToHost;
     vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||

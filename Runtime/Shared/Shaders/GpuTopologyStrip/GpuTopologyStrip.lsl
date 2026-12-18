@@ -45,6 +45,14 @@ uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
     return closed && last > first + 1u ? first + 1u : b;
 }
 
+// #301: a segment between two points at the same place (closer than the CPU strip's 1e-6, which collapses such points)
+// draws nothing: its curve has no length of its own, so its direction (and the side across it) only follows rounding
+// and turns over within the quad (a bow-tie). The strip runs on through the neighbouring segments as the CPU strip's.
+bool LiberaTopologyStripSegmentEmpty(float3 a, float3 b)
+{
+    return length(b - a) <= 0.000001;
+}
+
 float3 LiberaTopologyStripSafeNormal(float3 v, float3 fallback)
 {
     float magnitude = length(v);

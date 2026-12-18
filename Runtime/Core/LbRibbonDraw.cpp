@@ -101,6 +101,7 @@ auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32
     {
         auto distance = 0.0;
         auto previousSide = Vec3{};
+        auto previousPlaneSide = Vec3{}; // #301: this plane's side at the previous point
         for (auto k = 0u; k < rings; ++k)
         {
             const auto seam = ring && k == count;
@@ -121,6 +122,13 @@ auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32
                 auto f = frame(points, previous, current, next, options, normals, &previousSide);
                 previousSide = f.side;
                 auto side = planeIndex == 0 ? f.side : normalized(cross(f.tangent, f.side));
+                // #301: the cross ribbon's second plane keeps its sign along the strip as the first does (a fold back
+                // reverses the tangent, which would turn tangent x side over and twist the quad into a bow-tie).
+                if (planeIndex == 1 && length(previousPlaneSide) > 1e-12 && frameDot(side, previousPlaneSide) < 0)
+                {
+                    side = {-side.x, -side.y, -side.z};
+                }
+                previousPlaneSide = side;
                 auto half = static_cast<double>(points[current].width) * 0.5;
                 auto l = Vec3{p.x - side.x * half, p.y - side.y * half, p.z - side.z * half};
                 auto r = Vec3{p.x + side.x * half, p.y + side.y * half, p.z + side.z * half};
