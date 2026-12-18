@@ -443,6 +443,18 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
     return code(result);
 }
 
+void LiberaEffectPlayer::complete_shared_frame(uint64_t generation, double elapsed, Result result)
+{
+    const auto completed = complete_shared(generation, elapsed, result);
+    if (completed == code(Result::Ok)) return;
+    const auto current = playback_ && generation == playbackGeneration_;
+    // An event handler stopped or restarted the player: nothing failed.
+    if (!current && completed == code(Result::NotReady) && gpuError_.is_empty()) return;
+    godot::UtilityFunctions::push_error(String("Libera FX package advance failed: ") + String::num_int64(completed) +
+        (gpuError_.is_empty() ? String() : String(": ") + gpuError_));
+    if (current) set_process(false);
+}
+
 void LiberaEffectPlayer::stop()
 {
     if (Thread::is_main_thread()) {

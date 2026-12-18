@@ -210,6 +210,8 @@ public:
     // #100: the native effect instance a LiberaFieldSource names in ignored_effects (null when not playing).
     const SpawnableHost* field_host() const { return playback_ && playback_->packageHost ? playback_->packageHost.get() : nullptr; }
     int complete_shared(uint64_t generation, double elapsed, Result result);
+    // #290: complete_shared for a frame nobody asked for: a failure is an error in the log and ends the processing.
+    void complete_shared_frame(uint64_t generation, double elapsed, Result result);
 
     void stop();
 
@@ -280,6 +282,8 @@ public:
     // #257: the span times (SpanTimes, ms summed over the frames since the last call) as process, world, complete,
     // render and frames; reading resets them.
     Dictionary _test_span_times();
+    // #290: moves the host's clock ahead, so every later advance fails (time may not go back).
+    int _test_break_clock();
     // #268: compute shaders compiled and reused through the SPIR-V cache since the process started (compiles, hits).
     Dictionary _test_shader_cache();
     // #274: GPU particle simulation since the last call (any player): compute lists, dispatches and uploads; reading resets.

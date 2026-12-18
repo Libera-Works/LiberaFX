@@ -112,7 +112,7 @@ void LiberaSharedEffectWorld::_process(double)
             player->record_shared_frame(count, world_->stats());
             const auto result = status == Result::Ok ? frames_[index].result : host->advance(next.time, next.delta);
             player->apply_budget_visibility(host->displayHidden()); // #233, #289
-            player->complete_shared(next.generation, next.time, result);
+            player->complete_shared_frame(next.generation, next.time, result);
         }
     }
     (void)gpu_runtime_detail::endGpuWorldBatch();

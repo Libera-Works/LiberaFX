@@ -27,6 +27,12 @@ Dictionary LiberaEffectPlayer::_test_span_times()
     return out;
 }
 
+int LiberaEffectPlayer::_test_break_clock()
+{
+    if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
+    return code(playback_->packageHost->advance(playback_->elapsed + 1000, 0));
+}
+
 Dictionary LiberaEffectPlayer::_test_gpu_dispatch_counts()
 {
     const auto counts = gpu_runtime_detail::takeGpuDispatchCounts();

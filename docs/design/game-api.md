@@ -152,7 +152,8 @@ of each item.
 4. **Unreal's tag operations miss individually paused effects**: `GetGameTagHost` returns nothing when `bIsPlaying`
    is false. Unity and Godot include them. Unity also counts finished effects; the others do not.
 5. **Godot can fail silently**: the shared advance ignores the result of `complete_shared`, so an effect that fails
-   there neither reports nor stops.
+   there neither reports nor stops. *Confirmed and fixed in Godot*: one error in the log, and that player stops processing.
+   Unity and Unreal already report it and release the effect. Test: `advance_failure_smoke`.
 6. **Unreal: Stop does not cancel a pending Play.** With soft Point Set libraries, Play starts a load and plays when it
    completes; `Stop` returns early without cancelling that. Unity returns `NotReady` and does not retry, and neither
    does Godot.

@@ -900,6 +900,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEngineAdapterTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableComponentTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSharedSimulationTests.cpp",
+        "Runtime/Integrations/Godot/Tests/advance_failure_smoke.gd",
         "Runtime/Integrations/Godot/Tests/package_smoke.gd",
         "Runtime/Integrations/Godot/Tests/world_swap_control_smoke.gd",
         "Runtime/Integrations/Godot/Tests/project.godot",
@@ -925,7 +926,7 @@
           "Libera.Runtime.Spawnable.ComponentFixture",
           "Libera.Runtime.SharedSimulation"
         ],
-        "godot": ["package_smoke", "world_swap_control_smoke"],
+        "godot": ["package_smoke", "advance_failure_smoke", "world_swap_control_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run"]
       },
       "smoke": {
