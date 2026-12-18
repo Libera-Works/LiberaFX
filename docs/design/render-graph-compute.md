@@ -361,6 +361,31 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 6. **Batching.** Per-view dispatches go across effects in one list / one dispatch (#265, #278).
 7. **Unreal per view** (#285): done with primitives per view (stage 2 above), inside #265's batches.
 
+**Progress of #285** (2026-12-18, branch `feat/285-per-view`):
+
+| Stage | State |
+|---|---|
+| 1. Unreal per view, sprites and models, CPU and GPU | Built, its tests pass (5.9). Open: GPU particles with one view cost more than before (below). |
+| 2. Two-camera tests | Unity and Unreal pass, CPU and GPU. Godot: written, not run on this branch yet. |
+| 3. Unreal CPU Procedural Models as ISM | Built, tests pass (5.9). |
+| 4. LOD Fade read by the material (quality-lod.md §8.2.9) | Material operation, delivery and helpers: Unity and Unreal (5.8, 5.9) pass; Godot built code not run yet. Not done: removing the Render Graph node and the evaluation per group; it changes the same kernel as #301 and waits for it. |
+| 5. CPU ribbons, CPU metaballs, Unity GPU ribbons | Not started; waits for #301's spare side direction. |
+| 6. C ABI, MCP, docs | Done for stages 1 to 4. The C ABI needed no new function; a test evaluates one graph for two cameras. |
+| 7. Timings | Unreal measured (below). Unity and Godot not measured. |
+
+Unreal 5.9, `Libera.Runtime.Benchmark.PerView`, median ms per frame (effects, views and GPU), mean of two runs each in
+the order before, after, after, before. Before = batch/11; after = the branch with stages 1 to 4.
+
+| Draw | 1 view, before | 1 view, after | 2 views, before | 2 views, after |
+|---|---|---|---|---|
+| 16 effects of 1,000 CPU particles | 4.42 | 4.35 | 5.40 | 7.06 |
+| 64 effects of one CPU sprite | 2.68 | 2.73 | 3.97 | 4.23 |
+| 16 effects of GPU particles | 4.47 | 4.68 | 5.46 | 8.25 |
+
+With two views, "before" drew the second view with the first one's facing, so the increase is the price of a correct
+second view. With one view, the GPU particles were slower in both pairs of runs (by 0.18 and 0.23 ms); the cause is not
+known yet, and the rule "one view costs what it did" is not met until it is.
+
 **Becomes deletable on compute platforms:** the CPU sprite / model instance builds, CPU ribbon strip generation and
 upload, the CPU metaball mesh upload, and per-engine copies of facing math. The CPU VM and builders stay as the
 no-compute path and the reference.
