@@ -128,6 +128,7 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 - **Watch CI after every landing** (batch 5, 2026-12-16): Linux GCC builds and the ASan / fixture-driven native steps of `.github/workflows/build.yml` run only in CI, so a green local full run can still fail there (a GCC-only nested-initializer error, a 90 s ctest timeout, a first-frame allocation). `gh run watch <id> --exit-status` after the push; fix on `main` at once and rebase the running batch branch.
 - **Zero failing tests** (user, 2026-12-14). Never carry a "known failure" forward: fix the code, the test or its setup (missing arguments, stale fixtures) before the next batch lands.
 - **Waiting on the user:** #199 (docs review) and #200 (screenshots, after #199) start only when the user says so. #243 is closed: the user decided not to report the Godot bug upstream (2026-12-16); keep the workaround.
+- **Synthetic load only inside your own engine slot** (batch 10, 2026-12-18): an agent that loads the machine on purpose (to reproduce a failure under load) starts that load only while it holds an engine lock slot, which keeps measure-lock timings out. Load started outside a slot ran during another agent's timing and spoiled it; those timings were thrown away.
 - An agent run of the editor can write its app data into the repo root (`LiberaFx/`, now ignored): look at `git show --stat` of each agent commit for files that are not source.
 
 ## 6. Where decisions live
