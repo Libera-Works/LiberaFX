@@ -25,41 +25,47 @@ internal static class MaterialParameterTests
         throw new InvalidOperationException("Material parameters: " + label + " must be refused.");
     }
 
-    private static MaterialParameterList Sample() => MaterialParameterList.Append(
-        MaterialParameterList.Append(null, "studio", new("Glow", "Edge glow", ["red", "green", "blue", "strength"], [0, 0.25f, 0, 1])), null, new("Heat"));
+    private static MaterialParameterList Sample() => new MaterialParameterList("studio", [])
+        .Append(new("Glow", "Edge glow", ["red", "green", "blue", "strength"], [0, 0.25f, 0, 1])).Append(new("Heat"));
 
     public static void Run(string root)
     {
         var list = Sample();
         Require(list.IndexOf("studio.params/Heat") == 1 && MaterialParameterList.Channel(1) == 36 && list.IndexOf("studio.params/heat") == -1,
             "the place in the list is the number");
-        Refuses("a duplicate", "twice", () => MaterialParameterList.Append(list, null, new("Glow")));
-        Refuses("the owner libera", "libera", () => MaterialParameterList.Append(null, "libera", new("Glow")));
-        Refuses("a missing owner", "owner", () => MaterialParameterList.Append(null, null, new("Glow")));
-        Refuses("another owner", "stays 'studio'", () => MaterialParameterList.Append(list, "other", new("New")));
-        Refuses("a name that is no identifier", "Edge Glow", () => MaterialParameterList.Append(list, null, new("Edge Glow")));
-        Refuses("a double underscore", "a__b", () => MaterialParameterList.Append(list, null, new("a__b")));
-        Refuses("three defaults", "default", () => MaterialParameterList.Append(list, null, new("New", Default: [1, 2, 3])));
-        Refuses("a comment that ends its line", "lane text", () => MaterialParameterList.Append(list, null, new("New", "one\ntwo")));
+        Refuses("a duplicate", "twice", () => list.Append(new("Glow")));
+        Refuses("the owner libera", "libera", () => ProjectOwner.Validate("libera"));
+        foreach (var bad in new[] { "", "Studio", "my.studio", "a__b", "1a", new string('a', 65) }) Refuses("the owner " + bad, "owner", () => ProjectOwner.Validate(bad));
+        Refuses("parameters without an owner", "owner", () => new MaterialParameterList("", []).Append(new("Glow")));
+        Refuses("another owner while it is used", "stays 'studio'", () => ProjectOwner.RequireUnchanged("studio", "other", ["studio.params/Glow"]));
+        ProjectOwner.RequireUnchanged("studio", "other", []);
+        Refuses("a name that is no identifier", "Edge Glow", () => list.Append(new("Edge Glow")));
+        Refuses("a double underscore", "a__b", () => list.Append(new("a__b")));
+        Refuses("three defaults", "default", () => list.Append(new("New", Default: [1, 2, 3])));
+        Refuses("a comment that ends its line", "lane text", () => list.Append(new("New", "one\ntwo")));
         var retired = list.Retire("Glow");
         Require(retired.IndexOf("studio.params/Glow") == -1 && retired.IndexOf("studio.params/Heat") == 1, "retiring keeps the other numbers");
-        Refuses("a retired name", "twice", () => MaterialParameterList.Append(retired, null, new("Glow")));
+        Refuses("a retired name", "twice", () => retired.Append(new("Glow")));
         Refuses("a revived entry", "retired", () => MaterialParameterList.RequireAppendOnly(retired, list));
         Refuses("a deleted entry", "never deleted", () => MaterialParameterList.RequireAppendOnly(list, list with { Parameters = [list.Parameters[0]] }));
         Refuses("a moved entry", "stays 'Glow'", () => MaterialParameterList.RequireAppendOnly(list, list with { Parameters = [list.Parameters[1], list.Parameters[0]] }));
         var full = new MaterialParameterList("studio", Enumerable.Range(0, 32).Select(index => new MaterialParameter("P" + index)).ToArray());
         MaterialParameterList.Validate(full);
         Require(MaterialParameterList.Channel(31) + 3 == 159, "32 parameters end at channel 159");
-        Refuses("a 33rd parameter", "at most 32", () => MaterialParameterList.Append(full, null, new("P32")));
+        Refuses("a 33rd parameter", "at most 32", () => full.Append(new("P32")));
 
         Directory.CreateDirectory(root);
         var path = Path.Combine(root, "parameters.lfxsettings");
-        ProjectSettingsFile.Save(path, ProjectSettings.Empty with { MaterialParameters = retired });
-        var loaded = ProjectSettingsFile.Load(path).MaterialParameters!;
+        ProjectSettingsFile.Save(path, Settings(retired));
+        var loaded = ProjectSettingsFile.Load(path).EffectiveMaterialParameters;
         Require(loaded.Owner == "studio" && loaded.Parameters.Count == 2 && loaded.Parameters[0] is { Retired: true, Meaning: "Edge glow" } glow &&
             glow.Lanes!.SequenceEqual(["red", "green", "blue", "strength"]) && glow.DefaultLane(1) == 0.25f, "the list survives the project settings file");
         File.WriteAllText(path, File.ReadAllText(path).Replace("\"studio\"", "\"libera\""));
         Refuses("a file with the owner libera", path, () => ProjectSettingsFile.Load(path));
+        ProjectSettingsFile.Save(path, ProjectSettings.Empty with { Owner = "studio" });
+        Require(ProjectSettingsFile.Load(path) is { Owner: "studio", OwnerUsers.Count: 0 }, "an owner without parameters is kept");
+        Refuses("saving parameters without an owner", "owner", () => ProjectSettingsFile.Save(path, ProjectSettings.Empty with { MaterialParameters = list.Parameters }));
+        Service(Path.Combine(root, "owner"));
 
         foreach (var (engine, file, vector) in new[] { (MaterialParameterEngine.Unreal, "studio.ush", "float4"),
                      (MaterialParameterEngine.Unity, "studio.hlsl", "float4"), (MaterialParameterEngine.Godot, "studio.gdshaderinc", "vec4") })
@@ -71,6 +77,24 @@ internal static class MaterialParameterTests
             text = MaterialParameterFiles.Generate(retired, engine).Single().Text;
             Require(!text.Contains("LIBERA_CHANNEL_studio_Glow") && text.Contains("LIBERA_CHANNEL_studio_Heat 36\n"), "a retired parameter has no name and frees no channel");
         }
+    }
+
+    private static ProjectSettings Settings(MaterialParameterList list) =>
+        ProjectSettings.Empty with { Owner = list.Owner, MaterialParameters = list.Parameters };
+
+    // Every save goes through one check: the owner changes until something uses it, then it stays.
+    private static void Service(string root)
+    {
+        Directory.CreateDirectory(root);
+        var service = new TeamProfilesService(Path.Combine(root, "profiles.json"));
+        var id = service.Active.Id;
+        Require(service.SaveOwner(id, "first") && service.SaveOwner(id, "studio"), "an unused owner may change: " + service.Status);
+        Require(!service.SaveOwner(id, "libera") && service.Active.Settings.Owner == "studio", "'libera' is refused");
+        Require(service.SaveMaterialParameters(id, Sample()) && service.Active.Settings.OwnerUsers.Contains("studio.params/Glow"), "save: " + service.Status);
+        Require(!service.SaveOwner(id, "other") && service.Status.Contains("studio.params/Glow", StringComparison.Ordinal), "a used owner stays: " + service.Status);
+        Require(!service.SaveMaterialParameters(id, Sample() with { Owner = "other" }), "parameters cannot bring another owner");
+        Require(!service.SaveMaterialParameters(id, Sample() with { Parameters = [Sample().Parameters[0]] }), "a parameter is not deleted");
+        Require(service.Active.Settings is { Owner: "studio", MaterialParameters.Count: 2 }, "a refused save changes nothing");
     }
 
     // The converter's command: exit codes, --verify, unchanged files, nothing else touched. Run in this process, and once more
@@ -96,7 +120,7 @@ internal static class MaterialParameterTests
         Directory.CreateDirectory(root);
         var settings = Path.Combine(root, "project.lfxsettings");
         var output = Path.Combine(root, "out");
-        ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { MaterialParameters = Sample() });
+        ProjectSettingsFile.Save(settings, Settings(Sample()));
         string[] Arguments(string plugin, params string[] more) => ["parameters", "--project", settings, "--plugin", plugin, "--outdir", output, .. more];
         void Exits(int code, string label, params string[] arguments)
         {
@@ -116,7 +140,7 @@ internal static class MaterialParameterTests
         File.WriteAllText(other, "mine");
         Exits(0, "nothing to do", Arguments("unity"));
         Require(File.GetLastWriteTimeUtc(file) == old, "an unchanged file is not written again");
-        ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { MaterialParameters = MaterialParameterList.Append(Sample(), null, new("Wind")) });
+        ProjectSettingsFile.Save(settings, Settings(Sample().Append(new("Wind"))));
         Exits(1, "--verify after an append", Arguments("unity", "--verify"));
         Require(File.GetLastWriteTimeUtc(file) == old, "--verify leaves a stale file");
         Exits(0, "write after an append", Arguments("unity"));

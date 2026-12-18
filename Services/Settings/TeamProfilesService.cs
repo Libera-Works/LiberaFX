@@ -142,21 +142,16 @@ public sealed class TeamProfilesService : ObservableObject
     /// #300: saves a project's material parameters. The file is read again first: entries another person appended since stay,
     /// and a list that would renumber, rename or delete one is refused (MaterialParameterList.RequireAppendOnly).
     /// </summary>
-    public bool SaveMaterialParameters(Guid id, MaterialParameterList list)
+    public bool SaveMaterialParameters(Guid id, MaterialParameterList list) => SaveProjectSettings(id, settings =>
     {
-        try
-        {
-            MaterialParameterList.Validate(list);
-            if (Profiles.FirstOrDefault(item => item.Id == id) is { } profile)
-                MaterialParameterList.RequireAppendOnly(ProjectSettingsFile.Load(ProjectSettingsFile.PathOf(profile, _localRoot)).MaterialParameters, list);
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
-        {
-            SetStatus("Messages.MaterialParametersInvalid", ex.Message);
-            return false;
-        }
-        return SaveProjectSettings(id, settings => settings with { MaterialParameters = list }, "Messages.MaterialParametersSaved");
-    }
+        MaterialParameterList.Validate(list);
+        MaterialParameterList.RequireAppendOnly(settings.EffectiveMaterialParameters, list);
+        return settings with { Owner = list.Owner, MaterialParameters = list.Parameters };
+    }, "Messages.MaterialParametersSaved");
+
+    /// <summary>Sets the project's owner name (<see cref="ProjectOwner"/>); refused while something uses the present one.</summary>
+    public bool SaveOwner(Guid id, string owner) =>
+        SaveProjectSettings(id, settings => settings with { Owner = owner }, "Messages.ProjectOwnerSaved");
 
     /// <summary>
     /// #146/#185: replaces a project's quality tier slots (names, used), default tier and LOD presets
@@ -260,7 +255,9 @@ public sealed class TeamProfilesService : ObservableObject
         ProjectSettings settings;
         try
         {
-            settings = change(ProjectSettingsFile.Load(path));
+            var before = ProjectSettingsFile.Load(path);
+            settings = change(before);
+            ProjectOwner.RequireUnchanged(before.Owner, settings.Owner, before.OwnerUsers);
             ProjectSettingsFile.Save(path, settings);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)

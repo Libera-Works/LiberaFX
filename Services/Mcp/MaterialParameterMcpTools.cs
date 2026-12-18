@@ -12,11 +12,11 @@ namespace LiberaFx.Services.Mcp;
 public sealed class MaterialParameterMcpTools
 {
     [McpServerTool(Name = "libera_material_parameters", OpenWorld = false)]
-    [Description("The active project's material parameters (#300), saved in the Project settings file (libera_project_settings_file): values a project names once, four floats each, passed to engine materials per particle as instance data, so draws that use them still merge. action: list (default), append (name, optional meaning, lanes = what x,y,z,w hold, default = four numbers; owner is required for the first one and fixed afterwards), retire (name). Full names are '<owner>.params/<Name>'. A parameter's place in the list is its number, so the list only grows: entries are never renamed, moved or deleted, a retired one keeps its channels and its name is not used again; at most 32, retired ones included. After a change the shader files must be written again: LiberaFxConverter parameters --project <settings file> --plugin unreal|unity|godot --outdir <folder>.")]
+    [Description("The active project's material parameters (#300), saved in the Project settings file (libera_project_settings_file): values a project names once, four floats each, passed to engine materials per particle as instance data, so draws that use them still merge. action: list (default), append (name, optional meaning, lanes = what x,y,z,w hold, default = four numbers; owner only when the project has none yet), retire (name). Full names are '<owner>.params/<Name>' with the project's owner (libera_project_settings_file). A parameter's place in the list is its number, so the list only grows: entries are never renamed, moved or deleted, a retired one keeps its channels and its name is not used again; at most 32, retired ones included. After a change the shader files must be written again: LiberaFxConverter parameters --project <settings file> --plugin unreal|unity|godot --outdir <folder>.")]
     public static async Task<string> Parameters(MainViewModel documents,
         [Description("list (default), append or retire.")] string action = "list",
         [Description("append / retire: the parameter's name (letters, digits, single '_'), for example Glow.")] string? name = null,
-        [Description("append: the project's name in full names, lower case, for example studio. Needed for the first parameter only; 'libera' is refused.")] string? owner = null,
+        [Description("append: the project's owner name, lower case, for example studio. Needed only when the project has none yet; fixed once a parameter exists; 'libera' is refused.")] string? owner = null,
         [Description("append: what the parameter is for, one line.")] string? meaning = null,
         [Description("append: what x, y, z and w hold, comma-separated, for example \"red, green, blue, strength\".")] string? lanes = null,
         [Description("append: the four default values, comma-separated, for example \"0, 0, 0, 1\" (zeros when omitted).")] string? defaults = null)
@@ -25,15 +25,15 @@ public sealed class MaterialParameterMcpTools
         return await ChatMcpExecution.InvokeAsync(() =>
         {
             var profiles = documents.TeamProfiles;
-            var current = profiles.Active.Settings.MaterialParameters;
+            var current = profiles.Active.Settings.EffectiveMaterialParameters;
             if (action != "list")
             {
                 if (string.IsNullOrWhiteSpace(name)) throw new McpException($"{action} needs a name.");
                 try
                 {
                     current = action == "retire"
-                        ? (current ?? throw new InvalidDataException("The project has no material parameters.")).Retire(name)
-                        : MaterialParameterList.Append(current, owner, new MaterialParameter(name, meaning ?? "", Split(lanes), Numbers(defaults)));
+                        ? current.Retire(name)
+                        : (string.IsNullOrEmpty(owner) ? current : current with { Owner = owner }).Append(new MaterialParameter(name, meaning ?? "", Split(lanes), Numbers(defaults)));
                 }
                 catch (InvalidDataException ex) { throw new McpException(ex.Message); }
                 if (!profiles.SaveMaterialParameters(profiles.Active.Id, current)) throw new McpException(profiles.Status);
@@ -42,13 +42,13 @@ public sealed class MaterialParameterMcpTools
         });
     }
 
-    internal static object Describe(MaterialParameterList? list) => new
+    internal static object Describe(MaterialParameterList list) => new
     {
-        owner = list?.Owner,
+        owner = list.Owner.Length == 0 ? null : list.Owner,
         maximum = MaterialParameterList.Maximum,
-        parameters = (list?.Parameters ?? []).Select((item, index) => new
+        parameters = list.Parameters.Select((item, index) => new
         {
-            name = item.Name, fullName = list!.FullName(item), meaning = item.Meaning, lanes = item.Lanes ?? [],
+            name = item.Name, fullName = list.FullName(item), meaning = item.Meaning, lanes = item.Lanes ?? [],
             @default = Enumerable.Range(0, MaterialParameterList.Lanes).Select(item.DefaultLane), retired = item.Retired,
             firstChannel = MaterialParameterList.Channel(index)
         })

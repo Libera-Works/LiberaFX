@@ -44,7 +44,8 @@ internal static class ParametersCommand
         }
         // A missing file would read as empty settings; here it is a wrong path.
         if (!File.Exists(project)) throw new FileNotFoundException($"The project settings file {project} does not exist.");
-        if (ProjectSettingsFile.Load(project).MaterialParameters is not { Parameters.Count: > 0 } list)
+        var list = ProjectSettingsFile.Load(project).EffectiveMaterialParameters;
+        if (list.Parameters.Count == 0)
         {
             Console.WriteLine($"{project} has no material parameters; nothing to write.");
             return 0;

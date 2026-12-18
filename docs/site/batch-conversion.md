@@ -145,7 +145,8 @@ Use `bake` from the command line to generate baked `.lfxbake` data or Flow Map P
 ## Write the material parameter files {#material-parameters}
 
 A project can name its own material parameters, at most 32, four floats each.
-The list is in the Project settings file (`project.lfxsettings`). The
+The list and the project's `owner` name are in the Project settings file
+(`project.lfxsettings`). The
 `parameters` command writes the shader file that gives these names their
 channel numbers and default values in one engine:
 

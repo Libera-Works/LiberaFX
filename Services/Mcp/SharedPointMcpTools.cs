@@ -60,21 +60,25 @@ public sealed class SharedPointMcpTools
     }
 
     [McpServerTool(Name = "libera_project_settings_file", OpenWorld = false)]
-    [Description("The active team project's Project settings file (#216): the full path of the file that holds the render target slots and the shared Point Set names (project.lfxsettings). Point it at a team share or a file in a repository so everyone who uses that path sees the same lists; empty uses one default file in the editor's local settings folder, which nobody else sees. Omit path to read; pass path to change it (the lists are read again from the new file; a file that does not exist yet starts with the default lists and is written on the next save), or an empty string for the local default. Returns path (as set), file (the one in use), shared, and the numbers of slots and shared names.")]
+    [Description("The active team project's Project settings file (#216): the full path of the file that holds the render target slots, the shared Point Set names, the material parameters and the project's owner name (project.lfxsettings). Point it at a team share or a file in a repository so everyone who uses that path sees the same lists; empty uses one default file in the editor's local settings folder, which nobody else sees. Omit path to read; pass path to change it (the lists are read again from the new file; a file that does not exist yet starts with the default lists and is written on the next save), or an empty string for the local default. owner sets the project's one owner name, the first part of every full name it gives out (<owner>.params/Glow): lower-case letters, digits and single '_', never 'libera', and fixed once something uses it. Returns path (as set), file (the one in use), shared, owner, and the numbers of slots, shared names and material parameters.")]
     public static async Task<string> SettingsFile(MainViewModel documents,
-        [Description("Omit to read. A full path to set it, or \"\" for the local default.")] string? path = null) =>
+        [Description("Omit to read. A full path to set it, or \"\" for the local default.")] string? path = null,
+        [Description("Omit to keep it. The project's owner name, for example studio.")] string? owner = null) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
             var profiles = documents.TeamProfiles;
             if (path is not null && !profiles.SetProjectSettingsFile(profiles.Active.Id, path)) throw new McpException(profiles.Status);
+            if (owner is not null && !profiles.SaveOwner(profiles.Active.Id, owner)) throw new McpException(profiles.Status);
             var active = profiles.Active;
             return JsonSerializer.Serialize(new
             {
                 path = active.SettingsFile,
                 file = profiles.ProjectSettingsPath(active),
                 shared = active.SettingsFile.Length > 0,
+                owner = active.Settings.Owner,
                 renderTargetSlots = active.EffectiveRenderTargetSlots.Count,
-                sharedPointNames = active.EffectiveSharedPointNames.Count
+                sharedPointNames = active.EffectiveSharedPointNames.Count,
+                materialParameters = active.Settings.EffectiveMaterialParameters.Parameters.Count
             });
         });
 

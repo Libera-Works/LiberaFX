@@ -23,7 +23,9 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     // #233: the budget group names effects pick (their limits are per platform and tier in the .lfxprofile).
     IReadOnlyList<string>? BudgetGroups = null,
     // #300: the parameters the project passes to its materials per particle (append-only, at most 32).
-    MaterialParameterList? MaterialParameters = null)
+    IReadOnlyList<MaterialParameter>? MaterialParameters = null,
+    // The project's one name in full names: <owner>.params/… (#300), <owner>.nodes.… (#294). See ProjectOwner.
+    string? Owner = null)
 {
     public static readonly ProjectSettings Empty = new();
     /// <summary>null means the shipped default list (Distortion).</summary>
@@ -34,6 +36,16 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     public IReadOnlyList<LodPreset> EffectiveLodPresets => LodPresets ?? [];
     public double EffectiveLodTransition => LodTransition ?? DrawLevels.DefaultTransition;
     public IReadOnlyList<string> EffectiveBudgetGroups => BudgetGroups ?? [];
+    /// <summary>The material parameters with the owner their full names start with.</summary>
+    public MaterialParameterList EffectiveMaterialParameters => new(Owner ?? "", MaterialParameters ?? []);
+    /// <summary>What uses the owner, so it stays: a feature that stores names starting with it adds its own here.</summary>
+    public IReadOnlyList<string> OwnerUsers => (MaterialParameters ?? []).Select(EffectiveMaterialParameters.FullName).ToArray();
+
+    internal void ValidateOwner()
+    {
+        if (Owner is not null) ProjectOwner.Validate(Owner);
+        if (MaterialParameters is { Count: > 0 }) MaterialParameterList.Validate(EffectiveMaterialParameters);
+    }
 }
 
 public static class ProjectSettingsFile
@@ -77,11 +89,12 @@ public static class ProjectSettingsFile
         QualityLevels.ValidatePresets(stored.LodPresets);
         DrawLevels.ValidateTransition(stored.LodTransition);
         QualityLevels.ValidateBudgetGroups(stored.BudgetGroups);
-        try { MaterialParameterList.Validate(stored.MaterialParameters); }
-        catch (InvalidDataException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
-        return new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly(),
+        var settings = new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly(),
             stored.QualityTiers?.AsReadOnly(), stored.DefaultQualityTier, stored.LodPresets?.AsReadOnly(), stored.LodTransition,
-            stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters);
+            stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters?.AsReadOnly(), stored.Owner);
+        try { settings.ValidateOwner(); }
+        catch (InvalidDataException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
+        return settings;
     }
 
     /// <summary>Writes the whole file atomically (temporary file, then move), indented for readable diffs.</summary>
@@ -93,7 +106,7 @@ public static class ProjectSettingsFile
         QualityLevels.ValidatePresets(settings.LodPresets);
         DrawLevels.ValidateTransition(settings.LodTransition);
         QualityLevels.ValidateBudgetGroups(settings.BudgetGroups);
-        MaterialParameterList.Validate(settings.MaterialParameters);
+        settings.ValidateOwner();
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, $".libera-project-{Guid.NewGuid():N}.tmp");
@@ -102,7 +115,7 @@ public static class ProjectSettingsFile
             File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(Version, settings.RenderTargetSlots?.ToList(),
                 settings.SharedPointNames?.ToList(), settings.QualityTiers?.ToList(), settings.DefaultQualityTier,
                 settings.LodPresets?.ToList(), settings.LodTransition, settings.BudgetGroups?.ToList(),
-                settings.MaterialParameters), Options) + "\n");
+                settings.MaterialParameters?.ToList(), settings.Owner), Options) + "\n");
             File.Move(temporary, path, true);
             temporary = null;
         }
@@ -119,5 +132,5 @@ public static class ProjectSettingsFile
     private sealed record Stored(int Version, List<RenderTargetSlot>? RenderTargetSlots, List<SharedPointName>? SharedPointNames,
         List<QualityTierSlot>? QualityTiers = null, int? DefaultQualityTier = null, List<LodPreset>? LodPresets = null,
         double? LodTransition = null,
-        List<string>? BudgetGroups = null, MaterialParameterList? MaterialParameters = null);
+        List<string>? BudgetGroups = null, List<MaterialParameter>? MaterialParameters = null, string? Owner = null);
 }

@@ -123,16 +123,20 @@ This is the last Godot stage; until then such draws share the shader, not the ma
 | Who changes it | LIBERA FX releases | Project settings in the editor, MCP |
 
 ```json
-"materialParameters": { "owner": "studio", "parameters": [
+"owner": "studio",
+"materialParameters": [
   { "name": "Glow", "meaning": "Edge glow", "lanes": ["red", "green", "blue", "strength"], "default": [0, 0, 0, 1] }
-] }
+]
 ```
 
 - **Numbering**: a parameter's position in the list is its number (channels 32 + 4n to 35 + 4n). Append only. Removing
   one leaves a retired entry, so its channels are never given to another name. Renaming is remove + add.
 - Graphs and packages store the **full name**. The engine's list gives the number; a package naming a parameter the
   engine's list lacks is refused with the name.
-- `owner` is fixed once a parameter exists; `libera` is refused.
+- **`owner`** is the project's one name, at the top level of the file, because node packs (#294, `<owner>.nodes.<area>`) use
+  it too. Lower-case letters, digits and single `_`; `libera` is refused. It may change until something uses it
+  (`ProjectSettings.OwnerUsers`: a material parameter today, a pack later) and stays after that. `ProjectOwner` holds the
+  rules, and every save of the project file checks them.
 - Two people appending to a shared file at once is a merge conflict in the file, not a silent renumbering.
 - **At most 32 project parameters** (channels 32-159; user, 2026-12-18). A 33rd is refused with an error that names the
   limit. A draw allocates channels up to the highest one it uses.
@@ -235,6 +239,19 @@ edited. MCP reads and appends through the same service.
 7. Unreal and Godot procedural materials (program per template, time in channel 21; regenerate the shipped masters with
    the oldest supported Unreal). Godot per-world channel texture. Unity decals: a material per colour.
 8. Measurement for every stage (no case slower), docs EN/JA.
+
+**Progress** (2026-12-18). The first landing is stages 1-5. Stages 6 and 7 go on a new branch after it.
+
+| Stage | State |
+|---|---|
+| 1 Design | done |
+| 2 Unity shared cache, time per instance | done |
+| 3 Unreal and Godot shared caches | done |
+| 4 `Unmerged` and shared material count in the statistics | done |
+| 5 Parameter list, top-level `owner`, MCP, `parameters` command | done |
+| 6 LIBERA's list, helper files and nodes, channels 32 and up, editor list | not started: the command writes the names, no engine passes values yet |
+| 7 Unreal / Godot time per instance, Godot channel texture, Unity decal material per colour | not started |
+| 8 Measurement | for stages 2-4; again with 6 and 7 |
 
 Not in a stage: Unreal ribbons keep their own instance (they set textures and inputs each frame, and a ribbon is one
 primitive per draw, so nothing merges).

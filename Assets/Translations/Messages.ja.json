@@ -78,7 +78,7 @@
   "Messages.ProjectMissing": "選択したプロジェクトは存在しません。",
   "Messages.UniqueProjectNames": "プロジェクト名は重複できません。",
   "Messages.TeamProjectSaved": "プロジェクトを保存しました: {0}。",
-  "Messages.MaterialParametersInvalid": "マテリアルパラメーターを保存できませんでした: {0}",
+  "Messages.ProjectOwnerSaved": "{0} のオーナー名を保存しました。",
   "Messages.MaterialParametersSaved": "{0} のマテリアルパラメーターを保存しました。",
   "Messages.SharedPointNamesInvalid": "共有名を保存できませんでした：{0}",
   "Messages.SharedPointNamesSaved": "{0} の共有名を保存しました。",

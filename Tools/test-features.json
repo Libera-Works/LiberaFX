@@ -3972,6 +3972,7 @@
       "summary": "#216: the render target slots and the shared Point Set names live in the project settings file whose full path the user sets (Project settings file: a team share, a repository, anywhere); everyone who points at the same file sees the same lists; unset, one local default file (not shared). The per-user team profile keeps names, folders and that path only.",
       "paths": [
         "Services/Settings/ProjectSettingsFile.cs",
+        "Models/Graph/ProjectOwner.cs",
         "Models/Graph/MaterialParameters.cs",
         "Services/Materials/MaterialParameterFiles.cs",
         "Services/Mcp/MaterialParameterMcpTools.cs",

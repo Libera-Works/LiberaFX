@@ -14,7 +14,7 @@ public sealed record MaterialParameter(string Name, string Meaning = "", IReadOn
     public float DefaultLane(int lane) => Default is { } values && lane < values.Count ? values[lane] : 0;
 }
 
-/// <summary>The project's list. <paramref name="Owner"/> names the project in full names: <c>studio.params/Glow</c>.</summary>
+/// <summary>The project's list with the project's <see cref="ProjectOwner"/>, the first part of full names: <c>studio.params/Glow</c>.</summary>
 public sealed partial record MaterialParameterList(string Owner, IReadOnlyList<MaterialParameter> Parameters)
 {
     public const int Lanes = 4;
@@ -22,7 +22,6 @@ public sealed partial record MaterialParameterList(string Owner, IReadOnlyList<M
     public const int FirstChannel = 32;
     /// <summary>At most 32 project parameters (user, 2026-12-18): channels 32-159. Retired entries count.</summary>
     public const int Maximum = 32;
-    public const string ReservedOwner = "libera";
     public const int MaximumNameLength = 64, MaximumTextLength = 512;
 
     public static int Channel(int index) => FirstChannel + index * Lanes;
@@ -36,21 +35,15 @@ public sealed partial record MaterialParameterList(string Owner, IReadOnlyList<M
         return -1;
     }
 
-    // Both become identifiers in HLSL and Godot shaders. "__" is reserved in GLSL.
-    [GeneratedRegex("^[a-z][a-z0-9]*(_[a-z0-9]+)*$")]
-    private static partial Regex OwnerPattern();
+    // It becomes an identifier in HLSL and Godot shaders. "__" is reserved in GLSL.
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$")]
     private static partial Regex NamePattern();
-
-    public static bool IsValidOwner(string? owner) =>
-        owner is { Length: > 0 and <= MaximumNameLength } && owner != ReservedOwner && OwnerPattern().IsMatch(owner);
 
     public static void Validate(MaterialParameterList? list)
     {
         if (list is null) return;
-        if (list.Owner == ReservedOwner) throw new InvalidDataException($"Material parameters: the owner '{ReservedOwner}' is LIBERA FX's own.");
-        if (!IsValidOwner(list.Owner))
-            throw new InvalidDataException($"Material parameters: the owner '{list.Owner}' must be lower-case letters, digits and single '_', starting with a letter.");
+        if (list.Owner.Length == 0) throw new InvalidDataException("Material parameters need the project's owner.");
+        ProjectOwner.Validate(list.Owner);
         if (list.Parameters is null) throw new InvalidDataException("Material parameters: a list is required.");
         if (list.Parameters.Count > Maximum)
             throw new InvalidDataException($"Material parameters: a project has at most {Maximum} (channels {FirstChannel}-{Channel(Maximum) - 1}); retired ones count, because their channels are never reused.");
@@ -71,7 +64,7 @@ public sealed partial record MaterialParameterList(string Owner, IReadOnlyList<M
     }
 
     /// <summary>
-    /// Whether <paramref name="next"/> only appends to <paramref name="current"/> and retires entries: the owner, the order and
+    /// Whether <paramref name="next"/> only appends to <paramref name="current"/> and retires entries: the order and
     /// the names stay, and a retired entry stays retired. Meaning, lane texts and defaults may change.
     /// </summary>
     public static void RequireAppendOnly(MaterialParameterList? current, MaterialParameterList? next)
@@ -79,8 +72,6 @@ public sealed partial record MaterialParameterList(string Owner, IReadOnlyList<M
         if (current is null || current.Parameters.Count == 0) return;
         if (next is null || next.Parameters.Count < current.Parameters.Count)
             throw new InvalidDataException("Material parameters are never deleted: retire one instead, so its channels are not given to another.");
-        if (next.Owner != current.Owner)
-            throw new InvalidDataException($"Material parameters: the owner stays '{current.Owner}' once a parameter exists; effects and materials store it.");
         for (var index = 0; index < current.Parameters.Count; ++index)
         {
             var (before, after) = (current.Parameters[index], next.Parameters[index]);
@@ -91,13 +82,10 @@ public sealed partial record MaterialParameterList(string Owner, IReadOnlyList<M
     }
 
     /// <summary>The list with one more parameter at the end.</summary>
-    public static MaterialParameterList Append(MaterialParameterList? current, string? owner, MaterialParameter parameter)
+    public MaterialParameterList Append(MaterialParameter parameter)
     {
-        var next = current is { Parameters.Count: > 0 }
-            ? new MaterialParameterList(string.IsNullOrEmpty(owner) ? current.Owner : owner, [.. current.Parameters, parameter])
-            : new MaterialParameterList(string.IsNullOrEmpty(owner) ? current?.Owner ?? "" : owner, [parameter]);
+        var next = this with { Parameters = [.. Parameters, parameter] };
         Validate(next);
-        RequireAppendOnly(current, next);
         return next;
     }
 
