@@ -61,9 +61,10 @@ auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELi
     PackageBytes.Append(bytes.GetData(), bytes.Num());
     (void)LiberaReportPackageDependencies(*this); // #203 stage C
 #if WITH_EDITOR
-    // #285: at import, the sprite and model materials that would not be drawn (no instanced-static-mesh usage).
+    // #285: at import, the editor sets the instanced-static-mesh usage on the sprite and model materials; any it cannot
+    // set would not be drawn and is reported.
     if (GIsEditor && !IsTemplate())
-        for (const auto& problem : LiberaCheckInstancedMaterials(*this))
+        for (const auto& problem : LiberaCheckInstancedMaterials(*this, true))
             UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *problem);
 #endif
     return ELiberaRuntimeResult::Ok;
@@ -492,8 +493,9 @@ bool ULiberaSpawnableAsset::GetPackageResourceKeys(TArray<FLiberaPackageResource
 }
 
 // #285: the sprite and model materials that lack "Used with Instanced Static Meshes": those renderers are not drawn.
-// Editor import and validation only (it loads the materials and meshes); the flag is read, never set.
-TArray<FString> LiberaCheckInstancedMaterials(const ULiberaSpawnableAsset& asset)
+// Editor import and validation only (it loads the materials and meshes). setFlag (import): set the flag where the editor
+// allows it first (EnsureUsedWithInstances); validation only reads.
+TArray<FString> LiberaCheckInstancedMaterials(const ULiberaSpawnableAsset& asset, bool setFlag)
 {
     using EKind = ELiberaPackageResourceKind;
     auto problems = TArray<FString>{};
@@ -521,7 +523,9 @@ TArray<FString> LiberaCheckInstancedMaterials(const ULiberaSpawnableAsset& asset
     auto reported = TSet<const UMaterialInterface*>{};
     const auto report = [&](const UMaterialInterface* material, const TCHAR* what)
     {
-        if (!material || LiberaCpuGpuFrames::UsedWithInstances(material) || reported.Contains(material)) return;
+        if (!material || reported.Contains(material)) return;
+        if (setFlag ? LiberaCpuGpuFrames::EnsureUsedWithInstances(material) : LiberaCpuGpuFrames::UsedWithInstances(material))
+            return;
         reported.Add(material);
         problems.Add(FString::Printf(TEXT("%s: %s"), *asset.GetPathName(), *LiberaCpuGpuFrames::InstancedUsageFix(material, what)));
     };

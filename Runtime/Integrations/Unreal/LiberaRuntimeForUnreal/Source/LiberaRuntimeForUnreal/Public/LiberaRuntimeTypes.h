@@ -265,7 +265,7 @@ struct FLiberaEffectStatistics
     int64 RenderBytes = 0;
 
     /** #285: renderers that are not drawn and why: a sprite or model material without "Used with Instanced Static
-        Meshes" (LIBERA FX never sets it). One message per material, naming it and the fix. */
+        Meshes" (the editor sets it; a cooked game or play in editor cannot). One message per material, naming it and the fix. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     TArray<FString> NotDrawn;
 

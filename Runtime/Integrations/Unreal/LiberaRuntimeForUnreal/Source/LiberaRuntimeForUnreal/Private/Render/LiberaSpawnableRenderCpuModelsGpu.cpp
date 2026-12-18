@@ -2,18 +2,27 @@
 // as CPU sprites are (#151 fix 2b): the game thread packs the live particles, the GPU runs the draw's Render Graph, the
 // sort and the model-instances kernel, into the compute-written instanced primitive (instanced-gpu); the colour is
 // PerInstanceCustomData 0-3. Without a GPU form (or with Libera.CpuModels.Gpu 0) the CPU path places the instances
-// (instanced-cpu). Instanced drawing needs "Used with Instanced Static Meshes" on every material; the plugin never sets
-// it, so a material without it is not drawn and the warning names the material and the fix (CheckInstancedUsage).
+// (instanced-cpu). Instanced drawing needs "Used with Instanced Static Meshes" on every material; the editor sets it
+// (EnsureUsedWithInstances), and where it cannot a material without it is not drawn and the warning names the material
+// and the fix (CheckInstancedUsage).
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/Material.h"
+#include "Misc/App.h"
+#if WITH_EDITOR
+#include "Editor.h"
+#endif
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaInstancedUsage, Log, All);
 
 static TAutoConsoleVariable<int32> CVarLiberaCpuModelsGpu(TEXT("Libera.CpuModels.Gpu"), 1,
     TEXT("#285: CPU Model Renderers whose Render Graph lowered to a GPU program draw through the GPU chain (1, default) ")
     TEXT("or the CPU path (0: the reference the parity tests compare against)."));
+
+static TAutoConsoleVariable<int32> CVarLiberaInstancedUsageEditorSet(TEXT("Libera.InstancedUsage.EditorSet"), 1,
+    TEXT("#285: in the editor, set \"Used with Instanced Static Meshes\" on a material an effect draws instanced (1, ")
+    TEXT("default), or never set it and leave the material undrawn as a cooked game does (0: tests of that path)."));
 
 namespace LiberaCpuGpuFrames
 {
@@ -26,7 +35,7 @@ bool EffectToHostLanes(const liberafx::CoordinateBasis& basis, double lanes[16])
 }
 
 // Whether a material can draw on an instanced primitive as it is: its base material has the instanced-static-mesh
-// usage (the engine's default materials compile for every usage). Read only: the flag is never set here.
+// usage (the engine's default materials compile for every usage). Read only.
 bool UsedWithInstances(const UMaterialInterface* material)
 {
     const auto* base = material ? material->GetMaterial_Concurrent() : nullptr;
@@ -39,8 +48,30 @@ FString InstancedUsageFix(const UMaterialInterface* material, const TCHAR* what)
     const auto via = base && base != material ? FString::Printf(TEXT(" (its parent material %s)"), *GetPathNameSafe(base))
         : FString{};
     return FString::Printf(TEXT("a %s is not drawn: its material %s%s lacks \"Used with Instanced Static Meshes\". ")
-        TEXT("LIBERA FX never changes your materials: open %s, enable Usage > Used with Instanced Static Meshes and save ")
-        TEXT("it."), what, *GetPathNameSafe(material), *via, *GetNameSafe(base));
+        TEXT("Open %s, enable Usage > Used with Instanced Static Meshes and save it (the editor sets it when an effect ")
+        TEXT("uses the material outside play in editor; a cooked game needs it saved)."), what, *GetPathNameSafe(material),
+        *via, *GetNameSafe(base));
+}
+
+bool EnsureUsedWithInstances(const UMaterialInterface* material)
+{
+    if (UsedWithInstances(material)) return true;
+#if WITH_EDITOR
+    // The engine's own rule (UMaterial::SetMaterialUsage): editor only, never during a game or play-in-editor session,
+    // and only when the material allows automatic usage. Checked here first so the engine never logs its own warning.
+    if (!material || !GIsEditor || !IsInGameThread() || FApp::IsGame() || CVarLiberaInstancedUsageEditorSet.GetValueOnGameThread() == 0)
+        return false;
+    if (GEditor && GEditor->IsPlayingSessionInEditor()) return false;
+    auto* base = const_cast<UMaterialInterface*>(material)->GetMaterial();
+    if (!base || base->IsDefaultMaterial() || !base->bAutomaticallySetUsageInEditor) return false;
+    base->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
+    if (!UsedWithInstances(material)) return false;
+    UE_LOG(LogLiberaInstancedUsage, Display, TEXT("LIBERA FX set \"Used with Instanced Static Meshes\" on %s, used by an ")
+        TEXT("effect's sprite or model. Save it: a cooked game needs the flag saved."), *base->GetPathName());
+    return true;
+#else
+    return false;
+#endif
 }
 }
 
@@ -93,7 +124,7 @@ bool FLiberaSpawnableRenderState::FImpl::CheckInstancedUsage(FDraw& draw, const 
 {
     for (const auto& material : draw.Materials)
     {
-        if (LiberaCpuGpuFrames::UsedWithInstances(material.Get())) continue;
+        if (LiberaCpuGpuFrames::EnsureUsedWithInstances(material.Get())) continue;
         draw.NotDrawn = LiberaCpuGpuFrames::InstancedUsageFix(material.Get(), what);
         if (!NotDrawn.Contains(draw.NotDrawn))
         {

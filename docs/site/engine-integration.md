@@ -554,10 +554,15 @@ Graph colour, 4–19 the flipbook cells, blend, age and random values.
 | Procedural Material | Generated | Generated | Generated |
 | Engine Material | A shader with `#pragma multi_compile_instancing` and `#pragma instancing_options procedural:LiberaSpriteSetup` that includes `LiberaSprite.hlsl` (after the pipeline include) and reads `LiberaColor()` / `LiberaFlipbookSample(...)` | A material with **Used with Instanced Static Meshes** that reads the instance colour and flipbook with the plugin's `MF_LiberaColor` and `MF_LiberaFlipbook` functions | A `ShaderMaterial` whose spatial shader includes `res://addons/liberafx/shaders/libera_sprite.gdshaderinc`, calls `LIBERA_SPRITE_VERTEX` and reads `LiberaColor()` / `LiberaFlipbookSample(...)` |
 
-On Unreal, LIBERA FX only reads *Used with Instanced Static Meshes* and never
-sets it on your material: a sprite whose material lacks it is not drawn, and the
-Output Log, the effect statistics (`NotDrawn`) and the check at import name the
-material. LIBERA FX's own materials carry it already.
+On Unreal, sprites need *Used with Instanced Static Meshes* on their material.
+In the editor LIBERA FX sets it for you when an effect uses the material (at
+import and in the editor viewport), as the engine's own particle system does with
+its usage flags: the Output Log names each material changed, and you save it. It
+changes nothing else on the material. A cooked game cannot set it, and neither
+can play in editor or a material with *Automatically Set Usage in Editor* off:
+there a sprite whose material lacks the flag is not drawn, and the Output Log,
+the effect statistics (`NotDrawn`) and the check at import name the material.
+Save the materials before you cook. LIBERA FX's own materials carry it already.
 
 Bind each texture the material uses in the engine like any other resource.
 See [Sprite animation](sprite-animation.md) for flipbooks made in the Sprite editor.
@@ -575,11 +580,12 @@ take any material.
 
 **Models** draw with the model's own material slots or the materials connected
 to the renderer. Each particle gives its model one colour from the Render Graph
-(four values). LIBERA FX never changes your materials; what a material reads
-depends on the engine:
+(four values). What a material reads depends on the engine:
 - **Unreal:** models are instances, and the four values are
   `PerInstanceCustomData` 0–3. Every material of a model (and of a sprite) needs
-  *Used with Instanced Static Meshes*. A renderer whose material lacks it is not
+  *Used with Instanced Static Meshes*; the editor sets it as for sprites (above)
+  and the Output Log names the material, which you save. Where it cannot be set
+  (a cooked game, play in editor) a renderer whose material lacks it is not
   drawn; the Output Log, the effect statistics (`NotDrawn`) and the check at
   import name the material and the fix: open it, enable that usage, save.
 - **Unity:** where compute is available, the copies are expanded into one mesh,

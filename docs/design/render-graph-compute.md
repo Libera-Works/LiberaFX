@@ -74,11 +74,18 @@ sets LIBERA FX's own runtime settings.
 
 | Engine | Route | Where the material reads the per-model float4 | Condition |
 |---|---|---|---|
-| Unreal | ISM / GPU Scene (CPU and GPU) | `PerInstanceCustomData` 0-3 (sprites: system channels 0-19) | the material has *Used with Instanced Static Meshes*; without it the renderer is **not drawn**, and the warning, the statistics (`NotDrawn`) and the import check name the material and the fix |
+| Unreal | ISM / GPU Scene (CPU and GPU) | `PerInstanceCustomData` 0-3 (sprites: system channels 0-19) | the material has *Used with Instanced Static Meshes*; the editor sets it (below); where it cannot be set, the renderer is **not drawn**, and the warning, the statistics (`NotDrawn`) and the import check name the material and the fix |
 | Unity | vertex expansion (GPU chain) | the highest unused TexCoord, a float4 (usually TexCoord7) | always (a mesh without Read/Write: CPU path, `_LiberaCustomData`) |
 | Godot | MultiMesh | `INSTANCE_CUSTOM` (and `INSTANCE_COLOR`) | any material |
 
-The plugin never sets the Unreal flag on a user's material and never multiplies into vertex colour. The Unreal
+**Unreal flag, editor auto-set (user, 2026-12-18).** In the editor, when an effect uses a material for a sprite or
+model draw (import / `SetPackageBytes`, and the editor world when the draw binds), LIBERA FX sets *Used with Instanced
+Static Meshes* through `UMaterial::SetMaterialUsage`, as the engine's own particle system does with its usage flags:
+the material is marked dirty, one Output Log line names it, and the user saves it. Only that flag; no other material
+property and no project setting. It follows the engine's own rule: not in a game or play-in-editor session, not on a
+material with *Automatically Set Usage in Editor* off (`LiberaCpuGpuFrames::EnsureUsedWithInstances`). A cooked game
+keeps the not-drawn rule above. `Libera.InstancedUsage.EditorSet 0` turns the editor setting off, so a test can take
+the cooked path (`Libera.Editor.ModelDraw.CpuModelRoutes`). The plugin never multiplies into vertex colour. The Unreal
 expansion route (`LiberaGpuModelExpansion`, `LiberaNativeExpandedModelPrimitive`) was built and then removed.
 
 The study below is kept as the record.

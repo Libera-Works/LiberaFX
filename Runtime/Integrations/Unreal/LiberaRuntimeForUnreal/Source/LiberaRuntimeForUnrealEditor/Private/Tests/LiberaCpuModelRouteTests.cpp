@@ -1,7 +1,9 @@
 // #285 stage 2: a CPU Model Renderer on the engine Cube (model-draw/Cube.lfxp) draws as instances, the Render Graph colour
 // in PerInstanceCustomData 0-3. On the GPU chain (Libera.CpuModels.Gpu 1) and the CPU path (0) the instances (read back
-// for inspection) and the rendered pixels must agree. A material without "Used with Instanced Static Meshes" is not
-// drawn: nothing renders, the statistics name the material and the fix, and the plugin never sets the flag.
+// for inspection) and the rendered pixels must agree. A material without "Used with Instanced Static Meshes": in the
+// editor LIBERA FX sets the flag (one log line names the material) and the model draws; with the editor setting off
+// (Libera.InstancedUsage.EditorSet 0, the path a cooked game takes) it is not drawn, the statistics name the material
+// and the fix, and the flag stays unset.
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaEffectActor.h"
 #include "LiberaEffectComponent.h"
@@ -27,13 +29,13 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Misc/OutputDevice.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
 
 // Unlit; emissive = PerInstanceCustomData 0-2 (the Render Graph colour). The "Color" parameter the graph also drives is
-// present but unused. flagged: the test's own material carries the instanced usage, as the engine's own instanced
-// components give it on first use (the plugin never sets it on any material).
+// present but unused. flagged: the test's own material carries the instanced usage before the effect uses it.
 static UMaterial* NewRouteMaterial(UObject* outer, bool flagged)
 {
     auto material = NewObject<UMaterial>(outer, NAME_None, RF_Transient);
@@ -51,18 +53,45 @@ static UMaterial* NewRouteMaterial(UObject* outer, bool flagged)
     return material;
 }
 
+// The three cases: the material already flagged; unflagged with the editor setting it; unflagged with the editor
+// setting off (what a cooked game does).
+enum class ELiberaRouteMaterial { Flagged, EditorSets, Refused };
+
+// Counts the log lines that contain a text (the editor's "LIBERA FX set ... on <material>" line).
+struct FLiberaLogCounter final : FOutputDevice
+{
+    FString Needle;
+    int32 Count = 0;
+    void Serialize(const TCHAR* text, ELogVerbosity::Type, const FName&) override
+    {
+        if (FString(text).Contains(Needle)) ++Count;
+    }
+};
+
 struct FLiberaCpuModelRouteResult
 {
     FString Route;
     TArray<FTransform> Transforms;
     FLinearColor Center = FLinearColor::Black;
-    bool bFlagKept = false;
+    bool bFlagged = false;
+    int32 SetLines = 0;
     TArray<FString> NotDrawn;
 };
 
-static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& bytes, UStaticMesh* cube, bool flagged,
-    bool gpu, FLiberaCpuModelRouteResult& result)
+static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& bytes, UStaticMesh* cube,
+    ELiberaRouteMaterial mode, bool gpu, FLiberaCpuModelRouteResult& result)
 {
+    const auto flagged = mode == ELiberaRouteMaterial::Flagged;
+    const auto drawn = mode != ELiberaRouteMaterial::Refused;
+    auto* editorSet = IConsoleManager::Get().FindConsoleVariable(TEXT("Libera.InstancedUsage.EditorSet"));
+    if (!test.TestNotNull(TEXT("Libera.InstancedUsage.EditorSet"), editorSet)) return false;
+    const auto previousEditorSet = editorSet->GetInt();
+    editorSet->Set(mode == ELiberaRouteMaterial::Refused ? 0 : 1, ECVF_SetByCode);
+    ON_SCOPE_EXIT { editorSet->Set(previousEditorSet, ECVF_SetByCode); };
+    auto counter = FLiberaLogCounter{};
+    counter.Needle = TEXT("LIBERA FX set \"Used with Instanced Static Meshes\"");
+    GLog->AddOutputDevice(&counter);
+    ON_SCOPE_EXIT { GLog->RemoveOutputDevice(&counter); };
     auto* cvar = IConsoleManager::Get().FindConsoleVariable(TEXT("Libera.CpuModels.Gpu"));
     if (!test.TestNotNull(TEXT("Libera.CpuModels.Gpu"), cvar)) return false;
     const auto previous = cvar->GetInt();
@@ -99,7 +128,7 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
     FlushRenderingCommands();
     auto draws = TArray<FLiberaNativeDrawInfo>{};
     component->GetNativeDraws(draws);
-    if (flagged && !test.TestTrue(TEXT("Model draws"), !draws.IsEmpty())) return false;
+    if (drawn && !test.TestTrue(TEXT("Model draws"), !draws.IsEmpty())) return false;
     result.Route = draws.IsEmpty() ? FString(TEXT("not-drawn")) : draws[0].Route;
     auto statistics = FLiberaEffectStatistics{};
     component->GetEffectStatistics(statistics);
@@ -124,7 +153,7 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
     capture->SetActorRotation((-viewLocation).Rotation());
     auto pixels = TArray<FFloat16Color>{};
     // The first route of a run waits for the instanced vertex factory's shaders of the new material.
-    const auto deadline = FPlatformTime::Seconds() + (flagged ? 60 : 2);
+    const auto deadline = FPlatformTime::Seconds() + (drawn ? 60 : 2);
     do
     {
         FAssetCompilingManager::Get().ProcessAsyncTasks(true);
@@ -142,12 +171,15 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
             break;
         FPlatformProcess::Sleep(0.01f);
     } while (FPlatformTime::Seconds() < deadline);
-    LiberaTestCapture::Save(*FString::Printf(TEXT("%s-%s"), flagged ? TEXT("instanced") : TEXT("unflagged"),
+    LiberaTestCapture::Save(*FString::Printf(TEXT("%s-%s"), flagged ? TEXT("instanced")
+        : drawn ? TEXT("editor-set") : TEXT("unflagged"),
         gpu ? TEXT("gpu") : TEXT("cpu")), target, pixels);
     if (!test.TestEqual(TEXT("Camera pixels"), pixels.Num(), 128 * 128)) return false;
     const auto& center = pixels[64 * 128 + 64];
     result.Center = FLinearColor(center.R.GetFloat(), center.G.GetFloat(), center.B.GetFloat(), 1);
-    result.bFlagKept = material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes) == flagged;
+    result.bFlagged = material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes);
+    GLog->Flush();
+    result.SetLines = counter.Count;
     component->ForceTerminate();
     return true;
 }
@@ -168,24 +200,33 @@ bool FLiberaCpuModelRouteTest::RunTest(const FString& parameters)
         return false;
     auto cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (!TestNotNull(TEXT("Engine Cube"), cube)) return false;
-    FLiberaCpuModelRouteResult routes[4];
-    const TCHAR* names[4]{TEXT("instanced-gpu"), TEXT("instanced-cpu"), TEXT("not-drawn (gpu)"), TEXT("not-drawn (cpu)")};
-    for (auto index = 0; index < 4; ++index)
+    FLiberaCpuModelRouteResult routes[6];
+    const TCHAR* names[6]{TEXT("instanced-gpu"), TEXT("instanced-cpu"), TEXT("editor sets the flag (gpu)"),
+        TEXT("editor sets the flag (cpu)"), TEXT("not-drawn (gpu)"), TEXT("not-drawn (cpu)")};
+    const ELiberaRouteMaterial modes[3]{ELiberaRouteMaterial::Flagged, ELiberaRouteMaterial::EditorSets,
+        ELiberaRouteMaterial::Refused};
+    for (auto index = 0; index < 6; ++index)
     {
-        const auto flagged = index < 2;
+        const auto mode = modes[index / 2];
         const auto gpu = index % 2 == 0;
-        if (!RunCpuModelRoute(*this, bytes, cube, flagged, gpu, routes[index])) return false;
+        if (!RunCpuModelRoute(*this, bytes, cube, mode, gpu, routes[index])) return false;
         const auto& route = routes[index];
-        TestEqual(TEXT("Route"), route.Route, flagged ? FString(names[index]) : FString(TEXT("not-drawn")));
-        TestTrue(*FString::Printf(TEXT("%s keeps the material's usage flag"), names[index]), route.bFlagKept);
         const auto lit = route.Center.R + route.Center.G + route.Center.B;
-        if (flagged)
+        if (mode != ELiberaRouteMaterial::Refused)
         {
+            TestEqual(TEXT("Route"), route.Route, FString(gpu ? TEXT("instanced-gpu") : TEXT("instanced-cpu")));
+            TestTrue(*FString::Printf(TEXT("%s: the material has the usage flag"), names[index]), route.bFlagged);
+            // Exactly one log line names the material the editor changed; none when it was already flagged.
+            TestEqual(*FString::Printf(TEXT("%s: editor log lines"), names[index]), route.SetLines,
+                mode == ELiberaRouteMaterial::EditorSets ? 1 : 0);
             // The Render Graph colour reaches the material as PerInstanceCustomData.
             TestTrue(*FString::Printf(TEXT("%s draws its colour (%s)"), names[index], *route.Center.ToString()), lit > 0.05f);
             TestTrue(*FString::Printf(TEXT("%s reports nothing undrawn"), names[index]), route.NotDrawn.IsEmpty());
             continue;
         }
+        TestEqual(TEXT("Route"), route.Route, FString(TEXT("not-drawn")));
+        TestFalse(*FString::Printf(TEXT("%s leaves the flag unset"), names[index]), route.bFlagged);
+        TestEqual(*FString::Printf(TEXT("%s: editor log lines"), names[index]), route.SetLines, 0);
         TestTrue(*FString::Printf(TEXT("%s draws nothing (%s)"), names[index], *route.Center.ToString()), lit < 0.01f);
         TestTrue(*FString::Printf(TEXT("%s names the material and the fix in the statistics (%s)"), names[index],
             *FString::Join(route.NotDrawn, TEXT(" | "))), route.NotDrawn.Num() == 1 &&

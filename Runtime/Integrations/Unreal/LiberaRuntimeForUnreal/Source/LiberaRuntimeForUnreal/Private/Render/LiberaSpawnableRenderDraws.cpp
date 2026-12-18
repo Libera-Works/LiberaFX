@@ -247,7 +247,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadEngineMaterial(const std::vector<li
     if (!resolved) return Fail(FString::Printf(TEXT("Missing %s Material binding: "), what) + identity);
     material.Materials.Reset();
     material.Materials.Emplace(resolved);
-    // #285: sprites are instances; a material without the instanced-static-mesh usage is not drawn (never set here).
+    // #285: sprites are instances; the editor sets the instanced-static-mesh usage, otherwise the sprite is not drawn.
     if (sprite) CheckInstancedUsage(material, TEXT("sprite"));
     for (const auto& source : textures)
     {
