@@ -156,6 +156,7 @@ auto PackageRenderRenderer::readCpuCommon(const draw::Draw& described, CpuPartic
     for (auto slot = 0u; slot < draw.renderSlots.size(); ++slot)
         if (described.renderSlots[slot] >= 0) draw.renderSlots[slot] = static_cast<std::uint32_t>(described.renderSlots[slot]);
     if (described.drawMatrix) draw.drawRows.assign(described.drawMatrix->begin(), described.drawMatrix->end());
+    draw.viewDependent = described.viewDependent; // #285, sprites and models alike
     return Result::Ok;
 }
 
@@ -184,7 +185,6 @@ auto PackageRenderRenderer::readCpuSprite(const draw::Draw& described, const Tex
     // #151 fix 2b: the Render Graph as a GPU program, when Core compiled one (gpuRenderFallback says why not).
     if (described.gpuRenderGraph && described.gpuRenderGraph->program)
         draw.gpuProgram = std::make_shared<const liberafx::draw::CpuSpriteGpuProgram>(*described.gpuRenderGraph);
-    draw.viewDependent = described.viewDependent; // #285
     for (const auto slot : described.materialCustomSlots)
     {
         if (slot < 0 || slot >= 1000000) return Result::InvalidBinary;

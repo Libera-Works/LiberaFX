@@ -143,9 +143,10 @@ func run() -> void:
 	player.stop()
 	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade.lfxp")
 	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-ribbon.lfxp")
-	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-material.lfxp")
 	await fade_include(near_view)
 	if RenderingServer.get_rendering_device() != null:
+		# a Procedural Material needs a RenderingDevice
+		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-material.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-ribbon.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-material-gpu.lfxp")
