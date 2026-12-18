@@ -115,6 +115,8 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
           }
         }
       }
+      // #290: the frame is cut where the time given to Finish is over.
+      if (host.finishDeadline > host.rootAge) nextDue = std::min(nextDue, host.finishDeadline);
       const auto next = std::min(at, std::min(nextDue, childExpiry));
       if (next <= host.rootAge) {
         break;
@@ -159,6 +161,7 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
           }
         }
       }
+      if (host.finishDeadline > host.rootAge) nextDue = std::min(nextDue, host.finishDeadline);
       cursor.next = std::min(cursor.target, std::min(nextDue, childExpiry));
       if (cursor.next <= host.rootAge) {
         cursor.phase = Phase::Done;
@@ -622,19 +625,21 @@ auto SpawnableHost::setHostQualityImpl(const HostQualitySnapshot &snapshot)
             static_cast<unsigned>(HostQualitySource::PlatformPolicy)))) {
     return Result::InvalidValueType;
   }
-  auto result = impl_->rootInstance->setHostQuality(snapshot);
+  auto next = snapshot;
+  next.finish = impl_->quality.finish; // #290: the host's own
+  auto result = impl_->rootInstance->setHostQuality(next);
   if (result != Result::Ok) {
     return result;
   }
   for (auto &state : impl_->templates) {
     for (const auto &instance : state->instances) {
-      result = state->pool->setHostQuality(instance.id, snapshot);
+      result = state->pool->setHostQuality(instance.id, next);
       if (result != Result::Ok) {
         return result;
       }
     }
   }
-  impl_->quality = snapshot;
+  impl_->quality = next;
   return Result::Ok;
 }
 

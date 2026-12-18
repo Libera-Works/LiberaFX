@@ -263,6 +263,8 @@ public:
     // Live particles an ending scope waits for: all but Direct Draw items (persistent systems), which
     // exist while their scope does and never hold its end.
     std::size_t drainCount() const noexcept;
+    // #290: the longest Lifetime minus Age among the particles drainCount counts (0 without any).
+    double longestRemainingLife() const noexcept;
     // Whether live particles keep an auto-ending (idle) scope running: any non-persistent live particle.
     // Direct Draw items never do; a scope of Direct Draws only is lifetime-less instead (lifetimeless).
     bool holdsIdle() const noexcept;

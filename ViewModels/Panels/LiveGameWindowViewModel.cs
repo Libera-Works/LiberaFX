@@ -244,7 +244,7 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
     }
     private void Disconnect()
     {
-        // Only debug resources are released. No Stop/Destroy/NaturalEnd command.
+        // Only debug resources are released. No Stop/Destroy/Finish command.
         var version = ++connectionVersion;
         operation?.Cancel();
         IncludeDebugDraw = false;

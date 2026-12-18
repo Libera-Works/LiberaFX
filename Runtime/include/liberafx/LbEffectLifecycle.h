@@ -49,6 +49,8 @@ public:
     // The host may end an infinite owner explicitly after it has decided that
     // no new input will be accepted. Pending work still drains before Destroy.
     Result requestNaturalEnd() noexcept;
+    // #290: forgets scheduled events and waiting Delays, so destroy and finish can follow at once.
+    Result dropPending() noexcept;
     // Send the natural root Destroy signal once after owned work is quiescent.
     // Further work created by the signal must drain before finish.
     Result destroy(const std::uint8_t nodeId[16], std::size_t instructionBudget) noexcept;

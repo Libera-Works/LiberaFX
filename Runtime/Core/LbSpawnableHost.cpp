@@ -184,8 +184,8 @@ void host::SpawnableDebugJob::run(void *self) noexcept {
     case SpawnableDebugOperation::GameSignal:
       job.result_ = job.host_.fireGameSignal(request.name.data());
       break;
-    case SpawnableDebugOperation::NaturalEnd:
-      job.result_ = job.host_.requestNaturalEnd();
+    case SpawnableDebugOperation::Finish:
+      job.result_ = job.host_.finish(request.time);
       break;
     case SpawnableDebugOperation::NotifyEnd:
       job.result_ =

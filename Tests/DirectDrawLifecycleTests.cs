@@ -19,7 +19,7 @@ public static class DirectDrawLifecycleTests
             var create = Export<CreateHost>("libera_spawnable_host_create");
             var advance = Export<Advance>("libera_spawnable_host_advance");
             var finished = Export<Finished>("libera_spawnable_host_root_finished");
-            var end = Export<Handle>("libera_spawnable_host_request_natural_end");
+            var end = Export<FinishHost>("libera_spawnable_host_finish");
             var release = Export<Handle>("libera_spawnable_host_release");
             ulong Create(byte[] bytes)
             {
@@ -53,7 +53,7 @@ public static class DirectDrawLifecycleTests
             try
             {
                 Require(Run(only, 0, 5) < 0, "A root of Direct Draws only stays until it is ended.");
-                Check(end(only));
+                Check(end(only, -1));
                 var at = Run(only, 5 + 1.0 / 30, 6);
                 Require(at >= 5 && at < 5.2, $"A natural end is not held by the Direct Draw item (finished at {at}).");
             }
@@ -88,4 +88,5 @@ public static class DirectDrawLifecycleTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Finished(ulong host, out uint finished);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Handle(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FinishHost(ulong host, double seconds);
 }

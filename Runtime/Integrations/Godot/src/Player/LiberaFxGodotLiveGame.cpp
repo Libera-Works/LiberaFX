@@ -40,10 +40,10 @@ public:
         if (auto* live = player()) live->stop();
         if (auto* node = holder()) node->queue_free();
     }
-    auto naturalEnd() -> Result override
+    auto finish(double seconds) -> Result override
     {
         auto* live = player();
-        return live ? static_cast<Result>(live->request_natural_end()) : Result::InvalidHandle;
+        return live ? static_cast<Result>(live->finish(seconds)) : Result::InvalidHandle;
     }
     auto finished() const -> bool override
     {

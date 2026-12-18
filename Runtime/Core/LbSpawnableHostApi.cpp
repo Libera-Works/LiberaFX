@@ -273,44 +273,6 @@ auto SpawnableHost::setGameSpatialProperty(const char* name, SpatialValueKind ki
   return result == Result::Ok ? setGamePropertyImpl(name, converted.data(), width) : result;
 }
 
-auto SpawnableHost::requestNaturalEnd() -> Result {
-  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
-  if (!reservation.acquired) {
-    return Result::Busy;
-  }
-  return requestNaturalEndImpl();
-}
-auto SpawnableHost::requestNaturalEndImpl() -> Result {
-  auto &host = *impl_;
-  if (host.operationActive) {
-    return Result::Busy;
-  }
-  if (host.topologyCaptureBlocksExecution()) {
-    return Result::Busy;
-  }
-  auto operation = OwnerOperation(host.operationActive);
-  host.invalidateTopologyEpoch();
-  if (!host.started || host.rootStopped) {
-    return Result::NotReady;
-  }
-  if (host.failure != Result::Ok) {
-    return host.failure;
-  }
-  if (host.rootEnding || host.rootFinished) {
-    return Result::Ok;
-  }
-  auto result = host.lifecycle->requestNaturalEnd();
-  if (result == Result::Ok) {
-    host.rootEnding = true;
-    host.markRootEmissionEnd(host.rootAge);
-    result = host.notifyOwnerDestroy(host.rootAge);
-  }
-  if (result == Result::Ok) {
-    result = host.finishIfQuiescent();
-  }
-  return host.recordOperationResult(result);
-}
-
 auto SpawnableHost::stop() -> Result {
   auto reservation = Impl::DirectReservation{impl_->executionReservation};
   if (!reservation.acquired) {
@@ -697,13 +659,13 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
     return Result::InvalidHandle;
   }
   // Mirrors the CPU predicate: a child emits only while at < start + life.
-  // A child is not stopped by its owner's natural end; that is authored.
+  // A child is not stopped by its owner's Finish; that is authored.
   auto childEnd = ticks::add(instance->start, instance->life);
   if (instance->retiring && !(childEnd <= host.rootAge)) {
     childEnd = host.rootAge;
   }
   // Only a stopped/finished root closes child windows (CPU children keep
-  // emitting through a root natural end until their own Life Time).
+  // emitting through a root Finish until their own Life Time).
   if ((host.rootFinished || host.rootStopped) && !(childEnd <= host.rootAge)) {
     childEnd = host.rootAge;
   }

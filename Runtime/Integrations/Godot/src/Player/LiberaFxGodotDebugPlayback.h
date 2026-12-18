@@ -338,9 +338,9 @@ public:
         return submitPackageSignal(host::SpawnableDebugOperation::GameSignal, {}, name, {}, 0);
     }
 
-    int request_natural_end()
+    int finish(double seconds)
     {
-        return submitPackageSignal(host::SpawnableDebugOperation::NaturalEnd, {}, {}, {}, 0);
+        return submitPackageSignal(host::SpawnableDebugOperation::Finish, {}, {}, {}, 0, seconds);
     }
 
     int notify_end_request(const String& nodeId, const String& containerId, std::int64_t instanceId)
@@ -680,8 +680,8 @@ protected:
             &LiberaFxDebugPlayer::dispatch_signal);
         godot::ClassDB::bind_method(godot::D_METHOD("fire_game_signal", "name"),
             &LiberaFxDebugPlayer::fire_game_signal);
-        godot::ClassDB::bind_method(godot::D_METHOD("request_natural_end"),
-            &LiberaFxDebugPlayer::request_natural_end);
+        godot::ClassDB::bind_method(godot::D_METHOD("finish", "seconds"),
+            &LiberaFxDebugPlayer::finish, DEFVAL(-1.0));
         godot::ClassDB::bind_method(godot::D_METHOD("notify_end_request",
             "node_id", "container_id", "instance_id"), &LiberaFxDebugPlayer::notify_end_request);
         godot::ClassDB::bind_method(godot::D_METHOD("force_terminate", "container_id", "instance_id"),
@@ -816,7 +816,7 @@ private:
 
     auto submitPackageSignal(host::SpawnableDebugOperation operation,
                              const String& nodeId, const String& name,
-                             const String& containerId, std::int64_t instanceId) -> int
+                             const String& containerId, std::int64_t instanceId, double seconds = 0) -> int
     {
         auto result = packageBoundary();
         if (result != Result::Ok) {
@@ -824,6 +824,7 @@ private:
         }
         auto request = GodotSpawnableDebug::Request{};
         request.operation = operation;
+        request.time = seconds;
         if (!parseScope(containerId, instanceId, request.scope)) {
             return code(Result::InvalidArgument);
         }

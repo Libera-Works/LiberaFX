@@ -611,13 +611,26 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source_draw
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish_state(LiberaSpawnableHostHandle host, double outValues[3]) {
+  if (!outValues) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    const auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    const auto state = native->finishState();
+    outValues[0] = state.active ? 1 : 0;
+    outValues[1] = state.time;
+    outValues[2] = state.progress;
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL
-libera_spawnable_host_request_natural_end(LiberaSpawnableHostHandle host) {
+libera_spawnable_host_finish(LiberaSpawnableHostHandle host, double seconds) {
   return guardedSpawnable(
       host,
       [&]() -> LiberaResult {
         auto native = findSpawnableHost(host);
-        return native ? toLiberaResult(native->requestNaturalEnd())
+        return native ? toLiberaResult(native->finish(seconds))
                       : LIBERA_INVALID_HANDLE;
       },
       true);

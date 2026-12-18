@@ -524,7 +524,7 @@ namespace LiberaFx.Unity
                     }
                 }
 
-                public NativeResult RequestNaturalEnd() => Native.libera_spawnable_host_request_natural_end(Alive);
+                public NativeResult Finish(double seconds = -1) => Native.libera_spawnable_host_finish(Alive, seconds);
                 public NativeResult Stop() => Native.libera_spawnable_host_stop(Alive);
 
                 // Owner-thread only; native returns Busy on another thread.

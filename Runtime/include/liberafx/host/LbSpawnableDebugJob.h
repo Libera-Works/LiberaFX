@@ -6,7 +6,7 @@
 #include <cstring>
 
 namespace liberafx::host {
-enum class SpawnableDebugOperation : std::uint8_t { Advance, Signal, GameSignal, NaturalEnd, NotifyEnd };
+enum class SpawnableDebugOperation : std::uint8_t { Advance, Signal, GameSignal, Finish, NotifyEnd };
 
 // Exactly one copied request. The owner may access the host only after poll
 // has acquired completion; no engine object is captured in this task.
@@ -14,7 +14,7 @@ class LIBERA_RUNTIME_CORE_API SpawnableDebugJob final {
 public:
     struct Request final {
         SpawnableDebugOperation operation = SpawnableDebugOperation::Advance;
-        double time = 0, frameDelta = 0;
+        double time = 0, frameDelta = 0; // Finish: time = the seconds given to it
         SpawnableScope scope{};
         std::array<std::uint8_t, 16> node{};
         std::array<char, 129> name{};

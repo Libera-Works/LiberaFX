@@ -668,12 +668,16 @@ struct SpawnableHost::Impl final {
   std::size_t topologyStreamCount = 0;
   bool started = false;
   bool rootEnding = false;
-  // Effect time at which the root stopped creating particles (natural end
-  // request or expiry); +infinity while emitting. Read by GPU adapters.
+  // Effect time at which the root stopped creating particles (Finish or the
+  // automatic end); +infinity while emitting. Read by GPU adapters.
   double rootEmissionEnd = std::numeric_limits<double>::infinity();
   void markRootEmissionEnd(double at) noexcept {
     if (rootEnding && !(rootEmissionEnd <= at)) rootEmissionEnd = at;
   }
+  // #290: when Finish was called, the latest end it was given, and what Progress runs over (0: not known).
+  double finishStart = 0;
+  double finishDeadline = std::numeric_limits<double>::infinity();
+  double finishLength = 0;
   bool rootFinished = false;
   bool rootStopped = false;
   bool rootDestroySent = false;
@@ -684,7 +688,7 @@ struct SpawnableHost::Impl final {
   bool rootForced = false;
   bool retainForPool = false;
   Result failure = Result::Ok;
-  // #290: the end of a signal or a natural end between advances. A full event queue leaves the work pending, as during
+  // #290: the end of a signal or a Finish between advances. A full event queue leaves the work pending, as during
   // an advance: the game drains the events and the next advance finishes it. Any other error ends the effect.
   auto recordOperationResult(Result result) -> Result {
     if (result == Result::QueueRejected) {
@@ -1087,6 +1091,13 @@ struct SpawnableHost::Impl final {
   auto advanceFrames(double at) -> Result;
   auto advanceStrictDriver() -> Result;
   auto notifyOwnerDestroy(double at) -> Result;
+  // #290 (LbSpawnableHostFinish.cpp)
+  auto beginFinish(double at, double seconds) -> Result;
+  void updateFinishState(double at) noexcept;
+  auto publishFinishState(double at) -> Result;
+  auto finishTimeOver() const noexcept -> bool { return rootEnding && rootAge >= finishDeadline; }
+  auto waitsForRootGpu() const noexcept -> bool;
+  auto dropRemainingWork() -> Result;
   auto beginAutoEnd(double at) -> Result;
   auto tryBeginAutoEnd(double at, bool &began) -> Result;
   // #180: ends an Effect node instance (endWhenIdle template) once nothing in it can still emit or signal.

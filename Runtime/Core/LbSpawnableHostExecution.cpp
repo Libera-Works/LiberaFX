@@ -176,7 +176,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   rootAge = 0;
   time = 0;
   rootEnding = sample.expired;
-  rootEmissionEnd = std::numeric_limits<double>::infinity();
+  rootEmissionEnd = finishDeadline = std::numeric_limits<double>::infinity();
   markRootEmissionEnd(0);
   result = cpuParticles->advance(*rootInstance, 0, !rootEnding, quality, initialFrameDelta);
   if (result != Result::Ok)
@@ -198,6 +198,7 @@ auto SpawnableHost::Impl::evaluateParent(double at) -> Result {
     return Result::Ok;
   }
   rootInstance->setInstanceSeed(rootInstanceSeed()); // #213
+  updateFinishState(at);
   auto result = rootInstance->setHostQuality(quality);
   if (result != Result::Ok) {
     return result;

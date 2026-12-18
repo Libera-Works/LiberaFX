@@ -24,7 +24,7 @@ struct FakePlayback final : LiveGamePlayback {
     bool ended = false, debugDraw;
     explicit FakePlayback(int* count, bool debug) : alive(count), debugDraw(debug) { ++*alive; }
     ~FakePlayback() override { --*alive; }
-    auto naturalEnd() -> Result override { ended = true; return Result::Ok; }
+    auto finish(double) -> Result override { ended = true; return Result::Ok; }
     auto finished() const -> bool override { return ended; }
     auto renderCount() const -> std::uint32_t override { return 2; }
     void clearDebugDraw() override { debugDraw = false; }
@@ -78,7 +78,7 @@ void session()
     require(live->takeCompletion(request, completion) == Result::Ok && completion.result == Result::UnsupportedBinary);
 
     // Natural end, then destroy: the generation moves on, so the old id no longer resolves.
-    require(live->submitNaturalEnd(first, request) == Result::Ok);
+    require(live->submitFinish(first, request) == Result::Ok);
     live->process(engine);
     require(live->takeCompletion(request, completion) == Result::Ok && live->list()[0].finished);
     require(live->submitDestroy(first, request) == Result::Ok);

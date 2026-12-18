@@ -241,7 +241,7 @@ namespace LiberaFx.Unity.Editor
                         }
                         if (!component.IsRootFinished) return;
                         Require(waitedForChildren, "Did not observe root waiting for its child.");
-                        VerifyNaturalEnd();
+                        VerifyAutomaticEnd();
                         Require(component.RenderStatistics.activeSubmissions == 0,
                             "Natural scope completion left a visible renderer behind.");
                         proof.Add("Automatic Update, half-rate playback, child draining and exactly-once natural Destroy: PASS");
@@ -343,7 +343,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Finish(error); }
         }
 
-        private static void VerifyNaturalEnd()
+        private static void VerifyAutomaticEnd()
         {
             var kinds = new uint[] { 1, 3, 2, 1, 3, 2 };
             var times = new double[] { 0, 2, 2, 2, 3.5, 3.5 };

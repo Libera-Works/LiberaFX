@@ -410,7 +410,7 @@ void ULiberaSpawnableComponent::Deactivate()
     Super::Deactivate();
 }
 
-auto ULiberaSpawnableComponent::RequestNaturalEnd() -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -419,14 +419,15 @@ auto ULiberaSpawnableComponent::RequestNaturalEnd() -> ELiberaRuntimeResult
     if (DebugState) {
         if (EventDrainDepth) return ELiberaRuntimeResult::Busy;
         auto request = liberafx::host::SpawnableDebugJob::Request{};
-        request.operation = liberafx::host::SpawnableDebugOperation::NaturalEnd;
+        request.operation = liberafx::host::SpawnableDebugOperation::Finish;
+        request.time = seconds;
         auto result = DebugState->Submit(request);
         if (result == liberafx::Result::Ok) SetComponentTickEnabled(true);
         return ToLiberaResult(result);
     }
 #endif
     auto generation = HostGeneration;
-    auto result = NativeHost->requestNaturalEnd();
+    auto result = NativeHost->finish(seconds);
     DrainEvents();
     if (generation != HostGeneration || !RefreshRendering()) return LastResult;
     return Report(ToLiberaResult(result));

@@ -1258,6 +1258,20 @@ auto CpuParticleWorld::drainCount() const noexcept -> std::size_t
     }
     return count;
 }
+auto CpuParticleWorld::longestRemainingLife() const noexcept -> double
+{
+    auto longest = 0.0;
+    for (const auto& system : impl_->systems)
+    {
+        if (system->persistent || system->live == 0) continue;
+        const auto& data = system->particleData;
+        for (auto slot = std::size_t{}; slot < data.active.size(); ++slot)
+        {
+            if (data.active[slot]) longest = std::max(longest, static_cast<double>(data.life[slot]) - data.age[slot]);
+        }
+    }
+    return longest;
+}
 auto CpuParticleWorld::holdsIdle() const noexcept -> bool
 {
     for (auto& system : impl_->systems)

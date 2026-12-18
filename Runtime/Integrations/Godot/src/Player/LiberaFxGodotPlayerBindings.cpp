@@ -169,7 +169,7 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("fire_game_signal_value", "name", "values"), &LiberaEffectPlayer::fire_game_signal_value);
     godot::ClassDB::bind_method(godot::D_METHOD("fire_game_signal_at", "name", "position"), &LiberaEffectPlayer::fire_game_signal_at);
     godot::ClassDB::bind_method(godot::D_METHOD("fire_game_spatial_signal", "name", "kind", "values"), &LiberaEffectPlayer::fire_game_spatial_signal);
-    godot::ClassDB::bind_method(godot::D_METHOD("request_natural_end"), &LiberaEffectPlayer::request_natural_end);
+    godot::ClassDB::bind_method(godot::D_METHOD("finish", "seconds"), &LiberaEffectPlayer::finish, DEFVAL(-1.0));
     godot::ClassDB::bind_method(godot::D_METHOD("force_terminate"), &LiberaEffectPlayer::force_terminate);
     godot::ClassDB::bind_method(godot::D_METHOD("force_terminate_child", "container_id", "instance_id"), &LiberaEffectPlayer::force_terminate_child);
     godot::ClassDB::bind_method(godot::D_METHOD("set_instance_property", "container_id", "instance_id", "name", "values"), &LiberaEffectPlayer::set_instance_property);

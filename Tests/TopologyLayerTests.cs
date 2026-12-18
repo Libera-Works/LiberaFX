@@ -380,7 +380,7 @@ public static partial class TopologyLayerTests
         nodes.Add(new GraphNodeSnapshot(Guid.NewGuid(), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory,
             ChildGraph: new GraphSnapshot([source, rule, output],
                 [new(source.Id, rule.Id, TopologyLayer.DrawPort), new(rule.Id, output.Id, TopologyLayer.DrawPort)])));
-        // Root GPU systems never auto-idle in Unreal (RequestNaturalEnd or Stop ends them).
+        // Root GPU systems never auto-idle in Unreal (Finish or Stop ends them).
         return sample with { Nodes = nodes, AutoDestroyWhenIdle = false };
     }
 

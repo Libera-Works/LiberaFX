@@ -34,7 +34,7 @@ namespace LiberaFx.Unity.Editor
         private static string finiteGpuNodeId, rootGpuNodeId;
         private static int phase, afterFrame, errors;
         private static double deadline, phaseStart;
-        private static bool releasedFinitePlayRate, requestedNaturalEnd;
+        private static bool releasedFinitePlayRate, requestedFinish;
 
         static LiberaFxSpawnableGpuIntegrationVerification()
         {
@@ -116,7 +116,7 @@ namespace LiberaFx.Unity.Editor
                 hostEvents.Clear();
                 errors = 0;
                 phase = 0;
-                releasedFinitePlayRate = requestedNaturalEnd = false;
+                releasedFinitePlayRate = requestedFinish = false;
                 zeroDeltaRuntime = rootGpuRuntimeAtEnd = null;
                 zeroDeltaBaseline = null;
                 Time.captureDeltaTime = 0.1f;
@@ -231,19 +231,19 @@ namespace LiberaFx.Unity.Editor
                             "Root GPU completed before an explicit natural end request.");
                         rootGpuRuntimeAtEnd = runtimes[0];
                         rootGpuDispatchCountBeforeEnd = rootGpuRuntimeAtEnd.DispatchCount;
-                        Require(component.RequestNaturalEnd() == NativeResult.Ok,
-                            "RequestNaturalEnd failed for the root GPU effect.");
-                        requestedNaturalEnd = true;
+                        Require(component.Finish() == NativeResult.Ok,
+                            "Finish failed for the root GPU effect.");
+                        requestedFinish = true;
                         Next(2);
                         break;
                     }
                     case 2:
                         if (!component.IsRootFinished) return;
-                        Require(requestedNaturalEnd && component.ActiveRenderScopeCount == 0 &&
+                        Require(requestedFinish && component.ActiveRenderScopeCount == 0 &&
                             ActiveGpuRuntimes().Length == 0 && !ReferenceEquals(rootGpuRuntimeAtEnd, null) &&
                             rootGpuRuntimeAtEnd.DispatchCount == rootGpuDispatchCountBeforeEnd,
                             "Root GPU scope/resources did not retire before any post-completion dispatch.");
-                        proof.Add("PASS: Root GPU Play/Tick/readback/RequestNaturalEnd cleanup.");
+                        proof.Add("PASS: Root GPU Play/Tick/readback/Finish cleanup.");
                         proof.Add("PASS: Root completion was queried before GPU update; no post-completion dispatch occurred.");
                         VerifyPreflightRejections();
                         Finish(null);

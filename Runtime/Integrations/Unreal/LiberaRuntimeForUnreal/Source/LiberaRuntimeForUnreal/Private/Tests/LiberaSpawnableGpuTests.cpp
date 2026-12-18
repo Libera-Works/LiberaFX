@@ -210,7 +210,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
         TestTrue(TEXT("Root GPU dispatch produces live particles"), emitters[0]->VerifyGpuSmoke(report));
         AddInfo(report);
     }
-    TestEqual(TEXT("Natural end retires root GPU"), component->RequestNaturalEnd(), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Natural end retires root GPU"), component->Finish(), ELiberaRuntimeResult::Ok);
     TestTrue(TEXT("Manual root naturally finishes"), component->bRootFinished);
     TestEqual(TEXT("No GPU scope survives root completion"), component->GetGpuInstanceCount(), 0);
     component->Stop();
@@ -482,7 +482,7 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
                     fluidRuntimes[0]->VerifyFluid2DPresentation(presentation, true));
             }
             TestEqual(TEXT("Natural end retires the root fluid scope"),
-                component->RequestNaturalEnd(), ELiberaRuntimeResult::Ok);
+                component->Finish(), ELiberaRuntimeResult::Ok);
             TestEqual(TEXT("No root fluid runtime survives authored natural end"),
                 component->GetGpuInstanceCount(), 0);
         }

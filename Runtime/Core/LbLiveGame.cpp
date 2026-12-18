@@ -162,6 +162,7 @@ struct LiveGameSession::Impl final {
         InstanceRequestKind kind{};
         InstanceId target{};
         ReplacementPolicy policy{};
+        double seconds = kLbFinishWithoutTime;
         std::vector<std::uint8_t> bytes;
         std::string label;
         LiveGameCompletion completion;
@@ -186,7 +187,8 @@ struct LiveGameSession::Impl final {
     auto idFor(std::size_t index) const -> InstanceId { return {id, 1, slots[index].generation, index}; }
 
     auto submit(InstanceRequestKind kind, InstanceId target, const std::uint8_t* bytes, std::size_t count,
-        std::string_view label, ReplacementPolicy policy, RequestId& out) -> Result
+        std::string_view label, ReplacementPolicy policy, RequestId& out,
+        double seconds = kLbFinishWithoutTime) -> Result
     {
         out = {};
         auto lock = std::lock_guard<std::mutex>(gate);
@@ -202,6 +204,7 @@ struct LiveGameSession::Impl final {
         request->kind = kind;
         request->target = target;
         request->policy = policy;
+        request->seconds = seconds;
         if (carriesBytes) request->bytes.assign(bytes, bytes + count);
         request->label = label.empty() ? std::string{"Live effect"} : std::string(label.substr(0, 128));
         out = {id, 1, ++sequence};
@@ -225,7 +228,7 @@ struct LiveGameSession::Impl final {
             slot->generation = slot->generation == UINT64_MAX ? 0 : slot->generation + 1;
             return Result::Ok;
         }
-        if (request.kind == InstanceRequestKind::NaturalEnd) return slot->playback->effect->naturalEnd();
+        if (request.kind == InstanceRequestKind::Finish) return slot->playback->effect->finish(request.seconds);
         if (request.kind == InstanceRequestKind::Replace &&
             (request.policy != ReplacementPolicy::Restart || !slot->playback->restartable ||
                 validateLiveRestart(request.bytes.data(), request.bytes.size()) != Result::Ok)) {
@@ -298,9 +301,9 @@ auto LiveGameSession::submitDestroy(InstanceId target, RequestId& out) -> Result
 {
     return impl_->submit(InstanceRequestKind::Destroy, target, nullptr, 0, {}, {}, out);
 }
-auto LiveGameSession::submitNaturalEnd(InstanceId target, RequestId& out) -> Result
+auto LiveGameSession::submitFinish(InstanceId target, RequestId& out, double seconds) -> Result
 {
-    return impl_->submit(InstanceRequestKind::NaturalEnd, target, nullptr, 0, {}, {}, out);
+    return impl_->submit(InstanceRequestKind::Finish, target, nullptr, 0, {}, {}, out, seconds);
 }
 
 auto LiveGameSession::takeCompletion(RequestId request, LiveGameCompletion& out) -> Result
@@ -609,7 +612,7 @@ struct LiveGameEndpoint::Impl final {
         } else if (operation == "destroy") {
             result = session->submitDestroy(target, request);
         } else if (operation == "end") {
-            result = session->submitNaturalEnd(target, request);
+            result = session->submitFinish(target, request);
         } else {
             reply(sequenceText, Result::InvalidArgument, "Unknown operation.");
             return;

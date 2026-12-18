@@ -496,8 +496,11 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     void Pause();
 
+    // The soft end: emission stops, Owner Destroy reaches the live instances, and once everything has ended On Destroy
+    // fires and the effect is finished. Seconds (effect time) is the latest end from now, 0 = now; negative = no limit.
+    // Stop is another operation: at once, without Owner Destroy or On Destroy.
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    ELiberaRuntimeResult RequestNaturalEnd();
+    ELiberaRuntimeResult Finish(float seconds = -1.0f);
 
     // Force never dispatches natural Destroy or an automatic End phase.
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")

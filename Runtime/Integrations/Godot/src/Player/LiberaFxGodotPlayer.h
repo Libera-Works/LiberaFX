@@ -355,10 +355,13 @@ public:
     int fire_game_spatial_signal(const String& name, int kind, const PackedFloat64Array& values);
     int fireGameSignalValue(const String& name, const PackedFloat64Array& values, int kind);
 
-    int request_natural_end()
+    // The soft end: emission stops, Owner Destroy reaches the live instances, and once everything has ended On Destroy
+    // fires and the effect is finished. seconds (effect time): the latest end from now, 0 = now; negative = no limit.
+    // stop() is another operation: at once, without Owner Destroy or On Destroy.
+    int finish(double seconds = -1.0)
     {
         if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
-        return code(playback_->packageHost->requestNaturalEnd());
+        return code(playback_->packageHost->finish(seconds));
     }
 
     int force_terminate()

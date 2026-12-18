@@ -1167,8 +1167,18 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_no
     uint32_t inputSlot, uint32_t component, uint8_t isInt32, int32_t intValue, double floatValue);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_apply_parameter_delta(
     LiberaSpawnableHostHandle host, const char* jsonUtf8, uint64_t length);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_request_natural_end(
-    LiberaSpawnableHostHandle host);
+/* #290 Finish, the soft end (docs/design/game-api.md §6): the root stops emitting, Owner Destroy reaches the live
+   instances, and once everything has ended On Destroy fires and the root is finished; GPU particles at the root are
+   waited for as long as they can live. seconds >= 0: the effect ends that much effect time from now at the latest,
+   dropping what is left before On Destroy (0: inside this call). Negative or infinite: no limit. A later call can only
+   bring the end nearer. QUEUE_REJECTED: drain the events, the next advance continues. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish(
+    LiberaSpawnableHostHandle host, double seconds);
+/* The values Finish State nodes read now, for engine GPU work: outValues = is finishing (0 or 1), effect seconds since
+   Finish or the automatic end, progress 0..1. All 0 before. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish_state(
+    LiberaSpawnableHostHandle host, double outValues[3]);
+/* At once: no Owner Destroy, no On Destroy, waiting work dropped. Not a Finish of 0 seconds. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop(
     LiberaSpawnableHostHandle host);
 /* Additive ABI-1 APIs. Call on the thread that created this host; other threads
@@ -1185,7 +1195,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_force_
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
     LiberaGeneratorInstance instance);
 /* Notification only: each call dispatches one arrival to userSignalNodeId.
-   No natural end, fixed phase mode, Lifetime change, or implicit Destroy. */
+   No Finish, fixed phase mode, Lifetime change, or implicit Destroy. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_notify_end_request(
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, const uint8_t userSignalNodeId[16]);
@@ -1257,7 +1267,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instan
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], LiberaGeneratorInstance instance,
     double hostOut[3]);
 /* Additive: effect time after which the scope creates no new particles, or
-   +infinity while no end is known (root natural end/stop/finish; child Life
+   +infinity while no end is known (root Finish/stop/finished; child Life
    Time deadline). Released child scopes return INVALID_HANDLE. Do not sample
    emission inputs for a frame starting at or after this time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_emission_end(

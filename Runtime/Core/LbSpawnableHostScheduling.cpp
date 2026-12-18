@@ -271,7 +271,11 @@ auto SpawnableHost::Impl::beginAutoEnd(double at) -> Result {
 auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
   began = false;
   if (rootEnding || rootFinished || !packageData.autoDestroyWhenIdle ||
-      (templates.empty() && packageData.cpuPrograms.empty())) {
+      (templates.empty() && packageData.cpuPrograms.empty() && !packageData.rootGpuLifetimeKnown)) {
+    return Result::Ok;
+  }
+  // #290: the engine births a root GPU burst in the first frame that has a length.
+  if (packageData.rootGpuLifetimeKnown && !(at > 0)) {
     return Result::Ok;
   }
   // #194: an effect whose root holds only lifetime-less things (Direct Draws) stays until stopped.
@@ -301,12 +305,10 @@ auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
   if (result != Result::Ok || std::isfinite(due)) {
     return result;
   }
-  result = lifecycle->requestNaturalEnd();
+  result = beginFinish(at, std::numeric_limits<double>::infinity());
   if (result != Result::Ok) {
     return result;
   }
-  rootEnding = true;
-  markRootEmissionEnd(at);
   result = notifyOwnerDestroy(at);
   if (result == Result::Ok) {
     began = true;
@@ -375,8 +377,16 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::CheckIdle:
+      if (finishTimeOver() && !rootFinished) {
+        const auto result = dropRemainingWork();
+        if (result != Result::Ok) {
+          return result;
+        }
+        cursor.phase = rootForced ? Phase::Done : Phase::ReadDue;
+        break;
+      }
       cursor.phase = !rootEnding || rootFinished || drainCount() != 0 ||
-                             !scheduledRoutes.empty() ||
+                             !scheduledRoutes.empty() || waitsForRootGpu() ||
                              (cpuParticles && cpuParticles->hasPendingRoutes())
                          ? Phase::Done : Phase::ReadDue;
       break;
@@ -426,6 +436,14 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       break;
     }
     case Phase::CheckAfterDestroy:
+      if (finishTimeOver()) { // what On Destroy started has no time left either
+        const auto result = dropRemainingWork();
+        if (result != Result::Ok) {
+          return result;
+        }
+        cursor.phase = rootForced ? Phase::Done : Phase::CheckJournal;
+        break;
+      }
       cursor.phase = drainCount() != 0 || !scheduledRoutes.empty()
                          ? Phase::Done : Phase::ReadDueAfterDestroy;
       break;

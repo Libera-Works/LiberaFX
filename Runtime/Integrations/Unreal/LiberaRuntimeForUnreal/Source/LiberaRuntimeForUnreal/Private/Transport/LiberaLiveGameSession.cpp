@@ -28,9 +28,9 @@ public:
         }
         if (playbackOwner.IsValid()) playbackOwner->Destroy();
     }
-    auto naturalEnd() -> liberafx::Result override
+    auto finish(double seconds) -> liberafx::Result override
     {
-        return IsValid(component.Get()) ? static_cast<liberafx::Result>(component->RequestNaturalEnd())
+        return IsValid(component.Get()) ? static_cast<liberafx::Result>(component->Finish(static_cast<float>(seconds)))
                                          : liberafx::Result::InvalidHandle;
     }
     auto finished() const -> bool override { return !IsValid(component.Get()) || component->bRootFinished; }
@@ -154,8 +154,8 @@ auto FLiberaLiveGameSession::SubmitReplace(liberafx::InstanceId target, TConstAr
 }
 auto FLiberaLiveGameSession::SubmitDestroy(liberafx::InstanceId target, liberafx::RequestId& out) -> liberafx::Result
 { return impl->core->submitDestroy(target, out); }
-auto FLiberaLiveGameSession::SubmitNaturalEnd(liberafx::InstanceId target, liberafx::RequestId& out) -> liberafx::Result
-{ return impl->core->submitNaturalEnd(target, out); }
+auto FLiberaLiveGameSession::SubmitFinish(liberafx::InstanceId target, liberafx::RequestId& out, double seconds) -> liberafx::Result
+{ return impl->core->submitFinish(target, out, seconds); }
 auto FLiberaLiveGameSession::TakeCompletion(liberafx::RequestId request, FCompletion& out) -> liberafx::Result
 {
     auto completion = liberafx::host::LiveGameCompletion{};

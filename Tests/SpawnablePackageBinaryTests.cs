@@ -31,7 +31,7 @@ internal static class SpawnablePackageBinaryTests
         godotGpu.CreateNode(new("GpuParticle"));
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-gpu.lfxp"),
             Verify(SpawnableGroupPackage.Compile(godotGpu.CreateSnapshot())));
-        // Unity's LiberaFxSpawnableGpuIntegrationVerification: one root GPU particle that lives until RequestNaturalEnd
+        // Unity's LiberaFxSpawnableGpuIntegrationVerification: one root GPU particle that lives until Finish
         // (AutoDestroyWhenIdle off), its node id, and the same particle with AutoDestroyWhenIdle on and initial-burst-only
         // emission, which Unity rejects: nothing keeps it alive, so it would idle at once (continuous emission keeps a
         // root alive and is accepted). One node id, so one Unity GPU binding serves both.

@@ -533,7 +533,7 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     TestTrue(TEXT("Draws retain both captured values and both live values"),
         countAt(captureDrawId, 10) == 1 && countAt(captureDrawId, 20) == 1 &&
         countAt(liveDrawId, 30) == 2 && countAt(rootDrawId, 30) == 1);
-    TestEqual(TEXT("Natural end is explicitly requested"), component->RequestNaturalEnd(), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Natural end is explicitly requested"), component->Finish(), ELiberaRuntimeResult::Ok);
     step(2.1f);
     TestTrue(TEXT("Root finishes after child scopes drain"), component->bRootFinished);
     TestEqual(TEXT("Natural root end removes root and child rendering"), component->GetRenderObjectCount(), 0);

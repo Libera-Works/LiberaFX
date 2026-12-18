@@ -1,0 +1,141 @@
+// Finish (#290, docs/design/game-api.md §6): the soft end of an effect, and the values Finish State nodes read.
+// Stop (LbSpawnableHostApi.cpp) is another operation: at once, no Owner Destroy, no On Destroy. Neither calls the other.
+#include "LbSpawnableHostInternal.h"
+#include "liberafx/LbTicks.h"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace liberafx {
+using namespace spawnable_host_detail;
+
+auto SpawnableHost::finish(double seconds) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  return finishImpl(seconds);
+}
+
+auto SpawnableHost::finishState() const noexcept -> EffectFinishState { return impl_->quality.finish; }
+
+auto SpawnableHost::finishImpl(double seconds) -> Result {
+  auto &host = *impl_;
+  if (std::isnan(seconds)) {
+    return Result::InvalidArgument;
+  }
+  if (host.operationActive || host.topologyCaptureBlocksExecution()) {
+    return Result::Busy;
+  }
+  auto operation = OwnerOperation(host.operationActive);
+  host.invalidateTopologyEpoch();
+  if (!host.started || host.rootStopped) {
+    return Result::NotReady;
+  }
+  if (host.failure != Result::Ok) {
+    return host.failure;
+  }
+  if (host.rootFinished) {
+    return Result::Ok;
+  }
+  const auto timed = seconds >= 0 && std::isfinite(seconds);
+  if (host.rootEnding && !timed) {
+    return Result::Ok;
+  }
+  auto result = host.beginFinish(host.rootAge, timed ? seconds : std::numeric_limits<double>::infinity());
+  if (result == Result::Ok) {
+    result = host.notifyOwnerDestroy(host.rootAge);
+  }
+  if (result == Result::Ok) {
+    result = host.finishIfQuiescent();
+  }
+  return host.recordOperationResult(result);
+}
+
+// Closes the root's emission and starts its finish clock (Finish and the automatic end). A second call keeps the
+// clock; it can only bring the end nearer.
+auto SpawnableHost::Impl::beginFinish(double at, double seconds) -> Result {
+  if (!rootEnding) {
+    const auto result = lifecycle->requestNaturalEnd();
+    if (result != Result::Ok) {
+      return result;
+    }
+    rootEnding = true;
+    markRootEmissionEnd(at);
+    finishStart = at;
+    // How long the root's own particles can still live: Progress runs over it when no time is given. Instances of
+    // Spawnable Groups are not counted, and neither are GPU particles without a known longest lifetime.
+    finishLength = std::max(packageData.rootGpuLifetime, cpuParticles ? cpuParticles->longestRemainingLife() : 0.0);
+  }
+  if (std::isfinite(seconds)) {
+    const auto deadline = ticks::add(at, ticks::snapDuration(seconds));
+    const auto first = !std::isfinite(finishDeadline);
+    if (deadline < finishDeadline) {
+      finishDeadline = deadline;
+      const auto length = deadline - finishStart;
+      finishLength = first ? length : std::min(finishLength, length);
+    }
+  }
+  return publishFinishState(at);
+}
+
+void SpawnableHost::Impl::updateFinishState(double at) noexcept {
+  if (!rootEnding) {
+    return;
+  }
+  auto &state = quality.finish;
+  state.active = true;
+  state.time = std::max(0.0, at - finishStart);
+  state.progress = at >= finishDeadline ? 1.0 : finishLength > 0 ? std::min(state.time / finishLength, 1.0) : 0.0;
+}
+
+// Between frames: what runs before the next one (Owner Destroy, On Destroy) already reads that the effect is finishing.
+auto SpawnableHost::Impl::publishFinishState(double at) -> Result {
+  updateFinishState(at);
+  auto result = rootInstance->setHostQuality(quality);
+  for (auto &state : templates) {
+    for (const auto &instance : state->instances) {
+      if (result != Result::Ok) {
+        return result;
+      }
+      result = state->pool->setHostQuality(instance.id, quality);
+    }
+  }
+  return result;
+}
+
+// GPU particles at the root, which the CPU cannot count: they are waited for as long as they can live. Without a known
+// bound only the time given to Finish keeps them.
+auto SpawnableHost::Impl::waitsForRootGpu() const noexcept -> bool {
+  if (packageData.rootGpu && !packageData.rootGpuLifetimeKnown && std::isfinite(finishDeadline)) {
+    return rootAge < finishDeadline;
+  }
+  return packageData.rootGpuLifetime > 0 && rootAge < rootEmissionEnd + packageData.rootGpuLifetime;
+}
+
+// The time given to Finish is over: what is still left ends without a natural Destroy of its own. Instances leave as
+// Stop events, so Signals they already sent still reach the game (a Force would take them back).
+auto SpawnableHost::Impl::dropRemainingWork() -> Result {
+  auto result = runCpuGroup();
+  if (result == Result::Ok) {
+    result = pump(rootAge);
+  }
+  for (const auto &state : templates) {
+    if (result == Result::Ok && (state->pool->activeCount() != 0 || !state->instances.empty())) {
+      result = state->pool->reset();
+    }
+  }
+  if (result == Result::Ok) {
+    result = pump(rootAge);
+  }
+  if (result != Result::Ok || rootForced) {
+    return result;
+  }
+  scheduledRoutes.clear();
+  ownerNotices.clear();
+  if (cpuParticles) {
+    cpuParticles->clear();
+  }
+  return lifecycle->dropPending();
+}
+} // namespace liberafx

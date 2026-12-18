@@ -498,6 +498,16 @@ auto EffectLifecycle::finish() noexcept -> Result
     return Result::Ok;
 }
 
+auto EffectLifecycle::dropPending() noexcept -> Result
+{
+    if (phase_ == Phase::Busy)
+    {
+        return Result::Busy;
+    }
+    scheduled_.clear();
+    return instance_->clearDeferredSignals();
+}
+
 auto EffectLifecycle::stop() noexcept -> Result
 {
     if (phase_ == Phase::Busy)

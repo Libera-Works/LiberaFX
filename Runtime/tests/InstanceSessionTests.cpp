@@ -138,7 +138,7 @@ struct Probe final : SessionEffect {
         done = ending && advances >= 2; // Simulates pending owned work.
         return Result::Ok;
     }
-    Result naturalEnd() noexcept override { ending = true; return Result::Ok; }
+    Result finish(double) noexcept override { ending = true; return Result::Ok; }
     Result forceStop() noexcept override { ++stops; return Result::Ok; }
     Result read(const std::uint8_t[16], double[4], std::uint8_t&) const noexcept override { return Result::Ok; }
     bool finished() const noexcept override { return done; }
@@ -169,7 +169,7 @@ void boundedAndForeign()
     LIBERAFX_CHECK(session.takeCompletion(second, completion) == Result::Ok &&
         completion.result == Result::InsufficientWork && completion.returnedEffect == &b);
     LIBERAFX_CHECK(b.starts == 0); // Full instance table did not initialize a resource.
-    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::NaturalEnd, id}).result == Result::Ok);
+    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::Finish, id}).result == Result::Ok);
     auto finished = false;
     LIBERAFX_CHECK(session.advance(id, 1, 1, finished) == Result::Ok && !finished && a.stops == 0);
     LIBERAFX_CHECK(session.close() == Result::NotReady); // Never force-stop on shutdown.
@@ -313,7 +313,7 @@ void existingPackageHost()
     auto replacement = perform(session, {InstanceRequestKind::Replace, created.instance,
         &candidate, ReplacementPolicy::Restart});
     LIBERAFX_CHECK(replacement.result == Result::UnsupportedBinary && replacement.returnedEffect == &candidate);
-    LIBERAFX_CHECK(candidateHost->requestNaturalEnd() == Result::NotReady); // Never started on rejected replacement.
+    LIBERAFX_CHECK(candidateHost->finish() == Result::NotReady); // Never started on rejected replacement.
     auto value = std::array<double, 4>{};
     auto width = std::uint8_t{};
     LIBERAFX_CHECK(session.read(created.instance, bytes.data() + 16, value.data(), width) == Result::Ok &&
@@ -330,7 +330,7 @@ void existingPackageHost()
         LIBERAFX_CHECK(!context.host->popEvent(event));
         return Result::Ok;
     }, &context) == Result::Ok);
-    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::NaturalEnd, created.instance}).result == Result::Ok);
+    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::Finish, created.instance}).result == Result::Ok);
     auto finished = false;
     LIBERAFX_CHECK(session.advance(created.instance, 1, 1, finished) == Result::Ok && finished);
     LIBERAFX_CHECK(perform(session, {InstanceRequestKind::Destroy, created.instance}).result == Result::Ok);

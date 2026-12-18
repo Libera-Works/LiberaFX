@@ -240,7 +240,7 @@ void verifyFullQueue(const std::filesystem::path& folder)
         }
         require(result == LIBERA_QUEUE_REJECTED && fired == 3, "A queue of 2 must refuse the third spawn's event.");
         if (naturalEnd)
-            require(libera_spawnable_host_request_natural_end(host.value) == LIBERA_QUEUE_REJECTED,
+            require(libera_spawnable_host_finish(host.value, -1) == LIBERA_QUEUE_REJECTED,
                 "A natural end with a full queue must say so.");
         auto spawns = spawned(host).size();
         require(libera_spawnable_host_advance(host.value, 0, 0) == LIBERA_OK, naturalEnd

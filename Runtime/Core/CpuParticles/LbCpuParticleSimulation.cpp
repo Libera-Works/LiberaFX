@@ -129,7 +129,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     {
         return Result::InvalidArgument;
     }
-    // A stopped scope (root natural end or child Life Time) never emits again;
+    // A stopped scope (root Finish or child Life Time) never emits again;
     // its rate input is neither sampled nor validated while draining.
     if (emitting && nonzero(rateSource))
     {

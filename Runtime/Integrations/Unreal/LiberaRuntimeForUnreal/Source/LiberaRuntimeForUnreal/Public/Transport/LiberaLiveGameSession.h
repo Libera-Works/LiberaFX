@@ -36,7 +36,7 @@ public:
     auto SubmitReplace(liberafx::InstanceId target, TConstArrayView<uint8> package,
         liberafx::ReplacementPolicy policy, liberafx::RequestId& out) -> liberafx::Result;
     auto SubmitDestroy(liberafx::InstanceId target, liberafx::RequestId& out) -> liberafx::Result;
-    auto SubmitNaturalEnd(liberafx::InstanceId target, liberafx::RequestId& out) -> liberafx::Result;
+    auto SubmitFinish(liberafx::InstanceId target, liberafx::RequestId& out, double seconds = liberafx::kLbFinishWithoutTime) -> liberafx::Result;
     auto TakeCompletion(liberafx::RequestId request, FCompletion& out) -> liberafx::Result;
     auto Process(uint32 limit = 16) -> liberafx::Result;
     auto List() const -> TArray<FLiveInstance>;

@@ -207,6 +207,7 @@ struct SpawnablePackage final {
     // root GPU particles may live forever or a fluid runs there; Finish does not wait for those.
     double rootGpuLifetime = 0;
     bool rootGpuLifetimeKnown = false;
+    bool rootGpu = false; // The block is there: the root has GPU particles or fluids.
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;

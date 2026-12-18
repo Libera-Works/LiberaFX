@@ -91,6 +91,8 @@ namespace LiberaFx.Unity
         public bool AutoDestroyWhenIdle => (Flags & 1u) != 0;
         /// <summary>The root stays alive while its emission can continue (LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE).</summary>
         public bool RootEmissionKeepAlive => (Flags & (1u << 4)) != 0;
+        /// <summary>#290: every GPU particle at the root has a known longest lifetime, so Finish and the automatic end can wait for it.</summary>
+        public bool RootGpuLifetimeKnown => (Flags & (1u << 5)) != 0;
         /// <summary>The engine the package was exported for ("" when not engine-specific).</summary>
         public string TargetEngine { get; }
     }

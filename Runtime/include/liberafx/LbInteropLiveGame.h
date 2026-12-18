@@ -38,7 +38,8 @@ typedef struct LiberaLiveGameEngine {
         uint64_t* outPlayback, char* error, uint64_t errorCapacity);
     /* The playback joined the session or replaced another: show it. May be NULL. */
     void(LIBERA_INTEROP_CALL* commit)(void* user, uint64_t playback);
-    int32_t(LIBERA_INTEROP_CALL* naturalEnd)(void* user, uint64_t playback);
+    /* seconds: the latest end from now; negative: no limit (libera_spawnable_host_finish). */
+    int32_t(LIBERA_INTEROP_CALL* finish)(void* user, uint64_t playback, double seconds);
     uint32_t(LIBERA_INTEROP_CALL* finished)(void* user, uint64_t playback);
     uint32_t(LIBERA_INTEROP_CALL* renderCount)(void* user, uint64_t playback);
     /* May be NULL. */
@@ -90,8 +91,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_submit_repl
     LiberaLiveGameTarget target, const uint8_t* bytes, uint64_t count, uint32_t restart, uint64_t* outRequest);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_submit_destroy(LiberaLiveGameHandle game,
     LiberaLiveGameTarget target, uint64_t* outRequest);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_submit_natural_end(LiberaLiveGameHandle game,
-    LiberaLiveGameTarget target, uint64_t* outRequest);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_submit_finish(LiberaLiveGameHandle game,
+    LiberaLiveGameTarget target, double seconds, uint64_t* outRequest);
 /* NOT_READY until applied. The error text, if any, is copied to error (same copy rule) only when the completion is
    taken; pass a buffer large enough (256 bytes suffice for Core's messages; longer engine messages are cut). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_take_completion(LiberaLiveGameHandle game,

@@ -164,8 +164,8 @@ void fixture(const char *path, Threads threads = {})
             {
                 for (auto i = 0u; i < hosts.size(); ++i)
                 {
-                    check(hosts[i]->requestNaturalEnd());
-                    check(references[i]->requestNaturalEnd());
+                    check(hosts[i]->finish());
+                    check(references[i]->finish());
                 }
             }
         }

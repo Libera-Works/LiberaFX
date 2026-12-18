@@ -37,6 +37,9 @@ namespace world_field { class Frame; }
 
 namespace host { struct ParameterDeltaUpdate; }
 
+// SpawnableHost::finish without a time limit.
+inline constexpr double kLbFinishWithoutTime = -1;
+
 enum class SpawnableHostEventKind : std::uint8_t {
     Spawn = 1, Stop = 2, Destroy = 3, Signal = 4, ForceTerminated = 5
 };
@@ -390,7 +393,14 @@ public:
                             std::uint32_t inputSlot, std::uint32_t component,
                             bool isInt32, std::int32_t intValue, double floatValue);
     Result setNodeParameters(const host::ParameterDeltaUpdate* updates, std::size_t count);
-    Result requestNaturalEnd();
+    // #290 (docs/design/game-api.md §6): the soft end. The root stops emitting, Owner Destroy reaches the live
+    // instances, and once everything has ended On Destroy fires and the root is finished; GPU particles at the root
+    // are waited for as long as they can live (SpawnablePackage::rootGpuLifetime). seconds: the effect ends at that
+    // effect time from now at the latest, dropping what is left before On Destroy (0: inside this call); negative or
+    // infinite: no limit. A later call can only bring the end nearer.
+    Result finish(double seconds = kLbFinishWithoutTime);
+    EffectFinishState finishState() const noexcept;
+    // At once: no Owner Destroy, no On Destroy, waiting work dropped. Not a Finish of 0 seconds.
     Result stop();
     // Notification only: nodeId is an explicit user-authored signal entry.
     // Every call is a separate arrival; no fixed immediate/boundary End policy,
@@ -434,9 +444,9 @@ public:
     Result childValue(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
                       const std::uint8_t nodeId[16], double out[4], std::uint8_t& width) const;
     // Effect time after which the scope creates no new particles, or +infinity
-    // while no end is known. Root: natural end request/expiry, stop or finish.
+    // while no end is known. Root: Finish, automatic end, stop or finished.
     // Child: its Life Time deadline (it may still drain before Destroy), or the
-    // root stop/finish time; a root natural end alone does not close children.
+    // root's stop/finished time; Finish of the root alone does not close children.
     // Released or unknown child scopes return InvalidHandle. Adapters emit only
     // for the part of a frame before this time and must not sample emission
     // inputs (rate, burst) for a frame that starts at or after it.
@@ -708,7 +718,7 @@ private:
     Result advanceStepImpl(double at, double delta, bool effectWorld);
     Result advanceFixedImpl(double at, double delta, bool effectWorld);
     Result stopImpl();
-    Result requestNaturalEndImpl();
+    Result finishImpl(double seconds);
     Result forceTerminateImpl(const SpawnableScope& scope);
     Result dispatchSignalImpl(const std::uint8_t nodeId[16]);
     Result notifyEndRequestImpl(const SpawnableScope& scope, const std::uint8_t nodeId[16]);

@@ -23,7 +23,7 @@ struct RequestId final {
     std::uint64_t incarnation = 0, sequence = 0;
 };
 enum class ReplacementPolicy : std::uint8_t { PreserveState, Restart };
-enum class InstanceRequestKind : std::uint8_t { Create, NaturalEnd, Destroy, Replace };
+enum class InstanceRequestKind : std::uint8_t { Create, Finish, Destroy, Replace };
 struct SessionStagingMemory final {
     const void* work = nullptr;
     std::size_t workBytes = 0;
@@ -45,7 +45,8 @@ protected:
     // owner operations; workers may enqueue. No SDK calls on a worker.
     virtual Result start() noexcept = 0;
     virtual Result advance(double time, double frameDelta) noexcept = 0;
-    virtual Result naturalEnd() noexcept = 0;
+    // seconds: the latest end from now, or negative for no limit (SpawnableHost::finish).
+    virtual Result finish(double seconds) noexcept = 0;
     virtual Result forceStop() noexcept = 0;
     virtual Result read(const std::uint8_t nodeId[16], double out[4],
                         std::uint8_t& width) const noexcept = 0;
@@ -72,7 +73,7 @@ public:
 protected:
     Result start() noexcept override;
     Result advance(double time, double frameDelta) noexcept override;
-    Result naturalEnd() noexcept override;
+    Result finish(double seconds) noexcept override; // a bare lifecycle has nothing to wait for: seconds is unused
     Result forceStop() noexcept override;
     Result read(const std::uint8_t nodeId[16], double out[4],
                 std::uint8_t& width) const noexcept override;
@@ -102,7 +103,7 @@ public:
 protected:
     Result start() noexcept override { return host_->advance(0, 0); }
     Result advance(double time, double frameDelta) noexcept override { return host_->advance(time, frameDelta); }
-    Result naturalEnd() noexcept override { return host_->requestNaturalEnd(); }
+    Result finish(double seconds) noexcept override { return host_->finish(seconds); }
     Result forceStop() noexcept override { return host_->stop(); }
     Result read(const std::uint8_t nodeId[16], double out[4],
                 std::uint8_t& width) const noexcept override { return host_->rootValue(nodeId, out, width); }
@@ -117,6 +118,7 @@ struct InstanceRequest final {
     InstanceId target{};
     SessionEffect* effect = nullptr; // Only Create/Replace; borrowed until returned.
     ReplacementPolicy policy = ReplacementPolicy::PreserveState;
+    double seconds = kLbFinishWithoutTime; // Only Finish.
 };
 struct InstanceCompletion final {
     RequestId request{};
@@ -124,7 +126,7 @@ struct InstanceCompletion final {
     Result result = Result::NotReady;
     InstanceId instance{};
     // Local release receipt, never serialize this pointer. Null for successful
-    // Create/NaturalEnd. Returned resources are safe to free after takeCompletion.
+    // Create/Finish. Returned resources are safe to free after takeCompletion.
     SessionEffect* returnedEffect = nullptr;
 };
 struct InstanceSlot final {

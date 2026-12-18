@@ -39,10 +39,10 @@ class CallbackPlayback final : public liberafx::host::LiveGamePlayback {
 public:
     CallbackPlayback(const LiberaLiveGameEngine& engine, uint64_t playback) : engine_(engine), playback_(playback) {}
     ~CallbackPlayback() override { engine_.release(engine_.user, playback_); }
-    auto naturalEnd() -> liberafx::Result override
+    auto finish(double seconds) -> liberafx::Result override
     {
         auto error = std::string{};
-        return fromCallback(engine_.naturalEnd(engine_.user, playback_), error);
+        return fromCallback(engine_.finish(engine_.user, playback_, seconds), error);
     }
     auto finished() const -> bool override { return engine_.finished(engine_.user, playback_) != 0; }
     auto renderCount() const -> std::uint32_t override { return engine_.renderCount(engine_.user, playback_); }
@@ -142,7 +142,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_live_game_create(const LiberaLiveGameLim
     *out = nullptr;
     // #141 appended hasAsset: a table that ends before it is accepted, as if hasAsset were NULL.
     if (!engine || engine->structSize < offsetof(LiberaLiveGameEngine, hasAsset) || !engine->create ||
-        !engine->naturalEnd || !engine->finished || !engine->renderCount || !engine->release)
+        !engine->finish || !engine->finished || !engine->renderCount || !engine->release)
         return LIBERA_INVALID_ARGUMENT;
     auto settings = liberafx::host::LiveGameLimits{};
     if (limits) {
@@ -226,13 +226,13 @@ LiberaResult LIBERA_INTEROP_CALL libera_live_game_submit_destroy(LiberaLiveGameH
     });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_live_game_submit_natural_end(LiberaLiveGameHandle game,
-    LiberaLiveGameTarget instance, uint64_t* outRequest)
+LiberaResult LIBERA_INTEROP_CALL libera_live_game_submit_finish(LiberaLiveGameHandle game,
+    LiberaLiveGameTarget instance, double seconds, uint64_t* outRequest)
 {
     if (!outRequest) return LIBERA_INVALID_ARGUMENT;
     return guardedGame(game, [&](LiberaLiveGame& state) -> LiberaResult {
         auto id = liberafx::RequestId{};
-        const auto result = state.session->submitNaturalEnd(target(state, instance), id);
+        const auto result = state.session->submitFinish(target(state, instance), id, seconds);
         *outRequest = id.sequence;
         return toLiberaResult(result);
     });

@@ -101,9 +101,9 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         config.renderBlend = package.fixedStepRate != 0; // #250
         impl->emitters.push_back(impl->makeEmitter(std::move(config)));
     }
-    if (package.autoDestroyWhenIdle && !package.dynamicEmissionKeepAlive &&
+    if (package.autoDestroyWhenIdle && !package.dynamicEmissionKeepAlive && !package.rootGpuLifetimeKnown && // #290
         (!impl->emitters.empty() || !rootFluids.empty() || !rootVolumes.empty())) {
-        return fail(error, "Root GPU playback requires package AutoDestroyWhenIdle to be disabled",
+        return fail(error, "GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end automatically when idle: give them one, or turn that setting off and call finish or stop",
             Result::UnsupportedBinary);
     }
     for (const auto& entry : package.templates) {

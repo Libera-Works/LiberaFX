@@ -1,0 +1,220 @@
+// #290 (docs/design/game-api.md §6): Finish, its time, and what it does that Stop does not.
+#include "ScopedPackageFixture.h"
+#include "liberafx/LbSpawnableHostPool.h"
+#include "TestCheck.h"
+#include <cmath>
+#include <cstdio>
+#include <limits>
+#include <memory>
+#include <vector>
+
+namespace {
+using namespace liberafx;
+using namespace scoped_package_fixture;
+using Kind = SpawnableHostEventKind;
+using HostPtr = std::unique_ptr<SpawnableHost>;
+
+// The child (Life Time 2 s) answers Owner Destroy with its output Signal; On Destroy of the root spawns another child.
+auto signalling(bool delayedRoute = false) -> SpawnablePackage {
+  auto data = package(delayedRoute);
+  data.templates[0].lifecycle->ownerDestroyNodeId = id(2);
+  data.onDestroyNodeId = id(42);
+  return data;
+}
+auto start(SpawnablePackage data) -> HostPtr {
+  auto host = HostPtr{};
+  LIBERAFX_CHECK(SpawnableHost::create(std::move(data), {}, host) == Result::Ok);
+  return host;
+}
+struct Seen {
+  int spawns = 0, signals = 0, destroys = 0, stops = 0;
+  double lastTime = -1;
+};
+auto drain(SpawnableHost &host) -> Seen {
+  auto seen = Seen{};
+  auto event = SpawnableHostEvent{};
+  while (host.popEvent(event)) {
+    seen.spawns += event.kind == Kind::Spawn;
+    seen.signals += event.kind == Kind::Signal;
+    seen.destroys += event.kind == Kind::Destroy;
+    seen.stops += event.kind == Kind::Stop;
+    seen.lastTime = event.time;
+  }
+  return seen;
+}
+auto near(double a, double b) -> bool { return std::abs(a - b) < 1e-9; }
+
+void zeroSecondsAgainstStop() {
+  auto finished = start(signalling());
+  LIBERAFX_CHECK(finished->advance(0.5, 0.5) == Result::Ok && drain(*finished).spawns == 1);
+  LIBERAFX_CHECK(finished->finish(0) == Result::Ok);
+  auto seen = drain(*finished);
+  // Owner Destroy reached the child and the one On Destroy spawned (one Signal each); both were cut off.
+  LIBERAFX_CHECK(seen.signals == 2 && seen.spawns == 1 && seen.destroys == 0 && seen.stops == 2 && seen.lastTime == 0.5);
+  LIBERAFX_CHECK(finished->rootFinished() && finished->activeCount() == 0);
+  LIBERAFX_CHECK(finished->finish(0) == Result::Ok && drain(*finished).spawns == 0); // once
+  LIBERAFX_CHECK(finished->advance(1, 0.5) == Result::Ok && drain(*finished).spawns == 0);
+
+  auto stopped = start(signalling());
+  LIBERAFX_CHECK(stopped->advance(0.5, 0.5) == Result::Ok && drain(*stopped).spawns == 1);
+  LIBERAFX_CHECK(stopped->stop() == Result::Ok);
+  seen = drain(*stopped);
+  LIBERAFX_CHECK(seen.signals == 0 && seen.spawns == 0 && seen.destroys == 0);
+  LIBERAFX_CHECK(stopped->activeCount() == 0 && !stopped->finishState().active);
+}
+
+void timeRunsOutWithWorkLeft() {
+  auto host = start(signalling());
+  LIBERAFX_CHECK(host->advance(0.25, 0.25) == Result::Ok && host->finish(1) == Result::Ok);
+  auto seen = drain(*host);
+  LIBERAFX_CHECK(seen.signals == 1 && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(1, 0.75) == Result::Ok && !host->rootFinished() && host->activeCount() == 1);
+  // One long frame across the deadline: the end happens at 1.25, not at 5.
+  LIBERAFX_CHECK(host->advance(5, 4) == Result::Ok && host->rootFinished() && host->activeCount() == 0);
+  seen = drain(*host);
+  LIBERAFX_CHECK(seen.destroys == 0 && seen.spawns == 1 && seen.stops == 2 && near(seen.lastTime, 1.25));
+}
+
+void waitingRouteIsDropped() {
+  // The child's Destroy at 2 s waits in a Delay of 10 s.
+  auto host = start(signalling(true));
+  LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->finish(3) == Result::Ok);
+  LIBERAFX_CHECK(host->advance(2.5, 2.5) == Result::Ok && !host->rootFinished() && host->activeCount() == 0);
+  drain(*host);
+  LIBERAFX_CHECK(host->advance(3, 0.5) == Result::Ok && host->rootFinished());
+  const auto seen = drain(*host);
+  LIBERAFX_CHECK(seen.spawns == 1 && seen.stops == 1 && seen.lastTime == 3);
+  LIBERAFX_CHECK(host->advance(20, 17) == Result::Ok && drain(*host).spawns == 0);
+}
+
+void withoutTimeWaitsForTheChild() {
+  auto data = signalling();
+  data.onDestroyNodeId.reset();
+  auto host = start(std::move(data));
+  LIBERAFX_CHECK(host->advance(0.5, 0.5) == Result::Ok && host->finish() == Result::Ok);
+  LIBERAFX_CHECK(host->advance(1.9, 1.4) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(3, 1.1) == Result::Ok && host->rootFinished());
+  const auto seen = drain(*host);
+  LIBERAFX_CHECK(seen.destroys == 1 && seen.stops == 1 && seen.lastTime == 2);
+  // Ends earlier than its time when nothing is left.
+  auto early = start(package());
+  LIBERAFX_CHECK(early->advance(0, 0) == Result::Ok && early->finish(50) == Result::Ok &&
+      early->advance(2, 2) == Result::Ok && early->rootFinished());
+}
+
+void stopDuringFinish() {
+  auto host = start(signalling());
+  LIBERAFX_CHECK(host->advance(0.5, 0.5) == Result::Ok && host->finish(1) == Result::Ok);
+  LIBERAFX_CHECK(drain(*host).signals == 1);
+  LIBERAFX_CHECK(host->advance(1, 0.5) == Result::Ok && host->stop() == Result::Ok);
+  const auto seen = drain(*host);
+  LIBERAFX_CHECK(seen.spawns == 0 && seen.destroys == 0 && host->activeCount() == 0); // no On Destroy
+}
+
+void laterCallOnlyShortens() {
+  auto data = package();
+  data.rootGpuLifetime = 100;
+  data.rootGpu = data.rootGpuLifetimeKnown = true;
+  auto host = start(std::move(data));
+  LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish(8) == Result::Ok);
+  LIBERAFX_CHECK(host->advance(3, 2) == Result::Ok && near(host->finishState().time, 2) &&
+      near(host->finishState().progress, 0.25));
+  LIBERAFX_CHECK(host->finish(50) == Result::Ok && host->finish() == Result::Ok &&
+      near(host->finishState().progress, 0.25));
+  LIBERAFX_CHECK(host->finish(2) == Result::Ok && near(host->finishState().progress, 0.5)); // ends at 5: 2 of 4 s
+  LIBERAFX_CHECK(host->advance(4.9, 1.9) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(5, 0.1) == Result::Ok && host->rootFinished() && host->finishState().progress == 1);
+}
+
+void rootGpuLifetime() {
+  auto data = SpawnablePackage{};
+  data.packageVersion = formatVersions::kLbSpawnablePackage;
+  data.parentBytecode = runtime_test_fixture::promoteSimpleProgram(binary(0));
+  data.autoDestroyWhenIdle = false;
+  data.rootGpuContainersJson = {'[', '1', ']'};
+  data.rootGpuLifetime = 3;
+  data.rootGpu = data.rootGpuLifetimeKnown = true;
+  auto host = start(data);
+  LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish() == Result::Ok && !host->rootFinished());
+  auto end = 0.0;
+  LIBERAFX_CHECK(host->scopeEmissionEnd(SpawnableScope{}, end) == Result::Ok && end == 1); // no births from here
+  LIBERAFX_CHECK(host->advance(2.5, 1.5) == Result::Ok && near(host->finishState().progress, 0.5));
+  LIBERAFX_CHECK(host->advance(3.9, 1.4) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(4, 0.1) == Result::Ok && host->rootFinished());
+
+  auto automatic = data;
+  automatic.autoDestroyWhenIdle = true;
+  host = start(std::move(automatic));
+  LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && !host->finishState().active);
+  LIBERAFX_CHECK(host->advance(0.5, 0.5) == Result::Ok && host->finishState().active && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(3.4, 2.9) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(4, 0.6) == Result::Ok && host->rootFinished());
+
+  data.rootGpuLifetime = 0; // no known bound: the end is at once, unless a time is given
+  data.rootGpuLifetimeKnown = false;
+  host = start(data);
+  LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish() == Result::Ok && host->rootFinished());
+  host = start(std::move(data));
+  LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish(2) == Result::Ok);
+  // Nothing the CPU knows of is left, so the time is what keeps the GPU particles.
+  LIBERAFX_CHECK(!host->rootFinished() && host->advance(2, 1) == Result::Ok && !host->rootFinished() &&
+      near(host->finishState().progress, 0.5));
+  LIBERAFX_CHECK(host->advance(3, 1) == Result::Ok && host->rootFinished());
+}
+
+void effectTimeRules() {
+  auto host = start(signalling());
+  LIBERAFX_CHECK(host->finish(1) == Result::NotReady);
+  LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
+  LIBERAFX_CHECK(host->finish(std::numeric_limits<double>::quiet_NaN()) == Result::InvalidArgument);
+  LIBERAFX_CHECK(host->setTimeScale(0.5) == Result::Ok && host->finish(1) == Result::Ok);
+  LIBERAFX_CHECK(host->advance(1.5, 1.5) == Result::Ok && !host->rootFinished() &&
+      near(host->finishState().time, 0.75));
+  LIBERAFX_CHECK(host->setTimeScale(0) == Result::Ok && host->advance(50, 48.5) == Result::Ok &&
+      !host->rootFinished() && near(host->finishState().time, 0.75));
+  LIBERAFX_CHECK(host->setTimeScale(1) == Result::Ok && host->advance(50.25, 0.25) == Result::Ok && host->rootFinished());
+}
+
+void engineQualityAndReuse() {
+  auto host = start(signalling());
+  LIBERAFX_CHECK(host->advance(0.5, 0.5) == Result::Ok && host->finish(1) == Result::Ok);
+  // Quality set by the engine every frame must not clear the host's own finish values.
+  LIBERAFX_CHECK(host->setHostQuality({}) == Result::Ok && host->finishState().active);
+
+  auto options = SpawnableHostPoolOptions{};
+  options.capacity = options.maximumCapacity = 1;
+  auto pool = std::unique_ptr<SpawnableHostPool>{};
+  LIBERAFX_CHECK(SpawnableHostPool::create(signalling(), options, pool) == Result::Ok);
+  for (auto round = 0; round < 2; ++round) { // the second round plays the host the first one finished
+    auto lease = SpawnableHostLease{};
+    auto *pooled = static_cast<SpawnableHost *>(nullptr);
+    LIBERAFX_CHECK(pool->acquire(lease, pooled) == Result::Ok && !pooled->finishState().active);
+    LIBERAFX_CHECK(pooled->advance(5, 0) == Result::Ok && !pooled->rootFinished());
+    LIBERAFX_CHECK(pooled->finish(1) == Result::Ok && !pooled->rootFinished());
+    LIBERAFX_CHECK(pooled->advance(6, 1) == Result::Ok && pooled->rootFinished());
+    LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
+  }
+}
+
+void unusedCostsNothing() {
+  auto host = start(signalling());
+  LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok);
+  const auto state = host->finishState();
+  LIBERAFX_CHECK(!state.active && state.time == 0 && state.progress == 0);
+}
+} // namespace
+
+auto main() -> int {
+  zeroSecondsAgainstStop();
+  timeRunsOutWithWorkLeft();
+  waitingRouteIsDropped();
+  withoutTimeWaitsForTheChild();
+  stopDuringFinish();
+  laterCallOnlyShortens();
+  rootGpuLifetime();
+  effectTimeRules();
+  engineQualityAndReuse();
+  unusedCostsNothing();
+  std::puts("Finish tests passed.");
+  return 0;
+}

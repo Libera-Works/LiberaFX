@@ -209,12 +209,12 @@ void ULiberaEffectComponent::ForwardRuntimeError(ELiberaRuntimeResult result)
     OnRuntimeError.Broadcast(result);
 }
 
-auto ULiberaEffectComponent::RequestNaturalEnd() -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::Finish(float seconds) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     auto playback = PackagePlayback;
-    auto result = playback->RequestNaturalEnd();
+    auto result = playback->Finish(seconds);
     if (PackagePlayback == playback) SyncPackageState();
     return LastResult = result;
 }

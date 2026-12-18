@@ -5,18 +5,25 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // Game-facing control: natural end, termination, signals, properties, owner matrix, instance targets, values and payloads.
+    // Game-facing control: Finish, termination, signals, properties, owner matrix, instance targets, values and payloads.
     public sealed partial class LiberaFxSpawnableComponent
     {
-        public NativeResult RequestNaturalEnd()
+        /// <summary>
+        /// The soft end: emission stops, Owner Destroy reaches the live instances, and once everything has ended On
+        /// Destroy fires and the effect is finished. Stop is another operation: at once, without either.
+        /// </summary>
+        public NativeResult Finish() => Finish(-1f);
+
+        /// <summary>Finish that ends at the latest <paramref name="seconds"/> of effect time from now; 0 = now, negative = no limit.</summary>
+        public NativeResult Finish(float seconds)
         {
             var current = host;
             if (current == null) return NativeResult.NotReady;
-            if (debugging) return SubmitDebug(3);
-            var result = current.RequestNaturalEnd();
+            if (debugging) return SubmitDebug(3, time: seconds);
+            var result = current.Finish(seconds);
             DrainEvents(current);
             return host != current ? NativeResult.Ok :
-                result == NativeResult.Ok ? result : Report(result, "RequestNaturalEnd failed: " + result + ".");
+                result == NativeResult.Ok ? result : Report(result, "Finish failed: " + result + ".");
         }
 
         // Whole effect, including root GPU and all generated children. This

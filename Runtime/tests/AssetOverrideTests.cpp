@@ -201,7 +201,7 @@ void engineAssets(const std::filesystem::path& fixtures)
 }
 
 struct FakePlayback final : LiveGamePlayback {
-    auto naturalEnd() -> Result override { return Result::Ok; }
+    auto finish(double) -> Result override { return Result::Ok; }
     auto finished() const -> bool override { return false; }
     auto renderCount() const -> std::uint32_t override { return 1; }
 };

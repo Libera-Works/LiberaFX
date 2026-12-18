@@ -107,7 +107,7 @@ internal static class LiveGameAssetOverrideTests
         private struct EngineTable
         {
             public uint StructSize, Reserved;
-            public IntPtr User, Create, Commit, NaturalEnd, Finished, RenderCount, ClearDebugDraw, Release, Ready, HasAsset;
+            public IntPtr User, Create, Commit, Finish, Finished, RenderCount, ClearDebugDraw, Release, Ready, HasAsset;
         }
 
         private const string Native = "liberafx_native";
@@ -140,7 +140,7 @@ internal static class LiveGameAssetOverrideTests
         private static int Create(void* user, byte* bytes, ulong count, uint debugDraw, ulong* playback, byte* error, ulong capacity)
         { *playback = (ulong)Interlocked.Increment(ref playbacks); return 0; }
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static int NaturalEnd(void* user, ulong playback) => 0;
+        private static int Finish(void* user, ulong playback, double seconds) => 0;
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
         private static uint Finished(void* user, ulong playback) => 0;
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -179,7 +179,7 @@ internal static class LiveGameAssetOverrideTests
             {
                 StructSize = (uint)sizeof(EngineTable),
                 Create = (IntPtr)(delegate* unmanaged[Cdecl]<void*, byte*, ulong, uint, ulong*, byte*, ulong, int>)&Create,
-                NaturalEnd = (IntPtr)(delegate* unmanaged[Cdecl]<void*, ulong, int>)&NaturalEnd,
+                Finish = (IntPtr)(delegate* unmanaged[Cdecl]<void*, ulong, double, int>)&Finish,
                 Finished = (IntPtr)(delegate* unmanaged[Cdecl]<void*, ulong, uint>)&Finished,
                 RenderCount = (IntPtr)(delegate* unmanaged[Cdecl]<void*, ulong, uint>)&RenderCount,
                 Release = (IntPtr)(delegate* unmanaged[Cdecl]<void*, ulong, void>)&Release,

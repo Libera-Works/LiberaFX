@@ -23,7 +23,7 @@ public:
 
     enum class State : std::uint8_t { Idle, Running, Paused, Failed };
     enum class Phase : std::uint8_t {
-        StartRoot, Advance, Signal, NaturalEnd, FinishRoot, FinishChildren
+        StartRoot, Advance, Signal, Finish, FinishRoot, FinishChildren
     };
 
     // These are also used by the synchronous scheduler. They are values, not

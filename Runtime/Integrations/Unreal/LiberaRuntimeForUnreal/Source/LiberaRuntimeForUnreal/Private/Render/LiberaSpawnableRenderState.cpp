@@ -91,8 +91,8 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
         !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, *root, FGuid{}))
         return false;
     if ((!root->Gpu.IsEmpty() || !root->FluidPrograms.IsEmpty() || !root->Fluid3DPrograms.IsEmpty()) && package.autoDestroyWhenIdle &&
-        !package.dynamicEmissionKeepAlive)
-        return Impl->Fail(TEXT("Root GPU auto-idle draining is unsupported. Disable AutoDestroyWhenIdle and use RequestNaturalEnd or Stop."));
+        !package.dynamicEmissionKeepAlive && !package.rootGpuLifetimeKnown) // #290
+        return Impl->Fail(TEXT("GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end automatically when idle. Give them one, or turn that setting off and call Finish or Stop."));
     Impl->Definitions.Add(FGuid{}, MoveTemp(root));
     for (const auto& entry : package.templates)
     {

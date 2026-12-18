@@ -45,7 +45,7 @@ struct LiveGameLimits final {
 class LiveGamePlayback {
 public:
     virtual ~LiveGamePlayback() = default;
-    virtual auto naturalEnd() -> Result = 0;
+    virtual auto finish(double seconds) -> Result = 0; // seconds negative: no time limit
     virtual auto finished() const -> bool = 0;
     virtual auto renderCount() const -> std::uint32_t = 0;
     // Drop any preview debug draw it shows (the editor's debug transfer ended).
@@ -99,7 +99,7 @@ public:
     auto submitReplace(InstanceId target, const std::uint8_t* bytes, std::size_t count, ReplacementPolicy policy,
         RequestId& out) -> Result;
     auto submitDestroy(InstanceId target, RequestId& out) -> Result;
-    auto submitNaturalEnd(InstanceId target, RequestId& out) -> Result;
+    auto submitFinish(InstanceId target, RequestId& out, double seconds = kLbFinishWithoutTime) -> Result;
     // NotReady until the request was applied; each completion is taken once.
     auto takeCompletion(RequestId request, LiveGameCompletion& out) -> Result;
 

@@ -55,7 +55,7 @@ int32_t LIBERA_INTEROP_CALL create(void*, const uint8_t*, uint64_t, uint32_t, ui
     *out = 1;
     return LIBERA_OK;
 }
-int32_t LIBERA_INTEROP_CALL naturalEnd(void*, uint64_t) { return LIBERA_OK; }
+int32_t LIBERA_INTEROP_CALL finishPlayback(void*, uint64_t, double) { return LIBERA_OK; }
 uint32_t LIBERA_INTEROP_CALL finished(void*, uint64_t) { return 0; }
 uint32_t LIBERA_INTEROP_CALL renderCount(void*, uint64_t) { return 0; }
 void LIBERA_INTEROP_CALL release(void*, uint64_t) {}
@@ -138,7 +138,7 @@ int main()
     auto table = LiberaLiveGameEngine{};
     table.structSize = static_cast<uint32_t>(offsetof(LiberaLiveGameEngine, hasAsset));
     table.create = create;
-    table.naturalEnd = naturalEnd;
+    table.finish = finishPlayback;
     table.finished = finished;
     table.renderCount = renderCount;
     table.release = release;

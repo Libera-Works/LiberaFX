@@ -98,6 +98,7 @@ add_library(liberafx_runtime STATIC
     Core/LbSpawnableHostExecution.cpp
     Core/LbSpawnableHostInitialize.cpp
     Core/LbSpawnableHostScheduling.cpp
+    Core/LbSpawnableHostFinish.cpp
     Core/LbSpawnableHostApi.cpp
     Core/LbSpawnableHostAdvance.cpp
     Core/LbSpawnableHostInputs.cpp

@@ -13,12 +13,20 @@ enum class HostQualityTier : std::uint8_t { Low, Medium, High, Ultra, Cinematic 
 enum class HostQualitySource : std::uint8_t { HostPolicy, EngineEffects, PlatformPolicy };
 enum class QualityComparison : std::uint8_t { Equal, NotEqual, Less, LessOrEqual, Greater, GreaterOrEqual };
 
+// #290: what Finish State nodes read. Set by the host that owns the instance, never by the game.
+struct EffectFinishState final {
+    bool active = false;
+    double time = 0;     // effect seconds since Finish (or the automatic end)
+    double progress = 0; // 0..1 over the time given to Finish, else over the longest life the root's particles have left
+};
+
 // Immutable for one game tick/job. Hosts publish a new snapshot at the next job boundary.
 struct HostQualitySnapshot final {
     HostQualityAvailability availability = HostQualityAvailability::Unprovided;
     HostQualityTier tier = HostQualityTier::Low;
     HostQualitySource source = HostQualitySource::HostPolicy;
     std::uint64_t frameSerial = 0;
+    EffectFinishState finish{}; // kept by SpawnableHost::setHostQuality, which ignores the caller's
 };
 
 inline Result compareHostQuality(const HostQualitySnapshot& snapshot, QualityComparison comparison,

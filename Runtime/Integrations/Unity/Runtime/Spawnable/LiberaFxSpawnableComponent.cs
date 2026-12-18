@@ -147,10 +147,10 @@ namespace LiberaFx.Unity
         }
 
         private NativeResult SubmitDebug(byte operation, string node = null, string name = null,
-            byte[] container = null, ulong instance = 0)
+            byte[] container = null, ulong instance = 0, double time = 0)
         {
             if (debugPending || eventDrainDepth != 0) return NativeResult.Busy;
-            var result = host.SubmitDebugger(operation, container: container, instance: instance, node: node, name: name);
+            var result = host.SubmitDebugger(operation, time, container: container, instance: instance, node: node, name: name);
             if (result == NativeResult.Ok) { debugPending = true; debugAdvance = false; }
             return result;
         }
@@ -837,10 +837,11 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Native template count is invalid or exceeds " + MaximumTemplates + ".");
             var rootPrograms = GetGpuProgramsPayload(candidate, null);
             var root = bindings.Prepare("root", rootRender, rootContainers, rootPrograms, true);
-            if (packageInfo.AutoDestroyWhenIdle && !packageInfo.RootEmissionKeepAlive && root.gpuContainerCount != 0)
+            if (packageInfo.AutoDestroyWhenIdle && !packageInfo.RootEmissionKeepAlive &&
+                !packageInfo.RootGpuLifetimeKnown && root.gpuContainerCount != 0) // #290
                 throw new NotSupportedException(
-                    "Root GPU programs cannot auto-drain with AutoDestroyWhenIdle. Set AutoDestroyWhenIdle=false " +
-                    "and call RequestNaturalEnd or Stop explicitly.");
+                    "GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end " +
+                    "automatically when idle. Give them one, or turn that setting off and call Finish or Stop.");
 
             var templates = new Dictionary<string, LiberaFxPreparedScope>(StringComparer.Ordinal);
             for (ulong index = 0; index < count; ++index)

@@ -14,7 +14,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_debug_detach(LiberaIn
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_generation(LiberaSpawnableHostHandle, uint64_t*);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_attach(LiberaSpawnableHostHandle,
     uint64_t generation, const uint8_t* container, LiberaGeneratorInstance instance, const char* invitation);
-// 0: advance, 1: signal, 2: named signal, 3: natural end, 4: notify end.
+// 0: advance, 1: signal, 2: named signal, 3: Finish (time = its seconds), 4: notify end.
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_submit(LiberaSpawnableHostHandle,
     uint8_t operation, double time, double frameDelta, const uint8_t* container,
     LiberaGeneratorInstance instance, const uint8_t* node, const char* name);

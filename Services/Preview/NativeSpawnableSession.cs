@@ -45,7 +45,7 @@ public sealed class NativeSpawnableSession : IDisposable
     public double InstanceStartTime(Guid container, ulong instance) => _host.InstanceStartTime(container, instance);
     public void ForceTerminate(Guid container, ulong instance) => _host.ForceTerminate(container, instance);
     public void Stop() => _host.Stop();
-    public void End() => _host.End();
+    public void End() => _host.Finish();
     public void Dispose()
     {
         if (_disposed)

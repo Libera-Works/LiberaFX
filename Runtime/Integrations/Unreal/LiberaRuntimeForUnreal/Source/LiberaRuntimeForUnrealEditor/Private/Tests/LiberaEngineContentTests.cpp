@@ -285,7 +285,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEngineContentBlueprintCallsTest, "Libera
 bool FLiberaEngineContentBlueprintCallsTest::RunTest(const FString&)
 {
     using namespace LiberaEngineContentTests_detail;
-    const TCHAR* calls[] = {TEXT("Play"), TEXT("Pause"), TEXT("Stop"), TEXT("RequestNaturalEnd"), TEXT("SetPackage"),
+    const TCHAR* calls[] = {TEXT("Play"), TEXT("Pause"), TEXT("Stop"), TEXT("Finish"), TEXT("SetPackage"),
         TEXT("FireGameSignal"), TEXT("FireGameSignalWithFloat"), TEXT("FireGameSignalWithValues"), TEXT("FireGameSignalWithColor"),
         TEXT("FireGameSignalAtLocation"), TEXT("FireGameSignalWithTransform"), TEXT("SetGameProperty"), TEXT("SetGameLocationProperty"),
         TEXT("SetGameTransformProperty"), TEXT("GetInstanceTarget"), TEXT("SetInstanceProperty"), TEXT("FireInstanceSignal"),

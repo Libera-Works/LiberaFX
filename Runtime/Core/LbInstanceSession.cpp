@@ -94,7 +94,7 @@ auto LifecycleSessionEffect::advance(double time, double frameDelta) noexcept ->
     }
     return Result::Ok;
 }
-auto LifecycleSessionEffect::naturalEnd() noexcept -> Result
+auto LifecycleSessionEffect::finish(double) noexcept -> Result
 {
     if (!lifecycle_) return Result::NotReady;
     if (finished_) return Result::Ok;
@@ -169,7 +169,7 @@ auto InstanceSession::submit(const InstanceRequest& request, RequestId& out) noe
     if (closed_ || (!accepting_ && request.kind != InstanceRequestKind::Destroy)) return Result::NotReady;
     auto needsEffect = request.kind == InstanceRequestKind::Create || request.kind == InstanceRequestKind::Replace;
     if (request.kind != InstanceRequestKind::Create && request.kind != InstanceRequestKind::Replace &&
-        request.kind != InstanceRequestKind::NaturalEnd && request.kind != InstanceRequestKind::Destroy)
+        request.kind != InstanceRequestKind::Finish && request.kind != InstanceRequestKind::Destroy)
         return Result::InvalidArgument;
     if (needsEffect != (request.effect != nullptr)) return Result::InvalidArgument;
     if (request.kind != InstanceRequestKind::Create && !matches(request.target)) return Result::InvalidHandle;
@@ -247,8 +247,8 @@ auto InstanceSession::execute(const InstanceRequest& request) noexcept -> Instan
     if (request.kind == InstanceRequestKind::Replace) completion.returnedEffect = request.effect;
     if (!slot) return completion;
     switch (request.kind) {
-    case InstanceRequestKind::NaturalEnd:
-        completion.result = slot->effect->naturalEnd();
+    case InstanceRequestKind::Finish:
+        completion.result = slot->effect->finish(request.seconds);
         break;
     case InstanceRequestKind::Destroy:
         // Explicit forced destroy, never invoked on natural expiry.

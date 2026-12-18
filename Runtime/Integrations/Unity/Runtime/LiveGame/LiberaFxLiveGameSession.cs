@@ -85,7 +85,7 @@ namespace LiberaFx.Unity
                 InstanceCapacity = (uint)instanceCapacity, RequestCapacity = (uint)requestCapacity,
                 MaxOwnedBytes = (ulong)maxOwnedBytes };
             var engine = new NativeEngine { StructSize = (uint)Marshal.SizeOf<NativeEngine>(), User = GCHandle.ToIntPtr(self),
-                Create = CreateDelegate, Commit = CommitDelegate, NaturalEnd = NaturalEndDelegate, Finished = FinishedDelegate,
+                Create = CreateDelegate, Commit = CommitDelegate, Finish = FinishDelegate, Finished = FinishedDelegate,
                 RenderCount = RenderCountDelegate, ClearDebugDraw = ClearDebugDrawDelegate, Release = ReleaseDelegate,
                 Ready = ReadyDelegate, HasAsset = HasAssetDelegate };
             var created = libera_live_game_create(ref limits, ref engine, out handle);
@@ -135,11 +135,11 @@ namespace LiberaFx.Unity
             if (!Matches(target.Session)) return NativeResult.InvalidHandle;
             return Accept(libera_live_game_submit_destroy(Native(), Target(target), out var sequence), sequence, out request);
         }
-        public NativeResult SubmitNaturalEnd(SessionInstanceId target, out SessionRequestId request)
+        public NativeResult SubmitFinish(SessionInstanceId target, out SessionRequestId request, double seconds = -1)
         {
             request = default;
             if (!Matches(target.Session)) return NativeResult.InvalidHandle;
-            return Accept(libera_live_game_submit_natural_end(Native(), Target(target), out var sequence), sequence,
+            return Accept(libera_live_game_submit_finish(Native(), Target(target), seconds, out var sequence), sequence,
                 out request);
         }
         private NativeResult Accept(NativeResult result, ulong sequence, out SessionRequestId request)
@@ -304,10 +304,10 @@ namespace LiberaFx.Unity
             try { var playback = Get(user, key); if (playback != null && playback.Owner) playback.Owner.SetActive(true); }
             catch (Exception exception) { Debug.LogException(exception); }
         }
-        [AOT.MonoPInvokeCallback(typeof(PlaybackResult))]
-        private static NativeResult NaturalEndCallback(IntPtr user, ulong key)
+        [AOT.MonoPInvokeCallback(typeof(PlaybackFinish))]
+        private static NativeResult FinishCallback(IntPtr user, ulong key, double seconds)
         {
-            try { var playback = Get(user, key); return playback != null && playback.Component ? playback.Component.RequestNaturalEnd() : NativeResult.InvalidHandle; }
+            try { var playback = Get(user, key); return playback != null && playback.Component ? playback.Component.Finish((float)seconds) : NativeResult.InvalidHandle; }
             catch (Exception) { return NativeResult.InternalError; }
         }
         [AOT.MonoPInvokeCallback(typeof(PlaybackValue))]
@@ -366,7 +366,7 @@ namespace LiberaFx.Unity
         private delegate NativeResult CreateFunction(IntPtr user, IntPtr bytes, ulong count, uint debugDraw, out ulong playback,
             IntPtr error, ulong errorCapacity);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void PlaybackAction(IntPtr user, ulong playback);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate NativeResult PlaybackResult(IntPtr user, ulong playback);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate NativeResult PlaybackFinish(IntPtr user, ulong playback, double seconds);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint PlaybackValue(IntPtr user, ulong playback);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint ReadyFunction(IntPtr user);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -375,7 +375,7 @@ namespace LiberaFx.Unity
         private static readonly CreateFunction CreateDelegate = CreateCallback;
         private static readonly PlaybackAction CommitDelegate = CommitCallback, ClearDebugDrawDelegate = ClearDebugDrawCallback,
             ReleaseDelegate = ReleaseCallback;
-        private static readonly PlaybackResult NaturalEndDelegate = NaturalEndCallback;
+        private static readonly PlaybackFinish FinishDelegate = FinishCallback;
         private static readonly PlaybackValue FinishedDelegate = FinishedCallback, RenderCountDelegate = RenderCountCallback;
         private static readonly ReadyFunction ReadyDelegate = ReadyCallback;
         private static readonly HasAssetFunction HasAssetDelegate = HasAssetCallback;
@@ -389,7 +389,7 @@ namespace LiberaFx.Unity
             public IntPtr User;
             public CreateFunction Create;
             public PlaybackAction Commit;
-            public PlaybackResult NaturalEnd;
+            public PlaybackFinish Finish;
             public PlaybackValue Finished, RenderCount;
             public PlaybackAction ClearDebugDraw, Release;
             public ReadyFunction Ready;
@@ -427,7 +427,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern NativeResult libera_live_game_submit_destroy(IntPtr game, NativeTarget target, out ulong request);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_submit_natural_end(IntPtr game, NativeTarget target, out ulong request);
+        private static extern NativeResult libera_live_game_submit_finish(IntPtr game, NativeTarget target, double seconds, out ulong request);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern NativeResult libera_live_game_take_completion(IntPtr game, ulong request, ref NativeCompletion completion,
             [Out] byte[] error, ulong errorCapacity, out ulong errorBytes);

@@ -257,22 +257,22 @@ public:
     }
 
     static auto prepare(const Frame& expected, double time, double delta, double scale,
-        bool naturalEnd, Frame& output, std::uint64_t inputRevision = 1, bool forceRoot = false,
+        bool finish, Frame& output, std::uint64_t inputRevision = 1, bool forceRoot = false,
         bool lifecyclePulse = false) -> Result
     {
         if (!expected || !expected->isCurrent() || expected->terminal_)
         {
             return Result::NotReady;
         }
-        if (expected->rootControl() && (scale != 1 || naturalEnd || lifecyclePulse))
+        if (expected->rootControl() && (scale != 1 || finish || lifecyclePulse))
         {
             return Result::NotReady;
         }
-        if (lifecyclePulse && (forceRoot || naturalEnd || !expected->eventScenario()))
+        if (lifecyclePulse && (forceRoot || finish || !expected->eventScenario()))
         {
             return Result::NotReady;
         }
-        if (forceRoot && (naturalEnd || delta != 0 || time != expected->clock().realTime ||
+        if (forceRoot && (finish || delta != 0 || time != expected->clock().realTime ||
                 scale != 1 || expected->clock().timeScale != 1 || !expected->emissionOpen()))
         {
             return Result::NotReady; // Only a zero-time terminal control frame.
@@ -289,7 +289,7 @@ public:
         try
         {
             const auto extra = std::size_t{1} + (scale != expected->clock().timeScale ? 1 : 0) +
-                (naturalEnd ? 1 : 0) + (forceRoot ? 1 : 0) + (lifecyclePulse ? 1 : 0);
+                (finish ? 1 : 0) + (forceRoot ? 1 : 0) + (lifecyclePulse ? 1 : 0);
             if (expected->commands_.size() > 256 - extra)
             {
                 return Result::InsufficientWork;
@@ -305,9 +305,9 @@ public:
             {
                 commands.push_back({Operation::LifecyclePulse, 0, 0});
             }
-            if (naturalEnd)
+            if (finish)
             {
-                commands.push_back({Operation::NaturalEnd, 0, 0});
+                commands.push_back({Operation::Finish, 0, 0});
             }
             if (forceRoot)
             {
@@ -396,7 +396,7 @@ public:
 
 private:
     VerificationHostFrame() = default;
-    enum class Operation { Advance, Scale, NaturalEnd, ForceRoot, LifecyclePulse };
+    enum class Operation { Advance, Scale, Finish, ForceRoot, LifecyclePulse };
     struct Command { Operation kind; double first, second; };
     struct Context {
         SpawnablePackage package;
@@ -564,7 +564,7 @@ private:
             {
             case Operation::Advance: result = candidate->host_->advance(command.first, command.second); break;
             case Operation::Scale: result = candidate->host_->setTimeScale(command.first); break;
-            case Operation::NaturalEnd: result = candidate->host_->requestNaturalEnd(); break;
+            case Operation::Finish: result = candidate->host_->finish(); break;
             case Operation::ForceRoot:
                 result = candidate->host_->forceTerminate({});
                 candidate->terminal_ = result == Result::Ok;

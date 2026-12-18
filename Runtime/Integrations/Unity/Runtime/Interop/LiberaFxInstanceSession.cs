@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
         [FieldOffset(32)] public ulong Slot;
     }
 
-    public enum SessionRequestKind : uint { Create, NaturalEnd, Destroy, Replace }
+    public enum SessionRequestKind : uint { Create, Finish, Destroy, Replace }
     public enum SessionReplacementPolicy : uint { PreserveState, Restart }
 
     [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 80)]

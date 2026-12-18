@@ -535,6 +535,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             if (!reader.readF64(package.rootGpuLifetime) || !std::isfinite(package.rootGpuLifetime) ||
                 package.rootGpuLifetime < 0 || !reader.readBoolean(package.rootGpuLifetimeKnown))
                 return Result::InvalidBinary;
+            package.rootGpu = true;
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)

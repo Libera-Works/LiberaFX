@@ -465,7 +465,7 @@ void run(const std::vector<std::uint8_t>& bytes, const Id& start, const Id& posi
     require(count == 2, "Target force affected a sibling.");
 
     // A natural-end request in progress must not prevent whole-effect force.
-    check(libera_spawnable_host_request_natural_end(host.value));
+    check(libera_spawnable_host_finish(host.value, -1));
     check(libera_spawnable_host_force_terminate(host.value, LIBERA_SPAWNABLE_SCOPE_EFFECT, nullptr, 0));
     forced = next(host, LIBERA_SPAWNABLE_EVENT_FORCE_TERMINATED);
     auto zero = Id{};

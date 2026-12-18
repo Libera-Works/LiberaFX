@@ -178,7 +178,7 @@ void verifyDynamicKeepAlive(const std::vector<std::uint8_t>& bytes, const std::a
     auto endTime = 0.0;
     require(root->scopeEmissionEnd(liberafx::SpawnableScope{}, endTime) == liberafx::Result::Ok && std::isinf(endTime),
         "A kept-alive root must keep its emission window open.");
-    require(root->requestNaturalEnd() == liberafx::Result::Ok && root->rootFinished(),
+    require(root->finish() == liberafx::Result::Ok && root->rootFinished(),
         "Explicit natural end must override root dynamic keep-alive.");
     require(root->scopeEmissionEnd(liberafx::SpawnableScope{}, endTime) == liberafx::Result::Ok && endTime == 3.5,
         "Natural end must close root emission at the request time.");
