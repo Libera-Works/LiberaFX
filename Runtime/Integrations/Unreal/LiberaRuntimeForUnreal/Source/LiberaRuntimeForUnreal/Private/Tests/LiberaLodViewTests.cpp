@@ -41,9 +41,8 @@
 //    far view red and green; on Low (tier 0) both see red only. -LiberaLodViewOutput=<dir> saves the captures.
 //  - #236: on Low the green and blue cards are off (quality/LOD): their render data is not built (BuiltFrames stays);
 //    back on High green draws again.
-//  - #249 quality-lod-fade.lfxp (§8.2.8): two views near the sprite both see red; one moves to 30 m and starts its
+//  - #249 quality-lod-fade.lfxp and quality-lod-fade-gpu.lfxp (§8.2.9; the Procedural Material reads it): two views near the sprite both see red; one moves to 30 m and starts its
 //    LOD transition window (fading out: yellow) while the other still sees it fully (red): each view its own LOD Fade.
-//    #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon; quality-lod-fade-gpu-ribbon.lfxp with a GPU strip ribbon.
 //  - #254/#258 quality-lod-skip-cpu-trail.lfxp / quality-lod-skip-gpu-trail.lfxp: a Trail ribbon no view draws builds no
 //    strip (CPU: listed off, built frames stand still) and shows its whole trail on the first frame back.
 //  - #231 quality-stop-gpu.lfxp: a GPU Particle set to Stop and off on Low: no particle alive on Low, and the first
@@ -274,13 +273,9 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     const auto nearAuto = read(nearView, TEXT("near-override-auto"));
     TestTrue(TEXT("High, 5 m view, LOD distance cleared: blue again"), nearAuto.FindRef(TEXT("blue")) > 20);
 
-    // #249 (§8.2.8) per-view LOD Fade: one view fades the sprite out while the other shows it fully. #258: the same for a
-    // CPU ribbon (its strip is built once more for the other group of views) and a GPU strip ribbon (its Render Graph runs
-    // per view already). #285 (§8.2.9): the same from a Procedural Material's LOD Fade operation, CPU and GPU sprites: the
-    // value is in each group's primitive, the Render Graph does not read it.
-    for (const auto* fixture :
-        {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-ribbon.lfxp"), TEXT("quality-lod-fade-gpu-ribbon.lfxp"),
-            TEXT("quality-lod-fade-material.lfxp"), TEXT("quality-lod-fade-material-gpu.lfxp")})
+    // #249, #285 (§8.2.9) per-view LOD Fade: one view fades the sprite out while the other shows it fully. A Procedural
+    // Material's LOD Fade operation reads the value of each group's primitive, for CPU and GPU sprites.
+    for (const auto* fixture : {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-gpu.lfxp")})
     {
         TArray<uint8> fadeBytes;
         if (!TestTrue(*FString::Printf(TEXT("Read %s"), fixture),

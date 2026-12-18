@@ -363,15 +363,10 @@ setting. A Stop row is stopped where its **effective** membership (the row met w
 
 ## 8.2 LOD transition window (#249)
 
-**LOD Fade moves to the material (#285, user decision 2026-12-18; design below, not built yet).** The window, its state
-per (scope, view) and its rules (§8.2.1) stay. What changes is who reads the value: the **material**, as a constant of
-the (scope, view), instead of the Render Graph. §8.2.2 to §8.2.8 describe what is built today, with the Render Graph
-node; §8.2.9 replaces their Render Graph and per-group evaluation parts.
-
-Status: design 2026-12-16 (batch 6). At a band border a draw that turns off keeps drawing for a short **time** while the
-draw that turns on starts, and the Render Graph reads how far the switch has gone, so an artist can fade one, the other,
-both or neither. It replaces the instant switch at the border (the hysteresis of §3.3 stays: it decides *when* the band
-changes; the window decides *how* the draws hand over).
+Status: built 2026-12-16 (batch 6); since #285 (2026-12-18) the **material** reads the value (§8.2.9). At a band border a
+draw that turns off keeps drawing for a short **time** while the draw that turns on starts, and the material knows how far
+the switch has gone, so an artist can fade one, the other, both or neither. It replaces the instant switch at the border
+(the hysteresis of §3.3 stays: it decides *when* the band changes; the window decides *how* the draws hand over).
 
 ### 8.2.1 Rules
 
@@ -381,12 +376,12 @@ changes; the window decides *how* the draws hand over).
 - **Per view, draw only.** The state is kept per (scope instance, view) next to the band (§3.4). Nothing here touches the
   simulation (§8.1.1 rule): LOD-limited rows keep simulating (§8.1.3), so the incoming draw already has live particles
   and needs no warm-up.
-- **One mechanism, both directions.** The Render Graph node **LOD Fade** gives, for the draw being evaluated:
-  **Fade** (0..1: 1 = fully shown; rises 0→1 while coming in, falls 1→0 while going out), **Progress** (0→1 through the
-  window, 1 outside one) and **Direction** (+1 coming in, −1 going out, 0 not switching).
-- **Opt-in by connection.** A draw whose Render Graph does not read LOD Fade switches instantly as before (no overlap,
-  no extra cost). A draw whose Render Graph reads it gets the window: going out it keeps drawing (and building, an
-  exception to §8.1.5's skip) until the window ends; coming in it starts at the border as before and only gets the value.
+- **One mechanism, both directions.** LOD Fade gives, for the draw in the view being rendered: **Fade** (0..1: 1 = fully
+  shown; rises 0→1 while coming in, falls 1→0 while going out), **Progress** (0→1 through the window, 1 outside one) and
+  **Direction** (+1 coming in, −1 going out, 0 not switching).
+- **Opt-in by use.** A draw whose material does not read LOD Fade switches instantly (no overlap, no extra cost). One whose
+  material reads it gets the window: going out it keeps drawing (and building, an exception to §8.1.5's skip) until the
+  window ends; coming in it starts at the border and only gets the value.
 - **Back and forth.** A band change back to the band the window came from, before the window ends, reverses it from the
   current progress (no jump): the new window starts at `window − elapsed`.
 - **Tier changes are instant** (one value per world, decided by the game's menu); a tier change ends any window.
@@ -403,108 +398,38 @@ changes; the window decides *how* the draws hand over).
 - C: `libera_render_description_lod_transition` (the scope's window), `libera_lod_view_step` (the struct
   `LiberaLodViewState`), `libera_render_description_level_transition` (entry, tier, state → drawn + Float4 fade,
   progress, direction, 0) — the same rule for #139 custom engines.
-- Render Graph: input source **LodFade** (one Float4: fade, progress, direction, 0); `RenderGraphProgram::readsLodFade()`
-  tells the host whether the draw takes part; `RenderGraphEvaluator::setLodFade(const double[4])` (default 1, 1, 0, 0:
-  fully shown, not switching). GPU render kernels read it as the render-graph constant `LodFade` (render uniform slot 25).
 
-### 8.2.3 One value per draw, several views
+### 8.2.3 Editor and MCP
 
-Superseded by §8.2.8 (user decision 2026-12-16): each view reads its own LOD Fade. What stays: draws built once for
-every view (ribbons, see §8.2.8) read the value of the view that shows them most.
+- The LOD card's inspector has **Transition (s)** next to Hysteresis (one value per effect, written into every scope like
+  the hysteresis). MCP `libera_quality_lod` has `transition`.
+- Project default: `ProjectSettings.LodTransition` (null = 0.5 s), Settings ▸ Quality and LOD, MCP `libera_quality_settings`
+  action `transition`. `ScopeLodLevels.Transition` is optional (null = the project's value, baked at compile);
+  `libera_quality_lod` transition < 0 clears the effect's own value.
 
-### 8.2.4 Editor and MCP
+### 8.2.4 Decisions of 2026-12-16
 
-- The LOD card's inspector gets **Transition (s)** next to Hysteresis (one value per effect, written into every scope
-  like the hysteresis). MCP `libera_quality_lod` gains `transition`.
-- Render Graph node **LOD Fade** (group Render Graph, CPU and GPU render places), EN/JA, node reference.
+1. **Window length:** a project default and a value per effect.
+2. **Split screen: each view gets its own LOD Fade.** The extra cost is accepted. While every view that draws a draw sees
+   the same value (no window, or one view) the render data is shared.
 
-### 8.2.5 Tests
+### 8.2.8 Views that see different values
 
-- Core: window step (in, out, reverse mid-window, first view, tier change, window 0), transition per entry.
-- .NET: package JSON, the node lowering (CPU and GPU programs read the input), MCP, the inspector field.
-- Engines: the LOD fixture gains a card whose Render Graph multiplies its alpha by LOD Fade; crossing the border:
-  during the window both the outgoing and incoming cards draw (pixel counts), after it only the incoming one; a card
-  without LOD Fade switches instantly.
-
-### 8.2.6 What landed (2026-12-16)
-
-- Core: `LodViewState`, `stepView`, `transition`, `ViewBandTracker::band(..., seconds, window)` / `state`, drawLevels
-  `transition` (written only when not 0.5), the C ABI above and `libera_render_graph_reads_lod_fade`.
-- The GPU constant `LodFade` (gpu-render-graph and gpu-topology-render, render uniform 25) is stored as
-  (1 − fade, 1 − progress, direction, 0), so an engine that sets nothing reads "fully shown, not switching". The GPU
-  payload (`RenderProgram::readsLodFade`) says whether a GPU Render Graph reads it.
-- Unreal: `LiberaLodViews::Apply` runs the window on the world's real time; an entry takes part once a draw that reads
-  LOD Fade marks it (`MarkFades`); the value is the maximum Fade over the frame's views (`LodFade`), fed to CPU
-  evaluators, CPU sprites on the GPU, GPU steps (by flow id) and ribbons (by topology index).
-- Godot: per camera windows (`lod_views`), fed to CPU Render Graphs, CPU sprites on the GPU and GPU particles (not CPU
-  decals or GPU ribbons yet).
-- Unity: per camera windows (`LiberaFxLodViews`, Core's `libera_lod_view_step`), fed to CPU Render Graphs and CPU sprites
-  on the GPU; GPU Render Graphs and ribbons read 1 (their dispatches reset `_LodFade` to zero every time, as the compute
-  shader object is shared).
-
-### 8.2.7 Decisions of 2026-12-16 (built; see §8.2.8 for the per-view part)
-
-1. **Window length: project preset + per-effect override.** Add a project default `lodTransition` (seconds, default 0.5)
-   to the project settings (`ProjectSettingsFile`, Settings ▸ Quality and LOD, `libera_quality_settings`), set into
-   `QualityLevels` like `CurrentDefaultTier`. `ScopeLodLevels.Transition` becomes optional: absent = the project's
-   value, baked into drawLevels `transition` at compile; the LOD inspector shows "project (x s)" with an override box.
-   Today only the per-effect value exists (§8.2.4).
-2. **Split screen: each view gets its own LOD Fade (the max-Fade limit of §8.2.3 is not accepted).** The extra cost is
-   accepted and documented. Keep it cheap: while every view that draws a draw agrees on its LOD Fade (the normal case:
-   no window running, or one view only) the render data stays shared. When views disagree:
-   - GPU Render Graphs: the fade is a per-dispatch constant, so dispatch per view where the engine already evaluates
-     per view (Unreal GPU ribbons, topology surfaces, model instances per camera) and give each its view's value.
-   - CPU Render Graphs and shared instance buffers: evaluate and build once per disagreeing view (the cost: one more
-     Render Graph evaluation and instance upload per such view while the window runs, at most `transition` seconds per
-     border crossing), each copy hidden from the other views (Unreal view tokens, Godot LOD layers, Unity per-camera
-     submission).
-   - The engines keep per-view values already (`ViewBandTracker` state per view; Unreal `FScope::LodFade` is the max
-     today), so the change is in what is built per view, not in the window rule.
-   - Tests: two views, one fading out while the other shows the draw fully; each view's pixels match its own Fade, in
-     all three engines (standard runners).
-
-### 8.2.8 Per-view LOD Fade (built 2026-12-16)
-
-- Project transition: `ProjectSettings.LodTransition` (null = 0.5 s), Settings ▸ Quality and LOD, MCP
-  `libera_quality_settings` action `transition`; `ScopeLodLevels.Transition` is optional (null = the project's value,
-  baked at compile); `libera_quality_lod` transition < 0 clears the effect's own value.
 - Core `levels::LodFadeVariants` groups the views that draw an entry by the LOD Fade they see (`kLbMaxLodFadeVariants`
-  = 4; a fifth value joins the nearest by Fade); C ABI `libera_lod_fade_group`.
-- While the views agree nothing extra is built. While they disagree, each extra group gets its own render data built
-  with its value and shown only to its views; group 0 is the draw's own.
-  - Unreal: per update `BeginBuild` snapshots each entry's groups (per-view last values, forgotten after 60 builds);
-    each group has a view token, each view hides the other groups' tokens. CPU batches are spawned per group
-    (`FBatch::FadeVariants`, built under `FScopedVariant`); GPU models, sprites, procedural models, metaballs and ribbon
-    surfaces get one primitive per group, written with `LodFadeOfVariant`. Topology passes drawn per view use
-    `FLiberaGpuLodFades::For(viewKey)`. View key: view state, else ViewActor, else player/stereo index; an on-demand
-    Scene Capture needs `bAlwaysPersistRenderingState` to be its own view.
-  - Godot: `lod_views` keeps per draw the camera groups and each group's layer bits; a draw that splits
-    (`splitsByFade`) shows group 0 on its own instance and gets a copy per other group (CPU sprites, models, metaballs,
-    decals; GPU sprites, models, metaballs: an extra node + MultiMesh / surface, present runs the Render Graph and
-    instance pass once more per group, group 0 last). Draws that do not split read the strongest camera's value.
-  - Unity: GPU Render Graphs run per camera already and read `FadeFor(camera)`; CPU sprites, models and metaballs build
-    one copy per camera group (`LiberaFxLodViews.FadeGroups`), each submission filtered by `fadeGroup`.
-  - CPU ribbons (#258, every engine): the ribbon adapter (`ribbon_adapter::Geometry`) evaluates the strip's Render Graph
-    with group 0's value (`setLodFade`) and builds each further group's strip from the same points
-    (`buildVariant(fade, mesh)`: the cached render particles are evaluated once more, no Trail history or topology
-    step); C ABI `libera_ribbon_adapter_set_lod_fade` / `reads_lod_fade` / `build_variant` (slot 0..2, the adapter's
-    own buffer per slot) / `set_build_mesh`. Unreal: one more ribbon primitive per group with that group's token
-    (`FLiberaRibbonRenderer::UpdateVariants`); Godot: one more RenderingServer instance per group on that group's
-    layers (`LiberaFxGodotRibbonFade.cpp`); Unity: one more mesh + submission per group (`LiberaFxRibbon.Fade.cs`).
-  - GPU ribbons (#258): the Trail history and the topology build run once; the Ribbon renderer's Render Graph rewrites
-    the built points in place, so each further group gets a copy of the built points made before that rewrite and
-    evaluated with its own value. Unreal's built-in strip already runs its Render Graph per view
-    (`FLiberaGpuLodFades::For(viewKey)`). Godot (`LiberaFxGodotGpuTopologyFade.cpp`): per further group a points copy,
-    its own Render Graph registers and outputs, its own published image and a node (own MultiMesh and material) on
-    that group's layers; while split the ribbon's nodes are culled by their MultiMesh box, not `ignore_culling`
-    (Godot's ignore_culling also skips the cameras' layer test). Unity (`LiberaGpuTopology.Fade.cs`): per further group
-    a points copy evaluated with its value; each camera's draw binds its group's copy (`GroupOf`).
-  - Godot GPU decals (#258, `LiberaFxGodotGpuDecals.cpp`): one decal set per group of cameras; present runs the decal
-    Render Graph once more per further group with its value and reads its rows back into that group's ring; its
-    decals sit on that group's layers.
-- Not per view, by decision: decals in Unreal and Unity (engine decal components / URP projectors are not per view):
-  they read 1 (fully shown) and switch at once — user decision 2026-12-16 (option b). Godot decals are instances with
-  layers: per camera group (CPU and GPU).
+  = 4; a fifth value joins the nearest by Fade); C ABI `libera_lod_fade_group`. While the views agree nothing extra is built.
+- While they disagree:
+  - **Unity:** `_LiberaLodFade` is in the property block of each camera's submission; nothing is built twice.
+  - **Unreal:** Custom Primitive Data belongs to a primitive, so each further group gets one (`BeginBuild` snapshots the
+    groups; each group has a view token and each view hides the other groups' tokens). View key: view state, else
+    ViewActor, else player / stereo index; an on-demand Scene Capture needs `bAlwaysPersistRenderingState` to be its own view.
+  - **Godot:** an instance uniform belongs to an instance, so each further group gets one on its layer bits (`lod_views`,
+    `splitsByFade`). A draw that does not split reads the strongest camera's value.
+- What a further group costs (Unreal, Godot): GPU draws run the instance pass once more; the Render Graph and the sort ran
+  once (Unreal GPU sprites and models still run their Render Graph in the copy's write). CPU sprites, models and metaballs
+  are still built once more per group. A CPU ribbon shares its strip. All of it only while a window runs.
+- **Reads 1 (fully shown):** decals in every engine (user decision 2026-12-16, option b, for Unreal and Unity; Godot's
+  faded through the Render Graph node and stopped with it), render-target slots, and ribbons with a Procedural Material
+  (they draw its baked texture).
 - #254 build skip: decals (Unreal CPU/GPU, Godot CPU, Unity) and Unreal GPU ribbon surfaces build nothing while no view
   draws them. CPU ribbons (#258, every engine): `Geometry::setBuildMesh(false)` keeps the Trail history, the topology
   and its Point Set publish running and builds no strip (counts 0) while no view draws the ribbon (Unreal
@@ -523,19 +448,17 @@ every view (ribbons, see §8.2.8) read the value of the view that shows them mos
   (`AddClearUAVPass`) and restarts the spawn cursor, carry and bursts; buffers, materials and view hooks stay (a fluid
   still restarts from a fresh state).
 - Tests: Unreal `Libera.Runtime.LodViews` (two scene captures: one fading yellow, one red), Godot `lod_view_smoke`
-  (CPU and GPU fixtures, two SubViewport cameras), Unity `LiberaLodViewVerification` (two cameras); fixtures
-  `quality-lod-fade.lfxp`, `quality-lod-fade-gpu.lfxp` and (#258) `quality-lod-fade-ribbon.lfxp` (a camera-facing list
-  ribbon) (`--draw-order-fixtures`). Native: `liberafx_interop_adapters_tests` checks the ribbon C ABI with
-  `quality-lod-fade-ribbon.lfxp` and `quality-lod-fade-chain-ribbon.lfxp` (a particle topology): group 0's colour, a
-  variant's colour, the shared strip untouched, and a skipped build.
+  (two SubViewport cameras), Unity `LiberaLodViewVerification` (two cameras), with `quality-lod-fade.lfxp` and
+  `quality-lod-fade-gpu.lfxp` (`--draw-order-fixtures`): CPU and GPU sprites whose Procedural Material reads the value. No
+  fixture has a ribbon whose engine material reads it.
 
-### 8.2.9 LOD Fade as a per-view material constant (#285, design 2026-12-18)
+### 8.2.9 LOD Fade as a per-view material constant (#285, built 2026-12-18)
 
-**Why.** The value is the same for every particle of a draw. Through the Render Graph it is written into each particle's
-colour, so every group of views needs its own evaluation, sort and instance data. Read by the material it is one float4
-per (scope, view), and the particle data is shared.
+**Why.** The value is the same for every particle of a draw. Through the Render Graph it was written into each particle's
+colour, so every group of views needed its own evaluation, sort and instance data. Read by the material it is one float4
+per (scope, view).
 
-**Value.** As the GPU constant today: (1 - fade, 1 - progress, direction, 0). An engine that sets nothing gives zeros,
+**Value.** One float4: (1 - fade, 1 - progress, direction, 0). An engine that sets nothing gives zeros,
 which read "fully shown, not switching". Helpers return fade, progress and direction.
 
 **Who takes part.** A draw with a quality / LOD row whose material reads the value:
@@ -551,18 +474,14 @@ which read "fully shown, not switching". Helpers return fade, progress and direc
 
 | | How the value reaches the material | Per view | Particle data |
 |---|---|---|---|
-| Unity | `_LiberaLodFade` in the draw's property block | one submission per group of cameras that see the same value (submissions are already filtered by `fadeGroup`) | shared |
-| Godot | `instance uniform vec4 libera_lod_fade`, set with `instance_geometry_set_shader_parameter` | one more RenderingServer instance per group, on that group's layers, with the **same** MultiMesh or mesh | shared |
-| Unreal | Custom Primitive Data, lanes 33 to 35 (the last of 36; `FScene::UpdateCustomPrimitiveData` changes them on a live primitive) | one more primitive per group (the groups and tokens of today) | GPU Scene instance data belongs to a primitive, so the instances are written once per group; the Render Graph and the sort run once and their result is written into each |
+| Unity | `_LiberaLodFade` in the draw's property block | set for each camera's submission | shared |
+| Godot | `instance uniform vec4 libera_lod_fade`, set with `instance_geometry_set_shader_parameter` | one more RenderingServer instance per group, on that group's layers, with its own material value | a CPU ribbon's mesh is shared; a MultiMesh draw has a copy per group |
+| Unreal | Custom Primitive Data, lanes 33 to 35 (the last of 36; `FScene::UpdateCustomPrimitiveData` changes them on a live primitive) | one more primitive per group (the groups and tokens of today) | GPU Scene instance data belongs to a primitive, so the instances are written once per group; a CPU ribbon's strip is built once |
 
-As built: while a window runs, Unreal and Godot still give each group a copy of its own through the code of §8.2.8 (the
-Render Graph runs per group there); Unity already shares. Sharing the MultiMesh and the evaluated outputs comes with the
-removal of the node. Godot, tried 2026-12-18: two instances of one MultiMesh with their own layers and uniform value
+Possible saving, not done: one evaluation and one MultiMesh for every group while a window runs. Godot, tried 2026-12-18:
+two instances of one MultiMesh with their own layers and uniform value
 drew correctly in Forward+, Mobile and Compatibility. An instance uniform takes every instance 16 slots of the global
 uniform buffer, so only Procedural Materials with the operation get a shader that declares it.
-
-**Reads 1 (fully shown):** decals, slots (one texture for every view) and ribbons with a Procedural Material (they draw
-its baked texture).
 
 Unreal alternatives that were looked at and dropped:
 - A constant in the View uniform buffer. The engine offers no plugin-owned member; the candidates
@@ -578,11 +497,10 @@ no further groups.
 **Merged draws (#265, #300).** A group of views with a running window is one value per primitive / submission. A draw
 whose window runs leaves its batch for that time, as LOD-limited draws do today.
 
-**Removed.** The Render Graph node *LOD Fade* (`RenderLodFade`), input source `LodFade`, `setLodFade`,
-`libera_render_graph_reads_lod_fade`, the render uniform slot 25, `ViewDependence` bit 4, and the per-group evaluation
-(Unreal `LodFadeOfVariant`, Unity `FadeFor` in the compute dispatch, Godot's copies of registers and outputs,
-`ribbon_adapter` `buildVariant`). Format versions stay 1; no reader for the old node. The LOD samples and fixtures
-(`quality-lod-fade*.lfxp`) move the value into a Procedural Material.
+**Removed** (2026-12-18). The Render Graph node *LOD Fade* (`RenderLodFade`), input source `LodFade`, `setLodFade`,
+`libera_render_graph_reads_lod_fade`, `libera_ribbon_adapter_set_lod_fade` / `reads_lod_fade` / `build_variant`, the render
+uniform slot 25, the batch segment's LOD Fade row and its `ViewDependence` bit (Sort is now 4 and Ribbon Facing 8). Format
+versions stay 1; there is no reader for the old node, so an effect that used it moves the fade into its material.
 
 **Procedural Material module** *LOD Fade*: outputs Fade, Progress, Direction. One more pixel operation in
 `PixelInterpreter.lsl` reading a `LodFade` constant beside `LocalTime`; the Unreal masters
@@ -595,7 +513,8 @@ whose window runs leaves its batch for that time, as LOD-limited draws do today.
 `shaders/params/lodfade.gdshaderinc`. Each only turns the stored value around, so they are written by hand, not by the
 Shader SDK.
 
-**Ribbons** take the value the same way, but their per-group geometry goes with the ribbon stage of #285.
+**Ribbons** take the value the same way when their engine material reads it (a Procedural Material gives a ribbon its baked
+texture only).
 
 ## 8.3 Budget and significance (#233)
 

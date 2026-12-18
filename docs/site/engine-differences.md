@@ -14,7 +14,7 @@ checked in all three engines.
 | --- | :---: | :---: | :---: |
 | [Quality Branch](signals-and-lifecycle.md) | ✓ | ✓ | ✓ |
 | [Instance Game I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
-| [A different orientation for each camera](render-graph.md#engine-support) (sprites, models and GPU ribbons, several cameras drawing at once) | ✓ | ✓ | ✓ |
+| [A different orientation for each camera](render-graph.md#engine-support) (sprites, models, ribbons and metaballs, several cameras drawing at once) | ✓ | ✓ | ✓ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
 | [Fluid](fluid.md) 2D surface and 3D volume: tone mapping and sorting | △ | ✓ | ✓ |
 | GPU particles, fluids, Scene Depth and the ComputeOnly topology backend on Godot's Compatibility renderer | — | — | ✗ |
@@ -52,10 +52,9 @@ checked in all three engines.
   layer (`libera_fx/lod/view_layer_count`, default 8, within layers 1 to 20).
   LOD Fade (the transition window, #249) gives each view its own value (see
   [LOD Fade with several views](quality-lod.md#lod-fade-views)). Decals do not
-  fade in Unreal and Unity: engine decals cannot differ per view, so they read
-  1 and switch at once at the border; Godot decals fade per camera. In Unreal a
-  Scene Capture that renders on demand needs **Always Persist Rendering State**
-  to get its own LOD Fade. CPU and GPU ribbons are per view in every engine.
+  fade in any engine: they switch at once at the border. In Unreal a Scene
+  Capture that renders on demand needs **Always Persist Rendering State** to get
+  its own LOD Fade.
 * **Instance Game I/O, Godot:** the calls exist, but no dedicated test has run.
 * **Live preview:** **Connect to LIBERA FX** finds LIBERA FX on this PC on
   Windows in all three engines; on other platforms paste the invitation
@@ -73,10 +72,13 @@ checked in all three engines.
   `LiberaGpuParticleRuntime` (`Capacity`, also in the Statistics window) and
   fluid drops are only logged. Unreal and Unity are not built yet with this
   change. No engine measures GPU time per effect.
-* **Orientation for each camera (all engines):** sprites, models and GPU
-  ribbons whose Render Graph reads the camera, or that sort by View Depth or
-  Distance, are evaluated for each camera that draws them; one that does not is
-  evaluated once for all. CPU ribbons and metaballs still face one camera.
+* **Orientation for each camera (all engines):** sprites, models,
+  ribbons and metaballs whose Render Graph reads the camera, sprites and models
+  that sort by View Depth or Distance, and ribbons that face the camera are
+  evaluated for each camera that draws them; one that does not is evaluated once
+  for all. A CPU metaball is meshed again for each such camera, which costs about
+  as much as another metaball. Decals and render-target slots are evaluated for
+  one camera.
   Unreal makes one primitive per view, for up to 16 views. Godot makes one copy
   per camera on that camera's reserved LOD layer; a camera past the reserved
   layers does not draw them (logged once).

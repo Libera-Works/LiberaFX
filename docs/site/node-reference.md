@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 404 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 403 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -68,7 +68,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
   - [Point Sets (13)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Procedural (3)](#family-group-procedural)
-  - [Render Graph (11)](#family-group-render-graph)
+  - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
 
@@ -2392,6 +2392,10 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Time `time`: `Float`
 - **Outputs:** Implicit definition port: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - Table `lut` (`string`): `""`
+  - Table samples (0 = effect setting) `lutSamples` (`int`): `0`
+  - Table precision `lutBits` (`string`): `""`
 
 
 <span id="category-composition"></span>
@@ -4722,15 +4726,6 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
   - Facing `mode` (`RenderFacingMode`): Camera (0) — Options: Camera / Velocity / Axis / Target
   - Axis `axis` (`vector3`): `[0, 1, 0]`
   - Target `target` (`vector3`): `[0, 0, 0]`
-
-<span id="node-renderlodfade"></span>
-#### LOD Fade
-
-`RenderLodFade` — Where this draw is in a LOD transition window, for the view it is drawn in. When a camera crosses a LOD border and this draw turns off or on there, the draw keeps drawing through the window (Transition in the LOD settings, seconds) instead of switching at once. Fade is 1 when fully shown: it rises from 0 to 1 when the draw comes in and falls from 1 to 0 when it goes out; multiply your opacity or size by it. Progress goes from 0 to 1 through the window and is 1 outside one. Direction is +1 coming in, -1 going out and 0 when not switching. A Render Graph without this node switches at once. Draws that stay on at the border are not touched. Only drawing changes: simulation is the same. Each view (split screen) reads its own value. Decals in Unreal and Unity do not fade: engine decals cannot differ per view, so they read 1 and switch at once.
-
-- **Inputs:** None
-- **Outputs:** Fade `fade`: `Float`, Progress `progress`: `Float`, Direction `direction`: `Float`
-- **Usable in:** CPU Render Graph, GPU Render Graph
 
 <span id="node-renderorientaxes"></span>
 #### Orient Axes

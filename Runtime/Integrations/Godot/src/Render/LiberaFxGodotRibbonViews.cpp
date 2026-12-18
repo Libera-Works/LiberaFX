@@ -1,6 +1,7 @@
 #include "LiberaFxGodotRibbon.h"
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotWorld.h"
+#include "LiberaFxGodotCameraProjection.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/world3d.hpp>
@@ -29,7 +30,6 @@ auto RibbonRenderer::beginViews(std::uint32_t mask) -> int
     if (perCamera())
     {
         const auto groups = lod_views::splitsByCamera(key, sortKey_.viewLayer);
-        static_assert(LIBERA_RIBBON_MAX_FURTHER_VIEWS + 1 >= 16);
         // The first camera's layer only while the ribbon splits; after, the layers it has unsplit (with levels
         // applyInstance sets them every frame).
         if (groups > 1 || cameraSplit_)
@@ -77,7 +77,7 @@ auto RibbonRenderer::ribbonCamera(const SpawnableHost& host, const godot::Transf
         }
     }
     if (camera) hostProjection(camera, hostLens);
-    if (renderProjectionFromHost(host.coordinateBasis(), hostLens.data(), out.projection) != Result::Ok)
+    if (liberafx::renderProjectionFromHost(host.coordinateBasis(), hostLens.data(), out.projection) != Result::Ok)
     {
         error = "Ribbon camera projection is invalid.";
         return false;
@@ -175,7 +175,7 @@ auto RibbonRenderer::updateViewVariants(godot::Node3D& scope, const SpawnableHos
             if (!own || !ribbonCamera(host, scopeTransform, own, view, error) ||
                 geometry_.buildView(view, variant.data) != LIBERA_OK || variant.data.counts.indices == 0)
             {
-                error = {};
+                error = godot::String();
                 variant.data.counts = {};
                 server->instance_set_visible(variant.instance.get(), false);
                 continue;

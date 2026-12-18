@@ -54,7 +54,7 @@ auto PackageRenderRenderer::readCpuDecal(const draw::Draw& described, const Text
     if (!described.materials.empty())
     {
         auto source = sprites::materialSource(described);
-        renderable.material = "builtin:engine-material";
+        source.material = "builtin:engine-material";
         const auto result = prepareSpriteMaterial(source, textureBindings, materialBindings, draw.material);
         if (result != Result::Ok) return result;
     }

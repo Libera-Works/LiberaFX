@@ -326,7 +326,7 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      route built first was removed by the §1.2 decision.
    - **Unreal per view** (2026-12-18, `LiberaDrawViews.h`). GPU Scene instance data belongs to a primitive, so a draw
      that depends on the view (facing, Camera Wrap, projection, a View Depth / Distance sort) has one primitive per view
-     while several views draw it: CPU and GPU sprites and models, CPU and GPU metaballs, GPU ribbon surfaces. Each is
+     while several views draw it: CPU and GPU sprites and models, CPU and GPU metaballs and ribbons. Each is
      built with its view's camera and LOD Fade. One view, or a draw that does not depend on the view, keeps one
      primitive, as before.
      - **Which views.** `SetupView` notes each view (`LiberaDrawViews::Note`): key, LOD key, camera, hidden Render View
@@ -366,12 +366,12 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 | Stage | State |
 |---|---|
 | 1. Unreal per view, sprites and models, CPU and GPU | Built, its tests pass (5.9). One view costs what it did (below). |
-| 2. Two-camera tests | Unity and Unreal pass, CPU and GPU. Godot: written, not run on this branch yet. |
+| 2. Two-camera tests | Unity, Unreal and Godot pass, CPU and GPU. |
 | 3. Unreal CPU Procedural Models as ISM | Built, tests pass (5.9). |
-| 4. LOD Fade read by the material (quality-lod.md §8.2.9) | Material operation, delivery and helpers: Unity and Unreal (5.8, 5.9) pass; Godot built code not run yet. Not done: removing the Render Graph node and the evaluation per group; it changes the kernel #301 changed, and comes after this branch lands. |
-| 5. CPU ribbons, CPU metaballs, Unity GPU ribbons | Not started; a new branch after this one lands. |
+| 4. LOD Fade read by the material (quality-lod.md §8.2.9) | Built in every engine; the Render Graph node is gone (branch `feat/285-ribbons`). |
+| 5. CPU ribbons, CPU metaballs, Unity GPU ribbons | Built (`feat/285-ribbons`; camera-views.md, "Status (2026-12-18)"). |
 | 6. C ABI, MCP, docs | Done for stages 1 to 4. The C ABI needed no new function; a test evaluates one graph for two cameras. |
-| 7. Timings | Unreal measured (below). Unity and Godot not measured. |
+| 7. Timings | Unreal and Godot measured (below). |
 
 Unreal 5.9, `Libera.Runtime.Benchmark.PerView`, ms per frame (effects, views and GPU), mean of four medians, builds in
 the order A B C C B A. Before = batch/11; after = the branch with stages 1 to 4 (stage 1 alone measures the same).
@@ -394,6 +394,18 @@ particles with one view came from that order.
   time).
 - Possible saving, not tried: run the second view's Render Graph and sort dispatches of all effects in one batched pass
   instead of one set per effect. The render thread's share is not split further yet, so its gain is unknown.
+
+Godot 4.8, ms per frame, mean of four medians, before = batch/11 without #285 (c44b9ee24), after = batch/11 (ba7577518):
+
+| Draw | 1 view, before | 1 view, after | 2 views, before | 2 views, after |
+|---|---|---|---|---|
+| 64 effects of one CPU sprite | 0.78 | 0.75 | 1.32 | 1.28 |
+| 16 effects of 1,000 CPU particles | 2.08 | 2.17 | 4.02 | 4.00 |
+| 16 effects of a GPU model that does not read the view | 0.88 | 0.90 | 1.14 | 1.14 |
+| 16 effects of GPU particles | 0.76 | 0.79 | 1.30 | 1.29 |
+| No effect | 0.31 | 0.39 | 0.51 | 0.53 |
+
+The same within the noise (the empty scene alone differs by 0.08 ms): Godot already made one copy per camera.
 
 **Becomes deletable on compute platforms:** the CPU sprite / model instance builds, CPU ribbon strip generation and
 upload, the CPU metaball mesh upload, and per-engine copies of facing math. The CPU VM and builders stay as the

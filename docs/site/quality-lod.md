@@ -61,18 +61,14 @@ Changing the distances keeps each row on the same distances: adding a nearer LOD
 
 ### Fade at a LOD border {#lod-fade}
 
-When a camera crosses a LOD border, a draw that turns off or on there can fade instead of popping. Add a **LOD Fade** node to the draw's Render Graph and multiply your opacity (or size) by its **Fade**:
+When a camera crosses a LOD border, a draw that turns off or on there can fade instead of popping. The draw's **material** reads how far the switch has gone and fades with it: add the [LOD Fade operation](procedural-resources.md#lod-fade) to its Procedural Material and multiply the alpha by the fade, or [read it in your own engine material](#lod-fade-material). It gives three values:
 
 - **Fade** is 1 when the draw is fully shown. Coming in it rises from 0 to 1 over the Transition time; going out it falls from 1 to 0, and the draw keeps drawing (and building) until it reaches 0.
 - **Progress** goes from 0 to 1 through the window, and is 1 outside one. **Direction** is +1 coming in, −1 going out, 0 when not switching.
 - Only draws that change at that border take part; draws on at both sides are untouched. Going back across the border inside the window reverses from where the fade is.
-- A **Procedural Material** can read it instead, with its [LOD Fade operation](procedural-resources.md#lod-fade): cheaper with several views, because the particles are evaluated once for all of them.
-- An **Engine Material** can read it too: see [Read LOD Fade in your own material](#lod-fade-material).
-- A draw that reads LOD Fade in neither place switches at once, as before. A quality tier change always switches at once.
+- A draw whose material does not read LOD Fade switches at once. A quality tier change always switches at once.
 - Only drawing changes: the simulation is the same, so a draw coming in already has its particles.
-- One value per draw and frame: with several cameras (split screen), the draw uses the camera that shows it most.
-
-The engines differ in how far this is done today: see [In the engines](#in-the-engines).
+- Each camera has its own value: see [several views](#lod-fade-views).
 
 #### Read LOD Fade in your own material {#lod-fade-material}
 
@@ -82,7 +78,7 @@ LIBERA FX ships a helper per engine. It gives **fade** (1 = fully shown), **prog
 - **Unity:** give the shader a hidden Vector property `_LiberaLodFade` with default (0, 0, 0, 0), include `Runtime/LiberaParams/LodFade.hlsl` and call `LiberaLodFade(_LiberaLodFade)`. In Shader Graph, add a Vector4 property whose reference name is `_LiberaLodFade` and connect it to the sub graph **LodFade** (*Create Node › LIBERA FX*).
 - **Godot:** `#include "res://addons/liberafx/shaders/params/lodfade.gdshaderinc"` and call `LiberaLodFade()` in `fragment()` (`.x` is the fade). Every instance drawn with such a shader takes a place in Godot's buffer for instance uniforms.
 
-Under a render target and on decals the helper returns fully shown.
+Under a render target and on decals the value is always fully shown. A ribbon fades with an engine material only: with a Procedural Material it draws the baked texture.
 
 ## Budget (optional) {#budget}
 
@@ -123,13 +119,10 @@ A sprite, model or metaball card (CPU or GPU) that is off at the current tier, o
 <a id="lod-fade-views"></a>
 **LOD Fade with several views (split screen).** Each view reads its own LOD Fade: a draw fading out in one view while fully shown in another fades in the first and stays solid in the second.
 
-- While every view that draws a card sees the same value (the normal case: no window running, or one view), the card is built once and shared, as before.
-- While views disagree, the card is built once more for each other group of views that see the same value (at most 4 groups), and each copy is shown only to its group. This costs one more Render Graph evaluation and instance upload per extra group, only while a window runs (at most Transition seconds per border crossing).
-- Unreal: CPU and GPU sprites, models, metaballs, CPU ribbons and GPU ribbons drawn with an Engine Material are built per group; the built-in GPU strip already runs its Render Graph per view. Unreal tells views apart by their view state; a Scene Capture that renders on demand has none, so turn on its **Always Persist Rendering State** to give it its own LOD Fade.
-- Godot: CPU sprites, models, metaballs, ribbons and decals and GPU sprites, models, metaballs, ribbons and decals are built per group of cameras (one copy per group of camera layers; a GPU decal set is read back once more per group).
-- Unity: GPU Render Graphs already run per camera and read that camera's value; CPU sprites, models, metaballs and ribbons and GPU ribbons are built per group of cameras.
-- Decals in Unreal and Unity do not fade: engine decals cannot differ per view, so their Render Graph reads LOD Fade as 1 and they switch at once at the border. Godot decals fade per camera.
-- A ribbon's extra copies reuse its points: the Trail history and topology run once, and only the strip (a GPU ribbon: its Render Graph on a copy of the built points) is made again with the other group's value.
+- The value belongs to the material, so the particles are simulated once for all views. Nothing extra is made while every view sees the same value (no window running, or one view).
+- While views see different values, Unreal and Godot draw the card once more for each other group of views that see the same value (at most 4 groups), only while a window runs (at most Transition seconds per border crossing). Unity gives each camera its value without a copy.
+- Unreal tells views apart by their view state; a Scene Capture that renders on demand has none, so turn on its **Always Persist Rendering State** to give it its own LOD Fade.
+- Decals do not fade in any engine: they switch at once at the border.
 
 In every engine, a card under a Render Texture target draws into the slot while any camera's band draws it: a slot is one texture for the whole scene, not one per camera.
 

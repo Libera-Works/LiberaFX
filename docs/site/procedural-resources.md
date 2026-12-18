@@ -106,9 +106,9 @@ fireball layers of the reference effects (**ReferenceSmoke**, **ReferenceFire**,
 drawn in. It returns three channels: **fade** (1 = fully shown), **progress** (0 to 1 through the window) and
 **direction** (+1 coming in, −1 going out, 0 not switching). Take the fade with **Channel** and multiply your alpha by it.
 
-* A draw whose material has LOD Fade keeps drawing through the transition window, as one whose Render Graph reads it.
+* A draw whose material has LOD Fade keeps drawing through the transition window; other draws switch at once.
 * Each view has its own value: with split screen, one player can see the draw fade while another sees it fully. The
-  particles are evaluated once for all of them.
+  particles are simulated once for all of them.
 * It is 1, 1, 0 (fully shown) in the editor's preview, in texture bakes, on ribbons (a ribbon draws the baked texture),
   on decals and under a [render target](render-targets.md).
 

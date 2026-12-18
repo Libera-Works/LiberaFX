@@ -1,7 +1,7 @@
 // #265 draw batching (docs/design/draw-batching.md): several effects' CPU sprites drawn as one batch give each effect
 // the instances it gets drawn alone. The fountain's live particles (Core host, 90 frames) are packed once and drawn as
 // three members that differ in everything a batch keeps per member: view, Draw Matrix, instance origin (one 40 m
-// away), Draw scale, LOD Fade and quality tier. Each member alone and the batch (LiberaCpuSpriteBatches::BuildFrame)
+// away), Draw scale and quality tier. Each member alone and the batch (LiberaCpuSpriteBatches::BuildFrame)
 // go through FLiberaGpuCpuSprites and are read back; every particle's instance (found by the slot each instance
 // draws, so the batch's own draw order does not matter) must match within float tolerance, its translation moved by
 // the member's origin offset. A sorted batch sorts every member's particles together in the first member's view.
@@ -71,23 +71,22 @@ bool FLiberaCpuSpriteBatchTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Basis"), liberafx::convertCoordinates(liberafx::CoordinateBasis::unreal(),
             liberafx::SpatialValueKind::CanonicalDrawTransform, true, lanes, 16, lanes) == liberafx::Result::Ok))
         return false;
-    // Three members: their own camera, Draw Matrix (a turn and an offset), origin, Draw scale, LOD Fade and tier.
+    // Three members: their own camera, Draw Matrix (a turn and an offset), origin, Draw scale and tier.
     struct FMemberCase
     {
         double View[16];
         double Context[16];
         FVector Origin;
         float Scale;
-        FVector4f Fade;
         uint32 Tier;
     };
     const FMemberCase cases[]{
         {{1, 0, 0, 0.3, 0, 0, 1, -6, 0, 1, 0, 1.2, 0, 0, 0, 1}, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
-            FVector(120, -40, 15), 1.0f, FVector4f(0, 0, 0, 0), 0},
+            FVector(120, -40, 15), 1.0f, 0},
         {{0, 0, -1, 5, 1, 0, 0, 0.5, 0, -1, 0, 2, 0, 0, 0, 1}, {0, -1, 0, 0.4, 1, 0, 0, -0.2, 0, 0, 1, 0.1, 0, 0, 0, 1},
-            FVector(4120, 260, -35), 1.6f, FVector4f(0.25f, 0.5f, 1, 0), 2},
+            FVector(4120, 260, -35), 1.6f, 2},
         {{1, 0, 0, -2, 0, 0, 1, -9, 0, 1, 0, 0, 0, 0, 0, 1}, {0.5, 0, 0, 1, 0, 0.5, 0, 0, 0, 0, 0.5, -0.5, 0, 0, 0, 1},
-            FVector(119.5, -40.25, 16), 0.7f, FVector4f(0.75f, 0.1f, 0, 0), 5},
+            FVector(119.5, -40.25, 16), 0.7f, 5},
     };
     for (const auto sorted : {false, true})
     {
@@ -115,7 +114,6 @@ bool FLiberaCpuSpriteBatchTest::RunTest(const FString&)
                 }
             frame.HostOrigin = item.Origin;
             frame.SizeScale = float(draw.drawScale) * item.Scale;
-            frame.LodFade = item.Fade;
             frame.QualityTier = item.Tier;
         }
         // Each member alone: its instance per drawn slot.

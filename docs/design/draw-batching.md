@@ -32,7 +32,7 @@ of one draw call different:
 - the effect coordinate basis.
 
 Not in the key (each effect keeps its own value as **segment data**, read per particle inside the batch): the Draw
-Matrix / effect-to-host transform, the instance origin, Draw scale, quality tier, LOD Fade value, budget visibility,
+Matrix / effect-to-host transform, the instance origin, Draw scale, quality tier, budget visibility,
 delta time and time scale (time dilation never splits a batch — the simulation already ran per effect; the render
 reads no delta), fixed-step count.
 
@@ -43,15 +43,14 @@ one: the same code path, not a different one.
 
 A batch **member** is one CPU sprite draw of one Spawnable instance (or of the root) of one effect — the unit that is a
 primitive today. Each member keeps everything that is per instance after #262: its anchor (effect-to-world × the
-instance matrix's translation; the root keeps the owner), its LOD scope / LOD Fade value (which view group it joins
-and its fade), its draw-order sort point and its bounds. The batch reads them from the same placement / LOD API the
+instance matrix's translation; the root keeps the owner), its LOD scope (which view group it joins), its draw-order sort point and its bounds. The batch reads them from the same placement / LOD API the
 separate primitive reads (`LiberaSpawnableRenderPlacement`, `LiberaLodViews`); it never computes one anchor for the
 batch. So the batch code does not change those files: it only consumes them.
 
 ## 3. Segments
 
 The batch owns one particle buffer that is the concatenation of every member's packed particles
-(`liberafx::kLbCpuSpriteGpuParticleWords` per particle, as today), one **segment table** (11 `float4` per member) and a
+(`liberafx::kLbCpuSpriteGpuParticleWords` per particle, as today), one **segment table** (10 `float4` per member) and a
 per-particle member index (`SegmentOf`, written with the pack, so the kernel needs no search):
 
 | `float4` | Member value |
@@ -59,8 +58,7 @@ per-particle member index (`SegmentOf`, written with the pack, so the kernel nee
 | 0-3 | view rows (render uniforms 13-16), in the member's effect space |
 | 4-7 | draw rows (render uniforms 17-20) |
 | 8 | xyz: the member's origin minus the batch origin, in effect space; w: Draw scale (uniform 21) |
-| 9 | LOD Fade (uniform 25, stored as the `LodFade` constant) |
-| 10 | x: quality tier + 1 as float bits (uniform 22) |
+| 9 | x: quality tier + 1 as float bits (uniform 22) |
 
 `Runtime/Shared/Shaders/GpuRenderGraph/GpuRenderGraphEval.lsl` holds the Render Graph interpreter as one function
 that takes these values; `GpuRenderGraph` passes its constants (single draws, unchanged results) and the new module
@@ -179,8 +177,8 @@ The 100 × 1,000 "off" row varies between runs (frame 10.1–15.1 ms). Compariso
 
 ## 7. Tests
 
-- **Parity (native + each engine):** k effects of one template with different Draw Matrices, origins, scales, LOD
-  Fade values, quality tiers and time scales: the batch's instances (read back) equal each effect drawn alone, bit for
+- **Parity (native + each engine):** k effects of one template with different Draw Matrices, origins, scales, quality
+  tiers and time scales: the batch's instances (read back) equal each effect drawn alone, bit for
   bit (the #151 `ReadInstances` pattern, per segment).
 - **Pixels (each engine):** a scene of mixed alpha and additive members, some culled, one budget-hidden, two view
   groups: the frame equals the frame with batching off (`libera.Render.BatchDraws 0` / project setting / Godot

@@ -345,7 +345,7 @@ effect whose callbacks must run on the game thread keeps that frame on the game 
 share one engine primitive and one GPU pass per batch, so 500 effects of one template with one live particle each cost about as
 much render-thread and GPU time as one. Effects batch when they draw the same card (same compiled Render Graph, sort and sprite timeline),
 with the same mesh, material and parameter values, coordinate basis and draw order, within 1 km of each other.
-Everything else stays per effect inside the batch: position, Draw Matrix, Draw scale, view, quality tier, LOD Fade,
+Everything else stays per effect inside the batch: position, Draw Matrix, Draw scale, view, quality tier,
 bounds, visibility and time scale (effects at different time dilations batch together). The effects inside a batch are
 drawn far to near; particles with a Sort Mode are sorted together. Today this covers CPU sprite cards drawn through the GPU sprite chain; the other renderers and cases each still draw with their own primitive, and batching is being extended to them. `libera.Render.BatchDraws 0` draws every effect on its own.
 
@@ -439,7 +439,7 @@ same card (same compiled Render Graph, sort and sprite timeline) with the same
 mesh, material and parameter values, coordinate basis and draw order, within
 1 km of each other, share one engine draw (Unreal one primitive, Unity one
 indirect draw, Godot one MultiMesh) and one GPU pass. Inside a batch every effect
-keeps its own position, Draw Matrix, Draw scale, view, quality tier, LOD Fade,
+keeps its own position, Draw Matrix, Draw scale, view, quality tier,
 bounds and visibility; effects are drawn far to near. The picture is the same as
 with every effect drawn on its own. In Godot and Unity an effect that has no
 other effect to batch with draws on its own (a batch of one costs more than the
