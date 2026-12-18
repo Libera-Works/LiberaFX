@@ -1,0 +1,125 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SceneComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "RenderingThread.h"
+#include "ShaderCompiler.h"
+
+// #285 the cost of evaluating per view: ms per frame (effects update, views render, the GPU finishes) with one view and
+// with two, for view-dependent CPU and GPU sprites. One view must cost what it did before per-view evaluation: run the
+// same test on both builds. Reports only; needs a quiet machine (the measure lock) and a real RHI.
+//   -LiberaDrawOrderFixtures=<dir>  -LiberaCpuSpriteParityPackage=<comparison/engine-fountain-sim-1k.lfxp>
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPerViewBenchmark, "Libera.Runtime.Benchmark.PerView",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::PerfFilter)
+
+bool FLiberaPerViewBenchmark::RunTest(const FString&)
+{
+    FString directory, fountain;
+    if (GUsingNullRHI || !FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory) ||
+        !FParse::Value(FCommandLine::Get(), TEXT("LiberaCpuSpriteParityPackage="), fountain))
+    {
+        AddWarning(TEXT("Needs a real RHI, -LiberaDrawOrderFixtures=<dir> and -LiberaCpuSpriteParityPackage=<file>."));
+        return true;
+    }
+    struct FCase
+    {
+        const TCHAR* Name;
+        FString Path;
+        int32 Effects;
+    };
+    const FCase cases[] = {{TEXT("cpu-1k-particles x16"), fountain, 16},
+        {TEXT("cpu-1-sprite x64"), FPaths::Combine(directory, TEXT("per-view.lfxp")), 64},
+        {TEXT("gpu-particles x16"), FPaths::Combine(directory, TEXT("per-view-gpu.lfxp")), 16}};
+    for (const auto& item : cases)
+    {
+        TArray<uint8> bytes;
+        auto* package = NewObject<ULiberaSpawnableAsset>();
+        if (!TestTrue(*(TEXT("Read ") + item.Path), FFileHelper::LoadFileToArray(bytes, *item.Path)) ||
+            !TestEqual(*(TEXT("Accept ") + item.Path), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+            return false;
+        for (auto viewCount = 1; viewCount <= 2; ++viewCount)
+        {
+            auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+                .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+            auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+            if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+            GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+            TArray<ULiberaSpawnableComponent*> effects;
+            ON_SCOPE_EXIT
+            {
+                for (auto* effect : effects) effect->Stop();
+                FlushRenderingCommands();
+                world->DestroyWorld(false);
+                GEngine->DestroyWorldContext(world);
+            };
+            TArray<USceneCaptureComponent2D*> views;
+            for (auto index = 0; index < viewCount; ++index)
+            {
+                const auto offset = FVector(1600, 1200, 300) * (index == 0 ? 1.0 : -1.0);
+                auto* view = world->SpawnActor<ASceneCapture2D>(offset, (-offset).Rotation())->GetCaptureComponent2D();
+                auto* target = NewObject<UTextureRenderTarget2D>(view->GetOwner());
+                target->InitCustomFormat(512, 512, PF_FloatRGBA, true);
+                target->UpdateResourceImmediate();
+                view->TextureTarget = target;
+                view->bCaptureEveryFrame = false;
+                view->bCaptureOnMovement = false;
+                view->bAlwaysPersistRenderingState = true;
+                views.Add(view);
+            }
+            for (auto index = 0; index < item.Effects; ++index)
+            {
+                auto* actor = world->SpawnActor<AActor>();
+                auto* root = NewObject<USceneComponent>(actor);
+                actor->SetRootComponent(root);
+                root->RegisterComponent();
+                actor->SetActorLocation(FVector((index % 8 - 3.5) * 150, (index / 8 - 3.5) * 150, 0));
+                auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+                effect->bAutoPlay = false;
+                effect->Package = package;
+                actor->AddInstanceComponent(effect);
+                effect->RegisterComponent();
+                if (!TestEqual(*(TEXT("Play: ") + effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+                effects.Add(effect);
+            }
+            TArray<double> times;
+            constexpr auto kLbWarmFrames = 150, kLbMeasuredFrames = 400;
+            for (auto frame = 0; frame < kLbWarmFrames + kLbMeasuredFrames; ++frame)
+            {
+                const auto start = FPlatformTime::Seconds();
+                ++GFrameCounter;
+                for (auto* effect : effects)
+                {
+                    effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+                    effect->UpdateOwnerPresentation();
+                }
+                FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+                world->SendAllEndOfFrameUpdates();
+                for (auto* view : views) view->CaptureScene();
+                ENQUEUE_RENDER_COMMAND(LiberaPerViewBenchmark)([](FRHICommandListImmediate& commandList)
+                {
+                    commandList.SubmitAndBlockUntilGPUIdle();
+                });
+                FlushRenderingCommands();
+                if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) GShaderCompilingManager->FinishAllCompilation();
+                if (frame >= kLbWarmFrames) times.Add((FPlatformTime::Seconds() - start) * 1000);
+            }
+            times.Sort();
+            AddInfo(FString::Printf(TEXT("PERVIEW %s, %d view(s): median %.3f ms per frame, p10 %.3f, p90 %.3f"), item.Name,
+                viewCount, times[times.Num() / 2], times[times.Num() / 10], times[times.Num() * 9 / 10]));
+        }
+    }
+    return !HasAnyErrors();
+}
+#endif
