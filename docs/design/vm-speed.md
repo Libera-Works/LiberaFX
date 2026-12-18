@@ -350,6 +350,19 @@ with the same base (3 rounds, 300 warm-up + 600 frames, median ms per frame):
 | `FieldVortexPuff` | 0.597 | 0.589 (−1 %) |
 | `CpuMatrix-10000` (table ops, few Calls) | 2.916 | 2.992 (+3 %, rounds 2.91–3.01: drift) |
 
+**Next (batch 11).** World Field bodies by shape, then Curl Noise, all bit-identical:
+
+- Procedural noise (curl plus the FBM for influence) and the plain FBM and turbulence nodes in one lattice walk. Add
+  the FBM seed as a fourth lane to `gradientDerivatives3`, and route `gradientDerivative` through the shared-hash
+  walk (XOR is associative).
+- Lane work without the two `0 × x` terms of the axis-aligned gradient. This changes at most the sign of a zero, and
+  no later sum can see it (the sums start at +0 and never become −0). It relies on no FMA contraction, which the
+  build flags must guarantee in every toolchain: MSVC `/fp:precise`, clang-cl `-ffp-contract=off`, GCC and clang
+  `-ffp-contract=off -fno-fast-math` (Runtime/CMakeLists.txt), and Unreal's `Precise` floating-point mode. The CI
+  Linux builds must be checked too.
+- SDF and ribbon: profile, then prune.
+- Every shape: skip the transforms of outputs the selector does not read.
+
 ## Tile fusion and the converter IR (design, 2026-12-17; not built)
 
 What the numbers say, before building either (Rules: measure first; one uniform form; bit-identical):
