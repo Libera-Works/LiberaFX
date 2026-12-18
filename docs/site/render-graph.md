@@ -394,9 +394,9 @@ frame (10 m by default; **Camera Cut Distance** / `camera_cut_distance`).
 
 | Engine | Camera used for Render View |
 |---|---|
-| Unreal Engine | GPU renderers: every view being rendered (each camera, scene capture and editor viewport). CPU renderers: one render camera — the effect component's **Effect Camera Override**, else the player camera, else the active level editor viewport. |
-| Unity | CPU renderers: the renderer's billboard camera, else `Camera.main`. GPU renderers: each camera that renders the effect (only the assigned camera when one is set). |
-| Godot | The viewport's active `Camera3D`. |
+| Unreal Engine | GPU renderers: every view being rendered (each camera, scene capture and editor viewport). CPU sprites and models: every view too. CPU ribbons and metaballs: one render camera — the effect component's **Effect Camera Override**, else the player camera, else the active level editor viewport. |
+| Unity | CPU sprites: each camera that renders the effect. CPU ribbons and metaballs: the renderer's billboard camera, else `Camera.main`. GPU renderers: each camera that renders the effect (only the assigned camera when one is set). |
+| Godot | Sprites, models and GPU ribbons: each `Camera3D` that renders the effect. CPU ribbons and metaballs: the viewport's active `Camera3D`. |
 
 A scope whose [render view](#render-view) is not `Game` uses the camera that
 draws that view instead, in every engine.

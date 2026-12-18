@@ -14,7 +14,7 @@ checked in all three engines.
 | --- | :---: | :---: | :---: |
 | [Quality Branch](signals-and-lifecycle.md) | ✓ | ✓ | ✓ |
 | [Instance Game I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
-| [A different orientation for each camera](render-graph.md#engine-support) (GPU renderers, several cameras drawing at once) | ✓ | ✓ | △ |
+| [A different orientation for each camera](render-graph.md#engine-support) (sprites, models and GPU ribbons, several cameras drawing at once) | ✓ | ✓ | ✓ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
 | [Fluid](fluid.md) 2D surface and 3D volume: tone mapping and sorting | △ | ✓ | ✓ |
 | GPU particles, fluids, Scene Depth and the ComputeOnly topology backend on Godot's Compatibility renderer | — | — | ✗ |
@@ -63,10 +63,7 @@ checked in all three engines.
   LIBERA FX Preview tab, Godot in the editor's 3D viewport and Unity in the
   Scene view, both among the edited scene.
 * **GPU particle Owner Discontinuity and GPU ribbon Render Graphs (all
-  engines):** built in every engine but not yet run there. Unreal evaluates a
-  GPU ribbon's Render Graph for each view it draws. Unity and Godot evaluate it
-  once per simulation step for one camera, so a view-dependent ribbon graph
-  (Ribbon Facing (Camera)) faces that camera even when several cameras draw it.
+  engines):** built in every engine but not yet run there.
 * **Effect statistics:** CPU time, CPU particles and the runtime's counters
   are the same everywhere. Godot also reports GPU particle slots and bytes
   (with fluid grids), ribbon vertices, CPU instances, fluid drops and skipped
@@ -76,8 +73,13 @@ checked in all three engines.
   `LiberaGpuParticleRuntime` (`Capacity`, also in the Statistics window) and
   fluid drops are only logged. Unreal and Unity are not built yet with this
   change. No engine measures GPU time per effect.
-* **Orientation for each camera, Godot:** all renderers face the viewport's
-  active camera. CPU renderers face one camera in every engine.
+* **Orientation for each camera (all engines):** sprites, models and GPU
+  ribbons whose Render Graph reads the camera, or that sort by View Depth or
+  Distance, are evaluated for each camera that draws them; one that does not is
+  evaluated once for all. CPU ribbons and metaballs still face one camera.
+  Unreal makes one primitive per view, for up to 16 views. Godot makes one copy
+  per camera on that camera's reserved LOD layer; a camera past the reserved
+  layers does not draw them (logged once).
 * **Render views (all engines):** built in every engine but not yet run
   there. Render Texture slot draws follow the view in Unity only, and Fluid 2D
   / 3D volumes ignore the view so far.

@@ -200,9 +200,10 @@ Unreal can face each eye where the pass already runs per view (GPU particles): `
 
 **Limitations.** Godot keeps `Game` draws on their nodes' layers, so a view camera also sees `Game` effects unless its
 cull mask leaves those layers out; at most four non-`Game` views per process (a fifth draws into `Game`, logged).
-Render Texture slot draws filter per view in Unity only. Fluid 2D / 3D volumes ignore the scope's view so far. Until #285 (Per-view evaluation, below), CPU geometry is evaluated once per step for one camera per
-scope: two cameras drawing the same view share that evaluation (camera-facing CPU sprites face the view's first
-camera).
+Render Texture slot draws filter per view in Unity only. Fluid 2D / 3D volumes ignore the scope's view so far. CPU ribbons and
+metaballs are evaluated once per step for one camera per scope: two cameras drawing the same view share that
+evaluation. Sprites, models and GPU ribbons that depend on the camera are evaluated per camera (#285, below; the table
+above is the state before it).
 
 ## Per-view evaluation (#285, design 2026-12-17)
 
@@ -333,6 +334,17 @@ the same for every node: no node patterns get special treatment.
 5. Order: compiler flag, C ABI, Godot and Unity first; the Unreal move of CPU sprites into the per-`FSceneView` pass
    after #265's Unreal part lands.
 
+### Status (2026-12-18)
+
+- **Unreal.** A view-dependent draw has one instanced primitive per view while several views draw it
+  (render-graph-compute.md, "Unreal per view"; `LiberaDrawViews.h`), CPU and GPU, sprites and models. One view: the
+  primitive of before. Test: `Libera.Runtime.PerView`; ms per frame: `Libera.Runtime.Benchmark.PerView`.
+- **LOD Fade** can be read by the material as a per-view constant (quality-lod.md §8.2.9); the particles are then shared.
+- **C ABI.** Nothing more was needed: `viewDependent` says which draws to evaluate per camera,
+  `libera_render_graph_set_view` takes each camera, and the sort takes the same view.
+- **Limits.** CPU ribbons and metaballs are evaluated for one camera. At most 16 views get their own evaluation in
+  Unreal, and as many as there are reserved LOD layers in Godot. A Render Texture slot is one texture for every view.
+
 ### Status (2026-12-17)
 
 - **Package and ABI.** `viewDependent` bits on every CPU draw (sprite, model, decal, metaball, ribbon), every GPU
@@ -352,7 +364,7 @@ the same for every node: no node patterns get special treatment.
 - **Unity.** CPU sprites on the GPU chain and GPU ribbons build one copy per camera group (`LiberaFxLodViews.CameraGroups`);
   submissions are filtered per camera. Test: `LiberaPerViewVerification`.
 - **Open.** CPU ribbons (camera-facing side vector; decision 3 is being re-evaluated against a shared CPU / GPU
-  centerline-expansion path), Unreal per-`FSceneView` pass, one-camera ms-per-frame proof, user docs.
+  centerline-expansion path).
 
 ### Open questions (answered above)
 
