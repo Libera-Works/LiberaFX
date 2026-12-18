@@ -273,6 +273,26 @@ internal static class DependencyGraphTests
         Require(set.GetProperty("shared").GetBoolean() && set.GetProperty("file").GetString() == other &&
                 set.GetProperty("sharedPointNames").GetInt32() == 0 && SharedPointNames.Current.Count == 0,
             "Setting a path reads the lists from the new file.");
+        // #300: the owner name and the material parameters live in the same file; a used owner stays.
+        Pump(SharedPointMcpTools.SettingsFile(main, owner: "first"));
+        var listed = JsonDocument.Parse(Pump(MaterialParameterMcpTools.Parameters(main, "append", "Glow", owner: "studio", lanes: "red, green, blue, strength", defaults: "0, 0.5, 0, 1"))).RootElement;
+        var glow = listed.GetProperty("parameters").EnumerateArray().Single();
+        Require(glow.GetProperty("fullName").GetString() == "studio.params/Glow" && glow.GetProperty("firstChannel").GetInt32() == 32 &&
+                glow.GetProperty("default")[1].GetDouble() == 0.5 && glow.GetProperty("lanes")[3].GetString() == "strength", "Append names the first parameter: " + listed);
+        foreach (var refused in new Func<Task<string>>[]
+                 {
+                     () => SharedPointMcpTools.SettingsFile(main, owner: "other"), () => MaterialParameterMcpTools.Parameters(main, "append", "Glow"),
+                     () => MaterialParameterMcpTools.Parameters(main, "append", "Heat", owner: "other"), () => MaterialParameterMcpTools.Parameters(main, "append", "Heat", defaults: "1, x"),
+                     () => MaterialParameterMcpTools.Parameters(main, "retire", "Heat"), () => MaterialParameterMcpTools.Parameters(main, "remove", "Glow")
+                 })
+        {
+            try { Pump(refused()); }
+            catch (ModelContextProtocol.McpException) { continue; }
+            throw new InvalidOperationException("A change the material parameter list does not allow must be refused.");
+        }
+        var retired = JsonDocument.Parse(Pump(MaterialParameterMcpTools.Parameters(main, "retire", "Glow"))).RootElement;
+        Require(retired.GetProperty("parameters")[0].GetProperty("retired").GetBoolean(), "Retire keeps the entry.");
+        Require(JsonDocument.Parse(Pump(SharedPointMcpTools.SettingsFile(main))).RootElement.GetProperty("owner").GetString() == "studio", "The settings file tool shows the owner.");
         var reset = JsonDocument.Parse(Pump(SharedPointMcpTools.SettingsFile(main, ""))).RootElement;
         Require(!reset.GetProperty("shared").GetBoolean(), "An empty path goes back to the local default.");
         try { Pump(SharedPointMcpTools.SettingsFile(main, "relative.lfxsettings")); throw new InvalidOperationException("A relative path must be refused."); }
