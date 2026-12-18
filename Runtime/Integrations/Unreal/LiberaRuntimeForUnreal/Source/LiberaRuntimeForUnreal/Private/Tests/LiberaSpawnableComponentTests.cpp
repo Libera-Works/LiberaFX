@@ -75,6 +75,7 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     material->GetExpressionCollection().AddExpression(color);
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
     material->PostEditChange();
+    material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes); // #285: models are instances (the test's own material)
     component->AssetBindings.Add({TEXT("builtin:unlit-color"), material});
 #endif
     // Fireworks draws with Direct Draw Model cards: each card is a CPU model renderer, and GetNativeDraws reports one
