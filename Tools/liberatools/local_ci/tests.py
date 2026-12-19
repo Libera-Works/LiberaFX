@@ -1,0 +1,288 @@
+"""One call of Select-Tests on one commit, and what came out of it, test by test. Test names: liberatools/test_names.py."""
+import dataclasses
+import itertools
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from .. import engine_lock, engine_run, processes, test_skips, ue_automation_log
+from ..test_names import KIND_SUITES
+from . import build, git, landing, store
+from .store import CannotRun, Ci
+
+# Servers that every build of this user shares. Stopping them would break the builds of other agents.
+_SHARED = ('mspdbsrv.exe', 'VBCSCompiler.exe', 'Unity.Licensing.Client.exe', 'conhost.exe')
+# A lock that did not come free in time says nothing about the change (engine_lock.LockTimeout).
+_LOCK_TIMEOUT = re.compile(r"Engine lock '[^']+' not taken after|The measuring lock waited")
+_TELLING = re.compile(r'\bFAIL|\berror\b|Exception|Assertion|Result=\{Fail\}|CRASH|\btimeout\b', re.IGNORECASE)
+
+
+@dataclasses.dataclass
+class Item:
+    """One failed test, or a suite that failed as a whole."""
+    key: str
+    suite: str
+    tests: list[str]                                              # what to run to see it again
+    excerpt: list[str]
+    evidence: list[dict] = dataclasses.field(default_factory=list)
+    verdict: str = ''                                             # 'intermittent', 'older' (fails without the requests too) or 'request'
+    low: int = 0                                                  # it passes with this many requests ...
+    high: int = 0                                                 # ... and fails with this many: the last one is the cause
+    guess: str = ''
+    proof: str = ''
+
+
+@dataclasses.dataclass
+class Result:
+    commit: str
+    log: Path
+    failed: list[Item]
+    passed: list[str]
+    not_run: list[str]
+
+
+def evidence(outcome: str, on: str, commit: str, log: Path | str = '') -> dict:
+    return {'outcome': outcome, 'on': on, 'commit': git.short(commit), 'log': str(log)}
+
+
+def suites_of(test: str) -> list[str]:
+    kind, _, name = test.partition(':')
+    return [name] if kind == 'suite' else ['native-ctest', 'native-fixture-ctest'] if kind == 'ctest' else [KIND_SUITES[kind]]
+
+
+def _engine_suite(ci: Ci, tests: list[str]) -> bool:
+    """Is a suite among them that needs an engine, such as suite:unreal-ship? It can be selected without any test of that engine.
+    The commit in the CI's worktree says which do."""
+    suites = (store.read_json(ci.worktree / 'Tools/test-impact.json') or {}).get('suites', {})
+    return any(suites.get(test.removeprefix('suite:'), {}).get('engine') for test in tests if test.startswith('suite:'))
+
+
+def joined(tests: list[str]) -> list[str]:
+    """Without repeats; "every test of the kind" makes the single names of that kind unnecessary."""
+    each = dict.fromkeys(tests)
+    return [test for test in each if test.endswith(':*') or every(test) not in each]
+
+
+def every(test: str) -> str:
+    return test.partition(':')[0] + ':*'
+
+
+# --- Programs --------------------------------------------------------------------------------------------------------------
+def stop_wanted(ci: Ci, now: bool = False) -> bool:
+    file = ci.root / 'stop'
+    return file.exists() and (not now or file.read_text(encoding='utf-8').strip() == 'now')
+
+
+def run_program(ci: Ci, command: list[str], log: Path, variables: dict[str, str] | None = None) -> int:
+    """Runs a program in the CI's worktree to its end and returns its exit code. Meanwhile the runner goes on landing what is
+    reviewed. Output goes to the log, errors to <log>.err."""
+    temporary = str(ci.root / 'tmp')
+    changes = {'TEMP': temporary, 'TMP': temporary, 'TMPDIR': temporary, 'UE-LocalDataCachePath': str(ci.root / 'ddc'),
+               'LIBERAFX_PREVIEW_LOOPBACK_ONLY': '1', 'LIBERAFX_REQUIRE_NO_SKIPS': None, 'LIBERAFX_TEST_CAPTURES': None, 'PYTHONIOENCODING': 'utf-8'}
+    with open(log, 'wb') as output, open(f'{log}.err', 'wb') as errors:
+        process = subprocess.Popen(command, cwd=ci.worktree, stdin=subprocess.DEVNULL, stdout=output, stderr=errors,
+                                   env=engine_run.environment(changes, variables or {}), **processes.hidden_window())
+    ci.activity(child=process.pid)
+    poll, started = ci.config.pollSeconds, time.monotonic()
+    landed = started
+    try:
+        while True:
+            try:
+                return process.wait(min(1, poll))
+            except subprocess.TimeoutExpired:
+                pass
+            if stop_wanted(ci, now=True):
+                raise CannotRun('the runner was stopped', later=True)
+            if time.monotonic() - started > ci.config.stepTimeoutMinutes * 60:
+                raise CannotRun(f'no result after {ci.config.stepTimeoutMinutes} minutes')
+            if time.monotonic() - landed >= 5 * poll:
+                landing.land(ci)
+                landed = time.monotonic()
+    finally:
+        if process.poll() is None:
+            stop_program(process.pid)
+            process.wait(20)
+        ci.activity(child=0)
+
+
+def stop_program(pid: int) -> None:
+    """With everything it started."""
+    processes.stop_tree(pid, keep=_SHARED)
+
+
+def _selector(ci: Ci) -> list[str]:
+    script = ci.worktree / 'Tools/Select-Tests.py'
+    if not script.is_file():
+        raise CannotRun('this commit is from before Tools/Select-Tests.py: rebase it')
+    return [sys.executable, str(script)]
+
+
+def tail(*logs: Path | str, count: int = 5) -> list[str]:
+    """The last lines of the logs together, without empty ones."""
+    return [line.rstrip() for log in map(Path, logs) if log.is_file() for line in test_skips.read_log(log) if line.strip()][-count:]
+
+
+def select(ci: Ci, base: str, head: str) -> dict:
+    """What Select-Tests picks for <base>..<head>: 'tests' as names, 'why' (for the guess). Read with the rules that are in the
+    CI's worktree now."""
+    answer, log = ci.root / 'tmp' / f'selection-{os.getpid()}.json', ci.root / 'tmp' / f'selection-{os.getpid()}.log'
+    answer.unlink(missing_ok=True)
+    code = run_program(ci, [*_selector(ci), '--base', base, '--head', head, '--no-uncommitted', '--selection-json', str(answer)], log)
+    data = store.read_json(answer)
+    if code or not data:
+        raise CannotRun(f'Select-Tests could not select the tests of {git.short(base)}..{git.short(head)} (exit {code}): '
+                        + ' / '.join(tail(log, f'{log}.err')))
+    names = [f'{kind}:{name}' for kind, some in data['tests'].items() for name in some]
+    return {'tests': [f'suite:{suite}' for suite in data['suites']] + names, 'why': data['why']}
+
+
+def check(ci: Ci, commit: str, log: Path) -> tuple[int, list[str], list[str]]:
+    """Select-Tests --check on a commit: its exit code, its output, and the last lines of output and errors. Seconds, no build."""
+    log.parent.mkdir(parents=True, exist_ok=True)
+    build.set_worktree(ci, commit)
+    code = run_program(ci, [*_selector(ci), '--check'], log)
+    return code, test_skips.read_log(log), tail(log, f'{log}.err', count=10)
+
+
+# --- The tests of one commit -----------------------------------------------------------------------------------------------
+def run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, built_anew: bool = False) -> Result:
+    """Runs the named tests on a commit in the CI's worktree. CannotRun: the run says nothing about the code."""
+    step.mkdir(parents=True)
+    ci.log(f'{what} ({git.short(commit)}): {len(tests)} test name(s), log {step}')
+    ci.activity(f'{what} ({git.short(commit)}), {len(tests)} test name(s)')
+    build.set_worktree(ci, commit)
+    kinds = {test.partition(':')[0] for test in tests}
+    engines = [engine for engine in engine_lock.ENGINES if engine in kinds]
+    if 'unreal' in engines:
+        build.connect_unreal(ci)
+    store.write_text(step / 'tests.txt', '\n'.join(tests))
+    command = [*_selector(ci), '--run', '--tests', f"@{step / 'tests.txt'}", '--work-root', str(ci.work)]
+    places = {'godot': ['--godot-build-dir', ci.config.godotBuildDir], 'unity': ['--unity-project', ci.config.unityProject],
+              'unreal': ['--unreal-project', ci.config.unrealProject]}
+    if engines or _engine_suite(ci, tests):
+        command += ['--include-engines', *itertools.chain.from_iterable(places[engine] for engine in engines)]
+    results = ci.work / 'test-timing.json'
+    results.unlink(missing_ok=True)
+    # The suites' own logs stay in the work folder between runs; only those of this run are copied below.
+    build.remove_folder(ci, ci.work / 'logs')
+    for engine in engines:
+        build.start_attempt(ci, engine, commit)
+    started, log = time.time(), step / 'select.log'
+    try:
+        code = run_program(ci, command, log)
+    finally:
+        _copy_logs(ci, step, started)
+
+    data = store.read_json(results)
+    if not data or data['commit'] != commit:
+        raise CannotRun(f'Select-Tests wrote no result for this commit (exit {code}): ' + ' / '.join(tail(log, f'{log}.err')))
+    store.write_json(step / 'results.json', data)
+    result, complete = _read_results(data, commit, tests, step)
+    if not result.failed:
+        if code:
+            raise CannotRun(f'Select-Tests ended with {code} but no suite failed; see {step}')
+        if result.not_run:
+            raise CannotRun(f"not run although Select-Tests passed: {', '.join(result.not_run)}")
+
+    # Were these tests run with binaries of this commit? A suite that failed as a whole may have failed in its build.
+    stale = {}
+    for engine in engines:
+        if engine in complete or any(item.suite == engine and item.key != f'suite:{engine}' for item in result.failed):
+            if why := build.untrusted(ci, engine, commit, started):
+                stale[engine] = why
+    if stale:
+        text = '; '.join(f'{engine}: {why}' for engine, why in stale.items())
+        if built_anew:
+            raise CannotRun(f'the build does not belong to the commit, also after building from nothing: {text}')
+        ci.log(f'Stale build, the run does not count ({text}). Building from nothing.')
+        for engine in stale:
+            build.clear(ci, engine)
+        return run_tests(ci, commit, tests, step.with_name(f'{step.name}-clean'), f'{what}, built from nothing', built_anew=True)
+    first = ', '.join(item.key for item in result.failed[:5])
+    ci.log(f'  {len(result.passed)} passed, {len(result.failed)} failed' + (f': {first}' if first else '')
+           + (f', {len(result.not_run)} not run' if result.not_run else ''))
+    return result
+
+
+def _read_results(data: dict, commit: str, tests: list[str], step: Path) -> tuple[Result, set[str]]:
+    """The result, and the suites whose every test ran: those that passed, and those whose failed tests are known."""
+    items: list[Item] = []
+    complete = {row['Suite'] for row in data['suites'] if row['Status'] == 'PASS'}
+    for row in data['suites']:
+        suite = row['Suite']
+        if row['Status'] != 'FAIL' or row['Detail'].startswith('cancelled:'):
+            continue
+        logs = [step / 'logs' / f'{suite}.log', step / 'logs' / f'{suite}.err.log', step / 'select.log']
+        if any(_LOCK_TIMEOUT.search(line) for log in logs if log.is_file() for line in test_skips.read_log(log)):
+            raise CannotRun(f'[{suite}] an engine lock was not free in time', later=True)
+        if names := data['failedTests'].get(suite):
+            items += [Item(name, suite, [name], _excerpt(step, suite, name)) for name in names]
+            # These runners go on after a failure, so their other tests passed. An Unreal editor that crashed did not.
+            if suite != 'unreal' or unreal_ran_all(step / 'unreal'):
+                complete.add(suite)
+        else:
+            mine = [test for test in tests if suite in suites_of(test)]
+            items.append(Item(f'suite:{suite}', suite, mine or [f'suite:{suite}'], [row['Detail'], *_excerpt(step, suite)]))
+    there = {row['Suite'] for row in data['suites']}
+    failed = {item.key for item in items}
+    result = Result(commit, step, items, [], [])
+    for test in tests:
+        if test in failed:
+            continue
+        suites = suites_of(test)
+        ran = [suite for suite in suites if suite in there]
+        # ctest is two suites. When the run ended before the second one, nobody knows which of them this test is in.
+        unknown = bool(items) and len(ran) < len(suites)
+        # Green needs a suite that ran: a skipped one, or one missing from the results, never counts.
+        good = any(suite in complete for suite in ran) and not any(suite in {item.suite for item in items} - complete for suite in ran)
+        (result.passed if good and not unknown else result.not_run).append(test)
+    return result, complete
+
+
+def unreal_ran_all(folder: Path) -> bool:
+    """Did every Unreal test of the run get to its end? Each editor log of the run must say so."""
+    outcomes = [ue_automation_log.read_automation_log(test_skips.read_log(log)) for log in folder.glob('ue*.log')]
+    return bool(outcomes) and all(not outcome.crash and 1 <= outcome.requested <= len(outcome.completed) for outcome in outcomes)
+
+
+def _excerpt(step: Path, suite: str, test: str = '') -> list[str]:
+    """The lines that say what went wrong in a suite: from its own log when it ran beside others, else its part of the run's."""
+    own, lines = step / 'logs' / f'{suite}.log', []
+    if own.is_file():
+        lines = test_skips.read_log(own)
+    elif (step / 'select.log').is_file():
+        inside = False
+        for line in test_skips.read_log(step / 'select.log'):
+            if head := re.match(r'==> \[([^\]]+)\]', line):
+                inside = head[1] == suite
+            if inside:
+                lines.append(line)
+    name = test.partition(':')[2]
+    telling = [line for line in lines if _TELLING.search(line)]
+    named = [line for line in telling if name and name in line]
+    chosen = [line.strip() for line in (named or telling or lines) if line.strip()][-15:]
+    return [line if len(line) <= 300 else line[:300] + ' ...' for line in chosen]
+
+
+def _copy_logs(ci: Ci, step: Path, since: float) -> None:
+    """Copies what this run wrote; the work folder is used again by the next one."""
+    for source, target in (('logs', 'logs'), ('dotnet-results', 'dotnet'), ('godot/logs', 'godot'), ('unity/logs', 'unity'), ('ue-out', 'unreal'),
+                           ('ue-ship', 'unreal-ship'), ('unity-compile', 'unity-compile')):
+        folder = ci.work / source
+        # unity-compile has a folder for each Unity version and build, with the compiler's command lines (.rsp).
+        for file in folder.rglob('*') if source == 'unity-compile' else folder.iterdir() if folder.is_dir() else ():
+            if file.suffix not in ('.log', '.err', '.txt', '.json', '.rsp') or not file.is_file() or file.stat().st_mtime < since:
+                continue
+            copy = step / target / file.relative_to(folder)
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copy2(file, copy)
+            except OSError as error:
+                ci.log(f'Not copied: {file} ({error})')
+    captures = ci.work / 'captures'
+    if captures.is_dir() and captures.stat().st_mtime >= since and any(file.is_file() for file in captures.rglob('*')):
+        shutil.copytree(captures, step / 'captures')

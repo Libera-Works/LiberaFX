@@ -1,0 +1,151 @@
+"""Stands in for Tools/Select-Tests.py in the throw-away repositories of Tools/Test-LocalCi.py: the same arguments and result files,
+no engines. Every features/<name>.txt is a feature with one test, godot:<name> (dotnet:--<name> for a name starting with "net");
+its text decides what the test does:
+  BROKEN fails    FLAKY fails the first time only    SUITE fails without naming the test    SLEEP <s> takes that long
+  CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
+--check: every file under files/ must be named in owned.txt, where CRASH breaks the check itself and CRASHONCE does so once.
+BROKEN in prepare.txt: the fixtures, which run before every other suite, fail."""
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+
+
+def git(*arguments: str) -> list[str]:
+    return subprocess.run(['git', '-C', str(REPOSITORY), *arguments], capture_output=True, text=True, check=True).stdout.splitlines()
+
+
+def text_of(path: Path) -> str:
+    return path.read_text(encoding='utf-8') if path.is_file() else ''
+
+
+def first_time(mark: Path) -> bool:
+    there = mark.exists()
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.touch()
+    return not there
+
+
+def check() -> int:
+    owned = text_of(REPOSITORY / 'owned.txt').splitlines()
+    if 'CRASH' in owned or 'CRASHONCE' in owned and first_time(REPOSITORY.parent / 'check-crashed'):
+        raise RuntimeError('the list cannot be read')
+    print('Ownership check: some tracked files.')
+    orphans = [path for path in git('ls-files', 'files') if path not in owned]
+    if orphans:
+        print(f'FAIL: {len(orphans)} file(s) belong to no feature:', *(f'  {path}' for path in orphans), sep='\n')
+        return 1
+    print('OK: every file belongs to a feature.')
+    return 0
+
+
+def select(base: str, head: str, answer: Path) -> int:
+    tests, why = {}, []
+    for path in git('diff', '--name-only', f'{base}...{head}'):
+        if not (feature := re.fullmatch(r'features/(.+)\.txt', path)):
+            continue
+        kind, name = ('dotnet', f'--{feature[1]}') if feature[1].startswith('net') else ('godot', feature[1])
+        tests.setdefault(kind, []).append(name)
+        why.append({'reason': f'[runtime] {feature[1]} (all tests)', 'files': [path], 'tests': {kind: [name]}})
+    answer.write_text(json.dumps({'suites': [], 'tests': tests, 'why': why}), encoding='utf-8')
+    return 0
+
+
+def build_godot(folder: Path, state: Path) -> None:
+    """The binary is written again only when the source changed, as a real build tool does. stub-state/stuck makes it miss that
+    until the build folder is deleted."""
+    library = next(folder.glob('*liberafx_godot.*'), None)
+    source = text_of(REPOSITORY / 'Runtime/Integrations/Godot/src/extension.cpp')
+    if library and (text_of(library) == source or (state / 'stuck').exists()):
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    name = 'liberafx_godot.dll' if sys.platform == 'win32' else 'libliberafx_godot.dylib' if sys.platform == 'darwin' else 'libliberafx_godot.so'
+    (folder / name).write_text(source, encoding='utf-8')
+
+
+class Suites:
+    def __init__(self, commit: str, work: Path, state: Path):
+        self.commit, self.work, self.state = commit, work, state
+        self.rows: list[dict] = []
+        self.failed: dict[str, list[str]] = {}
+
+    def add(self, suite: str, fails: bool) -> None:
+        self.rows.append({'Suite': suite, 'Status': 'FAIL' if fails else 'PASS', 'Seconds': 1, 'LockWait': 0, 'Detail': f'[{suite}] exited with 1' if fails else ''})
+
+    def run(self, suite: str, tests: list[str]) -> bool:
+        print(f'==> [{suite}] stub')
+        failed, whole = [], False
+        for test in tests:
+            name = test.partition(':')[2].lstrip('-')
+            text = text_of(REPOSITORY / f'features/{name}.txt')
+            if nap := re.search(r'SLEEP (\d+)', text):
+                time.sleep(int(nap[1]))
+            if 'NORESULT' in text:
+                sys.exit(1)
+            if 'LOCK' in text:
+                print("Engine lock 'godot' not taken after 240 minutes: busy")
+            if 'SUITE' in text:
+                print('error: the build failed')
+            whole = whole or 'LOCK' in text or 'SUITE' in text
+            bad = 'BROKEN' in text or 'FLAKY' in text and first_time(self.state / f'flaky-{name}') or \
+                'CLASH' in text and any('CLASH' in text_of(other) for other in (REPOSITORY / 'features').glob('*.txt') if other.stem != name)
+            # What run-unity-verifications.py leaves beside a verification's log.
+            logs = self.work / 'unity/logs'
+            logs.mkdir(parents=True, exist_ok=True)
+            (logs / f'{name}.Run.{name}-result.txt').write_text(f'the numbers of {self.commit}', encoding='utf-8')
+            print(f'FAIL {name} is broken' if bad else f'PASS {name}')
+            failed += [test] if bad else []
+        self.add(suite, bool(failed) or whole)
+        if failed and not whole:
+            self.failed[suite] = failed
+        return not failed and not whole
+
+    def whole(self, suite: str, skipped: bool) -> None:
+        """A suite without test names, with the files the real ones leave."""
+        self.add(suite, False)
+        if skipped:
+            self.rows[-1]['Status'] = 'SKIP'
+            return
+        for file in {'unreal-ship': ['ue-ship/build.log'], 'unity-compile': ['unity-compile/6000.3/player/A.rsp', 'unity-compile/6000.3/player/A.dll']}.get(suite, []):
+            (self.work / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.work / file).write_text(suite, encoding='utf-8')
+
+
+def run(options: argparse.Namespace) -> int:
+    names, commit, work = text_of(Path(options.tests[1:])).split(), git('rev-parse', 'HEAD')[0], options.work_root
+    state = work.parent / 'stub-state'
+    work.mkdir(parents=True, exist_ok=True)
+    with open(work / 'calls.log', 'a', encoding='utf-8') as calls:
+        calls.write(f"{commit} {','.join(names)}\n")
+    if options.godot_build_dir:
+        build_godot(options.godot_build_dir, state)
+    suites = Suites(commit, work, state)
+    if 'BROKEN' in text_of(REPOSITORY / 'prepare.txt'):
+        print('==> [fixtures-regen] stub\nerror: no fixtures')
+        suites.add('fixtures-regen', True)
+    else:
+        for suite, kind in (('dotnet-smoke', 'dotnet:'), ('godot', 'godot:')):
+            mine = [name for name in names if name.startswith(kind)]
+            if mine and not suites.run(suite, mine):
+                break   # the real one stops at the first suite that fails, too
+        known = json.loads(text_of(REPOSITORY / 'Tools/test-impact.json'))['suites']
+        for suite in (name.removeprefix('suite:') for name in names if name.startswith('suite:')):
+            suites.whole(suite, skipped=bool(known[suite].get('engine')) and not options.include_engines)
+    (work / 'test-timing.json').write_text(json.dumps({'commit': commit, 'suites': suites.rows, 'failedTests': suites.failed}), encoding='utf-8')
+    return int(any(row['Status'] == 'FAIL' for row in suites.rows))
+
+
+parser = argparse.ArgumentParser()
+for flag in ('--check', '--no-uncommitted', '--run', '--include-engines'):
+    parser.add_argument(flag, action='store_true')
+for option in ('--base', '--head', '--tests', '--unity-project', '--unreal-project'):
+    parser.add_argument(option)
+for option in ('--selection-json', '--work-root', '--godot-build-dir'):
+    parser.add_argument(option, type=Path)
+given = parser.parse_args()
+sys.exit(check() if given.check else select(given.base, given.head, given.selection_json) if given.selection_json else run(given))

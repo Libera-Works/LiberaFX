@@ -1,0 +1,173 @@
+"""The CI's worktree, its one warm build per engine, and the check that the binaries belong to the tested commit.
+
+The build tools work incrementally in folders that stay between runs. stamps/<engine>.json keeps a key over the compiled sources
+of the commit that was built, and the hashes of the binaries; untrusted() compares them after a run."""
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+from .. import files, processes
+from . import git, store
+from .store import CannotRun, Ci
+
+_PLUGIN = 'Runtime/Integrations/Unreal/LiberaRuntimeForUnreal'
+_SOURCES = {
+    'godot': ['Runtime/Core', 'Runtime/include', 'Runtime/Integrations/Godot'],
+    'unreal': ['Runtime/Core', 'Runtime/include', f'{_PLUGIN}/Source'],
+    'unity': ['Runtime/Core', 'Runtime/include', 'Runtime/CMakeLists.txt']}   # its library; scripts are compiled by Unity itself
+# Only files a compiler reads: a changed text file must not look like a change that needs a new binary.
+_COMPILED = re.compile(r'\.(c|cc|cpp|h|hpp|inl|cmake|cs)$|CMakeLists\.txt$')
+
+
+def _key(ci: Ci, engine: str, commit: str) -> str:
+    tracked = [line for line in git.run(ci, 'ls-tree', '-r', commit, '--', *_SOURCES[engine]).lines if _COMPILED.search(line)]
+    return hashlib.sha256('\n'.join(tracked).encode()).hexdigest().upper()
+
+
+def _hash(file: Path) -> str:
+    with open(file, 'rb') as opened:
+        return hashlib.file_digest(opened, 'sha256').hexdigest().upper()
+
+
+def _binaries(ci: Ci, engine: str) -> list[Path]:
+    match engine:
+        case 'godot':
+            folder, name = Path(ci.config.godotBuildDir), processes.library_name('liberafx_godot')
+        case 'unreal':
+            platform = 'Win64' if processes.WINDOWS else 'Mac' if processes.MAC else 'Linux'
+            folder, name = ci.worktree / _PLUGIN / 'Binaries' / platform, processes.library_name('UnrealEditor-*')
+        case _:
+            folder, name = ci.work / ('native/Release' if processes.WINDOWS else 'native'), processes.library_name('liberafx_native')
+    return sorted(folder.rglob(name))
+
+
+def _foreign(ci: Ci, engine: str, binaries: list[Path]) -> str:
+    """Is this a build of some other checkout? Why, or ''."""
+    if engine == 'godot':
+        cache = Path(ci.config.godotBuildDir, 'CMakeCache.txt')
+        source = re.search(r'(?m)^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)$', cache.read_text(encoding='utf-8', errors='replace')) if cache.is_file() else None
+        if source and not files.full_path(source[1].strip()).is_relative_to(files.full_path(ci.worktree)):
+            return f'the build folder belongs to {source[1].strip()}'
+    if engine == 'unreal':
+        marker = ci.worktree / _PLUGIN / '.libera-core-source-path'
+        core = marker.read_text(encoding='utf-8-sig').strip() if marker.is_file() else ''
+        if core and files.full_path(core) != files.full_path(ci.worktree / 'Runtime'):
+            return f'the plugin compiles the Core of {core}'
+    if engine == 'unity':
+        staged = Path(ci.config.unityProject, 'Assets/Plugins/x86_64', processes.library_name('liberafx_native'))
+        if not staged.is_file() or _hash(staged) != _hash(binaries[0]):
+            return 'the library in the Unity project is not the one just built'
+    return ''
+
+
+def _stamp(ci: Ci, engine: str, kind: str = '') -> Path:
+    return ci.root / 'stamps' / f'{engine}{kind}.json'
+
+
+def start_attempt(ci: Ci, engine: str, commit: str) -> None:
+    """Before a run: since when every build of this engine was of these sources."""
+    file, key = _stamp(ci, engine, '.attempt'), _key(ci, engine, commit)
+    if (store.read_json(file) or {}).get('key') != key:
+        store.write_json(file, {'key': key, 'since': store.now()})
+
+
+def untrusted(ci: Ci, engine: str, commit: str, run_started: float) -> str:
+    """Why the binaries of an engine cannot be trusted for this commit, or '' when they can (and then the stamp is renewed)."""
+    binaries = _binaries(ci, engine)
+    if not binaries:
+        return 'no binary was built'
+    if why := _foreign(ci, engine, binaries):
+        return why
+    key, hashes = _key(ci, engine, commit), {str(binary): _hash(binary) for binary in binaries}
+    newest = max(binary.stat().st_mtime for binary in binaries)
+    stamp = store.read_json(_stamp(ci, engine))
+    if newest < run_started:   # this run built nothing
+        attempt = store.read_json(_stamp(ci, engine, '.attempt')) or {}
+        if stamp and stamp['key'] == key:
+            if any(stamp['binaries'].get(name) != value for name, value in hashes.items()):
+                return 'a binary changed outside a run'
+        # An earlier run of the same sources may have built them and then ended before its check (stopped, or the engine died).
+        elif attempt.get('key') != key or newest < store.seconds(attempt['since']):
+            return f"the sources changed since {git.short(stamp['commit'])}, but no binary was written in this run" if stamp else \
+                'the binaries are older than this run and nothing says what they were built from'
+    store.write_json(_stamp(ci, engine), {'engine': engine, 'commit': commit, 'key': key, 'binaries': hashes, 'checked': store.now()})
+    return ''
+
+
+def remove_folder(ci: Ci, folder: Path) -> None:
+    """Deletes a folder of the CI. A link goes as a link: its target may be somebody's worktree."""
+    full, root = files.full_path(folder), files.full_path(ci.root)
+    own = [root, *map(files.full_path, (ci.worktree, ci.work, ci.config.godotBuildDir, ci.config.unityProject))]
+    if full == root or not any(full.is_relative_to(place) for place in own):
+        raise ValueError(f'Not a folder of the CI: {full}')
+    if full.is_symlink() or full.is_junction():
+        os.unlink(full)
+    else:
+        files.remove_tree(full)
+
+
+def clear(ci: Ci, engine: str) -> None:
+    """The next build starts from nothing."""
+    match engine:
+        case 'godot':
+            folders = [Path(ci.config.godotBuildDir)]
+        case 'unreal':
+            folders = [ci.worktree / _PLUGIN / name for name in ('Binaries', 'Intermediate')]
+        case _:
+            folders = [ci.work / 'native']
+    for folder in folders:
+        remove_folder(ci, folder)
+    for kind in ('', '.attempt'):
+        _stamp(ci, engine, kind).unlink(missing_ok=True)
+
+
+def set_worktree(ci: Ci, commit: str) -> None:
+    """Puts the CI's worktree on a commit: no local changes, but every ignored build output stays."""
+    tree = ci.worktree
+    if not (tree / '.git').exists():
+        git.run(ci, 'worktree', 'prune')
+        git.run(ci, 'worktree', 'add', '--quiet', '--detach', str(tree), commit)
+    own = Path(git.line(ci, 'rev-parse', '--path-format=absolute', '--git-dir', at=tree))
+    if files.full_path(own.parent.parent) != files.full_path(ci.git_dir):
+        raise RuntimeError(f'{tree} is not a worktree of {ci.git_dir}.')
+    # Only the runner uses this worktree, so a lock left here is from a runner that was killed.
+    (own / 'index.lock').unlink(missing_ok=True)
+    git.run(ci, 'reset', '--quiet', '--hard', at=tree)
+    git.run(ci, 'clean', '-fdq', at=tree)
+    git.run(ci, 'checkout', '--quiet', '--detach', commit, at=tree)
+    # Again: what the last commit ignored can be an unknown file in this one.
+    git.run(ci, 'clean', '-fdq', at=tree)
+    dirty = git.run(ci, 'status', '--porcelain', at=tree).lines
+    if dirty or git.resolve(ci, 'HEAD', tree) != commit:
+        raise RuntimeError(f"The CI worktree is not clean at {commit}: {', '.join(dirty[:5])}")
+
+
+# --- Unreal's project ------------------------------------------------------------------------------------------------------
+def prepare_unreal(ci: Ci, source: str) -> Path:
+    """The CI's own copy of the Unreal test project, without build output and without links into other checkouts."""
+    project = files.full_path(source)
+    if project.suffix != '.uproject' or not project.is_file():
+        raise ValueError(f'Not an Unreal project file: {project}')
+
+    def left_out(folder: str, names: list[str]) -> list[str]:
+        return [name for name in names if name in ('Saved', 'Intermediate', 'DerivedDataCache', '.vs')
+                or os.path.islink(os.path.join(folder, name)) or os.path.isjunction(os.path.join(folder, name))]
+    target = ci.root / 'ue' / project.stem
+    shutil.copytree(files.long_path(project.parent), files.long_path(target), ignore=left_out, dirs_exist_ok=True)
+    settings = ci.root / 'config.json'
+    store.write_json(settings, {**(store.read_json(settings) or {}), 'unrealProject': str(target / project.name)})
+    return target / project.name
+
+
+def connect_unreal(ci: Ci) -> None:
+    """The project sees the plugin of the CI's worktree through a link, so a checkout is all it takes to change the sources."""
+    if not ci.config.unrealProject:
+        raise CannotRun('There is no Unreal project for the CI yet: run LocalCi.py prepare --unreal-source <project>.uproject once.')
+    script = ci.worktree / 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1'
+    command = ['pwsh', '-NoProfile', '-File', str(script), '-ProjectPath', str(Path(ci.config.unrealProject).parent), '-Link']
+    done = subprocess.run(command, capture_output=True, text=True, errors='replace', **processes.hidden_window())
+    if done.returncode:
+        raise CannotRun(f'Linking the plugin into {ci.config.unrealProject} failed: {(done.stdout + done.stderr).strip()[-500:]}')

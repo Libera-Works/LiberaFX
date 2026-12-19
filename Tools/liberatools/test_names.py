@@ -1,4 +1,4 @@
-"""Test names as one text, for Select-Tests --tests / --selection-json and the local CI (Tools/LocalCi, #313):
+"""Test names as one text, for Select-Tests --tests / --selection-json and the local CI (local_ci, #313):
   dotnet:--switch  ctest:<name>  unreal:<test path>  godot:<smoke>  unity:<Class.Method>  suite:<id of test-impact.json>
 and <kind>:* for every test of a kind."""
 import dataclasses

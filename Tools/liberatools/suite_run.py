@@ -98,7 +98,7 @@ def default_work_root(repository: Path, fresh: bool) -> Path:
 
 def run_values(selection: Selection, machine: dict[str, str], work: Path, fixtures: str) -> dict[str, str | list[str]]:
     native = work / 'native'
-    library = native / ('Release/liberafx_native.dll' if processes.WINDOWS else 'libliberafx_native.dylib' if processes.MAC else 'libliberafx_native.so')
+    library = native / ('Release' if processes.WINDOWS else '') / processes.library_name('liberafx_native')
     folders = {'repo': selection.repository, 'work': work, 'bin': work / 'bin', 'nativeBuild': native, 'native': library,
                'fixtures': fixtures or work / 'fixtures', 'python': sys.executable, 'pwsh': shutil.which('pwsh') or 'pwsh'}
     return {**scope_values(selection), **machine, **{name: slashes(value) for name, value in folders.items()}}

@@ -20,6 +20,7 @@ Tools/liberatools/        the shared logic, one package, no command line of its 
   suite_run.py            running the selected suites, side by side at the end, test-timing.json      (stage 3)
   test_names.py           "godot:<smoke>,suite:<id>": reading names, naming the failed tests          (stage 3)
   program_switches.py     the .NET switches a change to Tests/Program.cs touches                      (stage 3)
+  local_ci/               the local CI: queue, candidates, builds, causes, landing, runner            (stage 4)
 Tools/<Verb-Name>.py      thin commands; they keep the name of the script they replace
 Tools/Test-<Name>.py      the checks, also under their old names
 .agents/skills/liberafx-local-test-suites/scripts/<name>.py   the suite runners and staging commands  (stage 2)
@@ -65,8 +66,8 @@ Then stage 2 ports the runners, which import the package directly and stop using
 stage deletes the bridge commands nobody calls any more.
 
 `Invoke-WithEngineLock.py` takes an argument list after `--` instead of a PowerShell text, so that nothing goes through a shell. Several
-steps under one lock are separated by `--then`; a step runs only when the one before ended with 0. A timing in the local CI is still written as
-PowerShell text (`measure -Run`); the CI starts `pwsh -Command` itself until stage 4.
+steps under one lock are separated by `--then`; a step runs only when the one before ended with 0. Since stage 4 a timing in the local CI
+(`measure --run`) is an argument list too.
 
 ## Stage 2: the suite runners
 
@@ -91,8 +92,8 @@ Unity), `dotnet-results/summary.txt` and `times.txt`, the Unreal logs, and the l
 and the local CI work side by side.
 
 - **`Tools/Select-Tests.ps1` stays as a few lines that hand over** (`-IncludeEngines` becomes `--include-engines`). The running CI starts that name
-  in the commit under test, which may be older than this stage or newer. Stage 4 starts the Python script where a commit has it, and the file goes
-  when no batch holds commits from before stage 3. Comments in the engines' own sources still name the old options; they change with the next
+  in the commit under test. The Python CI (stage 4) starts `Select-Tests.py`, so the file goes with stage 5, when no PowerShell runner is
+  alive any more. Comments in the engines' own sources still name the old options; they change with the next
   real change there, because touching them runs the engine suites.
 - `Tools/Test-TestSelection.py` runs made-up suites through the real command: steps that fail in every way, setup, required suites, engine runs,
   suites side by side and their cancelling. Nothing checked that part before.
@@ -100,10 +101,18 @@ and the local CI work side by side.
   engine ones, because the feature graph had no test for the path.
 - A program's output is read as UTF-8, or as the machine's code page where it is not valid UTF-8; the logs are UTF-8.
 
-## Noted for stage 4
+## Stage 4: the local CI
 
-A running CI runner keeps its own scripts in memory but loads others from the checkout that a landing moves forward, so a landing that changes or
-deletes the CI's own files breaks it. The runner has to notice that its files changed and start itself again between two candidates, with a test.
+`Tools/LocalCi.py` has the commands of the old script with `--lower-case` options; `Tools/liberatools/local_ci/` has one module for each old
+file (`tests` was `CiRun`). The folder of the queue and its files are unchanged, so the Python runner goes on with the queue of the PowerShell one,
+with its green candidates and warm builds. The two exclude each other through `runner.lock` and `queue.lock`.
+
+- **Changing over:** `stop` the old runner, land this stage, `start` the new one. A timing that still waits with a command as PowerShell text
+  is held; hand it in again. A commit without `Tools/Select-Tests.py` (from before stage 3) is not tested; rebase it.
+- New: the runner starts itself again when its own scripts changed, `start` keeps nothing of its caller open, and what was taken back can be
+  handed in again at once ([local-ci.md](local-ci.md)).
+- The CI's project gets its plugin link from `Install-LiberaRuntimeForUnreal.ps1`, which is PowerShell until stage 5.
+- The bridge lost `ue-log`; only `lock-enter` is left, for the scripts of stage 5.
 
 ## The lock and older checkouts
 

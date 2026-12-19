@@ -66,8 +66,9 @@ def memory(pid: int) -> int:
     return _windows_memory(pid) if WINDOWS else _mac_memory(pid) if MAC else _linux_memory(pid)
 
 
-def tree(root: int) -> list[int]:
-    """The process and everything started under it, parents first."""
+def tree(root: int, keep: tuple[str, ...] = ()) -> list[int]:
+    """The process and everything started under it, parents first. keep: programs that are left out, with what they started."""
+    called = names() if keep else {}
     children: dict[int, list[int]] = {}
     for pid, parent in parents().items():
         children.setdefault(parent, []).append(pid)
@@ -76,7 +77,7 @@ def tree(root: int) -> list[int]:
         born = start_time(pid) or 0.0
         for child in children.get(pid, []):
             # A parent's id may be a reused one: a real child is not older than its parent.
-            if child not in found and (start_time(child) or born) >= born - 2:
+            if child not in found and called.get(child) not in keep and (start_time(child) or born) >= born - 2:
                 found.append(child)
     return found
 
@@ -89,9 +90,9 @@ def stop(pid: int) -> None:
         pass
 
 
-def stop_tree(root: int) -> None:
+def stop_tree(root: int, keep: tuple[str, ...] = ()) -> None:
     """Ends a process and everything under it, leaves first, so that no child is orphaned before it is stopped."""
-    for pid in reversed(tree(root)):
+    for pid in reversed(tree(root, keep)):
         stop(pid)
 
 
@@ -117,6 +118,11 @@ def children_end_with_me() -> Iterator[None]:
 def program_name(name: str) -> str:
     """The file name of a program we build, on this system."""
     return f'{name}.exe' if WINDOWS else name
+
+
+def library_name(name: str) -> str:
+    """The file name of a shared library we build, on this system."""
+    return f'{name}.dll' if WINDOWS else f'lib{name}.dylib' if MAC else f'lib{name}.so'
 
 
 def wait_gone(pid: int, seconds: float) -> bool:

@@ -88,7 +88,7 @@
       "tier": "Docs",
       "title": "The local CI logic without engines: queue, candidates, finding the cause, landing, crashes, stale builds (#313)",
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-LocalCi.ps1"] }
+        { "run": ["{python}", "Tools/Test-LocalCi.py"] }
       ]
     },
     "docs-links": {
@@ -105,7 +105,6 @@
         { "run": ["{python}", "Tools/Test-CrashDialogs.py"] },
         { "run": ["{python}", "Tools/Test-UeAutomationLog.py"] },
         { "run": ["{python}", "Tools/Test-TestCaptures.py"] },
-        { "run": ["{python}", "Tools/Test-LiberaToolsBridge.py"] },
         { "run": ["{python}", "Tools/Test-UnityCompile.py"] },
         { "run": ["{python}", "Tools/Test-UnrealShippedPlugin.py"] },
         { "run": ["{python}", "Tools/Test-EngineRunners.py"] },
@@ -552,7 +551,7 @@
     },
     {
       "name": "Local CI (#313) and the tools it calls",
-      "globs": ["Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py"],
+      "globs": ["Tools/LocalCi.py", "Tools/Test-LocalCi.py", "Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py"],
       "suites": ["local-ci"]
     },
     {

@@ -5,24 +5,24 @@ engine locks, sometimes an hour for a one-minute test. With the local CI an agen
 a commit and goes on working. One runner tests what was handed in, several requests at a time, and moves the batch branch when the
 result is green and reviewed.
 
-The CI is `Tools/LocalCi.ps1` (commands) and `Tools/LocalCi/*.ps1` (logic). It decides *what to put together, what to run next and who
-caused a failure*. Choosing tests, building and running them stays in `Tools/Select-Tests.ps1`, and the engine locks stay in
+The CI is `Tools/LocalCi.py` (commands) and `Tools/liberatools/local_ci/` (logic). It decides *what to put together, what to run next and who
+caused a failure*. Choosing tests, building and running them stays in `Tools/Select-Tests.py`, and the engine locks stay in
 `Tools/liberatools/engine_lock.py`.
 
 ## Commands
 
 | Command | Who | What |
 |---|---|---|
-| `submit -Commit <ref> -Batch batch/<N> [-Tests a,b] [-Note ..]` | agent | Hand in a change for landing. Tries the merge first: on a conflict nothing is queued and it exits 1. |
-| `try -Commit <ref> -Tests godot:<smoke>` | agent | One short engine test on a commit. Never landed. |
-| `measure -Commit <ref> -Run '<command>' [-Prepare '<build command>']` | agent | A timing, alone, under the `measure` lock. `-Prepare` runs before the lock. |
-| `wait -Id <id> [-Until green\|landed] [-TimeoutMinutes <n>]` | agent | Ends when the result is there: exit 0 good, 1 not good, 2 `-TimeoutMinutes` is over, 3 no runner was alive for `noRunnerMinutes` (10). |
-| `status [-Id <id>]` | all | Queue, runner, results. |
-| `cancel -Id <id>` | agent | Withdraw a request. |
-| `review -Id <id> [-AcceptNotes]` / `reject -Id <id> -Note ..` | coordinator | The diff was read: it may land / it must not. `-AcceptNotes` is the coordinator's alone. |
-| `retry -Id <id>` | coordinator | Queue a held request again. |
-| `prepare -UnrealSource <project>` | coordinator | Once: copy an Unreal test project for the CI. Godot and Unity need nothing. |
-| `start`, `run [-Once]`, `now`, `stop [-Now]` | coordinator | Start the runner hidden, or in this window; start collecting now; stop. |
+| `submit --commit <ref> --batch batch/<N> [--tests a,b] [--note ..]` | agent | Hand in a change for landing. Tries the merge first: on a conflict nothing is queued and it exits 1. |
+| `try --commit <ref> --tests godot:<smoke>` | agent | One short engine test on a commit. Never landed. |
+| `measure --commit <ref> [--prepare <build command>] --run <command>` | agent | A timing, alone, under the `measure` lock. `--prepare` runs before the lock. Both are argument lists, not a shell text, and come last: everything after them belongs to them. |
+| `wait --id <id> [--until green\|landed] [--timeout-minutes <n>]` | agent | Ends when the result is there: exit 0 good, 1 not good, 2 `--timeout-minutes` is over, 3 no runner was alive for `noRunnerMinutes` (10). |
+| `status [--id <id>]` | all | Queue, runner, results. |
+| `cancel --id <id>` | agent | Withdraw a request. |
+| `review --id <id> [--accept-notes]` / `reject --id <id> --note ..` | coordinator | The diff was read: it may land / it must not. `--accept-notes` is the coordinator's alone. |
+| `retry --id <id>` | coordinator | Queue a held request again. |
+| `prepare --unreal-source <project>` | coordinator | Once: copy an Unreal test project for the CI. Godot and Unity need nothing. |
+| `start`, `run [--once]`, `now`, `stop [--now]` | coordinator | Start the runner hidden, or in this window; start collecting now; stop. |
 
 A test is named `<kind>:<name>`: `dotnet:--switch`, `ctest:<name>`, `unreal:<test path>`, `godot:<smoke>`, `unity:<Class.Method>`, or
 `suite:<id of Tools/test-impact.json>`. `<kind>:*` is every test of the kind. Names are checked against the commit at submit, because a
@@ -30,7 +30,8 @@ misspelt name would otherwise fail the whole collected run.
 
 ## Files
 
-The root is `G:\libera_agent_test_work_space\localci`; `-Root` or `LIBERAFX_CI_ROOT` changes it (the tests use their own).
+The root is `G:\libera_agent_test_work_space\localci` (`liberafx-localci` in the temp folder on a machine without that workspace);
+`--root` or `LIBERAFX_CI_ROOT` changes it (the tests use their own).
 
 ```
 config.json                 machine settings, all optional
@@ -39,7 +40,7 @@ requests/<id>/state.json    where it is now
 requests/<id>/reviewed.json, rejected.json, cancel    written by the commands
 requests/<id>/result.json, result.txt                 for the agent
 candidates/<run>.json       a green candidate: commit, base, requests, notes
-runs/<run>/<step>/          select.log, results.json, logs/, captures/
+runs/<run>/<step>/          select.log, results.json, logs/, captures/, and what the suites wrote: godot/, unity/, unreal/, unreal-ship/, unity-compile/
 runner.json, runner.lock    the runner and what it is doing
 wt, work, godot, unity, ue  the CI's worktree and its one warm build per engine
 stamps/<engine>.json        which sources the built binaries came from
@@ -83,7 +84,7 @@ Merge commits are refused: the batch branch stays linear.
 
 The tests are the union of what `Select-Tests` selects for the candidate and the wanted tests of its requests.
 
-Before anything is built, `Select-Tests -Check` runs on the candidate. A file or an engine test that is in no feature selects no test, so
+Before anything is built, `Select-Tests --check` runs on the candidate. A file or an engine test that is in no feature selects no test, so
 without this it would land green and untested. The request after which the gap stayed open is refused (*failed*, no test ran) and the rest
 goes on without it. A gap that a later request of the same candidate closes is nobody's fault. One the batch head already has blames nobody
 either and becomes a note like an older failure.
@@ -108,7 +109,7 @@ removed change selects, the failed ones and those that had not run. The result s
 
 **Intermittent and older failures are never hidden.** They blame nobody. The note names the batch head and every run it was compared with,
 each with its commit and log, so accepting it is a decision on evidence. The candidate becomes green *with notes*, and then lands only after
-`review -AcceptNotes`, given after the notes were there. An older failure in front of other tests (the fixtures, a build) holds the requests
+`review --accept-notes`, given after the notes were there. An older failure in front of other tests (the fixtures, a build) holds the requests
 instead: those tests cannot run. A note from the first pass stays when a later pass of the same run is clean.
 
 ## Landing
@@ -126,6 +127,9 @@ index along and refuses when local changes are in the way; the runner then waits
 Testing does not wait for reviews. The next candidate is built on the newest green one and lands after it. If a request is rejected or
 cancelled after green, its candidate and the later ones are taken apart and the other requests are tested again.
 
+A request that was taken back counts no more from that moment, also while the runner has not closed it yet. Its commits can be handed in
+again at once (with other tests, for example), and a corrected version does not conflict with it.
+
 ## Work stacked on a request
 
 An agent may build on its own handed-in commit and hand that in too. The CI sees which commits belong to an earlier request and replays
@@ -137,7 +141,7 @@ A stacked hand-in made before that rebase also works: the CI knows the old commi
 
 ## When something stops in the middle
 
-- One runner: it holds `runner.lock` open, and Windows frees it when the process ends, however it ends.
+- One runner: it holds `runner.lock` open, and the system frees it when the process ends, however it ends.
 - A run counts only when its candidate file was written, at the very end. On start, requests in `testing` or `running` without one go back
   to `waiting` and everything is run again.
 - If the branch had moved but the state was not written yet, the branch contains the candidate, and the runner marks it landed.
@@ -145,7 +149,11 @@ A stacked hand-in made before that rebase also works: the CI knows the old commi
   agents share (`mspdbsrv`, `VBCSCompiler`, the Unity licensing client) are left alone.
 - With no runner, nothing is tested. `status` and `submit` then say in red that nobody works on the waiting requests. `wait` says it at
   once and ends with its own code (3) after `noRunnerMinutes`. The request stays queued.
-- `stop` ends after the current run. `stop -Now` ends the current step; its requests go back to waiting.
+- **The runner's own scripts change** when a change to the CI lands in the checkout it was started from. It has the old ones in memory. It
+  compares them between two runs, gives the lock back and starts a new runner with the new ones. If that one ends at once, the old runner
+  goes on and writes why to `runner.log`, until the scripts change again. `run --once` finishes its queue first.
+- `start` hands nothing of its caller's on to the runner, so `start | tail` ends with `start`.
+- `stop` ends after the current run. `stop --now` ends the current step; its requests go back to waiting.
 
 ## One warm build per engine, and no stale build
 
@@ -176,16 +184,16 @@ own engine copies today.
 | Question | Chosen | Other way |
 |---|---|---|
 | Land a candidate when only some of its requests are reviewed? | No, as a whole | Land the reviewed first part, which was not tested by itself |
-| A green candidate with an intermittent or older failure? | Waits for `review -AcceptNotes` | Land and only report |
+| A green candidate with an intermittent or older failure? | Waits for `review --accept-notes` | Land and only report |
 | After taking a request out, repeat everything? | Yes (`retest: all`) | Only what the removal affects (`retest: affected` in `config.json`) |
-| When does `wait` end? | At green | `-Until landed` |
+| When does `wait` end? | At green | `--until landed` |
 | Who keeps the runner alive? | `start` by the coordinator; a hidden process of its own | A Windows task at logon |
 
 ## Tests
 
-`Tools/Test-LocalCi.ps1` (suite `local-ci`) runs the logic against throw-away repositories with a stand-in for `Select-Tests`, without
-engines, in about a minute. `-Mutations` breaks the logic at one place at a time and checks that the matching scenario notices; run it
-after changing the CI.
+`Tools/Test-LocalCi.py` (suite `local-ci`) runs the logic against throw-away repositories with a stand-in for `Select-Tests`
+(`Tools/liberatools/local_ci/stub_select_tests.py`), without engines, in about a minute. `--mutations` breaks the logic at one place at
+a time and checks that the matching scenario notices; run it after changing the CI.
 
 Measured with one real Godot smoke (2026-12-19, busy machine): the first run 13 min without lock waits, because it builds everything and
 regenerates the fixtures; the second, with warm builds, 2 min 46 s, of which the fixtures take 2 min 11 s. A test that needs compiler
