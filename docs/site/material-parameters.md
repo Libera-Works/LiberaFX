@@ -120,8 +120,8 @@ at a time, and the statistics say so.
 
 Write the file to `res://liberafx/params`.
 
-**Visual Shader**: add the **LiberaParameter** node in the *Vertex* stage and
-choose the name from its list. Carry the value to the *Fragment* stage with a
+**Visual Shader**: add the **Libera Parameter** node (category *LIBERA FX*) in
+the *Vertex* stage and choose the name from its list. Carry the value to the *Fragment* stage with a
 varying.
 
 **Text shader**:
@@ -134,7 +134,9 @@ void vertex() { glow = LIBERA_PARAMETER(studio_Glow); }
 void fragment() { ALBEDO = glow.rgb * glow.w; }
 ```
 
-For LIBERA FX's own names, write `LIBERA_PARAMETER(libera_ParticleTime)`.
+For LIBERA FX's own names, write `LIBERA_PARAMETER(libera_ParticleTime)`. A
+project without a list includes
+`res://addons/liberafx/shaders/params/parameters.gdshaderinc` instead.
 
 ## When the value is wrong {#troubleshooting}
 

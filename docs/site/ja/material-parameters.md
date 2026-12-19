@@ -113,7 +113,7 @@ float4 frag(v2f i) : SV_Target { return float4(i.glow.rgb * i.glow.w, 1); }
 
 ファイルを `res://liberafx/params` に書き出します。
 
-**Visual Shader**：*Vertex* の段階に **LiberaParameter** ノードを置き、一覧から名前を選びます。
+**Visual Shader**：*Vertex* の段階に **Libera Parameter** ノード（分類 *LIBERA FX*）を置き、一覧から名前を選びます。
 値は varying で *Fragment* の段階へ渡します。
 
 **テキストのシェーダー**：
@@ -127,6 +127,7 @@ void fragment() { ALBEDO = glow.rgb * glow.w; }
 ```
 
 LIBERA FX の名前は、`LIBERA_PARAMETER(libera_ParticleTime)` と書きます。
+プロジェクトの一覧がないときは、代わりに `res://addons/liberafx/shaders/params/parameters.gdshaderinc` をインクルードします。
 
 ## 値がおかしいとき {#troubleshooting}
 
