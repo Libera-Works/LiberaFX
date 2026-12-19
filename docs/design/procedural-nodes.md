@@ -1,0 +1,443 @@
+# Procedural nodes: one graph for textures, materials and, later, geometry (#114, #192)
+
+Status: plan, 2026-12-20. Nothing here is built. Questions for the user are in section 8 (P1 to P7).
+Builds on [procedural resources](../procedural-resources.md), [node availability](node-availability.md),
+[shared contracts](shared-contracts.md) (one operation table, node packs) and
+[Point Sets & Attributes](point-sets-attributes.md).
+
+## In short
+
+- A Procedural Texture or Material stops storing a private list. It **owns an ordinary graph**, as renderers,
+  Custom Topology and Point Attributes already do.
+- **Stack** and **Nodes** are two displays of that one graph. There is nothing to convert and nothing to keep equal.
+- Maths operations are **the ordinary maths nodes**, run by the **one shared operation table**. The private table
+  of 51 pixel operations goes away.
+- A project adds its own operation through a Graph Group or a node pack. There is no separate way for textures.
+- #192 uses the same owner graph, the same two displays and the same maths. It adds one wire type, Geometry, and
+  one evaluator in Core that works on whole meshes.
+
+## 1. What exists today
+
+Read in the source at `3d57a5dd9`. Section 9 lists what was not checked.
+
+### Storage
+
+| Fact | Where |
+| --- | --- |
+| The whole stack is one JSON **string** in the hidden node parameter `proceduralState` (64 KiB at most) | `Models/Graph/ProceduralResourceSchema.cs` (`ProceduralRecipe`) |
+| A pixel operation has a kind number, two inputs given as **earlier row numbers**, and 12 values. Compose hides its third and fourth input inside the values | same (`ProceduralPixelOperation`) |
+| So the data is already a graph, but only of two-input rows in a fixed order. Moving a row renumbers the others | same |
+| Every value exists twice (recipe and `stage_<id>_<block>` parameters), and every value always has an outside pin `stage_<id>_p<i>` | same |
+| 24 shapes, 13 modifiers, 51 pixel kinds (0 to 50), numbered by hand in C#, C, C++ and the shader | same, `LbProceduralPixel.h`, `PixelInterpreter.lsl` |
+| Limits: 32 operations, 16 modifiers, 4 textures, 1024 x 1024 | same |
+
+Bundled files use this a little, not a lot: 29 samples and 1 module (145 nodes), and 25 frozen past assets
+(114 nodes). The longest program has 6 operations. About a third of all operations are plain maths (Multiply,
+Saturate, Invert, Channel).
+
+### Evaluation
+
+| Path | How | Where |
+| --- | --- | --- |
+| Compile | Maps RGBA outputs, removes unused rows, writes the "PFX1" binary (4096 bytes at most) | `Converter/Cpu/ProceduralPixelCompilation.cs`, `ProceduralDefinitionWriter.cs` |
+| GPU, texture | Compute shader, loop over the rows, every value is a float4 | `Runtime/Shared/Shaders/Procedural/Procedural.lsl`, `PixelInterpreter.lsl` |
+| GPU, material | The same loop runs **in every pixel** that is drawn, in all three engines | generated from the same source |
+| CPU, pixel | A **second, hand-written copy** of the shader. Used by editor previews, and in games by Point Texture | `Runtime/Core/ProceduralModel/LbProceduralPixel.cpp`, `LbPointRule.cpp` |
+| CPU, model | Plan, stages, welds and normals in Core. Keeps the part that does not change. Same vertices in every engine | `Runtime/Core/ProceduralModel/`, `LbProceduralModel.h` |
+
+Two facts limit growth:
+
+- Unreal and Godot pack the kind into 6 bits, so there is room for 64 kinds and 51 are used. The maths list of #114
+  does not fit.
+- Add, Multiply, Lerp and others exist here **and** in the shared operation table, with different edge rules (for
+  example, how Power treats negative input). That is the duplicated system to remove, not to extend.
+
+### Cache
+
+- Textures and models that depend on nothing live are shared by their content
+  (`Runtime/include/liberafx/host/LbProceduralCache.h`). Names and ids are not part of the key.
+- Materials share a program in Unity. In Unreal and Godot that is a later stage of
+  [shared materials](shared-materials.md).
+
+### Editing and tests
+
+- `Views/Procedural/ProceduralWorkspaceView.cs` is a private screen: cards, add menu, drag to reorder, one preview per
+  stage. Undo works. There is **no** copy and paste of stages, no search, and no MCP tool except writing the whole
+  string.
+- Tests: `Tests/ProceduralResourceTests.cs`, `Tests/ProceduralTexturePreviewTests.cs`,
+  `Runtime/tests/ProceduralResourceTests.cpp`, and smoke tests in the three engines (feature `procedural-resources`).
+
+### What can be reused as it is
+
+| Part | State |
+| --- | --- |
+| Owner node with an ordinary `ChildGraph` | Used by renderers, Custom Topology, Point Attributes |
+| Node canvas (`Views/Graph/GraphEditorView*`) | Undo, copy and paste, search, comments, reroutes, groups, missing nodes are kept |
+| "Which node is usable where" (`places` in node JSON) | Menus, search, red frames, compile errors, MCP and docs all follow it |
+| Cards drawn from an ordinary graph (`Views/Graph/LayerFlowView.cs`) | Used by Field, Topology and Attribute. Good pattern; the procedural cards need their previews |
+| MCP graph tools | Work on child graphs |
+| Maths nodes | Most exist (Add to Normalize, vector forms, Break, Compose). Remap does not, and Step, Cross and Dot need checks against the table |
+| GPU instruction body (`GpuInterpreterCore.lsl`) | Takes values that are already loaded, so another loop can call it |
+
+## 2. Proposal for #114
+
+### 2.1 One data model
+
+The Procedural node owns a graph. The recipe string, row numbers and double values are removed.
+
+| Today | New |
+| --- | --- |
+| Row | Node |
+| Row number as input | Wire |
+| Output row + RGBA mapping | One **Result** node with Color, or R, G, B, A |
+| Resolution, blend, emission, double-sided | Ordinary parameters of the owner node |
+| `stage_..._p<i>` pins | Only the inputs the user exposes (P1) |
+| Positions | Node positions. Display only: they never change the output |
+
+Why not keep the list and add a converter to nodes? Two formats need two sets of undo, copy, checks and tests, and
+every new operation has to be taught to both. The other owners have shown that an ordinary graph works.
+
+**Stack display.** Cards in the order of the wires, then unused nodes at the end, marked "unused". Adding a card
+after another one puts it on that wire. Dragging a card rewires it. If a node feeds two places, the card shows both
+names, as today.
+
+**Calculation chip.** A node definition says if it is a **card** (Ring, Noise, Warp UV, Color Ramp...) or a **calculation**
+(Add, Sin, Split...). This is data in the node JSON, so a pack can choose too. Connected calculations between two
+cards are drawn as one chip, "Calculation (N nodes)", with a small picture of the result: grey for one value, red and
+green for two. Clicking it opens Nodes with those nodes highlighted. A calculation that feeds more than one place
+gets a "shared" mark.
+
+**Switch.** "Stack / Nodes" is saved on the owner as an editor setting. It is not part of the compiled data or the
+cache key. The code is written for "an owner with a card graph", not for textures, so #192 gets it without new code.
+
+### 2.2 Operations and types
+
+- **All pixel operations become rows of the one operation table** ([shared contracts](shared-contracts.md), #318).
+  Image operations (Ring, Cellular, Texture Sample, Depth Fade...) get names such as `libera.nodes.image/Ring`. Maths uses
+  the rows that exist: `libera.nodes.gpu/Add`.
+- **Maths list:** Constant, Add, Subtract, Multiply, Divide, Lerp, Clamp, Saturate, Remap, Power, Abs, Min, Max, Step,
+  Smoothstep, Fract, Sin, Cos, Dot, Cross, Length, Normalize, Swizzle, Append, Split. They are the existing nodes, made
+  usable in the new place. Where a name of #114 is an existing node (Append is Compose, Split is Break, Swizzle is Mask),
+  the node keeps its name and the search finds both words. Missing ones (Remap as a node) are added for **every** graph.
+- **Types:** Float, Vector 2, 3, 4 and Color, with the rules that other graphs use. Today every value is four numbers;
+  with types, wrong wires are refused and the preview knows what to draw. Any value joined to Result is shown as
+  it is today: one number fills RGB.
+- **Edge rules** (divide by zero, negative power) become those of the shared table. A few old pixels may change. The
+  stage that does this lists them.
+- **Places:** one new place for textures and materials. Operations that need a drawn pixel (Depth Fade, Camera Fade,
+  Particle Color, Sprite Flipbook) are marked material-only, with the same error and menu rules as today's places.
+
+### 2.3 The evaluator
+
+| | Choice | Good | Bad |
+| --- | --- | --- | --- |
+| A | Add maths kinds to today's pixel loop | Small | A second operation table for ever; kinds do not fit; pack operations never work here |
+| **B** | **Pixel programs use the instruction form of GPU particle programs. The pixel loop has its own registers and calls the shared operation body** | One table, one compiler back end, pack operations work | Must be proved fast enough in materials |
+| C | Generate shader code for each material | Fastest pixel | Shader building per effect, no change at run time, against the fixed rule that graphs never carry shader text |
+
+**B is proposed**, after a trial (stage 3). C can be added later behind the same data, when packs can bring shader code
+(#326), because the graph does not know which one runs it.
+
+What the trial must answer:
+
+1. Time per pixel against today, for the 6-operation sample and for 32 operations.
+2. Shader build time. Calling a big operation body in a loop has cost minutes before (#195).
+3. How Unreal and Godot materials carry the program. Their program data is a **float** texture today, and whole-number
+   bits do not survive in every float format. Either an integer texture or 16-bit halves.
+4. Normal Map. Today it runs the program again around each pixel inside the loop. Proposal: the compiler repeats the
+   height part with shifted UV, so the loop needs no special case.
+
+If B is too slow in materials: keep only the operations that a pixel can use in that shader's body, still generated from
+the one table. The data model does not change.
+
+**CPU side.** Previews and Point Texture must give the same answer. Proposal: build the C++ version **from the shader
+source**, as the reference for GPU particles already is (`Runtime/Core/Gpu/GpuReference.cmake`), and commit the generated
+file, because exported engine plugins carry no shader source. The 410-line hand copy is deleted.
+
+### 2.4 How a project adds its own operation
+
+| Need | Way | When |
+| --- | --- | --- |
+| Reuse a combination | Graph Group asset, usable in the new place | Stage 2 |
+| A named operation in the menu, made from others | Node pack with `graph` (#323) | When #323 lands; nothing extra here |
+| New shader maths | Node pack with `lsl` (#326, #327), with a CPU form (#328) | When they land |
+| New geometry operation in C++ | One new C interface, section 3.5 | #192 |
+
+A pack says where its operations are usable with the same `places`. No step is special to textures.
+
+### 2.5 Editing and MCP
+
+- Undo, copy and paste (also between two Procedural nodes), search, comments and missing nodes come from the ordinary
+  graph. Loops are refused, as elsewhere.
+- MCP: the existing graph tools edit the graph. One tool is new: the **preview picture of a node's result**, so an agent
+  can see what it made. The whole-string edit goes away.
+- Node view shows Texture 0 to 3 and exposed inputs as input nodes.
+
+## 3. What #192 needs
+
+### 3.1 The picture
+
+```
+Grid ─ Bend ─┐
+             ├─ Merge ─ Noise ─ Geometry Result ─→ Model pin of a renderer
+Sweep ───────┘                                  ├→ Point Set ─→ Topology, Constraint, particles
+   ↑ curve                                      └→ same mesh in all engines
+```
+
+### 3.2 Geometry between nodes
+
+Core already has a structure for points, triangles and named columns: the Point Set geometry
+(`Runtime/include/liberafx/LbPointSet.h`). **A Geometry wire carries that structure**, so a result becomes a Point Set
+without a copy or a second model of a mesh.
+
+| Part | Content |
+| --- | --- |
+| Points | Position, Normal, Tangent, UV0, UV1, Color, and up to 16 named columns |
+| Primitives | Triangles. Curves are lists of points in order, as in [curve Point Sets](spline-point-sets.md) |
+| Groups | A named 0/1 column on points or primitives. Modifiers take an optional group name |
+| Two change numbers | One for **shape of the mesh** (which points join), one for **values**. A bend changes only values |
+
+Columns are shared until a node writes to them, so Bend copies positions and normals but not UVs. Corners with their
+own UV stay split points, as now. Units are metres in the effect's own space.
+
+### 3.3 Evaluator
+
+| | Choice | Result |
+| --- | --- | --- |
+| A | Run geometry nodes in the particle VM | Refused: the VM works on one point at a time and cannot make points |
+| **B** | **A small plan in Core: one step per node, each step works on whole columns** | Today's shapes and modifiers become steps |
+| C | Run on the GPU | Later, only for value steps. Point Sets and limits need the result on the CPU |
+
+**Per-point maths** is a Point Compute node that owns a value graph. It is the same thing as Point Attributes
+(`LFRG`, 32 points at a time) with more outputs: Position, Normal, UV, Width. So #114's maths nodes work there and
+nothing new is compiled.
+
+### 3.4 When it is built, and how results leave
+
+| Inputs | Built |
+| --- | --- |
+| All fixed | At export. The package holds the mesh |
+| Depend on engine values that are set once | Once at load |
+| Change while playing | When an input changes. Only the changed node and those after it |
+
+- **Order in a frame:** after Topology is updated, before drawing. A geometry that reads a Point Set made later in the
+  order gets the previous step's value, as Constraint does. A geometry that reads itself through Point Sets is refused
+  at compile time.
+- **Engines:** the result leaves through today's `libera_procedural_model_view`. Engines need no change at first.
+- **Point Sets:** the result is named in the Attribute graph as a Procedural Model is now. One gap to close: a
+  Procedural Model with connected inputs is refused there today (`Converter/Cpu/PointSetTable.cs`).
+- **Into geometry:** Copy to Points and Sweep read a Point Set by name, so particles, curves and engine meshes work at
+  once.
+
+### 3.5 Project geometry nodes
+
+Groups and Point Compute cover most needs without code. For the rest: a C interface with "columns in, sizes out,
+columns out", compiled into the game as custom nodes are now. The present custom node interface carries only single
+values, so it cannot be used. It comes **after** the built-in nodes use the same inside interface for a while.
+
+### 3.6 First nodes, in order
+
+1. All 24 shapes and 13 modifiers of today, as nodes. Nothing lost; "branch and reuse" becomes possible.
+2. **Merge**: several shapes in one draw.
+3. **Copy to Points**: petals, debris rings, ice circles.
+4. **Sweep** (width and twist along a curve): tornado, trails, tubes.
+5. **Point Compute**: movement and colour by formula.
+6. Revolve, Scatter on faces, Extrude, then normals, UV and vertex colour tools.
+
+After 3, the petals sample of #192 can be built. After 4, the tornado. After 5, the shockwave ring and hit shield.
+
+### 3.7 What #114 must decide now
+
+| Decision | So that #192... |
+| --- | --- |
+| Owner graph, display switch and card flag are generic | gets both displays free |
+| Exposed inputs are nodes in the graph (P1) | knows which input changes what |
+| Operations are named `pack/op`, never by private number | can be extended by packs |
+| Cache key = compiled content + live inputs, never positions or names | can keep one result per node |
+| Preview is asked **per node** (texture now, mesh later) | shows a mesh on each card |
+| No fixed 4096-byte program | is not blocked by size |
+
+## 4. Cost
+
+Known numbers are from earlier notes. **Nothing was measured for this plan.**
+
+| Where | What we know | Where it could be slow |
+| --- | --- | --- |
+| Texture, fixed | Built once and shared | No concern |
+| Texture, live | Once a frame, per texture | 1024 x 1024 with many noise steps |
+| **Material** | The loop runs in every drawn pixel | **The main danger.** Large soft sprites on top of each other |
+| Maths nodes | Each is one more loop step | 20 small nodes can cost more than one Noise |
+| Geometry values | 54 to 56 ns a particle for a sprite graph in blocks ([speed note](cpu-particle-speed.md)) | 16,384 points is about 0.9 ms a frame at that rate |
+| Geometry memory | 72 bytes a vertex; 65,536 vertices is 4.7 MB | Ten nodes that each keep 16,384 vertices: about 12 MB if nothing were shared |
+
+How cost is kept down:
+
+- **Compiler, always:** fixed parts are calculated at export, unused nodes are removed, equal nodes are merged, Multiply
+  followed by Add becomes one step. Display nodes (reroute, comment) cost nothing.
+- **Textures:** a rebuild only when an input changed, as now.
+- **Geometry:** one kept result per node, but only where a fixed part meets a changing part; other steps work in place.
+  No memory is taken while playing after the first build.
+
+Limits. All go into `Assets/Limits/Limits.json` with a message at the node:
+
+| Limit | Today | Proposal |
+| --- | --- | --- |
+| Nodes in a texture or material | 32 | 128 compiled steps for textures; materials by the trial (P5) |
+| Values alive at once | 33 | 32, reused by the compiler |
+| Fixed mesh | 65,536 vertices, 131,072 triangles | Same |
+| Changing mesh | 16,384 vertices, 32,768 triangles | Same |
+| Rebuilt vertices per frame, all effects | None | New. Over it, a mesh keeps its last shape for a frame, with a counter |
+
+How to measure (quiet machine, through the local CI's `measure`, always ms per frame):
+
+1. One full-screen material: no effect, today's loop, new loop; with 1, 6 and 32 steps; three engines.
+2. Shader build time, cold, three engines.
+3. Export time and preview time of a 256 x 256 texture.
+4. Geometry: 1,000, 4,000 and 16,384 vertices; nothing changes, one late value changes, the first value changes.
+
+## 5. Formats and existing projects
+
+- Before the first official release, formats are rebuilt at version 1 with **no reader for the old form**.
+- Changes: the node's saved data (recipe to graph), the pixel part of packages, and the Point Attributes part that holds
+  a texture program. Model data changes later, with #192.
+- A one-time script, `Tools/Convert-ProceduralGraphs.py`, rewrites `.lfxproj`, `.lfxgroup` and `.lfxmodule` files. It keeps
+  ids, names, values and wires to pins. It is run on the bundled samples and deleted at the release.
+- **What a project must do:** run the script once, open, export again. Old packages do not load.
+- The editor says "saved by an older preview, run the script" instead of a JSON error.
+- Frozen past assets are never edited without the user's word: P4.
+
+## 6. Stages
+
+Each lands alone with its tests. Docs (English and Japanese) are part of each stage.
+
+### #114
+
+| Stage | Content | Tests | Meets work in flight |
+| --- | --- | --- | --- |
+| 1 | **Data.** Owner graph, new place, image nodes as node definitions, Result node, exposed inputs, script, samples. The compiler reads the graph and writes **the same bytes as today**. Today's card screen edits the graph | Byte-equal programs for every sample before and after; undo, copy; script run twice changes nothing | `Tools/test-features.json` (#315, #318); none of the GPU files |
+| **2** | **Nodes display: the first thing the user sees.** The switch, node canvas, input nodes, Graph Groups, highlights, preview on each node | UI tests: switch, edit in one and see it in the other, undo, unused nodes, copy between owners | `GraphEditorView*` only |
+| 3 | **Trial of the shared evaluator** in one engine, then the other two. Measured; nothing replaced. The result is written here | Same pixels as today, from a table of programs | After #225 and #318. Shader folder `GpuShared`, `operators.json` |
+| 4 | **Switch.** Image operations in the one table, compiler back end, CPU version from the shader source. Delete the old kinds, the hand copy and the 6-bit form | Every operation: CPU against shader source, and captures in three engines | After #319. Table files, engine procedural shaders, material files (#300) |
+| 5 | **Maths nodes** in textures and materials, chips in the stack, result pictures | One test per node; a chip test; one sample | Little |
+| 6 | Pack operations in textures, the preview MCP tool, cost hints on nodes | Pack sample in three engines | After #323 |
+
+If the user wants maths **before** #225 and #318 are in: not recommended. It would mean choice A of 2.3, which stage 4 then
+deletes.
+
+### #192
+
+Starts after stage 2 and does not need stages 3 to 6. The two lines can run at the same time.
+
+| Stage | Content | Tests | Meets |
+| --- | --- | --- | --- |
+| G1 | Model data becomes a graph: shapes and modifiers as nodes, both displays. One line only, same mesh as today. The recipe class is deleted | Equal vertices for all shapes and modifiers | Nothing in flight |
+| G2 | Geometry plan in Core: branches, **Merge**, groups, shared columns | Equal on every engine; no memory taken after the first frame | New Core files need the Unreal wrapper files |
+| G3 | **Copy to Points** and Point Sets as input and output, connected inputs allowed | Petals sample; loop refused | Point Set files. Check #193 |
+| G4 | **Sweep** along a curve | Tornado sample | None |
+| G5 | **Point Compute** | Shockwave sample; bits equal to Point Attributes | `LbPointRule.cpp` (also touched by stage 4) |
+| G6 | Three times of building, frame limit, counters, measurements | Each case built when it should be; over-limit test | Limits file, engine statistics |
+| G7 | Revolve, Scatter, Extrude, tools for normals, UV and colour; hit shield sample | One test per node | None |
+| G8 | C interface for project geometry nodes | One node compiled into a test game | Custom node files |
+
+### Files shared with work in flight
+
+| Work | Files | What we do |
+| --- | --- | --- |
+| #225 (particle layout) | `GpuShared`, `Converter/Gpu`, `GpuReference.cmake` | Stage 3 waits |
+| #318, #319 (operation table) | `Converter/Gpu.Nodes/operators.json`, `Assets/Vm/Operations.json`, `GpuRenderGraph*.cs` | Stage 3 after #318, stage 4 after #319 |
+| #309 (engine GPU particle files) | Engine GPU folders | Only stage 4, other files of the same plugins |
+| #315 (scripts to Python) | `Tools/`, test lists | New scripts are Python; small conflicts in lists |
+| #300 (material parameters) | Engine material files | Stage 4 waits until it lands |
+
+## 7. Considered and refused
+
+- **A new "Complex" node.** Already refused in #114.
+- **Two saved forms with a converter between them.** See 2.1.
+- **A private canvas for procedural graphs.** GPU kernels have one; it cannot share new features of the main canvas.
+- **A separate mesh format for #192.** Two mesh models in Core would need copies at every border.
+
+## 8. Questions for the user
+
+**P1. Which values get a pin on the outside of a Texture or Material node?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | Only those you expose ("Expose as pin"). The script exposes those that are connected today |
+| (b) | Every value, always, as today |
+
+Why: with nodes there can be a hundred values, and only exposed ones tell us what can change while playing.
+
+**P2. In the stack, are Multiply, Saturate and Invert cards or calculations?** They are cards today.
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | Calculations, shown as a chip. Only image operations are cards |
+| (b) | A calculation on the main line stays a card; side ones become a chip |
+
+Why: one rule that anybody can guess. The cost: some stacks of today show fewer cards and need one click more.
+
+**P3. Which display opens for a new Texture or Material?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | Stack, then remember the last choice on each node |
+| (b) | Nodes |
+
+Why: most effects need six steps or fewer, and a stack is quicker for that.
+
+**P4. The 25 frozen past assets that hold procedural nodes: may the script convert them once?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | Yes, once for #114 and once for #192, as was done for GPU operation names. Recorded results must stay equal |
+| (b) | Yes, but wait and do both at one time. The test stays off for them until then |
+| (c) | No. Remove them from the test |
+
+Why: they are the best proof that the change lost nothing.
+
+**P5. What happens when a material has too many steps?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | A cost mark on the node from a measured number, and a hard stop at a high limit |
+| (b) | Only a low hard limit (32, as today) |
+| (c) | No limit |
+
+Why: the cost depends on how much of the screen is covered, which only the author knows.
+
+**P6. Is the order Merge, Copy to Points, Sweep, Point Compute right for #192?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | Yes: petals first, tornado next |
+| (b) | Sweep first (tornado), then Merge and Copy to Points |
+| (c) | Point Compute first (free movement), shapes later |
+
+Why: Merge and Copy to Points work with every shape of today, so they give the most new looks for the least work.
+
+**P7. After stage 2, what comes first?**
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | #192 (G1 to G3) and the evaluator trial (stage 3) side by side |
+| (b) | All of #114, then #192 |
+| (c) | #192 only; maths in textures later |
+
+Why: they touch different files, and the trial has to wait for #225 and #318 anyway.
+
+**Can start without answers:** most of stage 1 (the owner graph, node definitions and the compiler; P1 is needed for the
+pins, P4 before it lands), G2's Core part as a separate library with its own tests, and stage 3 once #225 and #318 are
+in. Stage 2 needs P3 before it lands. Stage 5 needs P2 and P5. The order from G2 on needs P6.
+
+## 9. Not verified
+
+- No build, test, engine run or timing was made for this plan. Every "faster" or "slower" for the new loop is a guess
+  until stage 3.
+- The engine sides (Unity, Unreal, Godot procedural code) were searched, not read in full. The 6-bit and float-texture
+  facts come from that search.
+- Read only in part: `LbProceduralPixel.cpp`, `ProceduralLowering.cs`, `LayerFlowView.cs`, `RenderGraphCompilation.cs`.
+- Not proved: that Godot's material language can hold the shared operation body; that a C++ file made from the shader
+  source builds inside every engine plugin; that Point Set geometry covers the welds and smooth normal groups of
+  today's models without an extra column.
+- "The same bytes" in stage 1 assumes that the compiler can give nodes today's row order from the wires. If two orders
+  are possible, the test compares pixels instead.
