@@ -13,7 +13,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #300 stage 6: ms per frame of 200 effects of one template per renderer, without and with material parameters (the same
     /// fixtures as LiberaMaterialParameterVerification). It uses nothing of the parameters' own code, so an older build runs the
-    /// "plain" effects for a before and after. Round 0 is an untimed warm-up of every case.
+    /// "plain" effects for a before and after; LIBERAFX_MATERIAL_PARAMETER_PLAIN=1 makes a newer build run only those too, the
+    /// same cases in the same order. Round 0 is an untimed warm-up of every case.
     /// LIBERAFX_MATERIAL_PARAMETER_FIXTURES, under the measure lock; writes material-parameter-timing.txt and exits the Editor.
     /// </summary>
     [InitializeOnLoad]
@@ -69,7 +70,8 @@ namespace LiberaFx.Unity.Editor
         private static void Changed(PlayModeStateChange state)
         {
             if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
-            packages = renderers.SelectMany(name => Passes ? new[] { "plain-" + name, "parameters-" + name } : new[] { "plain-" + name }).ToArray();
+            QualitySettings.vSyncCount = 0;
+            packages = renderers.SelectMany(name => Passes && Environment.GetEnvironmentVariable("LIBERAFX_MATERIAL_PARAMETER_PLAIN") != "1" ? new[] { "plain-" + name, "parameters-" + name } : new[] { "plain-" + name }).ToArray();
             QualitySettings.vSyncCount = 0;
             Time.captureFramerate = 60;
             camera = new GameObject("Material parameter timing camera").AddComponent<Camera>();
