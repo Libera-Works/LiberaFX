@@ -1,0 +1,296 @@
+# The contract of a node pack (#320)
+
+Status: **draft, 2026-12-20. Nothing here is built.** Choices marked **U1** to **U7** are visible to users or fix a file format:
+the user decides them; the recommendation is ours. Everything else is internal and may change while #321 and #322 are built.
+
+Background: [shared-contracts.md](shared-contracts.md) §8 (goals, names, numbers, what reaches a game). This note replaces the
+interface sketch in §8.2. Already decided by the user: one pack is one definition JSON and at most one C# DLL; pack ids are
+`<owner>.nodes.<area>`; C# converts and never computes values; packs are chosen on a settings screen, and the command line
+follows the same choice.
+
+## 1. What a pack is
+
+A pack is a folder. The folder name has no meaning; the `id` inside counts.
+
+```
+<node folder of the project>/
+  MyNode.json                     a node definition, as today
+  studio_fx/                      a pack
+    liberafx-node-pack.json       the definition: who it is, and its operators
+    StudioNodes.dll               optional, later (#325)
+    shaders/*.lsl                 optional, later (#326)
+```
+
+Node definitions are read only from the top of the node folder today, so pack folders beside them disturb nothing.
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "studio.nodes.fx",
+  "version": "1.2.0",
+  "operators": [
+    {
+      "id": "Pulse", "displayName": "Pulse", "typePolicy": "FloatUnary",
+      "inputs": [{ "id": "time", "type": "Float" }],
+      "graph": "0.5 + 0.5 * sin(time * 6.2831853)"
+    }
+  ]
+}
+```
+
+- An entry in `operators` has the fields of the built-in pack's `operators.json` (§8.2) plus how it is made: `graph` (#323), later
+  `handler` (#325) or `lsl` (#326). The built-in file has none of these, because its instructions follow from `Operations.json`.
+- The first part of `id` must be the `owner` in `project.lfxsettings`. `libera` is refused.
+- An unknown field, a wrong type or a name used twice refuses the **whole pack**, with file, operator and field. Half a pack is
+  never loaded.
+
+**U1. One file or several?** §8.2 has a manifest, an `operators.json` and node files; the user's decision says one definition JSON.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Manifest and operators in one file (recommended)** | what was decided; one file to copy and review | a large pack is a long file |
+| B. Manifest and `operators.json` apart | same layout as the built-in pack | two files that must fit |
+
+With A, an operator that should also be a Render Graph node still needs its normal node definition file (ports, names, places). It
+stays an ordinary file in the node folder, and the pack names it in `renderNodes`.
+
+**U2. Where is the choice of packs stored?**
+
+| Option | For | Against |
+|---|---|---|
+| **A. `project.lfxsettings`: `"nodePacks": [{ "id": …, "version": … }]` (recommended)** | one file in version control: the whole team, the command line and CI agree. It already has `owner` | a change affects everyone, which is the purpose |
+| B. The user's own profile | nothing shared changes | two people convert the same effect differently; CI has no profile |
+
+With A, `convert` and `batch` need a `--project <project.lfxsettings>` option beside `--nodes`; `parameters` has one already.
+
+**U3. What does an effect record about its packs?**
+
+| Option | For | Against |
+|---|---|---|
+| **A. The project file: only full names, as today. The package: also id and version of the packs it used (recommended)** | project files do not change when a pack is updated; a package says what it was made with | an effect file alone does not say which version it was made with |
+| B. Versions in the project file too | complete | every pack update touches every effect file |
+
+A package without project packs gets no new field, so today's packages stay byte-identical.
+
+**U4. An operator must change after effects use it.**
+
+| Option | For | Against |
+|---|---|---|
+| **A. An operator keeps its meaning. A changed one gets a new id; the old one may be hidden from the menus (recommended)** | old effects never change silently; no conversion code | old entries stay in the file |
+| B. A version per operator with conversion rules | tidy ids | a second migration system |
+
+Allowed without a new id: names, comments, ranges, and new **optional** inputs at the end. LIBERA cannot check the meaning. It compares
+the pack's version with the one in `nodePacks` and warns when they differ.
+
+## 2. One way in for all operators
+
+Three sources fill one table, and the converter looks only at the table:
+
+| Source | When | What it adds |
+|---|---|---|
+| Built-in data | generated C#, as since #318 | descriptors of the 76 operators |
+| Built-in handlers | `LiberaGpuPack.Register`, compiled in | code for the operators that need it (#321, #322) |
+| Project pack | JSON, only when a project uses packs (#323); DLL later (#325) | descriptors and `graph`, later handlers |
+
+```csharp
+public interface IGpuNodePack { void Register(IGpuPackRegistry registry); }
+
+public interface IGpuPackRegistry
+{
+    GpuOperator Operator(string fullName);                       // looked up once, here; handlers keep the result
+    void Lower(GpuLoweringStage stage, IGpuLoweringHandler handler, params GpuOperator[] operators);
+    void Encode(IGpuInstructionHandler handler, params GpuOperator[] operators);
+}
+```
+
+An operator without a handler is a plain instruction. It can have one lowering handler, one instruction handler, or one of each
+(Decompose is lowered to its row form, which then needs its `aux` word). Two of one kind for one operator is an error at start. A pack may register only its own operators.
+
+**The built-in pack uses nothing that a project pack could not.** That is the test of the contract. What does not fit while #321 and
+#322 are built changes the contract, not the rule.
+
+### Inside the converter
+
+`GpuNode.Op` is an enum, so a name the enum does not know cannot be held at all today. Proposal:
+
+- Operators of project packs get numbers from 1024 in memory (pack id, then operator id). They are never written to a file.
+- A name that is not found gets a number too, and the table keeps its text. Writing gives back the same name, so **nothing is lost**.
+- Descriptors and handlers are found by this number in an array.
+
+Interpreter instructions of #326 are numbered separately (§8.6). A `graph` operator never gets one.
+
+## 3. What a handler gets and returns
+
+The contract has no way to compute a value. A handler that needs one calls Core's C ABI itself (`libera_vm_evaluate`, shared-contracts §4).
+
+```csharp
+public interface IGpuOperatorChecks                              // both kinds; empty by default
+{
+    GpuType? OutputType(GpuNodeView node);                       // when the type depends on the chosen output
+    void Validate(GpuNodeView node, IGpuDiagnostics diagnostics);
+}
+public interface IGpuLoweringHandler : IGpuOperatorChecks
+{
+    void Lower(IGpuKernelBuilder kernel, IReadOnlyList<GpuNodeView> nodes);
+}
+public interface IGpuInstructionHandler : IGpuOperatorChecks
+{
+    void Resources(GpuNodeView node, IGpuResources resources);   // which slots the operator needs
+    GpuInstructionWords Encode(GpuNodeView node, IGpuEncoding encoding);
+}
+```
+
+| | Lowering handler | Instruction handler |
+|---|---|---|
+| Purpose | replaces nodes by other operators | fills the extra words of one instruction |
+| Gets | read-only view of **all** its nodes in one kernel, and a builder | one node, slot numbers of declared resources, the constant pool |
+| Returns | through the builder: new nodes, and for each old node exactly one node that takes over its id | `aux`, immediate values, the integer word, operand `d`; optionally another instruction (F-Curve → `CurveLut`) |
+| Cannot | change other nodes, writes, attributes or flow | add nodes, or choose registers and the order |
+
+- **All nodes of a kernel at once**, because Scalability reads the tier once for all its nodes, and Goal does the same with the time step.
+- **Per kernel, not per program**, because GPU Render Graphs lower single kernels.
+- **Missing inputs are filled with their defaults** before a handler runs.
+- The builder refuses an unknown input, an id used twice and a node that was not replaced. The error names pack, operator and node.
+- A handler keeps nothing between calls. It may run on several threads.
+
+**Order.** The converter's order today is: matrices, emitter shapes, Goal, Collide, constraints, orientation, Scalability. Three stages cover
+the operators in it:
+
+1. project packs, until none of their operators is left;
+2. `Early` (matrices, emitter shapes);
+3. `Normal` (Goal, Collide);
+4. the converter's own steps (constraints, orientation);
+5. `Late` (Scalability).
+
+Within a stage the order of registration counts. A pack's result may therefore use every built-in operator. A circle between pack
+operators is found when the packs load.
+
+**Byte identity depends on the generated node ids.** Instructions are ordered by node id (ordinal), so `__gpuGoal_3` decides where an
+instruction goes. #321 must keep each prefix, the counting order and the order of the steps. Project packs get a prefix made from
+their full name.
+
+**Stays in the converter**, because it belongs to the program and not to an operator: recording Home and Source Color, the spawn shape of
+the flow, constraints, the orientation default, and the rows of a Matrix value (handlers ask the builder for them).
+
+## 4. How the built-in operators move
+
+| Issue | Operators | Kind | What the contract must give them |
+|---|---|---|---|
+| #321 | Spring, Arrive, Arrive Progress, Arrive Color | lowering | time step, `Ease` |
+| #321 | Collide Shape | lowering | output chosen by the node |
+| #321 | Scalability | lowering | also in GPU Render Graphs |
+| #321 | Decompose, Transform Point, Transform Direction | lowering; Decompose also instruction | matrix rows, several outputs |
+| #321 | F-Curve | instruction | another opcode, table in the constant pool, equal tables shared |
+| #321 | Emitter Box, Sphere, Circle | lowering | readers pointed at another node |
+| #322 | Flow Map, Sample Field, Field Inside, World Field | instruction | resource slots, World Field list |
+| #322 | Scene Depth, Collide | instruction | a slot the converter adds itself |
+| #322 | Point Set Sample, Read, Count | instruction | Point Set list, columns |
+| stay in the converter | Constant, Read Attribute, Read Uniform, Read By ID, Component, Reroute, Emit Event | — | they are the graph itself; other operators are built from them |
+
+World Field's input was registered as Float against its own type rule; corrected with #322.
+
+With each move, the operator's cases in `GpuCompiler` (validation) and `RegisterBytecode` go. `GpuDsl` (text form) and
+`GpuWorkspaceView.Graph.cs` (editor) also have cases per operator. Neither is part of this contract: until they read the table, a project
+operator has the plain call form and the plain node look.
+
+Which kernels an operator is allowed in (Spawn, Update, Render) becomes data in `operators.json` too; today it is a list in
+`GpuRenderKernel`.
+
+## 5. A missing pack or operator
+
+**Today the whole project refuses to open** when one GPU Particle uses an unknown operator (`GraphValidator`). The message names the GPU
+Particle, the node and the pack. Unknown effect nodes are better off: they open, stay and block only the conversion (#117).
+
+**U5. What should happen?**
+
+| Option | For | Against |
+|---|---|---|
+| **A. As for unknown nodes: it opens, the node is kept and marked, saving loses nothing, conversion stops (recommended; #323 asks for it)** | work goes on without the pack; nobody loses data | the editor must show a node without ports data: they come from the wires |
+| B. Refuse to open, as now | nothing to build | one missing pack locks the project |
+
+With A, the messages (editor: on the node and in Problems; command line: the same text and a failed exit code):
+
+| Case | Message |
+|---|---|
+| Not in the node folder | `GPU Particle "Sparks", node "pulse": needs node pack 'studio.nodes.fx', which is not installed.` |
+| There, but not chosen | `… needs node pack 'studio.nodes.fx', which is switched off in the project settings.` |
+| Pack there, operator not | `… 'studio.nodes.fx/Pulse' is not an operator of pack 'studio.nodes.fx' 1.1.0.` |
+| Pack refused | the pack's own error, once, then the nodes that need it |
+
+Conversion reports all such nodes at once, not only the first. A package that is already converted needs no pack: the engine
+knows only instructions.
+
+## 6. Deliberately not possible yet
+
+| Not possible | Comes with |
+|---|---|
+| Project operators at all: #320 to #322 only move the built-in ones | #323 |
+| A project's own DLL. The loader and its trust rules do not exist; the interfaces stay `internal` until then, so they can still change | #325 |
+| A project's own `.lsl` instruction | #326 (trial), #327 |
+| Project operators on CPU Particles and in the editor's CPU preview | #328 |
+| Replacing or changing a built-in operator | not planned |
+| New resource kinds, attributes or uniforms from a pack | not planned |
+| New type rules from JSON; a pack picks one of the existing `typePolicy` names | #325 (`OutputType`) |
+| Reloading a DLL while the editor runs | not planned; restart, as for editor extensions |
+
+**U6. How is `graph` written?** (Needed for #323, not for #320.)
+
+| Option | For | Against |
+|---|---|---|
+| **A. The text language of GPU programs, inputs by name (recommended)** | short, reviewable; the parser and its checks exist | inputs as names must be added to it |
+| B. A list of nodes in JSON, like a saved kernel | no language; the editor could export it | long and hard to write by hand |
+
+Both end as the same nodes, so the CPU version (#328) does not depend on the choice.
+
+**U7. Name of the DLL contract.** A DLL author refers to it, so it is fixed from #325 on. Recommended: a new assembly
+`LiberaFx.Nodes.Abstractions` with its own API version, apart from `LiberaFx.Extensions.Abstractions`: that one is for the
+editor, and the command line does not load it. It holds the types a handler needs (`GpuType`, the views, the interfaces) and nothing of the
+converter. In #320 these are `internal` in the converter; the split is made in #325.
+
+## 7. Cost
+
+| When | Built-in operators | With project packs |
+|---|---|---|
+| Start | nothing | nothing |
+| First use of a GPU operator | the generated table as now, plus one `Register` call: about 20 operators with a handler, no JSON, no reflection | JSON read once per process, again only when a file changes |
+| Conversion | one array look-up per node, one call per handler and kernel that has its nodes. No JSON, no name strings | the same; `graph` is parsed when the pack loads, then copied |
+| In the game | nothing | nothing |
+
+- **Rule: using a packet, a name or a hash never builds the descriptors.** Reading or writing a packet, its hash, an instruction's name or
+  a pack's id must work without them; they are built when an operator is first used. Most effects have no GPU operator, but their
+  sprites still write GPU packets. #318 broke this rule at first, through one static initializer, and every conversion paid about 10 ms.
+- The same holds for packs: their JSON is read when the first operator name that is not built-in is looked up, or when the editor
+  shows its palette. Handlers are created with the descriptors.
+- Guard: `GpuOperationRegistry.Built`. `--gpu-program-export` converts an effect without GPU operators in a fresh process and fails when
+  the descriptors were built; `Converter/Gpu.Tests` checks the packet hash, names and outputs alone. #323 extends it to pack files.
+- Known: reading and parsing the 76 operators as JSON took 10 to 15 ms in a cold process (#318, busy machine). That is the order of size for a large pack,
+  and only for projects that have one. A project without packs must not pay for the feature.
+- Not known: the cost of the handler objects at that first use. #320 measures it as #318 did (alternating builds, start and the largest
+  samples). The limit is "not slower".
+
+## 8. Steps of #320
+
+1. The table by number with room for unknown names (§2). Files do not change.
+2. The interfaces, the registry and the stages; the converter's `Lower` runs them. No operator moved yet.
+3. Two operators as proof, one of each kind: **Scalability** (also in Render Graphs) and **F-Curve** (other opcode, constant pool).
+   #321 and #322 then repeat the pattern.
+
+**Built ahead, because no answer to U1-U7 changes it** (#321 and #322, 2026-12-20): the two handler interfaces, the stages
+and all handlers of the built-in operators in §4, with their checks. What it taught us about §2 and §3:
+
+- One handler serves a **group** of operators (Goal's four, the three matrix operators). They share generated ids and values, so
+  the order of their nodes in the kernel must be kept. Two handlers would number differently.
+- An instruction handler can also set the **type** (F-Curve is always Float).
+- The matrix operators run before the emitter shapes; a Matrix value's rows come from the builder (`MatrixRows`).
+- The emitter shapes cannot give their last node the authored id: the instructions would get another order. The builder therefore also has
+  `Replace(id, by)`, which points every reader at another node.
+- `Validate` is two calls: the node's settings before its input types are checked, its resource after. The order of the messages depends on it. A
+  handler also says which settings its nodes may carry at all (`Payload`).
+- Still open: `OutputType` (the type rules stay in `GpuOperationRegistry`), the table by number with unknown names (step 1, needs U5),
+  read-only views instead of `GpuNode`, and the Float3 operand d of Flow Map, which the register compiler still knows by name.
+
+Done when every sample, past asset and fixture is byte-identical, start and conversion are not slower, and no interface offers a way to
+compute a value.
+
+**The issue names stage 1b of #291 as a precondition.** Its definition (`Assets/Gpu/Layout.json`) exists since request 0089 of the local CI. We see no
+need for it here: a handler returns words, not memory layouts. #326 does need it, because a project shader includes the layout.

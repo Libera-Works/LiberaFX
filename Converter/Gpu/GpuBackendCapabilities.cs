@@ -7,11 +7,11 @@ public enum GpuBackendInput { RegisterPackets, GeneratedShader }
 public sealed class GpuBackendCapabilities
 {
     private const ulong Budget = 256UL * 1024 * 1024;
-    // Ease (48, #99), Decompose Transform (66, #182) and the Fast ops (70-76, #144; #252) are in the shared interpreter
+    // Ease (48, #99), Decompose Transform (66, #182), the Fast ops (70-76, #144; #252) and CurveLut (77, #270) are in the shared interpreter
     // (GpuInterpreterCore.lsl) for every engine; Emit Event (69, #175) is in GpuParticle.lsl for every engine.
     private static readonly GpuInstructionOpcode[] V1Operations =
         Enum.GetValues<GpuInstructionOpcode>().Where(opcode => (uint)opcode <= 43 || (uint)opcode is >= 70 and <= 76)
-            .Append(GpuInstructionOpcode.Ease).Append(GpuInstructionOpcode.DecomposeTransform).ToArray();
+            .Append(GpuInstructionOpcode.Ease).Append(GpuInstructionOpcode.DecomposeTransform).Append(GpuInstructionOpcode.CurveLut).ToArray();
 
     // Fields (#82) are implemented on Unreal first; Unity and Godot report them as unsupported.
     public static GpuBackendCapabilities Unreal { get; } = new("unreal-lgpk", GpuBackendInput.RegisterPackets, 1,
