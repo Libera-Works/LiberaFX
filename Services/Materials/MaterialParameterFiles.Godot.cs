@@ -11,7 +11,7 @@ public static partial class MaterialParameterFiles
 
     // Lower case, as every file of the add-on's folder.
     private static IReadOnlyList<(string Name, string Text)> GodotFiles(MaterialParameterList list) => Own(list)
-        ? [("parameters.gdshaderinc", Names(list, hlsl: false, GodotUsage, GodotReader))]
+        ? [("parameters.gdshaderinc", Names(list, hlsl: false, GodotUsage.ReplaceLineEndings("\n"), GodotReader.ReplaceLineEndings("\n")))]
         : [(BaseName(list) + ".gdshaderinc", Names(list, hlsl: false, $"#include \"{GodotInclude}\"\n"))];
 
     private const string GodotUsage = """
