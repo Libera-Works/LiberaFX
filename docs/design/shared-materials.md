@@ -355,6 +355,7 @@ read by their material. An effect that passes none must cost what it did.
 - Godot: 12 processes per build in the order before, after, after, before; at least 1.5 s of warm-up, then 3 x 1000 frames (CPU effects
   3 x 300). The largest increase, 0.013 ms for 10 GPU sprites, is one standard error of the difference; with ten times the effects
   it is 0.001 ms. The *with* column is from a second series whose own values without parameters were 2.52, 4.00, 1.15, 1.02, 0.43, 0.44.
+- Unreal: not measured in this series yet; the numbers follow.
 - An earlier Godot series showed effects without parameters slower (10 GPU sprites 0.69 → 0.87 ms). It always ran the new build first
   and warmed up for 240 frames, a fifth of a second. With a balanced order and a longer warm-up the difference is gone.
 
