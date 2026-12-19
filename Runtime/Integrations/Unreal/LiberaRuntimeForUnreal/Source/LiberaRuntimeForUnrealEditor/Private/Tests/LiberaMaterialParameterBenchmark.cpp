@@ -15,6 +15,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
+#include "LiberaTestSkip.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #if __has_include("MaterialExpressionLiberaParameter.h")
@@ -36,12 +37,18 @@
 namespace LiberaMaterialParameterBenchmark
 {
 struct FCase { const TCHAR* Name; int32 Count; bool bParameters; };
-const FCase kLbCases[]{{TEXT("plain-cpu-sprite"), 200, false}, {TEXT("parameters-cpu-sprite"), 200, true},
+const TArray<FCase> kLbCases{{TEXT("plain-cpu-sprite"), 200, false}, {TEXT("parameters-cpu-sprite"), 200, true},
     {TEXT("plain-cpu-model"), 200, false}, {TEXT("parameters-cpu-model"), 200, true},
     {TEXT("plain-gpu-sprite"), 50, false}, {TEXT("parameters-gpu-sprite"), 50, true},
     {TEXT("plain-gpu-model"), 50, false}, {TEXT("parameters-gpu-model"), 50, true}};
 // A particle a second lives 4 s: after 270 frames the number alive no longer grows.
 constexpr int32 kLbWarm = 270, kLbFrames = 240;
+// The draw call test: each template alone and twelve times, and how far the editor's own draws may move the mean.
+const TArray<FCase> kLbDrawCases{{TEXT("plain-cpu-sprite"), 1, false}, {TEXT("plain-cpu-sprite"), 12, false}, {TEXT("parameters-cpu-sprite"), 12, true},
+    {TEXT("plain-cpu-model"), 1, false}, {TEXT("plain-cpu-model"), 12, false}, {TEXT("parameters-cpu-model"), 12, true},
+    {TEXT("plain-gpu-sprite"), 1, false}, {TEXT("plain-gpu-sprite"), 12, false}, {TEXT("parameters-gpu-sprite"), 12, true},
+    {TEXT("plain-gpu-model"), 1, false}, {TEXT("plain-gpu-model"), 12, false}, {TEXT("parameters-gpu-model"), 12, true}};
+constexpr double kLbDrawTolerance = 2;
 
 // The plain cases' material reads nothing per instance; the parameter cases' shows Glow plus Rim.
 UMaterial* Material(bool parameters)
@@ -75,15 +82,26 @@ UMaterial* Material(bool parameters)
 class FRun final : public IAutomationLatentCommand
 {
 public:
-    FRun(FAutomationTestBase& test, FString root) : Test(test), Root(MoveTemp(root)) {}
+    // Without times: the draw call test.
+    FRun(FAutomationTestBase& test, FString root, TArray<FCase> cases, int32 warm, int32 frames, bool times)
+        : Test(test), Root(MoveTemp(root)), Cases(MoveTemp(cases)), Warm(warm), Frames(frames), bTimes(times) {}
     bool Update() override
     {
-        while (!World && Case < int32(UE_ARRAY_COUNT(kLbCases)) && kLbCases[Case].bParameters && !LIBERA_BENCHMARK_PARAMETERS) ++Case;
-        if (Case >= int32(UE_ARRAY_COUNT(kLbCases))) return true;
+        while (!World && Case < Cases.Num() && Cases[Case].bParameters && !LIBERA_BENCHMARK_PARAMETERS) ++Case;
+        if (Case >= Cases.Num()) return true;
         if (!World && !Begin()) return true;
-        while (Effects.Num() < kLbCases[Case].Count)
+        while (Effects.Num() < Cases[Case].Count)
             if (!Add()) { End(); return true; }
         if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) GShaderCompilingManager->FinishAllCompilation();
+        if (Frame == 4)
+        {
+            // A primitive first drawn while its material still compiled keeps the default material: play again.
+            for (auto* effect : Effects)
+            {
+                effect->Stop();
+                if (!Test.TestEqual(TEXT("Play again"), effect->Play(), ELiberaRuntimeResult::Ok)) { End(); return true; }
+            }
+        }
         const auto start = FPlatformTime::Seconds();
         World->TimeSeconds += 1.0 / 60;
         for (auto* effect : Effects)
@@ -95,26 +113,38 @@ public:
         World->SendAllEndOfFrameUpdates();
         View->CaptureScene();
         FlushRenderingCommands();
-        if (++Frame > kLbWarm) { Times.Add((FPlatformTime::Seconds() - start) * 1000); Draws += GNumDrawCallsRHI[0]; }
-        if (Frame < kLbWarm + kLbFrames) return false;
+        if (++Frame > Warm) { Times.Add((FPlatformTime::Seconds() - start) * 1000); Draws += GNumDrawCallsRHI[0]; }
+        if (Frame < Warm + Frames) return false;
         Times.Sort();
         auto sum = 0.0;
         for (const auto value : Times) sum += value;
-        Test.AddInfo(FString::Printf(TEXT("LIBERA-MEASURE %s x %d: %.3f ms per frame (median %.3f), %.1f draw calls"), kLbCases[Case].Name,
-            kLbCases[Case].Count, sum / Times.Num(), Times[Times.Num() / 2], double(Draws) / kLbFrames));
+        const auto mean = double(Draws) / Frames;
+        if (!bTimes)
+        {
+            Test.AddInfo(FString::Printf(TEXT("%s x %d: %.1f draw calls with the editor's own"), Cases[Case].Name, Cases[Case].Count, mean));
+            if (Cases[Case].bParameters)
+                Test.TestTrue(*FString::Printf(TEXT("%s draws as often as without parameters (%.1f, %.1f)"), Cases[Case].Name, mean, LastMean),
+                    FMath::Abs(mean - LastMean) < kLbDrawTolerance);
+            else if (Cases[Case].Count > 1 && FString(Cases[Case].Name).Contains(TEXT("cpu")))
+                Test.TestTrue(*FString::Printf(TEXT("%s: twelve effects merge into one's draws (%.1f, %.1f)"), Cases[Case].Name, mean, LastMean),
+                    FMath::Abs(mean - LastMean) < kLbDrawTolerance);
+            LastMean = mean;
+        }
+        else Test.AddInfo(FString::Printf(TEXT("LIBERA-MEASURE %s x %d: %.3f ms per frame (median %.3f), %.1f draw calls"), Cases[Case].Name,
+            Cases[Case].Count, sum / Times.Num(), Times[Times.Num() / 2], mean));
         End();
-        return ++Case >= int32(UE_ARRAY_COUNT(kLbCases));
+        return ++Case >= Cases.Num();
     }
 
 private:
     bool Begin()
     {
         TArray<uint8> bytes;
-        const auto file = FString(kLbCases[Case].Name) + TEXT(".lfxp");
+        const auto file = FString(Cases[Case].Name) + TEXT(".lfxp");
         Package.Reset(NewObject<ULiberaSpawnableAsset>());
         if (!Test.TestTrue(*(TEXT("Read ") + file), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(Root, file))) ||
             !Test.TestEqual(*(TEXT("Accept ") + file), Package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
-        Shown.Reset(Material(kLbCases[Case].bParameters));
+        Shown.Reset(Material(Cases[Case].bParameters));
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
             .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
         World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
@@ -140,7 +170,7 @@ private:
     bool Add()
     {
         const auto index = Effects.Num();
-        const auto side = FMath::CeilToInt32(FMath::Sqrt(double(kLbCases[Case].Count)));
+        const auto side = FMath::CeilToInt32(FMath::Sqrt(double(Cases[Case].Count)));
         auto* actor = World->SpawnActor<AActor>();
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
@@ -155,7 +185,7 @@ private:
         effect->RegisterComponent();
         Effects.Add(effect);
         const auto played = effect->Play();
-        return Test.TestEqual(*FString::Printf(TEXT("Play %s: %s"), kLbCases[Case].Name, *effect->LastError), played, ELiberaRuntimeResult::Ok);
+        return Test.TestEqual(*FString::Printf(TEXT("Play %s: %s"), Cases[Case].Name, *effect->LastError), played, ELiberaRuntimeResult::Ok);
     }
     void End()
     {
@@ -169,6 +199,10 @@ private:
     }
     FAutomationTestBase& Test;
     FString Root;
+    TArray<FCase> Cases;
+    int32 Warm = 0, Frames = 0;
+    bool bTimes = true;
+    double LastMean = 0;
     int32 Case = 0, Frame = 0;
     uint64 Draws = 0;
     TArray<double> Times;
@@ -179,24 +213,46 @@ private:
     TStrongObjectPtr<ULiberaSpawnableAsset> Package;
     TStrongObjectPtr<UMaterial> Shown;
 };
+
+bool Start(FAutomationTestBase& test, const TArray<FCase>& cases, int32 warm, int32 frames, bool times)
+{
+    FString directory;
+    FParse::Value(FCommandLine::Get(), TEXT("LiberaMaterialParameterFixtures="), directory);
+    // The effects' parameters need the project's shader file; a file that is there stays.
+    const auto project = FPaths::Combine(FPaths::ProjectDir(), TEXT("LiberaFx/Shaders/studio.ush"));
+    FString text;
+    if (!FPaths::FileExists(project) && FFileHelper::LoadFileToString(text, *FPaths::Combine(directory, TEXT("unreal/studio.ush"))))
+        FFileHelper::SaveStringToFile(text, *project, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    ADD_LATENT_AUTOMATION_COMMAND(FRun(test, directory, cases, warm, frames, times));
+    return true;
+}
+
+bool Ready()
+{
+    FString directory;
+    return !GUsingNullRHI && FParse::Value(FCommandLine::Get(), TEXT("LiberaMaterialParameterFixtures="), directory);
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialParameterBenchmark, "Libera.Runtime.Benchmark.MaterialParameters",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::PerfFilter)
 bool FLiberaMaterialParameterBenchmark::RunTest(const FString&)
 {
-    FString directory;
-    if (GUsingNullRHI || !FParse::Value(FCommandLine::Get(), TEXT("LiberaMaterialParameterFixtures="), directory))
-    {
-        AddWarning(TEXT("Needs a real RHI and -LiberaMaterialParameterFixtures=<dir>."));
-        return true;
-    }
-    // The effects' parameters need the project's shader file; a file that is there stays.
-    const auto project = FPaths::Combine(FPaths::ProjectDir(), TEXT("LiberaFx/Shaders/studio.ush"));
-    FString text;
-    if (!FPaths::FileExists(project) && FFileHelper::LoadFileToString(text, *FPaths::Combine(directory, TEXT("unreal/studio.ush"))))
-        FFileHelper::SaveStringToFile(text, *project, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
-    ADD_LATENT_AUTOMATION_COMMAND(LiberaMaterialParameterBenchmark::FRun(*this, directory));
+    using namespace LiberaMaterialParameterBenchmark;
+    if (Ready()) return Start(*this, kLbCases, kLbWarm, kLbFrames, true);
+    AddWarning(TEXT("Needs a real RHI and -LiberaMaterialParameterFixtures=<dir>."));
     return true;
+}
+
+// Parameters must not cost draw calls: twelve effects draw as often with them as without, and CPU sprites and models as often
+// as one effect. The engine counts the draws of whole frames, the editor's own too, so the test runs over frames.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialParameterDrawCallTest, "Libera.Render.MaterialParameters.DrawCalls",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiberaMaterialParameterDrawCallTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterBenchmark;
+    if (Ready()) return Start(*this, kLbDrawCases, 100, 20, false);
+    return GUsingNullRHI ? LiberaTestSkip::Skip(*this, TEXT("gpu:sm5"), TEXT("needs a real SM5 RHI"))
+                         : LiberaTestSkip::MissingArgument(*this, TEXT("LiberaMaterialParameterFixtures"));
 }
 #endif

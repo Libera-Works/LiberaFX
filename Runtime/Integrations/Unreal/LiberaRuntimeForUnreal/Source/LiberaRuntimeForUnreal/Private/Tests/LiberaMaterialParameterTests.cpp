@@ -33,7 +33,6 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
-#include "RHIStats.h"
 #include "Render/LiberaCpuSpriteBatches.h"
 #include "Render/LiberaMaterialParameterList.h"
 #include "Render/LiberaSharedMaterials.h"
@@ -156,7 +155,7 @@ struct FShown
 {
     TArray<FFloat16Color> Pixels;
     int32 CustomDataFloats = 0, Batches = 0, Members = 0, Materials = 0;
-    uint64 ParameterDispatches = 0, DrawCalls = 0;
+    uint64 ParameterDispatches = 0;
     FMatrix HostToEffect = FMatrix::Identity;
 };
 
@@ -254,7 +253,6 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         view->CaptureScene();
         FlushRenderingCommands();
     }
-    shown.DrawCalls = uint64(GNumDrawCallsRHI[0]);
     shown.ParameterDispatches = LiberaGpuInstanceParameterDispatches() - dispatchesBefore;
     shown.HostToEffect = effects[0]->EffectToHostMatrix().Inverse();
     test.TestTrue(*FString::Printf(TEXT("%s: the effects started at the world's origin"), name), effects[1]->EffectOriginHost().IsNearlyZero());
@@ -425,12 +423,6 @@ bool FLiberaMaterialParameterPixelTest::RunTest(const FString&)
             TestTrue(*(name + TEXT(": one material for all effects")), shown.Materials <= 1);
             TestEqual(*(name + TEXT(": as many batches as without parameters")), shown.Batches, plain.Batches);
             TestEqual(*(name + TEXT(": as many effects in them")), shown.Members, plain.Members);
-            if (show == EShow::Heat) // the same material, so the same passes
-            {
-                AddInfo(FString::Printf(TEXT("%s: %llu draw calls, %llu without parameters; %d batch(es) of %d effects"), *label,
-                    shown.DrawCalls, plain.DrawCalls, shown.Batches, shown.Members));
-                TestEqual(*(label + TEXT(": as many draw calls as without parameters")), shown.DrawCalls, plain.DrawCalls);
-            }
         }
         if (label == TEXT("cpu-sprite"))
         {
