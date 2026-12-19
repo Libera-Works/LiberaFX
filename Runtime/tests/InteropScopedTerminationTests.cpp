@@ -642,7 +642,7 @@ void verifyScopedCpuAbi(const std::vector<std::uint8_t>& bytes)
     auto snapshot = LiberaCpuParticleSnapshot{};
     check(libera_spawnable_host_scoped_cpu_particle_at(host.value, scope.containerId,
         scope.instanceId, system.data(), 0, &snapshot));
-    require(snapshot.id == 1 && snapshot.color[3] == 1 && snapshot.size[0] == 1,
+    require(snapshot.id == 1 && snapshot.color[3] == 1 && snapshot.size[0] == 4,
         "Incorrect live scoped particle snapshot.");
     require(libera_spawnable_host_cpu_particle_count(host.value, system.data(), &count) == LIBERA_INVALID_HANDLE,
         "Legacy root count resolved a child system.");

@@ -1,6 +1,7 @@
 #include "TestCheck.h"
 #include "ProgramFixture.h"
 #include "liberafx/LbExecutionDebugger.h"
+#include "liberafx/LbVmOperations.generated.h"
 #include "liberafx/host/LbSpawnableDebugJob.h"
 #include <cstdlib>
 #include <filesystem>
@@ -39,7 +40,7 @@ auto fixtureProgram(const char* root, const char* name) -> std::vector<std::uint
 }
 
 // #144: a node is found by its VM operation in CODE; its id is its NODE record.
-auto find(const std::vector<std::uint8_t>& bytes, std::uint16_t op) -> const std::uint8_t*
+auto find(const std::vector<std::uint8_t>& bytes, vm::LbVmOp op) -> const std::uint8_t*
 {
     auto count = std::uint32_t{};
     for (auto index = 0u; index < 4; ++index) count |= std::uint32_t{bytes[8 + index]} << (index * 8);
@@ -52,7 +53,7 @@ auto find(const std::vector<std::uint8_t>& bytes, std::uint16_t op) -> const std
         if (offset == 0xffffffffu) continue;
         auto current = std::uint16_t{};
         std::memcpy(&current, bytes.data() + code + offset, 2);
-        if (current == op) return runtime_test_fixture::nodeIdAt(bytes, index);
+        if (current == static_cast<std::uint16_t>(op)) return runtime_test_fixture::nodeIdAt(bytes, index);
     }
     LIBERAFX_CHECK(false);
     return nullptr;
@@ -65,7 +66,7 @@ void verify(const std::vector<std::uint8_t>& bytes, bool integer)
     auto instance = Instance{};
     alignas(16) double work[4096]{}, defaults[4096]{};
     LIBERAFX_CHECK(instance.initialize(program, work, 4096, defaults, 4096) == Result::Ok);
-    auto add = find(bytes, integer ? 5 : 1); // AddI32 : AddF1
+    auto add = find(bytes, integer ? vm::LbVmOp::AddI32 : vm::LbVmOp::AddF1);
     auto addId = ExecutionDebugger::NodeId{};
     std::memcpy(addId.data(), add, 16);
     auto breakpoints = std::array<ExecutionDebugger::NodeId, 1>{};
@@ -73,7 +74,7 @@ void verify(const std::vector<std::uint8_t>& bytes, bool integer)
     LIBERAFX_CHECK(debugger.breakpoint(addId, true) == Result::Ok && debugger.attach() == Result::Ok);
     LIBERAFX_CHECK(instance.setDebugHooks(debugger.hooks()) == Result::Ok);
     auto parameter = ParameterHandle{};
-    auto multiply = integer ? nullptr : find(bytes, 11); // MultiplyF1
+    auto multiply = integer ? nullptr : find(bytes, vm::LbVmOp::MultiplyF1);
     if (multiply)
     {
         LIBERAFX_CHECK(instance.bindParameter(multiply, 1, 0, parameter) == Result::Ok);
@@ -127,8 +128,8 @@ void verifyGuarded(const std::vector<std::uint8_t>& bytes)
     auto instance = Instance{};
     alignas(64) double work[4096]{}, defaults[4096]{};
     LIBERAFX_CHECK(instance.initialize(program, work, 4096, defaults, 4096) == Result::Ok);
-    auto inactive = find(bytes, 19); // DivideF1
-    auto select = find(bytes, 107); // EnumSelect
+    auto inactive = find(bytes, vm::LbVmOp::DivideF1);
+    auto select = find(bytes, vm::LbVmOp::EnumSelect);
     auto breakpoints = std::array<ExecutionDebugger::NodeId, 2>{};
     auto debugger = ExecutionDebugger(breakpoints.data(), breakpoints.size());
     for (auto id : {inactive, select})
@@ -208,7 +209,7 @@ void verifyAuthoredPackageVisits(const char* quality, const char* phase)
     if (phase) {
         struct PhaseObserver { const std::uint8_t* phaseId; int count = 0; };
         const auto instructions = fixtureProgram(phase, "PhasePreset.lfxp");
-        auto observed = PhaseObserver{find(instructions, 104) /* CurrentPhase */};
+        auto observed = PhaseObserver{find(instructions, vm::LbVmOp::CurrentPhase)};
         run(fixture(phase, "PhasePreset.lfxp"), {&observed, [](void* data, const DebugNodeVisit& visit) noexcept {
             auto& observed = *static_cast<PhaseObserver*>(data);
             if (std::memcmp(visit.nodeId, observed.phaseId, 16) == 0) ++observed.count;

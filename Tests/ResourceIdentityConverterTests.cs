@@ -28,21 +28,28 @@ internal static class ResourceIdentityConverterTests
             var drawId = Guid.NewGuid();
             var drawChild = DirectDrawSchema.CreateModelChild(out var modelPin, out _);
             var stateId = Guid.NewGuid();
-            var project = new LiberaFxProjectDocument
-            {
-                FormatVersion = 1,
-                Nodes = [new(nodeId, "Model", DrawJson.EngineModelKind.Value, 0, 0, Parameters:
+            List<LiberaFxProjectNode> nodes =
+                [new(nodeId, "Model", DrawJson.EngineModelKind.Value, 0, 0, Parameters:
                     [
                         new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Old/Old.Old")),
                         new(ResourceIdentityExport.EmbeddedParameterId, ResourceIdentityExport.EmbeddedParameterType,
                             JsonSerializer.SerializeToElement(new EmbeddedResourceIdentities(1, [new("assetPath", resourceId)], [])))
                     ]),
                     new(Guid.NewGuid(), "Value", "Float", 100, 0),
-                    new(drawId, "Draw", DirectDrawSchema.KindName, 400, 0, ChildGraph: drawChild)],
+                    new(drawId, "Draw", DirectDrawSchema.KindName, 400, 0, ChildGraph: drawChild)];
+            // Every project file has a history whose current state is the saved graph.
+            var state = new GraphSnapshot(nodes.Select(node =>
+            {
+                var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == node.Kind);
+                return new GraphNodeSnapshot(node.Id, definition.Kind, node.Name, node.X, node.Y, definition.PortType,
+                    definition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters);
+            }).ToArray(), [new(nodeId, drawId, modelPin, "value")]);
+            var project = new LiberaFxProjectDocument
+            {
+                FormatVersion = 1,
+                Nodes = nodes,
                 Connections = [new(nodeId, drawId, modelPin, "value")],
-                // Every project file has a history; the converter reads the graph above, not this entry.
-                History = new(stateId, stateId, Guid.NewGuid(), 1,
-                    [new(stateId, null, null, "Start", "Main", false, new GraphSnapshot([], []))])
+                History = new(stateId, stateId, Guid.NewGuid(), 1, [new(stateId, null, null, "Start", "Main", false, state)])
             };
             File.WriteAllBytes(input, JsonSerializer.SerializeToUtf8Bytes(project));
             var inputBefore = File.ReadAllBytes(input);
