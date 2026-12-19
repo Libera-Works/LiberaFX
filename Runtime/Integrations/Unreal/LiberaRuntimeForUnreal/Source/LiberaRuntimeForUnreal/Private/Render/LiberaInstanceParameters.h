@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "liberafx/LbDrawDescription.h"
+#include "../../../../Shaders/Public/LiberaParams/Parameters.ush" // only #defines: LIBERA FX's own channels and defaults
 
 namespace LiberaInstanceParameters
 {
@@ -13,7 +14,22 @@ inline int32 ExtraFloats(const liberafx::draw::MaterialParameters& parameters, i
     return FMath::Max(today, int32(parameters.endChannel()) - 4);
 }
 
-// Widens instance data of stride floats each (after the colour) to ExtraFloats: the unused channels are 0, the parameters
+// What an instance holds in a custom data vector before its parameters that nothing fills: LIBERA FX's own default, as a
+// material gets when the instance ends before it. The same on the GPU: LiberaUnusedVector in LiberaGpuModelSceneWriter.usf.
+inline FVector4f UnusedVector(int32 vector)
+{
+    const auto float4 = [](double x, double y, double z, double w) { return FVector4f(float(x), float(y), float(z), float(w)); };
+    switch (vector * 4)
+    {
+    case LIBERA_CHANNEL_libera_FlipbookCurrent: return LIBERA_DEFAULT_libera_FlipbookCurrent;
+    case LIBERA_CHANNEL_libera_FlipbookNext: return LIBERA_DEFAULT_libera_FlipbookNext;
+    case LIBERA_CHANNEL_libera_FlipbookTime: return LIBERA_DEFAULT_libera_FlipbookTime;
+    case LIBERA_CHANNEL_libera_ParticleTime: return LIBERA_DEFAULT_libera_ParticleTime;
+    default: return float4(0, 0, 0, 0);
+    }
+}
+
+// Widens instance data of stride floats each (after the colour) to ExtraFloats: the unused vectors are UnusedVector, the parameters
 // come from each instance's output row, outputs + order[i % count] * rowStride (count particles per part, the parts after
 // one another). Without parameters nothing changes. Returns the new stride.
 inline int32 Append(const liberafx::draw::MaterialParameters& parameters, const TArray<double>& outputs, int32 rowStride,
@@ -27,6 +43,11 @@ inline int32 Append(const liberafx::draw::MaterialParameters& parameters, const 
     {
         auto* row = values.GetData() + index * wide;
         if (stride > 0) FMemory::Memcpy(row, extra.GetData() + index * stride, stride * sizeof(float));
+        for (auto vector = FMath::DivideAndRoundUp(stride, 4) + 1; vector < int32(parameters.firstChannel) / 4; ++vector)
+        {
+            const auto unused = UnusedVector(vector);
+            FMemory::Memcpy(row + vector * 4 - 4, &unused, sizeof(unused));
+        }
         parameters.write(outputs.GetData() + SIZE_T(order[index % count]) * rowStride, row + parameters.firstChannel - 4);
     }
     extra = MoveTemp(values);

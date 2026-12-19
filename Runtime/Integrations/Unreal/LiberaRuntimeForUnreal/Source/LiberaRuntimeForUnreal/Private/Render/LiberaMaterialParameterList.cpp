@@ -26,6 +26,7 @@ struct FListFile
 
 FCriticalSection GFilesLock;
 TMap<FString, FListFile> GFiles; // by path on disk
+bool GFlush = false; // a file changed and the engine still has its old text; GFilesLock
 
 // The defines are the values; the comment above them is the meaning and the lanes (MaterialParameterFiles.Names writes both).
 TArray<FParameter> Parse(const FString& owner, const FString& text, const FString& includePath)
@@ -84,7 +85,7 @@ bool Read(const FString& owner, TArray<FParameter>& parameters, FString& path)
     FScopeLock guard(&GFilesLock);
     if (!stat.bIsValid || stat.bIsDirectory)
     {
-        GFiles.Remove(path);
+        GFlush |= GFiles.Remove(path) > 0; // it may come back with another text
         return false;
     }
     const auto include = own ? FString(TEXT("/LiberaGpu/Public/LiberaParams/Parameters.ush")) : TEXT("/LiberaProject/") + owner + TEXT(".ush");
@@ -93,12 +94,17 @@ bool Read(const FString& owner, TArray<FParameter>& parameters, FString& path)
     {
         auto text = FString{};
         if (!FFileHelper::LoadFileToString(text, *path)) return false;
-        const auto changed = file != nullptr;
+        GFlush |= file != nullptr;
         file = &GFiles.Add(path, {stat.ModificationTime, stat.FileSize, Parse(owner, text, include)});
-        // The engine keeps the text and hash of a shader file it has read; materials must see the new one.
-        if (changed && IsInGameThread() && (own || LiberaMapProjectShaders())) FlushShaderFileCache();
     }
     if (!own) LiberaMapProjectShaders();
+    // The engine keeps the text and hash of a shader file it has read; materials must see the new one. A change that another
+    // thread noticed waits here for the next use on the game thread.
+    if (GFlush && IsInGameThread())
+    {
+        GFlush = false;
+        FlushShaderFileCache();
+    }
     parameters = file->Parameters;
     return true;
 }

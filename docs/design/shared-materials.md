@@ -163,6 +163,10 @@ This is the last Godot stage; until then such draws share the shader, not the ma
   offset }`, offset = the first float in the output row (the same for the CPU and GPU programs). Without offset every
   instance holds the default: the project's lower-numbered parameters, so a material that reads one this draw does not pass
   gets its default and not zeros.
+- LIBERA's own parameters below the first block that a draw does not pass (a model has no sprite sheet) show their defaults too.
+  Unity's and Godot's readers return the default for a channel before the first block. Unreal's node gets it only past the end
+  of the instance's custom data, so there the CPU path and the GPU Scene writer put LIBERA's defaults, taken from
+  `Parameters.ush`, in those channels. Channels 20-31 are 0: they are internal.
 - Core reads it into `draw::MaterialParameters` (`Draw` and `gpu_payload::Renderer`): contiguous blocks of four channels from
   `firstChannel`. CPU rows: `MaterialParameters::write`. GPU: the kernel `gpu-instance-parameters` after the instance kernel,
   the same instance order. C ABI: `LIBERA_DRAW_LIST_MATERIAL_PARAMETERS`, `LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS`.

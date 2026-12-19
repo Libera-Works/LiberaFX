@@ -23,10 +23,25 @@ StructuredBuffer<uint> LiberaDrawnSlots;
 uint LiberaSlotVector;
 #if LIBERA_PARAMETERS
 // #300: material parameters, LiberaParameterVectors float4 per instance, the custom data vectors from
-// LiberaFirstParameterVector on. The vectors before them that nothing else fills are 0.
+// LiberaFirstParameterVector on. The vectors before them that nothing else fills hold LIBERA FX's own defaults, as a
+// material gets when the instance ends before them.
+#include "/LiberaGpu/Public/LiberaParams/Parameters.ush"
 StructuredBuffer<float4> LiberaParameters;
 uint LiberaParameterVectors;
 uint LiberaFirstParameterVector;
+
+// The same on the CPU path: LiberaInstanceParameters::UnusedVector.
+float4 LiberaUnusedVector(uint Vector)
+{
+    switch (Vector * 4u)
+    {
+    case LIBERA_CHANNEL_libera_FlipbookCurrent: return LIBERA_DEFAULT_libera_FlipbookCurrent;
+    case LIBERA_CHANNEL_libera_FlipbookNext: return LIBERA_DEFAULT_libera_FlipbookNext;
+    case LIBERA_CHANNEL_libera_FlipbookTime: return LIBERA_DEFAULT_libera_FlipbookTime;
+    case LIBERA_CHANNEL_libera_ParticleTime: return LIBERA_DEFAULT_libera_ParticleTime;
+    default: return 0.0f;
+    }
+}
 #endif
 // #144 stage 5: the instance origin O (double-float); the rows are relative to it.
 float3 LiberaOriginHigh;
@@ -75,7 +90,7 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
 #if LIBERA_PARAMETERS
         for (uint Unused = LiberaExtraVectors + 1u; Unused < LiberaFirstParameterVector; ++Unused)
         {
-            WriteInstanceCustomData(PayloadOffsets, Unused, 0.0f);
+            WriteInstanceCustomData(PayloadOffsets, Unused, LiberaUnusedVector(Unused));
         }
         for (uint Block = 0u; Block < LiberaParameterVectors && (LiberaFirstParameterVector + Block + 1u) * 4u <= LiberaCustomDataCount; ++Block)
         {
