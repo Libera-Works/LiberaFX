@@ -237,7 +237,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     host.activeCpuParticles=nullptr;
     host.started=host.rootEnding=host.rootFinished=host.rootStopped=false;
     host.rootEmissionEnd=host.finishDeadline=std::numeric_limits<double>::infinity();
-    host.finishStart=host.finishLength=0;
+    host.finishStart=host.finishRequestedAt=host.finishLength=0;
     host.rootDestroySent=host.pendingPump=host.rootForced=false;
     host.failure=Result::Ok; host.topologyOutputQuarantined=false;
     host.debugGeneration=generation; host.topologyEpoch=1;

@@ -39,10 +39,10 @@ auto SpawnableHost::finishImpl(double seconds) -> Result {
     return Result::Ok;
   }
   const auto timed = seconds >= 0 && std::isfinite(seconds);
-  if (host.rootEnding && !timed) {
+  if (host.quality.finish.requested && !timed) {
     return Result::Ok;
   }
-  auto result = host.beginFinish(host.rootAge, timed ? seconds : std::numeric_limits<double>::infinity());
+  auto result = host.beginFinish(host.rootAge, timed ? seconds : std::numeric_limits<double>::infinity(), true);
   if (result == Result::Ok) {
     result = host.notifyOwnerDestroy(host.rootAge);
   }
@@ -53,8 +53,10 @@ auto SpawnableHost::finishImpl(double seconds) -> Result {
 }
 
 // Closes the root's emission and starts its finish clock (Finish and the automatic end). A second call keeps the
-// clock; it can only bring the end nearer.
-auto SpawnableHost::Impl::beginFinish(double at, double seconds) -> Result {
+// clock; it can only bring the end nearer. requested: the game called Finish, also when the effect already ends by
+// itself: from here no child of a GPU event is born, so only what lives now is waited for.
+auto SpawnableHost::Impl::beginFinish(double at, double seconds, bool requested) -> Result {
+  const auto first = !rootEnding;
   if (!rootEnding) {
     const auto result = lifecycle->requestNaturalEnd();
     if (result != Result::Ok) {
@@ -63,17 +65,26 @@ auto SpawnableHost::Impl::beginFinish(double at, double seconds) -> Result {
     rootEnding = true;
     markRootEmissionEnd(at);
     finishStart = at;
+  }
+  const auto newlyRequested = requested && !quality.finish.requested;
+  if (newlyRequested) {
+    quality.finish.requested = true;
+    finishRequestedAt = at;
+  }
+  if (first || newlyRequested) {
     // How long the root's own particles can still live: Progress runs over it when no time is given. Instances of
     // Spawnable Groups are not counted, and neither are GPU particles without a known longest lifetime.
-    finishLength = std::max(packageData.rootGpuLifetime, cpuParticles ? cpuParticles->longestRemainingLife() : 0.0);
+    const auto length = std::max(rootGpuEnd() - finishStart,
+        cpuParticles ? at - finishStart + cpuParticles->longestRemainingLife() : 0.0);
+    finishLength = first ? length : std::min(finishLength, length);
   }
   if (std::isfinite(seconds)) {
     const auto deadline = ticks::add(at, ticks::snapDuration(seconds));
-    const auto first = !std::isfinite(finishDeadline);
+    const auto firstTime = !std::isfinite(finishDeadline);
     if (deadline < finishDeadline) {
       finishDeadline = deadline;
       const auto length = deadline - finishStart;
-      finishLength = first ? length : std::min(finishLength, length);
+      finishLength = firstTime ? length : std::min(finishLength, length);
     }
   }
   return publishFinishState(at);
@@ -104,13 +115,24 @@ auto SpawnableHost::Impl::publishFinishState(double at) -> Result {
   return result;
 }
 
+// When the last GPU particle at the root is gone, as far as that is known. An effect that ends by itself still has the
+// children of GPU events to come; after Finish none is born, so only the particles that live at the call count.
+auto SpawnableHost::Impl::rootGpuEnd() const noexcept -> double {
+  const auto all = rootEmissionEnd + packageData.rootGpuLifetime;
+  if (!quality.finish.requested) {
+    return all;
+  }
+  const auto living = finishRequestedAt + packageData.rootGpuFinishLifetime;
+  return packageData.rootGpuLifetimeKnown ? std::min(all, living) : living;
+}
+
 // GPU particles at the root, which the CPU cannot count: they are waited for as long as they can live. Without a known
 // bound only the time given to Finish keeps them.
 auto SpawnableHost::Impl::waitsForRootGpu() const noexcept -> bool {
-  if (packageData.rootGpu && !packageData.rootGpuLifetimeKnown && std::isfinite(finishDeadline)) {
+  if (packageData.rootGpu && !packageData.rootGpuFinishLifetimeKnown && std::isfinite(finishDeadline)) {
     return rootAge < finishDeadline;
   }
-  return packageData.rootGpuLifetime > 0 && rootAge < rootEmissionEnd + packageData.rootGpuLifetime;
+  return packageData.rootGpu && rootAge < rootGpuEnd();
 }
 
 // The time given to Finish is over: what is still left ends without a natural Destroy of its own. Instances leave as

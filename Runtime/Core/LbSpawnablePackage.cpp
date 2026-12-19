@@ -532,8 +532,11 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         // #290: how long the root's GPU particles can outlive emission.
         if (headerFlags & kLbPackageHeaderRootGpuLifetime)
         {
-            if (!reader.readF64(package.rootGpuLifetime) || !std::isfinite(package.rootGpuLifetime) ||
-                package.rootGpuLifetime < 0 || !reader.readBoolean(package.rootGpuLifetimeKnown))
+            const auto read = [&](double& seconds, bool& known) {
+                return reader.readF64(seconds) && std::isfinite(seconds) && seconds >= 0 && reader.readBoolean(known);
+            };
+            if (!read(package.rootGpuLifetime, package.rootGpuLifetimeKnown) ||
+                !read(package.rootGpuFinishLifetime, package.rootGpuFinishLifetimeKnown))
                 return Result::InvalidBinary;
             package.rootGpu = true;
         }

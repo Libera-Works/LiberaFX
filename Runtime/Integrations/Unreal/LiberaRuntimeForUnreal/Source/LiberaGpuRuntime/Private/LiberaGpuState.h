@@ -26,6 +26,7 @@ struct FLiberaGpuFrame
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
+    bool EventSpawnEnded = false; // #290 after Finish the root takes no GPU events any more
     FVector3f Position = FVector3f::ZeroVector;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
     // #128 the gpu-particle Owner Discontinuity rows (FieldMappings rows 16-21): 0 (Happened, Kind, Distance, 0), 1 (Offset, 0), 2-5 the Delta Matrix rows.

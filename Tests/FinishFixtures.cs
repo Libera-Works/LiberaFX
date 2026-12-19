@@ -3,6 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -11,7 +12,9 @@ namespace LiberaFx.Tests;
 //                        End automatically when idle off
 //   finish-forever.lfxp  a GPU burst that never dies
 //   finish-auto.lfxp     a GPU burst of 0.5 s with End automatically when idle on
-// and finish.txt ("<role> <node id>"). In every effect the Update program of each system writes what the particle reads
+//   finish-gpu-rockets.lfxp, finish-cpu-rockets.lfxp   GpuRockets and CpuRockets below, End automatically when idle off
+//   finish-gpu-rockets-auto.lfxp                       the same GPU effect, ending by itself from its first frame
+// and finish.txt ("<role> <node id>"). In the first three the Update program of each system writes what the particle reads
 // from Finish State into its position, (side + Is Finishing, Time Since Finish, Progress) with side = -3 (CPU) or 3
 // (GPU), and the Render Graph shows white x (1 - Progress) in colour and alpha: at the end nothing is visible. Owner Destroy of the
 // instance sends the Output Signal "ownerEnded", On Destroy of the root sends "finished".
@@ -24,11 +27,13 @@ internal static class FinishFixtures
     {
         Directory.CreateDirectory(directory);
         var lines = new List<string>();
-        foreach (var (name, graph) in new[] { ("finish", Graph()), ("finish-forever", Forever()), ("finish-auto", Automatic()) })
+        foreach (var (name, graph) in new[] { ("finish", Graph()), ("finish-forever", Forever()), ("finish-auto", Automatic()),
+            ("finish-gpu-rockets", GpuRockets()), ("finish-gpu-rockets-auto", GpuRockets()), ("finish-cpu-rockets", CpuRockets()) })
         {
             GraphValidator.ValidateDocument(graph);
-            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
-            lines.AddRange(graph.Nodes.Where(node => node.Name is "cpu" or "gpu" or "child").Select(node => $"{name}.{node.Name} {node.Id:D}"));
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(name.EndsWith("rockets-auto", StringComparison.Ordinal)
+                ? EndingByItself(graph) : SpawnableGroupPackage.Compile(graph)));
+            lines.AddRange(graph.Nodes.Where(node => node.Name is "cpu" or "gpu" or "child" or "Rockets" or "Sparks").Select(node => $"{name}.{node.Name!.ToLowerInvariant()} {node.Id:D}"));
         }
         File.WriteAllLines(Path.Combine(directory, "finish.txt"), lines);
         Console.WriteLine($"Finish fixtures written to {directory}.");
@@ -37,6 +42,84 @@ internal static class FinishFixtures
     internal static GraphSnapshot Graph() => Root([Cpu(), Gpu(Life, rate: 30), Child()], automatic: false);
     internal static GraphSnapshot Forever() => Root([Gpu(1_000_000, rate: 0)], automatic: false);
     internal static GraphSnapshot Automatic() => Root([Gpu(AutoLife, rate: 0)], automatic: true);
+
+    // 8 rockets fired at the start and 24 (GPU) or 40 (CPU) sparks of 0.5 s per rocket that dies: the bundled event
+    // samples as one shot. GPU rockets die at 0.3 to 0.65 s and count on the GPU, CPU ones all at 0.5 s.
+    internal static GraphSnapshot GpuRockets()
+    {
+        var graph = ParticleSamples.GpuFireworks();
+        return graph with
+        {
+            AutoDestroyWhenIdle = false,
+            Nodes = graph.Nodes.Select(node =>
+            {
+                if (node.Name != ParticleSamples.GpuFireworksSparks) return node;
+                var state = GpuParticleEditorService.ReadState(node);
+                var spawn = GpuDsl.Compile($$"""
+                    let at = pointSetSample("{{ParticleSamples.GpuFireworksDeaths}}:vertex", floor(spawnIndex / {{ParticleSamples.GpuFireworksPerEvent}}));
+                    @Position = pointSetRead("Position", at);
+                    @Velocity = float3(0, 0, 0);
+                    @Lifetime = 0.5;
+                    @Size = float2(0.08, 0.08);
+                    @Color = float4(1, 0.4, 0.1, 1);
+                    """, "spawn", KernelStage.Spawn);
+                state = state with { Program = state.Program with { Kernels = [spawn, state.Program.Kernels[1]] } };
+                return node with { Parameters = [.. node.Parameters!.Where(item => item.Id != GpuParticleEditorService.ParameterId),
+                    new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))] };
+            }).ToArray()
+        };
+    }
+
+    // The converter keeps an effect alive while an Emission counts events, so today it never ends by itself; Core does end
+    // it without that flag, and waits for the sparks to come.
+    internal static SpawnableGroupPackage EndingByItself(GraphSnapshot graph) =>
+        SpawnableGroupPackage.Compile(graph with { AutoDestroyWhenIdle = true }) with { DynamicEmissionKeepAlive = false };
+
+    internal static GraphSnapshot CpuRockets()
+    {
+        var graph = ParticleSamples.Create("CpuEventFireworks");
+        static GraphNodeSnapshot Short(GraphNodeSnapshot node) => node.Name == "Life" && node.Kind.Value == "Float"
+            ? node with { Parameters = [Parameter("value", "float", 0.5)] }
+            : node.ChildGraph is { } child ? node with { ChildGraph = child with { Nodes = child.Nodes.Select(Short).ToArray() } } : node;
+        static GraphNodeSnapshot Once(GraphNodeSnapshot rockets) => rockets with { ChildGraph = rockets.ChildGraph! with {
+            Nodes = rockets.ChildGraph.Nodes.Select(stage => stage.Kind.Value == "ParticleEmission" ? ParticleEmission.Create(Guid.NewGuid(), 0, 8) : stage).ToArray() } };
+        return graph with
+        {
+            AutoDestroyWhenIdle = false,
+            Nodes = graph.Nodes.Select(node => node.Name == "Rockets" ? Once(Short(node)) : node.Name == "Sparks" ? Short(node) : node).ToArray()
+        };
+    }
+
+    // "Ending an effect with a Signal" in docs/site/signals-and-lifecycle.md. On Start: "launch" (a burst of 0.5 s) and,
+    // 0.5 s later, "flight" (30 per second, without an end). The game's Input Signal "hit": flight's End input (Force
+    // Current) and "explosion" (a burst of 0.5 s). Then nothing is left to do and the effect ends by itself.
+    internal static GraphSnapshot EndedBySignal()
+    {
+        static GraphNodeSnapshot Group(string name, double rate, params GraphNodeSnapshot[] end) => Node("SpawnableGroup") with
+        {
+            Name = name, ChildGraph = new GraphSnapshot([Cpu(AutoLife, rate), .. end], end is [var signal, var force] ? [new(signal.Id, force.Id, "signal", "then")] : [])
+        };
+        static GraphNodeSnapshot Life() => Node("LifeTime", Parameter("seconds", "float", AutoLife));
+        static GraphNodeSnapshot Both() => Node("Sequence", Parameter("outputs", "int", 2));
+        var input = Node("SpawnInputSignal") with { Name = "End" };
+        var launch = Group("launch", 0, Life());
+        var flight = Group("flight", 30, input, Node("ForceCurrent"));
+        var explosion = Group("explosion", 0, Life());
+        var start = Node("OnStart");
+        var started = Both();
+        var delay = Node("Delay", Parameter("seconds", "float", AutoLife));
+        var hit = Node("InputSignal", Parameter("name", "string", "hit"));
+        var wasHit = Both();
+        var destroy = Node("OnDestroy");
+        var finished = Signal("finished");
+        return new GraphSnapshot([launch, flight, explosion, start, started, delay, hit, wasHit, destroy, finished],
+        [
+            new(start.Id, started.Id, "signal", "then"), new(started.Id, launch.Id, "spawn", "then_0"),
+            new(started.Id, delay.Id, "signal", "then_1"), new(delay.Id, flight.Id, "spawn", "then"),
+            new(hit.Id, wasHit.Id, "signal", "then"), new(wasHit.Id, flight.Id, SpawnableGroupSchema.PortId(input.Id), "then_0"),
+            new(wasHit.Id, explosion.Id, "spawn", "then_1"), new(destroy.Id, finished.Id, "signal", "then")
+        ]) with { AutoDestroyWhenIdle = true };
+    }
 
     private static GraphSnapshot Root(GraphNodeSnapshot[] systems, bool automatic)
     {
@@ -94,18 +177,18 @@ internal static class FinishFixtures
             ChildGraph: child);
     }
 
-    internal static GraphNodeSnapshot Cpu()
+    internal static GraphNodeSnapshot Cpu(double life = Life, double rate = 30)
     {
         var kind = Definition("CpuParticle").Kind;
         var child = CpuParticleSchema.CreateChild(kind);
-        return Node("CpuParticle", Parameter("rate", "float", 30d), Parameter("burst", "int", Burst), Parameter("capacity", "int", 256)) with
+        return Node("CpuParticle", Parameter("rate", "float", rate), Parameter("burst", "int", Burst), Parameter("capacity", "int", 256)) with
         {
             Name = "cpu",
             ChildGraph = child with
             {
                 Nodes = child.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) switch
                 {
-                    "CpuParticleSpawn" => node with { ChildGraph = SpawnStage(node.ChildGraph!) },
+                    "CpuParticleSpawn" => node with { ChildGraph = SpawnStage(node.ChildGraph!, life) },
                     "CpuParticleUpdate" => node with { ChildGraph = UpdateStage() },
                     "CpuParticleSpriteDraw" => Faded(node.Kind) with { Id = node.Id, Parameters = [Parameter("assetPath", "string", "builtin:white")] },
                     _ => node
@@ -114,12 +197,12 @@ internal static class FinishFixtures
         };
     }
 
-    private static GraphSnapshot SpawnStage(GraphSnapshot stage)
+    private static GraphSnapshot SpawnStage(GraphSnapshot stage, double seconds)
     {
         var output = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var position = Node("FloatX3", Parameter("value", "vector3", new[] { -Side, 0, 0 }));
         var size = Node("FloatX2", Parameter("value", "vector2", new[] { 0.5, 0.5 }));
-        var life = Node("Float", Parameter("value", "float", Life));
+        var life = Node("Float", Parameter("value", "float", seconds));
         return stage with
         {
             Nodes = [.. stage.Nodes, position, size, life],

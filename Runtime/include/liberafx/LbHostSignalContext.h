@@ -18,6 +18,9 @@ struct EffectFinishState final {
     bool active = false;
     double time = 0;     // effect seconds since Finish (or the automatic end)
     double progress = 0; // 0..1 over the time given to Finish, else over the longest life the root's particles have left
+    // The game called Finish: nothing new is born at the root from the next step on, children of GPU events included.
+    // False while the effect ends by itself; those children are still born then.
+    bool requested = false;
     // As shaders take it: time + 1 while finishing, else 0 (an unset constant reads "not finishing").
     float shaderTime() const noexcept { return active ? static_cast<float>(time + 1) : 0.0f; }
     float shaderProgress() const noexcept { return static_cast<float>(progress); }

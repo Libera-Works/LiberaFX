@@ -11,9 +11,13 @@ namespace LiberaFx.Unity
         public readonly bool Finishing;
         public readonly double Time;
         public readonly double Progress;
+        /// <summary>The game called Finish; false while the effect ends by itself. From then on nothing new is born at
+        /// the effect root.</summary>
+        public readonly bool Requested;
 
-        internal HostFinishState(bool finishing, double time, double progress)
+        internal HostFinishState(bool finishing, double time, double progress, bool requested)
         {
+            Requested = requested;
             Finishing = finishing;
             Time = time;
             Progress = progress;

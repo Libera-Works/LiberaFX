@@ -104,7 +104,7 @@ namespace LiberaFx.Unity
                     {
                         var values = stackalloc double[3];
                         NativeInstance.Check(Native.libera_spawnable_host_finish_state(Alive, values));
-                        return new HostFinishState(values[0] != 0, values[1], values[2]);
+                        return new HostFinishState(values[0] != 0, values[1], values[2], values[0] == 2);
                     }
                 }
 

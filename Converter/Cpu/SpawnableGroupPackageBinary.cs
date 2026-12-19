@@ -142,6 +142,8 @@ public static partial class SpawnableGroupPackageBinary
         {
             writer.Write(gpuLifetime.Seconds);
             writer.Write(gpuLifetime.Known);
+            writer.Write(gpuLifetime.FinishSeconds);
+            writer.Write(gpuLifetime.FinishKnown);
         }
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
@@ -284,8 +286,8 @@ public static partial class SpawnableGroupPackageBinary
         PackageGpuLifetime? rootGpuLifetime = null;
         if ((headerFlags & HeaderRootGpuLifetime) != 0)
         {
-            rootGpuLifetime = new(reader.ReadDouble(), ReadBoolean(reader));
-            if (!double.IsFinite(rootGpuLifetime.Seconds) || rootGpuLifetime.Seconds < 0)
+            rootGpuLifetime = new(reader.ReadDouble(), ReadBoolean(reader), reader.ReadDouble(), ReadBoolean(reader));
+            if (!double.IsFinite(rootGpuLifetime.Seconds) || rootGpuLifetime.Seconds < 0 || !double.IsFinite(rootGpuLifetime.FinishSeconds) || rootGpuLifetime.FinishSeconds < 0)
                 throw new InvalidDataException("Invalid package GPU lifetime.");
         }
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;

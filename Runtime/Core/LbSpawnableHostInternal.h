@@ -676,6 +676,7 @@ struct SpawnableHost::Impl final {
   }
   // #290: when Finish was called, the latest end it was given, and what Progress runs over (0: not known).
   double finishStart = 0;
+  double finishRequestedAt = 0; // when the game called it; finishStart is earlier if the effect already ended by itself
   double finishDeadline = std::numeric_limits<double>::infinity();
   double finishLength = 0;
   bool rootFinished = false;
@@ -1092,10 +1093,11 @@ struct SpawnableHost::Impl final {
   auto advanceStrictDriver() -> Result;
   auto notifyOwnerDestroy(double at) -> Result;
   // #290 (LbSpawnableHostFinish.cpp)
-  auto beginFinish(double at, double seconds) -> Result;
+  auto beginFinish(double at, double seconds, bool requested) -> Result;
   void updateFinishState(double at) noexcept;
   auto publishFinishState(double at) -> Result;
   auto finishTimeOver() const noexcept -> bool { return rootEnding && rootAge >= finishDeadline; }
+  auto rootGpuEnd() const noexcept -> double;
   auto waitsForRootGpu() const noexcept -> bool;
   auto dropRemainingWork() -> Result;
   auto beginAutoEnd(double at) -> Result;

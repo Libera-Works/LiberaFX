@@ -63,6 +63,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     // #109: the live quality tier + 1 for every emitter's simulation (0 = not provided).
     std::uint32_t qualityTier = 0;
     std::array<float, 2> finish{}; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
+    bool finishRequested = false; // #290 the game called Finish: the root takes no GPU events any more
     std::vector<EmitterTemplate> templates;
     // Local Field: every live Spawnable instance (template, instance) → its spawning parent instance (0 = root).
     struct Lineage { NodeId container{}; std::uint64_t instance = 0, parent = 0; };

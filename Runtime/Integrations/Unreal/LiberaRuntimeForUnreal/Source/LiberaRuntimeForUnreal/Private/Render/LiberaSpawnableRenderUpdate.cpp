@@ -441,7 +441,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             }
             // #109: GPU Scalability reads the tier the CPU nodes read (#146: HostQualityTier).
             gpu->SetQualityTier(qualityTier);
-            gpu->SetFinish(FVector2f(finish.shaderTime(), finish.shaderProgress()));
+            gpu->SetFinish(FVector2f(finish.shaderTime(), finish.shaderProgress()),
+                finish.requested && !instance->Container.IsValid()); // a Spawnable instance is not ended by it
             if (const auto* fieldSource = gpu->GetFieldSource())
             {
                 // W6-3: register the system (no points yet) so the next advance can tell whether a

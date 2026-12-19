@@ -1178,8 +1178,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_apply_
    bring the end nearer. QUEUE_REJECTED: drain the events, the next advance continues. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish(
     LiberaSpawnableHostHandle host, double seconds);
-/* The values Finish State nodes read now, for engine GPU work: outValues = is finishing (0 or 1), effect seconds since
-   Finish or the automatic end, progress 0..1. All 0 before. */
+/* The values Finish State nodes read now, for engine GPU work: outValues = is finishing (0 no, 1 the effect
+   ends by itself, 2 the game called Finish), effect seconds since that began, progress 0..1. All 0 before. At 2 nothing new
+   is born at the root: an engine stops taking GPU events for its event spawns there (docs/design/gpu-event-spawn.md). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish_state(
     LiberaSpawnableHostHandle host, double outValues[3]);
 /* At once: no Owner Destroy, no On Destroy, waiting work dropped. Not a Finish of 0 seconds. */

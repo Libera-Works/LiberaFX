@@ -113,8 +113,8 @@ void stopDuringFinish() {
 
 void laterCallOnlyShortens() {
   auto data = package();
-  data.rootGpuLifetime = 100;
-  data.rootGpu = data.rootGpuLifetimeKnown = true;
+  data.rootGpuLifetime = data.rootGpuFinishLifetime = 100;
+  data.rootGpu = data.rootGpuLifetimeKnown = data.rootGpuFinishLifetimeKnown = true;
   auto host = start(std::move(data));
   LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish(8) == Result::Ok);
   LIBERAFX_CHECK(host->advance(3, 2) == Result::Ok && near(host->finishState().time, 2) &&
@@ -126,14 +126,50 @@ void laterCallOnlyShortens() {
   LIBERAFX_CHECK(host->advance(5, 0.1) == Result::Ok && host->rootFinished() && host->finishState().progress == 1);
 }
 
+// GPU particles of 1 s whose events make children of 1 s: 2.1 s when the effect ends by itself, 1 s after Finish.
+void childrenOfGpuEvents(SpawnablePackage data) {
+  data.rootGpuLifetime = 2.1;
+  data.rootGpuFinishLifetime = 1;
+  auto host = start(data);
+  LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish() == Result::Ok && host->finishState().requested);
+  LIBERAFX_CHECK(host->advance(1.9, 0.9) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(2, 0.1) == Result::Ok && host->rootFinished());
+
+  data.autoDestroyWhenIdle = true;
+  host = start(data);
+  LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->advance(0.5, 0.5) == Result::Ok);
+  LIBERAFX_CHECK(host->finishState().active && !host->finishState().requested); // children are still born
+  LIBERAFX_CHECK(host->advance(2.5, 2) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(2.6, 0.1) == Result::Ok && host->rootFinished());
+
+  // Finish while it already ends by itself: from there only what lives is waited for, and Progress never goes back.
+  host = start(data);
+  LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->advance(0.5, 0.5) == Result::Ok);
+  LIBERAFX_CHECK(host->advance(1, 0.5) == Result::Ok && near(host->finishState().progress, 0.5 / 2.1));
+  LIBERAFX_CHECK(host->finish() == Result::Ok && host->finishState().requested && near(host->finishState().time, 0.5) &&
+      near(host->finishState().progress, 0.5 / 1.5));
+  LIBERAFX_CHECK(host->advance(1.9, 0.9) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(2, 0.1) == Result::Ok && host->rootFinished());
+  host = start(data); // late: the automatic end comes first
+  LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->advance(0.5, 0.5) == Result::Ok);
+  LIBERAFX_CHECK(host->advance(2.5, 2) == Result::Ok && host->finish() == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(2.6, 0.1) == Result::Ok && host->rootFinished());
+
+  // Children without a known end (or children of children): Finish knows enough, the automatic end does not.
+  data.autoDestroyWhenIdle = data.rootGpuLifetimeKnown = false;
+  host = start(std::move(data));
+  LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish() == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(2, 1) == Result::Ok && host->rootFinished());
+}
+
 void rootGpuLifetime() {
   auto data = SpawnablePackage{};
   data.packageVersion = formatVersions::kLbSpawnablePackage;
   data.parentBytecode = runtime_test_fixture::promoteSimpleProgram(binary(0));
   data.autoDestroyWhenIdle = false;
   data.rootGpuContainersJson = {'[', '1', ']'};
-  data.rootGpuLifetime = 3;
-  data.rootGpu = data.rootGpuLifetimeKnown = true;
+  data.rootGpuLifetime = data.rootGpuFinishLifetime = 3;
+  data.rootGpu = data.rootGpuLifetimeKnown = data.rootGpuFinishLifetimeKnown = true;
   auto host = start(data);
   LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish() == Result::Ok && !host->rootFinished());
   auto end = 0.0;
@@ -150,8 +186,10 @@ void rootGpuLifetime() {
   LIBERAFX_CHECK(host->advance(3.4, 2.9) == Result::Ok && !host->rootFinished());
   LIBERAFX_CHECK(host->advance(4, 0.6) == Result::Ok && host->rootFinished());
 
-  data.rootGpuLifetime = 0; // no known bound: the end is at once, unless a time is given
-  data.rootGpuLifetimeKnown = false;
+  childrenOfGpuEvents(data);
+
+  data.rootGpuLifetime = data.rootGpuFinishLifetime = 0; // no known bound: the end is at once, unless a time is given
+  data.rootGpuLifetimeKnown = data.rootGpuFinishLifetimeKnown = false;
   host = start(data);
   LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish() == Result::Ok && host->rootFinished());
   host = start(std::move(data));
@@ -188,7 +226,7 @@ void engineQualityAndReuse() {
   for (auto round = 0; round < 2; ++round) { // the second round plays the host the first one finished
     auto lease = SpawnableHostLease{};
     auto *pooled = static_cast<SpawnableHost *>(nullptr);
-    LIBERAFX_CHECK(pool->acquire(lease, pooled) == Result::Ok && !pooled->finishState().active);
+    LIBERAFX_CHECK(pool->acquire(lease, pooled) == Result::Ok && !pooled->finishState().active && !pooled->finishState().requested);
     LIBERAFX_CHECK(pooled->advance(5, 0) == Result::Ok && !pooled->rootFinished());
     LIBERAFX_CHECK(pooled->finish(1) == Result::Ok && !pooled->rootFinished());
     LIBERAFX_CHECK(pooled->advance(6, 1) == Result::Ok && pooled->rootFinished());

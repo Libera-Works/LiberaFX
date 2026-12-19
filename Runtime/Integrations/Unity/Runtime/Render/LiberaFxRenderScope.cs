@@ -406,11 +406,13 @@ namespace LiberaFx.Unity
             {
                 if (fixedSteps == 0) RefreshGpuEmissionWindow(host, localTime);
                 // #109: the live tier GPU Scalability reads (set by the owning component before each update).
-                var finish = host != null ? host.FinishState.ShaderValues : Vector2.zero; // #290 the Render Graphs' Finish State
+                var finish = host != null ? host.FinishState : default; // #290
                 foreach (var gpu in gpuPrograms)
                 {
                     gpu.SetQualityTier(QualityTier);
-                    gpu.SetFinish(finish);
+                    gpu.SetFinish(finish.ShaderValues); // what the Render Graphs read
+                    // A Spawnable instance is not ended by the root's Finish, so its children are still born.
+                    gpu.EventSpawnEnded = rootScope && finish.Requested;
                 }
                 // W6-1/W8: the World Fields this scope's GPU particles read, as of this frame's advance
                 // (none without a host, as in the package verifications).

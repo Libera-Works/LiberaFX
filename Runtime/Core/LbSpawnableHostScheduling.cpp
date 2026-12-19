@@ -305,7 +305,7 @@ auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
   if (result != Result::Ok || std::isfinite(due)) {
     return result;
   }
-  result = beginFinish(at, std::numeric_limits<double>::infinity());
+  result = beginFinish(at, std::numeric_limits<double>::infinity(), false);
   if (result != Result::Ok) {
     return result;
   }

@@ -5,7 +5,8 @@ extends SceneTree
 # and a GPU system at the root, 2 s particles, a 10 s Spawnable instance), finish-forever.lfxp (a GPU burst that never
 # dies) and finish-auto.lfxp (a GPU burst of 0.5 s, End automatically when idle on). Every particle writes what it reads
 # from Finish State into its position, (side + Is Finishing, Time Since Finish, Progress), and its Render Graph shows
-# white x (1 - Progress). Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
+# white x (1 - Progress). finish-gpu-rockets(-auto).lfxp and finish-cpu-rockets.lfxp: 8 rockets whose deaths make 24 (GPU)
+# or 40 (CPU) sparks each. Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
 
 const STEP := 1.0 / 60.0
 const SIDE := 3.0
@@ -41,7 +42,7 @@ func run() -> void:
 	camera.make_current()
 	holder = Node3D.new()
 	root.add_child(holder)
-	if await values_and_fade() and await forever() and await automatic() and await finish_and_stop():
+	if await values_and_fade() and await forever() and await automatic() and await rockets() and await finish_and_stop():
 		print("PASS: Godot Finish waits for GPU particles, fades by Progress, keeps its time and is not Stop")
 		quit(0)
 
@@ -131,6 +132,67 @@ func automatic() -> bool:
 	if not check(frames >= 30 and frames <= 33 and heard == ["finished"], "The automatic end waits for 0.5 s particles: %d frames, %s" % [frames, heard]):
 		return false
 	return done(player)
+
+
+# After Finish no spark is born from the next step on, counted on the GPU or on the CPU; the effect that ends by itself
+# still bursts. GPU rockets die every third step from 0.3 s on, so one of three steps in a row has deaths waiting.
+func rockets() -> bool:
+	for at in [10, 26, 27, 28]:
+		var player: Variant = play("finish-gpu-rockets")
+		if player == null:
+			return false
+		for frame in at:
+			player.advance(STEP)
+		var before := spark_births(player)
+		player.finish()
+		for frame in 40:
+			player.advance(STEP)
+		var after := spark_births(player)
+		print("OBS: GPU sparks born up to Finish after step %d: %d, 40 steps later %d" % [at, before, after])
+		if not check(before == after and (before == 0) == (at == 10) and before < 192 and player.is_playing(),
+				"GPU rockets in the air at Finish do not burst"):
+			return false
+		done(player)
+	var ending: Variant = play("finish-gpu-rockets-auto")
+	if ending == null:
+		return false
+	var births := 0
+	var frames := 0
+	while ending.is_playing() and frames < 400:
+		ending.advance(STEP)
+		frames += 1
+		if frames == 60:
+			births = spark_births(ending)
+	print("OBS: ending by itself: %d GPU sparks born, %d frames" % [births, frames])
+	if not check(births == 192 and frames >= 242 and frames <= 246, "An effect that ends by itself still bursts, and waits for the sparks"):
+		return false
+	done(ending)
+	for finishing in [false, true]:
+		var player: Variant = play("finish-cpu-rockets")
+		if player == null:
+			return false
+		for frame in 20:
+			player.advance(STEP)
+		if finishing:
+			player.finish()
+		var sparks := 0
+		for frame in 20:
+			player.advance(STEP)
+			if player.is_playing():
+				sparks = maxi(sparks, (player.call("_test_read_cpu_particles", ids["finish-cpu-rockets.sparks"]) as PackedFloat64Array).size() / 10)
+		print("OBS: CPU sparks, Finish called %s: %d" % [finishing, sparks])
+		if not check(sparks == (0 if finishing else 320), "CPU rockets burst, and not after Finish"):
+			return false
+		done(player)
+	return true
+
+
+func spark_births(player: Variant) -> int:
+	for index in 2:
+		var state: Dictionary = player.call("_test_read_gpu_particles", index)
+		if state.get("result", -1) == 0 and state["capacity"] == 512:
+			return (state["spawn_state"] as PackedByteArray).decode_u32(12)
+	return -1
 
 
 # The same effect ended by Finish(0) and by Stop.

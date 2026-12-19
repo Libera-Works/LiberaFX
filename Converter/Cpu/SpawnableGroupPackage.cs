@@ -47,8 +47,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
 /// <summary>#290: seconds the root's GPU particles can outlive the end of emission; Known is false when some of them (or
-/// a fluid) have no known longest lifetime, so Seconds covers the others only (game-api.md §6).</summary>
-public sealed record PackageGpuLifetime(double Seconds, bool Known);
+/// a fluid) have no known longest lifetime, so Seconds covers the others only (game-api.md §6). FinishSeconds and
+/// FinishKnown: the same after Finish, where children of GPU events are no longer born.</summary>
+public sealed record PackageGpuLifetime(double Seconds, bool Known, double FinishSeconds, bool FinishKnown);
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
 {
     public const int FormatVersion = LiberaFx.Models.FormatVersions.SpawnablePackage;
@@ -424,7 +425,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
-            RootGpuLifetime = GpuRootLifetime.Of(rootBuild.Graph) is { } gpu ? new(gpu.Seconds, gpu.Unbounded.Count == 0) : null
+            RootGpuLifetime = GpuRootLifetime.Of(rootBuild.Graph) is { } gpu ? new(gpu.Seconds, gpu.Unbounded.Count == 0, gpu.FinishSeconds, gpu.FinishKnown) : null
         };
         return package;
     }

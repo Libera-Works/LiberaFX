@@ -18,6 +18,8 @@ internal static class FinishTests
         Values(library);
         FinishAndStop(library);
         Endings(library);
+        Rockets(library);
+        SignalEnding(library);
         RenderGraphs(library);
         Console.WriteLine("Finish: passed.");
     }
@@ -160,6 +162,68 @@ internal static class FinishTests
         Near(End(FinishFixtures.Automatic(), null), FinishFixtures.AutoLife + 1 / 60.0, "the automatic end waits for the GPU burst");
         static void Near(double actual, double expected, string what) =>
             Require(Math.Abs(actual - expected) < 0.02, $"{what}: ended at {actual}, not {expected}.");
+    }
+
+    // Sparks born from the deaths of rockets: none from the first step after Finish on, and it waits for what lives only.
+    private static void Rockets(string library)
+    {
+        var graph = FinishFixtures.CpuRockets();
+        var sparks = graph.Nodes.Single(node => node.Name == "Sparks").Id;
+        (int Most, double End) Play(int finishAt)
+        {
+            using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
+            session.Advance(0);
+            var most = 0;
+            for (var frame = 1; frame <= 60; frame++)
+            {
+                session.Advance(frame / 60.0, 1 / 60.0);
+                if (frame == finishAt) session.Finish(-1);
+                if (!session.RootVisible) return (most, frame);
+                most = Math.Max(most, session.CpuParticlePositions(sparks).Count);
+            }
+            return (most, double.PositiveInfinity);
+        }
+        Require(Play(0) is { Most: 320 }, "Without Finish 8 rockets burst into 40 sparks each.");
+        Require(Play(20) is { Most: 0, End: 31 }, "A rocket in the air at Finish lives out its life and does not burst.");
+        Require(Play(31) is { Most: 0 }, "Nor does one that died in the step before Finish.");
+        Require(Play(32) is { Most: 320 }, "Sparks born before Finish live on.");
+
+        var gpu = SpawnableGroupPackage.Compile(FinishFixtures.GpuRockets());
+        var life = gpu.RootGpuLifetime!;
+        Require(life is { Known: true, FinishKnown: true } && Math.Abs(life.Seconds - life.FinishSeconds - 0.6) < 1e-3,
+            $"An automatic end also waits for the sparks to come, 0.1 + 0.5 s: {life}.");
+        Require(SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(gpu)).RootGpuLifetime == life, "Both bounds survive the package.");
+        using (var session = new EditorNativeHostSession(gpu, library))
+        {
+            session.Advance(0);
+            session.Advance(0.2, 0.2);
+            session.Finish(-1);
+            Near(EndOf(session, 0.2, 10), 0.2 + life.FinishSeconds, "Finish waits for the rockets only");
+        }
+        using (var session = new EditorNativeHostSession(FinishFixtures.EndingByItself(FinishFixtures.GpuRockets()), library))
+        {
+            session.Advance(0);
+            Near(EndOf(session, 0, 10), 1 / 60.0 + life.Seconds, "the automatic end waits for rockets and sparks");
+        }
+        static void Near(double actual, double expected, string what) =>
+            Require(Math.Abs(actual - expected) < 0.02, $"{what}: ended at {actual}, not {expected}.");
+    }
+
+    // The documented way to end an effect properly: launch, a loop without an end, the game's signal, a burst, the end.
+    private static void SignalEnding(string library)
+    {
+        var graph = FinishFixtures.EndedBySignal();
+        GraphValidator.ValidateDocument(graph);
+        using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
+        session.Advance(0);
+        for (var frame = 1; frame <= 300; frame++) session.Advance(frame / 60.0, 1 / 60.0);
+        Require(session.RootVisible && session.ActiveCount == 1 && !session.ReadFinishState().Finishing, "The loop plays on until the signal.");
+        session.SendSignal(graph.Nodes.Single(node => node.Kind.Value == "InputSignal").Id);
+        session.Advance(301 / 60.0, 1 / 60.0);
+        Require(session.RootVisible && session.ActiveCount == 1, "The loop is gone and the explosion plays.");
+        var end = EndOf(session, 301 / 60.0, 10);
+        Require(Math.Abs(end - 5 - FinishFixtures.AutoLife) < 0.02 && session.GameIoEvents.Select(item => item.PortName).SequenceEqual(["finished"]),
+            $"The effect ends by itself when the explosion is over (at {end}).");
     }
 
     // The CPU evaluator follows the state it is given; the GPU Render Graph reads uniform 66 only where it is wired.

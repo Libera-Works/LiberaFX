@@ -215,7 +215,8 @@ public sealed partial class LiberaFxMcpTools
                 // #290: what Finish without a time waits for, for GPU particles at the effect root.
                 rootGpuLifetime = GpuRootLifetime.Of(snapshot) is { } gpuLife ? new
                 {
-                    seconds = gpuLife.Seconds,
+                    seconds = gpuLife.FinishSeconds,
+                    automaticEndSeconds = gpuLife.Seconds, // with the children of GPU events still to come
                     withoutLongestLifetime = gpuLife.Unbounded,
                     note = gpuLife.Unbounded.Count == 0 ? null
                         : "Finish without a time does not wait for these (give Finish a time, or write a Lifetime with an upper limit), and engines do not play the effect with End automatically when idle on."

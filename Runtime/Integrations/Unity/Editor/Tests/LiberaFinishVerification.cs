@@ -16,6 +16,7 @@ namespace LiberaFx.Unity.Editor
     /// Spawnable instance), finish-forever.lfxp (a GPU burst that never dies) and finish-auto.lfxp (a GPU burst of 0.5 s,
     /// End automatically when idle on). Every particle writes what it reads from Finish State into its position,
     /// (side + Is Finishing, Time Since Finish, Progress), and its Render Graph shows white x (1 - Progress).
+    /// finish-gpu-rockets(-auto).lfxp and finish-cpu-rockets.lfxp: 8 rockets whose deaths make 24 (GPU) or 40 (CPU) sparks.
     /// Run LiberaFx.Unity.Editor.LiberaFinishVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
@@ -155,6 +156,50 @@ namespace LiberaFx.Unity.Editor
             Heard("the automatic end", "finished");
             Done();
 
+            // After Finish no spark is born from the next step on, counted on the GPU or on the CPU; the effect that ends
+            // by itself still bursts. GPU rockets die every third step from 0.3 s on, so one of three steps in a row has
+            // deaths waiting.
+            foreach (var at in new[] { 10, 26, 27, 28 })
+            {
+                Play("finish-gpu-rockets");
+                while (Steps < at) yield return null;
+                var before = SparkBirths();
+                effect.Finish();
+                while (Steps < at + 40) yield return null;
+                var after = SparkBirths();
+                report += $"GPU sparks born up to Finish after step {at}: {before}, 40 steps later {after}\n";
+                Require(before == after && (before == 0) == (at == 10) && before < 192 && !effect.IsRootFinished,
+                    "GPU rockets in the air at Finish do not burst: " + report);
+                Done();
+            }
+            Play("finish-gpu-rockets-auto");
+            var births = 0u;
+            var ending = 0;
+            for (; !effect.IsRootFinished && ending < 400; ++ending)
+            {
+                if (ending == 60) births = SparkBirths();
+                yield return null;
+            }
+            report += $"Ending by itself: {births} GPU sparks born, {ending} frames\n";
+            Require(births == 192 && ending >= 242 && ending <= 246, "An effect that ends by itself still bursts, and waits for the sparks: " + report);
+            Done();
+            foreach (var finishing in new[] { false, true })
+            {
+                Play("finish-cpu-rockets");
+                while (Steps < 20) yield return null;
+                if (finishing) effect.Finish();
+                var sparks = 0u;
+                for (var frame = 0; frame < 20; ++frame)
+                {
+                    yield return null;
+                    if (!effect.IsRootFinished && effect.InspectCpuParticleCount(new NativeSignal(ids["finish-cpu-rockets.sparks"]).Id, out var now) == NativeResult.Ok)
+                        sparks = Math.Max(sparks, now);
+                }
+                report += $"CPU sparks, Finish called {finishing}: {sparks}\n";
+                Require(sparks == (finishing ? 0u : 320u), "CPU rockets burst, and not after Finish: " + report);
+                Done();
+            }
+
             // The same effect ended by Finish(0), by Stop, and by Stop while it finishes.
             Play("finish");
             while (Steps < 5) yield return null;
@@ -185,7 +230,9 @@ namespace LiberaFx.Unity.Editor
             var bytes = File.ReadAllBytes(Path.Combine(directory, name + ".lfxp"));
             if (automatic) bytes[28] = 1; // the package of finish-auto, with particles that live forever
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = ids[name + ".gpu"], spawnRate = name == "finish" ? 30 : 0, sizeScale = 1 } });
+            var systems = name.StartsWith("finish-cpu") ? new string[0] : name.Contains("rockets") ? new[] { ".rockets", ".sparks" } : new[] { ".gpu" };
+            Set(bindings, "gpuPrograms", systems.Select(system => new LiberaFxUnityGpuProgramBinding
+                { nodeId = ids[name + system], spawnRate = name == "finish" ? 30 : 0, sizeScale = 1 }).ToArray());
             var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(name);
@@ -207,6 +254,8 @@ namespace LiberaFx.Unity.Editor
             effect.Stop();
             UnityEngine.Object.DestroyImmediate(effect.gameObject);
         }
+
+        static uint SparkBirths() => effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single(gpu => gpu.HasEventSpawn).ReadSpawnStateForTest()[3];
 
         static Vector3[] GpuParticles()
         {

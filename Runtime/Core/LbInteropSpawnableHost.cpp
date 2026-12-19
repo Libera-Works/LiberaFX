@@ -617,7 +617,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_finish_state(LiberaSpawna
     const auto native = findSpawnableHost(host);
     if (!native) return LIBERA_INVALID_HANDLE;
     const auto state = native->finishState();
-    outValues[0] = state.active ? 1 : 0;
+    outValues[0] = state.requested ? 2 : state.active ? 1 : 0;
     outValues[1] = state.time;
     outValues[2] = state.progress;
     return LIBERA_OK;

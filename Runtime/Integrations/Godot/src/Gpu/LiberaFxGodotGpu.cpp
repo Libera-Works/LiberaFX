@@ -770,7 +770,9 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters)
         {
             auto& resourceOwner = emitter.particleResources();
-            emitter.eventSpawnTake = true; // #212: this frame's first step takes the installed Event Points
+            // #212: this frame's first step takes the installed Event Points. #290: none after Finish at the root; a
+            // Spawnable instance is not ended by it.
+            emitter.eventSpawnTake = !(impl_->finishRequested && emitter.instanceId == 0);
             if (resourceOwner.recordsEvents &&
                 device.buffer_clear(resourceOwner.events, 0, emitter.capacity * 2u * kLbParticleStride) != OK)
                 return fail(error, "Could not clear GPU Event Points", Result::NotReady);
@@ -903,6 +905,7 @@ void PackageGpuRenderer::setQualityTier(int tier) noexcept
 void PackageGpuRenderer::setFinish(const EffectFinishState& finish) noexcept
 {
     impl_->finish = {finish.shaderTime(), finish.shaderProgress()};
+    impl_->finishRequested = finish.requested;
 }
 
 } // namespace liberafx::godot_adapter

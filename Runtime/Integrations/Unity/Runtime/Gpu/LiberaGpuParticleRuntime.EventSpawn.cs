@@ -27,6 +27,9 @@ namespace LiberaFx.Unity
             ResetEventSpawn();
         }
 
+        /// <summary>#290: after Finish no event is taken any more, so no child is born.</summary>
+        internal bool EventSpawnEnded { get; set; }
+
         internal bool HasEventSpawn => spawnState != null;
 
         /// <summary>Tests: reads SpawnState back (16 words).</summary>
@@ -67,7 +70,7 @@ namespace LiberaFx.Unity
         void PrepareEventSpawn(uint hostCount)
         {
             if (spawnState == null) return;
-            var take = eventSpawnInstalled ? EventSpawnTakeEvents : 0u;
+            var take = eventSpawnInstalled && !EventSpawnEnded ? EventSpawnTakeEvents : 0u;
             eventSpawnInstalled = false;
             simulate.SetInt(SpawnCountId, unchecked((int)(hostCount | take)));
             simulate.SetBuffer(prepareSpawnKernel, SpawnStateId, spawnState);

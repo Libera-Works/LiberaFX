@@ -203,10 +203,13 @@ struct SpawnablePackage final {
     std::optional<std::uint32_t> fixedSeed;
     // #251: the compiler's static cost weight (0 = none): orders the first frames before measured time exists.
     std::uint64_t costWeight = 0;
-    // #290: Finish keeps the root this long after emission ends for GPU particles the CPU cannot count. Not known: some
-    // root GPU particles may live forever or a fluid runs there; Finish does not wait for those.
+    // #290: an effect that ends by itself keeps its root this long after emission ends, for GPU particles the CPU cannot
+    // count and the children of their events still to come. Not known: some may live forever or a fluid runs there.
     double rootGpuLifetime = 0;
     bool rootGpuLifetimeKnown = false;
+    // The same for Finish: after it no child is born, so this is the longest own life of any root GPU particle.
+    double rootGpuFinishLifetime = 0;
+    bool rootGpuFinishLifetimeKnown = false;
     bool rootGpu = false; // The block is there: the root has GPU particles or fluids.
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;

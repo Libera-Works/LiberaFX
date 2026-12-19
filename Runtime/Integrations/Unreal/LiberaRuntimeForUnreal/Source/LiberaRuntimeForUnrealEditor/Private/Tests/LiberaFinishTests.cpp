@@ -26,6 +26,7 @@
 // root, 2 s particles, a 10 s Spawnable instance), finish-forever.lfxp (a GPU burst that never dies) and finish-auto.lfxp
 // (a GPU burst of 0.5 s, End automatically when idle on). Every particle writes what it reads from Finish State into its
 // position, (side + Is Finishing, Time Since Finish, Progress), and its Render Graph shows white x (1 - Progress).
+// finish-gpu-rockets(-auto).lfxp and finish-cpu-rockets.lfxp: 8 rockets whose deaths make 24 (GPU) or 40 (CPU) sparks each.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFinishTest, "Libera.Runtime.Finish",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -123,6 +124,22 @@ struct FScene
             }
         }
         return result;
+    }
+
+    // Sparks born so far; -1 without a GPU system of 512 slots.
+    int32 SparkBirths()
+    {
+        TArray<UObject*> objects;
+        GetObjectsWithOuter(Actor, objects, EGetObjectsFlags::None);
+        for (auto* object : objects)
+        {
+            auto* runtime = Cast<ULiberaGpuEffectRuntime>(object);
+            TArray<uint32> state;
+            FString report;
+            if (runtime && runtime->HasRuntimeState() && runtime->GetParticleCapacity() == 512 && runtime->ReadSpawnStateForTest(state, report))
+                return int32(state[3]);
+        }
+        return -1;
     }
 
     // Every CPU and GPU particle read (finishing, time, progress).
@@ -249,6 +266,53 @@ static void Automatic(FScene& scene)
     scene.Done();
 }
 
+// After Finish no spark is born from the next step on, counted on the GPU or on the CPU; the effect that ends by itself
+// still bursts. GPU rockets die every third step from 0.3 s on, so one of three steps in a row has deaths waiting.
+static void Rockets(FScene& scene)
+{
+    auto& test = scene.Test;
+    for (const auto at : {10, 26, 27, 28})
+    {
+        if (!scene.Play(TEXT("finish-gpu-rockets"))) return;
+        scene.Step(at);
+        const auto before = scene.SparkBirths();
+        scene.Effect->Finish();
+        scene.Step(40);
+        const auto after = scene.SparkBirths();
+        test.TestTrue(*FString::Printf(TEXT("GPU rockets in the air at Finish do not burst: after step %d %d sparks were born, 40 steps later %d"),
+            at, before, after), before == after && (before == 0) == (at == 10) && before >= 0 && before < 192 && !scene.Effect->bRootFinished);
+        scene.Done();
+    }
+    if (!scene.Play(TEXT("finish-gpu-rockets-auto"))) return;
+    auto births = 0;
+    auto frames = 0;
+    for (; !scene.Effect->bRootFinished && frames < 400; ++frames)
+    {
+        if (frames == 60) births = scene.SparkBirths();
+        scene.Step();
+    }
+    test.TestTrue(*FString::Printf(TEXT("An effect that ends by itself still bursts, and waits for the sparks: %d born, %d frames"), births, frames),
+        births == 192 && frames >= 242 && frames <= 246);
+    scene.Done();
+    for (const auto finishing : {false, true})
+    {
+        if (!scene.Play(TEXT("finish-cpu-rockets"))) return;
+        scene.Step(20);
+        if (finishing) scene.Effect->Finish();
+        auto sparks = uint32{};
+        for (auto frame = 0; frame < 20; ++frame)
+        {
+            scene.Step();
+            auto now = uint32{};
+            if (!scene.Effect->bRootFinished && scene.Effect->ReadCpuParticleCount(scene.Ids[TEXT("finish-cpu-rockets.sparks")], now) == ELiberaRuntimeResult::Ok)
+                sparks = FMath::Max(sparks, now);
+        }
+        test.TestTrue(*FString::Printf(TEXT("CPU rockets burst, and not after Finish: Finish called %d, %u sparks"), finishing, sparks),
+            sparks == (finishing ? 0u : 320u));
+        scene.Done();
+    }
+}
+
 // The same effect ended by Finish(0), by Stop, and by Stop while it finishes.
 static void FinishAndStop(FScene& scene)
 {
@@ -332,6 +396,7 @@ bool FLiberaFinishTest::RunTest(const FString&)
     LiberaFinishTest::ValuesAndFade(scene);
     LiberaFinishTest::Forever(scene);
     LiberaFinishTest::Automatic(scene);
+    LiberaFinishTest::Rockets(scene);
     LiberaFinishTest::FinishAndStop(scene);
     world->DestroyWorld(false);
     GEngine->DestroyWorldContext(world);

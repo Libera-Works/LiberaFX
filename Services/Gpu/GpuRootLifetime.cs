@@ -5,10 +5,12 @@ namespace LiberaFx.Services.Gpu;
 
 /// <summary>
 /// #290: how long the GPU particles at the effect root can outlive the end of emission (docs/design/game-api.md §6).
-/// The CPU never reads how many are alive, so Finish waits <paramref name="Seconds"/>. <paramref name="Unbounded"/>
-/// names the programs with no known longest lifetime; Finish does not wait for those.
+/// The CPU never reads how many are alive. An effect that ends by itself waits <paramref name="Seconds"/>, the children
+/// of GPU events still to come included; Finish waits <paramref name="FinishSeconds"/>, the longest own life, because no
+/// child is born after it. <paramref name="Unbounded"/> names the programs with no known longest lifetime, which neither
+/// waits for; <paramref name="FinishKnown"/>: every own life is known.
 /// </summary>
-public sealed record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRootLifetime.Program> Unbounded)
+public sealed record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRootLifetime.Program> Unbounded, double FinishSeconds, bool FinishKnown)
 {
     public sealed record Program(Guid NodeId, string Name, bool Fluid);
 
@@ -41,10 +43,12 @@ public sealed record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRootLifeti
             path.Remove(id);
             return last + EventDelay + own[id];
         }
-        var lives = nodes.Select(node => (Node: node, Seconds: Life(node.Id, []) is var life && life <= Longest * 1.001
+        var lives = nodes.Select(node => (Node: node, Seconds: Life(node.Id, []) is var life && Known(life)
             ? life : GpuLifetimeBound.Unknown)).ToArray();
+        static bool Known(double seconds) => seconds <= Longest * 1.001;
         return new(lives.Where(item => double.IsFinite(item.Seconds)).Select(item => item.Seconds).DefaultIfEmpty().Max(),
             lives.Where(item => !double.IsFinite(item.Seconds))
-                .Select(item => new Program(item.Node.Id, item.Node.Name, GpuParticleEditorService.ReadState(item.Node).IsFluid)).ToArray());
+                .Select(item => new Program(item.Node.Id, item.Node.Name, GpuParticleEditorService.ReadState(item.Node).IsFluid)).ToArray(),
+            own.Values.Where(Known).DefaultIfEmpty().Max(), own.Values.All(Known));
     }
 }

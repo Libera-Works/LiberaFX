@@ -315,7 +315,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             if (publish && publish->Desc.Set == EventSpawnSet && publish->Desc.Events != 0 && publish->Snapshots != EventSpawnSeen)
             {
                 EventSpawnSeen = publish->Snapshots;
-                takeEvents = true;
+                takeEvents = !frame.EventSpawnEnded;
             }
     }
     else
