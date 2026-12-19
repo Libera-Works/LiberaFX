@@ -297,19 +297,23 @@ void initialize()
 void release()
 {
     auto& state = store();
-    auto* server = godot::RenderingServer::get_singleton();
-    if (!server || !state.registered) return;
-    if (state.following) server->disconnect("frame_pre_draw", callable_mp_static(&beforeDraw));
-    state.following = false;
-    server->global_shader_parameter_remove(uniformName());
+    if (!state.registered) return;
     state.registered = false;
+    // At the game's end Godot has already cleared the global uniforms and taken the server from the extensions.
+    auto* server = godot::Engine::get_singleton()->has_singleton("RenderingServer") ? godot::RenderingServer::get_singleton() : nullptr;
+    if (server)
+    {
+        if (state.following) server->disconnect("frame_pre_draw", callable_mp_static(&beforeDraw));
+        server->global_shader_parameter_remove(uniformName());
+    }
+    state.following = false;
+    if (state.deviceTexture.is_valid() && server) state.deviceTexture->set_texture_rd_rid(godot::RID{});
     state.noValues.unref();
-    if (state.deviceTexture.is_valid()) state.deviceTexture->set_texture_rd_rid(godot::RID{});
     state.deviceTexture.unref();
     state.imageTexture.unref();
     state.image = {};
     state.rows = 0;
-    gpu_detail::releaseParameterStore(true);
+    if (server) gpu_detail::releaseParameterStore(true);
 }
 
 auto usage() -> Usage
