@@ -250,6 +250,18 @@ $named = & pwsh -NoProfile -File $select -Tests 'godot:signal_value_smoke,suite:
 if ($LASTEXITCODE -or $named -notmatch '(?m)^  \[godot\]' -or $named -notmatch '(?m)^  \[docs-links\]' -or $named -notmatch 'signal_value_smoke' -or $named -match '(?m)^  \[(unity|unreal|dotnet-smoke)\]') {
     $failures.Add("-Tests godot:signal_value_smoke,suite:docs-links does not select exactly these:`n$named")
 }
+# Several names of one kind stay several names, each once; every test of the kind wins over them.
+. (Join-Path $PSScriptRoot 'TestSpecs.ps1')
+foreach ($case in @(
+        @{ Specs = 'unreal:A.One,unreal:A.Two'; Kind = 'unreal'; Expected = 'A.One|A.Two' }
+        @{ Specs = 'dotnet:--a,godot:x,dotnet:--b,dotnet:--a,dotnet:--c'; Kind = 'dotnet'; Expected = '--a|--b|--c' }
+        @{ Specs = 'unity:One'; Kind = 'unity'; Expected = 'One' }
+        @{ Specs = 'godot:x,godot:*,godot:y'; Kind = 'godot'; Expected = '*' })) {
+    $read = (Read-TestSpecs $case.Specs).Tests[$case.Kind]
+    if ($read -isnot [array] -or ($read -join '|') -cne $case.Expected) {
+        $failures.Add("-Tests $($case.Specs) reads the $($case.Kind) tests as '$($read -join '|')' ($($read.GetType().Name)), expected $($case.Expected).")
+    }
+}
 [void](& pwsh -NoProfile -File $select -Tests 'nokind:x' 2>&1 | Out-String)
 if ($LASTEXITCODE -eq 0) { $failures.Add('-Tests accepts a name of an unknown kind.') }
 

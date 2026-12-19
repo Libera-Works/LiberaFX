@@ -25,7 +25,8 @@ function Read-TestSpecs([string[]] $Specs) {
         }
         if (-not $result.Tests.Contains($kind)) { $result.Tests[$kind] = @() }
         if ($result.Tests[$kind] -contains '*') { continue }
-        $result.Tests[$kind] = if ($test -eq '*') { @('*') } else { @($result.Tests[$kind] + $test | Select-Object -Unique) }
+        # @() around the whole if: an if hands out a list of one as its single string, and the next + would join the texts.
+        $result.Tests[$kind] = @(if ($test -eq '*') { '*' } else { @($result.Tests[$kind]) + $test | Select-Object -Unique })
     }
     # The shader-sdk suite leaves its compile step to dotnet-smoke when both run; make sure that run really has it.
     if ($result.Suites.Contains('shader-sdk') -and $result.Tests.Contains('dotnet') -and $result.Tests['dotnet'] -notcontains '*') {
