@@ -16,6 +16,8 @@ using cpu_particle_detail::Callback;
 using cpu_particle_detail::System;
 
 constexpr auto kLbRouteRecordSize = std::size_t{12};
+// ColumnMap::constants keys of an Enum Select's own numbers: no constant pool key has this bit.
+constexpr auto kLbSelectConstant = std::uint64_t{1} << 62;
 
 // Particle parameter operations whose result depends only on the particle, the system's start-of-step snapshots
 // and their inputs, so a block may evaluate them in any order: custom channel and location reads, random
@@ -165,6 +167,83 @@ auto builtinChanges(const CustomNodeDescriptor& descriptor) noexcept -> cpu_part
     return descriptor.typeId[0] == 0x74 ? ValueChange::Constant : ValueChange::Particle;
 }
 
+// #151: the Enum values of a stage program. An Enum comes from a literal (a group's Enum input included), so which branch
+// of an Enum Select runs is known when the plan is built: the nodes of the others are left out, as the interpreter skips
+// them. Current Phase is the one other source; its node keeps the stage on the interpreter.
+struct EnumBranches final {
+    struct Known final {
+        std::uint32_t word = 0, column = 0; // the program value word and the plan column it had then
+        std::int32_t value = 0;
+    };
+    const ProgramView& view;
+    const ColumnMap& map;
+    std::vector<Known> known;
+
+    // The literal in program value word `word`, unless another node took the word since.
+    auto literal(std::uint32_t word, std::int32_t& out) const noexcept -> bool
+    {
+        for (const auto& item : known)
+            if (item.word == word && map.words[word] == item.column)
+            {
+                out = item.value;
+                return true;
+            }
+        return false;
+    }
+    // False when the value of node `source` is not a literal.
+    auto selected(std::uint32_t source, std::int32_t& out) const noexcept -> bool
+    {
+        return source < view.nodeCount && literal(view.value(view.node(source).firstValue).offset, out);
+    }
+    auto contains(std::uint16_t count, std::uint32_t offset, std::int32_t value) const noexcept -> bool
+    {
+        for (auto index = 0u; index < count; ++index)
+            if (readI32(view.bytes + view.enumMetadata + offset + std::size_t{index} * 4) == value) return true;
+        return false;
+    }
+    // Instance::isBranchActive for literal selectors. False when one is not.
+    auto active(std::uint32_t guard, bool& out) const noexcept -> bool
+    {
+        out = true;
+        for (auto depth = 0u; guard != kLbNoInput; ++depth)
+        {
+            auto value = std::int32_t{};
+            if (depth == 64 || guard >= view.branchGuardCount) return false;
+            const auto* record = view.bytes + view.branchGuards + std::size_t{guard} * kLbEnumGuardRecordSize;
+            if (!selected(read32(record), value)) return false;
+            auto matched = contains(read16(record + 28), read32(record + 32), value);
+            if ((read32(record + 24) & 1u) != 0) matched = matched || !contains(read16(record + 30), read32(record + 36), value);
+            out = out && matched;
+            guard = read32(record + 20);
+        }
+        return true;
+    }
+    // What Instance::evaluateEnumSelect copies: a node's value (`source`), else the record's own numbers.
+    auto choose(std::uint32_t node, std::uint32_t& source, const std::uint8_t*& numbers) const noexcept -> bool
+    {
+        for (auto select = 0u; select < view.enumSelectCount; ++select)
+        {
+            const auto* record = view.bytes + view.enumSelects + std::size_t{select} * kLbEnumSelectRecordSize;
+            if (read32(record) != node) continue;
+            auto value = std::int32_t{};
+            if (!selected(read32(record + 4), value)) return false;
+            const auto fallback = read32(record + 8);
+            source = fallback;
+            numbers = record + 36;
+            for (auto item = 0u; item < record[29]; ++item)
+            {
+                const auto* entry = view.bytes + view.enumMetadata + read32(record + 32) + std::size_t{item} * kLbEnumCaseRecordSize;
+                if (readI32(entry) != value) continue;
+                if (read32(entry + 4) != kLbNoInput) source = read32(entry + 4);
+                numbers = entry + 8;
+                break;
+            }
+            return true;
+        }
+        return false;
+    }
+};
+
 auto routeTargets(const ProgramView& view, std::uint32_t source, std::vector<std::uint32_t>& out) -> void
 {
     for (auto index = 0u; index < view.routeCount; ++index)
@@ -195,7 +274,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     if (!nonzero(stage.entry)) return F::NotRun;
     const auto view = ProgramAccess::view(stage.program);
     if (view.bindings == nullptr) return F::CustomNodeState;
-    if (view.enumSelectCount != 0) return F::EnumSelect;
     const auto fail = [&](CpuBatchFallback reason, std::uint32_t node) {
         failNode = node;
         return reason;
@@ -225,6 +303,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     // #151: Compare nodes whose Signal goes somewhere, and the column that tells which particles send it.
     std::vector<std::pair<std::uint32_t, std::uint32_t>> senders;
     std::vector<std::uint32_t> signalNodes, targets;
+    auto branches = EnumBranches{view, map, {}};
     auto entry = kLbNoInput;
     std::uint32_t operandWords[3 + kLbCustomMaxInputs];
     // #270: each column's change class (columns no step defined read as per particle).
@@ -257,7 +336,11 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         auto pure = true;                    // #270: the result depends on the inputs only,
         auto least = ValueChange::Constant;  // or also on something that changes this often
         const auto node = view.node(index);
-        if (node.guard != kLbNoInput) return fail(F::BranchGuard, index);
+        if (auto active = true; node.guard != kLbNoInput)
+        {
+            if (!branches.active(node.guard, active)) return fail(F::BranchGuard, index);
+            if (!active) continue; // its values stay undefined: a step that read them would end the plan
+        }
         if (node.kind == NodeKind::Alias) continue;
         auto count = std::uint8_t{};
         const auto op = operands(view, node, operandWords, count);
@@ -287,7 +370,20 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             step.kind = BatchStepKind::Table;
             step.op = op;
             outputCount = info.resultWords;
+            auto number = std::int32_t{};
+            auto literal = false;
+            if (node.kind == NodeKind::EnumValue && op == static_cast<std::uint16_t>(vm::LbVmOp::MoveI32))
+            {
+                const auto word = operandWords[1];
+                literal = branches.literal(word, number);
+                if (const auto offset = word & ~kLbConstantBit; (word & kLbConstantBit) != 0 && !map.uniform(offset, 1))
+                {
+                    literal = true;
+                    number = wordToInt(view.constantWord(offset));
+                }
+            }
             if (!map.define(operandWords[0], info.resultWords, step.output)) return columns();
+            if (literal) branches.known.push_back({operandWords[0], step.output, number});
             break;
         }
         case NodeKind::Time:
@@ -390,8 +486,37 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             step.auxCount = static_cast<std::uint32_t>(plan.conditionColumns.size());
             break;
         }
+        case NodeKind::EnumSelect:
+        {
+            // No step: the Select's words are the chosen value's columns.
+            auto source = kLbNoInput;
+            const auto* numbers = static_cast<const std::uint8_t*>(nullptr);
+            if (!branches.choose(index, source, numbers)) return fail(F::EnumSelect, index);
+            const auto value = view.value(node.firstValue);
+            const auto words = vmTypeWords(value.type);
+            auto column = std::uint32_t{};
+            if (words == 0 || words > 4 || operandWords[0] > map.words.size() || words > map.words.size() - operandWords[0])
+                return fail(F::EnumSelect, index);
+            if (source != kLbNoInput)
+            {
+                if (source >= view.nodeCount || !map.source(view.value(view.node(source).firstValue).offset, words, column)) return columns();
+            }
+            else
+            {
+                float numberWords[4]{};
+                for (auto word = 0u; word < words; ++word)
+                {
+                    const auto number = readDouble(numbers + std::size_t{word} * 8);
+                    numberWords[word] = value.type == kLbTypeInt32 ? intToWord(static_cast<std::int32_t>(number)) : static_cast<float>(number);
+                }
+                if (!plan.constant(numberWords, words, column)) return columns();
+                map.constants.emplace_back(kLbSelectConstant | column, column);
+            }
+            for (auto word = 0u; word < words; ++word) map.words[operandWords[0] + word] = column + word;
+            continue;
+        }
         default:
-            // Other Logical nodes, Enum Select, Phase Time, Current Phase and Branch Time keep per-instance state.
+            // Other Logical nodes, Phase Time, Current Phase and Branch Time keep per-instance state.
             return fail(F::StatefulNode, index);
         }
         if (pure)
@@ -460,6 +585,12 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             if (queue.size() > view.signalQueueCapacity) return F::SignalFlow;
             const auto [index, mask] = queue.front();
             queue.pop_front();
+            // A node in a branch that does not run drops the Signal.
+            if (auto active = true; view.node(index).guard != kLbNoInput)
+            {
+                if (!branches.active(view.node(index).guard, active)) return fail(F::BranchGuard, index);
+                if (!active) continue;
+            }
             if (std::find(signalNodes.begin(), signalNodes.end(), index) == signalNodes.end()) return fail(F::SignalFlow, index);
             if (index == entry)
             {

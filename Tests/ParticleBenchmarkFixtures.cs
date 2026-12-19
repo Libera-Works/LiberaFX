@@ -58,6 +58,9 @@ internal static class ParticleBenchmarkFixtures
             File.WriteAllText(Path.Combine(directory, "CpuFountain-" + count + ".weight"), fountainPackage.CostWeight.ToString());
             File.WriteAllBytes(Path.Combine(directory, "CpuFountain-aot-" + count + ".lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            if (count == 10000)
+                File.WriteAllBytes(Path.Combine(directory, "CpuBranch-" + count + ".lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BranchVariant(graph), options: referenceOptions)));
             if (count is 1000 or 10000)
                 File.WriteAllBytes(Path.Combine(directory, "CpuMatrix-" + count + ".lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MatrixVariant(graph), options: referenceOptions)));
@@ -126,6 +129,9 @@ internal static class ParticleBenchmarkFixtures
                 // #270: steps every particle shares: constants, the effect's time and the host's quality tier.
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-shared.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(SharedVariant(shortLived), options: referenceOptions)));
+                // #151: Enum Selects and the branches they choose, in both stages.
+                File.WriteAllBytes(Path.Combine(directory, "CpuBranch-signals.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BranchVariant(shortLived), options: referenceOptions)));
                 // ... and with Emit Event, read by a second system's Event Points; the Constraint Solver's settings.
                 foreach (var name in new[] { "CpuCollideRain", "CpuEventRainSplash", "CpuConstraintCloth" })
                     File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
@@ -351,6 +357,74 @@ internal static class ParticleBenchmarkFixtures
             var size = Add("ComposeVector2"); Wire(sum, size, "x"); Wire(first, size, "y");
             var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value");
             edges.Add(new(last.Id, setSize.Id, "signal", "then"));
+            return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
+        }
+        return graph with { Nodes = graph.Nodes.Select(Transform).ToArray() };
+    }
+
+    // #151: two Enum Selects. The first one's chosen branch also holds a Compare node with its Signal and an attribute
+    // write in the stage's Signal chain. The branch the second does not choose divides by zero, sends a Signal and answers
+    // one, so running any part of it shows. A third Select in between uses its own numbers.
+    private static GraphSnapshot BranchVariant(GraphSnapshot graph)
+    {
+        GraphNodeSnapshot Transform(GraphNodeSnapshot stage)
+        {
+            if (CpuParticleSchema.IsContainer(stage.Kind))
+                return stage with { ChildGraph = stage.ChildGraph! with { Nodes = stage.ChildGraph.Nodes.Select(Transform).ToArray() } };
+            if (CpuParticleSchema.Name(stage.Kind) is not ("CpuParticleSpawn" or "CpuParticleUpdate")) return stage;
+            var nodes = stage.ChildGraph!.Nodes.ToList();
+            var edges = stage.ChildGraph.Connections.ToList();
+            GraphNodeSnapshot AddNode(GraphNodeDefinition definition, params (string Id, string Type, object Value)[] parameters)
+            {
+                var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0,
+                    definition.PortType, definition.PortCategory, Parameters: parameters.Select(parameter =>
+                        new NodeParameterSnapshot(parameter.Id, parameter.Type, JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
+                nodes.Add(node); return node;
+            }
+            GraphNodeSnapshot Add(string kind, params (string Id, string Type, object Value)[] parameters) =>
+                AddNode(GraphNodeDefinition.All.Single(item => item.TypeName == kind), parameters);
+            void Wire(GraphNodeSnapshot source, GraphNodeSnapshot target, string input, string? output = null) =>
+                edges.Add(new(source.Id, target.Id, input, output ?? GraphNodeDefinition.All.Single(item => item.Kind == source.Kind).OutputPorts?.FirstOrDefault()?.Id));
+            void Then(GraphNodeSnapshot source, GraphNodeSnapshot target) => edges.Add(new(source.Id, target.Id, "signal", "then"));
+            var tiers = Guid.Parse("4a94e882-39e8-4efb-92c7-180000000040");
+            GraphNodeSnapshot Select() => AddNode(GraphEnumBranchSchema.NodeDefinitions.Single(item => item.PortType == "Float" &&
+                GraphEnumBranchSchema.TryGetSelector(item.Kind, out var type, out _, out _) && type == tiers));
+            var last = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+            GraphNodeSnapshot Literal(int value) => AddNode(GraphEnumBranchSchema.NodeDefinitions.Single(item =>
+                item.Kind.Value == GraphEnumBranchSchema.ValueKind(tiers)), ("value", GraphEnumBranchSchema.EnumPortType(tiers), value));
+            // Each case reads the particle by a node of its own: a node in two regions does not compile.
+            GraphNodeSnapshot Scaled(string kind, double b)
+            {
+                var value = Add(kind, ("b", "float", b)); Wire(Add("CpuParticleId"), value, "a"); return value;
+            }
+            // A case value with a Compare node whose Signal sets the velocity, and a size write for the stage's chain.
+            (GraphNodeSnapshot Value, GraphNodeSnapshot Write) Branch(string kind, double b, double speed)
+            {
+                var value = Scaled(kind, b);
+                var compare = Add(GraphLogicalSchema.CompareKind, ("operation", "enum:" + GraphLogicalSchema.CompareOperatorTypeId.ToString("D"), 5),
+                    ("mode", "enum:" + GraphLogicalSchema.CompareModeTypeId.ToString("D"), 0));
+                Wire(value, compare, "a"); Wire(Add("Float", ("value", "float", .3)), compare, "b");
+                var kick = Add("CpuParticleSetVelocity", ("value", "vector3", new double[] { speed, 2, -.5 }));
+                Wire(compare, kick, "signal", GraphLogicalSchema.EventOutput);
+                var size = Add("ComposeVector2"); Wire(value, size, "x"); Wire(value, size, "y");
+                var write = Add("CpuParticleSetSize"); Wire(size, write, "value");
+                return (value, write);
+            }
+            var first = Select(); Wire(Literal(0), first, "selector");
+            var taken = Branch("Multiply", .01, 1); Wire(taken.Value, first, GraphEnumBranchSchema.CasePortId(0));
+            Wire(Scaled("Multiply", .02), first, "default");
+            var numbers = Select(); Wire(Literal(3), numbers, "selector");
+            Wire(Scaled("Multiply", 3), numbers, GraphEnumBranchSchema.CasePortId(1));
+            var second = Select(); Wire(Literal(2), second, "selector");
+            var failing = Branch("Divide", 0, 9); Wire(failing.Value, second, GraphEnumBranchSchema.CasePortId(1));
+            Wire(Scaled("Multiply", .5), second, "default");
+            var position = Add("ComposeVector3"); Wire(first, position, "x"); Wire(second, position, "y"); Wire(numbers, position, "z");
+            var setPosition = Add("CpuParticleSetPosition"); Wire(position, setPosition, "value");
+            Then(last, setPosition); Then(setPosition, taken.Write);
+            var always = Add(GraphLogicalSchema.CompareKind, ("operation", "enum:" + GraphLogicalSchema.CompareOperatorTypeId.ToString("D"), 4),
+                ("mode", "enum:" + GraphLogicalSchema.CompareModeTypeId.ToString("D"), 1));
+            Wire(Add("CpuParticleAge"), always, "a"); Wire(Add("Float", ("value", "float", 0d)), always, "b");
+            Wire(always, failing.Write, "signal", GraphLogicalSchema.EventOutput);
             return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
         }
         return graph with { Nodes = graph.Nodes.Select(Transform).ToArray() };

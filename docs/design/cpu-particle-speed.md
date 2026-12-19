@@ -2,8 +2,8 @@
 
 Status: stage 0 (baseline) measured 2026-12-15; on 2026-12-16 part 1 (why a stage runs on the interpreter), part 3 (one
 system on several threads) and the first step of part 2 (Spawn Index, World Field, Collide Scene Depth and Nearby
-Particles on the batch path) are done. Next: Logical nodes, Enum Select and branch guards on the batch path (per-particle
-masks), the constraint solver's Signal flow, interpreter blocks of 32 particles. Every stage reports against the
+Particles on the batch path) are done. Compare, Emit Event, the constraint solver's
+Signal and Enum Select followed on 2026-12-19. Next: the other Logical nodes, interpreter blocks of 32 particles. Every stage reports against the
 baseline below.
 
 ## Stage 0: baseline against Niagara's Fountain template
@@ -853,6 +853,19 @@ for `HitFlash`).
 
 `CpuFountain-10000` has no shared step, so it only pays for the changed code of the step loop.
 
-Still on the interpreter: the other Logical nodes (their state also changes while Signals run), Enum Select, branch
-guards and branch clocks, Game I/O outputs, stateful custom nodes. The order of work is in
+### Enum Select (2026-12-19)
+
+In a particle stage an Enum comes from a literal, through a group's Enum input or not; the one other source is Current
+Phase, which keeps its stage on the interpreter. So the plan knows the chosen branch when it is built and needs no masks:
+the nodes of the other branches are left out, as the interpreter skips them, with the Signals they would send or answer,
+and an Enum Select is only a name for the chosen value's columns (`EnumBranches`). Branch clocks can be seen only through
+Branch Time, which also keeps its stage on the interpreter. `CpuBranch-signals` has Compare nodes and Signals in a chosen
+and in an unchosen branch; the unchosen one would divide by zero.
+
+`CpuBranch-10000` (10,000 particles, the same branches), ms per frame under the measure lock, median of five rounds (four
+more were dropped for every build: other work on the machine had slowed them): 15.5 before and 0.158 after on one lane, 15.6
+and 0.065 on eight.
+
+Still on the interpreter: the other Logical nodes (their state also changes while Signals run), Current Phase, Phase
+Time and Branch Time, Game I/O outputs, stateful custom nodes. The order of work is in
 [vm-speed.md](vm-speed.md), "What is left".

@@ -14,6 +14,7 @@ struct ProgramView final {
     std::size_t routes = 0;
     std::uint32_t routeCount = 0;
     std::uint16_t enumSelectCount = 0, branchGuardCount = 0, logicalInstructionCount = 0;
+    std::size_t enumSelects = 0, branchGuards = 0, enumMetadata = 0; // Enum Select and guard records, their case lists
     std::size_t logicalInstructions = 0; // LFLE records, in the order their Signals are sent
     std::uint32_t signalQueueCapacity = 0;
     const CustomNodeBinding* bindings = nullptr;
@@ -64,6 +65,9 @@ struct ProgramAccess final {
         out.routeCount = program.logicalSignalRouteCount_;
         out.enumSelectCount = program.enumSelectCount_;
         out.branchGuardCount = program.branchGuardCount_;
+        out.enumSelects = program.enumSelectRecordsOffset_;
+        out.branchGuards = program.enumGuardRecordsOffset_;
+        out.enumMetadata = program.enumBranchMetadataOffset_;
         out.logicalInstructionCount = program.logicalInstructionCount_;
         out.logicalInstructions = program.logicalInstructionRecordsOffset_;
         out.signalQueueCapacity = program.logicalQueueCapacity_;
