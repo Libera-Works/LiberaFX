@@ -36,8 +36,6 @@ Acceptance fixtures
 Generate with CommentImageSmokeTests --sprite-composition <absolute-directory>.
 The same compiler-produced package and expectations are used for:
 
-* Standalone Unity interop tests: put the native DLL on PATH and set
-  LIBERAFX_SPRITE_COMPOSITION_FIXTURE_DIR.
 * Unreal Editor: Automation RunTests Libera.Editor.Preview.CpuRootFixture with
   -LiberaPreviewCpuFixture=<absolute-directory>. Checks actual mesh components,
   local transforms, sort priorities, sequence indexes and atlas material

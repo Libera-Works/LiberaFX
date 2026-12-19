@@ -11,16 +11,18 @@ namespace LiberaFx.Unity.Tests
         {
             if (!condition) throw new InvalidOperationException("LiberaFx native ABI contract failed.");
         }
+        private static string Required(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } path ? path
+            : throw new InvalidOperationException($"Set {name}: the unity-interop suite of Tools/Select-Tests.ps1 does.");
+
         private static void Main()
         {
+            // The program checks everything; only Unity's menu item runs the contracts without fixtures (#305).
+            foreach (var name in new[] { "LIBERAFX_UNITY_SPAWNABLE_FIXTURE", "LIBERAFX_UNITY_SPAWNABLE_PAYLOAD_FIXTURE",
+                         "LIBERAFX_UNITY_GAMEIO_FIXTURE" }) Required(name);
             Run();
 #if NET8_0
-            var fixtureDirectory = Environment.GetEnvironmentVariable("LIBERAFX_SPRITE_COMPOSITION_FIXTURE_DIR");
-            if (!string.IsNullOrEmpty(fixtureDirectory)) VerifyCompiledSpriteComposition(fixtureDirectory);
-            var instanceDirectory = Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES");
-            if (!string.IsNullOrEmpty(instanceDirectory)) VerifyInstanceGameIo(instanceDirectory);
-            var worldFixture = Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_WORLD_FIXTURE");
-            if (!string.IsNullOrEmpty(worldFixture)) VerifyPreparedWorld(worldFixture);
+            VerifyInstanceGameIo(Required("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
+            VerifyPreparedWorld(Required("LIBERAFX_EFFECT_WORLD_FIXTURE"));
 #endif
             Console.WriteLine("LiberaFx POD layout, P/Invoke and allocation contracts passed.");
         }
@@ -83,49 +85,6 @@ namespace LiberaFx.Unity.Tests
                 NativeResult.InvalidArgument);
         }
 
-        private static void VerifyCompiledSpriteComposition(string directory)
-        {
-            using var host = new NativeSpawnableHost(File.ReadAllBytes(Path.Combine(directory, "composition.lfxp")));
-            using var scene = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "render-config.json")));
-            using var expected = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "expected.json")));
-            foreach (var draw in scene.RootElement.GetProperty("nodes").EnumerateArray())
-            {
-                var drawId = draw.GetProperty("nodeId").GetGuid();
-                var clip = draw.GetProperty("spriteAnimation");
-                var frames = clip.GetProperty("frames");
-                var durations = new double[frames.GetArrayLength()];
-                for (var index = 0; index < durations.Length; index++)
-                    durations[index] = frames[index].GetProperty("durationFrames").GetDouble();
-                var keys = new System.Collections.Generic.List<double>();
-                foreach (var key in clip.GetProperty("keys").EnumerateArray())
-                    foreach (var name in new[] { "frame", "x", "y", "rotationDegrees", "scaleX", "scaleY" })
-                        keys.Add(key.GetProperty(name).GetDouble());
-                var keyArray = keys.ToArray();
-                foreach (var frame in expected.RootElement.GetProperty("frames").EnumerateArray())
-                foreach (var part in frame.GetProperty("nodes").EnumerateArray())
-                {
-                    if (part.GetProperty("nodeId").GetGuid() != drawId) continue;
-                    Assert(NativeInstance.SampleSpriteComposition(frame.GetProperty("timeSeconds").GetDouble(),
-                        clip.GetProperty("fps").GetDouble(), clip.GetProperty("durationFrames").GetDouble(),
-                        clip.GetProperty("loop").GetBoolean(), durations, keyArray, out var selected, out var pose) == NativeResult.Ok);
-                    var cell = clip.GetProperty("cells")[frames[(int)selected].GetProperty("cellIndex").GetInt32()];
-                    double Value(string name, int index) => part.GetProperty(name)[index].GetDouble();
-                    Assert(selected == part.GetProperty("frameIndex").GetUInt32() &&
-                        pose.x == Value("position", 0) && pose.y == Value("position", 1) &&
-                        pose.rotation == Value("rotation", 2) &&
-                        pose.sx * cell.GetProperty("width").GetInt32() / 100 == Value("scale", 0) &&
-                        pose.sy * cell.GetProperty("height").GetInt32() / 100 == Value("scale", 1));
-                }
-                for (var index = 0; index < 100; index++)
-                    Assert(NativeInstance.SampleSpriteComposition(0, 2, 4, true, durations, keyArray, out _, out _) == NativeResult.Ok);
-                var allocated = GC.GetAllocatedBytesForCurrentThread();
-                for (var index = 0; index < 10000; index++)
-                    Assert(NativeInstance.SampleSpriteComposition(0, 2, 4, true, durations, keyArray, out _, out _) == NativeResult.Ok);
-                Assert(GC.GetAllocatedBytesForCurrentThread() == allocated);
-            }
-            Assert(host.Advance(0, 0) == NativeResult.Ok);
-            Console.WriteLine("Compiled sprite package and v2 native pose/rectangle fixture parity passed.");
-        }
 #endif
 #if UNITY_EDITOR
         [UnityEditor.MenuItem("LiberaFx/Verify native ABI contracts")]

@@ -149,6 +149,33 @@
         }
       ]
     },
+    "sample-programs": {
+      "tier": "L0",
+      "title": "Test programs beside the .NET switches (#305): crash recovery across processes, and the Codex Responses sample adapter",
+      "steps": [
+        { "run": ["dotnet", "run", "--project", "Samples/CrashRecoveryChecks/CrashRecoveryChecks.csproj", "-c", "Release"], "env": { "LIBERAFX_DATA_ROOT": "{data}" }, "passPattern": "Isolated process recovery checks passed\\." },
+        { "run": ["dotnet", "run", "--project", "Samples/Extensions.CodexResponses.Tests/Extensions.CodexResponses.Tests.csproj", "-c", "Release"], "passPattern": "Synthetic Responses checks passed\\." }
+      ]
+    },
+    "unity-interop": {
+      "tier": "L2",
+      "title": "The Unity package's C# interop against liberafx_native without Unity (#305): struct layouts, P/Invoke, package payloads, Game I/O, prepared pools",
+      "requires": ["fixtures-regen"],
+      "setup": ["native-build"],
+      "steps": [
+        {
+          "run": ["dotnet", "run", "--project", "Runtime/Integrations/Unity/Tests/LiberaFx.InteropTests.csproj", "-c", "Release", "-p:LiberaFxNative={native}"],
+          "env": {
+            "LIBERAFX_INSTANCE_GAMEIO_FIXTURES": "{fixtures}/gameio",
+            "LIBERAFX_EFFECT_WORLD_FIXTURE": "{fixtures}/batch/CpuFountain-aot-100.lfxp",
+            "LIBERAFX_UNITY_SPAWNABLE_FIXTURE": "{fixtures}/fireworks/Fireworks.lfxp",
+            "LIBERAFX_UNITY_SPAWNABLE_PAYLOAD_FIXTURE": "{fixtures}/spawnable/spawnable.lfxp",
+            "LIBERAFX_UNITY_GAMEIO_FIXTURE": "{fixtures}/adapter/GameIo.lfxp"
+          },
+          "passPattern": "allocation contracts passed\\."
+        }
+      ]
+    },
     "packaging-verify": {
       "parallel": true,
       "tier": "L2",
@@ -413,6 +440,16 @@
       "name": "Documentation",
       "globs": ["docs/**", "README.md", "Tools/Test-DocumentationLinks.ps1"],
       "suites": ["docs-links"]
+    },
+    {
+      "name": "Sample test programs (#305)",
+      "globs": ["Samples/CrashRecoveryChecks/**", "Services/Crash/**", "Samples/Extensions.CodexResponses/**", "Samples/Extensions.CodexResponses.Tests/**"],
+      "suites": ["sample-programs"]
+    },
+    {
+      "name": "Unity interop without Unity (#305)",
+      "globs": ["Runtime/Integrations/Unity/Tests/**", "Runtime/Integrations/Unity/Runtime/Interop/**", "Runtime/include/liberafx/**", "Runtime/Core/**/LbInterop*.cpp"],
+      "suites": ["unity-interop"]
     },
     {
       "name": "Local test runners",
