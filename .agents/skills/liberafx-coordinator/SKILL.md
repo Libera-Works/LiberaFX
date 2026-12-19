@@ -104,7 +104,7 @@ pwsh Tools/LocalCi.ps1 stop                      # after the current run; stop -
 - The batch branch moves by itself when the last review is there. Do not commit to it by hand while a candidate is green: that sends the
   requests back to be tested again. Keep the batch worktree free of local changes; they stop the landing.
 - `-AcceptNotes` is a decision of the coordinator alone, per run; file an issue for each accepted failure.
-- After a request was taken out, the whole selection of the rest runs again (`retest: all`). Settings: `config.json` in the CI's folder.
+- After a request was taken out, the whole selection of the rest runs again (`retest: all`, user, 2026-12-19). Settings: `config.json` in the CI's folder.
 
 **How to hand in** (block for agent briefs; replaces the engine-test lines of §2 once the CI is on):
 

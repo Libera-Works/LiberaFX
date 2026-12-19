@@ -97,7 +97,7 @@ Only failed tests are run again. For each failed test:
 A failure that only two requests make together is found the same way and goes to the later one; the result names what it was tested on.
 A test that does not exist yet on a prefix counts as "does not fail there".
 
-The cause and everything stacked on it are taken out, and the whole selection of the remaining requests runs again (`retest: all`). A
+The cause and everything stacked on it are taken out, and the whole selection of the remaining requests runs again (`retest: all`, confirmed by the user 2026-12-19). A
 test is never skipped because an earlier run passed. `retest: affected` in `config.json` is narrower and off: it repeats only the tests the
 removed change selects, the failed ones and those that had not run. The result says which of the two was used.
 
