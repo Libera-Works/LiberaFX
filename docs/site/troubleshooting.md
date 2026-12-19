@@ -135,7 +135,9 @@ the same id or name, and the wires that find no port are listed (you can also as
 Projects store GPU Particle operators with the name of their node pack
 (`libera.nodes.gpu/Add`). A project saved by an older preview version has only `Add`,
 and the message names the GPU Particle, the node and the operator. Convert the project
-with the script in the LIBERA FX repository (Python 3):
+with this script (Python 3). It is in the LIBERA FX repository, and the
+[release page](https://github.com/Libera-Works/LiberaFX/releases) has it as a
+download that runs by itself (leave out `Tools/` then):
 
 ```
 python Tools/Convert-GpuOperatorNames.py --dry-run "C:\FX\Source"

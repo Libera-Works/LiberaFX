@@ -127,7 +127,9 @@ GPU のノードパック `libera.nodes.gpu` がエンジンのシェーダー�
 
 プロジェクトは、GPU パーティクルの演算をノードパックの名前つき（`libera.nodes.gpu/Add`）で保存します。
 以前のプレビュー版で保存したプロジェクトには `Add` だけが入っています。メッセージには、GPU パーティクル、
-ノード、演算の名前が出ます。LIBERA FX のリポジトリにあるスクリプトで変換してください（Python 3 が必要です）。
+ノード、演算の名前が出ます。次のスクリプトで変換してください（Python 3 が必要です）。LIBERA FX のリポジトリにあり、
+[リリースページ](https://github.com/Libera-Works/LiberaFX/releases)からは、単独で動くものを
+ダウンロードできます（その場合は `Tools/` を省きます）。
 
 ```
 python Tools/Convert-GpuOperatorNames.py --dry-run "C:\FX\Source"
