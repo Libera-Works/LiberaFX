@@ -1563,7 +1563,7 @@ Screen-space Post Process nodes lowered to a native post-process program and com
 | Logic | .NET | `--material-parameters` (smoke), `--material-parameters-ui`, `--project-settings` |
 | Native | ctest | `liberafx_draw_description_tests` |
 | Engine | Unreal | `Libera.Render.MaterialParameters`, `Libera.GPU.CpuSprites.Parity` |
-| Engine | Godot | `material_parameter_smoke` (smoke), `material_parameter_timing_smoke`, `shared_material_smoke` |
+| Engine | Godot | `material_parameter_smoke` (smoke), `shared_material_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run` |
 
 #### Render Targets (`render-targets`)
@@ -2098,3 +2098,5 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--matrix-ui-review` | run by a full .NET pass only (screenshot review capture) |
 | godot | `draw_batching_timing_smoke` | manual measurement, under the measure lock |
 | unity | `LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing` | manual measurement, under the measure lock |
+| godot | `material_parameter_timing_smoke` | manual measurement, under the measure lock |
+| unity | `LiberaFx.Unity.Editor.LiberaMaterialParameterTiming.Run` | manual measurement, under the measure lock |

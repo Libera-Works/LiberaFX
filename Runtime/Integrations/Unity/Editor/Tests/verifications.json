@@ -83,6 +83,7 @@
       "draws": true,
       "timeoutSeconds": 1800,
       "after": "LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run",
+      "manual": true,
       "$comment": "#300 timing: 200 effects of one template per renderer, without and with material parameters, ms per frame in material-parameter-timing.txt (timings only under the measure lock)."
     },
     "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run": {

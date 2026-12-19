@@ -4074,7 +4074,7 @@
         "dotnet": ["--material-parameters", "--material-parameters-ui", "--project-settings"],
         "ctest": ["liberafx_draw_description_tests"],
         "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],
-        "godot": ["material_parameter_smoke", "material_parameter_timing_smoke", "shared_material_smoke"],
+        "godot": ["material_parameter_smoke", "shared_material_smoke"],
         "unreal": ["Libera.Render.MaterialParameters", "Libera.GPU.CpuSprites.Parity"]
       },
       "smoke": {
@@ -5422,6 +5422,8 @@
     {"kind": "dotnet", "name": "--field-ui-review", "reason": "run by a full .NET pass only (screenshot review capture)"},
     {"kind": "dotnet", "name": "--matrix-ui-review", "reason": "run by a full .NET pass only (screenshot review capture)"},
     {"kind": "godot", "name": "draw_batching_timing_smoke", "reason": "manual measurement, under the measure lock"},
-    {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing", "reason": "manual measurement, under the measure lock"}
+    {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing", "reason": "manual measurement, under the measure lock"},
+    {"kind": "godot", "name": "material_parameter_timing_smoke", "reason": "manual measurement, under the measure lock"},
+    {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaMaterialParameterTiming.Run", "reason": "manual measurement, under the measure lock"}
   ]
 }

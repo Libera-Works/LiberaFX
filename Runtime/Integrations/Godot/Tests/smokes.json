@@ -1948,6 +1948,7 @@
       "testHooks": true
     },
     "material_parameter_timing_smoke": {
+      "manual": true,
       "$comment": "#300 timing: 200 CPU and 10 GPU effects of one template without and with material parameters, wall-clock ms per frame (only under the measure lock).",
       "files": [
         {
