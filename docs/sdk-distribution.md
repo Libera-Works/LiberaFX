@@ -310,11 +310,16 @@ To update, close Unreal, back up any local changes outside `Plugins`, and replac
 the entire old `LiberaRuntimeForUnreal` folder instead of merging files. Do not
 delete through a development link: unlink it first without deleting its target.
 
-For a local source export or a guarded update, use the exported adapter's
-`Install-LiberaRuntimeForUnreal.ps1` with an explicit `.uproject`.
+Neither that folder nor the prebuilt plugin needs Python. To install from the repository or from the SDK's `Source` folder,
+or for a guarded update, use the adapter's installer. It needs Python 3.11 or later and no packages, on Windows, macOS and Linux:
+
+```powershell
+python Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject"
+```
+
 It copies the plugin and Core sources into the project;
-`-Update` protects locally modified files. Prefer copy installation for a release;
-`-Link` is an explicit local development convenience, not a redistributable SDK.
+`--update` protects locally modified files. Prefer copy installation for a release;
+`--link` is an explicit local development convenience, not a redistributable SDK.
 The installer does not launch Unreal, build, or edit the project's configuration.
 For a first Windows install, start from a C++ Blank project and build its
 `<ProjectName>Editor` Win64 Development target after installing the plugin.

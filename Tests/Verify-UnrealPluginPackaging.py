@@ -4,10 +4,12 @@
 
 With --unreal-sdk-root the installer of that export updates the project too, and a plain copy of the plugin is checked."""
 import argparse
+import ast
 import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from collections import Counter
@@ -36,8 +38,7 @@ def install(installer: Path, project: Path, *options: str) -> None:
 
 def refuses(reason: str, installer: Path, project: Path, *options: str) -> None:
     done = packaging.install_unreal_plugin(installer, project, *options)
-    said = re.sub(r'\x1b\[[0-9;]*m|[\s|]', '', done.stdout + done.stderr)   # PowerShell colors and wraps what it says
-    check(done.returncode != 0 and re.sub(r'\s', '', reason) in said, f"The installer {' '.join(options)} should refuse with '{reason}': exit {done.returncode}, {done.stdout}{done.stderr}")
+    check(done.returncode == 1 and reason in done.stderr and 'Traceback' not in done.stderr, f"The installer {' '.join(options)} should refuse with '{reason}': exit {done.returncode}, {done.stdout}{done.stderr}")
 
 
 def sources(root: Path, pattern: str) -> list[str]:
@@ -74,7 +75,7 @@ def check_contents(plugin: Path) -> None:
 
 def exported_sdk(sdk: Path, project: Path, plugin: Path, copied: Path) -> None:
     """An SDK's own installer updates the project; the plugin can then be copied by hand."""
-    install(sdk / UNREAL_INSTALLER, project, '-Update')
+    install(sdk / UNREAL_INSTALLER, project, '--update')
     shutil.copytree(files.long_path(plugin), files.long_path(copied))
     for name in ('VERSION.json', 'LICENSE'):
         check((copied / name).read_bytes() == (sdk / name).read_bytes(), f'The copied plugin has another {name} than the SDK.')
@@ -86,7 +87,7 @@ def updates(installer: Path, root: Path, plugin: Path) -> None:
     """An update replaces and removes only what the installer put there and nobody changed."""
     manifest, notes, owned = plugin / MANIFEST, plugin / 'LocalNotes.txt', plugin / NATIVE
     notes.write_text('Project-local content')
-    install(installer, root, '-Update')
+    install(installer, root, '--update')
     check(notes.read_text() == 'Project-local content', 'An update changed a file that is not its own.')
     kept, original = manifest.read_bytes(), owned.read_bytes()
     changed = original + b'\n// Project-local change\n'
@@ -96,10 +97,10 @@ def updates(installer: Path, root: Path, plugin: Path) -> None:
         edit(data['Files'])
         manifest.write_text(json.dumps(data), encoding='utf-8')
     owned.write_bytes(changed)
-    refuses('Locally modified plugin file preserved', installer, root, '-Update')
+    refuses('Locally modified plugin file preserved', installer, root, '--update')
     check(owned.read_bytes() == changed, 'An update overwrote a source that the project changed.')
     with_files(lambda entries: entries.remove(next(entry for entry in entries if entry['Path'].replace('\\', '/') == NATIVE)))
-    refuses('Unowned plugin file preserved', installer, root, '-Update')
+    refuses('Unowned plugin file preserved', installer, root, '--update')
     check(owned.read_bytes() == changed, 'An update overwrote a source that is not its own.')
     owned.write_bytes(original)
     # A wrapper that an older installer generated, when that Core file had no wrapper of its own: it would compile twice.
@@ -108,14 +109,14 @@ def updates(installer: Path, root: Path, plugin: Path) -> None:
     obsolete.parent.mkdir(exist_ok=True)
     obsolete.write_text('#include "HAL/Platform.h"\n#include "Core/LbBuiltinNodes.cpp"\n')
     with_files(lambda entries: entries.append({'Path': str(obsolete.relative_to(plugin)), 'Hash': packaging.sha256(obsolete).upper()}))
-    install(installer, root, '-Update')
+    install(installer, root, '--update')
     check(not obsolete.exists(), 'An unchanged file of an older installation survived the update.')
     check(notes.exists(), 'The cleanup removed a file that is not the installer\'s.')
     check_contents(plugin)
     kept, outside = manifest.read_bytes(), plugin.parent / 'outside.txt'
     outside.write_text('Protected')
     with_files(lambda entries: entries[0].update(Path=str(Path('../outside.txt'))))
-    refuses('Path outside plugin rejected', installer, root, '-Update')
+    refuses('Path outside plugin rejected', installer, root, '--update')
     check(outside.read_text() == 'Protected', 'A manifest entry reached a file outside the plugin.')
     manifest.write_bytes(kept)
 
@@ -126,6 +127,8 @@ def make_fixture(root: Path) -> Path:
     installer = runtime.parent / UNREAL_INSTALLER
     installer.parent.mkdir(parents=True)
     shutil.copy2(paths.REPOSITORY / UNREAL_INSTALLER, installer)
+    (runtime.parent / 'VERSION.json').write_text('{"buildVersion": "fixture"}')
+    (installer.parent / 'USAGE.txt').write_text('fixture')
     for folder in ('Core', 'include'):
         shutil.copytree(real / folder, runtime / folder)
     source = paths.REPOSITORY / UNREAL_INSTALLER
@@ -139,9 +142,18 @@ def make_fixture(root: Path) -> Path:
 
 
 def added_core_file(installer: Path, project: Path, plugin: Path) -> None:
-    install(installer, project, '-Update')
+    install(installer, project, '--update')
+    check(all('fixture' in (plugin / name).read_text() for name in ('VERSION.json', 'USAGE.txt')), 'The plugin lacks the VERSION.json or USAGE.txt of its SDK.')
     texts = [file.read_text() for file in (plugin / WRAPPERS / 'Generated').glob('*.cpp')]
     check(len(texts) == 1 and texts[0] == '#include "HAL/Platform.h"\n#include "Core/PackagingFixture.cpp"\n', f'A Core file without a wrapper gets: {texts}')
+
+
+def make_link(link: Path, target: Path) -> None:
+    if processes.WINDOWS:
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
 
 
 def links(installer: Path, project: Path, plugin: Path) -> None:
@@ -150,23 +162,83 @@ def links(installer: Path, project: Path, plugin: Path) -> None:
     descriptor = project.read_bytes()
     install(installer, project)
     (plugin / NATIVE).write_bytes((live / NATIVE).read_bytes() + b'\n// User edit')
-    refuses('Locally modified plugin file preserved', installer, project, '-Link', '-Update')
+    refuses('Locally modified plugin file preserved', installer, project, '--link', '--update')
     shutil.copy2(live / NATIVE, plugin / NATIVE)
     unowned = plugin / 'Source/ProjectLocal.cpp'
     unowned.write_text('// The project\'s own')
-    refuses('Unowned plugin source preserved', installer, project, '-Link', '-Update')
+    refuses('Unowned plugin source preserved', installer, project, '--link', '--update')
     check(unowned.exists(), 'Linking removed a source that is not the installer\'s.')
     unowned.unlink()
-    install(installer, project, '-Link', '-Update')
+    install(installer, project, '--link', '--update')
     check(packaging.is_link(plugin), 'The development installation is not a link.')
-    install(installer, project, '-Link')
     marker = Path((live / '.libera-core-source-path').read_text(encoding='utf-8-sig').strip())
     check(marker == installer.parents[2], f'The linked plugin takes Core from {marker}.')
+    install(installer, project, '--link')
     (live / NATIVE).write_bytes((live / NATIVE).read_bytes() + b'\n// Live edit')
     check((plugin / NATIVE).read_bytes().endswith(b'// Live edit'), 'An edit of the sources does not show through the link.')
     check(len(list(project.parent.glob('.libera-plugin-backup-*'))) == 1, 'The copy from before was not kept beside Plugins.')
-    refuses('Installing through a link is not supported', installer, project, '-Update')
+    refuses('Installing through a link is not supported', installer, project, '--update')
+    elsewhere = project.parent.parent / 'd/Other.uproject'
+    (elsewhere.parent / 'Plugins').mkdir(parents=True)
+    elsewhere.write_text('{}')
+    make_link(elsewhere.parent / 'Plugins' / PLUGIN, project.parent)
+    refuses('link points elsewhere', installer, elsewhere, '--link')
+    marker = live / '.libera-core-source-path'
+    marker.write_text('somewhere')
+    refuses('already points elsewhere', installer, project, '--link')
+    marker.unlink()
     check(project.read_bytes() == descriptor, 'Linking changed the project file.')
+
+
+def older_manifest(installer: Path, project: Path, plugin: Path) -> None:
+    """An installation of another system or installer: the paths have the other separator."""
+    manifest, notes = plugin / MANIFEST, plugin / 'Source/ProjectLocal.cpp'
+    kept = packaging.read_json(manifest)
+    other = {entry['Path'].replace('\\', '/') if '\\' in entry['Path'] else entry['Path'].replace('/', '\\'): entry['Hash'] for entry in kept['Files']}
+    manifest.write_text(json.dumps({**kept, 'Files': [{'Path': path, 'Hash': digest} for path, digest in other.items()]}), encoding='utf-8-sig')
+    install(installer, project, '--update')
+    check(packaging.read_json(manifest) == kept, 'An update writes another manifest for the same files.')
+    check((plugin / NATIVE).is_file() and not notes.exists(), 'An update of an installation with the other separators lost its files.')
+
+
+def refusals(installer: Path, root: Path, plugin: Path) -> None:
+    """What is refused before anything is written."""
+    project, manifest = root / 'Packaging.uproject', plugin / MANIFEST
+    refuses('The plugin already exists', installer, project)
+    refuses('Use --link --update', installer, project, '--link')
+    kept = manifest.read_bytes()
+    data = json.loads(kept)
+    for reason, text in {'Absolute manifest path rejected': {**data, 'Files': [{'Path': 'C:\\x.txt', 'Hash': ''}]}, 'Duplicate installation manifest path': {**data, 'Files': data['Files'] + data['Files'][:1]},
+                         'Unsupported installation manifest': {**data, 'Version': 2}, 'The installation manifest cannot be read': None}.items():
+        manifest.write_text(json.dumps(text) if text else '{', encoding='utf-8')
+        refuses(reason, installer, project, '--update')
+    manifest.unlink()
+    refuses('no installation manifest', installer, project, '--update')
+    manifest.write_bytes(kept)
+    others = root.parent / 'others'
+    others.mkdir()
+    refuses('exactly one .uproject', installer, others)
+    refuses('is not a .uproject file', installer, others / 'no.uproject')
+    (others / 'x.uproject').write_text('{')
+    refuses('The project file cannot be read', installer, others)
+    (others / 'y.uproject').write_text('{}')
+    refuses('exactly one .uproject', installer, others)
+    check(sorted(file.name for file in others.iterdir()) == ['x.uproject', 'y.uproject'], 'A refused installation wrote into the project.')
+
+
+def pythons(installer: Path, project: Path) -> None:
+    """Python 3.11 without any package is enough; an older one is told so before it meets anything it cannot run."""
+    text = installer.read_text(encoding='utf-8')
+    ast.parse(text, feature_version=(3, 11))
+    ast.parse(text, feature_version=(3, 7))   # an older Python must be able to read the file to say it
+    options = ['--project-path', str(project), '--update']
+    done = subprocess.run([sys.executable, '-I', '-S', '-B', str(installer), *options], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    check(done.returncode == 0, f'The installer needs more than Python alone: {done.stdout}{done.stderr}')
+    older = ('import builtins, sys; sys.version_info = (3, 10, 9, "final", 0); sys.version = "3.10.9 (x)"; real = builtins.__import__\n'
+             'def only_sys(name, *rest):\n    if name != "sys": raise ImportError(name)\n    return real(name, *rest)\n'
+             'code = compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec"); builtins.__import__ = only_sys\nexec(code, {"__name__": "__main__"})')
+    done = subprocess.run([sys.executable, '-I', '-c', older, str(installer), *options], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    check(done.returncode == 1 and done.stderr.startswith('Python 3.11 or later is needed; this is 3.10.9'), f'An older Python ends with {done.returncode}: {done.stdout}{done.stderr}')
 
 
 def verify(root: Path, sdk: Path | None) -> None:
@@ -182,6 +254,14 @@ def verify(root: Path, sdk: Path | None) -> None:
     if sdk:
         exported_sdk(sdk, project, plugin, root / 'c' / PLUGIN)
     updates(installer, project.parent, plugin)
+    older_manifest(installer, project, plugin)
+    refusals(installer, project.parent, plugin)
+    pythons(installer, project)
+    deep = root / '/'.join(['a-folder-with-a-long-name'] * 6) / 'Deep.uproject'   # over 260 characters with the plugin's own paths
+    deep.parent.mkdir(parents=True)
+    deep.write_text('{}')
+    install(installer, deep)
+    check_hashes(Path(files.long_path(deep.parent / 'Plugins' / PLUGIN)))
     check(project.read_bytes() == descriptor, 'The installation changed the project file.')
     fixture = make_fixture(root)
     added_core_file(fixture, project, plugin)
@@ -190,8 +270,9 @@ def verify(root: Path, sdk: Path | None) -> None:
     try:
         links(fixture, projects[1], linked)
     finally:
-        if linked.is_junction():
-            linked.rmdir()
+        for link in (linked, root / 'd/Plugins' / PLUGIN):
+            if link.is_junction():
+                link.rmdir()
     print('The Unreal plugin packages its sources, keeps what is not its own, and links: all checks passed.')
 
 

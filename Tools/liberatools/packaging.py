@@ -20,7 +20,7 @@ from pathlib import Path
 from . import engine_run, files, processes
 
 PLUGIN = 'LiberaRuntimeForUnreal'
-UNREAL_INSTALLER = 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1'
+UNREAL_INSTALLER = 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py'
 BUILD_VERSION = re.compile(r'[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*')
 ENGINES = ('Core', 'Unity', 'Unreal', 'Godot')
 EPIC_GAMES = Path('C:/Program Files/Epic Games')
@@ -255,8 +255,8 @@ def unreal_platform() -> str:
 
 
 def install_unreal_plugin(installer: Path, project: Path, *options: str) -> subprocess.CompletedProcess:
-    """Runs the installer users run (PowerShell until #315 stage 7)."""
-    return subprocess.run(['pwsh', '-NoProfile', '-File', str(installer), '-ProjectPath', str(project), *options], stdin=subprocess.DEVNULL,
+    """Runs the installer users run, with this Python."""
+    return subprocess.run([sys.executable, '-B', str(installer), '--project-path', str(project), *options], stdin=subprocess.DEVNULL,
                           capture_output=True, text=True, encoding='utf-8', errors='replace')
 
 

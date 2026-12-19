@@ -107,7 +107,7 @@
       "Runtime/Integrations/Unity/Tests/**",
       "Runtime/Integrations/Unity/USAGE.txt",
       "Runtime/Integrations/Unity/package.json",
-      "Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1",
+      "Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.*",
       "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/LiberaRuntimeForUnreal.uplugin",
       "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/LiberaShaders.manifest.json",
       "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Resources/Icon128.png",

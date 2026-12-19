@@ -21,8 +21,9 @@ on several systems. No new `.ps1`, `.sh` or `.bat`; the existing ones are ported
 - Python 3.12, standard library only; paths with `pathlib`, child processes with argument lists, never through a shell.
 - What exists on one system only (job objects, junctions, Windows crash dialogs) goes into small functions with a branch per system, not into separate scripts.
 - Port a script whole and delete the old one in the same change, callers, CI and docs included: never two versions of one logic.
-- The Unreal installer that users run (`Install-LiberaRuntimeForUnreal`) is Python too and runs with the Python that ships with Unreal
-  Engine, so users install nothing. Only a small starter that finds that Python and calls the script may be a system script; no logic in it.
+- The Unreal installer (`Install-LiberaRuntimeForUnreal.py`) is run with `python` too (3.11 or later), without starters for one system (user, 2026-12-20).
+  Reason: macOS and Linux usually have Python, and on Windows an installation from the sources is for developers, who can install it. The plugin folders of a
+  release are copied and need no Python.
 - Small fixes to a script that is not ported yet stay in its language.
 - The shared logic is the package `Tools/liberatools/` (engine lock, crash dialogs, captures, skips, Unreal log, Unity templates, test selection and runs); the files in
   `Tools/*.py` are thin commands over it. A script that is still PowerShell calls it through `Tools/LiberaToolsBridge.py`, never a copy of the
@@ -148,7 +149,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
 
 - **Engine.** Develop and test on UE 5.9 (`C:\Program Files\Epic Games\UE_5.9`, the default of `scripts/run-ue-tests.py` and `Tools/Select-Tests.py`); UE 5.8 runs the same tests before a release (the `unreal-5.8` suite, *Engine versions* above).
 - **Project.** Use an isolated copy of the test project in the workspace (for example `G:\libera_agent_test_work_space\ue59\p\MyProject28`, `EngineAssociation` `5.9`), never the user's own project. Its `Plugins/LiberaRuntimeForUnreal` is a junction to the plugin of the checkout or worktree under test, and that plugin folder holds the gitignored `.libera-core-source-path` (the checkout's `Runtime` folder). Junction `Tools/Benchmarks/Unreal/LiberaEngineComparison` there too when the change touches it.
-  - **Set the link up with the installer, not by hand** (2026-12-17): `pwsh Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1 -ProjectPath <uproject folder> -Link` run from the worktree under test (`-Update` replaces an installer-made copy). It makes the junction **and** writes `.libera-core-source-path`; a junction made by hand has no marker, and the build then cannot find the Core sources. The script refuses to repoint a link or marker that points at another checkout: remove the old junction first.
+  - **Set the link up with the installer, not by hand** (2026-12-17): `python Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py --project-path <uproject folder> --link` run from the worktree under test (`--update` replaces an installer-made copy). It makes the junction **and** writes `.libera-core-source-path`; a junction made by hand has no marker, and the build then cannot find the Core sources. The script refuses to repoint a link or marker that points at another checkout: remove the old junction first.
   - Builds of two engine versions share the plugin's `Binaries` and `Intermediate` through the junction. For UE 5.8 use a second project with a copy of the plugin, not the same junction: the `unreal-5.8` suite stages that copy with `scripts/stage-ue-plugin.py`.
 - **Build and run.**
   - Build with `Engine/Build/BatchFiles/Build.bat <Project>Editor Win64 Development -Project=<uproject> -WaitMutex -WarningsAsErrors`. Set `TEMP`/`TMP` and `UE-LocalDataCachePath` (local DDC and Zen data) to folders in the workspace first, so nothing lands on drive C.

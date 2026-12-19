@@ -516,7 +516,7 @@ jobs:
           python Tools/Build-UnrealBinaryPlugin.py --output-directory (Join-Path $env:RUNNER_TEMP 'ue-dryrun') --dry-run --build-version '${{ needs.version.outputs.value }}'
           $project = Join-Path (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'unreal-project')).FullName 'Smoke.uproject'
           Set-Content -LiteralPath $project -Value '{"FileVersion":3,"EngineAssociation":"5.9","Modules":[]}'
-          & (Join-Path $env:RUNNER_TEMP 'sdk/Source/Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1') -ProjectPath $project
+          python (Join-Path $env:RUNNER_TEMP 'sdk/Source/Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py') --project-path $project
           $plugin = Join-Path (Split-Path -Parent $project) 'Plugins/LiberaRuntimeForUnreal'
           Move-Item -LiteralPath $plugin -Destination (Join-Path $env:RUNNER_TEMP 'sdk/LiberaRuntimeForUnreal')
       - name: Build Unity Windows x64 native bridge

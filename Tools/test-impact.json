@@ -412,7 +412,7 @@
     {
       "name": "What the shipped Unreal plugin is built from (Core and its headers select every suite)",
       "globs": [
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/**", "Runtime/Integrations/Unreal/**/*.uplugin", "Runtime/Integrations/Unreal/*.ps1",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/**", "Runtime/Integrations/Unreal/**/*.uplugin", "Runtime/Integrations/Unreal/Install-*",
         "Tools/Export-EngineSdk.*", "Tools/Build-UnrealBinaryPlugin.*", "Tools/liberatools/packaging.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/liberatools/unreal_ship_build.py"
       ],
       "suites": ["unreal-ship"]
@@ -455,7 +455,7 @@
     {
       "name": "Engine package descriptors and installers",
       "globs": [
-        "Runtime/Integrations/Unreal/**/*.uplugin", "Runtime/Integrations/Unreal/**/*.Build.cs", "Runtime/Integrations/Unreal/*.ps1",
+        "Runtime/Integrations/Unreal/**/*.uplugin", "Runtime/Integrations/Unreal/**/*.Build.cs", "Runtime/Integrations/Unreal/Install-*",
         "Runtime/Integrations/Godot/CMakeLists.txt", "Runtime/Integrations/Godot/liberafx.gdextension",
         "Runtime/Integrations/Godot/build_profile.json", "Runtime/Integrations/Godot/plugin.cfg",
         "Runtime/Integrations/Unity/package.json", "Runtime/Integrations/Unity/**/*.asmdef"

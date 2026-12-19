@@ -111,7 +111,7 @@ with its green candidates and warm builds. The two exclude each other through `r
   is held; hand it in again. A commit without `Tools/Select-Tests.py` (from before stage 3) is not tested; rebase it.
 - New: the runner starts itself again when its own scripts changed, `start` keeps nothing of its caller open, and what was taken back can be
   handed in again at once ([local-ci.md](local-ci.md)).
-- The CI's project gets its plugin link from `Install-LiberaRuntimeForUnreal.ps1`, which is PowerShell until stage 5.
+- The CI's project gets its plugin link from `Install-LiberaRuntimeForUnreal.ps1`, which was PowerShell until stage 7.
 - The bridge lost `ue-log`; only `lock-enter` is left, for the scripts of stage 5.
 
 ## Stage 5a: release and packaging
@@ -127,7 +127,19 @@ with its green candidates and warm builds. The two exclude each other through `r
 - `Tests/UnrealInstallerTests.ps1` is gone. Nothing ran it, and it failed, because its list of the C ABI files came from a CMake file that no longer
   names them all. What only it checked (each Core file compiled once, all shaders installed, an old generated wrapper removed) is in `Verify-UnrealPluginPackaging.py`.
 - `Tools/Check-Release.py` is new: it packs, checks and compares a release, which was done by hand before (`Tools/Test-CheckRelease.py`).
-- The installer users run is PowerShell until stage 7; `packaging.install_unreal_plugin` is the one place that calls it.
+- `packaging.install_unreal_plugin` is the one place where the packaging calls the installer.
+
+## Stage 7: the Unreal installer
+
+`Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py` is run with `python` on every system; there is no starter for one system
+(user, 2026-12-20): macOS and Linux usually have Python, and on Windows an installation from the sources is for developers, who can install it.
+The plugin folders of a release, prebuilt or source, are copied and need neither Python nor the installer.
+
+- It stands alone (it ships in the SDK without `Tools/`), needs Python 3.11 or later and no packages, and says so on an older one.
+- The installed files are the same bytes as before. The install manifest keeps its form and this system's separators, so an installation of the old
+  script can be updated by the new one and the other way round; both were tried. Reading accepts either separator.
+- Changed: the copies are not read-only when the sources are; the list of Core files that the module includes is gone, because the wrappers say it.
+- The local CI takes the `.ps1` of a commit from before this stage, if that has no `.py`.
 
 ## The lock and older checkouts
 

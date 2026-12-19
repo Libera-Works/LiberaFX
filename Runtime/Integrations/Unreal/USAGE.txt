@@ -58,22 +58,27 @@ Attaching (#209)
   verify pixels or GPU rendering. Separate D3D11/SM5 acceptance verifies red/green
   vertex-colored pixels and a clear target after Stop for the fixed-up fixture.
 
-Install (PowerShell 7)
-  .\Install-LiberaRuntimeForUnreal.ps1 -ProjectPath "C:\YourProject\YourProject.uproject"
-  Use -Update for a previous installer-managed installation. Modified and
+Install from these sources (needs Python 3.11 or later)
+  A LiberaRuntimeForUnreal folder from a release, prebuilt or source, needs no
+  installer and no Python: copy it into your project's Plugins folder. This
+  installer is for the sources of the repository or of the SDK's Source folder.
+  On Windows, macOS and Linux (some systems call Python python3):
+    python Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject"
+  Use --update for a previous installer-managed installation. Modified and
   conflicting unowned files are preserved; the update stops instead of replacing
   them. Project files and Config are not edited. Build the project yourself.
-  Copying the source plugin folder alone is insufficient: the installer bundles
-  the native Core sources and generates a separate translation unit per source.
+  Copying this plugin folder of the repository by hand is not enough: the
+  installer adds the native Core sources (a release's folder has them) and
+  generates a separate translation unit per source.
   The standalone C ABI bridge (LbInterop.cpp) is not part of the Unreal module.
 
 Linked development installation (no source copying)
-  .\Install-LiberaRuntimeForUnreal.ps1 -ProjectPath "C:\YourProject\YourProject.uproject" -Link
-  Add -Update to convert an installer-managed copy. Changed/unowned source stops
+  python Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject" --link
+  Add --update to convert an installer-managed copy. Changed/unowned source stops
   conversion. The previous directory, including build output, is retained in a
   unique .libera-plugin-backup-* directory outside Plugins. Close UE before switching.
   Windows uses a directory junction (works across drives, no symlink privilege);
-  PowerShell on Linux/macOS uses a directory symbolic link. Hard links are not
+  Linux and macOS use a directory symbolic link. Hard links are not
   suitable for folders and do not follow editor save-by-replacement operations.
   The plugin link points directly to this repository's plugin sources. An ignored
   .libera-core-source-path file points UBT at the live native Core/include directories.
@@ -85,7 +90,7 @@ Linked development installation (no source copying)
   Binaries/Intermediate in the linked source plugin are ignored by Git. Projects
   sharing this link also share plugin build output; avoid simultaneous/different
   engine builds of that shared directory. Use copy installs for isolated builds.
-  Run -Link again safely to check/reuse the link. Copy -Update refuses links.
+  Run --link again safely to check/reuse the link. Copy --update refuses links.
   For packaging/distribution, install a fresh copy into a separate project: the
   copy installer still bundles Core and does not ship the machine-local marker.
 

@@ -90,6 +90,9 @@ Unreal を終了し、同じビルド番号の `LiberaRuntimeForUnreal` フォ�
   プロジェクトの **Editor target** を再ビルドして起動します。対応しているのは UE 5.8 と UE 5.9 です。
   UE 5.7 など古いバージョン向けのコードがソースに残っていることがありますが、ビルドも確認もしておらず、
   コンパイルできない場合があります。
+- どちらも Python は不要です。LIBERA FX のリポジトリや SDK の `Source` フォルダーから導入する場合だけ、
+  Python 3.11 以降が必要です（どの OS でも同じ）。`Runtime/Integrations/Unreal` で次を実行します:
+  `python Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject"`
 
 [導入・検証環境の詳細](engine-integration.md)も確認してください。
 
