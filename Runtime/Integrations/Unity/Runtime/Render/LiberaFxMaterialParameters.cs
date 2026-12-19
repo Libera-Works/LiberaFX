@@ -57,25 +57,43 @@ namespace LiberaFx.Unity
             return result;
         }
 
-        /// <summary>Whether the material's shader reads parameters (it includes a Parameters.hlsl or uses a Libera Parameter sub graph).</summary>
-        internal static bool Reads(Material material) => material && material.HasBuffer(BufferId);
+        // Unity does not say which buffers a shader declares (Material.HasBuffer is true only after SetBuffer), so a draw that
+        // passes parameters always binds them. A model's colour in an effect that passes none needs this mark: a hidden
+        // property of the shader (Shader Graph: a Float property with this reference name).
+        private static readonly int MarkId = Shader.PropertyToID("_LiberaReadsParameters");
 
-        internal static bool Reads(IReadOnlyList<Material> materials)
+        internal static bool Marked(Material material) => material && material.HasProperty(MarkId);
+
+        internal static bool Marked(IReadOnlyList<Material> materials)
         {
             for (var index = 0; index < (materials?.Count ?? 0); ++index)
-                if (Reads(materials[index])) return true;
+                if (Marked(materials[index])) return true;
             return false;
         }
 
-        private static readonly HashSet<Material> unread = new HashSet<Material>();
+        /// <summary>For messages only: the shader is marked or, in the editor, its files include a parameter list.</summary>
+        internal static bool Reads(Material material)
+        {
+            if (!material) return false;
+#if UNITY_EDITOR
+            return Marked(material) || LiberaFxMaterialParameterFiles.IncludedBy(material.shader);
+#else
+            return Marked(material);
+#endif
+        }
 
-        /// <summary>A renderer passes parameters to materials that read none: said once per material.</summary>
+        private static readonly HashSet<string> unread = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>The editor says once per shader that a renderer passes parameters to a material that reads none.</summary>
         internal static void WarnUnread(LiberaFxMaterialParameters parameters, IReadOnlyList<Material> materials, string renderer)
         {
-            if (parameters == null || materials == null || materials.Count == 0 || Reads(materials)) return;
-            if (materials[0] && unread.Add(materials[0]))
-                Debug.LogWarning("LiberaFX: " + renderer + " passes material parameters, but the shader of '" + materials[0].name +
+#if UNITY_EDITOR
+            if (parameters == null || materials == null || materials.Count == 0 || !materials[0]) return;
+            foreach (var material in materials) if (Reads(material)) return;
+            if (unread.Add(materials[0].shader.name))
+                Debug.LogWarning("LiberaFX: " + renderer + " passes material parameters, but the shader '" + materials[0].shader.name +
                     "' reads none (LIBERA_PARAMETER, or the sub graph Libera Parameter).", materials[0]);
+#endif
         }
 
         // What every shader reads where no draw binds parameters (a mesh without LIBERA FX, an effect without parameters): no
@@ -274,6 +292,39 @@ namespace LiberaFx.Unity
             if (found != channel)
                 throw new InvalidOperationException("Material parameter '" + fullName + "' has channel " + channel + " in the effect and " + found +
                     " in " + path + "." + remedy);
+        }
+
+        private static readonly Dictionary<Shader, bool> included = new Dictionary<Shader, bool>();
+
+        /// <summary>Whether the shader's source files include a parameter list (or use its sub graph).</summary>
+        internal static bool IncludedBy(Shader shader)
+        {
+            if (!shader) return false;
+            if (included.TryGetValue(shader, out var known)) return known;
+            var path = UnityEditor.AssetDatabase.GetAssetPath(shader);
+            var result = false;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // A Shader Graph's dependencies name its sub graphs' files; a text shader's do not name its includes.
+            foreach (var file in string.IsNullOrEmpty(path) ? Array.Empty<string>() : UnityEditor.AssetDatabase.GetDependencies(path, true))
+                if (file.EndsWith(".shader", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".hlsl", StringComparison.OrdinalIgnoreCase))
+                    result = result || Includes(file, seen);
+            return included[shader] = result;
+        }
+
+        private static bool Includes(string file, HashSet<string> seen)
+        {
+            var full = System.IO.Path.GetFullPath(file);
+            if (file.StartsWith("Packages/com.unity.", StringComparison.Ordinal) || !seen.Add(full) || !System.IO.File.Exists(full)) return false;
+            foreach (var line in System.IO.File.ReadAllLines(full))
+            {
+                if (line.IndexOf("LIBERA_PARAMETER_READER", StringComparison.Ordinal) >= 0) return true;
+                var text = line.TrimStart();
+                if (!text.StartsWith("#include", StringComparison.Ordinal)) continue;
+                var parts = text.Split('"');
+                if (parts.Length < 3) continue;
+                if (Includes(parts[1], seen) || Includes(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full), parts[1]), seen)) return true;
+            }
+            return false;
         }
 
         private static Dictionary<string, int> Channels(string owner, out string path)

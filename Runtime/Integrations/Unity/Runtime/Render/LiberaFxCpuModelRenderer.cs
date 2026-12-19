@@ -32,7 +32,7 @@ namespace LiberaFx.Unity
         private readonly Matrix4x4 pivot = Matrix4x4.identity;
         private readonly LiberaFxProceduralResource pixelMaterial;
         private Material ownedMaterial;
-        // #300: a material reads parameters (the Render Graph colour is one); the CPU path's rows, one per drawn particle.
+        // #300: the draw passes parameters, or a material asks for the colour (the mark); the CPU path's rows, one per drawn particle.
         private bool readsParameters;
         private LiberaFxParameterRows parameterRows;
         internal IReadOnlyList<Material> Materials => materials ?? Array.Empty<Material>();
@@ -84,7 +84,7 @@ namespace LiberaFx.Unity
             zSlot = renderGraph.Require("zAxis", 3);
             scaleSlot = renderGraph.Require("scale", 3);
             colorSlot = renderGraph.Require("color", 4);
-            readsParameters = LiberaFxMaterialParameters.Reads(materials); // #300
+            readsParameters = definition.materialParameters != null || LiberaFxMaterialParameters.Marked(materials); // #300
             LiberaFxMaterialParameters.WarnUnread(definition.materialParameters, materials, "Model " + definition.nodeId);
             CreateGpuRoute(); // #285 stage 2
         }

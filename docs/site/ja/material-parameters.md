@@ -104,7 +104,9 @@ float4 frag(v2f i) : SV_Target { return float4(i.glow.rgb * i.glow.w, 1); }
 インクルードします（[エンジン連携](engine-integration.md)）。LIBERA FX の名前を使うときは、
 `Runtime/LiberaParams/Parameters.hlsl` をインクルードして
 `LIBERA_PARAMETER(libera, ParticleTime, v.liberaRow)` と書きます。CPU モデルは、このために
-メッシュの UV チャンネル 6 を使います。もともと UV チャンネル 6 を持つモデルは、パーティクルを
+メッシュの UV チャンネル 6 を使います。ほかのパラメーターを渡さないエフェクトで、モデルの
+`libera.params/Color` を読むには、シェーダーに `_LiberaReadsParameters` という隠した Float
+プロパティを付けます。もともと UV チャンネル 6 を持つモデルは、パーティクルを
 1 つずつ描き、統計にその理由が出ます。
 
 ### Godot {#godot}

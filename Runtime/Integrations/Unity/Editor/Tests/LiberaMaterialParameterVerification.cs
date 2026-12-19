@@ -115,7 +115,7 @@ namespace LiberaFx.Unity.Editor
             var root = AssetDatabase.FindAssets("LiberaGpuModel").Select(AssetDatabase.GUIDToAssetPath)
                 .First(path => path.EndsWith("/Runtime/LiberaGpuModel.hlsl", StringComparison.Ordinal)).Replace("/LiberaGpuModel.hlsl", "");
             return @"Shader ""Hidden/LiberaFxCheck/Parameters " + name + @""" {
-SubShader { Tags { ""RenderType""=""Opaque"" } Pass { Cull Off CGPROGRAM
+" + (instances != null ? "" : "Properties { [HideInInspector] _LiberaReadsParameters(\"\", Float) = 1 }\n") + @"SubShader { Tags { ""RenderType""=""Opaque"" } Pass { Cull Off CGPROGRAM
 #pragma target 4.5
 #pragma vertex vert
 #pragma fragment frag
@@ -216,6 +216,8 @@ ENDCG } } }
                 foreach (var package in new[] { "parameters-cpu-sprite", "parameters-gpu-model" })
                 {
                     var (component, result) = Configure(package, Bindings(package, Cube(false), null));
+                    component.gameObject.SetActive(true);
+                    if (result == NativeResult.Ok) result = component.Play(); // the package is read when it plays
                     var message = component.LastError ?? "";
                     Check(result != NativeResult.Ok && message.Contains("studio.params/Glow"), package + " is refused by name: " + result + " " + message);
                     Object.DestroyImmediate(component.gameObject);

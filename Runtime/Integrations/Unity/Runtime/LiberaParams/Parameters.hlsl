@@ -7,6 +7,8 @@
 // UNITY_SETUP_INSTANCE_ID when the shader draws sprites or GPU models),
 //     float4 value = LIBERA_PARAMETER(<owner>, <Name>, v.liberaRow);
 // and pass the value on to the fragment function. Include this file after LiberaSprite.hlsl or LiberaGpuModel.hlsl.
+// A model's libera.params/Color in an effect that passes no parameter needs the property
+//     [HideInInspector] _LiberaReadsParameters("", Float) = 1
 // It needs #pragma target 4.5. A parameter the effect does not pass, and a mesh LIBERA FX does not draw, give the default.
 #ifndef LIBERA_PARAMETER_READER
 #define LIBERA_PARAMETER_READER

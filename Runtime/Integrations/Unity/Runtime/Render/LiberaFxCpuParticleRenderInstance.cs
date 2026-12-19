@@ -143,8 +143,7 @@ namespace LiberaFx.Unity
                 instance.sizeSlot = instance.renderGraph.Require("size", 2);
                 instance.colorSlot = instance.renderGraph.Require("color", 4);
                 instance.spriteMaterial = new LiberaFxSpriteMaterialInstance(definition.spriteMaterial, false, proceduralResources, metresPerUnit);
-                instance.readsParameters = definition.materialParameters != null &&
-                    LiberaFxMaterialParameters.Reads(instance.spriteMaterial.material);
+                instance.readsParameters = definition.materialParameters != null;
                 LiberaFxMaterialParameters.WarnUnread(definition.materialParameters, new[] { instance.spriteMaterial.material }, "Sprite " + definition.nodeId);
                 instance.quad = CreateQuad();
                 var prepared = definition.spriteMaterial;

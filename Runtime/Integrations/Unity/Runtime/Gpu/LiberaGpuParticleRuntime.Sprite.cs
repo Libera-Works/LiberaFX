@@ -54,12 +54,12 @@ namespace LiberaFx.Unity
             ConfigureParameters(new[] { next.material });
         }
 
-        // #300: only a draw with parameters whose material reads them writes and binds their rows.
+        // #300: only a draw with parameters writes and binds their rows.
         void ConfigureParameters(Material[] materials)
         {
             LiberaFxMaterialParameters.WarnUnread(gpuProgram.materialParameters, materials, "GPU Particle " + name);
             parameterRows?.Dispose();
-            parameterRows = gpuProgram.materialParameters != null && LiberaFxMaterialParameters.Reads(materials) ? new LiberaFxParameterRows(gpuProgram.materialParameters) : null;
+            parameterRows = gpuProgram.materialParameters != null ? new LiberaFxParameterRows(gpuProgram.materialParameters) : null;
         }
 
         // After the instance kernel, over the same outputs and order.

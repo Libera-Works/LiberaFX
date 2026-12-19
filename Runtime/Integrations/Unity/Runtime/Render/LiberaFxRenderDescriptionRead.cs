@@ -150,7 +150,8 @@ namespace LiberaFx.Unity
                     case NativeDescriptions.DrawModel:
                         var prepared = ResolveCpuModel(description, draw, own);
                         if (prepared.cpuSpriteGpu != null && prepared.proceduralModel == null &&
-                            LiberaFxCpuModelExpansion.Unsupported(prepared.model.mesh, LiberaFxMaterialParameters.Reads(prepared.model.materials)) ==
+                            LiberaFxCpuModelExpansion.Unsupported(prepared.model.mesh, prepared.materialParameters != null ||
+                                LiberaFxMaterialParameters.Marked(prepared.model.materials)) ==
                             LiberaFxCpuModelExpansion.RowChannelUsed)
                             reasons.Add("Model " + draw.nodeId + ": " + LiberaFxCpuModelExpansion.RowChannelUsed + ": one draw for every particle");
                         particles.Add(prepared);

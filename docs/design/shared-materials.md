@@ -237,14 +237,16 @@ property block. The shader finds its row
 
 - by the instance id in a procedural draw (sprites, GPU models);
 - in **TexCoord 6** of an expanded CPU model (#285): always that one, because a shader is compiled for one channel. The row
-  is written only when a material of the model reads parameters;
+  is written only when the draw binds parameters;
 - in the layout, when the CPU path draws one particle per call.
 
 A model whose mesh already has UV channel 6 takes the CPU path (right values, one draw per particle), and the statistics'
 `Unmerged` say so. A model's first block is its colour, so `libera.params/Color` is readable on any mesh.
 
-A global stand-in buffer without blocks is bound once, so a shader that reads parameters also works on meshes LIBERA FX
-does not draw, and a draw without parameters (or whose material reads none, `Material.HasBuffer`) writes and binds nothing.
+Unity does not tell which buffers a shader declares (`Material.HasBuffer` is true only after a `SetBuffer`; tried in 6.3), so
+a draw that passes parameters always writes and binds them, and one that passes none never does. The exception is a model
+material with the hidden property `_LiberaReadsParameters`: it gets the colour without other parameters. A global stand-in
+buffer without blocks is bound once, so a shader that reads parameters shows the defaults everywhere else.
 
 Files: the `.hlsl` of a project stands alone (the plugin's folder is not the same in every project) and the sub graph
 `<owner>Parameter` offers both lists. Shader Graph falls back to the first entry of a dropdown for a name the list lacks,
@@ -265,7 +267,8 @@ so the engines and the editor say the same:
 - Engines: effect statistics `Unmerged` (Godot `unmerged`), one line per material and reason, and `SharedMaterials`
   (Godot `shared_materials`): the material objects shared over every effect, so a test can check it is one per template.
 - A Metaball, Ribbon or Decal Renderer whose material reads parameters gets a line too: it cannot pass them, so the
-  material shows the defaults (§4.1). Only the engine knows what a material reads; the editor says it on the Render Output
+  material shows the defaults (§4.1). Unity
+  sees it from the shader's files in the editor, and in a build from the property of §5.3. LIBERA FX's editor says it on the Render Output
   of such a renderer and in the parameter list.
 - Editor: the Statistics card and MCP `libera_statistics` (`unmerged`, with the renderer's node id).
 - To come: a texture that another node generates per effect (Core's render configuration does not hold that binding), and

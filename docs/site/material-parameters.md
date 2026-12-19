@@ -111,7 +111,9 @@ For sprites and GPU models, include `LiberaSprite.hlsl` or `LiberaGpuModel.hlsl`
 before it, as in [Engine integration](engine-integration.md). For LIBERA FX's
 own names, include `Runtime/LiberaParams/Parameters.hlsl` and write
 `LIBERA_PARAMETER(libera, ParticleTime, v.liberaRow)`. CPU models use the mesh's
-UV channel 6 for this; a model that has its own UV channel 6 draws one particle
+UV channel 6 for this. To read a model's `libera.params/Color` in an effect
+that passes no other parameter, give the shader a hidden Float property named
+`_LiberaReadsParameters`. A model that has its own UV channel 6 draws one particle
 at a time, and the statistics say so.
 
 ### Godot {#godot}
