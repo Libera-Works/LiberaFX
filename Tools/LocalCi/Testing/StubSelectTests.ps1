@@ -61,6 +61,9 @@ foreach ($suite in 'dotnet-smoke', 'godot') {
         $bad = $text -match 'BROKEN'
         if ($text -match 'CLASH') { $bad = @(Get-ChildItem (Join-Path $repository 'features') -Filter '*.txt' | Where-Object { $_.BaseName -ne $name -and [IO.File]::ReadAllText($_.FullName) -match 'CLASH' }).Count -gt 0 }
         if ($text -match 'FLAKY') { $mark = Join-Path $state "flaky-$name"; $bad = -not (Test-Path -LiteralPath $mark); [IO.File]::WriteAllText($mark, '') }
+        # What run-unity-verifications.py leaves beside a verification's log.
+        [IO.Directory]::CreateDirectory((Join-Path $WorkRoot 'unity/logs')) | Out-Null
+        [IO.File]::WriteAllText((Join-Path $WorkRoot "unity/logs/$name.Run.$name-result.txt"), "the numbers of $commit")
         if ($bad) { "FAIL $name is broken"; $failed += $test } else { "PASS $name" }
     }
     $fails = $failed.Count -or $whole

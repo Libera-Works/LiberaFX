@@ -37,6 +37,8 @@ if case.get('err'):
 captures = os.environ.get('LIBERAFX_TEST_CAPTURE_DIR')
 if captures and case.get('image'):
     (Path(captures) / 'a.png').write_text('x')
+for name, text in case.get('reports', {}).items():
+    Path(words[words.index('-projectPath') + 1], name).write_text(text)
 time.sleep(case.get('sleep', 0))
 os._exit(case.get('exit', 0))
 '''
@@ -212,19 +214,30 @@ def unity(root: Path) -> None:
     program = write(root / 'bin' / TEST_PROGRAM)
     bench = Bench(root / 'bench', 'run-unity-verifications', [
         {'when': 'LiberaShaderWarmup', 'out': ['LIBERA-WARMUP done: 12 kernels']},
-        {'when': 'N.Bad.Run', 'exit': 2, 'out': ['x', 'An Exception here'], 'image': True},
+        {'when': 'N.Bad.Run', 'exit': 2, 'out': ['x', 'An Exception here'], 'image': True,
+         'reports': {'bad-result.txt': 'FAIL: the sum is 3\n  at Somewhere\nerror 0.5'}},
+        {'when': 'N.Good.Run', 'reports': {'good-result.txt': 'PASS 0.25'}},
+        {'when': 'N.Fresh.Run', 'reports': {'fresh-result.txt': 'PASS'}},
         {'when': 'N.Skip.Run', 'out': ['LIBERA-SKIP {gpu:rt} none']},
         {'when': 'N.Slow.Run', 'sleep': 60},
         {'when': 'N.Compile.Run', 'sleep': 60, 'out': ['Compiling shader X']}])
     arguments = ['--unity-exe', root / 'Unity', '--unity-project', project, '--fixtures', root / 'fixtures', '--test-bin', program.parent,
                  '--repo', repo, '--output', output]
+    write(project / 'old-result.txt', 'FAIL: of an earlier run')
+    write(project / 'bad-result.txt', 'PASS')
+    write(output / 'logs/Second.Run.stale-result.txt', 'of an earlier run')
     code, text = bench.run(*arguments, LIBERAFX_TEST_CAPTURES=str(root / 'captures'))
     check(code == 1, 'Unity: a run with failures ends with 1')
     expect('Unity', results(output, 'Method'), {
         '(shader warm-up)': ('PASS', '12 kernels'), 'N.Good.Run': ('PASS', '^$'), 'N.Second.Run': ('PASS', '^$'), 'N.Bad.Run': ('FAIL', '^exit 2; '),
         'N.AfterBad.Run': ('FAIL', 'needs N.Bad.Run to pass first'), 'N.Fresh.Run': ('PASS', '^$'), 'N.Skip.Run': ('SKIP', '^{gpu:rt} none$'),
         'N.Slow.Run': ('FAIL', '^timeout after 1s'), 'N.Compile.Run': ('FAIL', '^timeout while compiling shaders after 1s'), 'N.Driver.Run': ('PASS', '^$')})
-    check('     An Exception here' in text, 'Unity: the output shows why a verification failed')
+    check('     N.Bad.Run: An Exception here' in text, 'Unity: the output shows why a verification failed')
+    check('     N.Bad.Run: FAIL: the sum is 3\n       at Somewhere\n     error 0.5\n' in text and 'of an earlier run' not in text and 'PASS 0.25' not in text,
+          f'Unity: the output has the text of the failed verification\'s result file only: {text}')
+    reports = {file.name: file.read_text() for file in (output / 'logs').glob('*.txt')}
+    check(reports == {'Bad.Run.bad-result.txt': 'FAIL: the sum is 3\n  at Somewhere\nerror 0.5', 'Good.Run.good-result.txt': 'PASS 0.25',
+                      'Fresh.Run.fresh-result.txt': 'PASS'}, f'Unity: the result files each verification wrote are kept beside its log: {reports}')
     good, bad, fresh = bench.call('N.Good.Run'), bench.call('N.Bad.Run'), output / 'projects/Fresh.Run'
     check(good['words'][:4] == [str(root / 'Unity'), '-batchmode', '-projectPath', str(project)] and good['words'][-1] == '-quit'
           and '-enable-builtin-rp-fallback' in good['words'], f"Unity arguments: {good['words']}")

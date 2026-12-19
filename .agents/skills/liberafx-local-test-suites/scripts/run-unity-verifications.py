@@ -13,7 +13,9 @@ Unity itself; LIBERAFX_UNITY_EDITOR names the Unity executable for it. Exit code
 Before the verifications, LiberaFx.Unity.Editor.LiberaShaderWarmup.Run compiles every package compute kernel and shader pass
 in the project (and does a new Library's first import) under its own time limit (0 = none), then exits cleanly so the Editor
 caches the variants: the per-entry limits then time the verification, not FXC. It is the "(shader warm-up)" row of the
-results. A verification that still times out while the shader compiler is busy is reported as "timeout while compiling
+results. Many verifications write their numbers, and why they failed, only to a text file in the project root that the next run
+overwrites. Each run's files are kept as <output>/logs/<Class.Method>.<file>.txt, and a failure prints their text.
+A verification that still times out while the shader compiler is busy is reported as "timeout while compiling
 shaders" (the warm-up misses a variant: extend it).
 --workers N (default 1, or LIBERAFX_UNITY_WORKERS) splits the selected entries into N shards that run at the same time, each
 in its own copy of the staged project: an entry stays with the one it runs "after", and every driver entry goes to one shard."""
@@ -60,6 +62,11 @@ def compiling_shaders(pid: int, log: Path) -> bool:
             return True
     last = [line for line in test_skips.read_log(log)[-15:] if line.strip()][-1:] if log.is_file() else []
     return bool(last and re.search(r'^Shader (warning|error) in |Compiling shader|Compiled shader|shader compiler', last[0], re.IGNORECASE))
+
+
+def text_files(*folders: Path) -> dict[Path, tuple[int, int]]:
+    """The *.txt directly in the folders, with what tells that one was written again."""
+    return {file: (file.stat().st_mtime_ns, file.stat().st_size) for folder in folders for file in folder.glob('*.txt') if file.is_file()}
 
 
 class Timings:
@@ -201,7 +208,9 @@ class Runner:
         captures = None if entry.get('timed') else test_captures.open_capture(self.options.capture_name, short)
         variables = {name: self.expand(value, artifacts, project) for name, value in entry.get('env', {}).items()}
         variables |= engine_run.capture_variable(captures)
-        begin = time.monotonic()
+        for old in self.logs.glob(f'{short}.*.txt'):
+            files.remove_file(old)
+        before, begin = text_files(project, artifacts), time.monotonic()
         if entry.get('driver'):
             ended = self.run_driver(entry['driver'], artifacts, log, seconds, variables)
         else:
@@ -214,8 +223,32 @@ class Runner:
         elif skip := engine_run.first_skip(log, method):
             result.result, result.condition, result.detail = 'SKIP', skip.condition, f'{{{skip.condition}}} {skip.reason}'
         self.add(result, short)
-        if not ended.passed and log.is_file():
-            engine_run.print_tail([line for line in test_skips.read_log(log) if re.search('Exception|error CS|FAIL|failed', line, re.IGNORECASE)][-8:])
+        reports = self.keep_reports(short, [file for file, state in text_files(project, artifacts).items() if before.get(file) != state])
+        if not ended.passed:
+            self.explain(method, log, reports)
+
+    def keep_reports(self, short: str, written: list[Path]) -> list[Path]:
+        kept = []
+        for file in written:
+            copy = self.logs / f'{short}.{file.name}'
+            try:
+                shutil.copyfile(file, copy)
+                kept.append(copy)
+            except OSError as error:
+                print(f'     {file} not kept: {error}')
+        return kept
+
+    @staticmethod
+    def explain(method: str, log: Path, reports: list[Path]) -> None:
+        """The telling lines start with the method: the local CI's excerpt of a failed test takes the lines that name it."""
+        telling = re.compile('Exception|error CS|FAIL|failed', re.IGNORECASE)
+        lines = [line for line in test_skips.read_log(log) if telling.search(line)][-8:] if log.is_file() else []
+        engine_run.print_tail([f'{method}: {line}' for line in lines])
+        for report in reports:
+            lines = [line for line in test_skips.read_log(report) if line.strip()]
+            engine_run.print_tail([f'{report}:', *(f'{method}: {line}' if telling.search(line) else line for line in lines[:60])])
+            if len(lines) > 60:
+                engine_run.print_tail([f'... {len(lines) - 60} more lines'])
 
     # --- Shards: several Unity processes at once, each in its own project copy ---------------------------------------
     def shards(self) -> list[list[str]]:

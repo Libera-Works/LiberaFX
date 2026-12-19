@@ -128,6 +128,10 @@ $scenarios = [ordered]@{
         Assert ($failure.test -eq 'godot:b' -and $failure.proof -match "with request\(s\) $a, fails with request $b added") "the proof: $($failure.proof)"
         Assert ($failure.guess -match "request ${b}: godot:b <- \[runtime\] b") "the guess: $($failure.guess)"
         Assert (($failure.excerpt -join ' ') -match 'FAIL b is broken') 'the log excerpt is there'
+        foreach ($step in $failure.evidence) {
+            $kept = @(Get-ChildItem -LiteralPath (Join-Path $step.log 'unity') -Filter '*.txt' -ErrorAction SilentlyContinue)
+            Assert ($kept.Name -contains 'b.Run.b-result.txt' -and [IO.File]::ReadAllText(($kept | Where-Object Name -eq 'b.Run.b-result.txt').FullName) -match "^the numbers of $($step.commit)") "each run keeps its own copy of a verification's result file: $($step.log) has $($kept.Name)"
+        }
         Assert (@(Calls)[-1] -match ' godot:a,godot:c$') "the whole rest ran again: $(@(Calls)[-1])"
         Assert ((Result $a).retest -match '^all') 'the result names the retest'
         Assert (-not @(Calls | Select-Object -Skip 1 | Select-Object -SkipLast 1 | Where-Object { $_ -notmatch ' godot:b$' }).Count) "only the failed test ran to find the cause: $(Calls)"
