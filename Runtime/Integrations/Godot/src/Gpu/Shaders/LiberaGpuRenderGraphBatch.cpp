@@ -128,11 +128,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -1046,6 +1046,18 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     return LiberaGpuSaturate(a);
 }
 
+// LiberaGpuExtendedScalar runs a lane at a time from one call site: four inlined copies of it made FXC (Unity)
+// several times slower on every shader that runs programs. Only the lanes the instruction stores are computed; the rest
+// read zero. No dynamic index: SM5 cannot write a temporary's lanes that way in a loop.
+float LiberaGpuLane(vec4 v, uint lane)
+{
+    return lane == 0u ? v.x : (lane == 1u ? v.y : (lane == 2u ? v.z : v.w));
+}
+vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
+{
+    return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
+}
+
 // Every operation that only reads its operands (no particle, globals, outputs or textures).
 // Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
@@ -1140,11 +1152,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             }
             vec2 sourceRange = asfloat(b).xy;
             vec2 targetRange = asfloat(c).xy;
-            result = asuint(vec4(
-                LiberaGpuExtendedScalar(op, x.x, y.x, z.x, sourceRange, targetRange),
-                LiberaGpuExtendedScalar(op, x.y, y.y, z.y, sourceRange, targetRange),
-                LiberaGpuExtendedScalar(op, x.z, y.z, z.z, sourceRange, targetRange),
-                LiberaGpuExtendedScalar(op, x.w, y.w, z.w, sourceRange, targetRange)));
+            vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
+            for (uint lane = 0u; lane < LiberaGpuLanes(type); ++lane)
+                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
+                    LiberaGpuLane(z, lane), sourceRange, targetRange));
+            result = asuint(r);
         }
     }
     else if (op == 33u || op == 35u)
@@ -1200,7 +1212,8 @@ uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
     uint width = type >= 4u ? type - 2u : 1u;
     result.x = _CustomData[base];
     if (width > 1u) result.y = _CustomData[base + 1u];
-    if (width > 2u) result.z = _CustomData[base + 2u];
+)LFX"
+R"LFX(    if (width > 2u) result.z = _CustomData[base + 2u];
     if (width > 3u) result.w = _CustomData[base + 3u];
     return result;
 }
@@ -1209,8 +1222,7 @@ uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 // scale, quality tier + 1 and the #290 Finish State. The view rows, time and
 // projection are the dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own
 // effect space. GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
-)LFX"
-R"LFX(// segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
+// segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
 // i: the particle's row in Outputs and its register words; at: the particle in Particles and CustomData (#278: its
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
 void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier, vec2 finish)

@@ -182,6 +182,18 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, float2 sourceR
     return LiberaGpuSaturate(a);
 }
 
+// LiberaGpuExtendedScalar runs a lane at a time from one call site: four inlined copies of it made FXC (Unity)
+// several times slower on every shader that runs programs. Only the lanes the instruction stores are computed; the rest
+// read zero. No dynamic index: SM5 cannot write a temporary's lanes that way in a loop.
+float LiberaGpuLane(float4 v, uint lane)
+{
+    return lane == 0u ? v.x : (lane == 1u ? v.y : (lane == 2u ? v.z : v.w));
+}
+float4 LiberaGpuWithLane(float4 v, uint lane, float value)
+{
+    return float4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
+}
+
 // Every operation that only reads its operands (no particle, globals, outputs or textures).
 // Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
@@ -276,11 +288,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
             }
             float2 sourceRange = asfloat(b).xy;
             float2 targetRange = asfloat(c).xy;
-            result = asuint(float4(
-                LiberaGpuExtendedScalar(op, x.x, y.x, z.x, sourceRange, targetRange),
-                LiberaGpuExtendedScalar(op, x.y, y.y, z.y, sourceRange, targetRange),
-                LiberaGpuExtendedScalar(op, x.z, y.z, z.z, sourceRange, targetRange),
-                LiberaGpuExtendedScalar(op, x.w, y.w, z.w, sourceRange, targetRange)));
+            float4 r = float4(0.0, 0.0, 0.0, 0.0);
+            LIBERA_LOOP for (uint lane = 0u; lane < LiberaGpuLanes(type); ++lane)
+                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
+                    LiberaGpuLane(z, lane), sourceRange, targetRange));
+            result = asuint(r);
         }
     }
     else if (op == 33u || op == 35u)

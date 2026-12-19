@@ -125,11 +125,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -2064,11 +2064,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -4003,11 +4003,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -5942,11 +5942,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -7881,11 +7881,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -9820,11 +9820,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -11759,11 +11759,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -13698,11 +13698,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -15637,11 +15637,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -17576,11 +17576,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -19515,11 +19515,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
@@ -21454,11 +21454,11 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-   for (int round = 0; round < 24; round++)
+    for (int round = 0; round < 24; round++)
     {
         if (y > 65536.0 || y < -65536.0)
         {
