@@ -202,7 +202,9 @@ func shows(renderer: String, material: Material, stripes: bool, how: String) -> 
 	# Sprites of one template still merge: the batch draws with the same one material.
 	if renderer == "cpu-sprite" and how.is_empty() and not compatibility:
 		var batching: Dictionary = players[0]._test_draw_batching()
-		check(int(batching.get("batches", 0)) == 1 and int(batching.get("members", 0)) == 4, "%s: one batch (%s)" % [what, batching])
+		var cameras := 2 if stripes else 1 # behind() looked with a second camera: one batch each (#303)
+		check(int(batching.get("batches", 0)) == cameras and int(batching.get("members", 0)) == 4 * cameras,
+				"%s: one batch per camera (%s)" % [what, batching])
 	for line: String in players[0].get_effect_statistics().get("unmerged", []):
 		check(not line.contains("material parameters"), "%s: its material shows its parameters (%s)" % [what, line])
 	await finish(players)
