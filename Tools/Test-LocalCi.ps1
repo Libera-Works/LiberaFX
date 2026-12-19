@@ -359,6 +359,16 @@ $scenarios = [ordered]@{
         Submit three | Out-Null
         Assert ((Run-Once) -match 'a binary changed outside a run') 'a foreign binary is noticed'
     }
+    'a commit from before an ignore rule' = {
+        New-Change old @{ 'features/a.txt' = "better`n" } | Out-Null
+        New-Change new @{ '.gitignore' = "cache/`n" } | Out-Null
+        Assert ((Invoke-Ci try -Commit new -Tests 'godot:a' -By new).Exit -eq 0) 'a try run is taken'
+        Run-Once | Out-Null; Assert-State '0001' 'passed'
+        # What a run leaves behind: ignored in the newer commit, an unknown file in the older one.
+        [IO.Directory]::CreateDirectory("$root/wt/cache") | Out-Null; [IO.File]::WriteAllText("$root/wt/cache/left.pyc", 'x')
+        Assert ((Invoke-Ci try -Commit old -Tests 'godot:a' -By old).Exit -eq 0) 'a second one too'
+        Run-Once | Out-Null; Assert-State '0002' 'passed'
+    }
 }
 
 # --- Running them ---------------------------------------------------------------------------------------------

@@ -106,6 +106,8 @@ function Set-CiWorktree($Ci, [string] $Commit) {
     [void](Invoke-CiGit $Ci @('reset', '--quiet', '--hard') -Dir $worktree)
     [void](Invoke-CiGit $Ci @('clean', '-fdq') -Dir $worktree)
     [void](Invoke-CiGit $Ci @('checkout', '--quiet', '--detach', $Commit) -Dir $worktree)
+    # Again: what the last commit ignored can be an unknown file in this one (Python's caches, before .gitignore named them).
+    [void](Invoke-CiGit $Ci @('clean', '-fdq') -Dir $worktree)
     $dirty = @(Invoke-CiGit $Ci @('status', '--porcelain') -Dir $worktree)
     if ((Resolve-CiCommit $Ci 'HEAD' $worktree) -ne $Commit -or $dirty.Count) { throw "The CI worktree is not clean at ${Commit}: $($dirty | Select-Object -First 5)" }
 }
