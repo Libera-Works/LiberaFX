@@ -318,7 +318,7 @@ Render Output with a check box per name (*Pass to the material*), which edits `m
 | 5 Parameter list, top-level `owner`, MCP, `parameters` command | done |
 | 6 LIBERA's list, helper files and nodes, channels 32 and up, editor list | done: Sprite and Model Renderers, CPU and GPU, in the three engines |
 | 7 Unreal / Godot time per instance, Godot channel texture, Unity decal material per colour | not started |
-| 8 Measurement | for stages 2-4; again with 6 and 7 |
+| 8 Measurement | for stages 2-4 and 6; again with 7 |
 
 **Measured** (2026-12-19, stages 2-4 against batch/11 before them; measure lock, Windows, D3D11 / D3D12, RX 6700 XT;
 mean ms per frame of each run, before → after). Draw calls in brackets where they changed.
@@ -336,6 +336,27 @@ mean ms per frame of each run, before → after). Draw calls in brackets where t
 (84.5 ms here). The first series had no warm-up: 83.5, 80.9, 73.9 → 125.9, 76.7, 73.8. Material objects in Unity: 218 → 19 for 200 sprites, 68 → 19 for 50 GPU models.
 Only Unity merges more draws so far: in Unreal and Godot the time-reading sprites still have a material of their own
 (stage 7), and the gain there is fewer material objects.
+
+**Measured, stage 6** (2026-12-19; measure lock, Windows, RX 6700 XT; mean ms per frame; about four live particles per effect).
+*Before* is the batch without named parameters, *without* the same effects after it, *with* the effects that pass parameters,
+read by their material. An effect that passes none must cost what it did.
+
+| Effects of one template | Godot: before / without | Godot: with | Unity: before / without | Unity: with* |
+|---|---|---|---|---|
+| 200 CPU sprites | 2.488 / 2.479 | 2.58 | 2.25 / 2.25 | 2.9 (2.6) |
+| 200 CPU models | 3.965 / 3.936 | 4.50 | 13.86 / 13.79 | 16.8 (15.0) |
+| GPU sprites (Godot 100, Unity 200) | 1.123 / 1.122 | 1.31 | 16.54 / 16.48 | 19.0 (16.3) |
+| GPU models (Godot 100, Unity 200) | 1.012 / 1.010 | 1.19 | 25.46 / 25.41 | 29.5 (25.5) |
+| 10 GPU sprites | 0.412 / 0.425 | 0.42 | | |
+| 10 GPU models | 0.421 / 0.414 | 0.44 | | |
+
+\* A noisier series of its own; in brackets the same effects without parameters in that series.
+
+- Godot: 12 processes per build in the order before, after, after, before; at least 1.5 s of warm-up, then 3 x 1000 frames (CPU effects
+  3 x 300). The largest increase, 0.013 ms for 10 GPU sprites, is one standard error of the difference; with ten times the effects
+  it is 0.001 ms. The *with* column is from a second series whose own values without parameters were 2.52, 4.00, 1.15, 1.02, 0.43, 0.44.
+- An earlier Godot series showed effects without parameters slower (10 GPU sprites 0.69 → 0.87 ms). It always ran the new build first
+  and warmed up for 240 frames, a fifth of a second. With a balanced order and a longer warm-up the difference is gone.
 
 Not in a stage: Unreal ribbons keep their own instance (they set textures and inputs each frame, and a ribbon is one
 primitive per draw, so nothing merges).
