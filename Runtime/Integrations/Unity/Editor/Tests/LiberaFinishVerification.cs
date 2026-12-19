@@ -17,6 +17,8 @@ namespace LiberaFx.Unity.Editor
     /// End automatically when idle on). Every particle writes what it reads from Finish State into its position,
     /// (side + Is Finishing, Time Since Finish, Progress), and its Render Graph shows white x (1 - Progress).
     /// finish-gpu-rockets(-auto).lfxp and finish-cpu-rockets.lfxp: 8 rockets whose deaths make 24 (GPU) or 40 (CPU) sparks.
+    /// finish-launch.lfxp: a launch of 0.5 s whose own end starts a flight without an end; the Signal "hit" ends that and
+    /// starts an explosion of 0.5 s.
     /// Run LiberaFx.Unity.Editor.LiberaFinishVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
@@ -200,6 +202,19 @@ namespace LiberaFx.Unity.Editor
                 Done();
             }
 
+            // End automatically when idle: the launch's own end starts the flight, the game's Signal ends that, and the
+            // effect is over with the explosion. It neither ends nor refuses the Signal before.
+            Play("finish-launch");
+            while (Steps < 90 && !effect.IsRootFinished) yield return null;
+            Require(!effect.IsRootFinished && heard.Count == 0, "The flight goes on until the Signal.");
+            Require(effect.FireGameSignal("hit") == NativeResult.Ok, "The effect takes the game's Signal: " + effect.LastError);
+            var explosion = 0;
+            for (; !effect.IsRootFinished && explosion < 120; ++explosion) yield return null;
+            report += $"The effect ends {explosion} frames after the Signal\n";
+            Require(explosion >= 29 && explosion <= 33, "The explosion plays, then the effect ends: " + report);
+            Heard("the launched loop", "finished");
+            Done();
+
             // The same effect ended by Finish(0), by Stop, and by Stop while it finishes.
             Play("finish");
             while (Steps < 5) yield return null;
@@ -230,7 +245,7 @@ namespace LiberaFx.Unity.Editor
             var bytes = File.ReadAllBytes(Path.Combine(directory, name + ".lfxp"));
             if (automatic) bytes[28] = 1; // the package of finish-auto, with particles that live forever
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            var systems = name.StartsWith("finish-cpu") ? new string[0] : name.Contains("rockets") ? new[] { ".rockets", ".sparks" } : new[] { ".gpu" };
+            var systems = name.StartsWith("finish-cpu") || name == "finish-launch" ? new string[0] : name.Contains("rockets") ? new[] { ".rockets", ".sparks" } : new[] { ".gpu" };
             Set(bindings, "gpuPrograms", systems.Select(system => new LiberaFxUnityGpuProgramBinding
                 { nodeId = ids[name + system], spawnRate = name == "finish" ? 30 : 0, sizeScale = 1 }).ToArray());
             var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();

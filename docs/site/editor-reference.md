@@ -330,7 +330,8 @@ worked out from the GPU program: a GPU particle dies when its Age reaches its
 Lifetime, so they end at the **last spawn + the longest Lifetime** the Spawn
 kernel can write. The last spawn is 0 s for a burst at the effect root, and the
 end of the rest of the effect for a burst in a Spawnable Group or one fed by an
-Emission card. The Lifetime must be made of constants (random ranges, `+`, `*`,
+Emission card; children of GPU events end one Lifetime after the last of their
+parents. The Lifetime must be made of constants (random ranges, `+`, `*`,
 `min`, `max`, `clamp`, `lerp` and similar are fine). They count as never ending
 when they spawn at a rate, their rate is wired, an Update kernel rewrites Age or
 Lifetime, the Lifetime reads anything else (time, attributes, noise), or they

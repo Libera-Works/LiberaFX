@@ -27,6 +27,8 @@
 // (a GPU burst of 0.5 s, End automatically when idle on). Every particle writes what it reads from Finish State into its
 // position, (side + Is Finishing, Time Since Finish, Progress), and its Render Graph shows white x (1 - Progress).
 // finish-gpu-rockets(-auto).lfxp and finish-cpu-rockets.lfxp: 8 rockets whose deaths make 24 (GPU) or 40 (CPU) sparks each.
+// finish-launch.lfxp: a launch of 0.5 s whose own end starts a flight without an end; the Signal "hit" ends that and starts
+// an explosion of 0.5 s.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFinishTest, "Libera.Runtime.Finish",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -313,6 +315,23 @@ static void Rockets(FScene& scene)
     }
 }
 
+// End automatically when idle: the launch's own end starts the flight, the game's Signal ends that, and the effect is over
+// with the explosion. It neither ends nor refuses the Signal before.
+static void Launch(FScene& scene)
+{
+    auto& test = scene.Test;
+    if (!scene.Play(TEXT("finish-launch"))) return;
+    scene.Step(90);
+    test.TestTrue(TEXT("The flight goes on until the Signal"), scene.Effect->bIsPlaying && !scene.Effect->bRootFinished);
+    scene.Heard({}, TEXT("The flight"));
+    test.TestEqual(TEXT("The effect takes the game's Signal"), scene.Effect->FireGameSignal(TEXT("hit")), ELiberaRuntimeResult::Ok);
+    auto frames = 0;
+    for (; !scene.Effect->bRootFinished && frames < 120; ++frames) scene.Step();
+    test.TestTrue(*FString::Printf(TEXT("The explosion plays, then the effect ends (%d frames)"), frames), frames >= 29 && frames <= 32);
+    scene.Heard({TEXT("finished")}, TEXT("The launched loop"));
+    scene.Done();
+}
+
 // The same effect ended by Finish(0), by Stop, and by Stop while it finishes.
 static void FinishAndStop(FScene& scene)
 {
@@ -397,6 +416,7 @@ bool FLiberaFinishTest::RunTest(const FString&)
     LiberaFinishTest::Forever(scene);
     LiberaFinishTest::Automatic(scene);
     LiberaFinishTest::Rockets(scene);
+    LiberaFinishTest::Launch(scene);
     LiberaFinishTest::FinishAndStop(scene);
     world->DestroyWorld(false);
     GEngine->DestroyWorldContext(world);

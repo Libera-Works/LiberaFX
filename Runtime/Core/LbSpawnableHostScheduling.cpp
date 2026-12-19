@@ -289,8 +289,11 @@ auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
   }
   // A connected rate may become positive later. Preserve the running scope
   // until its authored lifetime or explicit termination, even while rate is 0.
-  if (packageData.dynamicEmissionKeepAlive ||
-      std::any_of(templates.begin(), templates.end(), [](const auto &state) {
+  if (packageData.dynamicEmissionKeepAlive) {
+    return Result::Ok;
+  }
+  rootIdleSince = std::min(rootIdleSince, at); // #290
+  if (std::any_of(templates.begin(), templates.end(), [](const auto &state) {
         return state->data->dynamicEmissionKeepAlive &&
                std::any_of(state->instances.begin(), state->instances.end(),
                            [](const auto &instance) { return !instance.retiring; });
@@ -304,6 +307,9 @@ auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
   auto result = nextDeferredTime(due);
   if (result != Result::Ok || std::isfinite(due)) {
     return result;
+  }
+  if (instanceLeadsOn()) { // #290
+    return Result::Ok;
   }
   result = beginFinish(at, std::numeric_limits<double>::infinity(), false);
   if (result != Result::Ok) {

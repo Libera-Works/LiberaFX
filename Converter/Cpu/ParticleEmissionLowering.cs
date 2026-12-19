@@ -37,7 +37,7 @@ public static class ParticleEmissionLowering
                         edges[i] = e with { TargetNodeId = stage.Id, TargetPortId = GroupBoundarySchema.InputPortId(input.Id) };
                 }
                 node = node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Where(n => n.Id != stage.Id).ToArray() } };
-                var canContinue = !ParticleEmission.TryStaticDefaults(original.ChildGraph, out var staticRate, out _) || staticRate > 0;
+                var canContinue = !ParticleEmission.EndsWithItsEvents(original.ChildGraph);
                 node = node with { Parameters = [.. node.Parameters ?? [],
                     new("liberafxEmissionCanContinue", "bool", JsonSerializer.SerializeToElement(canContinue))] };
                 if (gpu)

@@ -200,6 +200,74 @@ void rootGpuLifetime() {
   LIBERAFX_CHECK(host->advance(3, 1) == Result::Ok && host->rootFinished());
 }
 
+// A launch of 2 s whose natural Destroy starts a second stage (a child of 1 s), End automatically when idle on.
+auto launched() -> SpawnablePackage {
+  auto data = package();
+  data.autoDestroyWhenIdle = true;
+  auto stage = data.templates[0];
+  stage.containerId = id(43);
+  stage.signalTypeId = id(78);
+  auto bytes = binary(2);
+  constant(bytes, 0, id(1), 1);
+  signal(bytes, 1, id(2), kLbSignalPassthroughTypeId);
+  stage.bytecode = runtime_test_fixture::promoteSimpleProgram(bytes);
+  auto route = SpawnablePackageDestroyRoute{};
+  route.sourceContainerId = id(42);
+  route.targetContainerId = id(43);
+  data.parentBytecode = binary(2);
+  signal(data.parentBytecode, 0, id(42), id(77));
+  signal(data.parentBytecode, 1, id(43), id(78));
+  data.parentBytecode = runtime_test_fixture::promoteSimpleProgram(data.parentBytecode);
+  data.templates.push_back(std::move(stage));
+  data.destroyRoutes.push_back(route);
+  return data;
+}
+
+// What an instance still has to start belongs to the effect: it does not end by itself before, and takes Signals.
+void automaticEndWaitsForWhatComesNext() {
+  auto host = start(launched());
+  for (auto frame = 0; frame <= 10; ++frame)
+    LIBERAFX_CHECK(host->advance(frame * 0.1, frame ? 0.1 : 0) == Result::Ok && !host->finishState().active);
+  // The second stage leads nowhere, so from its start on the effect is ending, and over with it.
+  LIBERAFX_CHECK(host->advance(2, 1) == Result::Ok && host->finishState().active && host->activeCount() == 1);
+  LIBERAFX_CHECK(host->advance(2.9, 0.9) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(3, 0.1) == Result::Ok && host->rootFinished());
+
+  // A Signal of the game while the launch flies: another launch from 1 s on. It was refused (NotReady).
+  host = start(launched());
+  const auto again = id(42);
+  LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->advance(1, 1) == Result::Ok);
+  LIBERAFX_CHECK(host->dispatchSignal(again.data()) == Result::Ok && host->activeCount() == 2);
+  LIBERAFX_CHECK(host->advance(2.5, 1.5) == Result::Ok && !host->finishState().active);
+  LIBERAFX_CHECK(host->advance(3.9, 1.4) == Result::Ok && !host->rootFinished() && host->advance(4, 0.1) == Result::Ok && host->rootFinished());
+
+  // The second stage emits without an end: the effect stays until a Signal ends it.
+  auto endless = launched();
+  endless.templates[1].dynamicEmissionKeepAlive = true;
+  endless.templates[1].lifecycle->lifeNodeId.reset();
+  host = start(std::move(endless));
+  LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->advance(60, 60) == Result::Ok && !host->finishState().active &&
+      host->dispatchSignal(again.data()) == Result::Ok);
+
+  // GPU particles at the root of 2.5 s live from the start on, not from when the launch is over.
+  auto gpu = launched();
+  gpu.rootGpuLifetime = gpu.rootGpuFinishLifetime = 2.5;
+  gpu.rootGpu = gpu.rootGpuLifetimeKnown = gpu.rootGpuFinishLifetimeKnown = true;
+  host = start(gpu);
+  for (auto frame = 0; frame < 30; ++frame) LIBERAFX_CHECK(host->advance(frame * 0.1, frame ? 0.1 : 0) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(3, 0.1) == Result::Ok && host->rootFinished());
+  gpu.rootGpuLifetime = gpu.rootGpuFinishLifetime = 3.5;
+  host = start(std::move(gpu));
+  for (auto frame = 0; frame < 36; ++frame) LIBERAFX_CHECK(host->advance(frame * 0.1, frame ? 0.1 : 0) == Result::Ok && !host->rootFinished());
+  LIBERAFX_CHECK(host->advance(3.7, 0.2) == Result::Ok && host->rootFinished());
+
+  // An instance that listens to Owner Destroy is not waited for: it hears it at once, as before.
+  auto owned = launched();
+  owned.templates[0].lifecycle->ownerDestroyNodeId = id(2);
+  host = start(std::move(owned));
+  LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->finishState().active && drain(*host).signals == 1);
+}
+
 void effectTimeRules() {
   auto host = start(signalling());
   LIBERAFX_CHECK(host->finish(1) == Result::NotReady);
@@ -250,6 +318,7 @@ auto main() -> int {
   stopDuringFinish();
   laterCallOnlyShortens();
   rootGpuLifetime();
+  automaticEndWaitsForWhatComesNext();
   effectTimeRules();
   engineQualityAndReuse();
   unusedCostsNothing();

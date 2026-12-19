@@ -6,7 +6,8 @@ extends SceneTree
 # dies) and finish-auto.lfxp (a GPU burst of 0.5 s, End automatically when idle on). Every particle writes what it reads
 # from Finish State into its position, (side + Is Finishing, Time Since Finish, Progress), and its Render Graph shows
 # white x (1 - Progress). finish-gpu-rockets(-auto).lfxp and finish-cpu-rockets.lfxp: 8 rockets whose deaths make 24 (GPU)
-# or 40 (CPU) sparks each. Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
+# or 40 (CPU) sparks each. finish-launch.lfxp: a launch of 0.5 s whose own end starts a flight without an end; the Signal
+# "hit" ends that and starts an explosion of 0.5 s. Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
 
 const STEP := 1.0 / 60.0
 const SIDE := 3.0
@@ -42,7 +43,7 @@ func run() -> void:
 	camera.make_current()
 	holder = Node3D.new()
 	root.add_child(holder)
-	if await values_and_fade() and await forever() and await automatic() and await rockets() and await finish_and_stop():
+	if await values_and_fade() and await forever() and await automatic() and await rockets() and launch() and await finish_and_stop():
 		print("PASS: Godot Finish waits for GPU particles, fades by Progress, keeps its time and is not Stop")
 		quit(0)
 
@@ -185,6 +186,29 @@ func rockets() -> bool:
 			return false
 		done(player)
 	return true
+
+
+# End automatically when idle: the launch's own end starts the flight, the game's Signal ends that, and the effect is over
+# with the explosion. It neither ends nor refuses the Signal before.
+func launch() -> bool:
+	var player: Variant = play("finish-launch")
+	if player == null:
+		return false
+	for frame in 90:
+		player.advance(STEP)
+	if not check(player.is_playing() and heard.is_empty(), "The flight goes on until the Signal"):
+		return false
+	if not check(player.fire_game_signal("hit") == 0, "The effect takes the game's Signal"):
+		return false
+	var frames := 0
+	while player.is_playing() and frames < 120:
+		player.advance(STEP)
+		frames += 1
+	print("OBS: the effect ends %d frames after the Signal" % frames)
+	if not check(frames >= 29 and frames <= 32 and heard == ["finished"],
+			"The explosion plays, then the effect ends: %d frames, %s" % [frames, heard]):
+		return false
+	return done(player)
 
 
 func spark_births(player: Variant) -> int:

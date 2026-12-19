@@ -329,6 +329,8 @@ struct SpawnableHost::Impl final {
     std::uint8_t stoppedTiers = 0;
     bool qualityStopped = false;
     std::uint64_t qualitySkippedSpawns = 0;
+    // #290: a Destroy or a Signal of its instances is wired in the owner's graph, so they can start something there.
+    bool leadsOn = false;
   };
   // #231: a row set to Stop, read from the root render configuration ("simulationStops").
   struct QualityStop final {
@@ -679,6 +681,8 @@ struct SpawnableHost::Impl final {
   double finishRequestedAt = 0; // when the game called it; finishStart is earlier if the effect already ended by itself
   double finishDeadline = std::numeric_limits<double>::infinity();
   double finishLength = 0;
+  // #290: from when on the root itself had nothing left to emit while it waited to end by itself; +infinity before.
+  double rootIdleSince = std::numeric_limits<double>::infinity();
   bool rootFinished = false;
   bool rootStopped = false;
   bool rootDestroySent = false;
@@ -1100,6 +1104,7 @@ struct SpawnableHost::Impl final {
   auto rootGpuEnd() const noexcept -> double;
   auto waitsForRootGpu() const noexcept -> bool;
   auto dropRemainingWork() -> Result;
+  auto instanceLeadsOn() const noexcept -> bool;
   auto beginAutoEnd(double at) -> Result;
   auto tryBeginAutoEnd(double at, bool &began) -> Result;
   // #180: ends an Effect node instance (endWhenIdle template) once nothing in it can still emit or signal.

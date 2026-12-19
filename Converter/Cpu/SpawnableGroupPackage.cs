@@ -266,9 +266,13 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             // Flow Map Fields become each reading particle's FlowMap2D resource.
             source = FlowMapFieldLowering.Lower(source, ancestors.FlowMaps);
             var emissionScope = GroupBoundaryLowering.Lower(source);
-            var emissionKeepAlive = emissionScope.Nodes.Where(ParticleNode).Any(n =>
-                ParticleEmission.Stage(n.ChildGraph) is not null &&
-                (!ParticleEmission.TryStaticDefaults(n.ChildGraph, out var staticRate, out _) || staticRate > 0)) ||
+            // #290: at the root an emission that only counts events ends with them. In a Spawnable Group it counts as one
+            // that may go on: an instance does not wait for its GPU particles.
+            bool Ends(GraphNodeSnapshot node) => ParticleEmission.TryStaticDefaults(node.ChildGraph, out var rate, out _) ? rate == 0
+                : ownerContainerId is null && ParticleEmission.EndsWithItsEvents(node.ChildGraph);
+            var emitters = emissionScope.Nodes.Where(node => ParticleNode(node) && ParticleEmission.Stage(node.ChildGraph) is not null).ToArray();
+            var countsOnGpu = emitters.Any(node => GpuParticleEditorService.IsGpu(node.Kind) && !ParticleEmission.TryStaticDefaults(node.ChildGraph, out _, out _));
+            var emissionKeepAlive = emitters.Any(node => !Ends(node)) ||
                 emissionScope.Connections.Any(e => e.TargetPortId is "rate" or "spawnRate");
             source = ParticleEmissionLowering.Lower(source, gpu: true);
             ValidateScope(source, ownerContainerId);
@@ -385,7 +389,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 });
             }
 
-            return new(program.ToPackageBinary(), render, cpu.Payload, flat, program.GameIoPorts, emissionKeepAlive);
+            return new(program.ToPackageBinary(), render, cpu.Payload, flat, program.GameIoPorts, emissionKeepAlive, countsOnGpu);
         }
 
         var rootBuild = BuildScope(graph, null, resourceContext, GpuAncestorContext.Root);
@@ -401,6 +405,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");
         var destroys = graph.Nodes.Where(node => node.Kind.Value == "OnDestroy").ToArray();
         if (destroys.Length > 1) throw new InvalidDataException("Only one root On Destroy entry is supported.");
+        var rootGpuLifetime = GpuRootLifetime.Of(rootBuild.Graph);
         var package = new SpawnableGroupPackage(rootBuild.Bytecode, templates.AsReadOnly())
         {
             AssetId = assetId,
@@ -420,12 +425,13 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             GameIoPorts = rootBuild.GameIoPorts,
             RootRenderConfiguration = rootBuild.RenderConfiguration,
             CpuPrograms = rootBuild.CpuPrograms,
-            DynamicEmissionKeepAlive = rootBuild.EmissionKeepAlive || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
+            // #290: GPU particles born from events and without a known longest lifetime keep the effect until it is stopped.
+            DynamicEmissionKeepAlive = rootBuild.EmissionKeepAlive || rootBuild.CountsOnGpu && rootGpuLifetime is { Unbounded.Count: > 0 } || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
-            RootGpuLifetime = GpuRootLifetime.Of(rootBuild.Graph) is { } gpu ? new(gpu.Seconds, gpu.Unbounded.Count == 0, gpu.FinishSeconds, gpu.FinishKnown) : null
+            RootGpuLifetime = rootGpuLifetime is { } gpu ? new(gpu.Seconds, gpu.Unbounded.Count == 0, gpu.FinishSeconds, gpu.FinishKnown) : null
         };
         return package;
     }
@@ -458,7 +464,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     private sealed record ScopeBuild(byte[] Bytecode, byte[] RenderConfiguration, byte[] CpuPrograms,
-        GraphSnapshot Graph, IReadOnlyList<GameIoPort> GameIoPorts, bool EmissionKeepAlive);
+        GraphSnapshot Graph, IReadOnlyList<GameIoPort> GameIoPorts, bool EmissionKeepAlive, bool CountsOnGpu);
 
     private static IReadOnlyDictionary<Guid, Guid> AddSignalType(IReadOnlyDictionary<Guid, Guid> source,
         Guid nodeId, Guid typeId)

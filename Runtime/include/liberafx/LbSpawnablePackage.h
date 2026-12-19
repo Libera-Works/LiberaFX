@@ -127,8 +127,9 @@ inline constexpr std::uint32_t kLbPackageHeaderCostWeight = 128u;
 // template's inputs of its Instance Matrix's row 0 (rows 0..3 are consecutive width-4 inputs), or
 // kLbNoInstanceMatrix (docs/design/instance-matrix.md).
 inline constexpr std::uint32_t kLbPackageHeaderInstanceMatrix = 256u;
-// #290: header flag: f64 seconds (finite, 0 or more) the root's GPU particles can outlive emission, then one boolean:
-// every root GPU program has a known longest lifetime (docs/design/game-api.md §6). It follows the Instance Matrix rows.
+// #290: header flag: two pairs of f64 seconds (finite, 0 or more) and one boolean, after the Instance Matrix rows. How
+// long the root's GPU particles can outlive emission, children of their events included, and whether that is known for
+// every root GPU program; then the same after Finish, when no child is born (docs/design/game-api.md §6).
 inline constexpr std::uint32_t kLbPackageHeaderRootGpuLifetime = 512u;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers

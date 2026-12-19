@@ -80,11 +80,14 @@ auto SpawnableHost::Impl::initialize() -> Result {
         source->data->parentContainerId != target->data->parentContainerId) {
       return Result::InvalidBinary;
     }
+    source->leadsOn = true; // #290
   }
   for (const auto &route : packageData.signalRoutes) {
-    if (!findTemplate(route.sourceContainerId.data())) {
+    const auto source = findTemplate(route.sourceContainerId.data());
+    if (!source) {
       return Result::InvalidBinary;
     }
+    source->leadsOn = true; // #290
   }
 
   for (auto index = std::size_t{}; index < templates.size(); ++index) {

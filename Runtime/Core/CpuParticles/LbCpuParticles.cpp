@@ -1278,6 +1278,11 @@ auto CpuParticleWorld::holdsIdle() const noexcept -> bool
     {
         if (!system->persistent && system->live != 0) return true;
     }
+    // #290 Event Points: readers see the events of this advance in the next one, where each can become particles.
+    for (const auto& source : impl_->pointSets.sources)
+    {
+        if (source->particles && source->events != 0 && !source->captured.empty()) return true;
+    }
     return false;
 }
 auto CpuParticleWorld::usesProjectNode(std::uint8_t* typeId) const noexcept -> bool

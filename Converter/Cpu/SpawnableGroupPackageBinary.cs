@@ -34,8 +34,9 @@ public static partial class SpawnableGroupPackageBinary
     // #262: one u16 per template, the index in its inputs of its Instance Matrix's row 0 (NoInstanceMatrix: none).
     private const uint HeaderInstanceMatrix = 256;
     private const ushort NoInstanceMatrix = 0xFFFF;
-    // #290: f64 seconds the root's GPU particles can outlive emission, then one byte: 1 = every program has a known
-    // longest lifetime, 0 = some have none (game-api.md §6). Present when the root has GPU particles or fluids.
+    // #290: two pairs of f64 seconds and one byte (1 = known for every program, 0 = not): Seconds and Known, how long the
+    // root's GPU particles can outlive emission, children of their events included; FinishSeconds and FinishKnown, the
+    // same after Finish, when no child is born (game-api.md §6). Present when the root has GPU particles or fluids.
     private const uint HeaderRootGpuLifetime = 512;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();

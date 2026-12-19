@@ -1,3 +1,5 @@
+using System.Text.Json;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 
@@ -20,8 +22,12 @@ public sealed record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRootLifeti
     /// <summary>A longer Lifetime is how a graph says "forever" (the glow trail sample uses 1,000,000 s).</summary>
     public const double Longest = 3600;
 
-    /// <summary>Null: the scope has no GPU particles and no fluid.</summary>
-    public static GpuRootLifetime? Of(GraphSnapshot scope)
+    /// <summary>
+    /// Null: the scope has no GPU particles and no fluid. <paramref name="scope"/> is the effect root, as the converter
+    /// lowered it or as it is edited: cheap enough for the inspector, which asks on every change. The editor's current
+    /// graph comes without the layers: give <paramref name="document"/>, where its Attribute Graph is.
+    /// </summary>
+    public static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document = null)
     {
         var nodes = GpuProgramDeliveryService.Containers(scope).ToArray();
         if (nodes.Length == 0) return null;
@@ -31,8 +37,9 @@ public sealed record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRootLifeti
             return state.IsFluid ? GpuLifetimeBound.Unknown : GpuLifetimeBound.Of(state.Program);
         });
         var publishers = nodes.SelectMany(node => GpuPointSetSources.EventSets(node).Select(set => (Set: set, node.Id))).ToLookup(item => item.Set, item => item.Id);
-        var parents = nodes.ToDictionary(node => node.Id,
-            node => GpuEventSpawnLowering.Read(node) is { } spawn ? publishers[spawn.Set].ToArray() : null);
+        var edited = EditedEventSystems(document ?? scope);
+        var parents = nodes.ToDictionary(node => node.Id, node => GpuEventSpawnLowering.Read(node) is { } spawn
+            ? publishers[spawn.Set].ToArray() : EditedParents(node, nodes, edited));
 
         // The last child is born at the end of the last parent. A system that (indirectly) spawns itself never ends.
         double Life(Guid id, HashSet<Guid> path)
@@ -50,5 +57,30 @@ public sealed record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRootLifeti
             lives.Where(item => !double.IsFinite(item.Seconds))
                 .Select(item => new Program(item.Node.Id, item.Node.Name, GpuParticleEditorService.ReadState(item.Node).IsFluid)).ToArray(),
             own.Values.Where(Known).DefaultIfEmpty().Max(), own.Values.All(Known));
+    }
+
+    // The converter writes who is born from whose events on the nodes and takes the Attribute Graph away. In an edited
+    // graph the same is read from where the user wrote it: Point Set name -> the system of its Event Points.
+    private static Dictionary<string, string> EditedEventSystems(GraphSnapshot document)
+    {
+        var systems = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (GraphLayers.Find(document, GraphLayer.Attribute)?.ChildGraph is not { } attributes) return systems;
+        foreach (var output in attributes.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind))
+            if (PointSetTable.Source(attributes, output.Id)?.Source is { } source && source.Kind.Value == PointSetTable.EventsKind &&
+                PointSetTable.EffectiveValue(source, "system") is { ValueKind: JsonValueKind.String } system)
+                systems.TryAdd(PointSetTable.OutputName(output), (system.GetString() ?? "").Trim());
+        return systems;
+    }
+
+    // Null: no child of GPU events. A count of a CPU system's events is the CPU's to wait for.
+    private static Guid[]? EditedParents(GraphNodeSnapshot node, GraphNodeSnapshot[] nodes, Dictionary<string, string> systems)
+    {
+        if (systems.Count == 0 || ParticleEmission.Stage(node.ChildGraph)?.ChildGraph is not { } emission) return null;
+        static string? Text(GraphNodeSnapshot item, string id) =>
+            item.Parameters?.FirstOrDefault(p => p.Id == id)?.Value is { ValueKind: JsonValueKind.String } text ? text.GetString()?.Trim() : null;
+        var parents = emission.Nodes.Where(item => item.Kind.Value == PointSetCountBinding.Kind && Text(item, "domain") == "events")
+            .Select(item => Text(item, "pointSet") is { } name ? systems.GetValueOrDefault(name) : null)
+            .SelectMany(system => nodes.Where(item => item.Name == system)).Select(item => item.Id).ToArray();
+        return parents.Length == 0 ? null : parents;
     }
 }

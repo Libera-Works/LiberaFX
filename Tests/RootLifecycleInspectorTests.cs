@@ -42,12 +42,31 @@ internal static class RootLifecycleInspectorTests
                 throw new InvalidOperationException("Toggling the lifecycle checkbox did not change the flag with undo and redo.");
         }
         finally { window.Close(); }
-        UnboundedGpu(LiberaFx.Tests.FinishFixtures.Automatic(), false);
-        UnboundedGpu(LiberaFx.Tests.FinishFixtures.Forever(), true);
+        Mcp(LiberaFx.Tests.FinishFixtures.GpuRockets(), null);
+        Mcp(LiberaFx.Tests.FinishFixtures.GpuEndlessSparks(), "Sparks");
+        UnboundedGpu(LiberaFx.Tests.FinishFixtures.Automatic(), null);
+        UnboundedGpu(LiberaFx.Tests.FinishFixtures.Forever(), "gpu");
+        UnboundedGpu(LiberaFx.Tests.FinishFixtures.GpuRockets(), null);
+        UnboundedGpu(LiberaFx.Tests.FinishFixtures.GpuEndlessSparks(), "Sparks");
+    }
+
+    // #290: libera_graph_compile_spawnable reports the seconds of the package and names the systems without an end.
+    private static void Mcp(LiberaFx.Models.Graph.GraphSnapshot content, string? unbounded)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(content);
+        var pending = LiberaFx.Services.Mcp.LiberaFxMcpTools.CompileSpawnable(new ActiveGraphProvider(graph));
+        Dispatcher.UIThread.RunJobs();
+        using var result = System.Text.Json.JsonDocument.Parse(pending.GetAwaiter().GetResult());
+        var life = result.RootElement.GetProperty("rootGpuLifetime");
+        var names = string.Join(",", life.GetProperty("withoutLongestLifetime").EnumerateArray().Select(item => item.GetProperty("name").GetString()));
+        var package = LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(content).RootGpuLifetime!;
+        if (names != (unbounded ?? "") || package.Known != (unbounded is null) || Math.Abs(life.GetProperty("automaticEndSeconds").GetDouble() - package.Seconds) > 1e-9)
+            throw new InvalidOperationException($"MCP must report what the package holds ({package}): {life}");
     }
 
     // #290: GPU particles at the root with no known longest lifetime are named; bounded ones are not.
-    private static void UnboundedGpu(LiberaFx.Models.Graph.GraphSnapshot content, bool named)
+    private static void UnboundedGpu(LiberaFx.Models.Graph.GraphSnapshot content, string? name)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(content);
@@ -58,8 +77,8 @@ internal static class RootLifecycleInspectorTests
         {
             Pump(window);
             var hint = inspector.FindControl<TextBlock>("RootUnboundedGpuHint")!;
-            if (hint.IsVisible != named || named && hint.Text?.Contains("gpu", StringComparison.Ordinal) != true)
-                throw new InvalidOperationException($"The inspector must {(named ? "name" : "not name")} the GPU particles: {hint.Text}");
+            if (hint.IsVisible != (name is not null) || name is not null && hint.Text?.Contains(name, StringComparison.Ordinal) != true)
+                throw new InvalidOperationException($"The inspector must {(name is null ? "not name" : "name")} the GPU particles: {hint.Text}");
         }
         finally { window.Close(); }
     }

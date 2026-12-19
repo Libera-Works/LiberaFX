@@ -176,7 +176,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   rootAge = 0;
   time = 0;
   rootEnding = sample.expired;
-  rootEmissionEnd = finishDeadline = std::numeric_limits<double>::infinity();
+  rootEmissionEnd = finishDeadline = rootIdleSince = std::numeric_limits<double>::infinity();
   markRootEmissionEnd(0);
   result = cpuParticles->advance(*rootInstance, 0, !rootEnding, quality, initialFrameDelta);
   if (result != Result::Ok)

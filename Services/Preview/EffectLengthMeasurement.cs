@@ -36,12 +36,17 @@ public static class EffectLengthMeasurement
             throw new ArgumentException("maximumSeconds must be more than 0 and at most 600.");
         var gpu = GpuPart(root);
         if (gpu.Reason is { } gpuReason) return new(EffectLengthKind.NeverEnds, Reason: gpuReason);
-        var cpu = CpuEnd(root with { AutoDestroyWhenIdle = true }, nativeLibrary, framesPerSecond, maximumSeconds,
-            gpu.Lifetime is not null, cancellation);
+        var package = SpawnableGroupPackage.Compile(root with { AutoDestroyWhenIdle = true }, includePreviewSignalKeys: true);
+        cancellation.ThrowIfCancellationRequested();
+        if (package.RootGpuLifetime is { Known: false })
+            return new(EffectLengthKind.NeverEnds, Reason: $"GPU particles {string.Join(", ", (GpuRootLifetime.Of(root)?.Unbounded ?? []).Select(item => item.Name))}: no longest lifetime is known");
+        var cpu = CpuEnd(package, nativeLibrary, framesPerSecond, maximumSeconds, gpu.Lifetime is not null, cancellation);
         if (cpu is null)
             return new(EffectLengthKind.NeverEnds,
                 Reason: $"no end within {maximumSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)} s");
-        if (gpu.Lifetime is not { } lifetime) return new(EffectLengthKind.Ends, cpu.Value);
+        if (gpu.Lifetime is not { } own) return new(EffectLengthKind.Ends, cpu.Value);
+        // Children of GPU events are born as late as their parents die.
+        var lifetime = Math.Max(own, package.RootGpuLifetime?.Seconds ?? 0);
         var spawnEnd = gpu.SpawnsAfterStart ? cpu.Value : 0;
         // Whole frames, as the preview shows them: the first frame at or after the last GPU particle's death (the bound
         // is a little long, for rounding).
@@ -52,12 +57,11 @@ public static class EffectLengthMeasurement
         return new(EffectLengthKind.Ends, Math.Max(cpu.Value, gpuEnd));
     }
 
-    private static double? CpuEnd(GraphSnapshot root, string nativeLibrary, double framesPerSecond, double maximumSeconds,
+    private static double? CpuEnd(SpawnableGroupPackage package, string nativeLibrary, double framesPerSecond, double maximumSeconds,
         bool hasGpuParticles, CancellationToken cancellation)
     {
         // Without RootGpuLifetime: the CPU's own end. The GPU part is added by Measure.
-        var package = SpawnableGroupPackage.Compile(root, includePreviewSignalKeys: true) with { RootGpuLifetime = null };
-        cancellation.ThrowIfCancellationRequested();
+        package = package with { RootGpuLifetime = null };
         // Core never auto-ends a root without CPU programs or Spawnable Groups: it has nothing on the CPU to wait for.
         // With GPU particles only, the CPU part has no length and the GPU part decides.
         if (hasGpuParticles && package.CpuPrograms.Length == 0 && package.Templates.Count == 0 && !package.DynamicEmissionKeepAlive)
@@ -92,10 +96,11 @@ public static class EffectLengthMeasurement
                 node.Parameters?.Any(p => p.Id == "liberafxEmissionTotal") == true;
             if (hosted)
             {
-                // Hosted by an Emission card: Core runs the emission; a rate (or a wired one) never stops.
-                if (!ParticleEmission.TryStaticDefaults(node.ChildGraph, out var hostedRate, out _))
-                    return new(null, false, $"GPU particles {name}: the emission is wired");
-                if (hostedRate > 0) return new(null, false, $"GPU particles {name} spawn at a rate forever");
+                // Hosted by an Emission card: Core runs the emission; a rate (or a wired one) never stops. One that only
+                // counts events ends with them (#290).
+                if (!ParticleEmission.EndsWithItsEvents(node.ChildGraph))
+                    return new(null, false, ParticleEmission.TryStaticDefaults(node.ChildGraph, out _, out _)
+                        ? $"GPU particles {name} spawn at a rate forever" : $"GPU particles {name}: the emission is wired");
             }
             else
             {
@@ -109,8 +114,6 @@ public static class EffectLengthMeasurement
             longest = Math.Max(longest ?? 0, lifetime);
             late |= hosted || nested;
         }
-        // Children of GPU events are born as late as their parents die.
-        if (GpuRootLifetime.Of(root) is { } together) longest = Math.Max(longest ?? 0, together.Seconds);
         return new(longest, late, null);
     }
 

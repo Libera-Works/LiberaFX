@@ -589,3 +589,53 @@ Owner Destroy and go on as authored, their event children included.
 Finish is the simple end, closest to how effects without Signals are made. An effect that needs a proper ending gets it
 through a Signal from the game: launch, a signal inside the effect, a movement loop, the game's Signal, the explosion,
 the end (`docs/site/signals-and-lifecycle.md`).
+
+### 6.6 When an effect ends by itself
+
+Settled (user): an effect waits until its end, then ends. With **End automatically when idle** on, the root begins to
+end at the first time at which all of these hold. Core decides it: `tryBeginAutoEnd` in `LbSpawnableHostScheduling.cpp`.
+
+| Nothing is left | How it is known |
+| --- | --- |
+| that the root can emit | the package's keep-alive flag and the CPU systems' "emission can continue" byte |
+| of the root's CPU particles and the events their readers have not seen | `CpuParticleWorld::holdsIdle`: the events of one advance are read in the next, so the effect stays for that one |
+| waiting in the root | Delays, delayed routes, CPU signals, Fields that are still published |
+| to come from a running instance that emits without an end | its template's keep-alive flag |
+| to come from a running instance whose Destroy or Signal is wired | `instanceLeadsOn` |
+
+Then Finish State starts, live instances hear Owner Destroy, and the effect waits for what §6.2 lists. From the moment it
+begins to end it refuses the game's Signals.
+
+**Event children.** An Emission that only adds and multiplies the burst of Emission Start, a rate of 0, constants and
+Point Set Count (Events so far) is over with its events (`ParticleEmission.EndsWithItsEvents`), so it no longer sets the
+keep-alive flag. The CPU sees the last event and the child's own life. On the GPU the bound of §6.2 covers them: parent +
+0.1 s + child. Everything else as before: a rate, a Signal, a wired value or a count of Points may go on. Two limits:
+
+- GPU children without a known longest lifetime (a system that spawns itself, for example) still set the flag. The effect
+  plays until it is stopped, as before, instead of being refused.
+- Only the root changed. In a Spawnable Group such an Emission still counts as one that may go on, because an instance does
+  not wait for its GPU particles. (An Effect node cannot hold an Attribute graph, so it has no Event Points.)
+
+**Instances that lead on.** A launch whose natural Destroy starts the flight is the beginning of the effect, not its rest.
+The root therefore does not begin to end while an instance runs whose Destroy or output Signal is wired in its owner's
+graph, at any depth. It takes Signals until then, and after the explosion of the example nothing leads on, so it ends.
+A group with an **Owner Destroy** is not waited for: it hears it as soon as the root is idle, as before, and
+`--fireworks-lifecycle` pins that. **Open:** a launch that has a Life Time, an Owner Destroy and a wired Destroy therefore
+still lets the effect end early. Waiting for it too would mean that its Owner Destroy is not heard any more when the effect
+ends by itself.
+
+Root GPU particles are counted from when the root itself had nothing to emit (`rootIdleSince`), so a long launch does not
+lengthen the end. Considered and not done: waiting for every instance. That would move Finish State and Owner Destroy for
+all effects that play one group.
+
+**A ring of natural Destroys does not end.** When a group's **Destroy (natural)** spawns itself, or a sibling whose Destroy
+spawns the first again, `Finish()` without a time does not stop it (measured: still spawning after 1000 s), because
+Spawnable instances are not ended by Finish and what they start still counts. The automatic end does not end it either, as
+the ring leads on. `Finish(seconds)` cuts it at its time, and Stop at once. **Open:** whether Finish without a time should
+stop natural Destroys from spawning.
+
+`GpuRootLifetime.Of` reads the parents of event children from a lowered graph and from an edited one alike, so the inspector
+and MCP say the same as the package.
+
+Tests: `automaticEndWaitsForWhatComesNext` in `liberafx_finish_tests`; `EventChildrenEnd` and `Launched` in `--finish`; the
+packages `finish-gpu-rockets-auto` and `finish-launch` in `Libera.Runtime.Finish`, `finish_smoke` and `LiberaFinishVerification`.

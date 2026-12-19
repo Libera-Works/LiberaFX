@@ -118,12 +118,22 @@ auto SpawnableHost::Impl::publishFinishState(double at) -> Result {
 // When the last GPU particle at the root is gone, as far as that is known. An effect that ends by itself still has the
 // children of GPU events to come; after Finish none is born, so only the particles that live at the call count.
 auto SpawnableHost::Impl::rootGpuEnd() const noexcept -> double {
-  const auto all = rootEmissionEnd + packageData.rootGpuLifetime;
+  const auto all = std::min(rootEmissionEnd, rootIdleSince) + packageData.rootGpuLifetime;
   if (!quality.finish.requested) {
     return all;
   }
   const auto living = finishRequestedAt + packageData.rootGpuFinishLifetime;
   return packageData.rootGpuLifetimeKnown ? std::min(all, living) : living;
+}
+
+// Whether a running Spawnable instance can still start something through its Destroy or a Signal (a launch whose end
+// starts the loop): the effect does not end by itself before that, and its root keeps taking the game's Signals. A group
+// with an Owner Destroy is not waited for: the effect's own end is what it listens to.
+auto SpawnableHost::Impl::instanceLeadsOn() const noexcept -> bool {
+  return std::any_of(templates.begin(), templates.end(), [](const auto &state) {
+    return state->leadsOn && !(state->data->lifecycle && state->data->lifecycle->ownerDestroyNodeId) &&
+           !state->instances.empty();
+  });
 }
 
 // GPU particles at the root, which the CPU cannot count: they are waited for as long as they can live. Without a known

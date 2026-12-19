@@ -200,18 +200,65 @@ internal static class FinishTests
             session.Finish(-1);
             Near(EndOf(session, 0.2, 10), 0.2 + life.FinishSeconds, "Finish waits for the rockets only");
         }
-        using (var session = new EditorNativeHostSession(FinishFixtures.EndingByItself(FinishFixtures.GpuRockets()), library))
+        using (var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(FinishFixtures.GpuRockets(automatic: true)), library))
         {
             session.Advance(0);
             Near(EndOf(session, 0, 10), 1 / 60.0 + life.Seconds, "the automatic end waits for rockets and sparks");
         }
+        EventChildrenEnd(library);
         static void Near(double actual, double expected, string what) =>
             Require(Math.Abs(actual - expected) < 0.02, $"{what}: ended at {actual}, not {expected}.");
+    }
+
+    // What an Emission counts ends with the events: the effect ends by itself once the last child is dead.
+    private static void EventChildrenEnd(string library)
+    {
+        var graph = FinishFixtures.CpuRockets(automatic: true);
+        var sparks = graph.Nodes.Single(node => node.Name == "Sparks").Id;
+        using (var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library))
+        {
+            session.Advance(0);
+            var (most, frame) = (0, 1);
+            for (; frame <= 300; frame++)
+            {
+                session.Advance(frame / 60.0, 1 / 60.0);
+                if (!session.RootVisible) break;
+                most = Math.Max(most, session.CpuParticlePositions(sparks).Count);
+            }
+            // Rockets of 0.5 s die in step 31, their sparks of 0.5 s are born in step 32.
+            Require(most == 320 && frame is >= 61 and <= 64, $"CPU rockets burst, then the effect ends: {most} sparks, {frame} frames.");
+        }
+        Require(Math.Abs(EffectLengthMeasurement.Measure(graph, library).Seconds - 1.05) < 0.03, "The preview measures the CPU sparks.");
+        var gpu = EffectLengthMeasurement.Measure(FinishFixtures.GpuRockets(), library);
+        var life = SpawnableGroupPackage.Compile(FinishFixtures.GpuRockets()).RootGpuLifetime!.Seconds;
+        Require(gpu.Kind == EffectLengthKind.Ends && Math.Abs(gpu.Seconds - life) < 0.03, $"The preview measures the GPU sparks: {gpu}, {life}.");
+
+        // Read from the graph as it is edited, it is the same as in the package (MCP and the inspector read it so).
+        var authored = GpuRootLifetime.Of(FinishFixtures.GpuRockets())!;
+        Require(authored.Unbounded.Count == 0 && Math.Abs(authored.Seconds - life) < 1e-9, $"The graph says {authored.Seconds} s, the package {life} s.");
+        var endless = EffectLengthMeasurement.Measure(FinishFixtures.GpuEndlessSparks(), library);
+        Require(endless.Kind == EffectLengthKind.NeverEnds && endless.Reason!.Contains("Sparks", StringComparison.Ordinal), $"The preview names sparks that make sparks: {endless}.");
+
+        // Still kept until something stops it: a rate, a count of points, children that live forever.
+        bool Kept(Func<GraphSnapshot, GraphSnapshot> change, GraphSnapshot from) => SpawnableGroupPackage.Compile(change(from)).DynamicEmissionKeepAlive;
+        Require(!Kept(item => item, graph) && !Kept(item => item, FinishFixtures.GpuRockets()), "Counting events does not keep an effect.");
+        Require(Kept(item => Emission(item, "EmitterRate", "rate", 1d), graph), "A rate does.");
+        Require(Kept(item => Emission(item, "PointSetCount", "domain", "points"), graph), "Counting points does.");
+        Require(Kept(item => FinishFixtures.WithSparkLife(item, "1000000"), FinishFixtures.GpuRockets()), "GPU children without a longest lifetime do.");
+
+        static GraphSnapshot Emission<TValue>(GraphSnapshot graph, string kind, string parameter, TValue value) => graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Name != "Sparks" ? node : node with { ChildGraph = node.ChildGraph! with {
+                Nodes = node.ChildGraph.Nodes.Select(stage => stage.Kind.Value != "ParticleEmission" ? stage : stage with { ChildGraph = stage.ChildGraph! with {
+                    Nodes = stage.ChildGraph.Nodes.Select(item => item.Kind.Value != kind ? item : item with { Parameters =
+                        [.. item.Parameters!.Where(entry => entry.Id != parameter), FinishFixtures.Parameter(parameter, value is string ? "string" : "float", value)] }).ToArray() } }).ToArray() } }).ToArray()
+        };
     }
 
     // The documented way to end an effect properly: launch, a loop without an end, the game's signal, a burst, the end.
     private static void SignalEnding(string library)
     {
+        Launched(library);
         var graph = FinishFixtures.EndedBySignal();
         GraphValidator.ValidateDocument(graph);
         using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
@@ -234,6 +281,34 @@ internal static class FinishTests
         end = EndOf(manual, 2, 10);
         Require(Math.Abs(end - 2 - FinishFixtures.AutoLife) < 0.02 && manual.GameIoEvents.Select(item => item.PortName).SequenceEqual(["finished"]),
             $"Finish right after the signal lets the explosion play (until {end}).");
+    }
+
+    // The same with the flight started by the launch's own end (Destroy): alive and listening until the signal.
+    private static void Launched(string library)
+    {
+        var graph = FinishFixtures.LaunchedLoop();
+        GraphValidator.ValidateDocument(graph);
+        var hit = graph.Nodes.Single(node => node.Kind.Value == "InputSignal").Id;
+        foreach (var at in new[] { 10, 120 }) // during the launch, and during the flight
+        {
+            using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
+            session.Advance(0);
+            for (var frame = 1; frame <= at; frame++)
+            {
+                session.Advance(frame / 60.0, 1 / 60.0);
+                Require(session.RootVisible && session.ActiveCount == 1 && !session.ReadFinishState().Finishing, $"The effect goes on until the signal (frame {frame}).");
+            }
+            session.SendSignal(hit);
+            if (at == 10) // no flight to end yet: it starts after the launch, and the next signal ends it
+            {
+                for (var frame = at + 1; frame <= 120; frame++) session.Advance(frame / 60.0, 1 / 60.0);
+                Require(session.RootVisible && session.ActiveCount == 1 && !session.ReadFinishState().Finishing, "The flight plays on.");
+                session.SendSignal(hit);
+            }
+            var end = EndOf(session, 2, 10);
+            Require(Math.Abs(end - 2 - FinishFixtures.AutoLife) < 0.02 && session.GameIoEvents.Select(item => item.PortName).SequenceEqual(["finished"]),
+                $"The explosion plays and the effect ends by itself (at {end}).");
+        }
     }
 
     // The CPU evaluator follows the state it is given; the GPU Render Graph reads uniform 66 only where it is wired.

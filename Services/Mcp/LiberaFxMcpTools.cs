@@ -191,10 +191,10 @@ public sealed partial class LiberaFxMcpTools
     [Description("Compile Signal or Spawnable graphs to an LFXP package and inspect its templates, per-pin CaptureAtSpawn/Live mappings, render configurations, GPU snapshots and executable GPU payloads. This also supports Signal graphs without Spawnable Groups. Signals connected to a Spawnable enqueue runtime instances, not editor graph copies. Engine adapters consume lifecycle events; no engine objects are created by this tool.")]
     public static async Task<string> CompileSpawnable(ActiveGraphProvider activeGraph)
     {
-        var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() =>
+        var (snapshot, options, document) = await ChatMcpExecution.InvokeAsync(() =>
             (activeGraph.Graph.CreateCurrentSnapshot() with { AutoDestroyWhenIdle = activeGraph.Graph.AutoDestroyWhenIdle,
                 FixedStepRate = activeGraph.Graph.FixedStepRate, FixedStepMaxSteps = activeGraph.Graph.FixedStepMaxSteps },
-             DocumentOptions(activeGraph.Graph)));
+             DocumentOptions(activeGraph.Graph), activeGraph.Graph.CreateSnapshot()));
         try
         {
             var package = SpawnableGroupPackage.Compile(snapshot, options: options);
@@ -213,7 +213,7 @@ public sealed partial class LiberaFxMcpTools
                 cpuProgramsBase64 = Convert.ToBase64String(package.CpuPrograms),
                 package.RootGpuContainers,
                 // #290: what Finish without a time waits for, for GPU particles at the effect root.
-                rootGpuLifetime = GpuRootLifetime.Of(snapshot) is { } gpuLife ? new
+                rootGpuLifetime = GpuRootLifetime.Of(snapshot, document) is { } gpuLife ? new
                 {
                     seconds = gpuLife.FinishSeconds,
                     automaticEndSeconds = gpuLife.Seconds, // with the children of GPU events still to come
