@@ -3264,6 +3264,7 @@
         "Converter/Cpu/RenderProgramBindings.cs",
         "Services/Gpu/GpuRenderGraph.cs",
         "Services/Gpu/GpuRenderGraph.CpuSprite.cs",
+        "Services/Gpu/GpuRenderGraph.Nodes.cs",
         "Runtime/include/liberafx/LbCpuSpriteGpu.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuSpriteGpu.cpp",
         "Services/Samples/RenderNodeAuthoring.cs",

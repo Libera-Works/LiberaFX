@@ -39,6 +39,7 @@
     <Compile Include="..\..\Services\Gpu\GpuFluidField.cs" Link="Services\GpuFluidField.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.CpuSprite.cs" Link="Services\GpuRenderGraph.CpuSprite.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuRenderGraph.Nodes.cs" Link="Services\GpuRenderGraph.Nodes.cs" />
     <Compile Include="..\..\Converter\Cpu\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\OwnerDrawRows.cs" Link="Services\OwnerDrawRows.cs" />
     <Compile Include="..\..\Models\Graph\OwnerMatrixLowering.cs" Link="Models\OwnerMatrixLowering.cs" />

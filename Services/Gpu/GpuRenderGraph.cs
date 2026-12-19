@@ -294,9 +294,12 @@ public static partial class GpuRenderGraph
         }
     }
 
-    private sealed class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false,
+    private sealed partial class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false,
         IReadOnlyList<AttributeDeclaration>? attributes = null, bool ribbon = false, bool cpuParticles = false)
     {
+        private bool IsTopology => topology;
+        private bool IsCpuParticles => cpuParticles;
+        private string RendererName => renderer.Name;
         /// <summary>#151 2b: the CPU-only values a CPU-particle program reads (attribute name, source, index, type).</summary>
         public SortedDictionary<string, (string Source, int Index, GpuType Type)> CpuInputs { get; } = new(StringComparer.Ordinal);
         private readonly List<GpuNode> _nodes = [];
@@ -503,7 +506,7 @@ public static partial class GpuRenderGraph
         public KernelGraph Build(RenderGraphCompilation.LoweredGraph lowered)
         {
             var graph = lowered.Graph;
-            var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
+            var definitions = GraphNodeDefinition.ByKind;
             var byId = graph.Nodes.ToDictionary(node => node.Id);
             var inputs = lowered.Inputs.ToDictionary(input => input.NodeId);
             var outputs = lowered.Outputs.ToDictionary(output => output.NodeId);
@@ -534,38 +537,11 @@ public static partial class GpuRenderGraph
             foreach (var node in order)
             {
                 var definition = definitions[node.Kind];
-                var name = definition.Namespace == "LiberaFx" ? definition.TypeName : definition.QualifiedName;
-                var type = PortType(node.PortType, node.Name);
-                string? Source(string? port)
-                {
-                    var matches = incoming[node.Id].Where(edge => edge.TargetPortId == port).ToArray();
-                    if (matches.Length > 1)
-                        throw new InvalidDataException($"'{node.Name}' has multiple connections to one input.");
-                    if (matches.Length == 0) return null;
-                    var edge = matches[0];
-                    if (values.TryGetValue((edge.SourceNodeId, edge.SourcePortId ?? ""), out var value) ||
-                        edge.SourcePortId is null && values.TryGetValue((edge.SourceNodeId, ""), out value))
-                        return value;
-                    throw new InvalidDataException($"'{node.Name}' reads an output that is not available on the GPU.");
-                }
-                string Input(string port, GpuType expected)
-                {
-                    if (Source(port) is { } source) return Coerce(source, expected);
-                    return Constant(expected, Default(definition, node, port, Width(expected)));
-                }
-                void Output(string value, string? port = null)
-                {
-                    values[(node.Id, port ?? "")] = value;
-                    if (port is null)
-                        foreach (var output in definition.OutputPorts ?? [])
-                            values[(node.Id, output.Id)] = value;
-                }
-                string Unary(GpuOp op) => Emit(op, type, [Input("a", type)]);
-                string Binary(GpuOp op) => Emit(op, type, [Input("a", type), Input("b", type)]);
+                var translation = new Translation(this, definition, node, PortType(node.PortType, node.Name), incoming[node.Id], values);
 
                 if (inputs.TryGetValue(node.Id, out var binding))
                 {
-                    Output(binding.Source switch
+                    translation.Output(binding.Source switch
                     {
                         RenderGraphInputSource.Particle => ParticleInput(binding.Index),
                         RenderGraphInputSource.ParticleCustom when ribbon =>
@@ -588,156 +564,15 @@ public static partial class GpuRenderGraph
                 if (outputs.TryGetValue(node.Id, out var slot))
                 {
                     var target = Vector(slot.Width);
-                    var value = Source(null) is { } connected ? Coerce(connected, target)
+                    var value = translation.Source(null) is { } connected ? Coerce(connected, target)
                         : Constant(target, Default(definition, node, "value", slot.Width));
                     writes.Add(new AttributeWrite($"w{writes.Count}", GpuRenderKernel.OutputPrefix + slot.Offset, value));
                     continue;
                 }
-                switch (name)
-                {
-                    case "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Color":
-                        Output(Source(null) is { } passthrough ? Coerce(passthrough, type) : Constant(type, Default(definition, node, "value", Width(type))));
-                        break;
-                    case "Add" or "AddVector2" or "AddVector3" or "AddVector4": Output(Binary(GpuOp.Add)); break;
-                    case "Subtract" or "SubtractVector2" or "SubtractVector3" or "SubtractVector4": Output(Binary(GpuOp.Sub)); break;
-                    case "Multiply" or "MultiplyVector2" or "MultiplyVector3" or "MultiplyVector4": Output(Binary(GpuOp.Mul)); break;
-                    case "Divide" or "DivideVector2" or "DivideVector3" or "DivideVector4": Output(Binary(GpuOp.Div)); break;
-                    case "Min" or "MinVector2" or "MinVector3" or "MinVector4": Output(Binary(GpuOp.Min)); break;
-                    case "Max" or "MaxVector2" or "MaxVector3" or "MaxVector4": Output(Binary(GpuOp.Max)); break;
-                    case "Pow": Output(Binary(GpuOp.Pow)); break;
-                    case "Modulo": Output(Binary(GpuOp.Mod)); break;
-                    case "Sin": Output(Unary(GpuOp.Sin)); break;
-                    case "Cos": Output(Unary(GpuOp.Cos)); break;
-                    case "Tan": Output(Emit(GpuOp.Div, type, [Unary(GpuOp.Sin), Unary(GpuOp.Cos)])); break;
-                    // #144 Fast math: the FSin family, GPU opcodes 70-76 (LiberaMath.lsl LiberaMathF*).
-                    case "FSin": Output(Unary(GpuOp.FSin)); break;
-                    case "FCos": Output(Unary(GpuOp.FCos)); break;
-                    case "FTan": Output(Unary(GpuOp.FTan)); break;
-                    case "FExp": Output(Unary(GpuOp.FExp)); break;
-                    case "FLog": Output(Unary(GpuOp.FLog)); break;
-                    case "FAtan2": Output(Emit(GpuOp.FAtan2, type, [Input("a", type), Input("b", type)])); break;
-                    case "FPow": Output(Binary(GpuOp.FPow)); break;
-                    case "Abs" or "AbsVector2" or "AbsVector3" or "AbsVector4": Output(Unary(GpuOp.Abs)); break;
-                    case "Ceil": Output(Unary(GpuOp.Ceil)); break;
-                    case "Truncate":
-                        {
-                            var value = Input("a", type);
-                            Output(Emit(GpuOp.Select, type, [Emit(GpuOp.GreaterThan, GpuType.Bool, [value, Scalar(0)]),
-                                Emit(GpuOp.Floor, type, [value]), Emit(GpuOp.Ceil, type, [value])]));
-                            break;
-                        }
-                    case "Round": Output(Unary(GpuOp.Round)); break;
-                    case "Fraction": Output(Unary(GpuOp.Frac)); break;
-                    case "Sign": Output(Unary(GpuOp.Sign)); break;
-                    case "Sqrt": Output(Unary(GpuOp.Sqrt)); break;
-                    case "Exp": Output(Unary(GpuOp.Exp)); break;
-                    case "Log": Output(Unary(GpuOp.Log)); break;
-                    case "Saturate": Output(Unary(GpuOp.Saturate)); break;
-                    case "Smoothstep": Output(Emit(GpuOp.Smoothstep, type, [Input("b", type), Input("c", type), Input("a", type)])); break;
-                    case "InverseLerp":
-                        {
-                            var start = Input("b", type);
-                            Output(Emit(GpuOp.Div, type, [Emit(GpuOp.Sub, type, [Input("a", type), start]),
-                                Emit(GpuOp.Sub, type, [Input("c", type), start])]));
-                            break;
-                        }
-                    case "Step":
-                        Output(Emit(GpuOp.Select, type, [Emit(GpuOp.LessThan, GpuType.Bool, [Input("a", type), Input("b", type)]),
-                            Scalar(0), Scalar(1)]));
-                        break;
-                    case "Ease":
-                        Output(Emit(GpuOp.Ease, GpuType.Float, [Input("t", GpuType.Float),
-                            Scalar(Default(definition, node, "type", 1)[0])]));
-                        break;
-                    case "Exp2": Output(Emit(GpuOp.Pow, type, [Constant(type, Enumerable.Repeat(2d, Width(type)).ToArray()), Input("a", type)])); break;
-                    case "Log10": Output(Emit(GpuOp.Mul, type, [Unary(GpuOp.Log), Scalar(1 / Math.Log(10))])); break;
-                    case "DegToRad": Output(Emit(GpuOp.Mul, type, [Input("a", type), Scalar(Math.PI / 180)])); break;
-                    case "RadToDeg": Output(Emit(GpuOp.Mul, type, [Input("a", type), Scalar(180 / Math.PI)])); break;
-                    case "PI": Output(Scalar(Math.PI)); break;
-                    case "TwoPI": Output(Scalar(2 * Math.PI)); break;
-                    // #151 2b: a CPU sprite's F-Curve reads what the CPU VM reads: the same table (#270, one CurveLut
-                    // instruction with the same lookup), or with the table off its keys (LbVfxRuntimeValueInternal.h
-                    // evaluateCurve), in float.
-                    case "FloatFCurve" when cpuParticles:
-                    {
-                        if (node.Curve is null) throw new InvalidDataException($"Node '{node.Name}' has no F-Curve data.");
-                        var time = Source("time") is { } source ? Coerce(source, GpuType.Float) : Scalar(0);
-                        var settings = CurveLutSettings.Current.For(node);
-                        Output(settings.Enabled ? CurveTable(FCurveLut.Bake(node.Curve, settings.Samples, settings.Bits), time)
-                            : CurveFromKeys(FCurve.ExpandWeightedCurves(node.Curve.Keys), time));
-                        break;
-                    }
-                        break;
-                    // #151 2b: the CPU Render Graph evaluator updates at time 0; CPU particles on the GPU path read the same.
-                    case "Time" when cpuParticles: Output(Scalar(0)); break;
-                    case "Time": Output(Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "time")); break;
-                    // #109: the same tier select as GPU programs, on the render-graph qualityTier uniform (slot 22).
-                    case "Scalability" or "QualityTier" or "FinishState" when topology:
-                        throw new InvalidDataException($"'{node.Name}' is not available in a GPU Custom Topology ('{renderer.Name}').");
-                    case "Scalability":
-                        Output(Emit(GpuOp.Scalability, GpuType.Float, value: new[] { "low", "medium", "high", "ultra", "cinematic" }
-                            .Select(tier => Default(definition, node, tier, 1)[0]).ToArray()));
-                        break;
-                    case "FinishState": // #290
-                        foreach (var (port, uniform) in GpuFinishUniforms.Ports)
-                            Output(Emit(GpuOp.ReadUniform, GpuType.Float, uniform: uniform), port);
-                        break;
-                    case "QualityTier": Output(Emit(GpuOp.ReadUniform, GpuType.Float, uniform: GpuScalabilityLowering.TierUniform)); break;
-                    case "Floor":
-                        {
-                            var step = Input("b", type);
-                            Output(Emit(GpuOp.Mul, type, [Emit(GpuOp.Floor, type, [Emit(GpuOp.Div, type, [Input("a", type), step])]), step]));
-                            break;
-                        }
-                    case "Clamp": Output(Emit(GpuOp.Clamp, type, [Input("a", type), Input("b", type), Input("c", type)])); break;
-                    case "Mad": Output(Emit(GpuOp.Add, type, [Emit(GpuOp.Mul, type, [Input("a", type), Input("b", type)]), Input("c", type)])); break;
-                    case "Lerp" or "LerpVector2" or "LerpVector3" or "LerpVector4":
-                        Output(Emit(GpuOp.Lerp, type, [Input("a", type), Input("b", type), Input("c", GpuType.Float)]));
-                        break;
-                    case "NormalizeVector2" or "NormalizeVector3" or "NormalizeVector4": Output(Unary(GpuOp.Normalize)); break;
-                    case "LengthVector2" or "LengthVector3" or "LengthVector4":
-                        Output(Emit(GpuOp.Length, GpuType.Float, [Input("a", Vector(name[^1] - '0'))]));
-                        break;
-                    case "DotVector2" or "DotVector3" or "DotVector4":
-                        {
-                            var vector = Vector(name[^1] - '0');
-                            Output(Emit(GpuOp.Dot, GpuType.Float, [Input("a", vector), Input("b", vector)]));
-                            break;
-                        }
-                    case "CrossVector3": Output(Emit(GpuOp.Cross, GpuType.Float3, [Input("a", GpuType.Float3), Input("b", GpuType.Float3)])); break;
-                    case "ComposeVector4":
-                        Output(Emit(GpuOp.Compose, GpuType.Float4, new[] { "r", "g", "b", "a" }.Select(port => Input(port, GpuType.Float)).ToArray()));
-                        break;
-                    case "BreakVector2" or "BreakVector3" or "BreakVector4":
-                        {
-                            var vector = Input("a", Vector(name[^1] - '0'));
-                            string[] ports = ["x", "y", "z", "w"];
-                            for (var lane = 0; lane < Width(_types[vector]); lane++) Output(Component(vector, lane), ports[lane]);
-                            break;
-                        }
-                    case "ScalarToVector2" or "ScalarToVector3" or "ScalarToVector4": Output(Coerce(Input("a", GpuType.Float), type)); break;
-                    case "Vector2ToVector3" or "Vector2ToVector4" or "Vector3ToVector4":
-                        Output(Coerce(Input("a", Vector(name[6] - '0')), type, Default(definition, node, "fill", 1)[0]));
-                        break;
-                    case "Vector3ToVector2" or "Vector4ToVector2" or "Vector4ToVector3":
-                        Output(Coerce(Input("a", Vector(name[6] - '0')), type));
-                        break;
-                    case "ColorToVector4" or "Vector4ToColor": Output(Input("a", GpuType.Float4)); break;
-                    // #182: Decompose Transform's row form (GraphMatrixLowering) is the interpreter's opcode 66 per output.
-                    case "MatrixRuntimeDecomposePosition" or "MatrixRuntimeDecomposeRotation" or "MatrixRuntimeDecomposeQuaternion"
-                        or "MatrixRuntimeDecomposeScale" or "MatrixRuntimeDecomposeValid":
-                        {
-                            var selector = GpuOperationRegistry.DecomposeOutputs.ToList().IndexOf(name["MatrixRuntimeDecompose".Length..].ToLowerInvariant());
-                            Output(Emit(GpuOp.DecomposeTransform, GpuOperationRegistry.DecomposeType(selector),
-                                Enumerable.Range(0, 4).Select(row => Input($"row{row}", GpuType.Float4)).ToArray(), component: selector));
-                            break;
-                        }
-                    // Which nodes reach this point is decided by the definitions (places.gpuRender, #121) before
-                    // lowering; NodeAvailabilityTests check that every such node has a translation here.
-                    default:
-                        throw new InvalidDataException(
-                            $"'{node.Name}' ({definition.Name}) has no GPU translation; it is not usable in {NodeAvailability.PlaceName(NodePlace.GpuRender)}.");
-                }
+                // Which nodes reach this point is decided by the definitions (places.gpuRender, #121) before
+                // lowering; NodeAvailabilityTests check that every such node has a translation.
+                if (!Translations.TryGetValue(translation.Name, out var translate)) throw translation.Missing();
+                translate(translation);
             }
             return new KernelGraph { Id = renderer.Id.ToString("D"), Stage = KernelStage.Render, Nodes = _nodes, Writes = writes };
         }
