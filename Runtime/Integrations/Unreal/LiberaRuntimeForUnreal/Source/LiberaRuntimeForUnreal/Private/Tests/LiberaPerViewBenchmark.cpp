@@ -25,8 +25,9 @@
 // same test on both builds. Reports only; needs a quiet machine (the measure lock) and a real RHI.
 //   -LiberaDrawOrderFixtures=<dir>  -LiberaCpuSpriteParityPackage=<comparison/engine-fountain-sim-1k.lfxp>
 //   -LiberaOneView: one view only (a short before/after run)
-//   -LiberaPerViewCase=<text in the case name> -LiberaPerViewViews=<1|2> -LiberaPerViewRepeats=<n>: only those runs. The
-//   #306 stress run (a crash in the GPU Scene update of two views' copies) is "cpu", 2 views, 8 repeats.
+//   -LiberaPerViewPackage=<file> -LiberaPerViewViews=<1|2> -LiberaPerViewRepeats=<n>: 16 effects of that package in place
+//   of the cases, and only those runs. #306 (a crash in the first frames of CpuGlowTrails) is stressed this way, in a
+//   new editor each time: Tools/Stress-UnrealReadbacks.ps1.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPerViewBenchmark, "Libera.Runtime.Benchmark.PerView",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::PerfFilter)
 
@@ -45,7 +46,7 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
         FString Path;
         int32 Effects;
     };
-    const FCase cases[] = {{TEXT("no effect"), fountain, 0},
+    TArray<FCase> cases = {{TEXT("no effect"), fountain, 0},
         {TEXT("gpu-model shared x16"), FPaths::Combine(directory, TEXT("../gpu-model.lfxp")), 16},
         {TEXT("cpu-1k-particles x16"), fountain, 16},
         {TEXT("cpu-1-sprite x64"), FPaths::Combine(directory, TEXT("per-view.lfxp")), 64},
@@ -53,16 +54,17 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
     // One view first for every draw: two views leave more primitives and a larger GPU Scene behind, which the next case
     // would pay for. Repeated, so a slow stretch of the machine shows as a spread.
     auto repeats = 2, onlyViews = FParse::Param(FCommandLine::Get(), TEXT("LiberaOneView")) ? 1 : 0;
-    auto onlyCase = FString{};
+    auto onlyPackage = FString{};
     FParse::Value(FCommandLine::Get(), TEXT("LiberaPerViewRepeats="), repeats);
     FParse::Value(FCommandLine::Get(), TEXT("LiberaPerViewViews="), onlyViews);
-    FParse::Value(FCommandLine::Get(), TEXT("LiberaPerViewCase="), onlyCase);
+    FParse::Value(FCommandLine::Get(), TEXT("LiberaPerViewPackage="), onlyPackage);
+    if (!onlyPackage.IsEmpty()) cases = {{TEXT("package x16"), onlyPackage, 16}};
     auto ran = 0;
     for (auto viewCount = 1; viewCount <= 2; ++viewCount)
     for (auto repeat = 0; repeat < repeats; ++repeat)
     for (const auto& item : cases)
     {
-        if ((onlyViews && viewCount != onlyViews) || (!onlyCase.IsEmpty() && !FString(item.Name).Contains(onlyCase))) continue;
+        if (onlyViews && viewCount != onlyViews) continue;
         ++ran;
         TArray<uint8> bytes;
         auto* package = NewObject<ULiberaSpawnableAsset>();
@@ -157,6 +159,6 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 times[times.Num() / 10], times[times.Num() * 9 / 10], median(update), median(capture), median(finish), median(gpu)));
         }
     }
-    return TestTrue(TEXT("The arguments select a case"), ran > 0) && !HasAnyErrors();
+    return TestTrue(TEXT("The arguments select a run"), ran > 0) && !HasAnyErrors();
 }
 #endif
