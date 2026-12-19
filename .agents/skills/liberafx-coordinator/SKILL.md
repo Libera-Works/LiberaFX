@@ -60,8 +60,8 @@ The main session never waits for everything to finish. The parts that used to st
 A batch grows while it runs (bugs found on the way, new decisions). When it has run for about half a day or holds many more changes than it started with, close it: land only the items that are nearly done, move the rest (and new design work) to the next batch, run the full suite, push. A long batch delays every issue in it and makes the full run harder to read.
 ### 1.6 Local CI: agents hand in, one runner tests (user, 2026-12-19)
 
-Decided; the tool is `Tools/LocalCi.ps1` (#313, design: `docs/design/local-ci.md`). **Not switched on yet:** until the coordinator
-starts the runner and puts the hand-in block below into the briefs, §1 step 3-4 and §4 apply as written. Why: agents
+Decided; the tool is `Tools/LocalCi.ps1` (#313, design: `docs/design/local-ci.md`). **In use since 2026-12-19:** it
+replaces the engine runs of §1 step 3 and the hand landing of §1 step 4 and §4 steps 2-6. Why: agents
 fought over the engines, and a one-minute test waited up to an hour for a lock.
 
 - **Agents** build and run the tests that need no engine, then hand in their commit with the list of engine tests they want. They
@@ -106,7 +106,7 @@ pwsh Tools/LocalCi.ps1 stop                      # after the current run; stop -
 - `-AcceptNotes` is a decision of the coordinator alone, per run; file an issue for each accepted failure.
 - After a request was taken out, the whole selection of the rest runs again (`retest: all`, user, 2026-12-19). Settings: `config.json` in the CI's folder.
 
-**How to hand in** (block for agent briefs; replaces the engine-test lines of §2 once the CI is on):
+**How to hand in** (block for agent briefs; §2 names it):
 
 ```
 Engine tests go through the local CI; do not start engines or take engine locks yourself.
@@ -137,10 +137,11 @@ Read .agents/skills <the matching skills> first.
 Rules: format versions stay 1 (prerelease, no old-format readers); a new Core .cpp needs an Unreal wrapper;
 the Converter csproj lists files one by one; kLb prefix; no anonymous namespaces in Core; files < ~1000 lines;
 docs EN+JA, node reference, MCP descriptions, operator skill, Tools/test-features.json.
-Engine tests only in your OWN copies under G:\libera_agent_test_work_space\t<n>, with the engine locks (slots; timings: -Engine measure)
-(never stage into another agent's project); a new Unity copy: use the template (stage-unity -UnityExe seeds it, #238); stage-unity adds URP; Unity batchmode needs Time.captureFramerate = 60.
-Quick tests only (batch mode): Tools/Select-Tests.ps1 -Check -Base batch/<N>, the .NET/native suites it selects
-(Select-Tests -Base batch/<N> -Run -Engines None), and the engine tests of what you changed in your own copies.
+<the hand-in block of §1.6>
+Tests without engines: Tools/Select-Tests.ps1 -Check -Base batch/<N>, then Select-Tests -Base batch/<N> -Run -Engines None.
+Own engine copies (G:\libera_agent_test_work_space\t<n>, under the engine locks) only for what the CI cannot do, such as hunting a crash by hand;
+never stage into another agent's project.
+New scripts are Python (liberafx-local-test-suites, "Scripts are Python").
 No full -IncludeEngines run: the coordinator runs it once for the whole batch.
 WIP-commit every ~30 turns (attribution line); no push, no merge, no issue edits.
 If short on turns, stop at a clean boundary with the plan committed. Report via SendMessage.
