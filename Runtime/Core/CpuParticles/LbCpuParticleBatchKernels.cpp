@@ -412,6 +412,10 @@ auto System::runBatchSteps(ParticleBatchPlan& plan, std::size_t firstStep, std::
         case BatchStepKind::Time:
             for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(data.age[particles[p]]);
             break;
+        case BatchStepKind::OwnerPhase:
+            if (ownerPhase.seconds < 0) status = Result::InvalidArgument;
+            else std::fill_n(out, size, step.op == 0 ? intToWord(ownerPhase.phase) : static_cast<float>(ownerPhase.seconds));
+            break;
         case BatchStepKind::Curve:
         {
             const auto* source = step.inputCount != 0 ? plan.column(plan.inputs[step.firstInput]) : nullptr;

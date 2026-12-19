@@ -169,7 +169,8 @@ auto builtinChanges(const CustomNodeDescriptor& descriptor) noexcept -> cpu_part
 
 // #151: the Enum values of a stage program. An Enum comes from a literal (a group's Enum input included), so which branch
 // of an Enum Select runs is known when the plan is built: the nodes of the others are left out, as the interpreter skips
-// them. Current Phase is the one other source; its node keeps the stage on the interpreter.
+// them. Current Phase is the one other source: it can change every step, so an Enum Select it drives keeps the stage on the
+// interpreter.
 struct EnumBranches final {
     struct Known final {
         std::uint32_t word = 0, column = 0; // the program value word and the plan column it had then
@@ -391,6 +392,13 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             step.kind = BatchStepKind::Time;
             if (count < 1 || !map.define(operandWords[0], 1, step.output)) return columns();
             break;
+        case NodeKind::CurrentPhase:
+        case NodeKind::PhaseTime:
+            step.kind = BatchStepKind::OwnerPhase;
+            step.op = node.kind == NodeKind::PhaseTime ? 1 : 0;
+            least = ValueChange::Frame;
+            if (count < 1 || !map.define(operandWords[0], 1, step.output)) return columns();
+            break;
         case NodeKind::Curve:
             if (count != 6) return fail(F::Operation, index);
             step.kind = BatchStepKind::Curve;
@@ -516,7 +524,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             continue;
         }
         default:
-            // Other Logical nodes, Phase Time, Current Phase and Branch Time keep per-instance state.
+            // Branch Time keeps per-instance state.
             return fail(F::StatefulNode, index);
         }
         if (pure)

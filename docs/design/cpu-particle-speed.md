@@ -868,6 +868,15 @@ and in an unchosen branch; the unchosen one would divide by zero.
 more were dropped for every build: other work on the machine had slowed them): 15.5 before and 0.158 after on one lane, 15.6
 and 0.065 on eight.
 
-Still on the interpreter: the other Logical nodes (their state also changes while Signals run), Current Phase, Phase
-Time and Branch Time, Game I/O outputs, stateful custom nodes. The order of work is in
+### The owner's phase (#316, 2026-12-20)
+
+A particle stage has a VM of its own, whose phase never left Start. Current Phase and Phase Time there now read the phase of
+the effect or Spawnable instance the system belongs to: `System::tick` takes it from the owner's VM after the owner's
+evaluation (`InstanceAccess::phase`, the values the owner's own nodes gave), and the stage VMs read it (`setOwnerPhase`).
+It is one value for the step, so on the batch path the two nodes are steps that run once per step (`BatchStepKind::OwnerPhase`).
+An Enum Select that Current Phase drives still keeps its stage on the interpreter: its branch can change from step to step,
+and the plan holds one set of branches. `CpuPhase` plays the three phases at the root and in a Spawnable instance.
+
+Still on the interpreter: the other Logical nodes (their state also changes while Signals run), an Enum Select that Current
+Phase drives, Branch Time, Game I/O outputs, stateful custom nodes. The order of work is in
 [vm-speed.md](vm-speed.md), "What is left".

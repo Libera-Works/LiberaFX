@@ -324,7 +324,7 @@ GPU のスプライトは、粒ごとにそのパーツをまとめて描きま�
 CPU パーティクルの各ステップでは、Spawn と Update のグラフが次のどちらかで動きます。
 
 * **まとめて実行する経路**：32 粒ずつまとめて計算します。通常はこちらで、何倍も速く動きます。
-* **インタープリター**：1 粒ずつ計算します。まとめて実行する経路でまだ扱えないグラフに使います。Compare 以外の Logical ノード、粒ごとの状態を持つノード（Phase Time・Current Phase・Branch Time）、Game I/O の出力、状態を持つカスタムノードです。近くの粒・World Field・シーン深度の読み取り、Spawn Index、Compare とそれが送る Signal、Emit Event、Constraint Solver、Enum Select は、まとめて実行する経路で動きます。
+* **インタープリター**：1 粒ずつ計算します。まとめて実行する経路でまだ扱えないグラフに使います。Compare 以外の Logical ノード、粒ごとの状態を持つノード（Branch Time）、Current Phase で選ぶ Enum Select、Game I/O の出力、状態を持つカスタムノードです。近くの粒・World Field・シーン深度の読み取り、Spawn Index、Compare とそれが送る Signal、Emit Event、Constraint Solver、Phase Time、選択が固定の Enum Select は、まとめて実行する経路で動きます。
 
 どちらでも結果はビットまで同じです。各システムがどちらで動いているか、インタープリターに落とした原因のノードはどれかは、エディターで測る（[エディターで測る](limits-and-costs.md#measure-in-the-editor)）か、AI クライアントに `libera_statistics` を実行してもらうと分かります。そのノードを別の段階に移すか置き換えると、たいていまとめて実行する経路に戻ります。
 

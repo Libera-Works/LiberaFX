@@ -15,7 +15,12 @@
 
 namespace liberafx {
 
-namespace vfx_runtime_detail { struct ProgramAccess; struct InstanceAccess; }
+namespace vfx_runtime_detail {
+struct ProgramAccess;
+struct InstanceAccess;
+// #316: a phase (0 Start, 1 Loop, 2 End) and how long it has run. Negative seconds: the time is before its start.
+struct OwnerPhase final { std::int32_t phase = 0; double seconds = 0; };
+}
 
 enum class ValueType : std::uint8_t {
     None = 0,
@@ -510,6 +515,8 @@ private:
     void setForceScope(std::uint8_t scope) noexcept;
     std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
     double phaseStartTime_ = 0, pendingPhaseTime_ = 0;
+    // #316: set in a particle stage's VM (InstanceAccess::setOwnerPhase): Current Phase and Phase Time read it.
+    const vfx_runtime_detail::OwnerPhase* ownerPhase_ = nullptr;
     HostQualitySnapshot quality_{};
     std::uint32_t instanceSeed_ = 0;
     bool hasInstanceSeed_ = false;

@@ -104,7 +104,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 <span id="node-currentphase"></span>
 #### Current Phase
 
-`CurrentPhase` — One phase per instance. Entering even the same phase restarts its clock at the request time; selection changes at the next evaluation boundary. State, random streams, children and Life Time are preserved. End does not destroy the instance. Use the LifecyclePhase Enum Select to skip inactive parameter and Signal branches.
+`CurrentPhase` — The phase of this effect or Spawnable instance, and the seconds since it was entered. In the Spawn and Update stages of a CPU particle: the phase of the effect or instance the particle belongs to, the same for every particle in a step. In a Render Graph, a Custom Topology and Point Attributes: always Start and 0. Use the LifecyclePhase Enum Select to skip inactive parameter and Signal branches.
 
 - **Inputs:** None
 - **Outputs:** Phase `phase`: `enum:4a94e882-39e8-4efb-92c7-180000000030`
@@ -146,7 +146,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission
 
 <span id="node-enterloop"></span>
 #### Enter Loop
@@ -155,7 +155,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission
 
 <span id="node-enterstart"></span>
 #### Enter Start
@@ -164,7 +164,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission
 
 <span id="node-finishstate"></span>
 #### Finish State
@@ -247,7 +247,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 <span id="node-phasetime"></span>
 #### Phase Time
 
-`PhaseTime` — One phase per instance. Entering even the same phase restarts its clock at the request time; selection changes at the next evaluation boundary. State, random streams, children and Life Time are preserved. End does not destroy the instance. Use the LifecyclePhase Enum Select to skip inactive parameter and Signal branches.
+`PhaseTime` — The phase of this effect or Spawnable instance, and the seconds since it was entered. In the Spawn and Update stages of a CPU particle: the phase of the effect or instance the particle belongs to, the same for every particle in a step. In a Render Graph, a Custom Topology and Point Attributes: always Start and 0. Use the LifecyclePhase Enum Select to skip inactive parameter and Signal branches.
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
@@ -4757,6 +4757,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 - **Usable in:** CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Point attributes (Name:Type, …) `pointAttributes` (`string`): `""`
+  - Material parameters (owner.params/Name, …) `materialParameters` (`string`): `""`
 
 <span id="node-renderparticle"></span>
 #### Render Particle

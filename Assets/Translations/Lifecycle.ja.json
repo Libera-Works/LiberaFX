@@ -31,6 +31,7 @@
   "Lifecycle.EnterLoop": "ループフェーズへ",
   "Lifecycle.EnterEnd": "終了フェーズへ",
   "Lifecycle.PhaseHelp": "インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。",
+  "Lifecycle.PhaseReadHelp": "このエフェクトまたは Spawnable インスタンスのフェーズと、そのフェーズに入ってからの秒数です。CPU パーティクルの Spawn・Update ステージでは、パーティクルが属するエフェクトまたはインスタンスのフェーズを返し、同じステップではどのパーティクルも同じ値です。Render Graph・Custom Topology・Point Attributes では、いつも Start と 0 です。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。",
   "Lifecycle.ForceCurrent": "現在を強制終了",
   "Lifecycle.ForceCurrentHelp": "現在の Spawnable インスタンス（ルートではエフェクト全体）を中断します。End・自然 Destroy を発火せず、待機 Signal と描画を破棄します。",
   "Lifecycle.ForceEffect": "全体を強制終了",

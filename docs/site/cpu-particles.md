@@ -322,7 +322,7 @@ writing (no blending), camera-facing sprites instead of crossed quads, or soft p
 Each step of a CPU particle runs its Spawn and Update graphs in one of two ways:
 
 * **Batch path**: blocks of 32 particles at a time. This is the normal way and many times faster.
-* **Interpreter**: one particle at a time, for graphs the batch path cannot run yet: Logical nodes other than Compare, nodes with per-particle state (Phase Time, Current Phase, Branch Time), Game I/O outputs, and custom nodes with state. Reads of nearby particles, World Fields, scene depth and Spawn Index, Compare with the Signals it sends, Emit Event, the Constraint Solver and Enum Select run on the batch path.
+* **Interpreter**: one particle at a time, for graphs the batch path cannot run yet: Logical nodes other than Compare, nodes with per-particle state (Branch Time), an Enum Select that Current Phase drives, Game I/O outputs, and custom nodes with state. Reads of nearby particles, World Fields, scene depth and Spawn Index, Compare with the Signals it sends, Emit Event, the Constraint Solver, Phase Time and Enum Select with a fixed choice run on the batch path.
 
 The two give the same results bit for bit. To see which way each system runs, and the node that sends it to the interpreter, measure the effect in the editor ([Measure in the editor](limits-and-costs.md#measure-in-the-editor)) or ask an AI client to run `libera_statistics`. Moving that node to the other stage or replacing it usually brings the system back to the batch path.
 

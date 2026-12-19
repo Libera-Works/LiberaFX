@@ -167,6 +167,7 @@ internal static class ParticleBenchmarkFixtures
         // The shipped CpuFountain sample (the engine comparison packages): the batch ctest compares it too (#144 stage 4).
         EngineComparisonFixtures.Write(Path.Combine(directory, "comparison"));
         WriteEmitPatterns(directory);
+        LiberaFx.Tests.PhaseFixtures.Write(directory);
     }
 
     // #257 (docs/site/emit-without-new-effects.md): the two launcher samples for liberafx_emit_patterns_fixture_tests and

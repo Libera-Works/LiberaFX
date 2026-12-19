@@ -104,7 +104,7 @@ title: 標準ノード図鑑
 <span id="node-currentphase"></span>
 #### 現在のフェーズ
 
-`CurrentPhase` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+`CurrentPhase` — このエフェクトまたは Spawnable インスタンスのフェーズと、そのフェーズに入ってからの秒数です。CPU パーティクルの Spawn・Update ステージでは、パーティクルが属するエフェクトまたはインスタンスのフェーズを返し、同じステップではどのパーティクルも同じ値です。Render Graph・Custom Topology・Point Attributes では、いつも Start と 0 です。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
 
 - **入力:** なし
 - **出力:** Phase `phase`: `enum:4a94e882-39e8-4efb-92c7-180000000030`
@@ -146,7 +146,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission
 
 <span id="node-enterloop"></span>
 #### ループフェーズへ
@@ -155,7 +155,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission
 
 <span id="node-enterstart"></span>
 #### 開始フェーズへ
@@ -164,7 +164,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission
 
 <span id="node-finishstate"></span>
 #### Finish の状態
@@ -247,7 +247,7 @@ title: 標準ノード図鑑
 <span id="node-phasetime"></span>
 #### フェーズ内時間
 
-`PhaseTime` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+`PhaseTime` — このエフェクトまたは Spawnable インスタンスのフェーズと、そのフェーズに入ってからの秒数です。CPU パーティクルの Spawn・Update ステージでは、パーティクルが属するエフェクトまたはインスタンスのフェーズを返し、同じステップではどのパーティクルも同じ値です。Render Graph・Custom Topology・Point Attributes では、いつも Start と 0 です。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
@@ -4757,6 +4757,7 @@ title: 標準ノード図鑑
 - **使える場所:** CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - Point attributes（名前:型, …） `pointAttributes` (`string`): `""`
+  - マテリアルパラメーター（owner.params/名前, …） `materialParameters` (`string`): `""`
 
 <span id="node-renderparticle"></span>
 #### 描画パーティクル

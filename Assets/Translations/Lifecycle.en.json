@@ -31,6 +31,7 @@
   "Lifecycle.EnterLoop": "Enter Loop",
   "Lifecycle.EnterEnd": "Enter End",
   "Lifecycle.PhaseHelp": "One phase per instance. Entering even the same phase restarts its clock at the request time; selection changes at the next evaluation boundary. State, random streams, children and Life Time are preserved. End does not destroy the instance. Use the LifecyclePhase Enum Select to skip inactive parameter and Signal branches.",
+  "Lifecycle.PhaseReadHelp": "The phase of this effect or Spawnable instance, and the seconds since it was entered. In the Spawn and Update stages of a CPU particle: the phase of the effect or instance the particle belongs to, the same for every particle in a step. In a Render Graph, a Custom Topology and Point Attributes: always Start and 0. Use the LifecyclePhase Enum Select to skip inactive parameter and Signal branches.",
   "Lifecycle.ForceCurrent": "Force Current",
   "Lifecycle.ForceCurrentHelp": "Interrupt this Spawnable instance, or the whole effect at its root. Discards pending signals and rendering without End or natural Destroy.",
   "Lifecycle.ForceEffect": "Force Effect",

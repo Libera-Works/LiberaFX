@@ -35,10 +35,10 @@ enum class CpuBatchFallback : std::uint8_t {
     NotRun = 1,           // the stage has not run yet (or has no Signal entry)
     Disabled = 2,         // the host turned batching off (comparisons, LiberaSpawnableHostConfig.cpuParticleBatching = 0)
     GameIo = 3,           // the stage publishes to the game (Game I/O outputs, Signal ports)
-    EnumSelect = 4,       // Enum Select
+    EnumSelect = 4,       // an Enum Select that Current Phase drives
     Logical = 5,          // a Logical node other than Compare (And, Or, Signal to Number, Temporal, ...)
-    BranchGuard = 6,      // a branch guard (the node runs only on one branch)
-    StatefulNode = 7,     // Phase Time, Current Phase, Branch Time or another node with per-particle state
+    BranchGuard = 6,      // a node in a branch that Current Phase chooses
+    StatefulNode = 7,     // Branch Time, or another node with per-particle state
     CustomNodeState = 8,  // a custom node with state, set-up or clean-up
     ParticleRead = 9,     // a particle operation the batch path does not take (one with shared state)
     Operation = 10,       // a VM operation without a block kernel

@@ -46,6 +46,7 @@ internal static class NodeAvailabilityTests
         var world = World.Create();
         VerifyMenus(world);
         VerifyPasteAndCompile(world);
+        VerifyPhasesInStages();
         VerifyWireTypes(world);
         VerifyMcp(world);
         VerifyGpuCompilerAgrees(world);
@@ -210,6 +211,31 @@ internal static class NodeAvailabilityTests
         graph.EnterScopeGraph([]);
         Require(!NodeAvailability.Problems(graph.CreateSnapshot(), NodePlace.Effect, []).Any(), "Deleting the node must clear the problem.");
         _ = root;
+    }
+
+    // #316: a CPU particle stage reads its owner's phase; it cannot enter one, also from a Graph Group in the stage.
+    private static void VerifyPhasesInStages()
+    {
+        var (graph, ids) = PhaseFixtures.Create();
+        NodeAvailability.RequireUsable(graph);
+        foreach (var kind in new[] { "EnterStart", "EnterLoop", "EnterEnd" })
+            foreach (var stage in new[] { "CpuParticleSpawn", "CpuParticleUpdate" })
+                foreach (var grouped in new[] { false, true })
+                {
+                    var enter = FinishFixtures.Node(kind);
+                    var path = new List<Guid> { ids[0] };
+                    GraphNodeSnapshot Put(GraphNodeSnapshot node)
+                    {
+                        if (CpuParticleSchema.Name(node.Kind) != stage) return node;
+                        path.Add(node.Id);
+                        var added = grouped ? FinishFixtures.Node("GraphGroup") with { ChildGraph = new GraphSnapshot([enter], []) } : enter;
+                        if (grouped) path.Add(added.Id);
+                        return node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, added] } };
+                    }
+                    var document = graph with { Nodes = graph.Nodes.Select(node => node.Id != ids[0] ? node :
+                        node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Select(Put).ToArray() } }).ToArray() };
+                    RequireNodeError(() => SpawnableGroupPackage.Compile(document), enter.Id, path);
+                }
     }
 
     private static void RequireNodeError(Action compile, Guid nodeId, IReadOnlyList<Guid>? path)

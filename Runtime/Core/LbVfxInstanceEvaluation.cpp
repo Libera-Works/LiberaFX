@@ -387,6 +387,13 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
             break;
         case NodeKind::CurrentPhase:
         case NodeKind::PhaseTime:
+            if (ownerPhase_ != nullptr)
+            {
+                if (ownerPhase_->seconds < 0) return Result::InvalidArgument;
+                vals[operands[0]] = node.kind == NodeKind::CurrentPhase ? intToWord(ownerPhase_->phase)
+                                                                        : static_cast<float>(ownerPhase_->seconds);
+                break;
+            }
             if (time_ < phaseStartTime_) return Result::InvalidArgument;
             vals[operands[0]] = node.kind == NodeKind::CurrentPhase ? intToWord(currentPhase_)
                                                                     : static_cast<float>(ticks::elapsedSeconds(time_, phaseStartTime_));

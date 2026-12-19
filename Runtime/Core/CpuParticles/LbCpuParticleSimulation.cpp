@@ -64,6 +64,7 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
         slotVm(slot, stageIndex);
     auto& stage = stages[stageIndex];
     auto result = instance.setHostQuality(quality);
+    vfx_runtime_detail::InstanceAccess::setOwnerPhase(instance, &ownerPhase);
     // #257: Point Set Count in an interpreted particle stage reads the scope's published counts, as the batch does.
     if (pointSets && !pointSets->counts.empty())
         instance.setPointSetCounts(pointSets->counts.data(), static_cast<std::uint32_t>(pointSets->counts.size()),
@@ -166,6 +167,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     // #144 stage 5: the step is a tick difference, so equal frames give equal steps at any effect time.
     stepDelta = lastTime < 0 ? 0 : ticks::elapsedSeconds(time, lastTime);
     lastTime = time;
+    ownerPhase = vfx_runtime_detail::InstanceAccess::phase(root);
     // #92: the Draw Matrix World Fields map this system with (identity when unconnected or unreadable).
     if (hasDrawRows)
     {

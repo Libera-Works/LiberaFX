@@ -82,6 +82,7 @@ Every effect and every Spawnable instance has one current phase: **Start**, **Lo
 
 * **Enter Start**, **Enter Loop**, **Enter End**: switch phase when a Signal arrives. Entering a phase, even the current one, restarts its **Phase Time**. The switch takes effect at the next update. State, random streams, children and Life Time are kept.
 * **Current Phase** outputs the phase; feed it to an **Enum Select** to choose values per phase and skip the branches of the other phases.
+* **In the Spawn and Update stages of CPU particles**, Current Phase and Phase Time give the phase of the effect or Spawnable instance the particles belong to, so every particle reads the same values in a step. Enter Start, Enter Loop and Enter End cannot be placed in these stages: enter the phase in the effect or in the Spawnable Group. In a Render Graph, a Custom Topology and Point Attributes the two nodes do not follow the phase yet: they always give Start and 0. Pass the value in through the particle instead, for example its colour or a custom value written in Update.
 * **Loop Clock** turns a time into repeating intervals (time in interval, index, boundaries passed, complete) and sends **Boundary** and **Complete** Signals. Connect **Phase Time** for a loop that restarts with the phase, or leave **Time** at −1 for the instance's age.
 * The standard module **Start / Loop / End** (Node List, standard groups) wires these together: Start for a set time, Loop for a count of intervals or until an End request, then End. **End Complete** reports when End has run its length. Clone it to your project library to change it.
 
@@ -153,7 +154,7 @@ The game plays the effect, moves it, and sends `Hit` ([Signals into the effect](
 <span id="limits"></span>
 ## Limits
 
-* Particle stages (Spawn, Update and so on) cannot hold Delay, Life Time or other lifecycle nodes, and a Render Graph cannot hold Signals at all.
+* Particle stages (Spawn, Update and so on) cannot hold Delay, Life Time, Enter Start / Loop / End or other nodes that control a lifecycle, and a Render Graph cannot hold Signals at all.
 * On Start, Life Time, Owner Destroy, Spawn Input/Output and Instance Game I/O must be directly in their scope, not inside an ordinary Graph Group.
 * An effect cannot run backwards. When you seek backwards in the editor, the preview replays from the start; signals you sent by hand or that came from an engine are not replayed.
 * **Quality Branch** compares the tier the game passes; without one it uses the profile's default tier, then the project's default tier, else High ([Quality and platform limits](scalability.md#provide-the-quality-tier)).

@@ -117,6 +117,7 @@ auto Instance::initialize(const Program &program, double *work,
   forcePending_ = nullptr;
   currentPhase_ = pendingPhase_ = 0;
   phaseStartTime_ = pendingPhaseTime_ = 0;
+  ownerPhase_ = nullptr;
   quality_ = {};
   pendingTimeContext_ = false;
   evaluatedTimeContext_ = false;

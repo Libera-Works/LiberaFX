@@ -1155,9 +1155,11 @@
         "Tests/StandardModuleTests.cs",
         "Tests/StandardModuleInterfaceTests.cs",
         "Tests/ParticleBenchmarkFixtures.cs",
+        "Tests/PhaseFixtures.cs",
         "Tests/EngineComparisonFixtures.cs",
         "Runtime/tests/CpuParticleTests.cpp",
         "Runtime/tests/CpuParticleBatchTests.cpp",
+        "Runtime/tests/CpuParticlePhaseTests.cpp",
         "Runtime/Integrations/Godot/Tests/cpu_render_submission_smoke.gd",
         "Runtime/Integrations/Godot/Tests/sort_order_spike_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaSortOrderVerification.cs",
@@ -1210,7 +1212,7 @@
       "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
         "dotnet": ["--cpu-particles", "--emission-ui", "--emission-graphs", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui"],
-        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_batch_tests"],
+        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_phase_tests"],
         "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage",

@@ -5,7 +5,7 @@
   "kind": "PhaseTime",
   "name": "Phase Time",
   "displayNameKey": "Lifecycle.PhaseTime",
-  "descriptionKey": "Lifecycle.PhaseHelp",
+  "descriptionKey": "Lifecycle.PhaseReadHelp",
   "group": "Lifecycle",
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",

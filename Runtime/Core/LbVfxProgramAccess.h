@@ -3,6 +3,7 @@
 // (the CPU particle batch plan, #144 stage 4). Program::load has validated every block it exposes.
 #include "LbVfxRuntimeBinaryInternal.h"
 #include "LbCurveLut.h"
+#include "liberafx/LbTicks.h"
 
 namespace liberafx::vfx_runtime_detail {
 struct ProgramView final {
@@ -84,6 +85,15 @@ struct InstanceAccess final {
     {
         return reinterpret_cast<std::uint8_t*>(instance.work_) + ProgramAccess::view(*instance.program_).bindings[index].stateOffset;
     }
+    // The phase an Instance's Current Phase and Phase Time gave at its last evaluation. Read when it is not running.
+    static auto phase(const Instance& instance) noexcept -> OwnerPhase
+    {
+        return {instance.currentPhase_, instance.time_ < instance.phaseStartTime_
+            ? -1.0 : ticks::elapsedSeconds(instance.time_, instance.phaseStartTime_)};
+    }
+    // #316: the phase this Instance's Current Phase and Phase Time read instead of its own. The pointer is kept until
+    // the next initialize; null: its own phase.
+    static void setOwnerPhase(Instance& instance, const OwnerPhase* phase) noexcept { instance.ownerPhase_ = phase; }
     // The instance's constant words (its defaults: parameters the host set, else the program's constants).
     static auto constants(const Instance& instance) noexcept -> const float* { return instance.constantBase(); }
     // True when nothing would make an update differ from running the plain program: no debug hooks, no curve

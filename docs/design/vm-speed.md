@@ -584,6 +584,11 @@ Not built, by the rule that a pass whose effect is under about 1 % is left out:
 - **Move forwarding for root and child Effect Graphs.** Forwarding changes results (see "Constant moves in root and
   child programs"); the steady nodes of #297 took the gain instead.
 
+Count after items 1–4 (2026-12-20, stages and their path, no timings): the 72 sample and reference packages with CPU systems
+at the root have 232 Spawn and Update stages, and all of them run on the batch path. In all compiler fixtures 13 of 702 stages
+are left: six Update stages with Game I/O outputs, the six Spawn stages beside them, and one with a Logical node, which is there to
+test the interpreter. So what is left costs only effects that users make.
+
 And, Or, Signal to Number, Signal Capture and the Temporal nodes stay on the interpreter after item 1: their state
 also changes while Signals run. Work that needs the GPU particle record (#225) and the other CPU renderers is not here.
 

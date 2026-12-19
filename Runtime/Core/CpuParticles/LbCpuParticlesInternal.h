@@ -8,6 +8,7 @@
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbRibbonDraw.h"
 #include "liberafx/LbStatistics.h"
+#include "liberafx/LbVfxRuntime.h"
 #include "liberafx/host/LbProceduralAdapter.h"
 #include "LbCpuParticleBatchPlan.h"
 #include "liberafx/math/LbRandomMath.h"
@@ -669,6 +670,8 @@ struct System final {
     double rate = 0, warmupTime = 0, warmupRemaining = 0, remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
     double frameDelta = 0;
     double realTime = 0, realDelta = 0;
+    // #316: the phase of the effect or Spawnable instance this system belongs to, as of this step.
+    vfx_runtime_detail::OwnerPhase ownerPhase{};
     std::uint32_t initialBurst = 0;
     std::uint32_t triggeredBurst = 0;
     std::array<double, 16> prevEmitterMatrix{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};

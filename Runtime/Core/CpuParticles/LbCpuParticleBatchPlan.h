@@ -32,11 +32,13 @@ enum class BatchStepKind : std::uint8_t {
     LifetimeColor, // fused lifetime colour (particle operation 0x49)
     Call,          // a stateless custom parameter node called per particle (also particle operations with `current`)
     CallBatch,     // a custom node's functionBatch entry over the block
+    OwnerPhase,    // #316 the phase of the system's owner (op 0: Current Phase, 1: Phase Time)
     Compare        // #151 a Compare node (op = its operation, aux = mask column or kLbNoMask, auxCount = condition + 1)
 };
 
 // #270 (docs/design/vm-speed.md B): how often a step's result can change, from its inputs: a value made only from
-// constants never changes; from the step's bound inputs (Emitter Matrix rows, named Particle Inputs) once per step;
+// constants never changes; from the step's bound inputs (Emitter Matrix rows, named Particle Inputs) or its owner's phase once
+// per step;
 // anything that reads the particle (or an impure call), per particle. A step's class is the most frequent of its inputs.
 enum class ValueChange : std::uint8_t { Constant, Instance, Frame, Particle, Count };
 
