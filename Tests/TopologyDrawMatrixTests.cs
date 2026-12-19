@@ -151,7 +151,7 @@ internal static class TopologyDrawMatrixTests
 
     // Sparks (x + 100) and Embers (quarter turn about Z, then x - 100) chained and merged into one Ribbon renderer,
     // lifted by its own Draw Matrix (0, 50, 0) when ownMatrix.
-    private static GraphSnapshot Merged(bool ownMatrix)
+    internal static GraphSnapshot Merged(bool ownMatrix)
     {
         GraphNodeSnapshot Producer(string name) => WorldFieldTests.System(name, (spawn, output, nodes, edges) =>
         {

@@ -143,6 +143,7 @@
     <Compile Include="..\..\Converter\Cpu\RenderGraphOrientationLowering.cs" Link="Services\RenderGraphOrientationLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\RenderGraphCameraWrapLowering.cs" Link="Services\RenderGraphCameraWrapLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\CameraLoweringBuilder.cs" Link="Services\CameraLoweringBuilder.cs" />
+    <Compile Include="..\..\Converter\Cpu\HostReadOutputLowering.cs" Link="Services\HostReadOutputLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\TwoPointTransformLowering.cs" Link="Services\TwoPointTransformLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\CameraFollowLowering.cs" Link="Services\CameraFollowLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\OwnerDiscontinuityLowering.cs" Link="Services\OwnerDiscontinuityLowering.cs" />

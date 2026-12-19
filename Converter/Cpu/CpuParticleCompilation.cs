@@ -64,7 +64,8 @@ public static partial class CpuParticleCompilation
     {
         ParticleTopology.RejectUnsupported(original);
         CpuParticleSchema.ValidateContext(original);
-        var graph = TemporalValueSchema.Lower(ParticleEmissionLowering.Lower(GroupBoundaryLowering.Lower(original), gpu: false));
+        var graph = TemporalValueSchema.Lower(HostReadOutputLowering.Lower(
+            ParticleEmissionLowering.Lower(GroupBoundaryLowering.Lower(original), gpu: false)));
         var systems = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).ToArray();
         // Point Sets: one table per scope, read by its CPU systems and packed for its GPU particles.
         var pointSetTable = options?.PointSets ?? PointSetTable.Empty;

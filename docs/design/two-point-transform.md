@@ -33,6 +33,17 @@ shader or package field is new: the Effect Graph VM, CPU stages, CPU and GPU Ren
 Attributes and every engine run the result as they run those nodes. Lowered node ids are SHA-256 of
 `LiberaFx.TwoPointTransform.v1:<authored id>:<role>` (`TwoPointTransformLowering.LoweredId`).
 
+### Outputs the host reads (#317)
+
+Particle Inputs, Spawnable inputs, material and model parameters, the spawn rate, Ribbon inputs and debug draws are read
+by the host after the VM ran. The package names them by source node id, and the host reads that node's first output.
+`Converter/Cpu/HostReadOutputLowering.cs` therefore puts an ordinary value node (Float, Vector, Color, Bool) between
+such an input and an output that this cannot name: any output after a node's first (Break Vector, Decompose Transform,
+Matrix Axes, ...) and any output of a node that the lowering above replaces. The rule looks at the node definition, not
+at a list of nodes; a new node with several outputs needs nothing. A new **lowering that replaces a node's id** must be
+named in `NeedsValueNode`. Other graphs compile to the same bytes. The fix is in the converter: an effect exported before
+it must be exported again.
+
 ## Tests
 
 - `.NET --two-point-transform [fixture dir]` (`Tests/TwoPointTransformTests.cs`): definitions and translations,
@@ -43,5 +54,8 @@ Attributes and every engine run the result as they run those nodes. Lowered node
 - Native `liberafx_two_point_transform_tests` runs that fixture through the production VM
   (`liberafx_solar_system_matrix_tests`, tolerance 1e-5 for binary32) when `LIBERAFX_RUNTIME_FIXTURE_ROOT` holds
   `two-point/` (`regen-fixtures.py`).
+- `.NET --host-read-outputs` (`Tests/HostReadOutputTests.cs`, needs the native library) goes through every node
+  definition, wires each value output straight into every kind of host-read input and through an ordinary node, plays
+  both, and compares the values.
 - `ReferenceBeam` places its Cylinders with the node, so the reference-effect checks in Unreal, Unity and Godot cover
   it in engines.

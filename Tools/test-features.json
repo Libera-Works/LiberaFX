@@ -695,6 +695,8 @@
         "Assets/Enums/TwoPointLengthAxis.json",
         "Assets/Enums/TwoPointPivot.json",
         "Converter/Cpu/TwoPointTransformLowering.cs",
+        "Converter/Cpu/HostReadOutputLowering.cs",
+        "Tests/HostReadOutputTests*.cs",
         "Tests/TwoPointTransformTests.cs",
         "Services/Samples/ParticleSamples.TwoPointBeam.cs",
         "Assets/Samples/DirectBeamBetweenPoints.lfxproj",
@@ -702,7 +704,7 @@
       ],
       "dependsOn": ["builtin-nodes", "runtime-host"],
       "tests": {
-        "dotnet": ["--matrix-nodes", "--two-point-transform", "--solar-system", "--billboard-groups", "--engine-resources"],
+        "dotnet": ["--matrix-nodes", "--two-point-transform", "--host-read-outputs", "--solar-system", "--billboard-groups", "--engine-resources"],
         "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests", "liberafx_two_point_transform_tests", "liberafx_solar_system_tests", "liberafx_solar_system_spin_tests", "liberafx_matrix_rows_tests"],
         "unreal": ["Libera.Runtime.Matrix.WorldBillboards", "Libera.Runtime.Units", "Libera.Runtime.DecalUnits"],
         "godot": ["units_smoke"],

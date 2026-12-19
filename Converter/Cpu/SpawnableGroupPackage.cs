@@ -274,7 +274,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             var countsOnGpu = emitters.Any(node => GpuParticleEditorService.IsGpu(node.Kind) && !ParticleEmission.TryStaticDefaults(node.ChildGraph, out _, out _));
             var emissionKeepAlive = emitters.Any(node => !Ends(node)) ||
                 emissionScope.Connections.Any(e => e.TargetPortId is "rate" or "spawnRate");
-            source = ParticleEmissionLowering.Lower(source, gpu: true);
+            // #317: values the host reads by node id.
+            source = HostReadOutputLowering.Lower(ParticleEmissionLowering.Lower(source, gpu: true));
             ValidateScope(source, ownerContainerId);
             var cpuSource = source;
             // Local Fields (#120): the package records how many scopes up each Local Field's owner is.
@@ -341,7 +342,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 var body = ownBodies.Contains(node.Id) ? child : EffectNodeAssets.BodyFor(node, effectBodies, out bodyIds);
                 if (bodyIds is not null) sharedIds[node.Id] = bodyIds;
                 var childBuild = BuildScope(body, node.Id, childResources, visibleToChildren);
-                var gpuChild = FlowMapFieldLowering.Lower(body, visibleToChildren.FlowMaps);
+                var gpuChild = HostReadOutputLowering.Lower(FlowMapFieldLowering.Lower(body, visibleToChildren.FlowMaps));
                 var life = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "LifeTime").ToArray();
                 var onStart = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnStart").ToArray();
                 var ownerDestroy = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OwnerDestroy").ToArray();

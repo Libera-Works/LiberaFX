@@ -1028,6 +1028,13 @@ internal static class Program
             Console.WriteLine("Collide shape tests passed.");
             return;
         }
+        if (args is ["--host-read-outputs"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.HostReadOutputTests.Run();
+            Console.WriteLine("Host-read output tests passed.");
+            return;
+        }
         if (args is ["--common-modules"])
         {
             InitializeIsolatedUi();
