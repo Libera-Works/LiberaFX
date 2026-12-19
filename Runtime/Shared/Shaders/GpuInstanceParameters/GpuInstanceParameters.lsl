@@ -1,4 +1,4 @@
-// #300 the material parameters of every GPU sprite or model instance (docs/design/shared-materials.md): Blocks float4 per
+// #300 the material parameters of every GPU sprite or model instance (docs/design/shared-materials.md): Blocks vectors per
 // instance, each from the Render Graph's output row or a constant. Dispatched after the instances pass, and only for a draw
 // that has parameters. The instance order is the instances pass's: instance i is part i - rank * Parts of the rank-th
 // particle, or part-major for a CPU sprite. Portable Libera shader source: see docs/design/shader-sdk.md.
