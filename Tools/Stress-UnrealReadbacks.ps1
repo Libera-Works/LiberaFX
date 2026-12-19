@@ -1,8 +1,7 @@
 <#
 #306: starts Unreal again and again and plays 16 effects of one package (CpuGlowTrails: several sprite draws share one
-bounds readback) for a few seconds each, and counts the runs that crashed. Before the fix about half or more of the runs
-stopped in their first frames with "Assertion failed: IsCompleted()" or "The fence for the current GPU node has already
-been issued", so it needs a new editor per run. Not part of the automatic runs: it takes the measuring lock for each run.
+bounds readback) in two views for a few seconds each, and counts the runs that crashed. Before the fix runs stopped with "Assertion failed: IsCompleted()" or "The fence for the current GPU node has already
+been issued", so it needs a new editor per run. Not part of the automatic runs: it takes the Unreal lock for each run (it counts crashes, not ms).
 
   pwsh -File Tools/Stress-UnrealReadbacks.ps1 -Project <own .uproject> -Package <fixtures>\samples\CpuGlowTrails.lfxp -Output <folder> -Runs 20
 #>
@@ -11,7 +10,7 @@ param(
     [Parameter(Mandatory)] [string] $Package,
     [Parameter(Mandatory)] [string] $Output,
     [int] $Runs = 20,
-    [ValidateSet(1, 2)] [int] $Views = 1,
+    [ValidateSet(1, 2)] [int] $Views = 2,
     [string] $Extra = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -24,7 +23,7 @@ foreach ($run in 1..$Runs) {
     New-Item -ItemType Directory -Force $folder | Out-Null
     # Its own process: the lock is released after each run.
     pwsh -NoProfile -File $runner -Project $Project -Fixtures (Split-Path $Package) -Output $folder `
-        -Filter 'Libera.Runtime.Benchmark.PerView' -Extra $arguments *> (Join-Path $folder 'run.txt')
+        -Filter 'Libera.Runtime.Benchmark.PerView' -NotTiming -Extra $arguments *> (Join-Path $folder 'run.txt')
     $code = $LASTEXITCODE
     if ($code) { $failed++ }
     $log = Join-Path $folder 'ue.log'
