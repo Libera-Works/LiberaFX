@@ -1,6 +1,7 @@
 // The shared effect world and the GDExtension entry point.
 #include <optional>
 #include "LiberaFxGodotGpuWorldBatch.h"
+#include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotGpuPool.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
@@ -241,6 +242,7 @@ void initialize(godot::ModuleInitializationLevel level)
             settings->add_property_info(info);
         }
         registerThreadSettings(); // #251
+        material_parameters::initialize(); // #300
     }
 }
 
@@ -248,6 +250,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
 {
     // Cached built-in shaders must go while the RenderingServer still exists (not at DLL unload).
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
+        material_parameters::release();
         sprites::releaseShaders();
         lod_fade_material::releaseShaders();
         shared_materials::release();

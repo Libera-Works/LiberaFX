@@ -2,6 +2,7 @@
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotRender.h"
+#include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotSharedMaterials.h"
 #include "liberafx/LbParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
@@ -133,6 +134,12 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         out.spriteMaterial->set_shader(sprites::proceduralCpuShader(draw.material.additive));
         out.drawMaterial = out.spriteMaterial;
     }
+    else if (auto shared = material_parameters::sharedSpriteMaterial(draw.material, draw.sort.priority); shared.is_valid())
+    {
+        out.spriteMaterial = shared; // #300
+        out.drawMaterial = shared;
+        out.materialShared = true;
+    }
     else
     {
         out.drawMaterial = sprites::makeMaterial(draw.material,
@@ -145,6 +152,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     else out.drawMaterial = draw_order::prioritized(out.drawMaterial, draw.sort);
     quad->set_material(out.drawMaterial);
     out.quad = quad;
+    out.parameters = material_parameters::make(material_parameters::reads(out.drawMaterial), true, draw.materialParameters);
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
     if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {
         return Result::InvalidBinary;
@@ -161,6 +169,8 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         if (draw.hasSpriteAnimation)
             for (const auto value : draw.spriteAnimation.values()) config.timeline.push_back(static_cast<float>(value));
         config.frameBlend = draw.frameBlend;
+        config.parameters = out.parameters ? out.parameters->layout() : nullptr; // #300
+        config.channelImage = !out.materialShared;
         config.sortMode = static_cast<std::uint32_t>(draw.sortMode);
         config.sortMethod = static_cast<std::uint32_t>(draw.sortMethod);
         config.sortResolution = draw.sortResolution;
@@ -273,6 +283,7 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
         if (constant) shared_materials::store(key, mesh);
     }
     out.modelMesh = mesh;
+    out.parameters = material_parameters::make(material_parameters::reads(mesh), false, draw.materialParameters);
     out.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
         mesh->get_aabb().get_center().length());
     const auto batch = makeCpuBatch(parent, mesh, out);
@@ -283,6 +294,7 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
         auto config = gpu_detail::CpuSpriteGpuConfig{};
         config.program = draw.gpuProgram;
         config.model = true;
+        config.parameters = out.parameters ? out.parameters->layout() : nullptr; // #300
         const auto box = mesh->get_aabb();
         for (auto axis = 0; axis < 3; ++axis)
         {

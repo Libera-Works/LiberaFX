@@ -340,13 +340,34 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     device->compute_list_bind_compute_pipeline(list, pipelines->spritePipeline);
     device->compute_list_bind_uniform_set(list, spriteUniforms, 0);
     device->compute_list_dispatch(list, (instances + 63) / 64, 1, 1);
-    device->compute_list_add_barrier(list);
-    device->compute_list_bind_compute_pipeline(list, pipelines->channelPipeline);
-    device->compute_list_bind_uniform_set(list, channelUniforms, 0);
-    device->compute_list_set_push_constant(list, push, 16);
-    device->compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
+    if (config.channelImage)
+    {
+        device->compute_list_add_barrier(list);
+        device->compute_list_bind_compute_pipeline(list, pipelines->channelPipeline);
+        device->compute_list_bind_uniform_set(list, channelUniforms, 0);
+        device->compute_list_set_push_constant(list, push, 16);
+        device->compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
+    }
     device->compute_list_end();
+    recordParameters(frame, sortedFrame);
     if (frame.positions.valid) drawn = {buffer, instances, frame.positions};
+}
+
+void CpuSpriteGpu::State::recordParameters(const CpuSpriteGpuFrame& frame, bool sortedFrame)
+{
+    if (!config.parameters || !frame.parameterRange) return;
+    auto draw = GpuParameterDraw{};
+    draw.layout = config.parameters.get();
+    draw.firstTexel = frame.parameterRange->first();
+    draw.capacity = frame.count;
+    draw.parts = config.model ? 1u : parts();
+    draw.outputStride = config.program->program->stride;
+    draw.partMajor = !config.model;
+    draw.ordered = sortedFrame;
+    draw.outputs = outputs;
+    draw.order = sort.order;
+    draw.channels = spriteCustom;
+    recordMaterialParameters(*device, parameterPass, draw);
 }
 
 namespace cpu_sprite_gpu_detail {
@@ -429,6 +450,7 @@ void CpuSpriteGpu::State::recordModel(const RID& buffer, const RID& mirror, cons
     device->compute_list_set_push_constant(list, push, 16);
     device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
     device->compute_list_end();
+    recordParameters(frame, sortedFrame);
     if (!mirrorPending.exchange(true) &&
         device->buffer_get_data_async(mirrorSeen, Callable(memnew(cpu_sprite_gpu_detail::MirrorCallable(self))), 0, 16) != OK)
         mirrorPending = false;

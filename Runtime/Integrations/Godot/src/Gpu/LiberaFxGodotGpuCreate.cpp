@@ -14,6 +14,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel,
     const SpriteMaterialResolver& resolveSpriteMaterial) -> Result
 {
+    auto unreadParameters = godot::PackedStringArray{}; // #300
     // Each GPU Model Renderer's model, with its material overrides, from the player's bindings.
     const auto resolveModels = [&](std::vector<EmitterConfig>& configs) -> Result
     {
@@ -70,12 +71,20 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 if (config.spriteMaterial.kind == sprites::MaterialKind::Procedural &&
                     config.spriteMaterial.procedural != config.proceduralMaterial)
                     return fail(error, "The GPU sprite renderer's procedural material disagrees with its binding");
+                material_parameters::noteUnread(config.materialParameters, material_parameters::reads(config.spriteMaterial.engine),
+                    config.spriteSource.material, config.spriteSource.materials, unreadParameters);
                 continue;
             }
             // #181: a Procedural Model's mesh exists once its scope does (bindProceduralMaterials).
-            if (!config.proceduralModel.empty()) continue;
+            if (!config.proceduralModel.empty())
+            {
+                material_parameters::noteUnread(config.materialParameters, false, "builtin:procedural-model", {}, unreadParameters);
+                continue;
+            }
             if (!resolveModel || resolveModel(config.modelSource, config.modelMesh, config.modelInputs) != Result::Ok || config.modelMesh.is_null())
                 return fail(error, "The GPU model renderer's model or materials are unbound", Result::InvalidArgument);
+            material_parameters::noteUnread(config.materialParameters, material_parameters::reads(config.modelMesh),
+                config.modelSource.assetPath, config.modelSource.materials, unreadParameters);
         }
         return Result::Ok;
     };
@@ -150,6 +159,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         return Result::Ok;
     }
 
+    impl->unreadParameters = unreadParameters;
     auto* server = godot::RenderingServer::get_singleton();
     const auto hasParticles = !impl->emitters.empty() ||
         std::any_of(impl->templates.begin(), impl->templates.end(),

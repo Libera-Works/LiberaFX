@@ -217,6 +217,8 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     out.renderPacket = bytes(renderer.renderGraph.packet);
     out.renderStride = renderer.renderGraph.stride;
     out.viewDependent = renderer.viewDependent; // #285
+    out.materialParameters = renderer.materialParameters; // #300
+    if (const auto known = material_parameters::check(out.materialParameters, error); known != Result::Ok) return known;
     for (auto lane = 0u; lane < out.renderSlots.size(); ++lane)
         out.renderSlots[lane] = static_cast<std::uint32_t>(std::max(renderer.renderGraph.slots[lane], 0));
     for (auto lane = 0u; lane < out.modelSlots.size(); ++lane)

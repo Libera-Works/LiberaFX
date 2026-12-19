@@ -115,7 +115,11 @@ godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
     result["instances"] = static_cast<int64_t>(statistics.engine.instances);
     // #285: rendering cameras past the reserved LOD view layers (they draw no camera-dependent or LOD limited draw).
     result["cameras_without_view_layer"] = static_cast<int64_t>(lod_views::camerasWithoutLayer());
-    result["unmerged"] = playback_->renderer ? playback_->renderer->unmerged() : godot::PackedStringArray{}; // #300
+    auto unmerged = playback_->renderer ? playback_->renderer->unmerged() : godot::PackedStringArray{}; // #300
+    if (playback_->gpu)
+        for (const auto& line : playback_->gpu->unreadParameters())
+            if (!unmerged.has(line)) unmerged.append(line);
+    result["unmerged"] = unmerged;
     // #300: material and prepared model copies LIBERA FX holds over every effect: one per template, not per effect.
     result["shared_materials"] = static_cast<int64_t>(shared_materials::count());
     // #263: the per-frame limit of valued signal firings (the counter signalValueRejects counts those past it).

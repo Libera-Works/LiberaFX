@@ -53,6 +53,11 @@ void LiberaEffectPlayer::_test_set_gpu_batching(bool enabled)
     gpu_runtime_detail::setGpuBatching(enabled);
 }
 
+void LiberaEffectPlayer::_test_set_cpu_sprites_on_gpu(bool enabled)
+{
+    gpu_detail::setCpuSpritesOnGpu(enabled);
+}
+
 void LiberaEffectPlayer::_test_set_draw_batching(bool enabled)
 {
     cpu_sprite_batches::setEnabled(enabled);

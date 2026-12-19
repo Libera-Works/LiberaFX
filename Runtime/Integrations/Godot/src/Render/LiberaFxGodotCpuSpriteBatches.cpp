@@ -1,5 +1,6 @@
 // #265 draw batching (LiberaFxGodotCpuSpriteBatches.h, docs/design/draw-batching.md).
 #include "LiberaFxGodotCpuSpriteBatches.h"
+#include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotRenderServer.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
 
@@ -124,6 +125,7 @@ struct Batch final {
     std::uint64_t uploadBytes = 0;
     std::int64_t members = 0;
     godot::RID scenario;
+    std::unique_ptr<material_parameters::Values> parameters; // #300
 };
 
 struct World final {
@@ -474,7 +476,16 @@ void flush(const void* worldKey)
                 godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
         }
         // The material: a copy of the first member's (every member's has the same shader and values, the key).
-        if (batch.materialSource != first.material || batch.material.is_null())
+        if (first.sharedMaterial)
+        {
+            if (batch.material != first.material)
+            {
+                batch.material = first.material;
+                batch.materialSource = first.material;
+                batch.quad->set_material(batch.material);
+            }
+        }
+        else if (batch.materialSource != first.material || batch.material.is_null())
         {
             // A new material with the first member's shader and parameter values (every member's agree: the key).
             batch.material.instantiate();
@@ -493,8 +504,8 @@ void flush(const void* worldKey)
             batch.bound = {};
             batch.quad->set_material(batch.material);
         }
-        for (const auto& name : {godot::StringName("pixel_time")}) // the per-frame parameters (volatileParameter)
-            batch.material->set_shader_parameter(name, first.material->get_shader_parameter(name));
+        if (!first.sharedMaterial) // the per-frame parameters (volatileParameter)
+            for (const auto& name : {godot::StringName("pixel_time")}) batch.material->set_shader_parameter(name, first.material->get_shader_parameter(name));
         auto& gpu = *batch.sprites;
         if (first.procedural)
         {
@@ -507,13 +518,21 @@ void flush(const void* worldKey)
             }
             frame->valueParts = parts;
         }
+        frame->parameterRange.reset(); // a batch of one copied its member's frame
+        if (const auto& layout = gpu.config().parameters)
+        {
+            if (!batch.parameters) batch.parameters = std::make_unique<material_parameters::Values>(*layout);
+            if (batch.parameters->reserve(total * parts)) frame->parameterRange = batch.parameters->range();
+            batch.parameters->place(batch.instance.get());
+        }
         gpu.submit(batch.multiMesh.get(), frame);
         static const auto spriteData = godot::StringName("libera_sprite_data");
         static const auto slotsName = godot::StringName("libera_slots");
         static const auto sortedName = godot::StringName("libera_sorted");
         const auto channel = gpu.channelTexture();
         const auto channelRid = channel.is_valid() ? channel->get_rid() : godot::RID{};
-        if (!batch.bound.valid || batch.bound.channel != channelRid) batch.material->set_shader_parameter(spriteData, channel);
+        if (!first.sharedMaterial && (!batch.bound.valid || batch.bound.channel != channelRid))
+            batch.material->set_shader_parameter(spriteData, channel);
         batch.uploadBytes = std::uint64_t{total} * liberafx::kLbCpuSpriteGpuParticleWords * 4 +
             std::uint64_t{total} * first.sprites->config().program->customStride * 4 + frame->segments.size() * 4 +
             (members.size() > 1 ? std::uint64_t{total} * 4 : 0);

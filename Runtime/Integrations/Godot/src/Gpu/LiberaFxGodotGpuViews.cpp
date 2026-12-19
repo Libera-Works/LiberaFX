@@ -32,6 +32,8 @@ void swapPresentation(EmitterResources& resources, GpuViewVariant& variant)
     swap(resources.spriteChannels, variant.spriteChannels);
     swap(resources.spriteChannelUniforms, variant.spriteChannelUniforms);
     swap(resources.spriteChannelTexture, variant.spriteChannelTexture);
+    swap(resources.parameters, variant.parameters);
+    swap(resources.parameterPass, variant.parameterPass);
 }
 
 void hideNode(std::uint64_t visualId)
@@ -62,8 +64,8 @@ auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot
     {
         // A sprite: its own material (its own channel texture), on a quad of its own.
         if (resources.material.is_null()) return variant;
-        variant.material = godot::Ref<godot::ShaderMaterial>(godot::Object::cast_to<godot::ShaderMaterial>(
-            resources.material->duplicate().ptr()));
+        variant.material = resources.materialShared ? resources.material // #300: nothing of this draw's in it
+            : godot::Ref<godot::ShaderMaterial>(godot::Object::cast_to<godot::ShaderMaterial>(resources.material->duplicate().ptr()));
         if (variant.material.is_null()) return variant;
         auto quad = godot::Ref<godot::QuadMesh>{};
         quad.instantiate();
@@ -71,7 +73,7 @@ auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot
         quad->set_material(variant.material);
         mesh = quad;
         variant.spriteChannelTexture.instantiate();
-        variant.material->set_shader_parameter("libera_sprite_data", variant.spriteChannelTexture);
+        if (!resources.materialShared) variant.material->set_shader_parameter("libera_sprite_data", variant.spriteChannelTexture);
     }
     const auto count = resources.multiMesh->get_instance_count();
     variant.multiMesh.instantiate();
@@ -91,6 +93,7 @@ auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot
     // Culled by its MultiMesh box (the emitter's, kept in step by updateViewVariants), never ignore-culling: that also
     // skips the cameras' layer test, and the copy would show to every camera (#285).
     if (auto* parent = source.get_parent()) parent->add_child(node);
+    variant.parameters = attachParameters(config, resources.parameters != nullptr, node->get_instance()); // #300
     variant.visualId = node->get_instance_id();
     return variant;
 }
@@ -106,6 +109,7 @@ void freeDevice(godot::RenderingDevice& device, GpuViewVariant& variant)
 {
     if (variant.metaball) releaseMetaball(device, variant.metaballSurface);
     // The uniform sets reference the buffers (and the MultiMesh buffer): free them first.
+    releaseParameterPass(device, variant.parameterPass);
     for (auto* set : {&variant.modelUniforms, &variant.spriteChannelUniforms})
     {
         if (set->is_valid() && device.uniform_set_is_valid(*set)) device.free_rid(*set);

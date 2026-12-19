@@ -38,6 +38,11 @@ PackageGpuRenderer::~PackageGpuRenderer()
 }
 
 
+auto PackageGpuRenderer::unreadParameters() const -> const godot::PackedStringArray&
+{
+    return impl_->unreadParameters;
+}
+
 auto PackageGpuRenderer::drawBindings(const std::array<std::uint8_t, 16>& container) const
     -> const std::vector<GeneratedGpuDrawTexture>&
 {
@@ -161,6 +166,9 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                 resourceOwner.material = material;
                 node->set_material_override(material);
             }
+            else
+                resourceOwner.parameters = attachParameters(emitter,
+                    material_parameters::reads(resourceOwner.multiMesh->get_mesh()), node->get_instance()); // #300
             if (auto* server = godot::RenderingServer::get_singleton())
                 server->instance_set_ignore_culling(node->get_instance(), true);
             resourceOwner.visualId = node->get_instance_id();
@@ -173,7 +181,9 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         // sprite's material; capacity x parts instances whose GPU buffer the sprite instance kernel writes
         // (Transform3D + INSTANCE_CUSTOM = color), channels 4-19 in the material's data texture.
         resourceOwner.live.enabled = drawsLive(emitter, {}); // #295
-        auto material = godot::Ref<godot::ShaderMaterial>(makeSpriteMaterial(emitter));
+        auto material = material_parameters::sharedSpriteMaterial(emitter.spriteMaterial, emitter.sort.priority); // #300
+        resourceOwner.materialShared = material.is_valid();
+        if (material.is_null()) material = godot::Ref<godot::ShaderMaterial>(makeSpriteMaterial(emitter));
         if (material.is_null())
         {
             return fail(error, "A GPU sprite material must be a ShaderMaterial using the Libera sprite include", Result::InvalidArgument);
@@ -182,14 +192,17 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         resourceOwner.live.readsState = readsParticleState(emitter, material);
         resourceOwner.outputTexture.instantiate();
         resourceOwner.outputTexture->set_texture_rd_rid(resourceOwner.output);
-        material->set_shader_parameter("particle_state", resourceOwner.outputTexture);
-        material->set_shader_parameter("particle_state_columns", static_cast<int>(emitter.presentationColumns));
-        material->set_shader_parameter("particle_state_stride", static_cast<int>(emitter.presentationStride));
-        material->set_shader_parameter("particle_custom_stride", static_cast<int>(emitter.customFloatStride));
+        if (!resourceOwner.materialShared)
+        {
+            material->set_shader_parameter("particle_state", resourceOwner.outputTexture);
+            material->set_shader_parameter("particle_state_columns", static_cast<int>(emitter.presentationColumns));
+            material->set_shader_parameter("particle_state_stride", static_cast<int>(emitter.presentationStride));
+            material->set_shader_parameter("particle_custom_stride", static_cast<int>(emitter.customFloatStride));
+        }
         resourceOwner.spriteChannelTexture.instantiate();
         resourceOwner.spriteChannelTexture->set_texture_rd_rid(resourceOwner.spriteChannels);
-        material->set_shader_parameter("libera_sprite_data", resourceOwner.spriteChannelTexture);
-        if (resourceOwner.particleSort.slotImage.is_valid())
+        if (!resourceOwner.materialShared) material->set_shader_parameter("libera_sprite_data", resourceOwner.spriteChannelTexture);
+        if (!resourceOwner.materialShared && resourceOwner.particleSort.slotImage.is_valid())
         {
             resourceOwner.particleSort.slotTexture.instantiate();
             resourceOwner.particleSort.slotTexture->set_texture_rd_rid(resourceOwner.particleSort.slotImage);
@@ -219,6 +232,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         {
             server->instance_set_ignore_culling(node->get_instance(), true);
         }
+        resourceOwner.parameters = attachParameters(emitter, material_parameters::reads(godot::Ref<godot::Material>(material)), node->get_instance());
         resourceOwner.visualId = node->get_instance_id();
         root.add_child(node);
         attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);

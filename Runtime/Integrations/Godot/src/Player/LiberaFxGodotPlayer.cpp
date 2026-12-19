@@ -6,6 +6,8 @@
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
+#include "../Gpu/LiberaFxGodotGpuMaterialParameters.h"
+#include "../Render/LiberaFxGodotMaterialParameters.h"
 #include "../Render/LiberaFxGodotSharedMaterials.h"
 #include "../Render/LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotAssetOverride.h"
@@ -153,7 +155,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         });
     if (result == Result::Ok) {
         result = PackageRenderRenderer::create(package, meshBindings_, textureBindings_, materialBindings_,
-            candidate->renderer, candidate->gpu.get());
+            candidate->renderer, gpuError_, candidate->gpu.get());
     }
     if (result != Result::Ok) {
         return code(result);
@@ -667,6 +669,11 @@ godot::Dictionary LiberaEffectPlayer::get_render_stats() const
     auto result = playback_ && playback_->renderer
         ? playback_->renderer->renderStats() : godot::Dictionary{};
     result["shared_materials"] = shared_materials::count(); // #300: over every effect
+    const auto parameters = material_parameters::usage(); // #300: draws that give their material parameters, and their texels
+    result["material_parameter_draws"] = static_cast<int64_t>(parameters.ranges);
+    result["material_parameter_texels"] = static_cast<int64_t>(parameters.texels);
+    result["material_parameter_rows"] = static_cast<int64_t>(parameters.rows);
+    result["material_parameter_dispatches"] = static_cast<int64_t>(gpu_detail::parameterDispatches());
     result["simulation_shared_frame_effects"] = sharedFrameEffects_;
     result["simulation_workers"] = sharedFrameWorkers_;
     result["simulation_world_advance_ms"] = sharedFrameAdvanceMs_; // #251: the whole shared world's last advance

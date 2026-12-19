@@ -34,6 +34,7 @@ struct Member final {
     godot::RID scenario;
     std::shared_ptr<gpu_detail::CpuSpriteGpu> sprites;
     godot::Ref<godot::ShaderMaterial> material;
+    bool sharedMaterial = false; // #300: it takes nothing per draw, so the batch draws with it as it is
     std::shared_ptr<const gpu_detail::CpuSpriteGpuFrame> frame;
     // The member's own instance origin (host, the sort anchor) and its effect-to-instance basis and translation.
     godot::Vector3 anchor;

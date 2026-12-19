@@ -6,6 +6,7 @@
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpuCpuSprites.h"
 #include "LiberaFxGodotCpuSpriteBatches.h"
+#include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotWorld.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
@@ -144,6 +145,12 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
             &renderable.placed.origin,
             lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
     }
+    if (renderable.parameters) // #300
+    {
+        if (renderable.parameters->reserve(count * parts)) frame->parameterRange = renderable.parameters->range();
+        renderable.parameters->place(renderable.instance.get());
+        renderable.parameters->place(renderable.mirrorInstance.get()); // the same members
+    }
     gpu.submit(renderable.multiMesh.get(), frame, draw.model ? renderable.mirrorMultiMesh.get() : godot::RID{});
     // #257: the parameters only when they change (each set looks the name up); the textures are replaced when the
     // buffers grow.
@@ -152,7 +159,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     static const auto sortedName = godot::StringName("libera_sorted");
     // #285: a material that is not a ShaderMaterial (an Engine Material such as StandardMaterial3D) reads only the
     // MultiMesh instance data; the channel and slot textures are for LIBERA FX's own sprite shaders.
-    if (renderable.spriteMaterial.is_valid())
+    if (renderable.spriteMaterial.is_valid() && !renderable.materialShared)
     {
         const auto materialRid = renderable.spriteMaterial->get_rid();
         if (gpu.bound.material != materialRid) gpu.bound.valid = false; // another material: give it everything
@@ -269,6 +276,7 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
         if (const auto world = worldOf(*root_); world.is_valid()) member.scenario = world->get_scenario();
     member.sprites = renderable.gpuSprites;
     member.material = renderable.spriteMaterial;
+    member.sharedMaterial = renderable.materialShared;
     member.anchor = renderable.placed.origin;
     member.basis = effectToInstance.basis;
     for (auto axis = 0; axis < 3; ++axis) member.translation[axis] = effectToInstance.origin[axis];

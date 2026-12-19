@@ -137,14 +137,50 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
     device.compute_list_bind_compute_pipeline(list, pipeline);
     device.compute_list_bind_uniform_set(list, resourceOwner.modelUniforms, 0);
     dispatchInstances(device, list, resourceOwner.live, kLbLiveInstanceGroups, (instances + 63) / 64);
-    device.compute_list_add_barrier(list);
-    device.compute_list_bind_compute_pipeline(list, channelPipeline);
-    device.compute_list_bind_uniform_set(list, resourceOwner.spriteChannelUniforms, 0);
-    device.compute_list_set_push_constant(list, push, 16);
-    dispatchInstances(device, list, resourceOwner.live, kLbLiveChannelGroups, (instances * 4 + 63) / 64);
+    if (!resourceOwner.materialShared) // #300: a shared material has no channel texture of this draw
+    {
+        device.compute_list_add_barrier(list);
+        device.compute_list_bind_compute_pipeline(list, channelPipeline);
+        device.compute_list_bind_uniform_set(list, resourceOwner.spriteChannelUniforms, 0);
+        device.compute_list_set_push_constant(list, push, 16);
+        dispatchInstances(device, list, resourceOwner.live, kLbLiveChannelGroups, (instances * 4 + 63) / 64);
+    }
     device.compute_list_end();
-    return recordLiveCommands(device, emitter);
+    return recordEmitterParameters(device, emitter) && recordLiveCommands(device, emitter);
 }
 
 } // namespace gpu_runtime_detail
+
+namespace gpu_detail {
+
+auto attachParameters(const EmitterConfig& emitter, bool reads, const godot::RID& instance)
+    -> std::shared_ptr<material_parameters::Values>
+{
+    auto values = std::shared_ptr<material_parameters::Values>(
+        material_parameters::make(reads, !emitter.model, emitter.materialParameters));
+    if (!values) return values;
+    values->reserve(emitter.capacity * (emitter.model ? 1u : std::max(1u, gpu_runtime_detail::spriteParts(emitter))));
+    values->place(instance);
+    return values;
+}
+
+auto recordEmitterParameters(godot::RenderingDevice& device, Emitter& emitter) -> bool
+{
+    auto& resources = emitter.particleResources();
+    if (!resources.parameters || !resources.parameters->range()) return true;
+    auto draw = GpuParameterDraw{};
+    draw.layout = resources.parameters->layout().get();
+    draw.firstTexel = resources.parameters->range()->first();
+    draw.capacity = emitter.capacity;
+    draw.parts = emitter.model ? 1u : std::max(1u, gpu_runtime_detail::spriteParts(emitter));
+    draw.outputStride = emitter.renderStride;
+    draw.ordered = resources.ordered();
+    draw.outputs = resources.renderOutputs;
+    draw.order = resources.drawOrder();
+    draw.channels = resources.spriteCustom;
+    draw.live = &resources.live;
+    return recordMaterialParameters(device, resources.parameterPass, draw);
+}
+
+} // namespace gpu_detail
 } // namespace liberafx::godot_adapter

@@ -85,7 +85,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     const MeshBindings& meshBindings, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, std::vector<Draw>& out, std::vector<CpuParticleDraw>& cpuParticles,
     const std::vector<GeneratedGpuDrawTexture>* generated, godot::String& renderView,
-    godot::PackedStringArray& unmerged) -> Result
+    godot::PackedStringArray& unmerged, godot::String& problem) -> Result
 {
     out.clear();
     cpuParticles.clear();
@@ -126,6 +126,22 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 : described.kind == draw::Kind::Decal
                 ? readCpuDecal(described, textureBindings, materialBindings, particle)
                 : readCpuMetaball(described, textureBindings, materialBindings, generated, particle);
+            if (result == Result::Ok) result = material_parameters::check(described.materialParameters, problem); // #300
+            if (result == Result::Ok && !described.materialParameters.empty())
+            {
+                particle.materialParameters = described.materialParameters;
+                const auto& model = particle.modelDraw;
+                const auto mesh = particle.model ? find(meshBindings, model.assetIdentity) : godot::Ref<godot::Mesh>{};
+                auto reads = material_parameters::reads(particle.material.engine);
+                for (auto slot = 0; mesh.is_valid() && slot < mesh->get_surface_count(); ++slot)
+                {
+                    const auto bound = model.materials.find(slot);
+                    reads |= material_parameters::reads(bound != model.materials.end() ? bound->second : mesh->surface_get_material(slot));
+                }
+                material_parameters::noteUnread(described.materialParameters, reads,
+                    described.model ? described.model->assetPath : described.material,
+                    described.model ? described.model->materials : described.materials, unmerged);
+            }
             // Under a Render Texture target, sprites with the default or a Procedural Material draw into the slot
             // with the RenderTargetSprite pass (#131); models, metaballs and Engine Material sprites draw through
             // the slot's layer view (#132).

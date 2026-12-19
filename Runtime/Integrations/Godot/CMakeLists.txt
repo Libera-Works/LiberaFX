@@ -70,6 +70,8 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotBounds.cpp
     src/Render/LiberaFxGodotDrawOrder.cpp
     src/Render/LiberaFxGodotSharedMaterials.cpp
+    src/Render/LiberaFxGodotMaterialParameters.cpp
+    src/Render/LiberaFxGodotMaterialParameterFiles.cpp
     src/Render/LiberaFxGodotRenderSubmission.cpp
     src/Render/LiberaFxGodotDrawVisibility.cpp
     src/Render/LiberaFxGodotCpuSpritesGpu.cpp
@@ -93,6 +95,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuWorldBatch.cpp
     src/Gpu/LiberaFxGodotGpuSort.cpp
     src/Gpu/LiberaFxGodotGpuLive.cpp
+    src/Gpu/LiberaFxGodotGpuMaterialParameters.cpp
     src/Gpu/LiberaFxGodotGpuBlend.cpp
     src/Gpu/LiberaFxGodotShaderCache.cpp
     src/Gpu/LiberaFxGodotGpuParticleField.cpp

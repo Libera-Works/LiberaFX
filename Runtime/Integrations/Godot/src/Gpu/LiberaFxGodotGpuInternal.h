@@ -7,6 +7,8 @@
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuSort.h"
 #include "LiberaFxGodotGpuLive.h"
+#include "LiberaFxGodotGpuMaterialParameters.h"
+#include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotGpuParticleField.h"
 #include "LiberaFxGodotGpuPointSets.h"
@@ -101,6 +103,7 @@ struct EmitterConfig {
     // #285 why the renderer depends on the camera (draw::ViewDependence bits from the package).
     std::uint32_t viewDependent = 0;
     std::array<std::uint32_t, 5> renderSlots{};
+    draw::MaterialParameters materialParameters; // #300 Sprite, Model
     // A GPU Model Renderer ("builtin:model") instead of the sprite: no texture of its own; its Render
     // Graph declares position, xAxis, yAxis, zAxis, scale and color (modelSlots). modelSource is its model as
     // Core describes it; modelMesh is that model with its material overrides, resolved at creation.
@@ -189,6 +192,8 @@ struct GpuViewVariant {
     // A GPU metaball group: its own surface (set up by present, then given a node by the next main-thread update).
     GpuMetaballResources metaballSurface;
     bool metaball = false;
+    std::shared_ptr<material_parameters::Values> parameters; // #300, as EmitterResources'
+    GpuParameterPass parameterPass;
 };
 
 struct GpuPoolChunk; // LiberaFxGodotGpuPool.h
@@ -266,6 +271,9 @@ struct EmitterResources {
         swap(spriteChannels, other.spriteChannels);
         swap(spriteChannelUniforms, other.spriteChannelUniforms);
         swap(spriteChannelTexture, other.spriteChannelTexture);
+        swap(parameters, other.parameters);
+        swap(parameterPass, other.parameterPass);
+        swap(materialShared, other.materialShared);
         swap(particleSort, other.particleSort);
         swap(live, other.live);
         swap(fieldMappingStorage, other.fieldMappingStorage);
@@ -348,6 +356,11 @@ struct EmitterResources {
     // instance (4 float4 each) and their RGBA32F copy the material reads (sprites::kLbInstancesPerRow).
     godot::RID spriteTimeline, spriteCustom, spriteChannels, spriteChannelUniforms;
     godot::Ref<godot::Texture2DRD> spriteChannelTexture;
+    // #300: what each instance gives the material, null when it does not include parameters.gdshaderinc (made at
+    // attachment, its range fixed then), and the pass that writes it (render thread).
+    std::shared_ptr<material_parameters::Values> parameters;
+    GpuParameterPass parameterPass;
+    bool materialShared = false; // the sprite's material is every effect's: nothing is set on it
     // #168 the draw order (LiberaFxGodotGpuSort.cpp): the sorted table, the slot each sprite instance draws and its copy.
     GpuParticleSortResources particleSort;
     GpuLiveResources live; // #295 only the live instances are drawn (LiberaFxGodotGpuLive.cpp)
@@ -515,6 +528,11 @@ struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
         return *this;
     }
 };
+
+// #300, main thread: the values of a draw whose material reads them and their place for its node's instance.
+auto attachParameters(const EmitterConfig& emitter, bool reads, const godot::RID& instance) -> std::shared_ptr<material_parameters::Values>;
+// Render thread, after the instance kernel: this frame's values of the emitter's current presentation.
+auto recordEmitterParameters(godot::RenderingDevice& device, Emitter& emitter) -> bool;
 
 // Draw order (sort-order.md, LiberaFxGodotGpuDrawOrder.cpp): once per frame before presentation, each emitter's
 // sort anchor (the owner's position), its nodes moved there with their sort offsets, and Global Order on materials.

@@ -231,7 +231,7 @@ public:
                 });
             if (result == Result::Ok) {
                 result = PackageRenderRenderer::create(package, meshBindings_,
-                    textureBindings_, materialBindings_, candidate->renderer);
+                    textureBindings_, materialBindings_, candidate->renderer, gpuError_);
             }
             if (result == Result::Ok) {
                 result = candidate->renderer->attach(*this, CoordinateBasis::godot());

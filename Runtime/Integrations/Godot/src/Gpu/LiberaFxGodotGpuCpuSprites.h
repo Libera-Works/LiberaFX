@@ -26,6 +26,11 @@
 #include <memory>
 #include <vector>
 
+namespace liberafx::godot_adapter::material_parameters {
+class Range;
+struct Layout;
+} // namespace liberafx::godot_adapter::material_parameters
+
 namespace liberafx::godot_adapter::gpu_detail {
 
 // Whether CPU sprites with a GPU program draw through this chain: on unless the environment variable
@@ -52,6 +57,9 @@ struct CpuSpriteGpuConfig final {
     // in mesh space) for the bounds measured from the written instances; a sprite's quad is (0, 0, 0) +- (0.5, 0.5, 0).
     bool model = false;
     std::array<double, 3> meshCentre{}, meshExtent{0.5, 0.5, 0.0};
+    // #300: what the chain writes for the material's parameters; null: the material reads none.
+    std::shared_ptr<const material_parameters::Layout> parameters;
+    bool channelImage = true; // a sprite's material reads channelTexture (a shared one reads the parameters' texture)
 };
 
 // One frame: the packed particles and CustomData words, and the values of the CPU evaluator.
@@ -84,6 +92,8 @@ struct CpuSpriteGpuFrame final {
     // offset on the render thread (valuesTexture) instead of the main thread packing them into one array.
     godot::PackedByteArray values;
     std::uint32_t valueParts = 0;
+    // #300: where config.parameters' values go; null: nowhere (the texture is full).
+    std::shared_ptr<const material_parameters::Range> parameterRange;
 };
 
 // #265: a member's segment in a batch frame (GpuRenderGraphBatch Segments): 0-3 view rows, 4-7 draw rows, 8 (origin

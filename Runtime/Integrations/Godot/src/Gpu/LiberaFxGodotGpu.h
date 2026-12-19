@@ -82,6 +82,8 @@ public:
     auto advanceFrame(SpawnableHost& host, double effectTime, double effectDelta, godot::String& error,
         double spawnPerSecond = 100.0) -> Result;
     auto emitterCount() const noexcept -> std::size_t;
+    // #300: materials that show none of the parameters their draws pass.
+    auto unreadParameters() const -> const godot::PackedStringArray&;
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
     // Scalability and Quality Tier read in GPU programs from the next advance on.
     void setQualityTier(int tier) noexcept;

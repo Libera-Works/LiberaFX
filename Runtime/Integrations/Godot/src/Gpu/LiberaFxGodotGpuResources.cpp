@@ -1081,7 +1081,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
     device.compute_list_bind_uniform_set(list, resourceOwner.modelUniforms, 0);
     dispatchInstances(device, list, resourceOwner.live, kLbLiveInstanceGroups, (emitter.capacity + 63) / 64);
     device.compute_list_end();
-    return recordLiveCommands(device, emitter);
+    return recordEmitterParameters(device, emitter) && recordLiveCommands(device, emitter);
 }
 
 } // namespace gpu_runtime_detail

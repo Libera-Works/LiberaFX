@@ -155,6 +155,18 @@ auto CpuSpriteGpu::chainHash() const -> std::uint64_t
         mix(config.sortCenter.data(), sizeof config.sortCenter);
         mix(config.sortExtent.data(), sizeof config.sortExtent);
     }
+    if (config.parameters) // #300: the blocks' channels, offsets and defaults are in what the chain writes
+    {
+        const auto& parameters = config.parameters->parameters;
+        mix(&parameters.firstChannel, sizeof parameters.firstChannel);
+        for (const auto& block : parameters.blocks)
+        {
+            mix(&block.offset, sizeof block.offset);
+            mix(block.value, sizeof block.value);
+        }
+        const auto texels = config.parameters->texels();
+        mix(&texels, sizeof texels);
+    }
     chainHash_ = hash == 0 ? 1 : hash;
     return chainHash_;
 }

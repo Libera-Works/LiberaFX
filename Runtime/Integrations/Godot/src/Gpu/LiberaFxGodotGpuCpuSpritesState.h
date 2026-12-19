@@ -6,6 +6,8 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuSort.h"
 #include "LiberaFxGodotGpuBatchUploads.h"
+#include "LiberaFxGodotGpuMaterialParameters.h"
+#include "LiberaFxGodotMaterialParameters.h"
 #include "Shaders/LiberaGpuRenderGraphBatch.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbParticleSort.h"
@@ -160,6 +162,7 @@ struct CpuSpriteGpu::State final {
     RID modelParameters, modelUniforms, mirrorUniforms, mirrorSeen, boundMirror;
     std::atomic<bool> mirrorPending{false}, mirrorRead{false}, mirrored{false};
     GpuParticleSortResources sort;
+    GpuParameterPass parameterPass; // #300
     // #265 batch frames: the members' segments and each particle's member, grown by powers of two (members: segments).
     RID segments, segmentOf, batchUniforms;
     std::uint32_t segmentCapacity = 0;
@@ -186,6 +189,7 @@ struct CpuSpriteGpu::State final {
     void releaseSized()
     {
         if (!device) return;
+        releaseParameterPass(*device, parameterPass);
         for (auto* set : {&renderUniforms, &spriteUniforms, &channelUniforms, &batchUniforms, &modelUniforms, &mirrorUniforms})
             freeRid(*device, *set, true);
         freeRid(*device, segmentOf);
@@ -476,6 +480,7 @@ struct CpuSpriteGpu::State final {
         const std::shared_ptr<State>& self);
     void recordModel(const RID& buffer, const RID& mirror, const CpuSpriteGpuFrame& frame, bool sortedFrame,
         const std::shared_ptr<State>& self);
+    void recordParameters(const CpuSpriteGpuFrame& frame, bool sortedFrame); // #300, after the instances
     // #312: queues the download of the last frame's instances (drawn), before this frame writes the buffer. Never between
     // this frame's write and its draw: on Direct3D 12 Godot's device is lost when a buffer is read in two ways (a copy,
     // then a draw) with no write in between (docs/design/cpu-particle-speed.md, "Download order").

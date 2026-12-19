@@ -700,6 +700,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             }
         }
     }
+    renderable.mirroredParticles.clear();
     // Model particles: plain placements fill the MultiMesh in order, mirrored ones the mirror's.
     auto plainCount = std::uint32_t{};
     auto mirrorCount = std::uint32_t{};
@@ -754,6 +755,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
                             lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
                     }
                 }
+                if (mirrored && renderable.parameters) renderable.mirroredParticles.push_back(static_cast<std::uint32_t>(particleIndex));
                 auto *data = mirrored ? renderable.mirrorBuffer.ptrw() + std::size_t{mirrorCount++} * instanceStride
                     : buffer + std::size_t{plainCount++} * instanceStride;
                 for (auto field = std::size_t{}; field < values.size(); ++field)
@@ -836,9 +838,10 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         if (!sprites::uploadChannels(renderable.channels.data(), static_cast<std::uint32_t>(count), renderable.channelBytes,
                 renderable.channelTexture))
             return Result::InsufficientWork;
-        if (renderable.spriteMaterial.is_valid())
+        if (renderable.spriteMaterial.is_valid() && !renderable.materialShared)
             renderable.spriteMaterial->set_shader_parameter("libera_sprite_data", renderable.channelTexture);
     }
+    if (renderable.parameters) writeMaterialParameters(draw, renderable, sourceCount, parts);
     if (!draw.model && !draw.proceduralMaterial.empty())
     {
         uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
@@ -869,6 +872,39 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     cpuRecordsTransferred_ += static_cast<std::uint64_t>(renderable.buffer.size()) / instanceStride;
     cpuBytesTransferred_ += static_cast<std::uint64_t>(renderable.buffer.size()) * sizeof(float);
     return Result::Ok;
+}
+
+void PackageRenderRenderer::writeMaterialParameters(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
+    std::size_t sourceCount, std::size_t parts)
+{
+    auto& values = *renderable.parameters;
+    const auto& layout = *values.layout();
+    const auto floats = std::size_t{layout.texels()} * 4;
+    const auto stride = static_cast<std::size_t>(draw.renderGraph->stride());
+    auto instance = std::size_t{};
+    if (auto* out = values.begin(static_cast<std::uint32_t>(sourceCount * parts)))
+    {
+        const auto write = [&](std::size_t particle) {
+            auto* row = out + instance * floats;
+            if (layout.sprite)
+            {
+                std::memcpy(row, renderable.channels.data() + instance * sprites::kLbChannelFloats, sprites::kLbChannelFloats * sizeof(float));
+                row += sprites::kLbChannelFloats;
+            }
+            layout.parameters.write(renderable.renderOutputs.data() + particle * stride, row);
+            ++instance;
+        };
+        // In the order of the instances: a model's plain members, then its mirrored ones.
+        const auto& mirrored = renderable.mirroredParticles; // ascending
+        for (auto part = std::size_t{}; part < parts; ++part)
+            for (auto particle = std::size_t{}, skip = std::size_t{}; particle < sourceCount; ++particle)
+                if (skip < mirrored.size() && mirrored[skip] == particle) ++skip;
+                else write(particle);
+        for (const auto particle : mirrored) write(particle);
+        values.upload();
+    }
+    values.place(renderable.instance.get());
+    values.place(renderable.mirrorInstance.get(), renderable.activeCount);
 }
 
 void PackageRenderRenderer::uploadCpuSpriteMaterialValues(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
