@@ -12,6 +12,7 @@ extends SceneTree
 #   count each batch once (cpu_sprite_batches), and no member draws alone (cpu_sprite_gpu_draws does not grow);
 # - the picture with batching on equals the picture of the same particles with batching off (each effect alone:
 #   segment parity, far-to-near order);
+# - once every particle of two bursts is dead no batch is left, though both effects still play;
 # - Compatibility (no RenderingDevice): nothing batches and the sprites still draw.
 const ATLAS := "/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas"
 var failures := 0
@@ -78,6 +79,39 @@ func lit(image: Image) -> int:
 			if image.get_pixel(x, y).get_luminance() > 0.05:
 				count += 1
 	return count
+
+
+# Two one-shot effects (the DistortionShockwave sample: one particle of about 1.2 s) share a batch; once every particle is
+# dead, while the effects still play, no batch is left that would go on drawing the last ones.
+func dead_particles() -> void:
+	var players: Array = []
+	for x in [-2.0, 2.0]:
+		var holder := Node3D.new()
+		holder.position = Vector3(x, 0, 0)
+		root.add_child(holder)
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		holder.add_child(player)
+		if not load_fixture(player, "DistortionShockwave"):
+			return
+		player.set_process(false)
+		players.append(player)
+	players[0]._test_set_draw_batching(true)
+	for step in range(120):
+		players[0].advance_together([players[1]], 1.0 / 60.0)
+		await process_frame
+		if step != 30 and step != 119:
+			continue
+		var batching: Dictionary = players[0]._test_draw_batching()
+		print("OBS bursts, step %d: %s batches, %s members" % [step, str(batching.batches), str(batching.members)])
+		check(players[0].is_playing() and players[1].is_playing(), "the bursts still play")
+		if step == 30:
+			check(int(batching.batches) == 1 and int(batching.members) == 2, "two bursts draw in one batch")
+		else:
+			check(int(batching.batches) == 0, "no batch is left once every particle is dead (%s)" % str(batching.batches))
+	for player in players:
+		player.stop()
+		player.get_parent().queue_free()
+	await process_frame
 
 
 func run() -> void:
@@ -175,6 +209,8 @@ func run() -> void:
 		player.stop()
 		player.queue_free()
 	await process_frame
+	if not compatibility:
+		await dead_particles()
 	if failures == 0:
 		print("PASS: draw batching (%s)" % ("Compatibility, nothing batches" if compatibility else "pictures match"))
 	quit(0 if failures == 0 else 1)

@@ -266,6 +266,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             : renderable.renderTarget || renderable.layer ? 1 : lod_views::viewVariants(key);
         if (renderable.viewVariants.size() > static_cast<std::size_t>(groups - 1))
             renderable.viewVariants.resize(static_cast<std::size_t>(groups - 1));
+        renderable.cameraMask = perCamera && groups > 1 ? lod_views::variantMask(key, 0) : 0u;
         {
             const lod_views::ScopedVariant scoped(0);
             const auto result = updateCpuParticleDraw(host, scope, draw, renderable, node);
@@ -293,8 +294,17 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         {
             // Built nothing this frame: no camera shows its groups' copies either.
             for (auto& variant : renderable.viewVariants)
+            {
                 if (variant && variant->instance.isValid())
                     godot::RenderingServer::get_singleton()->instance_set_layer_mask(variant->instance.get(), 0u);
+                // #303: a batched copy leaves and stays with the draw (off, or only out of view; updateCpuParticleDraw).
+                if (variant && variant->batchMember && renderable.batchMember &&
+                    variant->batchMember->visible != renderable.batchMember->visible)
+                {
+                    variant->batchMember->visible = renderable.batchMember->visible;
+                    cpu_sprite_batches::touch(*variant->batchMember);
+                }
+            }
             continue;
         }
         auto container = std::array<std::uint8_t, 16>{};
@@ -311,6 +321,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 if (made != Result::Ok) return made;
                 slot->fadeKey = key;
             }
+            slot->cameraMask = perCamera ? lod_views::variantMask(key, group) : 0u;
             const lod_views::ScopedVariant scoped(group);
             const auto result = updateCpuParticleDraw(host, scope, draw, *slot, node);
             if (result != Result::Ok) return result;
@@ -485,6 +496,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         }
     }
     if (count == 0) {
+        renderable.batchMember.reset(); // #303: else the batch goes on drawing the last particles
         godot::RenderingServer::get_singleton()->multimesh_set_visible_instances(
             renderable.multiMesh.get(), 0);
         if (renderable.mirrorMultiMesh.isValid())

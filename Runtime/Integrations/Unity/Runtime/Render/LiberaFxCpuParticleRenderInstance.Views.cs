@@ -31,10 +31,40 @@ namespace LiberaFx.Unity
                 viewCopies.RemoveAt(viewCopies.Count - 1);
             }
             while (viewCopies.Count < groups - 1)
-                viewCopies.Add(Create(parent, definition, statistics, proceduralResources, resolveGenerated, metresPerUnit));
+            {
+                var copy = Create(parent, definition, statistics, proceduralResources, resolveGenerated, metresPerUnit);
+                copy.particleSource = this;
+                if (copy.modelRenderer != null) copy.modelRenderer.ParticleSource = modelRenderer;
+                if (copy.metaballRenderer != null) copy.metaballRenderer.ParticleSource = metaballRenderer;
+                viewCopies.Add(copy);
+            }
             UpdateView(groups > 1 ? 0 : -1, host, containerId, instanceId);
             for (var group = 1; group < groups; ++group)
                 viewCopies[group - 1].UpdateView(group, host, containerId, instanceId);
+        }
+
+        // #303: a camera's copy draws the particles the card itself read just before (Update builds group 0 first), so a
+        // second camera reads nothing again. Null: the card itself, which reads. Nothing writes into the arrays after.
+        private LiberaFxCpuParticleRenderInstance particleSource;
+
+        /// <summary>Tests (#303): the particles read from the simulation since the start, all cards.</summary>
+        internal static long ParticleReads;
+
+        // Every live particle's Render Graph inputs; the arrays grow to total.
+        internal static void ReadParticles(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId,
+            byte[] nodeId, int total, ref NativeRenderParticle[] particles, ref double[] custom, int customStride)
+        {
+            if (particles.Length < total) particles = new NativeRenderParticle[total];
+            if (custom.Length < total * customStride) custom = new double[checked(total * customStride)];
+            for (var first = 0; first < total; first += 256)
+            {
+                var chunk = Math.Min(256, total - first);
+                var result = host.CpuParticleReadRender(containerId, instanceId, nodeId, (uint)first, particles, first, chunk,
+                    custom, (uint)customStride, out var written);
+                if (result != NativeResult.Ok || written != chunk)
+                    throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);
+            }
+            ParticleReads += total;
         }
 
         // The camera group this copy is built for (-1: every camera).

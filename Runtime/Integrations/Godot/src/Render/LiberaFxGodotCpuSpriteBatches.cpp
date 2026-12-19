@@ -223,7 +223,7 @@ void keys(Member& member, bool parameters)
     hash = mix(hash, (member.procedural ? 2u : 0u) | (std::uint64_t{member.extraCount} << 8));
     hash = mix(hash, member.scenario.get_id());
     const std::int32_t order[]{member.sort.order, member.sort.group, member.sort.priority, member.sort.framebuffer ? 1 : 0,
-        static_cast<std::int32_t>(member.sort.viewLayer)};
+        static_cast<std::int32_t>(member.sort.viewLayer), static_cast<std::int32_t>(member.cameraMask)};
     hash = mixBytes(hash, order, sizeof order);
     hash = mix(hash, static_cast<std::uint64_t>(member.sort.view.hash()));
     if (member.frame)
@@ -632,6 +632,7 @@ void flush(const void* worldKey)
         server->multimesh_set_visible_instances(batch.multiMesh.get(), static_cast<std::int32_t>(total * parts));
         server->instance_set_transform(batch.instance.get(), godot::Transform3D(godot::Basis(), centroid));
         draw_order::applyInstance(batch.instance.get(), first.sort, first.unitsPerMetre, &centroid, first.tier);
+        if (first.cameraMask != 0) server->instance_set_layer_mask(batch.instance.get(), first.cameraMask);
         server->instance_set_visible(batch.instance.get(), true);
         batch.signature = signature;
         batch.owner = first.owner;

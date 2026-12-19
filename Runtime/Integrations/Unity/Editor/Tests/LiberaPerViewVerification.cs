@@ -24,6 +24,7 @@ namespace LiberaFx.Unity.Editor
     {
         const int Width = 160, Height = 120, MinimumPixels = 20;
         static readonly List<string> failures = new List<string>();
+        static long particlesRead; // by the last advance of Look
 
         public static void Run()
         {
@@ -122,6 +123,8 @@ namespace LiberaFx.Unity.Editor
             var component = Play(file, bytes, bindings);
             var time = 3 / 60d;
             var first = Look(component, left, right, ref time, 6);
+            // #303: the one particle of a CPU card is read once for both cameras' copies.
+            Check(file.Contains("gpu") ? particlesRead == 0 : particlesRead == 1, $"{file}: two cameras read the one particle once, not {particlesRead} times.");
             var position = left.transform.position;
             var rotation = left.transform.rotation;
             left.transform.SetPositionAndRotation(right.transform.position, right.transform.rotation);
@@ -145,7 +148,9 @@ namespace LiberaFx.Unity.Editor
             (int left, int right) seen = default;
             for (var frame = 0; frame < frames; ++frame)
             {
+                var reads = LiberaFxCpuParticleRenderInstance.ParticleReads;
                 Require(component.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + component.LastError);
+                particlesRead = LiberaFxCpuParticleRenderInstance.ParticleReads - reads;
                 var leftImage = Capture(left);
                 var rightImage = Capture(right);
                 seen = (Drawn(leftImage), Drawn(rightImage));

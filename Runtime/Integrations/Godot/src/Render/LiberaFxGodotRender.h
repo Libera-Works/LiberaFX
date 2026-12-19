@@ -266,6 +266,7 @@ private:
         std::vector<std::unique_ptr<CpuParticleRenderInstance>> viewVariants;
         std::uint64_t fadeKey = 0;
         bool skipped = false; // this frame built nothing (off or unseen)
+        std::uint32_t cameraMask = 0; // #303 split per camera: the layer bit of the camera it is built for, else 0
         bool cameraSplit = false; // #285 split per camera: this instance shows to group 0's camera only
     };
     // #249: the key LOD and LOD Fade use for a CPU draw (its instance, or a group copy's draw).

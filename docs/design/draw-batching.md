@@ -91,6 +91,9 @@ sorts its own particles by its sort mode. A batch keeps that as far as one draw 
    sorts exactly.
 4. **Split screen:** one batch is one instance list, ordered from the first member's camera; the engine still sorts
    the batch against other primitives per view.
+   A draw that depends on the camera (#285) has one member per camera that draws it. On Godot (#303) and Unity (#307) the
+   camera is part of the key: one batch per camera, shown to that camera only, so N effects seen by two cameras are two
+   batches.
 
 ## 5. Bounds, culling and visibility
 

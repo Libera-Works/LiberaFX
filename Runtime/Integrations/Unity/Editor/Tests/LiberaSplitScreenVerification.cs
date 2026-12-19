@@ -13,7 +13,8 @@ namespace LiberaFx.Unity.Editor
     /// per camera instead of timed. Six fountains of about 1,000 CPU particles run one GPU chain per frame with one camera and
     /// two with two cameras (one batch per camera; before #307 a second camera turned batching off: 12 chains), and the
     /// bytes read back per chain do not grow with the particles (before #307 every instance was read back: 64 bytes per
-    /// particle, a committed D3D12 resource each time). The picture equals the one with batching off. One effect only one
+    /// particle, a committed D3D12 resource each time). #303: the particles are read from the simulation once for both
+    /// cameras. The picture equals the one with batching off. One effect only one
     /// of the cameras sees is built every frame, whichever camera it is. Fixtures: LIBERAFX_SPLIT_SCREEN_FIXTURES = the
     /// regen-fixtures.py root. Run LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run (no -quit); it exits the Editor.
     /// </summary>
@@ -28,7 +29,7 @@ namespace LiberaFx.Unity.Editor
         static RenderTexture target;
         static Color32[] batched;
         static int frame;
-        static long chains, bytes;
+        static long chains, bytes, particles, oneCamera;
 
         static LiberaSplitScreenVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -95,6 +96,7 @@ namespace LiberaFx.Unity.Editor
             UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests();
             chains = LiberaFxCpuSpriteGpu.Chains;
             bytes = LiberaFxCpuSpriteGpu.ReadBackBytes;
+            particles = LiberaFxCpuParticleRenderInstance.ParticleReads;
         }
 
         // The chains since StartCount are expected per frame, and a chain reads back a few bytes at most.
@@ -102,7 +104,8 @@ namespace LiberaFx.Unity.Editor
         {
             var run = LiberaFxCpuSpriteGpu.Chains - chains;
             var read = LiberaFxCpuSpriteGpu.ReadBackBytes - bytes;
-            Debug.Log("OBS split screen " + what + ": " + run + " chains and " + read + " bytes read back in " + Frames + " frames");
+            particles = LiberaFxCpuParticleRenderInstance.ParticleReads - particles;
+            Debug.Log("OBS split screen " + what + ": " + run + " chains, " + read + " bytes read back and " + particles + " particles read in " + Frames + " frames");
             Check(run == expected * Frames, what + ": " + expected + " GPU chain(s) per frame, not " + run / (double)Frames);
             Check(read > 0 && read <= 16 * run, what + ": a chain reads back its reach only (" + read + " bytes by " + run + " chains)");
         }
@@ -114,10 +117,13 @@ namespace LiberaFx.Unity.Editor
                 switch (++frame)
                 {
                     case 70: StartCount(); break;
-                    case 70 + Frames: EndCount("one camera", 1); Split(); break;
+                    case 70 + Frames: EndCount("one camera", 1); oneCamera = particles; Split(); break;
                     case 90: StartCount(); break;
                     case 90 + Frames:
                         EndCount("two cameras", 2);
+                        // The fountains still grow: about 1.3 times the particles of the 20 frames earlier (2.5 times when read twice).
+                        Check(oneCamera > 100 * Effects * Frames && particles < oneCamera * 3 / 2,
+                            "#303: a second camera reads no particle again: " + particles + " read, " + oneCamera + " with one camera");
                         LiberaFxCpuSpriteBatches.Counts(out var batches, out var members);
                         Check(batches == 2 && members == 2 * Effects, "one batch per camera holds every effect: " + batches + " batches, " + members + " members");
                         Time.timeScale = 0; // the next frames draw the same particles

@@ -64,19 +64,7 @@ namespace LiberaFx.Unity
                 foreach (var submission in pool[index]) submission.enabled = false;
             var program = definition.cpuSpriteGpu;
             var customStride = renderGraph.CustomSlotCount;
-            if (total > 0)
-            {
-                if (renderParticles.Length < total) renderParticles = new NativeRenderParticle[total];
-                if (renderCustom.Length < total * customStride) renderCustom = new double[checked(total * customStride)];
-                for (var first = 0; first < total; first += 256)
-                {
-                    var chunk = Math.Min(256, total - first);
-                    var result = host.CpuParticleReadRender(containerId, instanceId, definition.nodeIdBytes, (uint)first,
-                        renderParticles, first, chunk, renderCustom, (uint)customStride, out var written);
-                    if (result != NativeResult.Ok || written != chunk)
-                        throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);
-                }
-            }
+            if (total > 0) ReadParticles(host, containerId, instanceId, total, customStride);
             // #285: the camera this copy is built for, when the card is split per camera; else the Render View's (#128).
             var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
             var camera = own ? own : LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main);

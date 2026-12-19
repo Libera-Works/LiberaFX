@@ -14,6 +14,9 @@ extends SceneTree
 #     X >= 0 sees it, the other none of it; after the cameras changed places, the other way around.
 #   - per-view-ribbon.lfxp and per-view-chain-ribbon.lfxp (CPU ribbons: a list and a particle topology) colour their strips,
 #     per-view-metaball.lfxp (a CPU surface) scales its ball the same way, in every renderer.
+#   - #303: two effects of per-view.lfxp in one shared world draw in one batch per camera (two with two cameras, one with
+#     one), and each view still sees only its own colour on both; before, the first camera's batch showed to both cameras
+#     and the second camera's copies did not batch. Hidden, no camera's copy draws.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
 const SIZE := Vector2i(160, 120)
 const MIN_PIXELS := 20
@@ -53,6 +56,7 @@ func run() -> void:
 	await check(left, right, "per-view-chain-ribbon.lfxp")
 	await check_model(left, right, "per-view-metaball.lfxp")
 	if rendering_device:
+		await check_batched(left, right, "per-view.lfxp")
 		await check(left, right, "per-view-gpu.lfxp")
 		await check(left, right, "per-view-gpu-ribbon.lfxp")
 		await check_model(left, right, "per-view-model.lfxp")
@@ -133,6 +137,64 @@ func check(left: SubViewport, right: SubViewport, file: String) -> void:
 	right.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	player.stop()
 	holder.queue_free()
+	await process_frame
+
+
+# #303: two effects one above the other (the batch, at their middle, is nearer to both cameras than either effect, so a
+# batch shown to the wrong camera draws over that camera's own sprites).
+func check_batched(left: SubViewport, right: SubViewport, file: String) -> void:
+	var package := FileAccess.get_file_as_bytes("res://" + file)
+	var holders: Array = []
+	var players: Array = []
+	for y in [-0.8, 0.8]:
+		var holder := Node3D.new()
+		holder.position = Vector3(0, y, 0)
+		left.add_child(holder)
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		holder.add_child(player)
+		if player.play_package(package) != 0 or not player.is_playing():
+			fail("%s does not play in a batch" % file)
+		player.set_process(false)
+		holders.append(holder)
+		players.append(player)
+	players[0]._test_set_draw_batching(true)
+	for step in ["both", "one", "both again", "hidden"]:
+		var cameras := 1 if step == "one" else 2
+		right.render_target_update_mode = SubViewport.UPDATE_ALWAYS if cameras == 2 else SubViewport.UPDATE_DISABLED
+		if step == "hidden":
+			holders[0].visible = false
+			holders[1].visible = false
+		var what := "%s, two effects, %s" % [file, step]
+		for i in range(8):
+			players[0].advance_together([players[1]], 1.0 / 60.0)
+			await process_frame
+			await RenderingServer.frame_post_draw
+			if i < 2: # a new camera is found and the new copies only enrol in the first frames
+				continue
+			var l := count(left.get_texture().get_image())
+			var r := count(right.get_texture().get_image()) if cameras == 2 else {"red": 0, "green": 0}
+			if step == "hidden":
+				if l.red + l.green + r.red + r.green != 0:
+					fail("%s, frame %d: nothing is drawn: left %s, right %s" % [what, i, str(l), str(r)])
+			elif min(l.red, l.green) != 0 or l.red + l.green <= 2 * MIN_PIXELS:
+				fail("%s, frame %d: the left camera sees both effects in its own colour: %s" % [what, i, str(l)])
+			elif cameras == 2 and (min(r.red, r.green) != 0 or r.red + r.green <= 2 * MIN_PIXELS or (l.red != 0) == (r.red != 0)):
+				fail("%s, frame %d: the right camera sees both effects in its own colour: left %s, right %s" % [what, i, str(l), str(r)])
+			if i == 7:
+				print("OBS: %s: left %s, right %s" % [what, str(l), str(r)])
+				if not artifact_dir.is_empty():
+					left.get_texture().get_image().save_png(artifact_dir.path_join("per-view.batched.%s.left.png" % step.replace(" ", "-")))
+					right.get_texture().get_image().save_png(artifact_dir.path_join("per-view.batched.%s.right.png" % step.replace(" ", "-")))
+		var batching: Dictionary = players[0]._test_draw_batching()
+		print("OBS: %s: %s batches, %s members" % [what, str(batching.get("batches")), str(batching.get("members"))])
+		var batches := 0 if step == "hidden" else cameras
+		if int(batching.get("batches", -1)) != batches or int(batching.get("members", -1)) != 2 * batches:
+			fail("%s: one batch per camera holds both effects (%d): %s batches, %s members" % [what, batches, str(batching.get("batches")), str(batching.get("members"))])
+	right.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	for player in players:
+		player.stop()
+	for holder in holders:
+		holder.queue_free()
 	await process_frame
 
 

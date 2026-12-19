@@ -246,7 +246,8 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
 
 auto PackageRenderRenderer::batchesCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
 {
-    if (!cpu_sprite_batches::collecting() || renderable.fadeKey != 0 || scopeStacked_) return false;
+    if (!cpu_sprite_batches::collecting() || scopeStacked_) return false;
+    if (renderable.fadeKey != 0 && renderable.cameraMask == 0) return false; // a copy per LOD Fade value; one per camera batches (#303)
     if (draw.model) return false; // #285 stage 2: a model's GPU route writes its own MultiMesh (no sprite batch)
     if (draw.sort.levels.table && draw.sort.levels.entry >= 0) return false; // views hide it per effect (#146/#185)
     // Members move by their origin's offset through the Position output: a graph without one draws alone.
@@ -291,6 +292,7 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
     }
     member.camera = spriteCamera_;
     member.sort = draw.sort;
+    member.cameraMask = renderable.cameraMask;
     member.unitsPerMetre = coordinates_.unitsPerMetre > 0.0 && std::isfinite(coordinates_.unitsPerMetre) ? coordinates_.unitsPerMetre : 1.0;
     const auto quality = host.hostQuality();
     member.tier = lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier));

@@ -1,7 +1,7 @@
 // #265 draw batching (docs/design/draw-batching.md): CPU sprites drawn through the GPU sprite chain (#151 fix 2b) by
 // players of one shared effect world share one RenderingServer instance, one MultiMesh and one GPU sprite chain per
 // batch key: same chain (Render Graph program, sort, sprite timeline, parts), material (shader and parameter values),
-// coordinate basis (the effect-to-instance 3x3), projection, draw order (#130) and Render View. Each member keeps its
+// coordinate basis (the effect-to-instance 3x3), projection, draw order (#130), Render View and camera (#303). Each member keeps its
 // own view and draw rows, origin, Draw scale, quality tier and LOD Fade as segment data (gpu_detail::appendSegment),
 // and its own box for the #135 skip. The shared world collects the members its completions update and builds every
 // batch once after them (flush). Godot's Compatibility renderer has no RenderingDevice: its sprites stay on the CPU
@@ -48,6 +48,9 @@ struct Member final {
     // The camera the member was evaluated for (host), for the far-to-near order.
     godot::Vector3 camera;
     draw_order::Key sort;
+    // #303: a draw split per camera (#285) joins with one member per camera: that camera's layer bit (in the key: a batch
+    // holds one camera's copies and shows to it only); 0 = every camera.
+    std::uint32_t cameraMask = 0;
     double unitsPerMetre = 1;
     int tier = -1;
     // A Procedural Material (its particle values travel with its frame, CpuSpriteGpuFrame::values) and the extra

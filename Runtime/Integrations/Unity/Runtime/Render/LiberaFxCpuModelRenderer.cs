@@ -114,6 +114,20 @@ namespace LiberaFx.Unity
         internal int ViewGroup { set { viewGroup = value; foreach (var item in liveSubmissions) item.viewGroup = value; } }
         private int viewGroup = -1;
 
+        // #303: a camera's copy draws the particles this one read just before; null: it reads them itself.
+        internal LiberaFxCpuModelRenderer ParticleSource { private get; set; }
+
+        private void ReadParticles(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId, int total, int customStride)
+        {
+            if (ParticleSource != null)
+            {
+                renderParticles = ParticleSource.renderParticles;
+                renderCustom = ParticleSource.renderCustom;
+            }
+            else LiberaFxCpuParticleRenderInstance.ReadParticles(host, containerId, instanceId, definition.nodeIdBytes, total,
+                ref renderParticles, ref renderCustom, customStride);
+        }
+
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuModelRenderer));
@@ -144,20 +158,8 @@ namespace LiberaFx.Unity
             if (total > 0)
             {
                 var customStride = renderGraph.CustomSlotCount;
-                if (renderParticles.Length < total)
-                {
-                    renderParticles = new NativeRenderParticle[total];
-                    renderOutputs = new double[checked(total * renderGraph.Stride)];
-                }
-                if (renderCustom.Length < total * customStride) renderCustom = new double[checked(total * customStride)];
-                for (var first = 0; first < total; first += 256)
-                {
-                    var chunk = Math.Min(256, total - first);
-                    result = host.CpuParticleReadRender(containerId, instanceId, definition.nodeIdBytes, (uint)first,
-                        renderParticles, first, chunk, renderCustom, (uint)customStride, out var written);
-                    if (result != NativeResult.Ok || written != chunk)
-                        throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);
-                }
+                ReadParticles(host, containerId, instanceId, total, customStride);
+                if (renderOutputs.Length < total * renderGraph.Stride) renderOutputs = new double[checked(total * renderGraph.Stride)];
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 renderGraph.SetView(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld); // #128
                 renderGraph.SetHost(host);

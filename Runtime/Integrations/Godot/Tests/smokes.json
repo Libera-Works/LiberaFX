@@ -1623,6 +1623,10 @@
           "to": "engine-fountain-particle-color-1k.lfxp"
         },
         {
+          "from": "samples/DistortionShockwave.lfxp",
+          "to": "DistortionShockwave.lfxp"
+        },
+        {
           "from": "particle-sprite/cpu-composition.lfxp",
           "to": "cpu-composition.lfxp"
         },

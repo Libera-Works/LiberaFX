@@ -230,7 +230,8 @@ namespace LiberaFx.Unity
                         { hideFlags = HideFlags.DontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
                     extraPixels = new float[checked((int)(width * height * 4))];
                 }
-                Array.Clear(extraPixels, 0, extraPixels.Length);
+                if (particleSource != null) extraPixels = particleSource.extraPixels; // #303: the same layout, filled by the card
+                else Array.Clear(extraPixels, 0, extraPixels.Length);
             }
             // Effect world is the host world under the coordinate basis, relative to O (#144 stage 5); an unconnected Draw Matrix is identity
             // (the owner's transform is applied only when the graph wires Owner Matrix).
@@ -242,18 +243,21 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("CPU particle batch cannot use a singular coordinate basis.");
             var total = (int)count;
             var customStride = renderGraph.CustomSlotCount;
-            if (renderParticles.Length < total) renderParticles = new NativeRenderParticle[total];
-            if (procedural && materialValues.Length < total) materialValues = new NativeCpuParticleMaterialValues[total];
-            if (renderCustom.Length < total * customStride) renderCustom = new double[checked(total * customStride)];
-            for (var first = 0; first < total; first += 256)
+            if (particleSource != null) // #303: a camera's copy
+            {
+                renderParticles = particleSource.renderParticles;
+                renderCustom = particleSource.renderCustom;
+                materialValues = particleSource.materialValues;
+            }
+            else
+            {
+                ReadParticles(host, containerId, instanceId, definition.nodeIdBytes, total, ref renderParticles, ref renderCustom, customStride);
+                if (procedural && materialValues.Length < total) materialValues = new NativeCpuParticleMaterialValues[total];
+            }
+            for (var first = 0; procedural && particleSource == null && first < total; first += 256)
             {
                 var chunk = Math.Min(256, total - first);
-                result = host.CpuParticleReadRender(containerId, instanceId, definition.nodeIdBytes, (uint)first,
-                    renderParticles, first, chunk, renderCustom, (uint)customStride, out var written);
-                if (result != NativeResult.Ok || written != chunk)
-                    throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);
-                if (!procedural) continue;
-                result = host.CpuParticleReadMaterial(containerId, instanceId, definition.nodeIdBytes, (uint)first, materialBatch, out written, definition.materialCustomSlots);
+                result = host.CpuParticleReadMaterial(containerId, instanceId, definition.nodeIdBytes, (uint)first, materialBatch, out var written, definition.materialCustomSlots);
                 if (result != NativeResult.Ok || written != chunk)
                     throw new InvalidOperationException("Could not read CPU particle material attributes: " + result);
                 Array.Copy(materialBatch, 0, materialValues, first, chunk);
