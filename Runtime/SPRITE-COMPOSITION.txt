@@ -34,15 +34,3 @@ Acceptance fixtures
 -------------------
 
 Generate with CommentImageSmokeTests --sprite-composition <absolute-directory>.
-The same compiler-produced package and expectations are used for:
-
-* Unreal Editor: Automation RunTests Libera.Editor.Preview.CpuRootFixture with
-  -LiberaPreviewCpuFixture=<absolute-directory>. Checks actual mesh components,
-  local transforms, sort priorities, sequence indexes and atlas material
-  uniforms via live-preview rendering.
-* Unreal packaged game playback: Automation RunTests
-  Libera.Runtime.SpriteComposition.GamePackage with
-  -LiberaSpriteCompositionFixture=<absolute-directory>. The editor automation
-  runner creates a game world, plays the package through ULiberaSpawnableComponent,
-  checks both real mesh components and their materials at five fixed times,
-  then verifies that Stop removes both meshes without removing the owner root.
