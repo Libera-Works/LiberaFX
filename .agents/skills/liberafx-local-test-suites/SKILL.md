@@ -191,6 +191,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - GPU smokes need a real window, not `--headless`.
   - For render changes, check both Mobile and Forward+.
 - **API details.**
+  - Nine smokes also run on Direct3D 12 with Mobile in every run (#312, about 42 s): the ones that read a buffer in two ways in one frame, which Godot turns into a lost device most easily on Mobile. Before a release run all windowed smokes once with `--rendering-driver d3d12` (about 12 minutes).
   - Direct3D 12 errors (#312): Godot only logs `Close failed with error 0x80070057` and then a lost device; the reason is in the Direct3D 12 debug layer, which writes to the debugger output, not to the log. Read it with `python .agents/skills/liberafx-local-test-suites/scripts/debug-output.py --grep D3D12 --stop-at "Removing Device" -- <godot console exe> --gpu-validation --rendering-driver d3d12 --path <project> --script res://<smoke>.gd` (needs the Windows feature "Graphics Tools"). A test hook that reads a buffer back with `buffer_get_data` calls `finishRecordedWork` first (`Gpu/LiberaFxGodotTestReadback.h`).
   - Push-constant sizes must match exactly: RD validates them against reflection.
   - Check `texture_is_valid` instead of the stored RID.

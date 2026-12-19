@@ -284,6 +284,9 @@
         "mobile",
         "forward_plus"
       ],
+      "d3d12": [
+        "mobile"
+      ],
       "window": true,
       "env": {},
       "args": [],
@@ -590,6 +593,9 @@
         "forward_plus",
         "mobile"
       ],
+      "d3d12": [
+        "mobile"
+      ],
       "window": true,
       "env": {},
       "args": [],
@@ -689,6 +695,9 @@
         "forward_plus",
         "mobile",
         "gl_compatibility"
+      ],
+      "d3d12": [
+        "mobile"
       ],
       "window": true,
       "env": {
@@ -857,6 +866,9 @@
         "forward_plus",
         "mobile",
         "gl_compatibility"
+      ],
+      "d3d12": [
+        "mobile"
       ],
       "window": true,
       "env": {
@@ -1586,6 +1598,9 @@
         "mobile",
         "forward_plus"
       ],
+      "d3d12": [
+        "mobile"
+      ],
       "window": true,
       "env": {},
       "args": [],
@@ -1739,6 +1754,9 @@
         "mobile",
         "forward_plus"
       ],
+      "d3d12": [
+        "mobile"
+      ],
       "window": true,
       "env": {},
       "args": [],
@@ -1888,6 +1906,9 @@
       "renderers": [
         "mobile",
         "forward_plus"
+      ],
+      "d3d12": [
+        "mobile"
       ],
       "window": true,
       "env": {},
@@ -2421,6 +2442,9 @@
         "mobile",
         "forward_plus"
       ],
+      "d3d12": [
+        "mobile"
+      ],
       "window": true,
       "env": {},
       "args": [],
@@ -2749,6 +2773,9 @@
       "renderers": [
         "mobile",
         "forward_plus"
+      ],
+      "d3d12": [
+        "mobile"
       ],
       "window": true,
       "env": {
