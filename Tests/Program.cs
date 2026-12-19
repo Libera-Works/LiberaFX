@@ -179,6 +179,12 @@ internal static class Program
             LiberaFx.Tests.ProceduralResourceTests.Run();
             return;
         }
+        if (args is ["--procedural-program-bytes"] or ["--procedural-program-fixture", _])
+        {
+            InitializeIsolatedUi();
+            ProceduralProgramBytesTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--procedural-local-preview"])
         {
             InitializeIsolatedUi();
