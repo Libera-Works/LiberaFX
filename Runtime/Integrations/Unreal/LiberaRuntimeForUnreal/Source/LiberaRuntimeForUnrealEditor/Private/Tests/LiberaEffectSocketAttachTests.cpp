@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -111,7 +112,7 @@ bool FLiberaEffectSocketAttachDirectTest::RunTest(const FString&)
         poseFrame(frame);
         effect->TickComponent(1.0f / 60, LEVELTICK_All, nullptr);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
     }
     TestTrue(*FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty());
 

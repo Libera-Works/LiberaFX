@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuEffectAsset.h"
@@ -70,7 +71,7 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
         {
             component->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 30.f);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         auto objects = TArray<UObject*>{};
         GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);

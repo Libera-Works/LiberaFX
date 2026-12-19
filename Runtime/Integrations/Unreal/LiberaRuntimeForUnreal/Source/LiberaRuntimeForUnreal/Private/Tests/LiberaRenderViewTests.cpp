@@ -23,6 +23,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestFrame.h"
 
 // #128 per-view drawing (docs/design/camera-views.md "Drawing per view") in Unreal.
 //  - Tokens: one per view name, stable, distinct, never a real primitive id.
@@ -134,7 +135,7 @@ bool FLiberaRenderViewTest::RunTest(const FString&)
                 effect->UpdateOwnerPresentation();
             }
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         const auto deadline = FPlatformTime::Seconds() + 300;
         while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "RenderingThread.h"
@@ -136,7 +137,7 @@ bool FLiberaMovingHomeTest::RunTest(const FString &)
     const auto tick = [&] {
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
     };
     const auto birth = FVector(0, 1, 0);
     // During the push (age about 0.9 s): the pushed particles have left the calm path.

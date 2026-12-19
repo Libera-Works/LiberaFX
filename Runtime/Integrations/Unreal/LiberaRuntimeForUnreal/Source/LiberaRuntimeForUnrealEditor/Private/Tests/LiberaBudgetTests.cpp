@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
@@ -79,7 +80,7 @@ bool FLiberaBudgetTest::RunTest(const FString &)
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             for (auto *effect : effects) effect->UpdateOwnerPresentation();
             world->SendAllEndOfFrameUpdates();
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
     };
     const auto built = [&](int32 i) {

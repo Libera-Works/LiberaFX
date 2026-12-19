@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuEffectRuntime.h"
@@ -96,7 +97,7 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
             effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         }
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
         TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty());
         ULiberaGpuEffectRuntime *gpu = nullptr;
         TArray<UObject *> objects;

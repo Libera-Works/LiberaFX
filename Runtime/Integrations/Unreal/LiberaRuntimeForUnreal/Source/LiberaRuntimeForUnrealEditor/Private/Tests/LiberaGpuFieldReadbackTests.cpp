@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -160,7 +161,7 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         }
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         // Let queued GPU work finish as it would over real frames (the readback is polled, never awaited).
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
         if (ki(value) && value.W >= 1) seenAt = step;
     }
     for (auto *effect : effects)

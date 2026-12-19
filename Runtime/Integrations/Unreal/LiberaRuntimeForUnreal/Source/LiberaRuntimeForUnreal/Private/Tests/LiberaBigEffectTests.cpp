@@ -7,6 +7,7 @@
 // effect (engine-fountain-points-500x1k) plays.
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/LiberaPointSourceComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
@@ -144,6 +145,7 @@ static FRun Run(FAutomationTestBase& test, ULiberaSpawnableAsset* package, const
             const auto digest = LiberaHandoffTimings::GDigest.load();
             Mix(render, &digest, sizeof(digest));
         }
+        LiberaTestFrame::End(); // not in the times
         if (!timing) continue;
         run.Advance += seconds;
         auto timings = LiberaSharedEffects::FFrameTimings{};

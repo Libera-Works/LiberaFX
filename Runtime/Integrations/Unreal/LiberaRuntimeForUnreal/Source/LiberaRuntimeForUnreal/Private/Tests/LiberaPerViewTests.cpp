@@ -11,6 +11,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaOwnMaterials.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestFrame.h"
 #include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -138,7 +139,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         world->SendAllEndOfFrameUpdates();
         for (auto index = 0; index < count; ++index) views[index]->CaptureScene();
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
         if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
         {
             GShaderCompilingManager->FinishAllCompilation();

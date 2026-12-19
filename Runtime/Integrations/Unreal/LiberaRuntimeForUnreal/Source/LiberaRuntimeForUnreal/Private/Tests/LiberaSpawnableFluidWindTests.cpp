@@ -2,6 +2,7 @@
 
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicRHI.h"
@@ -70,7 +71,7 @@ bool FLiberaSpawnableFluidWindTest::RunTest(const FString&)
         {
             component->TickComponent(delta, LEVELTICK_All, nullptr);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         };
         const auto findFluid = [actor]() -> ULiberaGpuEffectRuntime*
         {

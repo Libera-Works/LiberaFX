@@ -22,6 +22,7 @@
 #include "Render/LiberaRenderTargets.h"
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestFrame.h"
 
 // Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) in Unreal.
 //  - Package reading: target.order / target.group / sortGroups (absent = 0, unsorted) and bounds (auto, fixed, absent,
@@ -199,7 +200,7 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
                 effect->UpdateOwnerPresentation();
             }
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         const auto deadline = FPlatformTime::Seconds() + 300;
         while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneCaptureComponent2D.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
@@ -103,7 +104,7 @@ bool FLiberaInstanceMatrixTest::RunTest(const FString&)
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         const auto deadline = FPlatformTime::Seconds() + 300;
         while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)

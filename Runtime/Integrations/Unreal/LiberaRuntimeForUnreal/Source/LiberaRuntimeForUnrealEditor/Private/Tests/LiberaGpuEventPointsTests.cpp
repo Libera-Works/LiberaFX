@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -171,7 +172,7 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
         effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         ENQUEUE_RENDER_COMMAND(LiberaGpuEventPointsFrameEnd)([](FRHICommandListImmediate& commands) { commands.SubmitAndBlockUntilGPUIdle(); });
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
         for (const auto index : {deathsIndex, emitsIndex})
         {
             const auto &desc = *sparks->GetPointSetPublish(index);

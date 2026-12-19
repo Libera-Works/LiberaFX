@@ -33,6 +33,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestFrame.h"
 
 // #146/#185 LOD per view (docs/design/quality-lod.md §3.4, §3.5, §7) in Unreal.
 //  - Fixture (-LiberaDrawOrderFixtures=<dir>, `CommentImageSmokeTests --draw-order-fixtures <dir>`): quality-lod.lfxp,
@@ -142,7 +143,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         const auto deadline = FPlatformTime::Seconds() + 300;
         while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)

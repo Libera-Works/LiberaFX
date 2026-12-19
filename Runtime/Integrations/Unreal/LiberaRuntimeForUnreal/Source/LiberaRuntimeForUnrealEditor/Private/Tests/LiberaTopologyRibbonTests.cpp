@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -121,7 +122,7 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
         }
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     }
-    FlushRenderingCommands();
+    LiberaTestFrame::End();
     for (auto i = 0; i < count; ++i)
     {
         TestEqual(FString::Printf(TEXT("%s advanced"), names[i]), effects[i]->LastResult, ELiberaRuntimeResult::Ok);

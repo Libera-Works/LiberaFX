@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SplineComponent.h"
@@ -34,7 +35,7 @@ void Step(UWorld* world, ULiberaSpawnableComponent* effect)
     effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
     effect->UpdateOwnerPresentation();
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-    FlushRenderingCommands();
+    LiberaTestFrame::End();
 }
 
 // Effect (x, y, z) metres is Unreal (z, x, y) x 100 cm.
@@ -357,7 +358,7 @@ bool FLiberaEngineContentBlueprintCallsTest::RunTest(const FString&)
         static_cast<int32>(ELiberaRuntimeResult::InvalidValueType));
     component->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60.0f);
-    FlushRenderingCommands();
+    LiberaTestFrame::End();
     TArray<int64> generations, instances;
     for (auto instanceId = int64{1}; instanceId <= 64; ++instanceId)
     {

@@ -5,6 +5,7 @@
 // thread and on the automatic number of threads.
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -133,6 +134,7 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
             run.AdvanceSeconds += FPlatformTime::Seconds() - start;
             run.KickSeconds += kicked - start;
         }
+        LiberaTestFrame::End(); // not in the times
         auto timings = LiberaSharedEffects::FFrameTimings{};
         if (timed && LiberaSharedEffects::LastFrameTimings(world, timings))
         {

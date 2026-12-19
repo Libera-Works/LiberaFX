@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/IConsoleManager.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
@@ -110,7 +111,7 @@ bool FLiberaUnitsTest::RunTest(const FString&)
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
     }
     const auto deadline = FPlatformTime::Seconds() + 300;
     while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
@@ -217,7 +218,7 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
     }
     TArray<UDecalComponent*> decals;
     actor->GetComponents<UDecalComponent>(decals);

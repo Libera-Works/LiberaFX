@@ -2,6 +2,7 @@
 
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicRHI.h"
@@ -107,7 +108,7 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
         {
             component->TickComponent(delta, LEVELTICK_All, nullptr);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         };
         const auto findRuntimes = [actor](TArray<ULiberaGpuEffectRuntime*>& volumes, TArray<ULiberaGpuEffectRuntime*>& particles)
         {
@@ -324,7 +325,7 @@ bool FLiberaSpawnableFluid3DLargeWorldFieldTest::RunTest(const FString&)
         const auto delta = frame == 0 ? 0.f : 1.f / 30.f;
         component->TickComponent(delta, LEVELTICK_All, nullptr);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
     }
     auto* volume = static_cast<ULiberaGpuEffectRuntime*>(nullptr);
     auto objects = TArray<UObject*>{};

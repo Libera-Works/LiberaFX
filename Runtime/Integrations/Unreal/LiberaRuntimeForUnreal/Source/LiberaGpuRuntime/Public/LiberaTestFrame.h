@@ -13,10 +13,10 @@
 namespace LiberaTestFrame
 {
     // What the engine does on the render thread between two frames. One RunTest is one engine frame, however many frames a
-    // test plays in it, and the RHI lets go of a frame's GPU profiler events (16 KB a piece, several for every render graph)
-    // only when the frame ends. A test that plays many GPU frames without this keeps them all (GpuPoolScope.Timings used up
-    // the machine: 94 GB). Call it once after every played frame; it also waits for the render thread, as
-    // FlushRenderingCommands does.
+    // test plays in it, and the RHI lets go of memory only when a frame ends: a frame's GPU profiler events (16 KB a piece,
+    // several for every render graph; GpuPoolScope.Timings used up the machine with them) and memory that LLM does not track,
+    // by the engine's source the upload pages that wait for the frame fence (ThreadProvider: 25 GB). FlushRenderingCommands
+    // alone frees neither. Call this once after every played frame; it also waits for the render thread.
     inline void End()
     {
         ENQUEUE_RENDER_COMMAND(LiberaTestFrameEnd)([](FRHICommandListImmediate& commands)

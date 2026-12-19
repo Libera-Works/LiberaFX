@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -135,8 +136,8 @@ bool FLiberaTopologyComputeTest::RunTest(const FString &)
                     break;
                 }
         }
+        LiberaTestFrame::End();
     }
-    FlushRenderingCommands();
     for (auto i = 0; i < count; ++i)
     {
         int64 computeUpdates = 0, cpuUpdates = 0;

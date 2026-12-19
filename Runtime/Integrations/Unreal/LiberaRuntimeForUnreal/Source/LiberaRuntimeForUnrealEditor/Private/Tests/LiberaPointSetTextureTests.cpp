@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -109,7 +110,7 @@ void TextureStep(UWorld& world, ULiberaSpawnableComponent& effect, int32 steps)
         effect.UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(&world, LEVELTICK_All, 1.0f / 60);
     }
-    FlushRenderingCommands();
+    LiberaTestFrame::End();
 }
 
 bool TextureReadGpu(FAutomationTestBase& test, ULiberaSpawnableComponent& effect, TArray<uint8>& particles, int32 count = 64)

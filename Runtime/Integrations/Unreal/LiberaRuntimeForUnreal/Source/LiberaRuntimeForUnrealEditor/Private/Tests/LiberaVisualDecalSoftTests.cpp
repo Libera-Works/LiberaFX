@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AssetCompilingManager.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
@@ -293,7 +294,7 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         WaitForShaders();
     };

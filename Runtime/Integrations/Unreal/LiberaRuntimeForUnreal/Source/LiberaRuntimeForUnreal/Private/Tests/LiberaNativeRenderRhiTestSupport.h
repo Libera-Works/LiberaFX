@@ -42,6 +42,7 @@
 #include "ShaderCompiler.h"
 #include "HAL/PlatformTime.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestFrame.h"
 
 namespace LiberaNativeRenderRhiTests
 {
@@ -88,7 +89,7 @@ inline void StepFrame(UWorld& world, UActorComponent& component, float deltaSeco
 {
     component.TickComponent(deltaSeconds, LEVELTICK_All, nullptr);
     FWorldDelegates::OnWorldPostActorTick.Broadcast(&world, LEVELTICK_All, deltaSeconds);
-    FlushRenderingCommands();
+    LiberaTestFrame::End();
 }
 
 inline auto CreateCapture(UWorld& world, const FVector& center, double distance) -> FSceneCapture

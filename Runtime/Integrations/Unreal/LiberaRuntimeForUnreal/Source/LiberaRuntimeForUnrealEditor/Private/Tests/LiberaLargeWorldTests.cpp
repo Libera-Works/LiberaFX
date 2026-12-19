@@ -4,6 +4,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
+#include "LiberaTestFrame.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
@@ -89,7 +90,7 @@ bool FLiberaFarOriginPlacementTest::RunTest(const FString& parameters)
         {
             component->TickComponent(seconds, LEVELTICK_All, nullptr);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, seconds);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         auto draws = TArray<FLiberaNativeDrawInfo>{};
         component->GetNativeDraws(draws);
@@ -148,7 +149,7 @@ bool FLiberaFarOriginPlacementTest::RunTest(const FString& parameters)
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         TestTrue(*FString::Printf(TEXT("Owner Matrix read: O is the actor position %s (got %s)"), *location.ToString(),
             *effect->EffectOriginHost().ToString()), effect->EffectOriginHost().Equals(location, 1.0e-6));

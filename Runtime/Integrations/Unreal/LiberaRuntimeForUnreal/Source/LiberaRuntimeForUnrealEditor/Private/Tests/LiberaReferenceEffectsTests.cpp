@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -88,7 +89,7 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             // Let the render thread take the frame's uploads (procedural textures), as a rendered frame does.
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
             advanced &= effect->LastResult == ELiberaRuntimeResult::Ok;
             FLiberaEffectStatistics statistics;
             if (effect->GetEffectStatistics(statistics)) peak = FMath::Max(peak, statistics.CpuParticles);

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -164,7 +165,7 @@ bool FLiberaGpuCollideSplashTest::RunTest(const FString &)
         effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         ENQUEUE_RENDER_COMMAND(LiberaGpuCollideSplashFrameEnd)([](FRHICommandListImmediate& commands) { commands.SubmitAndBlockUntilGPUIdle(); });
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
         const auto &desc = *drops->GetPointSetPublish(0);
         TArray<uint32> region, segments, counters;
         TArray<uint8> copies;

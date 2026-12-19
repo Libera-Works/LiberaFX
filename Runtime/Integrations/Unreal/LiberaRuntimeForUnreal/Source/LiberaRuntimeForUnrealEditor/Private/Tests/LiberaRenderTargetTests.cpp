@@ -2,6 +2,7 @@
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -300,7 +301,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
                 effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
                 effect->UpdateOwnerPresentation();
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-                FlushRenderingCommands();
+                LiberaTestFrame::End();
             }
             // Sprite materials compile their instanced-mesh shaders on first use.
             const auto deadline = FPlatformTime::Seconds() + 300;

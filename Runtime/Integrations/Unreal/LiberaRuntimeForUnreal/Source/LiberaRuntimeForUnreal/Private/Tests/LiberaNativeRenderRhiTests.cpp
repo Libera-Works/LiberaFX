@@ -39,6 +39,7 @@
 #include "ShaderCompiler.h"
 #include "HAL/PlatformTime.h"
 #include "LiberaNativeRenderRhiTestSupport.h"
+#include "LiberaTestFrame.h"
 
 namespace LiberaNativeRenderRhiTests
 {
@@ -789,7 +790,7 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
         {
             component->TickComponent(1.0f / 60, LEVELTICK_All, nullptr);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         auto pixels = TArray<FColor>{};
         if (!TestTrue(TEXT("Generated ordinary draw scene capture succeeds"), CapturePixels(*world, capture, pixels)))
@@ -878,7 +879,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         for (auto frame = 0; frame < 5; ++frame)
         {
             component->TickComponent(.02f, LEVELTICK_All, nullptr);
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
             FPlatformProcess::Sleep(.01f);
         }
         AddInfo(FString::Printf(TEXT("Procedural %s render objects=%d"), sample, component->GetRenderObjectCount()));

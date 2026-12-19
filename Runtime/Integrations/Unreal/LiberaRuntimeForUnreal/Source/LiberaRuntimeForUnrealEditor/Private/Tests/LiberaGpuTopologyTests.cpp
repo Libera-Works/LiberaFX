@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -104,7 +105,7 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         }
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     }
-    FlushRenderingCommands();
+    LiberaTestFrame::End();
     // #92: mean built point (effect world) per fixture; gpu-chain-placed is gpu-chain drawn by a Direct Draw at
     // (1000, 0, 500); the system's own Draw Matrix does not apply to it (#286: one Draw Matrix per point).
     FVector3f means[count] = {};
