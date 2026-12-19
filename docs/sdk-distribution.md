@@ -126,6 +126,15 @@ python Tools/Package-UnrealBinaryReleases.py `
   --output-directory C:\SdkStaging\ReleaseAssets
 ```
 
+`Tools/Check-Release.py` puts the files of a release together and checks them. `pack` zips the downloaded SDK folders and writes
+`SHA256SUMS.txt`, `check` verifies everything in the folder, and `draft` compares it with the draft on GitHub. It never publishes:
+
+```powershell
+python Tools/Check-Release.py pack --version 2026.12.1 --downloads C:\Release\artifacts --assets C:\Release\assets --add C:\Release\LiberaForUnreal-2026.12.1-UE5.8-win64.zip C:\Release\LiberaForUnreal-2026.12.1-UE5.9-win64.zip
+python Tools/Check-Release.py check --version 2026.12.1 --revision <full commit> --assets C:\Release\assets
+python Tools/Check-Release.py draft --version 2026.12.1 --revision <full commit> --assets C:\Release\assets
+```
+
 ## Third-party notices
 
 LIBERA FX itself is MIT licensed (`LICENSE`). The third-party software a

@@ -126,6 +126,7 @@ with its green candidates and warm builds. The two exclude each other through `r
 - New: the manifest check refuses backslashes and files that the manifest does not name; `__pycache__` is never exported.
 - `Tests/UnrealInstallerTests.ps1` is gone. Nothing ran it, and it failed, because its list of the C ABI files came from a CMake file that no longer
   names them all. What only it checked (each Core file compiled once, all shaders installed, an old generated wrapper removed) is in `Verify-UnrealPluginPackaging.py`.
+- `Tools/Check-Release.py` is new: it packs, checks and compares a release, which was done by hand before (`Tools/Test-CheckRelease.py`).
 - The installer users run is PowerShell until stage 7; `packaging.install_unreal_plugin` is the one place that calls it.
 
 ## The lock and older checkouts
