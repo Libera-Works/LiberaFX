@@ -105,6 +105,19 @@ function Invoke-CiLandRun($Ci) {
             $active = @($candidate.Steps | ForEach-Object Request)
             if (-not $active.Count) { return }
             [void](Invoke-CiGit $Ci @('update-ref', "refs/liberafx-ci/runs/$run", $candidate.Commit))
+            # A file or an engine test in no feature selects nothing, so its tests would never run and nobody would notice.
+            $gaps = @(if ($candidate.Commit -ne $tip.Commit) { Find-CiGaps $Ci $candidate (Get-CiStepDir $runDir 'ownership') $tip.Text })
+            $refused = @($gaps | Where-Object Cause)
+            if ($refused.Count) {
+                foreach ($item in $refused) {
+                    $id = $candidate.Steps[$item.Cause - 1].Request.id
+                    $failure = [ordered]@{ test = 'Select-Tests -Check'; proof = $item.Proof; guess = ''; evidence = $item.Evidence; excerpt = $item.Excerpt }
+                    Close-CiRequest $Ci $id 'failed' "Select-Tests -Check fails because of it: $(($item.Gaps | Select-Object -First 4) -join ', ')" ([ordered]@{ run = $run; base = $tip.Text; tests = 'none: refused before them'; logs = $runDir; failures = @($failure) })
+                    $active = @($active | Where-Object id -ne $id)
+                }
+                $passed = @()   # what passed before, passed with these requests in
+                continue
+            }
             Set-CiWorktree $Ci $candidate.Commit
             $selected = @(if ($candidate.Commit -ne $tip.Commit) { (Get-CiSelection $Ci $tip.Commit $candidate.Commit).Tests })
             $tests = @(Join-CiTests ($selected + @($active | ForEach-Object { $_.tests })))
@@ -122,6 +135,7 @@ function Invoke-CiLandRun($Ci) {
             if ($removed) { $common.retest = if ($Ci.Config.retest -eq 'all') { 'all - the whole selection of the remaining requests ran again' } else { 'affected - tests that had passed and that the removed change does not select did not run again' } }
             $captures = Join-Path $outcome.Log 'captures'
             if (Test-Path -LiteralPath $captures) { $common.captures = $captures }
+            foreach ($item in $gaps) { $outcome.Notes = @($outcome.Notes) + [pscustomobject]@{ test = 'Select-Tests -Check'; verdict = 'older'; text = "not from any request: $($tip.Text) has the same gap"; evidence = $item.Evidence; excerpt = $item.Excerpt } }
             $notes = @($outcome.Notes) + @($earlier | Where-Object { @($outcome.Notes | ForEach-Object test) -notcontains $_.test })
             if ($outcome.Status -eq 'red') {
                 $earlier = $notes

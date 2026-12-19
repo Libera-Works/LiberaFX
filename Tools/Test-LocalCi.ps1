@@ -139,6 +139,53 @@ $scenarios = [ordered]@{
         $head = Head; Review $a, $c; Run-Once | Out-Null
         Assert ((Head) -ne $head -and (Git show batch/1:features/b.txt) -eq 'fine') 'the good ones land without the bad one'
     }
+    'a file in no feature' = {
+        # x is in no feature until a later request lists it; y and z never are; the last one stands on y.
+        New-Change one @{ 'features/a.txt' = "better`n"; 'files/x' = 'x' } | Out-Null
+        New-Change two @{ 'features/b.txt' = "BROKEN`n"; 'files/y' = 'y' } | Out-Null
+        New-Change three @{ 'features/c.txt' = "better`n"; 'owned.txt' = "files/x`n" } | Out-Null
+        New-Change four @{ 'features/d.txt' = "better`n"; 'files/z' = 'z' } | Out-Null
+        New-Change above @{ 'features/e.txt' = "better`n" } two | Out-Null
+        $a = Submit one; $b = Submit two; $c = Submit three; $d = Submit four; $e = Submit above
+        Run-Once | Out-Null
+        Assert-State $a 'green'; Assert-State $b 'failed'; Assert-State $c 'green'; Assert-State $d 'failed'; Assert-State $e 'blocked'
+        Assert (@(Calls).Count -eq 1 -and @(Calls)[0] -match ' godot:a,godot:c$') "the two are refused before any test runs: $(Calls)"
+        $failure = (Result $b).failures[0]
+        Assert ($failure.test -eq 'Select-Tests -Check' -and ($failure.excerpt -join ' ') -match 'files/y$') "the file is named: $($failure.excerpt)"
+        Assert ($failure.proof -match "with request\(s\) $a, there with request $b added") "the proof: $($failure.proof)"
+        Assert (@((Result $a).notes | Where-Object { $_ }).Count -eq 0) 'the others carry no note'
+        Review $a, $c; Run-Once | Out-Null; Assert-State $a 'landed'
+        # A gap that the batch already has is nobody's fault, but it is said; the request that closes it is clean.
+        [IO.Directory]::CreateDirectory("$batchTree/files") | Out-Null; [IO.File]::WriteAllText("$batchTree/files/old", 'x')
+        Git -C $batchTree add -A | Out-Null; Git -C $batchTree commit -q -m 'a gap' | Out-Null
+        New-Change five @{ 'features/d.txt' = "better`n" } | Out-Null
+        $f = Submit five; Run-Once | Out-Null
+        Assert-State $f 'green'
+        $note = @((Result $f).notes)[0]
+        Assert ($note.verdict -eq 'older' -and $note.test -eq 'Select-Tests -Check' -and ($note.excerpt -join ' ') -match 'files/old') "the gap is noted: $($note | ConvertTo-Json -Depth 4)"
+        Invoke-Ci reject -Id $f -Note 'not now' | Out-Null
+        New-Change six @{ 'features/e.txt' = "better`n"; 'owned.txt' = "files/x`nfiles/old`n" } | Out-Null
+        $g = Submit six; Run-Once | Out-Null
+        Assert-State $g 'green'; Assert (@((Result $g).notes | Where-Object { $_ }).Count -eq 0) 'closing the gap leaves no note'
+    }
+    'the check breaks' = {
+        New-Change one @{ 'features/a.txt' = "better`n"; 'owned.txt' = "CRASHONCE`n" } | Out-Null
+        $a = Submit one; Run-Once | Out-Null
+        Assert-State $a 'green'; Assert (Test-Path "$root/check-crashed") 'the check broke once, and nobody was blamed'
+        New-Change two @{ 'features/b.txt' = "better`n"; 'owned.txt' = "CRASH`n" } one | Out-Null
+        $b = Submit two; Run-Once | Out-Null
+        Assert-State $b 'failed'; Assert (((Result $b).failures[0].excerpt -join ' ') -match 'the list cannot be read') "the output is there: $((Result $b).failures[0].excerpt)"
+    }
+    'a gap that shows late' = {
+        # The request that lists x fails a test and is taken out; only then is x in no feature. What had passed runs again.
+        Set-Config @{ retest = 'affected' }
+        New-Change one @{ 'features/a.txt' = "better`n" } | Out-Null
+        New-Change two @{ 'features/b.txt' = "better`n"; 'files/x' = 'x' } | Out-Null
+        New-Change three @{ 'features/c.txt' = "BROKEN`n"; 'owned.txt' = "files/x`n" } | Out-Null
+        $a = Submit one; $b = Submit two; $c = Submit three; Run-Once | Out-Null
+        Assert-State $a 'green'; Assert-State $b 'failed'; Assert-State $c 'failed'
+        Assert (@(Calls)[-1] -match ' godot:a$') "the rest ran again without the refused one: $(@(Calls)[-1])"
+    }
     'retest affected only' = {
         Set-Config @{ retest = 'affected' }
         New-Change one @{ 'features/net1.txt' = "better`n"; 'features/a.txt' = "better`n" } | Out-Null
@@ -414,6 +461,12 @@ try {
             @('CiRunner', "`$earlier = `$notes`n                `$out", "`$earlier = @()`n                `$out", 'intermittent beside a bad one', 'an intermittent failure is forgotten'),
             @('CiRunner', "[IO.File]::Open((Join-Path `$Ci.Root 'runner.lock'), 'OpenOrCreate', 'ReadWrite', 'Read')", "[IO.MemoryStream]::new()", 'collecting and try runs', 'two runners work at once'),
             @('CiRunner', "Stop-CiTree `$old.child.pid", "", 'crash in the middle', 'the old test process goes on'),
+            @('CiIsolate', "if (`$last.Gaps -contains 'the check itself') {", "if (`$false) {", 'the check breaks', 'a hiccup of the check blames a request'),
+            @('CiIsolate', "if (-not `$gaps.Count) {", "if (`$false) {", 'the check breaks', 'a check that breaks passes'),
+            @('CiIsolate', "if (`$exit -ne 0) {", "if (`$false) {", 'a file in no feature', 'a file in no feature passes'),
+            @('CiIsolate', "`$open = @(`$mine | Where-Object { `$runs[`$before].Gaps -contains `$_ })", "", 'a file in no feature', 'the last request is blamed for every gap'),
+            @('CiRunner', "foreach (`$item in `$gaps) {", "foreach (`$item in @()) {", 'a file in no feature', 'a gap of the batch is kept quiet'),
+            @('CiRunner', "`$passed = @()   # what", "# what", 'a gap that shows late', 'tests that passed with a refused request count'),
             @('CiRunner', "if (`$gone) {", "if (`$false) {", 'one of three is bad', 'stacked work lands without its base'),
             @('CiRunner', "if (`$again.Count) {", "if (`$false) {", 'broken before every test', 'a broken preparation is tried for ever'),
             @('CiRun', "if (`$stale.Count) {", "if (`$false) {", 'stale build', 'a stale build passes'),

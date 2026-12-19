@@ -34,6 +34,55 @@ function Invoke-CiProbe($Ci, [string] $Commit, $Items, [string] $StepDir, [strin
     [pscustomobject]@{ Error = ''; TryLater = $false; Fails = $fails }
 }
 
+# Select-Tests -Check on a commit: the files and engine tests that are in no feature. Seconds, no build and no engine.
+function Invoke-CiOwnership($Ci, [string] $Commit, [string] $StepDir) {
+    [IO.Directory]::CreateDirectory($StepDir) | Out-Null
+    $log = Join-Path $StepDir "check-$(Get-CiShort $Commit).log"
+    Set-CiWorktree $Ci $Commit
+    $exit = Invoke-CiChild $Ci @('-NoProfile', '-File', (Join-Path $Ci.Config.worktree 'Tools/Select-Tests.ps1'), '-Check') $log
+    if ($exit -is [string]) { throw "Select-Tests -Check on $(Get-CiShort $Commit) ended with: $exit" }
+    $gaps = @()
+    if ($exit -ne 0) {
+        $lines = @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue)
+        $fail = @($lines | Where-Object { $_ -match '^FAIL:' })
+        # Files stand on lines of their own, engine tests at the end of the line.
+        $gaps = @($lines | Where-Object { $fail.Count -and $_ -match '^  \S' } | ForEach-Object Trim) + @($fail | Where-Object { $_ -match 'under unassigned: (.+)$' } | ForEach-Object { ($_ -replace '^.*under unassigned: ') -split ', ' })
+        if (-not $gaps.Count) { $gaps = @('the check itself') }   # a broken manifest, for example
+    }
+    [pscustomobject]@{ Gaps = $gaps; Commit = $Commit; Log = $log; Tail = @(Get-Content -LiteralPath $log, "$log.err" -ErrorAction SilentlyContinue | Where-Object { $_.Trim() } | Select-Object -Last 10) }
+}
+
+# The check on the whole candidate, before its tests: one item per request at fault (Cause = the number of its step, 0 = the
+# batch had the gap before any of them). A gap belongs to the request after which it stayed open, so one that a later
+# request closes is nobody's.
+function Find-CiGaps($Ci, $Candidate, [string] $StepDir, [string] $BaseText) {
+    $last = Invoke-CiOwnership $Ci $Candidate.Commit $StepDir
+    # It ended without naming anything. As with a test, nobody is blamed before the same commit failed twice.
+    if ($last.Gaps -contains 'the check itself') { $last = Invoke-CiOwnership $Ci $Candidate.Commit "$StepDir-again" }
+    $open = @($last.Gaps); $runs = @{ $last.Commit = $last }
+    if (-not $open.Count) { return }
+    for ($i = $Candidate.Steps.Count; $i -ge 0 -and $open.Count; $i--) {
+        $mine = $open; $open = @()
+        if ($i) {
+            $before = $Candidate.Steps[$i - 1].Before
+            if (-not $runs.ContainsKey($before)) { $runs[$before] = Invoke-CiOwnership $Ci $before $StepDir }
+            $open = @($mine | Where-Object { $runs[$before].Gaps -contains $_ })
+            $mine = @($mine | Where-Object { $open -notcontains $_ })
+        }
+        if (-not $mine.Count) { continue }
+        $names = ($Candidate.Steps | Select-Object -First ([Math]::Max(0, $i - 1)) | ForEach-Object { $_.Request.id }) -join ', '
+        $on = "$BaseText$(if ($names) { " with request(s) $names" })"
+        $evidence = @([pscustomobject]@{ outcome = 'fails'; on = 'the candidate'; commit = Get-CiShort $last.Commit; log = $last.Log })
+        $evidence += if ($i) { [pscustomobject]@{ outcome = 'passes'; on = $on; commit = Get-CiShort $before; log = $runs[$before].Log } }
+        else { [pscustomobject]@{ outcome = 'fails'; on = $on; commit = Get-CiShort $Candidate.Base; log = $runs[$Candidate.Steps[0].Before].Log } }
+        [pscustomobject]@{
+            Cause = $i; Gaps = $mine; Evidence = @($evidence | Where-Object { $_ })
+            Proof = $(if ($i) { "Not there on $on, there with request $($Candidate.Steps[$i - 1].Request.id) added." } else { '' })
+            Excerpt = @(if ($mine -contains 'the check itself') { $last.Tail } else { @($mine | Select-Object -First 15 | ForEach-Object { "in no feature of Tools/test-features.json: $_" }) })
+        }
+    }
+}
+
 # The feature graph's guess among the steps after $Low up to $High: which request selects this test by its own files (3),
 # through a feature that depends on them (2), or because it runs every test of the kind (1).
 function Get-CiSuspect($Selections, $Item, [int] $Low, [int] $High) {

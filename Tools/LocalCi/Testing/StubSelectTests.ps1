@@ -3,12 +3,24 @@
 # starting with "net"); its text decides what the test does:
 #   BROKEN fails    FLAKY fails the first time only    SUITE fails without naming the test    SLEEP <s> takes that long
 #   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
+# -Check: every file under files/ must be named in owned.txt, where CRASH breaks the check itself.
 # BROKEN in prepare.txt: the fixtures, which run before every other suite, fail.
-param([string] $Base, [string] $Head = 'HEAD', [switch] $NoUncommitted, [string] $SelectionJson, [switch] $Run, [string[]] $Tests,
+param([switch] $Check, [string] $Base, [string] $Head = 'HEAD', [switch] $NoUncommitted, [string] $SelectionJson, [switch] $Run, [string[]] $Tests,
     [switch] $IncludeEngines, [string] $WorkRoot, [string] $GodotBuildDir, [string] $UnityProject, [string] $UnrealProject)
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path $PSScriptRoot
 $nameOf = { param($Feature) if ($Feature.StartsWith('net')) { "dotnet:--$Feature" } else { "godot:$Feature" } }
+
+if ($Check) {
+    $owned = @(Get-Content -LiteralPath (Join-Path $repository 'owned.txt') -ErrorAction SilentlyContinue)
+    # CRASH ends the check without naming a file; CRASHONCE only the first time.
+    $mark = Join-Path (Split-Path $repository) 'check-crashed'
+    if ($owned -contains 'CRASH' -or ($owned -contains 'CRASHONCE' -and -not (Test-Path -LiteralPath $mark))) { [IO.File]::WriteAllText($mark, ''); throw 'the list cannot be read' }
+    $orphans = @(git -C $repository ls-files files | Where-Object { $owned -notcontains $_ })
+    'Ownership check: some tracked files.'
+    if ($orphans.Count) { "FAIL: $($orphans.Count) file(s) belong to no feature:"; $orphans | ForEach-Object { "  $_" }; exit 1 }
+    'OK: every file belongs to a feature.'; exit 0
+}
 
 if ($SelectionJson) {
     $kinds = [ordered]@{}; $why = @()
