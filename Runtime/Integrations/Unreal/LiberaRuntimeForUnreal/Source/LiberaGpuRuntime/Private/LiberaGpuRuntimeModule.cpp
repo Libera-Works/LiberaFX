@@ -3,6 +3,7 @@
 #include "Modules/ModuleManager.h"
 #include "ShaderCore.h"
 #include "LiberaGpuDeferredRetirement.h"
+#include "LiberaProjectShaders.h"
 #include "Misc/CoreDelegates.h"
 #include "RenderingThread.h"
 
@@ -18,6 +19,7 @@ public:
         auto plugin = IPluginManager::Get().FindPlugin(TEXT("LiberaRuntimeForUnreal"));
         if (plugin)
             AddShaderSourceDirectoryMapping(TEXT("/LiberaGpu"), FPaths::Combine(plugin->GetBaseDir(), TEXT("Shaders")));
+        LiberaMapProjectShaders(); // #300
         retirementHook = FCoreDelegates::OnEndFrameRT.AddStatic(&LiberaGpuPrivate::pollRetirements);
     }
 
