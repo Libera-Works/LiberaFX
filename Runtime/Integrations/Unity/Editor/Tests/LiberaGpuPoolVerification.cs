@@ -170,33 +170,73 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        // "<absolute package path>=<children>;...": per case, rounds over every slot and live only in turn ("GPU-LIVE|" lines).
+        // "<absolute package path>=<children>;..." (0 children: the package as it plays): per case, rounds of every mode in turn, every
+        // second round backwards ("GPU-LIVE|" lines: ms per frame (median), thread groups of the simulation, ms until the frame is
+        // submitted (without the wait for the GPU)): the simulation alone, then, with LIBERAFX_GPU_LIVE_DRAWN=1, ("-drawn" after the
+        // package's name) with one 512 x 512 view of the effect a frame. LIBERAFX_GPU_LIVE_MODES: spawn = the shipped way (Spawn over
+        // its range), full = every slot. LIBERAFX_GPU_LIVE_WARMUP: frames until the population is steady.
         static void LiveTimings(string cases)
         {
+            var modes = (Environment.GetEnvironmentVariable("LIBERAFX_GPU_LIVE_MODES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (modes.Length == 0) modes = new[] { "full", "spawn" };
+            int.TryParse(Environment.GetEnvironmentVariable("LIBERAFX_GPU_LIVE_WARMUP"), out var warmup);
+            var views = Environment.GetEnvironmentVariable("LIBERAFX_GPU_LIVE_DRAWN") == "1" ? new[] { false, true } : new[] { false };
             foreach (var item in cases.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 var split = item.LastIndexOf('=');
                 var children = int.Parse(item.Substring(split + 1));
                 Load(item.Substring(0, split));
-                TimeCase(1, children, true, (frame) =>
+                var viewObject = new GameObject("GPU live view");
+                var target = new RenderTexture(512, 512, 24, RenderTextureFormat.ARGBHalf);
+                var view = viewObject.AddComponent<Camera>();
+                view.enabled = false;
+                view.targetTexture = target;
+                view.transform.position = new Vector3(8, 10, -20);
+                view.transform.LookAt(new Vector3(8, 0, 0));
+                static long Draws() => Object.FindObjectsByType<LiberaGpuParticleRuntime>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                    .Sum(gpu => (long)gpu.DrawCount);
+                TimeCase(1, children, true, frame =>
                 {
                     var name = Path.GetFileNameWithoutExtension(item.Substring(0, split));
                     try
                     {
-                        for (var round = 0; round < 10; ++round)
+                        foreach (var drawn in views)
                         {
-                            var live = round % 2 == 1 == (round / 2 % 2 == 0);
-                            LiberaGpuPool.LiveOnly = live;
-                            for (var settle = 0; settle < 10; ++settle) frame();
-                            var groups = LiberaGpuPool.SimulationGroups;
-                            var watch = System.Diagnostics.Stopwatch.StartNew();
-                            for (var count = 0; count < 240; ++count) frame();
-                            watch.Stop();
-                            Debug.Log(FormattableString.Invariant($"GPU-LIVE|{name}|{children}|{(live ? "live" : "full")}|{round / 2}|{watch.Elapsed.TotalMilliseconds / 240:F4}|{(LiberaGpuPool.SimulationGroups - groups) / 240.0:F1}"));
+                            void Step() => frame(() => { if (drawn) view.Render(); });
+                            if (drawn)
+                            {
+                                var draws = Draws();
+                                for (var warm = 0; warm < 60; ++warm) Step();
+                                Require(Draws() > draws, name + ": the view draws the GPU sprites.");
+                            }
+                            for (var turn = 0; turn < 5 * modes.Length; ++turn)
+                            {
+                                var (round, at) = (turn / modes.Length, turn % modes.Length);
+                                var mode = modes[round % 2 == 0 ? at : modes.Length - 1 - at];
+                                LiberaGpuPool.LiveOnly = mode != "full";
+                                for (var settle = 0; settle < 10; ++settle) Step();
+                                var groups = LiberaGpuPool.SimulationGroups;
+                                var (times, submits) = (new double[240], new double[240]);
+                                for (var count = 0; count < times.Length; ++count)
+                                {
+                                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                                    Step();
+                                    times[count] = watch.Elapsed.TotalMilliseconds;
+                                    submits[count] = times[count] - waited;
+                                }
+                                Array.Sort(times);
+                                Array.Sort(submits);
+                                groups = LiberaGpuPool.SimulationGroups - groups;
+                                Require(groups > 0, name + " simulates on the GPU.");
+                                Debug.Log(FormattableString.Invariant($"GPU-LIVE|{name}{(drawn ? "-drawn" : "")}|{children}|{mode}|{round}|{times[120]:F4}|{groups / 240.0:F1}|{submits[120]:F4}"));
+                            }
                         }
                     }
                     finally { LiberaGpuPool.LiveOnly = true; }
-                });
+                }, warmup);
+                Object.DestroyImmediate(viewObject);
+                target.Release();
+                Object.DestroyImmediate(target);
                 Object.DestroyImmediate(asset);
                 Object.DestroyImmediate(bindings);
             }
@@ -243,7 +283,9 @@ namespace LiberaFx.Unity.Editor
 
         // Per frame: simulation dispatches and ms (advance of every effect in one pool scope, then a 1-particle readback
         // that waits for the GPU), 120 frames after 150 (past the 2 s particle life).
-        static string TimeCase(int count, int children, bool pooled, Action<Action> measure = null)
+        static double waited; // TimeCase: ms the last frame waited for the GPU
+
+        static string TimeCase(int count, int children, bool pooled, Action<Action<Action>> measure = null, int warmup = 0)
         {
             LiberaGpuPool.Enabled = pooled;
             var owners = new List<GameObject>();
@@ -277,7 +319,7 @@ namespace LiberaFx.Unity.Editor
                 fence = new ComputeBuffer(1, 4);
                 var fenceValue = new uint[1];
                 var advancing = new System.Diagnostics.Stopwatch();
-                void Frame()
+                void Frame(Action draw = null)
                 {
                     time += 1.0 / 60;
                     advancing.Start();
@@ -288,15 +330,18 @@ namespace LiberaFx.Unity.Editor
                     }
                     finally { LiberaGpuPool.EndScope(); }
                     advancing.Stop();
+                    draw?.Invoke();
+                    var wait = System.Diagnostics.Stopwatch.StartNew();
                     fence.SetData(fenceValue);
                     fence.GetData(fenceValue);
+                    waited = wait.Elapsed.TotalMilliseconds;
                 }
                 for (var child = 0; child < children; ++child)
                 {
                     foreach (var effect in effects) effect.FireGameSignalAt("Child", effect.transform.position + new Vector3(child, 0, 0));
                     Frame();
                 }
-                for (var frame = 0; frame < 150; ++frame) Frame(); // past the 2 s particle life: the steady state
+                for (var frame = 0; frame < Math.Max(150, warmup); ++frame) Frame(); // past the 2 s particle life: the steady state
                 if (measure != null)
                 {
                     measure(Frame);

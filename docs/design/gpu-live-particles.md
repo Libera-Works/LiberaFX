@@ -191,8 +191,8 @@ existing timings (`Libera.Runtime.GpuChildren.Timings`, `gpu_children_smoke`, `L
 | Systems | 1, 16, 60 |
 
 `Tools/Benchmarks/measure-gpu-live.py` runs all of it in one go under the lock, full and live in turns in the same process,
-and optionally an older build in turn with it. The cost of dead slots is the difference between rows with the same number of
-live particles and more slots. Only Godot's timing world draws, so only its numbers hold the Render Graph; Unreal's and
+and optionally an older build in turn with it (`--plan live --modes full,spawn`; `spawn` is stage 1, as shipped). The cost of
+dead slots is the difference between rows with the same number of live particles and more slots. Only Godot's timing world draws, so only its numbers hold the Render Graph; Unreal's and
 Unity's need a drawn case before stage 3. The goal: sparse 60 (100 / 16,384; 1.88 ms in Godot today) clearly
 lower, no case slower beyond the spread of paired runs.
 

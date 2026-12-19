@@ -1,7 +1,9 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Samples;
 using LiberaFx.Views.Gpu;
 
 namespace LiberaFx.Tests;
@@ -38,25 +40,50 @@ public static partial class DrawOrderTests
         WriteGpuChildrenFixture(directory, GpuChildrenSortedFixture, 4096u, 300.0, "ViewDepth");
     }
 
-    /// <summary>The timing cases of #309 (Tools/Benchmarks/measure-gpu-live.py): gpu-live-&lt;slots&gt;-&lt;alive percent&gt;.lfxp.</summary>
+    /// <summary>The timing cases of Tools/Benchmarks/measure-gpu-live.py: gpu-live-&lt;slots&gt;-&lt;alive percent&gt;.lfxp; the same with
+    /// "-curl": the Curl Turbulence sample's Update, the live ones spread over the whole ring (GpuLiveCurl), or with "-curlarc" side by
+    /// side; and gpu-live-named.lfxp: the GpuLogoMorph sample (many named attributes) with every slot alive for the whole run.</summary>
     public static void WriteGpuLiveTimingFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
         foreach (var slots in (uint[])[256, 1024, 4096, 16384, 65536])
             foreach (var alive in (int[])[1, 25, 75, 100])
                 WriteGpuChildrenFixture(directory, $"gpu-live-{slots}-{alive}.lfxp", slots, slots * alive / 100.0 / 2); // 2 s life
+        foreach (var alive in (int[])[2, 10])
+            WriteGpuChildrenFixture(directory, $"gpu-live-16384-{alive}-curl.lfxp", 16384, 8192, program: program => GpuLiveCurl(program, alive));
+        WriteGpuChildrenFixture(directory, "gpu-live-100000-100-curl.lfxp", 100_000, 50_000, program: program => GpuLiveCurl(program, 100));
+        WriteGpuChildrenFixture(directory, "gpu-live-16384-2-curlarc.lfxp", 16384, 16384 * 0.02 / 2, program: program => GpuLiveCurl(program, 100));
+        File.WriteAllBytes(Path.Combine(directory, "gpu-live-named.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+            ParticleSamples.GpuLogoMorph(burst: 16384, capacity: 16384, lifetime: 1000))));
     }
 
-    private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate, string? sortMode = null)
+    /// <summary>A heavy Update for few particles in every thread group: the ring goes round in 2 s, and only this share of the
+    /// births lives that long; the others die at once.</summary>
+    private static GpuProgram GpuLiveCurl(GpuProgram program, int alivePercent)
     {
-        var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate, sortMode));
+        var curl = GpuSamples.CreateCurlTurbulence();
+        var spawn = GpuDsl.Compile($$"""
+            @Position = emitterPosition;
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = select(lessthan(random(@Seed, 1000u), {{(alivePercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture)}}), 1.9, 0.0001);
+            @Size = float2(0.05, 0.05);
+            @Color = float4(0.12, 0.65, 1, 0.4);
+            """, "spawn", KernelStage.Spawn);
+        return program with { Kernels = [spawn, curl.Kernels.Single(kernel => kernel.Stage == KernelStage.Update)], Flow = curl.Flow };
+    }
+
+    private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate, string? sortMode = null,
+        Func<GpuProgram, GpuProgram>? program = null)
+    {
+        var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate, sortMode, program));
         Require(package.Templates.Count == 1 && package.Templates[0].InstanceMatrixInput is not null,
             $"{file}: one template that carries its Instance Matrix rows.");
         File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
     }
 
     /// <summary>The effect of gpu-children.lfxp (null capacity and rate: the GPU Particle's defaults).</summary>
-    internal static GraphSnapshot GpuChildrenDocument(uint? capacity = null, double? rate = null, string? sortMode = null)
+    internal static GraphSnapshot GpuChildrenDocument(uint? capacity = null, double? rate = null, string? sortMode = null,
+        Func<GpuProgram, GpuProgram>? change = null)
     {
         GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)
         {
@@ -70,6 +97,7 @@ public static partial class DrawOrderTests
             definition.PortType, definition.PortCategory));
         var state = GpuParticleEditorService.ReadState(gpu);
         if (capacity is { } slots) state = state with { Program = state.Program with { Capacity = slots, SpawnRate = rate } };
+        if (change is not null) state = state with { Program = change(state.Program) };
         gpu = gpu with
         {
             Parameters = [.. gpu.Parameters?.Where(p => p.Id != GpuParticleEditorService.ParameterId) ?? [],

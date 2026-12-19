@@ -84,8 +84,8 @@ public static partial class ParticleSamples
 
     // GpuLogoMorph: the same morph in GPU kernels. Spawn reads a weighted place on each logo; Update moves with arrive
     // and blends with arriveColor (Source Color is recorded from the Spawn colour, as Home is from the position).
-    /// <summary>The GPU sample; tests may read logo A from an Engine Texture identity and use a smaller burst.</summary>
-    internal static GraphSnapshot GpuLogoMorph(string? engineTextureA = null, int burst = LogoParticles, uint capacity = 4096)
+    /// <summary>The GPU sample; tests may read logo A from an Engine Texture identity and use another burst or lifetime.</summary>
+    internal static GraphSnapshot GpuLogoMorph(string? engineTextureA = null, int burst = LogoParticles, uint capacity = 4096, int lifetime = 6)
     {
         var root = new Builder();
         root.Comment("GpuLogoMorph · Attribute Graph (two logo Point Sets) → GPU Spawn (@Color, @Target, @TargetColor) → GPU Update (arrive, arriveColor)\n" +
@@ -105,7 +105,7 @@ public static partial class ParticleSamples
             @Target = emitterPosition + pointSetRead("Position", target);
             @TargetColor = pointSetRead("Color", target);
             @Velocity = float3(0, 0, 0);
-            @Lifetime = 6;
+            @Lifetime = {{lifetime}};
             @Size = float2(0.1, 0.1);
             @Color = pointSetRead("Color", start);
             """, "spawn", KernelStage.Spawn, options: options);

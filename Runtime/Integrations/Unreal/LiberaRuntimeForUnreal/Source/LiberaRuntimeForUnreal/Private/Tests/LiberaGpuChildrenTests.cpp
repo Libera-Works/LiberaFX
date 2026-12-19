@@ -10,7 +10,10 @@
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
@@ -37,15 +40,20 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
     {
         return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaDrawOrderFixtures"));
     }
-    // #309 (Tools/Benchmarks/measure-gpu-live.py, measure lock only): LIBERAFX_GPU_LIVE_CASES="<absolute package path>=<children>;..."
-    // times only these cases, rounds over every slot and live only in turn ("GPU-LIVE|" lines).
+    // Tools/Benchmarks/measure-gpu-live.py (measure lock only): LIBERAFX_GPU_LIVE_CASES="<absolute package path>=<children>;..." times
+    // only these cases (0 children: the package as it plays), rounds of every mode in turn, every second round backwards
+    // ("GPU-LIVE|" lines: ms per frame (median), thread groups of the simulation, ms without the last wait for the GPU): the
+    // simulation alone, then, with LIBERAFX_GPU_LIVE_DRAWN=1, ("-drawn" after the package's name) with one 512 x 512 view of the
+    // effect a frame. LIBERAFX_GPU_LIVE_MODES: spawn = the shipped way (Spawn over its range), full = every slot.
+    // LIBERAFX_GPU_LIVE_WARMUP: frames until the population is steady.
     const auto liveCases = FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_CASES"));
-    const auto run = [&](const FString& file, bool batched, int32 liveChildren = 0) -> bool
+    const auto run = [&](const FString& file, bool batched, int32 liveChildren = INDEX_NONE) -> bool
     {
         ULiberaGpuEffectRuntime::SetGpuBatching(batched);
         ON_SCOPE_EXIT { ULiberaGpuEffectRuntime::SetGpuBatching(true); };
+        const auto timed = liveChildren != INDEX_NONE;
         TArray<uint8> bytes;
-        if (!TestTrue(*(TEXT("Read ") + file), FFileHelper::LoadFileToArray(bytes, liveChildren ? *file : *FPaths::Combine(directory, *file))))
+        if (!TestTrue(*(TEXT("Read ") + file), FFileHelper::LoadFileToArray(bytes, timed ? *file : *FPaths::Combine(directory, *file))))
             return false;
         auto* package = NewObject<ULiberaSpawnableAsset>();
         if (!TestEqual(*(TEXT("Accept ") + file), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
@@ -79,7 +87,8 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
         effect->RegisterComponent();
         if (!TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
 
-        struct FTimes { double Game = 0, Render = 0, Gpu = 0; FLiberaGpuDispatchCounts Counts; };
+        USceneCaptureComponent2D* view = nullptr; // drawn every frame when set
+        struct FTimes { double Game = 0, Render = 0, Gpu = 0; FLiberaGpuDispatchCounts Counts; TArray<double> Total, Cpu; };
         const auto tick = [&](int32 frames)
         {
             auto times = FTimes{};
@@ -91,6 +100,12 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                 effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
                 effect->UpdateOwnerPresentation();
+                if (view)
+                {
+                    ++GFrameCounter;
+                    world->SendAllEndOfFrameUpdates();
+                    view->CaptureScene();
+                }
                 const auto ticked = FPlatformTime::Seconds();
                 FlushRenderingCommands();
                 const auto recorded = FPlatformTime::Seconds();
@@ -100,17 +115,21 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                 times.Game += ticked - start;
                 times.Render += recorded - ticked;
                 times.Gpu += done - recorded;
+                times.Total.Add((done - start) * 1000);
+                times.Cpu.Add((recorded - start) * 1000);
                 LiberaTestFrame::End(); // not in the times
             }
             const auto after = LiberaGpuReadDispatchCounts();
             times.Counts = {after.Graphs - before.Graphs, after.Passes - before.Passes, after.Uploads - before.Uploads};
+            times.Total.Sort();
+            times.Cpu.Sort();
             times.Game *= 1000.0 / frames;
             times.Render *= 1000.0 / frames;
             times.Gpu *= 1000.0 / frames;
             return times;
         };
         auto children = 0;
-        const auto childCounts = liveChildren ? TArray<int32>{liveChildren} : TArray<int32>{1, 4, 16, 64};
+        const auto childCounts = timed ? TArray<int32>{liveChildren} : TArray<int32>{1, 4, 16, 64};
         for (const auto count : childCounts)
         {
             while (children < count)
@@ -130,19 +149,45 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                 GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
                 FPlatformProcess::Sleep(0.01f);
             }
-            tick(150); // past the 2 s particle life: the steady state
+            tick(FMath::Max(150, timed ? FCString::Atoi(*FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_WARMUP"))) : 0)); // past the 2 s particle life: the steady state
             constexpr auto Frames = 120;
-            if (liveChildren)
+            if (timed)
             {
-                for (auto round = 0; round < 10; ++round)
+                auto modes = TArray<FString>{};
+                FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_MODES")).ParseIntoArray(modes, TEXT(","));
+                if (modes.IsEmpty()) modes = {TEXT("full"), TEXT("spawn")};
+                const auto withView = FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_DRAWN")) == TEXT("1");
+                for (const auto drawn : {false, true})
                 {
-                    const auto live = (round % 2 == 1) == (round / 2 % 2 == 0);
-                    ULiberaGpuEffectRuntime::SetGpuLiveOnly(live);
-                    tick(10);
-                    const auto groupsBefore = LiberaGpuReadDispatchCounts().SimulationGroups;
-                    const auto turn = tick(Frames * 2);
-                    UE_LOG(LogTemp, Display, TEXT("GPU-LIVE|%s|%d|%s|%d|%.4f|%.1f"), *FPaths::GetBaseFilename(file), count, live ? TEXT("live") : TEXT("full"),
-                        round / 2, turn.Game + turn.Render + turn.Gpu, double(LiberaGpuReadDispatchCounts().SimulationGroups - groupsBefore) / (Frames * 2));
+                    if (drawn && !withView) break;
+                    if (drawn)
+                    {
+                        const auto from = FVector(700, 350, 0) + FVector(-1600, -1200, 900);
+                        view = world->SpawnActor<ASceneCapture2D>(from, (FVector(700, 350, 0) - from).Rotation())->GetCaptureComponent2D();
+                        auto* target = NewObject<UTextureRenderTarget2D>(view->GetOwner());
+                        target->InitCustomFormat(512, 512, PF_FloatRGBA, true);
+                        target->UpdateResourceImmediate();
+                        view->TextureTarget = target;
+                        view->bCaptureEveryFrame = false;
+                        view->bCaptureOnMovement = false;
+                        view->bAlwaysPersistRenderingState = true;
+                        tick(5);
+                        if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) GShaderCompilingManager->FinishAllCompilation();
+                        tick(60);
+                    }
+                    for (auto turnIndex = 0; turnIndex < 5 * modes.Num(); ++turnIndex)
+                    {
+                        const auto round = turnIndex / modes.Num(), at = turnIndex % modes.Num();
+                        const auto& mode = modes[round % 2 == 0 ? at : modes.Num() - 1 - at];
+                        ULiberaGpuEffectRuntime::SetGpuLiveOnly(mode != TEXT("full"));
+                        tick(10);
+                        const auto groupsBefore = LiberaGpuReadDispatchCounts().SimulationGroups;
+                        const auto turn = tick(Frames * 2);
+                        const auto groups = LiberaGpuReadDispatchCounts().SimulationGroups - groupsBefore;
+                        TestTrue(*(file + TEXT(" simulates on the GPU")), groups > 0);
+                        UE_LOG(LogTemp, Display, TEXT("GPU-LIVE|%s%s|%d|%s|%d|%.4f|%.1f|%.4f"), *FPaths::GetBaseFilename(file), drawn ? TEXT("-drawn") : TEXT(""),
+                            count, *mode, round, turn.Total[Frames], double(groups) / (Frames * 2), turn.Cpu[Frames]);
+                    }
                 }
                 ULiberaGpuEffectRuntime::SetGpuLiveOnly(true);
                 return true;

@@ -281,32 +281,36 @@ numbers before it lands.
 
 ### 4.4 What to measure, and how
 
-- **Cases:** GpuCurl100k (memory speed); 64 copies of one small effect (pools); the sparse case with many dead slots from
-  #309; a rope and a cloth (solver); GpuLogoMorph (many named values); sprites with sorting on.
-- **Value:** GPU ms per frame after warm-up, for simulation, Render Graph and drawing apart, where the engine can show them.
-- **How:** stage 0 makes the baseline. Then old and new builds in turns, at least two rounds, on Unreal, Unity and Godot,
-  under the measure lock (`Tools/LocalCi.ps1 measure`), with nothing else running.
+- **Cases:** 100k particles (memory speed); 64 copies of one small effect (pools); the sparse case with many dead slots from
+  #309; a rope and a cloth (solver); many named values; sprites with sorting on.
+- **Value:** ms per frame after warm-up, and the CPU part of it. Unreal and Unity are timed without a view and, with `--drawn`,
+  with one; Godot always draws.
+- **How:** stage 0 makes the baseline. Then old and new builds in turns, at least four runs, on Unreal, Unity and Godot,
+  under the measure lock, with nothing else running.
 - **Same result:** for each case, compare the logical values (position, age, ... by name) of old and new bit for bit, at a
   fixed time step.
 
-Stage 0 has no script of its own. It uses `Tools/Benchmarks/measure-gpu-live.py` (#309), which needs these additions:
+**Stage 0, the script:** `Tools/Benchmarks/measure-gpu-live.py` (`--help` explains the options). Its default plan is this table.
+The number of living particles of each case is steady for the whole run; a case whose particles come and go would compare two
+moments, not two builds. For this reason the list has fixtures in place of two samples: the 12 s particles of `GpuCurl100k` meet a
+ring that turns in 8 s, so their number goes up and down, and `GpuLogoMorph` is empty after 6 s.
 
-| Addition | Why |
-|---|---|
-| `--packages <name>=<file>.lfxp[:children]`, beside the `gpu-live-<slots>-<alive>` cases | samples, rope, cloth and sorting are not described by slots and living particles |
-| `--modes live` (one mode only) | here the two sides are two builds, not two modes of one build |
-| with `--base`: the mean difference new - base of the runs taken in turns, with its error, as the script does for live - full | this is the number we need |
-| with `--base`: fixtures made by the base's own converter (`--base-test-bin`, `--base-packages`) | from stage 3 on, the old build refuses new packages |
-| the order of `new` and `base` changed at each run (it does this already), and at least 4 runs | the two builds cannot take turns inside one engine process |
+| Case | Package | Children |
+|---|---|---|
+| memory speed 100k | `gpu-live-100000-100-curl`: the curl Update, 95 % alive | 1 |
+| small effects x64 | `gpu-live-256-100` | 64 |
+| dead slots x1, x60 | `gpu-live-16384-1` | 1, 60 |
+| dead slots x60 heavy Update | `gpu-live-16384-2-curl` | 60 |
+| solver rope, solver cloth | the fixtures of `--gpu-constraint-fixtures` (32 and 64 particles) | - |
+| many named values | `gpu-live-named`: `GpuLogoMorph` with 16,384 particles that stay | - |
+| sorted x16 | `gpu-children-sorted`, sorted by view depth | 16 |
 
-| Case | Package |
-|---|---|
-| memory speed | `GpuCurl100k` sample |
-| 64 copies of one small effect | `gpu-live-256-100`, 64 children |
-| many dead slots | `gpu-live-16384-1`, 1 and 60 children |
-| rope, cloth | the constraint fixtures `--gpu-constraint-fixtures` writes |
-| many named values | `GpuLogoMorph` sample |
-| sorting on | the GPU sort fixture of `gpu_particle_sort_smoke` |
+- **Baseline:** `--runs 4 --drawn` on one build.
+- **Old against new:** `--base <checkout>` with the base's own test binary, fixtures and engine builds. Each build converts its own
+  packages, because from stage 3 on the old build refuses new ones. The builds take turns, and the order changes at each run. The
+  table shows new - base with its 95 % interval over the runs.
+- The sort runs only when something is drawn, so on Unity and Unreal the last case needs `--drawn`.
+- The base must have this version of the engine tests, so stage 0 lands before the stages it measures.
 
 ## 5. One definition, generated copies
 
@@ -368,7 +372,7 @@ Each stage can land alone, with all tests passing on Unreal, Unity and Godot.
 
 | Stage | Content | Bytes change | Needs an answer |
 |---|---|---|---|
-| **0** | Baseline: the cases of §4.4 as repeatable runs, numbers for today's code | no | no |
+| **0** | Baseline: the cases of §4.4 as repeatable runs (the script is ready), numbers for today's code | no | no |
 | **1** | `Layout.json` with **today's 80 bytes**, generator, instruction names in shaders; every struct copy and literal 80 / 68 in product code uses the generated names. This is #291 stage 1b | no | no |
 | **2** | All shaders read and write through the generated functions; one read helper for each engine's tests and readbacks | no | no |
 | **3** | Custom0..2 become named attributes (converter, editor, materials, Render Particle Custom, MCP, docs). Their three words stay unused in the record | packages | 1 |

@@ -11,7 +11,7 @@ extends SceneTree
 # the batched run takes fewer simulation dispatches. #309 (docs/design/gpu-live-particles.md): both ways also equal the same
 # run with every simulation dispatch over every slot (_test_set_gpu_live_only(false)), in fewer thread groups; with
 # gpu-children-dense.lfxp (4,096 particles a child, 33 or 34 a frame) one spawn range crosses the end of the ring.
-# LIBERAFX_GPU_LIVE_CASES="<absolute package path>=<children>;...": only the timings of #309 over these cases, which
+# LIBERAFX_GPU_LIVE_CASES="<absolute package path>=<children>;...": only the timings of these cases, which
 # Tools/Benchmarks/measure-gpu-live.py starts under the measure lock and reads (the "GPU-LIVE|" lines).
 const FRAMES := 120
 const LIVE_ROUNDS := 5
@@ -92,7 +92,8 @@ func make_player(file: String) -> Variant:
 	profile.store_string("[limits]\nmaxActivePerTemplate = 64\nmemoryPerTemplateKiB = 262144\n")
 	profile.close()
 	player.runtime_profile = "user://gpu_children_smoke.lfxprofile"
-	if not check(player.play_package(bytes) == 0, file + " plays"):
+	var result: int = player.play_package(bytes)
+	if not check(result == 0, "%s plays (result %d %s)" % [file, result, player.get_gpu_error()]):
 		return null
 	return player
 
@@ -133,8 +134,15 @@ func stepped_state(batching: bool, file := "gpu-children.lfxp", frames := 90, li
 	return states
 
 
-# Per case, after the 2 s particle life: LIVE_ROUNDS rounds, each once over every slot and once live only, in turn.
+# Per case ("<package>=<children>"; 0 children: the package as it plays), once the population is steady (LIBERAFX_GPU_LIVE_WARMUP
+# frames of 1/60 s): LIVE_ROUNDS rounds of every mode of LIBERAFX_GPU_LIVE_MODES in turn, every second round backwards.
+# spawn = the shipped way (Spawn over its range), full = every slot. The line: ms per frame (median), thread groups of the
+# simulation, the players' ms on the main thread.
 func live_timings(cases: String) -> void:
+	var modes := OS.get_environment("LIBERAFX_GPU_LIVE_MODES").split(",", false)
+	if modes.is_empty():
+		modes = PackedStringArray(["full", "spawn"])
+	var warmup := maxi(int(OS.get_environment("LIBERAFX_GPU_LIVE_WARMUP")), WARMUP)
 	for item in cases.split(";", false):
 		var file: String = item.get_slice("=", 0)
 		var count := int(item.get_slice("=", 1))
@@ -147,20 +155,33 @@ func live_timings(cases: String) -> void:
 				check(player.fire_game_signal_at("Child", Vector3(children % 8 * 2.0, 0, -(children / 8) * 2.0)) == 0, "Child %d fires" % children)
 				children += 1
 			await process_frame
-		for frame in WARMUP:
+		var settled := Time.get_ticks_msec() + warmup * 1000 / 60 # real time: the frames are as short as they can be
+		while Time.get_ticks_msec() < settled:
 			await process_frame
-		for round in LIVE_ROUNDS * 2:
-			var live: bool = (round % 2 == 1) == (round / 2 % 2 == 0)
-			set_live_only(live)
+		for turn in LIVE_ROUNDS * modes.size():
+			var round: int = turn / modes.size()
+			var at: int = turn % modes.size()
+			var mode: String = modes[at if round % 2 == 0 else modes.size() - 1 - at]
+			set_live_only(mode != "full")
 			for frame in 10:
 				await process_frame
 			player.call("_test_gpu_dispatch_counts")
-			var start := Time.get_ticks_usec()
+			player.call("_test_span_times")
+			var times := PackedInt64Array()
+			var last := Time.get_ticks_usec()
 			for frame in LIVE_FRAMES:
 				await process_frame
-			var ms := (Time.get_ticks_usec() - start) / 1000.0 / LIVE_FRAMES
+				var now := Time.get_ticks_usec()
+				times.append(now - last)
+				last = now
 			var counts: Dictionary = player.call("_test_gpu_dispatch_counts")
-			print("GPU-LIVE|%s|%d|%s|%d|%.4f|%.1f" % [file.get_file().get_basename(), count, "live" if live else "full", round / 2, ms, float(counts.groups) / LIVE_FRAMES])
+			var spans: Dictionary = player.call("_test_span_times")
+			check(int(counts.groups) > 0, file + " simulates on the GPU")
+			times.sort()
+			print("GPU-LIVE|%s|%d|%s|%d|%.4f|%.1f|%.4f" % [file.get_file().get_basename(), count, mode, round,
+				times[LIVE_FRAMES / 2] / 1000.0, float(counts.groups) / LIVE_FRAMES,
+				(float(spans.process) + float(spans.queue) + float(spans.world) + float(spans.complete)) / LIVE_FRAMES])
+		check(player.get_gpu_error().is_empty(), "%s: %s" % [file, player.get_gpu_error()])
 		set_live_only(true)
 		player.queue_free()
 		await process_frame
