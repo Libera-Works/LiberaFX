@@ -26,6 +26,10 @@ With -Run the suites run in tier order (L0, Docs, L1, L2, L3) and the run stops 
 failure. Engine suites (L3) build and launch Unreal, Godot or Unity: they are listed but only run
 with -IncludeEngines, which needs the user's explicit go-ahead.
 
+-OnlySuite a,b runs just the named suites, whatever the changed files select (their setup runs, the suites they
+require do not: pass -Fixtures). An unknown name is an error. A -Run that ran no suite fails (exit 1, #305); only a
+change whose paths need no suite (notes, skills) passes without running anything.
+
 Engine versions (#246): everyday runs use one version per engine (unreal = UE 5.9, godot = Godot 4.8,
 unity = Unity 6.3 LTS). -AllEngineVersions, for the pre-release run, adds every other supported version: unreal-5.8
 (UE 5.8, its own project with a copy of the plugin: -Unreal58Project) and unity-7 (Unity 7.0: -Unity7Exe,
@@ -38,6 +42,7 @@ pwsh Tools/Select-Tests.ps1 -Base HEAD~3 -ShowCommands
 pwsh Tools/Select-Tests.ps1 -Paths Runtime/Integrations/Godot/src/Foo.cpp
 pwsh Tools/Select-Tests.ps1 -Check
 pwsh Tools/Select-Tests.ps1 -Run
+pwsh Tools/Select-Tests.ps1 -Run -OnlySuite gpu-core,docs-links
 pwsh Tools/Select-Tests.ps1 -Run -IncludeEngines -Engines Unreal -UnrealProject C:\UE\Test\Test.uproject
 pwsh Tools/Select-Tests.ps1 -Run -IncludeEngines -Engines Unity,Unity7 -UnityExe <6.3 Unity.exe> -UnityProject <dir> -Unity7Exe <7.0 Unity.exe> -Unity7Project <dir>
 pwsh Tools/Select-Tests.ps1 -Base main -Run -IncludeEngines -AllEngineVersions <everyday engine arguments> -Unreal58Project <5.8 copy .uproject> -Unity7Exe <7.0 Unity.exe> -Unity7Project <dir>
@@ -70,7 +75,7 @@ param(
     [switch] $SerialEngines,
     [switch] $NoCaptures,
     [switch] $FreshWorkRoot,
-    [string] $OnlySuite,
+    [string[]] $OnlySuite,
     [switch] $SkipSetup,
     [string] $MapPath = (Join-Path $PSScriptRoot 'test-impact.json'),
     [string] $FeaturesPath = (Join-Path $PSScriptRoot 'test-features.json')
@@ -108,6 +113,14 @@ $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $map = Get-Content -LiteralPath $MapPath -Raw | ConvertFrom-Json
 $suiteIds = @($map.suites.PSObject.Properties.Name)
 $tierOrder = @($map.tiers.id)
+# #305: pwsh -File passes "a,b" as one string, so split on commas too; an unknown name stops here instead of running nothing.
+$onlySuiteGiven = $PSBoundParameters.ContainsKey('OnlySuite')
+$OnlySuite = @($OnlySuite | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique)
+$unknownSuites = @($OnlySuite | Where-Object { $suiteIds -notcontains $_ })
+if ($unknownSuites.Count -or ($onlySuiteGiven -and -not $OnlySuite.Count)) {
+    Write-Host "Unknown suite in -OnlySuite: $(if ($unknownSuites.Count) { $unknownSuites -join ', ' } else { '(no name)' }). Suites: $($suiteIds -join ', ')" -ForegroundColor Red
+    exit 1
+}
 
 function ConvertTo-GlobRegex([string] $Glob) {
     $builder = [Text.StringBuilder]::new('^')
@@ -568,6 +581,14 @@ if ($scope.ContainsKey('ctest')) {
     }
 }
 
+# -OnlySuite: the named suites and nothing else (also how the parallel engine runs start one child per suite).
+if ($OnlySuite.Count) {
+    foreach ($suite in $OnlySuite) { Add-Reason $suite '-OnlySuite' }
+    $selected = @($suiteIds | Where-Object { $OnlySuite -contains $_ })
+    $directlySelected = @{}
+    foreach ($suite in $selected) { $directlySelected[$suite] = $true }
+}
+
 # --- Placeholders --------------------------------------------------------------------------
 # Feature-scoped arguments: {dotnetSwitches...} splices one argument per switch (none = every suite).
 $scopeValues = @{
@@ -742,10 +763,17 @@ if ($filtered.Count) { Write-Host "`nFiltered out by -Engines: $($filtered -join
 if (-not $Run) { exit 0 }
 
 # --- Running -------------------------------------------------------------------------------
-# -OnlySuite (internal): a child started for one engine suite while the others run in parallel.
-if ($OnlySuite) {
-    $selected = @($OnlySuite)
-    $directlySelected = @{ $OnlySuite = $true }
+if (-not $selected.Count) {
+    # #305: only a change that needs no suite may pass without running one. No changed path at all is usually a wrong -Base.
+    if ($changed.Count -and -not $filtered.Count) {
+        Write-Host "`
+Nothing to run: no suite covers the changed paths ($(($changed | Select-Object -First 5) -join ', '))." -ForegroundColor Green
+        exit 0
+    }
+    $cause = if ($filtered.Count) { "-Engines leaves out $($filtered -join ', ')" } else { "no changed path against '$Base'" }
+    Write-Host "`
+FAIL: nothing ran ($cause)." -ForegroundColor Red
+    exit 1
 }
 $values = New-Placeholders
 [IO.Directory]::CreateDirectory($values.work) | Out-Null
@@ -822,7 +850,7 @@ function ConvertTo-PwshLiteral($Value) {
 # each engine has its own lock (Tools/EngineLock.psm1) and they need nothing from each other. Fewer than two: no
 # group, they run in tier order as before. -SerialEngines turns this off.
 function Get-ParallelSuites {
-    if ($SerialEngines -or $OnlySuite) { return @() }
+    if ($SerialEngines -or $OnlySuite.Count) { return @() }
     $group = @($selected | Where-Object { $map.suites.$_.parallel -and $willRun[$_] -and -not $skipReason.ContainsKey($_) })
     if ($group.Count -lt 2) { return @() }
     $group
@@ -997,7 +1025,7 @@ foreach ($lock in $buildLocks) { Enter-EngineLock -Engine $lock -Purpose "Select
 # every run without -IncludeEngines, saves nothing. Suites started for one suite (-OnlySuite) inherit the variable.
 Import-Module (Join-Path $repository '.agents/skills/liberafx-local-test-suites/scripts/TestCaptures.psm1') -Force
 $captureRoot = ''
-if ($Run -and $IncludeEngines -and -not $NoCaptures -and -not $OnlySuite -and @($selected | Where-Object { $willRun[$_] -and $map.suites.$_.engine }).Count) {
+if ($Run -and $IncludeEngines -and -not $NoCaptures -and -not $OnlySuite.Count -and @($selected | Where-Object { $willRun[$_] -and $map.suites.$_.engine }).Count) {
     $captureRoot = Join-Path $values.work 'captures'
     # The last full run's comparison numbers stay beside the folder, for the change since then.
     $previousDiff = Join-Path $values.work 'captures-previous-diff.json'
@@ -1060,7 +1088,7 @@ if (-not $failed -and $parallelGroup.Count) {
 foreach ($lock in $buildLocks) { Exit-EngineLock -Engine $lock }
 
 $totalSeconds = [Math]::Round($runWatch.Elapsed.TotalSeconds, 1)
-$timingPath = Join-Path $values.work $(if ($OnlySuite) { "test-timing-$OnlySuite.json" } else { 'test-timing.json' })
+$timingPath = Join-Path $values.work $(if ($OnlySuite.Count) { "test-timing-$($OnlySuite -join '+').json" } else { 'test-timing.json' })
 [IO.File]::WriteAllText($timingPath, ([ordered]@{
     started = $runStarted.ToString('o'); wallSeconds = $totalSeconds; base = $Base; commit = (Invoke-Git @('rev-parse', 'HEAD') | Select-Object -First 1)
     suites = @($results)
@@ -1085,4 +1113,10 @@ if ($manual.Count) {
     foreach ($line in $manual) { Write-Host "  $line" -ForegroundColor Yellow }
 }
 if ($failed) { Write-Host 'Stopped at the first failure.' -ForegroundColor Red; exit 1 }
+# #305: a run whose every suite was skipped tested nothing. A suite named with -OnlySuite must run.
+$notRun = @($OnlySuite | Where-Object { $name = $_; -not @($results | Where-Object { $_.Suite -eq $name -and $_.Status -eq 'PASS' }).Count })
+if ($notRun.Count -or -not @($results | Where-Object Status -eq 'PASS').Count) {
+    Write-Host "FAIL: $(if ($notRun.Count) { "$($notRun -join ', ') did not run" } else { 'nothing ran: every selected suite was skipped' }) (the table above says why)." -ForegroundColor Red
+    exit 1
+}
 exit 0
