@@ -153,6 +153,7 @@ struct Renderer final {
     // #175 Decal: Max angle. The engine reads the Render Graph rows back (2-3 frames late) and places one engine decal
     // per live particle, as for the CPU Decal Renderer (docs/site/decal-renderer.md).
     draw::Decal decal;
+    draw::MaterialParameters materialParameters; // #300 Sprite, Model
     draw::SoftParticles soft; // #219 Sprite with a built-in default material: soft particles and camera fade
     std::optional<draw::Model> model; // Model: the model with its Material pin already applied by the compiler
     // #181 Model: a Procedural Model of the scope on the Model pin (then model has no asset path, and the material is

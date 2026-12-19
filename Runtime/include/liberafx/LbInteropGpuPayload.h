@@ -112,7 +112,8 @@ enum {
     LIBERA_GPU_STRING_FLUID2D_FIELD_TAG = 18,        /* index = Fluid 2D, part = tag */
     LIBERA_GPU_STRING_FLUID3D_SOURCE_TAG = 19,       /* index = Fluid 3D, part = tag */
     LIBERA_GPU_STRING_FLUID3D_FIELD_TAG = 20,        /* index = Fluid 3D, part = tag */
-    LIBERA_GPU_STRING_GENERATED_DRAW_NAME = 21       /* index = generated draw binding */
+    LIBERA_GPU_STRING_GENERATED_DRAW_NAME = 21,      /* index = generated draw binding */
+    LIBERA_GPU_STRING_RENDERER_MATERIAL_PARAMETER = 22 /* #300 program, index = renderer, part = block: its full name or empty */
 };
 /* Values (libera_gpu_payload_values), with their element type. */
 enum {
@@ -123,7 +124,8 @@ enum {
     LIBERA_GPU_VALUES_RENDERER_SPRITE_ANIMATION = 4, /* double: program, index = renderer */
     LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET = 5,    /* uint8: program, index = topology draw */
     LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS = 6,    /* float, 4 per input: program, index = topology draw */
-    LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH = 7      /* uint8: program, index = topology draw */
+    LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH = 7,     /* uint8: program, index = topology draw */
+    LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS = 8 /* #300 LiberaMaterialParameterBlock: program, index = renderer */
 };
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPayloadInfo {

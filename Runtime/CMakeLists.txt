@@ -37,6 +37,7 @@ add_library(liberafx_runtime STATIC
     Core/LbParticleSort.cpp
     Core/LbDrawDescriptionRibbon.cpp
     Core/LbDrawDescriptionProcedural.cpp
+    Core/LbMaterialParameters.cpp
     Core/LbGpuPayload.cpp
     Core/LbGpuPayloadCodec.cpp
     Core/LbGpuPayloadFluid.cpp

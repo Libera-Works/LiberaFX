@@ -42,6 +42,10 @@ struct Reader final {
 void mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials, std::vector<Texture> textures,
     std::vector<Input> inputs);
 
+// #300 "materialParameters" of a CPU or GPU sprite or model (LbMaterialParameters.cpp); absent = none.
+auto materialParameters(Reader& reader, const json::Value& item, const std::string& path, bool sprite, std::uint32_t stride,
+    MaterialParameters& out) -> bool;
+
 // #300 Draw::unmerged: the wired engine parameters that make each effect keep its own material; empty = shared.
 auto unmergedReason(const Draw& draw) -> std::string;
 

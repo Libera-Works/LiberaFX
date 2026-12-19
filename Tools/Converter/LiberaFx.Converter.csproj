@@ -53,6 +53,7 @@
     <Compile Include="..\..\Models\Graph\SharedPointNames.cs" Link="Models\SharedPointNames.cs" />
     <Compile Include="..\..\Models\Graph\ProjectOwner.cs" Link="Models\ProjectOwner.cs" />
     <Compile Include="..\..\Models\Graph\MaterialParameters.cs" Link="Models\MaterialParameters.cs" />
+    <Compile Include="..\..\Models\Graph\MaterialParameterPins.cs" Link="Models\MaterialParameterPins.cs" />
     <Compile Include="..\..\Services\Materials\MaterialParameterFiles.cs" Link="Services\MaterialParameterFiles.cs" />
     <Compile Include="..\..\Services\Settings\ProjectSettingsFile.cs" Link="Services\ProjectSettingsFile.cs" />
     <Compile Include="..\..\Models\Graph\DrawOrder.cs" Link="Models\DrawOrder.cs" />
@@ -224,6 +225,7 @@
     <EmbeddedResource Include="..\..\Assets\Engines\*.json" LogicalName="LiberaFx.Assets.Engines.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\RenderTargets\*.json" LogicalName="LiberaFx.Assets.RenderTargets.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Limits\*.json" LogicalName="LiberaFx.Assets.Limits.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Runtime\Shared\MaterialParameters\*.json" LogicalName="LiberaFx.Assets.MaterialParameters.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Polymorphism\*.json" LogicalName="LiberaFx.Assets.Polymorphism.%(Filename)%(Extension)" />
     <None Include="..\..\Assets\Nodes\*.json" Link="Assets\Nodes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Assets\Enums\*.json" Link="Assets\Enums\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

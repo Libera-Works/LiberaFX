@@ -64,8 +64,19 @@ enum {
     /* #151 2b a CPU sprite's GPU program (liberafx/LbInteropCpuSpriteGpu.h): the Render-stage packet (uint8) and the
        CPU values it reads (LiberaCpuSpriteGpuInput). */
     LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET = 10,
-    LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS = 11
+    LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS = 11,
+    /* #300 sprite, model: the material parameters of every instance (LiberaMaterialParameterBlock), contiguous in channels.
+       draw_list_string part 0: a block's full name, empty when nothing names it. */
+    LIBERA_DRAW_LIST_MATERIAL_PARAMETERS = 12
 };
+
+/* #300 four channels of every instance from `channel` (docs/design/shared-materials.md): the Render Graph's output row at
+   offset, or value when offset is -1 or the row is not finite. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaMaterialParameterBlock {
+    uint32_t channel;
+    int32_t offset;
+    float value[4];
+} LiberaMaterialParameterBlock;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaRenderDescriptionInfo {
     uint32_t structSize;
@@ -181,7 +192,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 /* Numeric lists: LIBERA_DRAW_LIST_SPRITE_ANIMATION (double), MATERIAL_CUSTOM_SLOTS (int32), RIBBON_POINTS
    (LiberaRibbonPoint), RIBBON_PROGRAM (uint8), CPU_SPRITE_GPU_PACKET (uint8), CPU_SPRITE_GPU_INPUTS
-   (LiberaCpuSpriteGpuInput). capacity counts elements; *outCount is the list length. */
+   (LiberaCpuSpriteGpuInput), MATERIAL_PARAMETERS (LiberaMaterialParameterBlock). capacity counts elements; *outCount is the list length. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_values(
     LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, void* destination, uint64_t capacity,
     uint64_t* outCount);

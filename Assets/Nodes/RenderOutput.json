@@ -10,6 +10,7 @@
   "outputPorts": [],
   "parameters": [
     { "id": "rendererType", "name": "Renderer type", "type": "string", "defaultValue": "", "hidden": true },
-    { "id": "pointAttributes", "name": "Point attributes", "displayNameKey": "RenderGraph.PointAttributes", "type": "string", "defaultValue": "" }
+    { "id": "pointAttributes", "name": "Point attributes", "displayNameKey": "RenderGraph.PointAttributes", "type": "string", "defaultValue": "" },
+    { "id": "materialParameters", "name": "Material parameters", "displayNameKey": "RenderGraph.MaterialParameters", "type": "string", "defaultValue": "" }
   ]
 }

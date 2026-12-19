@@ -103,6 +103,31 @@ struct Input final {
     std::optional<MaterialParameter> parameter;
 };
 
+// #300 (docs/design/shared-materials.md, section 4): the material parameters every instance of a Sprite or Model draw holds,
+// as four channels each. Blocks are contiguous from firstChannel, so instance data is blocks.size() * 4 floats after it:
+// offset >= 0 reads the Render Graph's output row there, else every instance holds value. names[i] is empty for a block
+// nothing names. Empty blocks (the usual case) cost nothing.
+inline constexpr std::int64_t kLbFirstModelParameterChannel = 16, kLbFirstSpriteParameterChannel = 32, kLbLastParameterChannel = 156;
+inline constexpr std::size_t kLbMaxMaterialParameterBlocks = 36;
+struct MaterialParameterBlock final {
+    std::int32_t offset = -1;
+    float value[4]{};
+};
+struct MaterialParameters final {
+    std::uint32_t firstChannel = 0;
+    std::vector<MaterialParameterBlock> blocks;
+    std::vector<std::string> names;
+    auto empty() const noexcept -> bool { return blocks.empty(); }
+    // One past the last channel: the custom data floats an instance needs (0 without parameters).
+    auto endChannel() const noexcept -> std::uint32_t
+    {
+        return blocks.empty() ? 0u : firstChannel + static_cast<std::uint32_t>(blocks.size()) * 4u;
+    }
+    // One instance's blocks.size() * 4 floats from its output row; a value that is not finite becomes the default.
+    LIBERA_RUNTIME_CORE_API void write(const double* row, float* destination) const noexcept;
+    LIBERA_RUNTIME_CORE_API void write(const float* row, float* destination) const noexcept;
+};
+
 struct MaterialSlot final {
     std::int32_t slot = 0;
     std::string path; // engine material path or binding
@@ -227,6 +252,7 @@ struct Draw final {
     // #285 why the draw depends on the camera that draws it (ViewDependence bits, docs/design/camera-views.md
     // "Per-view evaluation"); 0 = evaluated once per step and shared by every camera.
     std::uint32_t viewDependent = 0;
+    MaterialParameters materialParameters; // #300 Sprite, Model
     // #300 (docs/design/shared-materials.md) Sprite, Model, Decal: why each effect needs a material of its own, so its
     // draws do not merge with the same draw of another effect; empty = the material is shared.
     std::string unmerged;

@@ -3937,6 +3937,8 @@
         "Runtime/include/liberafx/procedural/LbProceduralNoise.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealProcedural*.cpp",
         "Runtime/Core/LbDrawDescriptionProcedural.cpp",
+        "Runtime/Core/LbInteropMaterialParameters.h",
+        "Runtime/Core/LbMaterialParameters.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawDescriptionProcedural.cpp",
         "Runtime/Shared/Shaders/Procedural/**",
         "Views/Procedural/**",

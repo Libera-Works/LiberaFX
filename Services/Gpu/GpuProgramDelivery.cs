@@ -63,6 +63,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>#285 why the renderer depends on the camera (ViewDependence bits); 0 = evaluated once and shared.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public uint ViewDependent { get; init; }
+    /// <summary>#300 the material parameters each instance holds (docs/design/shared-materials.md); null = none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<MaterialParameterPayload>? MaterialParameters { get; init; }
 }
 /// <summary>
 /// A Ribbon renderer of this program's particles (world-layers.md W6-2): the program builds the
@@ -856,6 +859,7 @@ public static class GpuProgramDeliveryService
             var hasMaterials = drawMaterials?.Materials.Length > 0;
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
             // #285 why this renderer depends on the camera (its Render Graph's view inputs, a View Depth / Distance sort).
+            var materialParameters = MaterialParameterPins.Payload(renderer, renderGraph.Outputs.Select(output => (output.Id, output.Offset))); // #300
             var viewBits = (uint)ViewDependenceRules.Of(RenderGraphCompilation.Lower(renderer).Inputs, ParticleSort.Resolve(renderer));
             var target = RenderTargets.Resolve(renderer);
             var bounds = RendererBounds.Resolve(renderer, gpu: true);
@@ -872,6 +876,7 @@ public static class GpuProgramDeliveryService
                     return new GpuRendererBinding(f.Id, "builtin:model", proceduralMaterial is not null ? SpriteMaterial.Procedural : settings.Material,
                         settings.SizeScale, ProceduralMaterial: proceduralMaterial, RenderGraph: renderGraph)
                     {
+                        MaterialParameters = materialParameters,
                         Model = ParticleModelPayload.Procedural(renderer.Id),
                         ProceduralModel = proceduralModel,
                         Target = target,
@@ -889,6 +894,7 @@ public static class GpuProgramDeliveryService
                 var scope = resources?.GetInstancePath(engineModel.Id, []) ?? [];
                 return new GpuRendererBinding(f.Id, "builtin:model", settings.Material, settings.SizeScale, RenderGraph: renderGraph)
                 {
+                    MaterialParameters = materialParameters,
                     Model = WithMaterialPin(ParticleModelPayload.Create(engineModel, resources, scope, renderer.Id, pin.Incoming), drawMaterials),
                     Target = target,
                     ViewDependent = viewBits, // #285
@@ -965,6 +971,7 @@ public static class GpuProgramDeliveryService
                 drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,
                 renderGraph)
             {
+                MaterialParameters = materialParameters,
                 FrameBlend = sprite is not null && renderer.Parameters?.FirstOrDefault(p => p.Id == "frameBlend")?.Value.ValueKind == JsonValueKind.True,
                 SoftParticles = SpriteSoftParticles.Resolve(renderer.Parameters, material, renderer.Name),
                 Target = target,

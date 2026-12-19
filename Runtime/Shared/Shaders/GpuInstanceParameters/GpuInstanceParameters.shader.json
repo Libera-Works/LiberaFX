@@ -1,0 +1,41 @@
+{
+  // #300 material parameters of GPU sprite and model instances (docs/design/shared-materials.md): what
+  // draw::MaterialParameters::write does on the CPU, for every instance of one draw. A draw without parameters never
+  // dispatches it. A dead slot's values are whatever its output row holds; its instance is hidden.
+  "schemaVersion": 1,
+  "id": "gpu-instance-parameters",
+  "version": 1,
+  "prefix": "LiberaGpuParameters",
+  "source": "GpuInstanceParameters.lsl",
+  "resources": [
+    // OutputStride floats per particle, written by the Render Graph kernel.
+    { "name": "Outputs", "kind": "buffer", "type": "float" },
+    // The instance kernels' draw order (key, slot); one dummy entry without Info.z.
+    { "name": "Order", "kind": "buffer", "type": "uint2" },
+    // Blocks float4 per instance, instance i at Base + i * Blocks.
+    { "name": "Channels", "kind": "rwBuffer", "type": "float4" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    { "name": "OutputStride", "type": "uint" },
+    { "name": "Blocks", "type": "uint" },
+    { "name": "Base", "type": "uint" },
+    // x parts per particle, y part-major (a CPU sprite), z Order names the slots.
+    { "name": "Info", "type": "uint4" },
+    // Per block: the first of its four floats in the output row, or 0xffffffff for the constant in Values.
+    { "name": "Offsets", "type": "uint4", "arrayLength": 9 },
+    { "name": "Values", "type": "float4", "arrayLength": 36 }
+  ],
+  "kernels": [
+    { "name": "Write", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuInstanceParameters.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuInstanceParameters.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuInstanceParameters.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuInstanceParameters" }
+      }
+    }
+  }
+}

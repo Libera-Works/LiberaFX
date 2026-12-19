@@ -47,6 +47,7 @@
     <Compile Remove="LiberaFx.Shaders.Backends\**\*.cs" />
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" Exclude="Assets\Inspectors\**" />
+    <AvaloniaResource Include="Runtime\Shared\MaterialParameters\*.json" Link="Assets\MaterialParameters\%(Filename)%(Extension)" />
     <None Update="Assets\Nodes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Polymorphism\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Enums\*.json" CopyToOutputDirectory="PreserveNewest" />

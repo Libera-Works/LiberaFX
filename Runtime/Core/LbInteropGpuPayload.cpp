@@ -1,5 +1,6 @@
 // #139 GPU payloads through the C ABI (liberafx/LbInteropGpuPayload.h).
 #if defined(LIBERA_INTEROP_BUILD)
+#include "LbInteropMaterialParameters.h"
 #include "liberafx/LbInteropGpuPayload.h"
 #include "liberafx/gpu/LbGpuPayload.h"
 #include "liberafx/gpu/LbGpuBatch.h"
@@ -840,6 +841,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandl
             : binding->model ? &binding->model->assetPath : &empty;
         break;
     }
+    case LIBERA_GPU_STRING_RENDERER_MATERIAL_PARAMETER:
+    {
+        const auto* binding = renderer(payload, owner, index);
+        text = binding && part < binding->materialParameters.names.size() ? &binding->materialParameters.names[part] : nullptr;
+        break;
+    }
     case LIBERA_GPU_STRING_TOPOLOGY_MATERIAL:
     case LIBERA_GPU_STRING_TOPOLOGY_TARGET_SLOT:
     {
@@ -895,6 +902,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(LiberaGpuPayloadHandl
         static const std::vector<double> none;
         const auto& values = binding->spriteAnimation ? binding->spriteAnimation->values : none;
         return copyBytes(values.data(), values.size(), sizeof(double), destination, capacity, outCount);
+    }
+    case LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS:
+    {
+        const auto* binding = renderer(payload, owner, index);
+        if (!binding) break;
+        return liberafx::draw::detail::copyMaterialParameterBlocks(binding->materialParameters, destination, capacity, outCount);
     }
     case LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET:
     case LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS:

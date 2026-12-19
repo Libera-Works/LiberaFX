@@ -294,6 +294,8 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
         return reader.fail(where + ".viewDependent", problem);
     if (!spriteAnimation(reader, item["spriteAnimation"], where + ".spriteAnimation", out.spriteAnimation) ||
         !renderProgram(reader, item["renderGraph"], where + ".renderGraph", out.kind, false, out.renderGraph) ||
+        ((out.kind == RendererKind::Sprite || out.kind == RendererKind::Model) && !draw::detail::materialParameters(reader, item, where,
+            out.kind == RendererKind::Sprite, out.renderGraph.stride, out.materialParameters)) ||
         !reader.target(item["target"], where, out.target) || !bounds(reader, item, where, out.bounds))
         return false;
     if (out.kind == RendererKind::Metaball)

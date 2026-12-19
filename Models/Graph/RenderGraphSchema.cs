@@ -37,17 +37,21 @@ public static class RenderGraphSchema
 
     /// <summary>
     /// The contract of one renderer node: its definition's, plus, for a Point Attributes card (#107), the user
-    /// attribute columns its Render Output declares.
+    /// attribute columns its Render Output declares, or, for a Sprite or Model Renderer (#300), the material parameters.
     /// </summary>
     public static RenderGraphContract Contract(GraphNodeSnapshot renderer) =>
-        IsPointRule(renderer.Kind) ? WithColumns(Contract(renderer.Kind), PointAttributeColumns.Of(renderer)) : Contract(renderer.Kind);
+        IsPointRule(renderer.Kind) ? WithColumns(Contract(renderer.Kind), PointAttributeColumns.Of(renderer))
+            : WithParameters(Contract(renderer.Kind), MaterialParameterPins.Of(renderer).Select(pin => pin.Slot).ToArray());
+
+    private static RenderGraphContract WithParameters(RenderGraphContract contract, IReadOnlyList<RenderGraphOutputDefinition> slots) =>
+        slots.Count == 0 ? contract : contract with { Outputs = [.. contract.Outputs, .. slots] };
 
     private static RenderGraphContract WithColumns(RenderGraphContract contract, IReadOnlyList<PointAttributeColumns.Column> columns) =>
         columns.Count == 0 ? contract : new RenderGraphContract([.. contract.Outputs, .. columns.Select(PointAttributeColumns.Slot)]);
 
     /// <summary>Changes when a Render Output's pins change without its renderer type changing (#107 columns).</summary>
     public static string SchemaKey(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters) =>
-        definition.Kind.Value == OutputKind ? PointAttributeColumns.Text(parameters) : string.Empty;
+        definition.Kind.Value == OutputKind ? PointAttributeColumns.Text(parameters) + "\n" + MaterialParameterPins.Text(parameters) : string.Empty;
 
     public static Guid? RendererType(IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
@@ -70,11 +74,16 @@ public static class RenderGraphSchema
         var pointRule = renderer is not null && IsPointRule(renderer.Kind);
         if (!pointRule)
             definition = definition with { Parameters = definition.Parameters.Where(item => item.Id != PointAttributeColumns.Parameter).ToArray() };
+        // #300: only a Sprite or Model Renderer passes material parameters.
+        var parameterized = renderer is not null && MaterialParameterPins.Supports(renderer.Kind);
+        if (!parameterized)
+            definition = definition with { Parameters = definition.Parameters.Where(item => item.Id != MaterialParameterPins.Parameter).ToArray() };
         if (renderer?.RenderGraph is not { } contract)
         {
             return definition;
         }
         if (pointRule) contract = WithColumns(contract, PointAttributeColumns.TryParse(PointAttributeColumns.Text(parameters)));
+        if (parameterized) contract = WithParameters(contract, MaterialParameterPins.Slots(parameters));
         return definition with
         {
             InputPorts = contract.Outputs.Select(output => new GraphInputPortDefinition(output.Id, output.Name,
@@ -87,7 +96,7 @@ public static class RenderGraphSchema
     }
 
     private static string DefaultDescription(RenderGraphOutputDefinition output) =>
-        output.Default.Particle is { } attribute
+        output.Default.Lanes is { } lanes ? $" (unconnected: Render Particle {string.Join(", ", lanes)})" : output.Default.Particle is { } attribute
             ? $" (unconnected: Render Particle {attribute})"
             : $" (unconnected: {string.Join(", ", output.Default.Value!)})";
 
@@ -168,16 +177,18 @@ public static class RenderGraphSchema
         }
         var renderer = GraphNodeDefinition.Find(rendererKind)!;
         var contract = Contract(rendererKind);
+        var kept = MaterialParameterPins.Supports(rendererKind); // #300: the parameters stay with another renderer that passes them
         var outputs = graph.Nodes.Where(node => node.Kind.Value == OutputKind).Select(node => node.Id).ToHashSet();
         var type = new NodeParameterSnapshot(RendererTypeParameter, "string",
             JsonSerializer.SerializeToElement(renderer.TypeId.ToString("D")));
         return graph with
         {
             Nodes = graph.Nodes.Select(node => outputs.Contains(node.Id)
-                ? node with { Parameters = (node.Parameters ?? []).Where(item => item.Id != RendererTypeParameter).Append(type).ToArray() }
+                ? node with { Parameters = (node.Parameters ?? []).Where(item => item.Id != RendererTypeParameter && (kept || item.Id != MaterialParameterPins.Parameter)).Append(type).ToArray() }
                 : node).ToArray(),
             Connections = graph.Connections.Where(edge => !outputs.Contains(edge.TargetNodeId) ||
-                contract.Find(edge.TargetPortId ?? "") is not null).ToArray()
+                contract.Find(edge.TargetPortId ?? "") is not null ||
+                kept && graph.Nodes.Any(node => node.Id == edge.TargetNodeId && MaterialParameterPins.Slots(node.Parameters).Any(slot => slot.Id == edge.TargetPortId))).ToArray()
         };
     }
 

@@ -174,6 +174,7 @@ public static partial class CpuParticleCompilation
                     Materials = material.Materials.Length > 0 ? material.Materials : null,
                     Textures = material.Textures.Length > 0 ? material.Textures : null,
                     Inputs = material.Inputs.Length > 0 ? material.Inputs : null,
+                    MaterialParameters = MaterialParameterPins.Payload(draw, modelGraph.Outputs.Select(output => (output.Id, output.Offset))),
                     GpuRenderGraph = modelGpuGraph,
                     GpuRenderFallback = modelGpuFallback
                 };
@@ -223,6 +224,7 @@ public static partial class CpuParticleCompilation
                 SortMethod = ParticleSort.Method(draw),
                 SortResolution = ParticleSort.Resolution(draw),
                 AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters),
+                MaterialParameters = MaterialParameterPins.Payload(draw, renderGraph.Outputs.Select(output => (output.Id, output.Offset))),
                 GpuRenderGraph = gpuRenderGraph,
                 GpuRenderFallback = gpuRenderFallback
             };
@@ -257,6 +259,8 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
         [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }
         [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
+        /// <summary>#300 the material parameters each instance holds (docs/design/shared-materials.md); null = none.</summary>
+        [JsonPropertyName("materialParameters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<MaterialParameterPayload>? MaterialParameters { get; init; }
         /// <summary>
         /// #285 stage 2: the same Render Graph for the GPU model chain (as a CPU sprite's gpuRenderGraph); null when it
         /// cannot keep the CPU semantics (gpuRenderFallback says why), and the draw stays on the CPU path.
@@ -428,6 +432,8 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("viewDependent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint ViewDependent { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
+        /// <summary>#300 the material parameters each instance holds (docs/design/shared-materials.md); null = none.</summary>
+        [JsonPropertyName("materialParameters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<MaterialParameterPayload>? MaterialParameters { get; init; }
         /// <summary>
         /// #151 2b: the same Render Graph for the GPU sprite path (docs/design/cpu-particle-speed.md, "Fix 2b"): the
         /// Render-stage packet, its output row, and the CPU values it reads from CustomData; null when it cannot keep

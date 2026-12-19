@@ -15,7 +15,11 @@ public enum RenderGraphSpace : byte
 }
 
 /// <summary>Default for an unconnected Render Output pin: one particle attribute or a constant.</summary>
-public sealed record RenderGraphOutputDefault(string? Particle, double[]? Value);
+public sealed record RenderGraphOutputDefault(string? Particle, double[]? Value)
+{
+    /// <summary>#300: a Float4 filled from four Float particle attributes (LIBERA FX's material parameters).</summary>
+    public IReadOnlyList<string>? Lanes { get; init; }
+}
 
 /// <summary>One renderer-declared Render Output slot. The order is the runtime slot order.</summary>
 public sealed record RenderGraphOutputDefinition(

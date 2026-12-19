@@ -1,5 +1,6 @@
 // #139 draw descriptions through the C ABI (liberafx/LbInteropDrawDescription.h).
 #if defined(LIBERA_INTEROP_BUILD)
+#include "LbInteropMaterialParameters.h"
 #include "LbInteropDrawDescriptionInternal.h"
 #include "liberafx/gpu/LbGpuPayload.h"
 
@@ -218,7 +219,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_count(
     else if (list == LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET)
         count = draw->gpuRenderGraph && draw->gpuRenderGraph->program ? draw->gpuRenderGraph->program->packet.size() : 0;
     else if (list == LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS) count = draw->gpuRenderGraph ? draw->gpuRenderGraph->inputs.size() : 0;
-    else if (list > LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS) return LIBERA_INVALID_ARGUMENT;
+    else if (list == LIBERA_DRAW_LIST_MATERIAL_PARAMETERS) count = draw->materialParameters.blocks.size();
+    else if (list > LIBERA_DRAW_LIST_MATERIAL_PARAMETERS) return LIBERA_INVALID_ARGUMENT;
     *outCount = static_cast<std::uint32_t>(count);
     return LIBERA_OK;
 }
@@ -297,6 +299,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_string(Libe
         if (item >= maps->size() || part > 1) return LIBERA_INVALID_ARGUMENT;
         return copyText(part == 0 ? (*maps)[item].name : (*maps)[item].path, destination, capacity, outByteCount);
     }
+    if (list == LIBERA_DRAW_LIST_MATERIAL_PARAMETERS && item < draw->materialParameters.names.size() && part == 0)
+        return copyText(draw->materialParameters.names[item], destination, capacity, outByteCount);
     return LIBERA_INVALID_ARGUMENT;
 }
 
@@ -336,6 +340,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_values(LiberaRen
                 rows.insert(rows.end(), {static_cast<std::uint32_t>(input.source), input.index, input.offset, input.width});
         return copyBytes(rows.data(), rows.size() / 4, 4 * sizeof(std::uint32_t), destination, capacity, outCount);
     }
+    case LIBERA_DRAW_LIST_MATERIAL_PARAMETERS: return liberafx::draw::detail::copyMaterialParameterBlocks(draw->materialParameters, destination, capacity, outCount);
     default:
         return LIBERA_INVALID_ARGUMENT;
     }

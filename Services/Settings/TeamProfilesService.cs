@@ -341,6 +341,7 @@ public sealed class TeamProfilesService : ObservableObject
     {
         RenderTargets.Current = Active.EffectiveRenderTargetSlots;
         SharedPointNames.Current = Active.EffectiveSharedPointNames;
+        MaterialParameterList.Current = Active.Settings.EffectiveMaterialParameters;
         QualityLevels.Tiers = Active.Settings.EffectiveQualityTiers;
         QualityLevels.CurrentDefaultTier = Active.Settings.EffectiveDefaultQualityTier;
         QualityLevels.CurrentTransition = Active.Settings.EffectiveLodTransition;

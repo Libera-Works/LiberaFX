@@ -22,7 +22,10 @@ public sealed partial record MaterialParameterList(string Owner, IReadOnlyList<M
     public const int FirstChannel = 32;
     /// <summary>At most 32 project parameters (user, 2026-12-18): channels 32-159. Retired entries count.</summary>
     public const int Maximum = 32;
-    public const int MaximumNameLength = 64, MaximumTextLength = 512;
+    public const int MaximumNameLength = 56, MaximumTextLength = 512;
+
+    /// <summary>The active project's list, which the compiler and the Render Output pins read.</summary>
+    public static MaterialParameterList Current { get; set; } = new("", []);
 
     public static int Channel(int index) => FirstChannel + index * Lanes;
     public string FullName(MaterialParameter parameter) => $"{Owner}.params/{parameter.Name}";

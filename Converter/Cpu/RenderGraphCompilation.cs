@@ -206,6 +206,15 @@ public static class RenderGraphCompilation
             {
                 edges.Add(new(ParticleValue(attribute, output.X - 200, output.Y), id));
             }
+            else if (slot.Default.Lanes is { } lanes)
+            {
+                var compose = definitions.Values.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "ComposeVector4");
+                var composed = Id($"LiberaFx.render.lanes:{renderer.Id:D}:{slot.Id}");
+                nodes.Add(new GraphNodeSnapshot(composed, compose.Kind, compose.Name, output.X - 100, output.Y, compose.PortType, compose.PortCategory));
+                for (var lane = 0; lane < lanes.Count; lane++)
+                    edges.Add(new(ParticleValue(lanes[lane], output.X - 200, output.Y), composed, compose.InputPorts[lane].Id, null));
+                edges.Add(new(composed, id, null, compose.OutputPorts![0].Id));
+            }
             outputs.Add(new(id, slot.Id, slot.Width, slot.Space, offset));
             offset += slot.Width;
         }

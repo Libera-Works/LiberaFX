@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -201,6 +202,43 @@ void materialPin()
     require(model.textures.size() == 2 && model.textures[0].name == "Base" && model.textures[1].name == "Mask");
     require(model.inputs.size() == 3 && model.inputs[0].id == "Glow" && model.inputs[1].id == "Fade" &&
         model.inputs[2].id == "position");
+}
+
+// #300 stage 6: the parameters of every instance: contiguous channels, a gap holds zeros, a project default fills its place, a
+// value that is not finite becomes the default.
+void materialParameterBlocks()
+{
+    const auto read = [](const std::string& text, bool isSprite, MaterialParameters& out) {
+        auto root = liberafx::json::Value{};
+        require(liberafx::json::parse(text, root, nullptr));
+        auto reader = detail::Reader{};
+        const auto ok = detail::materialParameters(reader, root, "draw", isSprite, 23, out);
+        return ok ? std::string{} : reader.error.message;
+    };
+    const auto item = [](const std::string& list) { return "{\"materialParameters\":[" + list + "]}"; };
+    const auto glow = std::string{R"({"name":"studio.params/Glow","channel":32,"offset":19,"default":[1,2,3,4]})"};
+    const auto rim = std::string{R"({"name":"studio.params/Rim","channel":40,"default":[5,6,7,8]})"};
+    auto parameters = MaterialParameters{};
+    require(read("{}", true, parameters).empty() && parameters.empty() && parameters.endChannel() == 0);
+    require(read(item(rim + "," + glow), true, parameters).empty());
+    require(parameters.firstChannel == 32 && parameters.blocks.size() == 3 && parameters.endChannel() == 44 && parameters.names[1].empty() &&
+        parameters.names[2] == "studio.params/Rim");
+    double row[23]{};
+    for (auto index = 0; index < 23; ++index) row[index] = index;
+    row[20] = std::numeric_limits<double>::infinity();
+    float values[12]{};
+    parameters.write(row, values);
+    const float expected[12]{19, 2, 21, 22, 0, 0, 0, 0, 5, 6, 7, 8};
+    require(std::memcmp(values, expected, sizeof(values)) == 0);
+    // LIBERA FX's own ParticleTime: a model asks for it, a sprite always has it.
+    const auto time = std::string{R"({"name":"libera.params/ParticleTime","channel":16,"offset":15,"default":[0,0,0,0]})"};
+    require(read(item(time), false, parameters).empty() && parameters.firstChannel == 16);
+    require(read(item(time), true, parameters).find("libera.params/ParticleTime") != std::string::npos);
+    for (const auto* bad : {R"({"name":"a.params/B","channel":33,"offset":0,"default":[0,0,0,0]})", R"({"name":"a.params/B","channel":160,"default":[0,0,0,0]})",
+             R"({"name":"a.params/B","channel":32,"offset":20,"default":[0,0,0,0]})", R"({"name":"a.params/B","channel":32,"default":[0,0,0]})",
+             R"({"channel":32,"default":[0,0,0,0]})"})
+        require(!read(item(bad), true, parameters).empty());
+    require(read(item(glow + "," + glow), true, parameters).find("twice") != std::string::npos);
 }
 
 // #300: a wired engine parameter is named with its material; constant ones, placement inputs and kinds that are one draw
@@ -502,6 +540,7 @@ int main(int argc, char** argv)
 {
     rules();
     unmerged();
+    materialParameterBlocks();
     materialPin();
     procedural();
     decalRules();

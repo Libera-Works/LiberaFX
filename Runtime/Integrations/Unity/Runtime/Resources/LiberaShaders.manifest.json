@@ -580,6 +580,64 @@
       ]
     },
     {
+      "module": "gpu-instance-parameters",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuInstanceParameters.compute",
+      "bindings": [
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": -1
+        },
+        {
+          "name": "Order",
+          "engineName": "_Order",
+          "slot": -1
+        },
+        {
+          "name": "Channels",
+          "engineName": "_Channels",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "_Capacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "_OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Blocks",
+          "engineName": "_Blocks",
+          "slot": -1
+        },
+        {
+          "name": "Base",
+          "engineName": "_Base",
+          "slot": -1
+        },
+        {
+          "name": "Info",
+          "engineName": "_Info",
+          "slot": -1
+        },
+        {
+          "name": "Offsets",
+          "engineName": "_Offsets",
+          "slot": -1
+        },
+        {
+          "name": "Values",
+          "engineName": "_Values",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-metaball",
       "moduleVersion": 2,
       "profile": "compute",

@@ -423,6 +423,7 @@ auto sprite(Reader& reader, const json::Value& item, const std::string& path, Dr
             return reader.fail(path + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
     }
     if (!reader.renderGraph(item["renderGraph"], path, Kind::Sprite, draw) || !cpuRendererGpu(reader, item, path, draw, gpu_payload::RendererKind::Sprite) ||
+        !detail::materialParameters(reader, item, path, true, draw.renderGraph->stride(), draw.materialParameters) ||
         !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
         return false;
     const auto blend = item["blendMode"].string();
@@ -486,7 +487,9 @@ auto detail::unmergedReason(const Draw& draw) -> std::string
     }
     if (names.empty()) return {};
     return (path ? *path : draw.material) + ": animated material parameter " + names +
-        ": each effect has its own material, so its draws do not merge with other effects";
+        ": each effect has its own material, so its draws do not merge with other effects" +
+        // Sprites and models can pass the value with each instance instead.
+        (draw.kind == Kind::Decal ? "" : "; a material parameter on the Render Output (Libera Parameter in the material) keeps them merged");
 }
 
 // The Material pin merge: the card's Engine Material slots replace the model's slots of the same number, and the
@@ -526,7 +529,8 @@ auto model(Reader& reader, const json::Value& item, const std::string& path, Dra
 {
     draw.kind = Kind::Model;
     if (!common(reader, item, path, draw) || !reader.renderGraph(item["renderGraph"], path, Kind::Model, draw) ||
-        !cpuRendererGpu(reader, item, path, draw, gpu_payload::RendererKind::Model))
+        !cpuRendererGpu(reader, item, path, draw, gpu_payload::RendererKind::Model) ||
+        !detail::materialParameters(reader, item, path, false, draw.renderGraph->stride(), draw.materialParameters))
         return false;
     const auto& value = item["model"];
     const auto modelPath = path + ".model";

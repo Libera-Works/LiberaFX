@@ -617,6 +617,72 @@
       ]
     },
     {
+      "module": "gpu-instance-parameters",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuInstanceParameters.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuInstanceParameters.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": 0
+        },
+        {
+          "name": "Order",
+          "engineName": "_Order",
+          "slot": 1
+        },
+        {
+          "name": "Channels",
+          "engineName": "_Channels",
+          "slot": 2
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 3
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "pc.OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Blocks",
+          "engineName": "pc.Blocks",
+          "slot": -1
+        },
+        {
+          "name": "Base",
+          "engineName": "pc.Base",
+          "slot": -1
+        },
+        {
+          "name": "Info",
+          "engineName": "pc.Info",
+          "slot": -1
+        },
+        {
+          "name": "Offsets",
+          "engineName": "pc.Offsets",
+          "slot": -1
+        },
+        {
+          "name": "Values",
+          "engineName": "pc.Values",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-live-instances",
       "moduleVersion": 1,
       "profile": "compute",

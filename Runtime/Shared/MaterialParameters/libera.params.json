@@ -1,0 +1,21 @@
+{
+  // LIBERA FX's own material parameters (#300, docs/design/shared-materials.md, section 4): channels 0-19 of every
+  // particle instance, four per entry, in order. As with a project's list, an entry's place is its number: append only.
+  // Channels 20-31 are LIBERA FX's too and not for users (20 the particle's slot, 21 the effect's time).
+  // "sprite" / "model": the renderers that always pass it. "fill": the particle attribute each lane holds when a Model
+  // Renderer's Render Output asks for it.
+  "schemaVersion": 1,
+  "owner": "libera",
+  "parameters": [
+    { "name": "Color", "meaning": "The particle's colour from the Render Graph", "lanes": ["red", "green", "blue", "opacity"],
+      "default": [1, 1, 1, 1], "sprite": true, "model": true },
+    { "name": "FlipbookCurrent", "meaning": "The sprite sheet rectangle of the current frame", "lanes": ["left", "top", "width", "height"],
+      "default": [0, 0, 1, 1], "sprite": true },
+    { "name": "FlipbookNext", "meaning": "The sprite sheet rectangle of the next frame", "lanes": ["left", "top", "width", "height"],
+      "default": [0, 0, 1, 1], "sprite": true },
+    { "name": "FlipbookTime", "meaning": "Where the sprite animation is", "lanes": ["blend to the next frame (0-1)", "frame position", "frame count", "phase (0-1)"],
+      "default": [0, 0, 1, 0], "sprite": true },
+    { "name": "ParticleTime", "meaning": "The particle's age and its random number", "lanes": ["age in seconds", "age / lifetime (0-1)", "lifetime in seconds", "random (0-1)"],
+      "default": [0, 0, 0, 0], "sprite": true, "fill": ["age", "normalizedAge", "life", "seed"] }
+  ]
+}
