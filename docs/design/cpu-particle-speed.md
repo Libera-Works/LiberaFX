@@ -362,6 +362,14 @@ texture; when sorted, the material reads each instance's particle from the drawn
 - On the CPU path: sprites under a Render Texture target (slot or layer), a singular Draw Matrix, the Compatibility
   renderer and headless runs (no RenderingDevice), and `LIBERAFX_CPU_SPRITES_GPU=0`.
 - Bounds: see "Bounds" below.
+- **Download order** (#312): the drawn instances are downloaded at the start of the next frame, before that frame writes
+  the buffer, never between the write and the draw. A buffer that a frame reads in two ways without a write in between (a
+  copy, then a draw) can lose the device on Direct3D 12: Godot 4.8 takes a barrier's "before" stages only from commands
+  that wrote the buffer, its Direct3D 12 driver then falls back to "before: anything" with an exact "after", and Direct3D
+  12 refuses that barrier ("Close failed with error 0x80070057"). On Mobile nothing else shared the barrier, so every
+  CPU sprite lost the device there. The same order before a compute pass is valid only when that pass also waits for another
+  write (ours do). So a new download comes before the frame's write, or after the last use. The measured reach arrives one
+  frame later than before; the estimate and the 25 % margin cover that.
 - Settled on the way: without a timeline Godot's CPU path wrote the rect channels as 0; it now writes (0, 0, 1, 1) like
   Unreal, Unity and the kernel (materials draw both the same). The GPU procedural sprite shader named a variable
   `instance`, a Godot shading keyword, which failed to compile (render_target_smoke's distortion case logged it).

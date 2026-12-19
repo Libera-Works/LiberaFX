@@ -21,6 +21,7 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <utility>
 
 namespace liberafx::godot_adapter {
 namespace gpu_runtime_detail {
@@ -175,6 +176,9 @@ struct CpuSpriteGpu::State final {
     std::array<bool, 2> pending{};
     std::array<liberafx::CpuSpriteGpuBox, 2> pendingPositions{};
     liberafx::CpuSpriteGpuReachTracker reach;
+    // Render thread: the instances the last frame wrote, not downloaded yet.
+    struct Drawn { RID buffer; std::uint32_t instances = 0; liberafx::CpuSpriteGpuBox positions; };
+    Drawn drawn;
 
     auto parts() const -> std::uint32_t { return std::max(1u, config.parts); }
     auto sorted() const -> bool { return config.sortMode > 0 && config.sortMode < 5; }
@@ -472,8 +476,10 @@ struct CpuSpriteGpu::State final {
         const std::shared_ptr<State>& self);
     void recordModel(const RID& buffer, const RID& mirror, const CpuSpriteGpuFrame& frame, bool sortedFrame,
         const std::shared_ptr<State>& self);
-    void measure(const RID& buffer, std::uint32_t instances, const liberafx::CpuSpriteGpuBox& positions,
-        const std::shared_ptr<State>& self);
+    // #312: queues the download of the last frame's instances (drawn), before this frame writes the buffer. Never between
+    // this frame's write and its draw: on Direct3D 12 Godot's device is lost when a buffer is read in two ways (a copy,
+    // then a draw) with no write in between (docs/design/cpu-particle-speed.md, "Download order").
+    void measure(const RID& buffer, const std::shared_ptr<State>& self);
 };
 
 } // namespace gpu_detail

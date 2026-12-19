@@ -162,9 +162,10 @@ private:
 
 } // namespace cpu_sprite_gpu_detail
 
-void CpuSpriteGpu::State::measure(const RID& buffer, std::uint32_t instances, const liberafx::CpuSpriteGpuBox& positions,
-    const std::shared_ptr<State>& self)
+void CpuSpriteGpu::State::measure(const RID& buffer, const std::shared_ptr<State>& self)
 {
+    const auto last = std::exchange(drawn, Drawn{});
+    if (last.instances == 0 || last.buffer != buffer) return;
     auto slot = -1;
     {
         std::lock_guard<std::mutex> guard(lock);
@@ -172,13 +173,13 @@ void CpuSpriteGpu::State::measure(const RID& buffer, std::uint32_t instances, co
             if (!pending[index])
             {
                 pending[index] = true;
-                pendingPositions[index] = positions;
+                pendingPositions[index] = last.positions;
                 slot = static_cast<int>(index);
             }
     }
     if (slot < 0) return; // every download in flight: skip, never wait
     if (device->buffer_get_data_async(buffer, Callable(memnew(BoundsCallable(self, static_cast<std::uint32_t>(slot)))), 0,
-            instances * kLbInstanceBytes) != OK)
+            last.instances * kLbInstanceBytes) != OK)
     {
         std::lock_guard<std::mutex> guard(lock);
         pending[slot] = false;
@@ -196,6 +197,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     const auto buffer = server->multimesh_get_buffer_rd_rid(multiMesh);
     const auto mirror = config.model && mirrorMultiMesh.is_valid() ? server->multimesh_get_buffer_rd_rid(mirrorMultiMesh) : RID{};
     if (!buffer.is_valid() || (config.model ? !mirror.is_valid() || !bindModel(buffer, mirror) : !bindInstances(buffer))) return;
+    measure(buffer, self); // the last frame's instances, before anything of this frame writes them
     const auto batch = !frame.members.empty();
     if (batch)
     {
@@ -344,7 +346,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     device->compute_list_set_push_constant(list, push, 16);
     device->compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
     device->compute_list_end();
-    if (frame.positions.valid) measure(buffer, instances, frame.positions, self);
+    if (frame.positions.valid) drawn = {buffer, instances, frame.positions};
 }
 
 namespace cpu_sprite_gpu_detail {
@@ -430,7 +432,7 @@ void CpuSpriteGpu::State::recordModel(const RID& buffer, const RID& mirror, cons
     if (!mirrorPending.exchange(true) &&
         device->buffer_get_data_async(mirrorSeen, Callable(memnew(cpu_sprite_gpu_detail::MirrorCallable(self))), 0, 16) != OK)
         mirrorPending = false;
-    if (frame.positions.valid) measure(buffer, count, frame.positions, self);
+    if (frame.positions.valid) drawn = {buffer, count, frame.positions};
 }
 
 
