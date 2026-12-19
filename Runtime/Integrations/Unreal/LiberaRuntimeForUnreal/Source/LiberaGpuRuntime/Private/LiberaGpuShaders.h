@@ -458,6 +458,10 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     FRDGBufferRef extra, int32 instanceCount, const FVector& hostOrigin, FRDGBufferRef drawnSlots,
     FRDGBufferRef parameters, const FLiberaGpuFlowStep& step);
 
+/// #335: hides instanceCount instances of the primitive. A scene write that has nothing to draw must call it: the
+/// instances exist on the GPU only, so without a write they keep showing what they last held.
+void AddLiberaGpuInstanceSceneHide(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, int32 instanceCount);
+
 /// Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) for the built-in diagnostic draws.
 const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep();
 

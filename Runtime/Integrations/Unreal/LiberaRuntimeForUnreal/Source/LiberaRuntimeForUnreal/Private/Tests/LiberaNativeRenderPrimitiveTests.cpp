@@ -7,6 +7,8 @@
 #include "Engine/World.h"
 #include "Materials/Material.h"
 #include "Misc/AutomationTest.h"
+#include "PrimitiveSceneDesc.h"
+#include "PrimitiveSceneProxy.h"
 #include "RenderCommandFence.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaNativeRenderPrimitiveTest,
@@ -67,6 +69,26 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
         auto components = TArray<UInstancedStaticMeshComponent*>{};
         actor->GetComponents(components);
         TestEqual(TEXT("CPU instance rendering creates no ISM Component"), components.Num(), 0);
+
+        // #335: GPU-written instances have no copy on the CPU (the engine would upload it for every GPU write), and stay
+        // out of what reads instance transforms there (distance fields, Lumen's surface cache: engine asserts).
+        auto compute = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+        TestTrue(TEXT("GPU-written primitive registers"), compute->CreateForCompute(*owner, mesh, MakeArrayView(materials), 1000, 16));
+        if (const auto* proxy = compute->GetSceneDesc() ? compute->GetSceneDesc()->GetSceneProxy() : nullptr;
+            TestNotNull(TEXT("GPU-written proxy"), proxy))
+        {
+            TestTrue(TEXT("GPU-written instances have no CPU copy"), proxy->IsInstanceDataGPUOnly());
+            TestFalse(TEXT("GPU-written instances are not in the distance field scene"), proxy->AffectsDistanceFieldLighting());
+            TestFalse(TEXT("GPU-written instances are not in Lumen's surface cache"), proxy->IsVisibleInLumenScene());
+            TestTrue(TEXT("GPU-written instances stay visible to ray traced indirect light"), proxy->AffectsDynamicIndirectLighting());
+        }
+        TestEqual(TEXT("GPU-written capacity"), compute->GetAllocatedInstanceCapacity(), 1000);
+        TestTrue(TEXT("GPU-written instances count no CPU transfer"), compute->SubmittedBytes < 1000);
+        TestFalse(TEXT("GPU-written instances take no CPU update"), compute->Update(transforms, colors, FTransform::Identity));
+        if (const auto* proxy = primitive->GetSceneDesc()->GetSceneProxy())
+            TestFalse(TEXT("CPU instances keep their data"), proxy->IsInstanceDataGPUOnly());
+        compute->Remove();
+        compute.Reset();
 
         auto plane = MakeUnique<FLiberaNativeRibbonPrimitive>();
         TestTrue(TEXT("Ribbon descriptor registers without a Component"),

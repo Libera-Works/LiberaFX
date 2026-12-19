@@ -95,6 +95,9 @@ public:
         ERHIFeatureLevel::Type featureLevel)
         : FInstancedStaticMeshSceneProxy(description, featureLevel)
     {
+        // #335: Lumen's surface cache reads instance transforms on the CPU and asserts without them. GPU-written
+        // instances never had one there (their CPU copy was empty); ray traced Lumen still sees them.
+        if (IsInstanceDataGPUOnly()) bVisibleInLumenScene = false;
     }
 
     virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* view) const override
@@ -163,6 +166,7 @@ struct FLiberaNativeInstancedMeshPrimitive::FImpl
 {
     int32 CustomStride = 4;
     int32 ExtraStride = 0;
+    int32 GpuCapacity = 0; // #335: CreateForCompute; no instance data on the CPU
     struct FUploadBuffer
     {
         TArray<FRenderTransform> Transforms;
@@ -226,6 +230,16 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
     TConstArrayView<float> extraCustom, int32 extraStride)
 {
+    return CreateInstanced(owner, mesh, materials, worldTransforms, customData, primitiveTransform, particleValues,
+        extraCustom, extraStride, 0);
+}
+
+bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableComponent& owner,
+    UStaticMesh* mesh, TArrayView<TObjectPtr<UMaterialInterface>> materials,
+    TConstArrayView<FMatrix> worldTransforms, TConstArrayView<FLinearColor> customData,
+    const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
+    TConstArrayView<float> extraCustom, int32 extraStride, int32 gpuCapacity)
+{
     check(IsInGameThread());
     auto* actor = owner.GetOwner();
     auto* world = actor ? actor->GetWorld() : nullptr;
@@ -243,6 +257,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     Impl = MakeUnique<FImpl>();
     auto& impl = *Impl;
     impl.ExtraStride = extraStride;
+    impl.GpuCapacity = gpuCapacity;
     impl.CustomStride = 4 + extraStride + (particleValues.IsEmpty() ? 0 : 1);
     impl.Scene = world->Scene;
     impl.OwnerObject.Reset(&owner);
@@ -257,13 +272,14 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
         impl.Materials.Emplace(material.Get());
     }
 
-    auto instanceBuffers = FInstanceSceneDataBuffers{};
+    auto instanceBuffers = FInstanceSceneDataBuffers(/*InbInstanceDataIsGPUOnly=*/gpuCapacity > 0);
     auto writerTag = FInstanceSceneDataBuffers::FAccessTag(PointerHash(&instanceBuffers));
     auto view = instanceBuffers.BeginWriteAccess(writerTag);
     instanceBuffers.SetPrimitiveLocalToWorld(primitiveTransform.ToMatrixWithScale(), writerTag);
     view.InstanceLocalBounds.Add(FRenderBounds(impl.MeshBounds));
     view.NumCustomDataFloats = impl.CustomStride;
     view.Flags.bHasPerInstanceCustomData = true;
+    if (gpuCapacity > 0) view.NumInstancesGPUOnly = gpuCapacity;
     instanceBuffers.EndWriteAccess(writerTag);
     impl.InstanceDataProxy = MakeShared<FLiberaMutableInstanceDataSceneProxy, ESPMode::ThreadSafe>(
         MoveTemp(instanceBuffers), impl.CustomStride);
@@ -295,8 +311,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
         localBounds = impl.MeshBounds.GetBox();
     }
     const auto localBoxBounds = FBoxSphereBounds(localBounds);
-    impl.InstanceDataProxy->InitializeData(initialTransforms, initialCustomData,
-        primitiveTransform);
+    if (gpuCapacity == 0) impl.InstanceDataProxy->InitializeData(initialTransforms, initialCustomData, primitiveTransform);
 
     impl.SceneDesc.PrimitiveSceneData = &impl.SceneData;
     impl.SceneDesc.PrimitiveUObject = &owner;
@@ -330,6 +345,8 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     proxyDesc.bIsVisible = true;
     proxyDesc.bRenderInMainPass = true;
     proxyDesc.bIsInstancedStaticMesh = true;
+    // #335: the distance field scene reads instance transforms on the CPU and asserts without them.
+    if (gpuCapacity > 0) proxyDesc.bAffectDistanceFieldLighting = false;
     LiberaNativeRenderPrimitives::SetSortKeys(proxyDesc, Placement);
     LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
     auto* instancedProxy = new FLiberaInstancedStaticMeshSceneProxy(proxyDesc, world->Scene->GetFeatureLevel());
@@ -342,8 +359,8 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     impl.bAdded = true;
     impl.MaterialRefresh.Start(*instancedProxy, proxyDesc);
     impl.SlotHandle = LiberaNativeRenderTargets::RegisterStatic(world, Placement, impl.SceneData.SceneProxy);
-    LiveInstanceCount = worldTransforms.Num();
-    SubmittedBytes = uint64(LiveInstanceCount) *
+    LiveInstanceCount = gpuCapacity > 0 ? gpuCapacity : worldTransforms.Num();
+    SubmittedBytes = uint64(worldTransforms.Num()) *
         (sizeof(FRenderTransform) + sizeof(float) * impl.CustomStride) + sizeof(FTransform) +
         sizeof(FBoxSphereBounds) * 2;
     return true;
@@ -362,7 +379,7 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_InstancedMesh_UpdateMatrices);
     check(IsInGameThread());
-    if (!Impl || worldTransforms.Num() != customData.Num() ||
+    if (!Impl || Impl->GpuCapacity > 0 || worldTransforms.Num() != customData.Num() ||
         (!particleValues.IsEmpty() && particleValues.Num() != worldTransforms.Num()) ||
         extraCustom.Num() != worldTransforms.Num() * Impl->ExtraStride ||
         (!worldTransforms.IsEmpty() && Impl->CustomStride != 4 + Impl->ExtraStride + (particleValues.IsEmpty() ? 0 : 1)) ||
@@ -426,14 +443,9 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableCompo
 {
     check(IsInGameThread());
     if (capacity <= 0 || extraStride < 0 || extraStride > kLbMaxExtraFloats) return false;
-    // Zero-scale instances at the origin until the first GPU write hides or places them.
-    auto transforms = TArray<FTransform>{};
-    transforms.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), capacity);
-    auto colors = TArray<FLinearColor>{};
-    colors.Init(FLinearColor::Transparent, capacity);
-    auto extra = TArray<float>{};
-    extra.SetNumZeroed(capacity * extraStride);
-    if (!CreateWithInstances(owner, mesh, materials, transforms, colors, FTransform::Identity, {}, extra, extraStride)) return false;
+    // #335: no instance data on the CPU. With it the engine would upload all of it again for every GPU write, which
+    // then replaces it. New GPU Scene instances are hidden until the first write (FGPUScene::AddClearInstancesPass).
+    if (!CreateInstanced(owner, mesh, materials, {}, {}, FTransform::Identity, {}, {}, extraStride, capacity)) return false;
     // Without authored bounds (#133) they cover the world; a Fixed box replaces them.
     const auto world = SceneWideBounds();
     WorldBounds = world;
@@ -511,6 +523,7 @@ int32 FLiberaNativeInstancedMeshPrimitive::GetAllocatedInstanceCapacity() const
     {
         return 0;
     }
+    if (Impl->GpuCapacity > 0) return Impl->GpuCapacity;
     const auto* mutableProxy = static_cast<const FLiberaMutableInstanceDataSceneProxy*>(
         Impl->InstanceDataProxy.Get());
     return mutableProxy->GetAllocatedInstanceCapacity();

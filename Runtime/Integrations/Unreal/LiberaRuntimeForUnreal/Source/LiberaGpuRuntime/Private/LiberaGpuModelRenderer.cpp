@@ -10,6 +10,7 @@
 #include "LiberaGpuState.h"
 #include "GPUSceneWriter.h"
 #include "Misc/EngineVersionComparison.h"
+#include "Misc/ScopeExit.h"
 #include "PrimitiveSceneDesc.h"
 #include "SceneInterface.h"
 
@@ -211,6 +212,15 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
         write, FComputeShaderUtils::GetGroupCountWrapped(FMath::DivideAndRoundUp(instanceCount, 64)));
 }
 
+void AddLiberaGpuInstanceSceneHide(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, int32 instanceCount)
+{
+    if (instanceCount <= 0) return;
+    const auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * 4u),
+        TEXT("LiberaGpu.HiddenInstances"));
+    AddClearUAVPass(graph, graph.CreateUAV(instances), 0u);
+    AddLiberaGpuInstanceSceneWrite(graph, params, instances, nullptr, instanceCount, FVector::ZeroVector, nullptr, nullptr, {});
+}
+
 TArray<FString> ULiberaGpuEffectRuntime::GetModelSteps() const
 {
     auto steps = TArray<FString>{};
@@ -252,19 +262,22 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     // #274: weak, so a stopped effect's state and particle buffers go at once; the scene runs the write when it next
     // updates GPU Scene (a scene that is not drawn keeps it pending), which must not keep them alive.
     auto weakState = TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>(State);
+    const auto primitiveInstances = GetStepInstanceCount(flowId);
     PRAGMA_DISABLE_DEPRECATION_WARNINGS // Experimental since 5.6; Engine/Plugins/PCG uses it the same way.
     scene->UpdatePrimitiveInstancesFromCompute(primitive, FGPUSceneWriteDelegate::CreateLambda(
-        [weakState, flowId, cameraInverseView, cameraOrigin, cameraProjection, time](FRDGBuilder& graph,
+        [weakState, flowId, cameraInverseView, cameraOrigin, cameraProjection, time, primitiveInstances](FRDGBuilder& graph,
             const FGPUSceneWriteDelegateParams& params)
     {
+        if (params.PersistentPrimitiveId == uint32(INDEX_NONE) || params.InstanceSceneDataOffset == uint32(INDEX_NONE)) return;
+        // #335: a write without particles shows nothing, instead of the instances of an earlier frame.
+        auto written = false;
+        ON_SCOPE_EXIT { if (!written) AddLiberaGpuInstanceSceneHide(graph, params, primitiveInstances); };
         const auto state = weakState.Pin();
         if (!state) return;
         const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; });
         const auto count = state->Capacity;
-        if (!step || count <= 0 || params.PersistentPrimitiveId == uint32(INDEX_NONE) ||
-            params.InstanceSceneDataOffset == uint32(INDEX_NONE))
-            return;
-        // Write only from the particles of the current scope; a sealed or adopted buffer keeps last frame's instances.
+        if (!step || count <= 0) return;
+        // Write only from the particles of the current scope, not from a sealed or adopted buffer.
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
         if (!consumer || !consumer->Owner->ParticleBuffer()) return;
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RendererInstances");
@@ -298,6 +311,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         }
         const auto parameters = AddLiberaGpuInstanceParameters(graph, *step, outputs, count, parts, false, order, sorted); // #300
         AddLiberaGpuInstanceSceneWrite(graph, params, instances, extra, instanceCount, state->HostOrigin, nullptr, parameters, *step);
+        written = true;
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     return true;

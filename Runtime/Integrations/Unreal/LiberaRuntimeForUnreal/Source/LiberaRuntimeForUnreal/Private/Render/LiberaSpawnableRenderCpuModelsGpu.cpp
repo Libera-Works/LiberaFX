@@ -191,7 +191,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
     primitive.SetComputeBounds(bounds);
     primitive.SetVisible(visible);
     primitive.LiveInstanceCount = count;
-    // False only while the new primitive has no scene proxy yet (its zero-scale instances draw nothing).
+    // False only while the new primitive has no scene proxy yet (new instances are hidden until the first write).
     sprites.Write(primitive.GetScene(), primitive.GetSceneDesc(), batch.GpuSpriteCapacity, frame);
     batch.ModelRoute = TEXT("instanced-gpu");
     return true;

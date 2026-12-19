@@ -929,7 +929,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     }
     primitive.SetVisible(visible);
     primitive.LiveInstanceCount = sprites.InstanceCount(count);
-    // False only while the new primitive has no scene proxy yet (its zero-scale instances draw nothing).
+    // False only while the new primitive has no scene proxy yet (new instances are hidden until the first write).
     sprites.Write(primitive.GetScene(), primitive.GetSceneDesc(), batch.GpuSpriteCapacity, frame);
     return true;
 }

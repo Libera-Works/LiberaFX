@@ -64,6 +64,8 @@ public:
     // GPU-written instances (GPU Model Renderer): capacity empty instances and 4 custom data floats,
     // whose transforms and colours a compute shader writes into the GPU Scene each frame. The
     // primitive bounds cover the world: the instances are culled one by one on the GPU.
+    // #335: the instances exist on the GPU only (docs/design/gpu-children.md §10). The engine hides them
+    // until the first write; Update and UpdateMatrices refuse such a primitive.
     bool CreateForCompute(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
         TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity, int32 extraStride = 0);
     int32 GetCustomDataFloats() const;
@@ -84,7 +86,7 @@ public:
     void SetLodFade(const FVector3f& stored);
     void Remove();
     ~FLiberaNativeInstancedMeshPrimitive();
-    int32 GetAllocatedInstanceCapacity() const;
+    int32 GetAllocatedInstanceCapacity() const; // CreateForCompute: its capacity, held on the GPU only
     bool HasSceneProxy() const;
     // #135: the world time of the last frame a view drew this primitive (frustum and occlusion passed; negative =
     // never); written by the renderer, read on the game thread.
@@ -96,6 +98,12 @@ public:
     FLiberaDrawPlacement Placement;
 
 private:
+    // gpuCapacity > 0: that many instances without data on the CPU, instead of worldTransforms.
+    bool CreateInstanced(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+        TArrayView<TObjectPtr<UMaterialInterface>> materials,
+        TConstArrayView<FMatrix> worldTransforms, TConstArrayView<FLinearColor> customData,
+        const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
+        TConstArrayView<float> extraCustom, int32 extraStride, int32 gpuCapacity);
     struct FImpl;
     TUniquePtr<FImpl> Impl;
 };

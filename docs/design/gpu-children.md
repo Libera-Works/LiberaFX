@@ -309,6 +309,31 @@ the dead instances were only 0.15 ms (the viewport's GPU time 0.37 → 0.05 ms);
 the instance rows and sprite channels of dead slots most of the remaining 0.9 ms. What is left is the simulation and the
 Render Graph, which still run over every slot (#309, plan: `gpu-live-particles.md`).
 
+## 10. Unreal: GPU-written instances have no CPU copy (#335) — built
+
+Unreal draws GPU sprites and models, and CPU sprites and models on the GPU path, as one instanced scene primitive whose GPU
+Scene instances a compute shader writes (`FLiberaNativeInstancedMeshPrimitive::CreateForCompute`). The primitive used to hold
+the same instances on the CPU too, as empty placeholders. Every GPU write marks the primitive's instance data as changed, so the
+engine uploaded all placeholders again, every frame, and the write then replaced them.
+
+Now the primitive is created with GPU-only instance data (`FInstanceSceneDataBuffers(true)`, `NumInstancesGPUOnly`), as the
+engine's own procedural instances are. The rules that follow from it:
+
+- **Nothing shows before the first write.** The engine marks the GPU Scene instances of a new primitive as hidden
+  (`FGPUScene::AddClearInstancesPass`), also in slots another primitive just left. Nothing is uploaded at creation.
+- **A write that has nothing to draw must hide the instances** (`AddLiberaGpuInstanceSceneHide`): the effect stopped, or its
+  particles are gone. The upload did that by accident; without it the last picture would stay.
+- **A frame without a write keeps the instances** (a paused effect, a draw no view sees, #135).
+- **Out of what reads transforms on the CPU.** The distance field scene and Lumen's surface cache assert on GPU-only instances.
+  These primitives do not enter them. They never contributed there: the placeholders had scale 0. Hardware ray tracing reads
+  GPU Scene and is as before.
+- Bounds come from LIBERA FX (the scene-wide box, the measured box, a Fixed box), never from the instances. There is no LOD
+  choice per instance.
+
+5.8 and 5.9 have the same interface; there is no version check.
+
+Godot and Unity never had the upload: their instance buffers are filled once, when they are made.
+
 ## 7. Tests
 
 - Batched against unbatched (`disabled`): the same particles bit for bit for 1 / 4 / 16 instances, including
@@ -319,6 +344,9 @@ Render Graph, which still run over every slot (#309, plan: `gpu-live-particles.m
   (Godot), `LiberaGpuPoolVerification` (Unity): 16 effects × 4 children hold the same bytes pooled and unbatched with
   fewer dispatches and shared pools; one effect made and destroyed every frame for 2 s allocates nothing once settled,
   and the emptied pool is freed after the hold.
+- #335: `Libera.Runtime.GpuOnlyInstances` (Unreal, pixels): nothing before the first write, also in reused GPU Scene slots; the
+  instances after it; nothing once the particles are gone; seen by a Lumen view with distance fields. `Libera.Runtime.Rendering.NativePrimitiveContracts`: no CPU copy, and
+  outside the distance field scene and Lumen's surface cache.
 - #295: `gpu_live_instances_smoke` (Godot): the same pixels as one instance per slot, the indirect count equal to the
   live particles of the same frame and every row past it zero, a mesh changed in place, a mesh with LODs.
   Two cameras on opposite sides of a View Depth sorted draw (`gpu-children-sorted.lfxp`, #285): each camera's copy draws
