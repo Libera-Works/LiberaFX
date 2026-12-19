@@ -1,6 +1,6 @@
 {
   "$comment": [
-    "Test impact map for Tools/Select-Tests.ps1. See .agents/skills/liberafx-local-test-suites/SKILL.md.",
+    "Test impact map for Tools/Select-Tests.py. See .agents/skills/liberafx-local-test-suites/SKILL.md.",
     "Every changed path is matched against every rule (union). A path that no rule matches selects @all (fail safe).",
     "A rule with an empty suite list marks a known path that no automated suite covers.",
     "Globs: ** spans folders, * stays inside one folder, ? is one character; matched against the repo-relative path, case-insensitive.",
@@ -91,7 +91,7 @@
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
         { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-TestSelection.ps1"] },
+        { "run": ["{python}", "Tools/Test-TestSelection.py"] },
         { "run": ["{python}", "Tools/Test-EngineLock.py"] },
         { "run": ["{python}", "Tools/Test-EngineLockCancel.py"] },
         { "run": ["{python}", "Tools/Test-EngineLockSlots.py"] },
@@ -212,7 +212,7 @@
       "parallel": true,
       "tier": "L3",
       "engine": "Unreal58",
-      "title": "The unreal suite on UE 5.8, in its own project with a copy of the plugin (pre-release: -AllEngineVersions -Unreal58Project; #246)",
+      "title": "The unreal suite on UE 5.8, in its own project with a copy of the plugin (pre-release: --all-engine-versions --unreal58-project; #246)",
       "requires": ["fixtures-regen"],
       "steps": [
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.py", "--repo", "{repo}", "--unreal-project", "{ueFiveEightProject}"] },
@@ -256,7 +256,7 @@
       "parallel": true,
       "tier": "L3",
       "engine": "Unity7",
-      "title": "The unity suite's verifications on Unity 7.0 (pre-release: -AllEngineVersions, or -Engines ...,Unity7; -Unity7Exe -Unity7Project; #241, #246)",
+      "title": "The unity suite's verifications on Unity 7.0 (pre-release: --all-engine-versions, or --engines ...,Unity7; --unity7-exe --unity7-project; #241, #246)",
       "requires": ["fixtures-regen"],
       "setup": ["native-build"],
       "steps": [
@@ -511,12 +511,13 @@
     },
     {
       "name": "Local CI (#313) and the tools it calls",
-      "globs": ["Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/TestSpecs.ps1", "Tools/Select-Tests.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py"],
+      "globs": ["Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py"],
       "suites": ["local-ci"]
     },
     {
       "name": "Test selection data, the feature graph and its page",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/TestSpecs.ps1", "Tools/Test-TestSelection.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-CrashDialogs.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "$comment": "The three .ps1 went with #315 stage 3; named so that a change that deletes or still edits them does not select everything.",
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-CrashDialogs.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {

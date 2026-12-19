@@ -151,11 +151,6 @@ $env:LIBERAFX_ENGINE_LOCK_OWNER_GODOT = & $spec.python $spec.bridge lock-enter $
 if ($LASTEXITCODE) { throw 'no lock' }
 if ($spec.child) { Start-Process -FilePath $spec.child[0] -ArgumentList @($spec.child | Select-Object -Skip 1 | ForEach-Object { "`"$_`"" }) -WindowStyle Hidden }
 [IO.File]::WriteAllText($spec.marker, '')
-if ($spec.releases) {
-    while (-not [IO.File]::Exists("$($spec.marker).go")) { Start-Sleep -Milliseconds 200 }
-    & $spec.python $spec.bridge lock-exit $spec.lock --owner-pid $PID
-    [IO.File]::WriteAllText("$($spec.marker).released", '')
-}
 while (Get-Process -Id $spec.test -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 500 }
 '''
 
@@ -497,13 +492,6 @@ def bridge(case: Case) -> None:
     if case.has('killed') or not case.is_locked_by('godot', 'waiter'):
         case.failures.append(f'[{case.label}] The lock changed hands although its holder still ran.')
     case.stop('waiter')
-
-    case.start('gives', 'godot', kind='bridge', releases=True)
-    case.wait_lock('godot', 'gives', 'the third script to take the lock')
-    case.flag('gives.go')
-    case.wait_holds('gives.released', 'the script to give its lock back')
-    if case.lock_file('godot').exists():
-        case.failures.append(f'[{case.label}] The lock stayed held after lock-exit.')
 
 
 CASES = {case.__name__: case for case in (slots, keep, measure, step, drain, race, stale, release, bridge)}

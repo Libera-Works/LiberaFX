@@ -15,6 +15,10 @@ Tools/liberatools/        the shared logic, one package, no command line of its 
   engine_run.py           what the runners share: which tests, a process with a time limit, results  (stage 2)
   unity_project.py        the Unity project: editor version, packages, staging the package           (stage 2)
   test_captures.py, test_skips.py, ue_automation_log.py, unity_template.py
+  test_selection.py       the impact map, the feature graph, which suites and tests a change needs   (stage 3)
+  suite_run.py            running the selected suites, side by side at the end, test-timing.json      (stage 3)
+  test_names.py           "godot:<smoke>,suite:<id>": reading names, naming the failed tests          (stage 3)
+  program_switches.py     the .NET switches a change to Tests/Program.cs touches                      (stage 3)
 Tools/<Verb-Name>.py      thin commands; they keep the name of the script they replace
 Tools/Test-<Name>.py      the checks, also under their old names
 .agents/skills/liberafx-local-test-suites/scripts/<name>.py   the suite runners and staging commands  (stage 2)
@@ -52,8 +56,8 @@ What a PowerShell script cannot get from a child process is solved like this:
   prints the holder's process id, which the script puts into `LIBERAFX_ENGINE_LOCK_OWNER_<ENGINE>`, so that its children run under the lock.
   While it waits, the bridge watches the script and ends without a lock when the script is gone.
 - **The error mode belongs to a process.** `SetErrorMode` works on the caller only; for the calling script the bridge sets the same value
-  with `NtSetInformationProcess(ProcessDefaultHardErrorMode)`, which is what `SetErrorMode` does inside. Undocumented, so a test checks it, and
-  it goes away with stage 3.
+  with `NtSetInformationProcess(ProcessDefaultHardErrorMode)`, which is what `SetErrorMode` does inside. Only `Select-Tests.ps1` needed that; it
+  went with stage 3.
 - **Objects** (a read Unreal log, skips, capture rows) come back as JSON.
 
 Then stage 2 ports the runners, which import the package directly and stop using the bridge; stage 3 `Select-Tests`; and so on. Each
@@ -78,6 +82,22 @@ Unity), `dotnet-results/summary.txt` and `times.txt`, the Unreal logs, and the l
   earlier run first, so an editor that never started cannot pass by it.
 - `LiberaShaderWarmup.cs` still names the old runner in a comment: its text is part of the Unity template's hash, so correct it with its next real change.
 - Still PowerShell, called by these scripts or the suites: `CreateRibbonSmokeFixture.ps1` and `RunGpuCanonical.ps1` (stage 5).
+
+## Stage 3: Select-Tests
+
+`Tools/Select-Tests.py` has the options of the old script as `--lower-case`. `test-impact.json` and `test-features.json`, the data of
+`--selection-json`, `test-timing.json`, the work folders, the log files and the build locks (`build-<hash>`) are unchanged, so old and new checkouts
+and the local CI work side by side.
+
+- **`Tools/Select-Tests.ps1` stays as a few lines that hand over** (`-IncludeEngines` becomes `--include-engines`). The running CI starts that name
+  in the commit under test, which may be older than this stage or newer. Stage 4 starts the Python script where a commit has it, and the file goes
+  when no batch holds commits from before stage 3. Comments in the engines' own sources still name the old options; they change with the next
+  real change there, because touching them runs the engine suites.
+- `Tools/Test-TestSelection.py` runs made-up suites through the real command: steps that fail in every way, setup, required suites, engine runs,
+  suites side by side and their cancelling. Nothing checked that part before.
+- Changed on purpose: a path that no rule maps now really runs every test. The old script selected every suite and then skipped the .NET, native and
+  engine ones, because the feature graph had no test for the path.
+- A program's output is read as UTF-8, or as the machine's code page where it is not valid UTF-8; the logs are UTF-8.
 
 ## Noted for stage 4
 

@@ -1,0 +1,447 @@
+"""Checks Tools/Select-Tests.py: what it selects, how it runs it, and the data it reads (#238).
+
+Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. This check fails when:
+- Runtime/CMakeLists.txt registers a test itself (add_test belongs in Runtime/tests/cmake/);
+- a registration file is not named after a feature of Tools/test-features.json, or that feature does not list it;
+- a test registered in a feature's file is missing from that feature's tests.ctest (shared.cmake is exempt);
+- a test a feature lists under tests.ctest is registered nowhere;
+- a test that reads compiler fixtures (registered inside an if(...LIBERAFX_RUNTIME_FIXTURE_ROOT...) block, with the root in its
+  command, or with LIBERAFX_RUNTIME_FIXTURE_ROOT or SKIP_RETURN_CODE 77 in its set_tests_properties) is not in its file's
+  liberafx_fixture_tests(...), so native-ctest would skip it silently (#255);
+- a native test reads an environment variable that no registration sets, so the checks behind it never run (#305);
+- changing one feature's registration file selects more than native ctest and this check (docs-links), or misses that feature's
+  tests; changing Runtime/CMakeLists.txt itself stops selecting every suite;
+- Tests/Program.cs has a layout Select-Tests cannot read, an args check naming no --switch literal, or a .NET test a feature
+  lists that no switch block registers (#260: a change to one block selects only its switches);
+- the other engine versions' suites (unreal-5.8, unity-7) run without --all-engine-versions, or do not follow their everyday suite
+  with it (#246);
+- --tests (named tests) or --selection-json (the selection as data), which the local CI builds on, stop working (#313), also under
+  the old name Select-Tests.ps1, which the CI's runner starts;
+- a run (here of made-up suites) forgets a suite, a step's checks or the failed tests' names, or passes when nothing ran (#305)."""
+import contextlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from liberatools import files, paths, program_switches, test_names, test_selection
+from liberatools.test_selection import FeatureGraph, ImpactMap, Request, Selection, is_cmake_name
+
+TOOLS = paths.REPOSITORY / 'Tools'
+SELECT = TOOLS / 'Select-Tests.py'
+REGISTRATIONS = sorted((paths.REPOSITORY / 'Runtime/tests/cmake').glob('*.cmake'))
+failures: list[str] = []
+graph, impact = FeatureGraph(TOOLS / 'test-features.json'), ImpactMap(TOOLS / 'test-impact.json')
+
+
+def check(condition: object, message: str) -> None:
+    if not condition:
+        failures.append(message)
+
+
+def read(path: Path | str) -> str:
+    return (paths.REPOSITORY / path).read_text(encoding='utf-8-sig')
+
+
+# --- The registration of native tests --------------------------------------------------------------------------------
+def registered_tests(text: str) -> list[str]:
+    return re.findall(r'add_test\(\s*NAME\s+([^\s)]+)', text)
+
+
+def calls(text: str, name: str) -> list[tuple[int, str]]:
+    """Where each call of a CMake command starts, and what stands between its brackets."""
+    found = []
+    for match in re.finditer(rf'\b{name}\s*\(', text):
+        depth, end = 1, match.end()
+        while depth and end < len(text):
+            depth += {'(': 1, ')': -1}.get(text[end], 0)
+            end += 1
+        found.append((match.start(), text[match.end():end - 1]))
+    return found
+
+
+def fixture_readers(text: str) -> set[str]:
+    ranges, stack = [], []
+    for line in re.finditer(r'^[ \t]*(if|endif)\s*\((.*)$', text, re.MULTILINE):
+        if line[1] == 'if':
+            stack.append((line.start(), 'LIBERAFX_RUNTIME_FIXTURE_ROOT' in line[2]))
+        elif stack:
+            start, reads = stack.pop()
+            ranges += [(start, line.start())] if reads else []
+    names = set()
+    for start, body in calls(text, 'add_test'):
+        if 'LIBERAFX_RUNTIME_FIXTURE_ROOT' in body or any(first <= start < last for first, last in ranges):
+            names.add(re.match(r'\s*NAME\s+(\S+)', body)[1])
+    for _, body in calls(text, 'set_tests_properties'):
+        if 'LIBERAFX_RUNTIME_FIXTURE_ROOT' in body or re.search(r'SKIP_RETURN_CODE\s+77', body):
+            names.update(re.split(r'\bPROPERTIES\b', body)[0].split())
+    return names
+
+
+def registrations() -> tuple[set[str], set[str]]:
+    """Checks the files; returns every registered and every fixture-labelled name."""
+    for name in registered_tests(read('Runtime/CMakeLists.txt')):
+        failures.append(f'Runtime/CMakeLists.txt registers {name}; register it in Runtime/tests/cmake/<feature>.cmake instead.')
+    registered, labelled = set(), set()
+    for file in REGISTRATIONS:
+        names, shown = registered_tests(read(file)), f'Runtime/tests/cmake/{file.name}'
+        registered.update(names)
+        if file.stem == 'shared':
+            continue
+        if file.stem not in graph.features:
+            failures.append(f'{shown} is not named after a feature of Tools/test-features.json.')
+            continue
+        check(shown in graph.features[file.stem]['paths'], f"Feature '{file.stem}' does not list {shown} in its paths.")
+        for name in names:
+            check('${' in name or name in graph.tests(file.stem, 'ctest'),
+                  f"{shown} registers {name}, but feature '{file.stem}' does not list it under tests.ctest.")
+
+    def is_registered(name: str) -> bool:
+        return any(is_cmake_name(pattern, name) for pattern in registered)
+    for feature in graph.features:
+        for name in graph.tests(feature, 'ctest'):
+            check(is_registered(name), f"Feature '{feature}' lists ctest {name}, which no Runtime/tests/cmake/*.cmake registers.")
+    # #255: the tests a registration file must label fixture, and the ones it labels.
+    for file in REGISTRATIONS:
+        shown = f'Runtime/tests/cmake/{file.name}'
+        own = {name for _, body in calls(read(file), 'liberafx_fixture_tests') for name in body.split()}
+        labelled |= own
+        for name in fixture_readers(read(file)):
+            # A generated name (a foreach over packages) is labelled by listing every name it makes.
+            check(any(is_cmake_name(name, label) for label in own) if '${' in name else name in own,
+                  f"{shown}: {name} reads compiler fixtures but is not in the file's liberafx_fixture_tests(...) (#255).")
+        for name in own:
+            check(is_registered(name), f'{shown} labels {name} fixture, but no file registers it.')
+    # #305: checks behind a variable nobody sets never run, and the test still passes.
+    text = '\n'.join(map(read, REGISTRATIONS))
+    for file in [file for file in (paths.REPOSITORY / 'Runtime/tests').rglob('*') if file.suffix in ('.cpp', '.h')]:
+        for variable in re.findall(r'getenv\("([A-Z0-9_]+)"\)', file.read_text(encoding='utf-8', errors='replace')):
+            check(re.search(rf'\b{variable}=', text),
+                  f'Runtime/tests/{file.name} reads {variable}, which no Runtime/tests/cmake registration sets: its checks never run (#305).')
+    return registered, labelled
+
+
+# --- What is selected ------------------------------------------------------------------------------------------------
+def selection(path: str, **request) -> Selection:
+    return Selection(paths.REPOSITORY, impact, graph, Request(paths=[path], **request))
+
+
+def selected(registered: set[str], labelled: set[str]) -> None:
+    # A few representative features: one plain, one inside the interop block, one with fixture-bound tests.
+    for feature in ('bake', 'live-game', 'cpu-particles'):
+        path = f'Runtime/tests/cmake/{feature}.cmake'
+        check((paths.REPOSITORY / path).is_file(), f'Missing {path}.')
+        found = selection(path)
+        own = graph.tests(feature, 'ctest')
+        # docs-links runs this check itself; nothing else (no engine, .NET or packaging suite) may come along, except the
+        # fixture-reading tests' suite and its fixtures when the feature has such tests (#255).
+        expected = {'native-ctest', 'docs-links', *(('fixtures-regen', 'native-fixture-ctest') if labelled & set(own) else ())}
+        check(set(found.selected) == expected, f'{path} selects {found.selected}; expected only {sorted(expected)}.')
+        check(set(own) <= set(found.scope['ctest']), f"{path} does not select its own tests {set(own) - set(found.scope['ctest'])}.")
+        check(len(found.scope['ctest']) < len(registered), f'{path} selects every ctest.')
+    everything = selection('Runtime/CMakeLists.txt')
+    for suite in ('native-ctest', 'dotnet-smoke', 'unreal', 'godot', 'unity', 'packaging-verify'):
+        check(suite in everything.selected, f'Runtime/CMakeLists.txt no longer selects {suite}.')
+    # #246: everyday runs use one version per engine; the others follow their everyday suite when asked for.
+    engines = ('Unreal', 'Godot', 'Unity', 'Unreal58', 'Unity7')
+    others = {'unreal-5.8', 'unity-7'}
+    check(not others & set(everything.selected), 'The other engine versions are selected without being asked for.')
+    check(others <= set(selection('Runtime/CMakeLists.txt', engines=engines).selected), 'The other engine versions do not follow their everyday suites.')
+    check(not others & set(selection('Runtime/Integrations/Godot/Tests/smokes.json', engines=engines).selected),
+          'A Godot-only change selects another engine version; Godot has one (4.8).')
+    # A path no rule knows selects everything; notes select nothing.
+    unknown = selection('some/new.thing')
+    check(set(impact.suites) - others == set(unknown.selected) and unknown.unmapped and not unknown.scope,
+          f'An unmapped path selects {unknown.selected} with only {unknown.scope}.')
+    check(not selection('AGENTS.md').selected, 'A change to the notes selects a suite.')
+
+
+
+def spread(folder: Path) -> None:
+    """How far a change spreads in a made-up graph: base <- middle <- top, and one feature that depends on nothing."""
+    def feature(name: str, *depends: str) -> dict:
+        return {'id': name, 'paths': [f'{name}/**'], 'dependsOn': list(depends), 'smoke': {'dotnet': [f'--{name}-s'], 'godot': [f'{name}_s']},
+                'tests': {'dotnet': [f'--{name}', f'--{name}-s', f'--{name}-view'], 'godot': [name, f'{name}_s']}, 'ui': [f'--{name}-view']}
+    data = {'features': [feature('base'), feature('middle', 'base'), feature('top', 'middle'), feature('other')], 'translations': {'Base': 'base'},
+            'layers': {'ui': ['**/*.axaml', 'Assets/Translations/**'], 'editor': ['**/Vm*'], 'compiler': [], 'runtime': ['**/*.cpp']},
+            'views': [{'paths': ['base/Mapped.axaml'], 'tests': ['--mapped'], 'driven': False}], 'sharedStyles': {'paths': ['App.axaml'], 'tests': ['--styles']},
+            'ownership': {'required': ['loose/**'], 'everything': ['loose/all.*']}}
+    file = folder / 'spread.json'
+    file.write_text(json.dumps(data))
+    made_up = FeatureGraph(file)
+    rules = [('All', test_selection.Globs(['**']), test_selection.Globs([]), ['dotnet-smoke', 'godot'])]
+    own_map = ImpactMap(TOOLS / 'test-impact.json')
+    own_map.rules = rules
+    every_base, smokes = ['--base', '--base-s', '--base-view'], ['--middle-s', '--top-s']
+    for path, dotnet, godot, note in (
+            ('base/a.cpp', every_base + smokes, ['base', 'base_s', 'middle_s', 'top_s'], ''), ('base/VmA.cs', every_base + smokes, [], ''),
+            ('middle/a.cpp', ['--middle', '--middle-s', '--middle-view', '--top-s'], ['middle', 'middle_s', 'top_s'], ''),
+            ('base/View.axaml', ['--base-view'], [], ''), ('base/Mapped.axaml', ['--mapped'], [], 'no_ui_test'), ('App.axaml', ['--styles'], [], ''),
+            ('Assets/Translations/Base.ja.json', ['--base-view'], [], ''), ('new/View.axaml', ['--styles'], [], 'unassigned'),
+            ('loose/a.cpp', None, None, 'unassigned'), ('loose/all.cpp', None, None, ''), ('loose/VmA.cs', None, [], 'unassigned')):
+        found = Selection(paths.REPOSITORY, own_map, made_up, Request(paths=[path]))
+        noted = [name for name in ('no_ui_test', 'unassigned') if getattr(found, name)]
+        check((found.scope.get('dotnet'), found.scope.get('godot')) == (None if dotnet is None else sorted(dotnet), godot) and noted == ([note] if note else []),
+              f'A change to {path} runs {found.scope} and notes {noted}.')
+
+
+def switch_blocks() -> None:
+    """#260: a change to Tests/Program.cs is narrowed to the switches of the changed blocks."""
+    known = graph.dotnet_switches()
+    blocks = program_switches.read_blocks(read(program_switches.PROGRAM).split('\n'), known)
+    if not blocks:
+        failures.append('Tests/Program.cs: the Program class has a layout program_switches.py cannot read; Select-Tests would run every '
+                        '.NET test for any change.')
+        return
+    for block in blocks:
+        check(block.names or not block.args_if, f'Tests/Program.cs lines {block.start}-{block.end}: an args check that names no --switch '
+              'literal; Select-Tests cannot narrow a change to it.')
+    for name in known - {name for block in blocks for name in block.tests}:
+        failures.append(f'A feature lists the .NET test {name}, which no Tests/Program.cs switch block registers.')
+    text = ['internal static class Program', '{', '    private static int Main(string[] args)', '    {',   # 1-4
+            '        if (args is ["--a"])', '        {', '            return A();', '        }',            # 5-8
+            '        Shared();',                                                                           # 9
+            '        if (args is ["--writer", var file])', '        {', '            Write(file);', '        }',   # 10-13
+            '    }', '    private static int Guarded(string[] args)', '    {',                             # 14-16
+            '        if (args is not ["--guard"])', '            return 1;', '        More();', '    }', '}']    # 17-21
+    for hunk, expected in (('@@ -7 +7 @@', {'--a'}), ('@@ -12 +12 @@', set()), ('@@ -19 +19 @@', {'--guard'}), ('@@ -7 +7,6 @@', None),
+                           ('@@ -9 +9 @@', None), ('@@ -3 +3 @@', None), ('@@ -8,1 +7,0 @@\n-            x', {'--a'}),
+                           ('@@ -9,3 +8,0 @@\n-        if (args is ["--gone"])\n-        {\n-        }', set()), ('@@ -8,1 +8,0 @@\n-        Other();', None)):
+        found = program_switches.changed_switches(hunk.split('\n'), text, {'--a', '--guard'})
+        check(found == expected, f'A change {hunk!r} of a Program.cs touches {found}, expected {expected}.')
+    check(program_switches.read_blocks(['class Other'], known) is None, 'A file without the Program class is no readable layout.')
+
+
+# --- Test names ------------------------------------------------------------------------------------------------------
+def names(folder: Path) -> None:
+    (folder / 'names.txt').write_text('godot:x\n\nunity:Two\n')
+    for texts, kind, expected in (   # several names of one kind stay several names, each once; every test of the kind wins
+            (['unreal:A.One,unreal:A.Two'], 'unreal', ['A.One', 'A.Two']), (['dotnet:--a,godot:x', 'dotnet:--b,dotnet:--a'], 'dotnet', ['--a', '--b']),
+            (['godot:x,godot:*,godot:y'], 'godot', ['*']), (['suite:unity,unity:One'], 'unity', ['*']), ([f"@{folder / 'names.txt'}"], 'unity', ['Two']),
+            (['suite:shader-sdk,dotnet:--a'], 'dotnet', ['--a', '--shader-sdk'])):
+        found = test_names.read_test_names(texts).tests.get(kind)
+        check(found == expected, f'The names {texts} give the {kind} tests {found}, expected {expected}.')
+    for text in ('nokind:x', 'godot', 'suite:'):
+        with contextlib.suppress(ValueError):
+            test_names.read_test_names([text])
+            failures.append(f'{text} is accepted as a test name.')
+
+
+def failed_names(work: Path) -> None:
+    """The failed tests a suite's files name, and the cases where only the whole suite can be blamed."""
+    os.environ['LIBERAFX_REQUIRE_NO_SKIPS'] = '1'
+
+    def unreal(result: str, *more: str) -> str:
+        return '\n'.join(['Found 2 automation tests', f'Test Completed. Result={{{result}}} Name={{x}} Path={{A.One}}', *more])
+    for suite, file, text, expected in (
+            ('dotnet-smoke', 'dotnet-results/summary.txt', '0 --good\n3 --bad timed out\n', ['dotnet:--bad']),
+            ('dotnet-smoke', 'dotnet-results/summary.txt', '3 --bad\n1 --documentation-names\n', []),
+            ('native-ctest', 'native/Testing/Temporary/LastTestsFailed.log', '3:abi_test\n12:vm_test\n', ['ctest:abi_test', 'ctest:vm_test']),
+            ('godot', 'godot/results.json', '[{"Smoke": "a", "Result": "FAIL"}, {"Smoke": "a", "Result": "FAIL"}, {"Smoke": "b", "Result": "PASS"}]', ['godot:a']),
+            ('unity', 'unity/results.json', '[{"Method": "A.Run", "Result": "FAIL"}]', ['unity:A.Run']),
+            ('unity', 'unity/results.json', '[{"Method": "A.Run", "Result": "FAIL"}, {"Method": "(shader warm-up)", "Result": "FAIL"}]', []),
+            ('unreal', 'ue-out/ue.log', unreal('Fail'), ['unreal:A.One']),
+            ('unreal', 'ue-out/ue.log', unreal('Success', 'LIBERA-SKIP [A.Two] {argument:x} none', 'LIBERA-SKIP [A.Three] {two-step:read} later'), ['unreal:A.Two']),
+            ('unreal', 'ue-out/ue.log', unreal('Fail', 'Test Started. Name={y} Path={A.Two}', 'Fatal error!'), ['unreal:A.One', 'unreal:A.Two']),
+            ('unreal', 'ue-out/ue.log', unreal('Fail', 'Fatal error!'), []), ('packaging-verify', 'x', '', [])):
+        path = work / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        found = test_names.failed_tests(suite, work, time.time() - 5)
+        check(found == expected, f'The failed tests of {suite} with {text!r} are {found}, expected {expected}.')
+        check(not test_names.failed_tests(suite, work, time.time() + 60), f'{suite}: a file of an earlier run names failed tests.')
+        files.remove_tree(work)
+    del os.environ['LIBERAFX_REQUIRE_NO_SKIPS']
+
+
+# --- The command -----------------------------------------------------------------------------------------------------
+def call(*arguments, command: tuple = (sys.executable, SELECT)) -> tuple[int, str]:
+    done = subprocess.run([str(word) for word in (*command, *arguments)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    return done.returncode, done.stdout.decode('utf-8', errors='replace').replace('\r\n', '\n')
+
+
+def as_data(folder: Path) -> None:
+    """#313: the local CI asks for the selection as data and hands the names back with --tests."""
+    file = folder / 'selection.json'
+    code, output = call('--paths', 'Runtime/tests/cmake/bake.cmake', '--selection-json', file)
+    data = json.loads(file.read_text(encoding='utf-8')) if file.is_file() else {'suites': [], 'tests': {}, 'why': []}
+    check(code == 0 and 'docs-links' in data['suites'] and set(graph.tests('bake', 'ctest')) <= set(data['tests'].get('ctest', []))
+          and any('Runtime/tests/cmake/bake.cmake' in why['files'] for why in data['why']),
+          f'--selection-json does not name the suites, the tests and the reason of a change to bake.cmake: {output}{data}')
+    code, output = call('--tests', 'godot:signal_value_smoke,suite:docs-links', '--show-commands')
+    check(code == 0 and re.findall(r'^  \[(.+?)\]', output, re.MULTILINE) == ['docs-links', 'fixtures-regen', 'godot'] and 'signal_value_smoke' in output,
+          f'--tests godot:signal_value_smoke,suite:docs-links does not select exactly these:\n{output}')
+    check(call('--tests', 'nokind:x')[0] == 1, '--tests accepts a name of an unknown kind.')
+    check(call('--tests', 'suite:nosuite')[0] == 1, '--tests accepts an unknown suite.')
+    # #305: --check fails when an entry of smokes.json / verifications.json is in no feature and not under "unassigned".
+    other = folder / 'features.json'
+    other.write_text(read('Tools/test-features.json').replace('"name": "draw_batching_timing_smoke"', '"name": "renamed_smoke"'), encoding='utf-8')
+    code, output = call('--check', '--features-path', other)
+    check(code == 1 and 'godot draw_batching_timing_smoke' in output, f'--check does not report a Godot smoke that no feature lists (exit {code}).\n{output}')
+    text = json.loads(read('Tools/test-features.json'))
+    text['ownership']['required'].append('LICENSE')
+    other.write_text(json.dumps(text), encoding='utf-8')
+    code, output = call('--check', '--features-path', other)
+    check(code == 1 and '\n  LICENSE' in output, f'--check does not report a file that belongs to no feature (exit {code}).\n{output}')
+
+
+def old_name(folder: Path) -> None:
+    """The local CI's runner starts Select-Tests.ps1 with the old options."""
+    if not shutil.which('pwsh'):
+        print('Test-TestSelection: the old name was not checked (no PowerShell here)')
+        return
+    script, file, specs = TOOLS / 'Select-Tests.ps1', folder / 'old.json', folder / 'specs.txt'
+    specs.write_text('ctest:abi_test\nsuite:docs-links\n')
+    powershell = ('pwsh', '-NoProfile', '-File', script)
+    code, output = call('-Tests', f'@{specs}', '-NoUncommitted', '-SelectionJson', file, command=powershell)
+    data = json.loads(file.read_text(encoding='utf-8')) if file.is_file() else {}
+    check(code == 0 and data.get('suites') == ['docs-links'] and data.get('tests') == {'ctest': ['abi_test']}, f'Select-Tests.ps1 as the CI calls it gives {code}: {data}{output}')
+    check(call('-Tests', 'nokind:x', command=powershell)[0] == 1, 'Select-Tests.ps1 does not give the exit code on.')
+    code, output = call(f"& '{script}' -Tests ctest:abi_test, suite:docs-links -AllEngineVersions", command=('pwsh', '-NoProfile', '-Command'))
+    check(code == 0 and '[docs-links]' in output and '[native-ctest]' in output, f'Select-Tests.ps1 does not take a PowerShell list:\n{output}')
+
+
+# --- Runs of made-up suites ------------------------------------------------------------------------------------------
+def python(code: str, **more) -> dict:
+    return {'run': ['{python}', '-c', code], **more}
+
+
+ENVIRONMENT = "import os; print('captures', bool(os.environ.get('LIBERAFX_TEST_CAPTURES')), 'strict', os.environ.get('LIBERAFX_REQUIRE_NO_SKIPS'))"
+WAIT = "import json, os; open(os.environ['LIBERAFX_LOCK_WAIT_LOG'], 'a').write(json.dumps({'waitSeconds': 1.5}) + '\\n')"
+SUITES = {
+    'first': {'tier': 'A', 'title': 'first', 'setup': ['once'], 'steps': [python("print('first ran')"), python(WAIT)]},
+    'second': {'tier': 'A', 'title': 'second', 'setup': ['once'], 'steps': [
+        python("print('second ran')"), python("print('covered')", skipIfSelected='first'), {'manual': 'look at {work}'}]},
+    'variables': {'tier': 'A', 'title': 'variables', 'steps': [
+        python("import os; open(os.environ['LIBERAFX_DATA_ROOT'] + '/made', 'w'); print('é data', os.environ['X'], flush=True)",
+               env={'LIBERAFX_DATA_ROOT': '{data}', 'X': '{ctestRegex}'}, expect=['{data}/made'], passPattern='^é data \\.$')]},
+    'exits': {'tier': 'B', 'title': 'exits', 'steps': [python('import sys; sys.exit(3)')]},
+    'says-fail': {'tier': 'B', 'title': 'says fail', 'steps': [python("print('x'); print('Result=Fail')", failPattern='^Result=Fail$')]},
+    'says-nothing': {'tier': 'B', 'title': 'says nothing', 'steps': [python("print('almost done')", passPattern='^done$')]},
+    'makes-nothing': {'tier': 'B', 'title': 'makes nothing', 'steps': [python("print('x')", expect=['{work}/nothing'])]},
+    'no-program': {'tier': 'B', 'title': 'no program', 'steps': [{'run': ['liberafx-no-such-program']}]},
+    'needs': {'tier': 'C', 'title': 'needs', 'requires': ['needed'], 'steps': [python("print('needs ran')")]},
+    'engine-needs': {'tier': 'C', 'title': 'engine needs', 'engine': 'Godot', 'requires': ['needed'], 'steps': [python('')]},
+    'needed': {'tier': 'B', 'title': 'needed', 'steps': [python("print('needed ran')")]},
+    'engine': {'tier': 'C', 'title': 'engine', 'engine': 'Godot', 'steps': [python(ENVIRONMENT), {'run': ['{python}', '-c', "print('{godotExe}')"]}]},
+    'side-a': {'tier': 'C', 'title': 'side a', 'parallel': True, 'setup': ['once'], 'steps': [python("print('side a ran')"), python(WAIT)]},
+    'side-b': {'tier': 'C', 'title': 'side b', 'parallel': True, 'setup': ['once'], 'steps': [python("print('side b ran')")]},
+    'godot': {'tier': 'C', 'title': 'fails beside others', 'parallel': True, 'steps': [
+        python("import pathlib, sys; p = pathlib.Path('{work}/godot'); p.mkdir(exist_ok=True); "
+               "(p / 'results.json').write_text('[{\"Smoke\": \"bad\", \"Result\": \"FAIL\"}]'); print('godot says why'); sys.exit(1)")]},
+    'side-waits': {'tier': 'C', 'title': 'side waits', 'parallel': True, 'steps': [python('import time; time.sleep(100)')]}}
+
+
+class Bench:
+    def __init__(self, folder: Path):
+        self.folder, self.work = folder, folder / 'work'
+        self.map = folder / 'map.json'
+        (folder / 'paths.json').write_text('{"GodotExe": "from the machine", "Unknown": "x"}')
+        os.environ['LIBERAFX_LOCAL_TEST_PATHS'] = str(folder / 'paths.json')
+
+    def run(self, suites: str, *arguments) -> tuple[int, str, dict[str, dict], dict]:
+        """A --run whose changed file selects the suites. Gives the exit code, the output, the rows and the failed tests."""
+        tiers = [{'id': tier, 'name': tier} for tier in 'ABC']
+        self.map.write_text(json.dumps({'tiers': tiers, 'setup': {'once': {'title': 'once', 'steps': [python("print('setup ran')")]}}, 'suites': SUITES,
+                                        'rules': [
+            {'name': 'All', 'globs': ['**'], 'suites': suites.split()}, {'name': 'Not this file', 'globs': ['*'], 'exclude': ['readme.*'], 'suites': ['exits']}]}),
+            encoding='utf-8')
+        for file in self.work.glob('test-timing*.json'):
+            file.unlink()
+        code, output = call('--run', '--map-path', self.map, '--work-root', self.work, '--paths', 'README.md', *arguments)
+        reports = sorted(self.work.glob('test-timing*.json'), key=lambda file: len(file.name))
+        report = json.loads(reports[0].read_text(encoding='utf-8')) if reports else {'suites': [], 'failedTests': {}}
+        check(not reports or re.fullmatch('[0-9a-f]{40}', report['commit']), f"The timing file names the commit {report.get('commit')}.")
+        return code, output, {row['Suite']: row for row in report['suites']}, report['failedTests']
+
+    def expect(self, suites: str, arguments: str, code: int, rows: str, *texts: str) -> tuple[str, dict[str, dict], dict]:
+        """rows: "suite=STATUS ..."; a text with a leading - must not be in the output."""
+        found_code, output, found, failed = self.run(suites, *arguments.split())
+        shown = ' '.join(f"{suite}={row['Status']}" for suite, row in found.items())
+        wrong = [text for text in texts if (text.removeprefix('-') in output) == text.startswith('-')]
+        check(found_code == code and shown == rows and not wrong,
+              f'A run of "{suites}" {arguments}: exit {found_code} (expected {code}), rows "{shown}" (expected "{rows}"), wrong texts {wrong}\n{output}')
+        return output, found, failed
+
+
+def runs(folder: Path) -> None:
+    bench = Bench(folder)
+    output, rows, _ = bench.expect('first second variables', '', 0, 'first=PASS second=PASS variables=PASS', 'first ran', 'second ran', '-\ncovered', 'é data .',
+                                   '[second] look at')
+    check(output.count('\nsetup ran') == 1, f'The setup two suites share ran {output.count(chr(10) + "setup ran")} times.')
+    check(rows.get('first', {}).get('LockWait') == 1.5 and rows.get('second', {}).get('LockWait') == 0, f'The lock waits of each suite: {rows}')
+    # #305: --only-suite runs every named suite and nothing else, and refuses a name it does not know.
+    bench.expect('', '--only-suite first,second', 0, 'first=PASS second=PASS', 'first ran', 'second ran')
+    bench.expect('first', '--only-suite second', 0, 'second=PASS', '-first ran', '\ncovered')
+    bench.expect('', '--only-suite first,nonsense', 1, '', 'Unknown suite in --only-suite: nonsense', '-first ran')
+    bench.expect('', '--only-suite engine', 1, 'engine=SKIP', 'engine did not run')
+    bench.expect('', '', 0, '', 'Nothing to run: no suite covers the changed paths (README.md)')
+    bench.expect('engine', '--engines None', 1, '', 'FAIL: nothing ran (--engines leaves out engine)')
+    bench.expect('engine', '', 1, 'engine=SKIP', 'nothing ran: every selected suite was skipped')
+    # Every way a step can fail; the run stops there.
+    for suite, text in (('exits', 'exited with 3'), ('says-fail', 'output matched failure pattern ^Result=Fail$'), ('says-nothing', 'output did not report success'),
+                        ('makes-nothing', 'expected output is missing'), ('no-program', 'did not start')):
+        _, rows, _ = bench.expect(f'first {suite} side-a', '', 1, f'first=PASS {suite}=FAIL', text, 'Stopped at the first failure.', '-side a ran')
+        check(text in rows.get(suite, {}).get('Detail', ''), f'{suite}: the detail is {rows.get(suite)}')
+    # Required suites run first, and only for a suite that runs.
+    output, _, _ = bench.expect('needs', '', 0, 'needed=PASS needs=PASS', 'needed ran', 'needs ran')
+    check(output.index('\nneeded ran') < output.index('\nneeds ran'), 'A required suite runs after the one that needs it.')
+    bench.expect('first engine-needs', '', 0, 'first=PASS needed=SKIP engine-needs=SKIP', 'only required by suites that will not run')
+    # Engine runs: the go-ahead, the captures, no silent skips, and the machine's paths.
+    bench.expect('engine', '--include-engines', 0, 'engine=PASS', 'captures True strict 1', 'from the machine', '(none saved)')
+    bench.expect('engine', '--include-engines --no-captures', 0, 'engine=PASS', 'captures False strict 1')
+    bench.expect('engine', '--include-engines --godot-exe given', 0, 'engine=PASS', 'given', '-\nfrom the machine')
+    (folder / 'paths.json').write_text('{}')
+    bench.expect('first engine', '--include-engines', 1, '', 'Cannot run: missing godotExe (pass --godot-exe)', '-first ran')
+
+
+def side_by_side(folder: Path) -> None:
+    """The shared setup runs once in the parent, each suite in a child of its own."""
+    bench = Bench(folder)
+    code, output, rows, _ = bench.run('first side-a side-b')
+    logs = {suite: (bench.work / f'logs/{suite}.log').read_text(encoding='utf-8') for suite in ('side-a', 'side-b')}
+    check(code == 0 and [row['Status'] for row in rows.values()] == ['PASS'] * 3 and set(rows) == {'first', 'side-a', 'side-b'} and output.count('\nsetup ran') == 1
+          and 'side a ran' in logs['side-a'] and 'side b ran' in logs['side-b'] and 'setup ran' not in ''.join(logs.values()) and rows['side-a']['LockWait'] == 1.5,
+          f'Two suites side by side: exit {code}, {rows}\n{output}')
+    bench.expect('side-a side-b', '--serial-engines', 0, 'side-a=PASS side-b=PASS', '\nside a ran')
+    # One fails: its failed tests are named, the one that holds no lock yet is stopped.
+    begin = time.monotonic()
+    code, output, rows, failed = bench.run('first godot side-waits')
+    check(code == 1 and failed == {'godot': ['godot:bad']} and '      godot says why' in output and 'cancelled' in rows.get('side-waits', {}).get('Detail', '')
+          and rows.get('godot', {}).get('Status') == 'FAIL' and time.monotonic() - begin < 60, f'A failure beside others: exit {code}, {rows}, {failed}\n{output}')
+
+
+def main() -> int:
+    registered, labelled = registrations()
+    selected(registered, labelled)
+    switch_blocks()
+    with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:
+        root = Path(scratch)
+        # Nothing is built here, so no need to wait for the machine's locks or to run under those of the run that started this.
+        os.environ['LIBERAFX_LOCK_DIR'] = str(root / 'locks')
+        for name in [name for name in os.environ if name.startswith('LIBERAFX_ENGINE_LOCK_OWNER_') or name in ('LIBERAFX_LOCK_WAIT_LOG', 'LIBERAFX_REQUIRE_NO_SKIPS', 'LIBERAFX_TEST_CAPTURES')]:
+            del os.environ[name]
+        spread(root)
+        names(root)
+        failed_names(root / 'failed')
+        as_data(root)
+        old_name(root)
+        for case in (runs, side_by_side):
+            (root / case.__name__).mkdir()
+            case(root / case.__name__)
+    for failure in failures:
+        print(f'FAIL: {failure}')
+    if not failures:
+        print(f'OK: {len(registered)} native tests registered per feature ({len(labelled)} labelled fixture); what one change selects, and runs of made-up suites.')
+    return 1 if failures else 0
+
+
+if __name__ == '__main__':
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors='backslashreplace')
+    sys.exit(main())

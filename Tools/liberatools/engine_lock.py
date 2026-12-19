@@ -469,11 +469,6 @@ class EngineLocks:
         if self._depth[name] == 0:
             self._release(name, self._slots.pop(name))
 
-    def release(self, engine: str) -> None:
-        """Gives back every slot the owner holds, whoever took them for it (for the bridge, which is a new process each time)."""
-        name = resolve_name(engine)
-        self._release(name, list(range(1, slot_count(name) + 1)))
-
     def _release(self, name: str, slots: list[int]) -> None:
         own = [slot for slot in slots if self._is_own(read_lock(slot_path(name, slot)))]
         self._give_back(name, own.copy())

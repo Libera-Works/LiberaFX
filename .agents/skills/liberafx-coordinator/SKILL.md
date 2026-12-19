@@ -25,17 +25,17 @@ Work goes in **batches of about five issues**, not "a slot frees up, start the n
 1. **Pick the batch.** Label **今やる** first, then **RC前** (`gh issue list --label <label>`); do not start issues the user has parked. About five issues, of similar size; issues that touch the same files go to one agent (for example #216 + #217, #215 + #227). Tell the user the batch.
    - **Every batch takes at least one of the small issues of #293** (node packs, #318 to #329; user, 2026-12-19). One is the minimum, not the size: take several together when they belong together (same files, or one is only useful or provable with the other), and split where a result must be seen first. Planned groups: #318 + #319; #320 + #321 + #322; #323 + #324; #326 alone (the prototype decides how to go on); then #327, #325, #328; #329 last.
 2. **Create the batch branch** from `main`: `git branch batch/<N> main`, and each agent's worktree from it: `git worktree add -q -b feat/<n>-<short> G:/libera_agent_test_work_space/wt<n> batch/<N>`.
-3. **Agents run quick tests only** (§2): `-Check -Base batch/<N>`, the .NET and native suites the selector picks, and the engine tests of what they changed, in their own copies. No full `-IncludeEngines` run per branch.
-4. **Integrate as each finishes**: rebase onto `batch/<N>` in the agent's worktree, `-Check -Base batch/<N>`, `git branch -f`/fast-forward `batch/<N>` to it (§4). Do not touch `main`, do not push.
+3. **Agents run quick tests only** (§2): `--check --base batch/<N>`, the .NET and native suites the selector picks, and the engine tests of what they changed, in their own copies. No full `--include-engines` run per branch.
+4. **Integrate as each finishes**: rebase onto `batch/<N>` in the agent's worktree, `--check --base batch/<N>`, `git branch -f`/fast-forward `batch/<N>` to it (§4). Do not touch `main`, do not push.
 5. **Timebox** (about half a day): an issue that is not done by then commits its progress at a clean boundary and moves to the next batch; the rest of the batch does not wait for it.
-6. **When every issue of the batch is in**: rebase `batch/<N>` onto `main` (normally a no-op), run `Select-Tests -Base main -Run -IncludeEngines` **once** (a lighter-model sub-agent may run it). It runs **one version per engine** (the default `-Engines`): Unreal 5.9, Unity 6.3 LTS, Godot 4.8. Do not add Unity 7.0 or other versions to a batch run; every supported version runs only in the pre-release run (`-AllEngineVersions`; see *Engine versions* in `liberafx-local-test-suites`, #246). In the report, give the captures folder and the image counts the run prints at the end (`<work>/captures`, #279), so the user can look at what the engines drew, and the engine image comparison table printed after it (how far the three engines' pictures of one scene differ, and the change since the last full run). On a failure, the feature graph (test → feature → files) points at the issue; send it to that issue's agent (or a fresh fork), fix on the batch branch, rerun the failed suites, then the full run once more if engine code changed.
+6. **When every issue of the batch is in**: rebase `batch/<N>` onto `main` (normally a no-op), run `Select-Tests --base main --run --include-engines` **once** (a lighter-model sub-agent may run it). It runs **one version per engine** (the default `--engines`): Unreal 5.9, Unity 6.3 LTS, Godot 4.8. Do not add Unity 7.0 or other versions to a batch run; every supported version runs only in the pre-release run (`--all-engine-versions`; see *Engine versions* in `liberafx-local-test-suites`, #246). In the report, give the captures folder and the image counts the run prints at the end (`<work>/captures`, #279), so the user can look at what the engines drew, and the engine image comparison table printed after it (how far the three engines' pictures of one scene differ, and the change since the last full run). On a failure, the feature graph (test → feature → files) points at the issue; send it to that issue's agent (or a fresh fork), fix on the batch branch, rerun the failed suites, then the full run once more if engine code changed.
 7. **Land**: `git merge --ff-only batch/<N>` on `main`, plain push, tick and close every issue of the batch (Japanese comments), file follow-ups, remove worktrees and branches, delete `batch/<N>`. Report the batch to the user, then pick the next one.
 
 ### 1.2 Keep work flowing (user, 2026-12-16)
 
 The main session never waits for everything to finish. The parts that used to stall a day, and what replaces them:
 
-- **Land each branch as it finishes**, not when the batch is complete: rebase it onto `batch/<N>`, `-Check`, fast-forward (§4). Then tell every agent still running "batch/<N> is now <sha>, rebase onto it before your final report" in one message each, so nobody waits for a big merge at the end.
+- **Land each branch as it finishes**, not when the batch is complete: rebase it onto `batch/<N>`, `--check`, fast-forward (§4). Then tell every agent still running "batch/<N> is now <sha>, rebase onto it before your final report" in one message each, so nobody waits for a big merge at the end.
 - **A finished agent with time left takes the next small piece** of the same batch (a follow-up it found, a test it could not write, the next 今やる issue in its area) on a new branch from the current `batch/<N>`, instead of stopping.
 - **The full run goes to a lighter-model sub-agent** (§1 step 6) with the previous run's script to adapt; main keeps answering the user and integrating meanwhile.
 - **After the push, CI goes to another light sub-agent** (`gh run watch`, failed-job summary). Main does not wait: it closes the issues, cleans up, and starts the next batch's agents at once. A CI failure comes back as a report and is fixed on `main` (hotfix) with the running batch rebased.
@@ -113,7 +113,7 @@ pwsh Tools/LocalCi.ps1 stop                      # after the current run; stop -
 
 ```
 Engine tests go through the local CI; do not start engines or take engine locks yourself.
-1. Commit; the tests without engines pass (Tools/Select-Tests.ps1 -Base batch/<N> -Run -Engines None).
+1. Commit; the tests without engines pass (python Tools/Select-Tests.py --base batch/<N> --run --engines None).
 2. Hand in: pwsh Tools/LocalCi.ps1 submit -Commit HEAD -Batch batch/<N> -By wt<n> -Note '<what>' -Tests godot:<smoke>,unreal:<test path>,unity:<Class.Method>
    The tests your change selects run anyway; -Tests adds to them. Exit 1 = nothing was queued (conflict, misspelt test): fix and repeat.
 3. Wait in the background: pwsh Tools/LocalCi.ps1 wait -Id <id>
@@ -141,11 +141,11 @@ Rules: format versions stay 1 (prerelease, no old-format readers); a new Core .c
 the Converter csproj lists files one by one; kLb prefix; no anonymous namespaces in Core; files < ~1000 lines;
 docs EN+JA, node reference, MCP descriptions, operator skill, Tools/test-features.json.
 <the hand-in block of §1.6>
-Tests without engines: Tools/Select-Tests.ps1 -Check -Base batch/<N>, then Select-Tests -Base batch/<N> -Run -Engines None.
+Tests without engines: python Tools/Select-Tests.py --check --base batch/<N>, then Select-Tests --base batch/<N> --run --engines None.
 Own engine copies (G:\libera_agent_test_work_space\t<n>, under the engine locks) only for what the CI cannot do, such as hunting a crash by hand;
 never stage into another agent's project.
 New scripts are Python (liberafx-local-test-suites, "Scripts are Python").
-No full -IncludeEngines run: the coordinator runs it once for the whole batch.
+No full --include-engines run: the coordinator runs it once for the whole batch.
 WIP-commit every ~30 turns (attribution line); no push, no merge, no issue edits.
 If short on turns, stop at a clean boundary with the plan committed. Report via SendMessage.
 ```
@@ -170,7 +170,7 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 2. Rebase in the agent's worktree (or a landing worktree at the agent's commit):
    `cd wt<n> && git status --short && git rebase batch/<N>`
 3. Resolve conflicts (common ones below), `git add`, `GIT_EDITOR=true git rebase --continue`.
-4. Check ownership **in the rebased worktree**: `pwsh -NoProfile -Command "./Tools/Select-Tests.ps1 -Check -Base batch/<N>"`. Run after the merge, it checks an empty diff and always says OK.
+4. Check ownership **in the rebased worktree**: `python Tools/Select-Tests.py --check --base batch/<N>`. Run after the merge, it checks an empty diff and always says OK.
 5. If the rebase merged two changes to the C ABI, engine code or `verifications.json`, ask the agent to re-run its quick tests on the rebased branch; the full engine run waits for the batch (§1 step 6).
 6. Integrate: `git checkout batch/<N> && git merge -q --ff-only <branch>` (from a worktree or with `git branch -f batch/<N> <branch>` when it is a fast-forward). No push yet: `main` and the push happen once per batch (§1 step 7, plain push, never force).
 7. When the batch lands, tick the boxes and close in Japanese:

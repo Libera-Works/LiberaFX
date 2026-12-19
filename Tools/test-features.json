@@ -1,6 +1,6 @@
 {
   "$comment": [
-    "Feature graph of LIBERA FX: drives test selection (Tools/Select-Tests.ps1) and the programmer-docs feature diagram (Tools/Write-FeatureGraph.py).",
+    "Feature graph of LIBERA FX: drives test selection (Tools/Select-Tests.py) and the programmer-docs feature diagram (Tools/Write-FeatureGraph.py).",
     "FILE LAYERS (layers): every changed file has a layer. ui = Views, axaml, translations, styles; editor = ViewModels; anything else (compiler, models, runtime, tests) is 'full'. The layer decides how far a change spreads (see below).",
     "  full   : all tests of the owning features (every kind), plus the smoke tests of every feature that depends on them.",
     "  editor : the .NET tests of the owning features, plus the .NET smoke tests of the features that depend on them. No ctest, no engine tests.",
@@ -12,8 +12,8 @@
     "views[]: per window / pane / view: paths (globs, may include translation files), tests (the .NET switches that drive it), driven (false when no test constructs the view: the listed tests are the closest ones and the view appears in the 'without a UI test' list), note.",
     "translations: Assets/Translations/<Prefix>.<lang>.json -> owning feature (uses that feature's ui tests; a feature without ui tests falls back to its dotnet smoke tests).",
     "sharedStyles: styles every view uses (EditorChrome.axaml, App.axaml); a change runs only these few representative UI suites.",
-    "ownership: required = areas where every tracked file must belong to a feature (checked by Select-Tests.ps1 -Check; an unowned file there is warned by name); everything = files that deliberately run every test (shared test harness); they are exempt from the check.",
-    "unassigned: switches/tests that are not part of any feature's suite (fixture writers, engine-bound runners, child processes, manual captures and measurements). Select-Tests.ps1 -Check fails when an entry of smokes.json or verifications.json is in neither a feature nor this list.",
+    "ownership: required = areas where every tracked file must belong to a feature (checked by Select-Tests.py --check; an unowned file there is warned by name); everything = files that deliberately run every test (shared test harness); they are exempt from the check.",
+    "unassigned: switches/tests that are not part of any feature's suite (fixture writers, engine-bound runners, child processes, manual captures and measurements). Select-Tests.py --check fails when an entry of smokes.json or verifications.json is in neither a feature nor this list.",
     "Node definitions (Assets/Nodes/*.json) are assigned to the feature that owns the node; generic math nodes belong to builtin-nodes."
   ],
   "schemaVersion": 2,

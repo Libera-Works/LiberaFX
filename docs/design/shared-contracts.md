@@ -266,7 +266,7 @@ names must not make the CLI ambiguous.
 |---|---|---|
 | namespace / assembly `LiberaGpu.Core` | 182 `.cs` (59 in `Gpu/`), 4 csproj references, `LiberaFx.slnx` | mechanical |
 | path `Gpu/LiberaGpu.Core/` in comments | 4 `.lsl`/`.shader.json` → 42 generated engine shaders (Unity `.compute`, Unreal `.usf`, Godot `.cpp`) | regenerate with `shaders`; **engine shader text changes, so one engine run per engine** |
-| docs and skills | 19 `.md`, 2 skills, `Tools/test-features.json`, `Tools/test-impact.json`, Godot `RunGpuCanonical.ps1`, `smokes.json`, Unity `verifications.json` | test-feature ownership must follow or `-Check` fails |
+| docs and skills | 19 `.md`, 2 skills, `Tools/test-features.json`, `Tools/test-impact.json`, Godot `RunGpuCanonical.ps1`, `smokes.json`, Unity `verifications.json` | test-feature ownership must follow or `--check` fails |
 | namespace `LiberaFx.Services.Compilation` | 421 files (75 own, about 200 tests, the rest in Views, ViewModels, Models and Tools) | mechanical; only if the CPU side is renamed too |
 | moving `Services/Compilation` into its own assembly | depends on `Models.Graph`, `Services.Gpu`, `Services.Assets`, `Services.Sprite` … | a dependency split, not a rename: large |
 | CI workflows | none name the projects directly (they build the solution and run `Select-Tests`) | |

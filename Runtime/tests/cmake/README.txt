@@ -3,7 +3,7 @@ Native test registration (#238)
 Runtime/CMakeLists.txt includes every *.cmake file in this folder when LIBERAFX_BUILD_TESTS is ON.
 Each file registers the native tests (add_executable, add_test, set_tests_properties) of one feature
 of Tools/test-features.json and is named after that feature's id; the feature lists the file in its
-paths. Tools/Select-Tests.ps1 therefore selects only that feature's tests (and the smoke tests of the
+paths. Tools/Select-Tests.py therefore selects only that feature's tests (and the smoke tests of the
 features that depend on it) when a registration changes, instead of every suite, which is what a change
 to Runtime/CMakeLists.txt itself selects.
 
@@ -25,5 +25,5 @@ A test that reads compiler fixtures (registered with LIBERAFX_RUNTIME_FIXTURE_RO
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT) block, or exiting 77 without them) is listed in the file's
 liberafx_fixture_tests(...), which gives it the ctest label fixture (#255). Select-Tests runs those in
 native-fixture-ctest, configured with the regenerated fixtures, and native-ctest leaves them out; a skip
-fails either suite, and Tools/Test-TestSelection.ps1 fails on an unlabelled fixture test.
+fails either suite, and Tools/Test-TestSelection.py fails on an unlabelled fixture test.
 CI's ASan step runs ctest -L fixture too (#260), so the label also puts a test under AddressSanitizer.

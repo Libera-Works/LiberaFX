@@ -16,46 +16,16 @@ _NAMES = {
     0xC0000135: 'DLL not found', 0xC0000139: 'entry point not found'}
 
 
-def disable_crash_dialogs(pid: int | None = None) -> None:
-    """For this process and the children it starts from now on; with pid, for that process instead (the PowerShell script
-    that called the bridge, until those scripts are ported)."""
-    if not WINDOWS:
-        return
-    if pid is None:
+def disable_crash_dialogs() -> None:
+    """For this process and the children it starts from now on."""
+    if WINDOWS:
         kernel32 = ctypes.WinDLL('kernel32')
         kernel32.SetErrorMode(kernel32.GetErrorMode() | _NO_DIALOGS)
-    else:
-        _disable_for_other_process(pid)
 
 
 def error_mode() -> int:
     """This process's error mode (Windows)."""
     return ctypes.WinDLL('kernel32').GetErrorMode()
-
-
-def _disable_for_other_process(pid: int) -> None:
-    from ctypes import wintypes
-    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
-    kernel32.OpenProcess.restype = wintypes.HANDLE
-    ntdll = ctypes.WinDLL('ntdll')
-    ntdll.NtQueryInformationProcess.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.ULONG, ctypes.c_void_p]
-    ntdll.NtSetInformationProcess.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.ULONG]
-    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    set_information, query_information, default_hard_error_mode = 0x0200, 0x0400, 12
-    process = kernel32.OpenProcess(set_information | query_information, False, pid)
-    if not process:
-        raise ctypes.WinError(ctypes.get_last_error())
-    try:
-        mode = wintypes.ULONG()
-        status = ntdll.NtQueryInformationProcess(process, default_hard_error_mode, ctypes.byref(mode), 4, None)
-        if status == 0:
-            # The kernel keeps SEM_FAILCRITICALERRORS inverted (1 = show the dialog); SetErrorMode turns it round.
-            mode.value = (mode.value | _NO_DIALOGS) & ~0x0001
-            status = ntdll.NtSetInformationProcess(process, default_hard_error_mode, ctypes.byref(mode), 4)
-        if status:
-            raise OSError(f'The error mode of process {pid} could not be set (status 0x{status & 0xFFFFFFFF:08X}).')
-    finally:
-        kernel32.CloseHandle(process)
 
 
 def crash_note(exit_code: int) -> str:

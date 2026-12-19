@@ -130,7 +130,7 @@ Later Unity additions:
 
 The particle data is checked equal across engines by the engine-parity suite, but the final picture (tonemapping,
 colour space, anti-aliasing, filtering, blending order) is each engine's own. After every full engine run
-(`Select-Tests -Run -IncludeEngines`), `Tools/Compare-EngineCaptures.py` compares the images the three engines drew of
+(`Select-Tests --run --include-engines`), `Tools/Compare-EngineCaptures.py` compares the images the three engines drew of
 this fixture, pair by pair. It only reports; it never fails a run.
 
 - Images: the visual check saves each view under one name in every engine (`visual-top`, `visual-side`,

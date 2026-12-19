@@ -52,7 +52,7 @@ jobs:
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          pwsh -NoProfile -File Tools/Select-Tests.ps1 -Check
+          python3 Tools/Select-Tests.py --check
           python3 Tools/Write-FeatureGraph.py --check
 
   authoring-acceptance:
