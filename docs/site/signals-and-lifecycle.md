@@ -120,9 +120,34 @@ The game ends an effect in one of two ways. They can look alike and mean differe
 * An instance cut off by the time does not fire its group's **Destroy (natural)**, because it did not end by itself.
 * `Stop` while an effect finishes is a plain Stop: no On Destroy.
 * For particles that live forever, give Finish a time, or call Stop.
-* A burst from [Event Points](point-sets.md#event-points) that the CPU counts is emission, so it stops too. GPU particles that count the events of GPU particles are still born, and waited for: a rocket in the air still bursts.
+* Bursts from [Event Points](point-sets.md#event-points) at the root stop too, on the CPU and on the GPU, from the first update after the call: a rocket in the air lives out its life and does not burst. When the effect ends by itself they are still born. To end with a burst, use [a Signal](#end-with-a-signal).
+* Spawnable instances that are already running are not stopped by Finish: they get **Owner Destroy (request)**, go on as they are built, and Finish waits for them.
 
 **Fade while finishing.** The node **Finish State** tells particles that the end has begun: **Is Finishing**, **Time Since Finish** in seconds and **Progress** from 0 to 1. It works in the stages of CPU and GPU particles and in Render Graphs, and every particle reads the same values. Multiply the alpha in a Render Graph by `1 - Progress` and the effect is gone exactly when the time of `Finish(seconds)` is over. Without a time, Progress runs over the longest time the particles at the root can still live; when that is not known it stays 0. Inside a Spawnable Group the values are those of the whole effect.
+
+<span id="end-with-a-signal"></span>
+### Ending an effect with a Signal
+
+Finish is the simple end: nothing new starts and the rest runs out. When the end is part of the effect, such as a projectile that explodes, let the game say what happened and let the graph end itself. Ending a loop is mainly the job of a Signal from the game.
+
+| The game wants | Use |
+| --- | --- |
+| A proper ending: the loop ends, something new plays, the effect is over | An **Input Signal** |
+| No more of it: let what is there run out, or fade within a time | `Finish()` or `Finish(seconds)` |
+| It gone now: a scene change, a pool taking it back | `Stop()` |
+
+Example, a projectile: launch, flight until the hit, explosion, end.
+
+1. Make three Spawnable Groups: *Launch* (a burst, with a **Life Time**), *Flight* (a continuous rate, no Life Time) and *Explosion* (a burst, with a **Life Time**).
+2. Wire **On Start** to a **Sequence**: its first output to *Launch*'s **Spawn**, its second through a **Delay** to *Flight*'s **Spawn**. This is the signal inside the effect.
+3. In *Flight*, add a **Spawn Input (Signal)** and wire it to **Force Current**. *Flight* now has an input that ends it, with its particles.
+4. Add an **Input Signal** `Hit` to the root and wire it to a second **Sequence**: first output to *Flight*'s new input, second output to *Explosion*'s **Spawn**.
+5. Leave **End automatically when idle** on. When the explosion is over nothing is left to do, and the effect ends naturally: **On Destroy** fires.
+
+The game plays the effect, moves it, and sends `Hit` ([Signals into the effect](game-io.md)).
+
+* If the game can send `Hit` before the Delay is over, wire the Sequence straight to *Flight*: a Signal does not reach an instance that is not there yet.
+* The loop keeps the effect alive because it keeps emitting. When the loop holds nothing that emits, only a model for example, turn **End automatically when idle** off and let the game call `Finish()` right after sending `Hit`: the explosion has started by then and plays to its end.
 
 <span id="limits"></span>
 ## Limits

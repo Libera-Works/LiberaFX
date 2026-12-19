@@ -288,7 +288,10 @@ the rest end, at the latest after the seconds; without them it waits until all
 has ended; Owner Destroy and On Destroy fire, 0 seconds included) or `Stop`
 (gone at once, neither fires). To fade out, wire **Finish State** (Is
 Finishing, Time Since Finish, Progress 0-1; CPU and GPU stages, Render Graphs)
-into a Render Graph's alpha as 1 - Progress. GPU particles at the root are
+into a Render Graph's alpha as 1 - Progress. After Finish nothing new is born
+at the root, event bursts included; for an ending that plays something (a hit, an
+explosion) wire an **Input Signal** that ends the loop and spawns the ending
+instead (signals-and-lifecycle, "Ending an effect with a Signal"). GPU particles at the root are
 waited for as long as their Lifetime allows;
 `libera_graph_compile_spawnable` returns that as `rootGpuLifetime`. When it is
 not known, give Finish a time and turn `AutoDestroyWhenIdle` off.

@@ -224,6 +224,16 @@ internal static class FinishTests
         var end = EndOf(session, 301 / 60.0, 10);
         Require(Math.Abs(end - 5 - FinishFixtures.AutoLife) < 0.02 && session.GameIoEvents.Select(item => item.PortName).SequenceEqual(["finished"]),
             $"The effect ends by itself when the explosion is over (at {end}).");
+
+        // With End automatically when idle off, the game calls Finish right after the signal.
+        using var manual = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph with { AutoDestroyWhenIdle = false }), library);
+        manual.Advance(0);
+        for (var frame = 1; frame <= 120; frame++) manual.Advance(frame / 60.0, 1 / 60.0);
+        manual.SendSignal(graph.Nodes.Single(node => node.Kind.Value == "InputSignal").Id);
+        manual.Finish(-1);
+        end = EndOf(manual, 2, 10);
+        Require(Math.Abs(end - 2 - FinishFixtures.AutoLife) < 0.02 && manual.GameIoEvents.Select(item => item.PortName).SequenceEqual(["finished"]),
+            $"Finish right after the signal lets the explosion play (until {end}).");
     }
 
     // The CPU evaluator follows the state it is given; the GPU Render Graph reads uniform 66 only where it is wired.

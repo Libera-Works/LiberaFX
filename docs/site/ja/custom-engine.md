@@ -129,7 +129,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 2. 単調増加でスケール前の時間とフレームの経過時間で **進める**：`advance(time, delta)`。`QueueRejected` が返ったら、イベントを取り出してから同じ時刻でもう一度進めます（最大 16 回）。`host::advanceRetrying(host, time, delta, drain)` がそのとおりに動きます。`host::advanceFrame(host, inputs, time, delta, drain)`（C ABI では `libera_frame_inputs_advance`）は 1〜3 を 1 回の呼び出しで行います。publish し、再試行つきで進め、最後に取り出します。C ABI では `drain` はライブラリのロックの外で呼ばれるので、その中から API を呼び戻してかまいません。GPU パーティクルの発生量は `host::scopeEmissionWindow`（`libera_spawnable_host_emission_window`）から取ります。スコープごとの発生終了がそこで適用されます。
 3. **出力を取り出す**：`popEvent`（ライフサイクル、生成、終了）、`popGameIoEvent`（ゲームプレイのコード向けの Output Signal とプロパティ）、CPU パーティクルのイベント、統計。
 4. **描く**：スコープごとに粒を読み、描画します（次のステップ）。エンジンにポストプロセスがあれば、ポストプロセスのエントリも読みます。
-5. **終える**：ゲームから終わらせるときは、後を任せる `finish(seconds)`（`libera_spawnable_host_finish`）か、すぐ止める `stop()` を使います（[Finish と Stop](signals-and-lifecycle.md#finish)）。ルートの終了が報告されたら、ホストを解放するかプールに戻します。**Finish の状態** ノードの値は `finishState()`（`libera_spawnable_host_finish_state`）で読めます。毎フレーム、GPU カーネルの `FinishTime`（終了中は時間 + 1、それ以外は 0）と `FinishProgress`、`libera_render_graph_set_finish_state` に渡します。
+5. **終える**：ゲームから終わらせるときは、後を任せる `finish(seconds)`（`libera_spawnable_host_finish`）か、すぐ止める `stop()` を使います（[Finish と Stop](signals-and-lifecycle.md#finish)）。ルートの終了が報告されたら、ホストを解放するかプールに戻します。**Finish の状態** ノードの値は `finishState()`（`libera_spawnable_host_finish_state`）で読めます。毎フレーム、GPU カーネルの `FinishTime`（終了中は時間 + 1、それ以外は 0）と `FinishProgress`、`libera_render_graph_set_finish_state` に渡します。`requested`（C では 1 つ目の値が 2）はゲームが Finish を呼んだという意味です。それ以降は、ルートの GPU システムのイベントスポーンに、イベントを取り込むビットを立てないでください。
 
 スレッド：ふつうの呼び出しは所有スレッドからだけで、並行には呼びません。入力と出力の区切りのあいだはホストをワーカーに渡せます（共有シミュレーション）。アダプターはこれで多くのエフェクトを複数コアに分けています。最初はシングルスレッドで始めてください。
 

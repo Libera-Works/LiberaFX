@@ -552,9 +552,8 @@ the largest bound, or that there is none.
 - Bounded: a constant, a random range, Lerp, Clamp, Min/Max, a curve (its table's range), Scalability (the largest
   tier), Select (both branches), arithmetic on those, custom attributes made of those. Update may shorten or limit
   Lifetime. Age advanced by its own step k x dt gives lifetime / smallest k.
-- Event children that the GPU counts are born after emission ended (the CPU cannot stop them, and a burst of a particle
-  that is still alive is part of its end): the last parent's bound + 0.1 s + their own. Children whose
-  events the CPU counts are emission and stop; this difference was there before.
+- Event children (`gpu-event-spawn.md`): §6.5. The package carries two bounds: for Finish the largest own bound, since
+  no child is born after it; for an automatic end the last parent's bound + 0.1 s + the child's own.
 - Not bounded: an input that comes from outside (game properties without limits, Fields, effect time), a division by a
   range that contains 0, Lifetime that grows every step, Age that is reset or held, no Update stage, fluids, and
   anything above 3,600 s, which is "forever" written as a number.
@@ -574,3 +573,19 @@ the quality level, never stored per particle. Inside a Spawnable Group they are 
 - GPU Custom Topology cannot read it (the converter says so).
 
 Shaders get (time + 1 while finishing, else 0; progress), so one float tells both whether and how long.
+
+### 6.5 Children of events
+
+After a Finish that the game called, nothing new is born at the root: no rate, no burst, no child of an event, whether
+the CPU or the GPU counts it. A rocket in the air lives out its life and does not burst. Both stop in the same step: an
+event of step n makes its children in step n + 1, so a Finish called after step n means that step n + 1 makes none.
+The CPU has stopped emission by then. For the GPU, `EffectFinishState::requested` (2 in the first value of
+`libera_spawnable_host_finish_state`) tells the engine not to set `kLbEventSpawnTakeEvents` for root systems any more.
+
+This is for the call only. When the effect ends by itself its children are still born and waited for. A Finish during an
+automatic end makes it a called one from there on. Spawnable instances are not ended by a Finish of the root: they hear
+Owner Destroy and go on as authored, their event children included.
+
+Finish is the simple end, closest to how effects without Signals are made. An effect that needs a proper ending gets it
+through a Signal from the game: launch, a signal inside the effect, a movement loop, the game's Signal, the explosion,
+the end (`docs/site/signals-and-lifecycle.md`).
