@@ -339,7 +339,7 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | Stage | Content | Tests | Meets |
 | --- | --- | --- | --- |
 | G1 | Model data becomes a graph: shapes and modifiers as nodes, both displays. One line only, same mesh as today. The recipe class is deleted | Equal vertices for all shapes and modifiers | Nothing in flight |
-| G2 | Geometry plan in Core: branches, **Merge**, groups, shared columns | Equal on every engine; no memory taken after the first frame | New Core files need the Unreal wrapper files |
+| G2 | Geometry plan: branches, **Merge**, groups, shared columns. First the library in Core, then the converter that writes plans and the callers that read them; the old procedural model functions go | Equal on every engine; no memory taken after the first frame; not slower than the old model | New Core files need the Unreal wrapper files |
 | G3 | **Copy to Points** and Point Sets as input and output, connected inputs allowed | Petals sample; loop refused | Point Set files. Check #193 |
 | G4 | **Sweep** along a curve | Tornado sample | None |
 | G5 | **Point Compute** | Shockwave sample; bits equal to Point Attributes | `LbPointRule.cpp` (also touched by stage 4) |
