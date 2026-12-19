@@ -78,7 +78,8 @@ public static class GraphValidator
                 string.IsNullOrWhiteSpace(node.Name) || !double.IsFinite(node.X) || !double.IsFinite(node.Y) ||
                 !definitions.TryGetValue(node.Kind, out var definition) ||
                 (node.IsPolymorphic && !GraphPolymorphism.TryFamily(node.Kind, out _)) ||
-                node.PortType != definition.PortType || node.PortCategory != definition.PortCategory ||
+                // An unknown node's definition is a guess from its wires; inside a group it keeps the type it was saved with.
+                (node.PortType != definition.PortType || node.PortCategory != definition.PortCategory) && !UnknownNodes.IsUnknown(definition) ||
                 (node.Kind == GraphNodeKind.FloatFCurve) != (node.Curve is not null) ||
                 ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup ||
                  CpuParticleSchema.HasChild(node.Kind) || GraphLayers.IsHidden(node.Kind)) != (node.ChildGraph is not null) &&
