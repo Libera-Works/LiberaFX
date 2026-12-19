@@ -58,6 +58,34 @@ The main session never waits for everything to finish. The parts that used to st
 ### 1.5 Close a batch when it gets long (user, 2026-12-17)
 
 A batch grows while it runs (bugs found on the way, new decisions). When it has run for about half a day or holds many more changes than it started with, close it: land only the items that are nearly done, move the rest (and new design work) to the next batch, run the full suite, push. A long batch delays every issue in it and makes the full run harder to read.
+### 1.6 Local CI: agents hand in, one runner tests (user, 2026-12-19)
+
+Decided; the tool is being built (see the issue "ローカル CI"). Until it lands, §1 step 3-4 and §4 apply as written. Why: agents
+fought over the engines, and a one-minute test waited up to an hour for a lock.
+
+- **Agents** build and run the tests that need no engine, then hand in their commit with the list of engine tests they want. They
+  do not run engines themselves.
+- **The runner is a script**, not an agent: queue, collecting, running and results are fixed steps. An agent is used only when a
+  failure cannot be traced to one change.
+- **Collecting:** when idle, the runner waits at most 15 minutes for more requests; what arrives during a run goes into the next one.
+- **The batch branch only moves to tested code.** Requests are put together on a candidate branch; green moves the batch branch. On
+  red, the change that caused it is taken out and its agent gets the failed tests and log excerpts; the rest is tested again and lands.
+- **Try runs** (one short engine test, not to be landed: crash hunts, looking at a picture) go between the collected runs.
+  **Timings** run through the same queue, with nothing else running.
+- The coordinator still reads every diff (§4 step 1), while the tests run.
+
+**What the next piece of work starts from**, while the last one is being tested (never from `main`):
+
+| Next work | Start from |
+|---|---|
+| Independent of what is being tested | the current batch branch (tested code) |
+| Continues the agent's own piece, or touches the same files | the agent's own handed-in commit (stacked) |
+| Touches the same files as another agent's waiting request | pick other work, or stack on that request |
+
+- Hand in small pieces. The hand-in itself tries the merge with the batch branch and the waiting requests and reports a conflict at once.
+- After a red result the agent first fixes the handed-in piece, then rebases the stacked work onto it. Stacked work stops only when the fix
+  changes a design it builds on.
+
 ## 2. The agent brief
 
 Use `subagent_type: fork` so the agent inherits the conversation. The brief still states everything the agent must do, because the summary of a long session drops details. Template:
