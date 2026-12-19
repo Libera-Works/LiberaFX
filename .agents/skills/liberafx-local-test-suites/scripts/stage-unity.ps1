@@ -3,34 +3,20 @@
 # Usage: stage-unity.ps1 -Repo <repository> -UnityProject <isolated project> [-NativeDll <liberafx_native.dll>]
 #        [-UnityExe <Unity.exe>] [-Template auto|none|rebuild] [-TemplateMaxAgeDays 7]
 # With -UnityExe, a project that has no Library yet (a new copy, or a folder that does not exist) is first seeded from
-# the warmed template of that editor version (UnityLibraryTemplate.psm1, #238), which is built first when it is missing,
+# the warmed template of that editor version (Tools/liberatools/unity_template.py, #238), which is built first when it is missing,
 # stale or marked broken (about 45 minutes, once per editor version). A project whose Packages/manifest.json would differ
 # from the template's after staging is not seeded. -Template none never seeds; rebuild builds a new template first.
 param([Parameter(Mandatory)] [string]$Repo, [Parameter(Mandatory)] [string]$UnityProject, [string]$NativeDll = "",
     [string]$UnityExe = "", [ValidateSet('auto', 'none', 'rebuild')] [string]$Template = 'auto', [int]$TemplateMaxAgeDays = 7)
-Import-Module (Join-Path $PSScriptRoot 'UnityLibraryTemplate.psm1') -Force
-if ($Template -ne 'none' -and $UnityExe -and -not (Test-Path -LiteralPath (Join-Path $UnityProject 'Library'))) {
-    $editor = Get-UnityEditorVersion $UnityExe
-    $manifestFile = Join-Path $UnityProject 'Packages\manifest.json'
-    $reason = ''
-    $useTemplate = $null
-    if (-not $editor) { "No template: cannot tell the editor version of $UnityExe" }
-    else {
-        $useTemplate = if ($Template -eq 'auto') { Get-UnityTemplate $editor $TemplateMaxAgeDays ([ref]$reason) }
-        if (-not $useTemplate) {
-            "Unity $editor template: $(if ($reason) { $reason } else { 'rebuild requested' }); building it"
-            $useTemplate = New-UnityTemplate -UnityExe $UnityExe -Repo $Repo -NativeDll $NativeDll
-        }
-        if ((Test-Path -LiteralPath $manifestFile) -and (Get-UnityManifestHashAfterStaging $manifestFile $editor) -ne $useTemplate.manifestHash) {
-            "Not seeded from the template: this project's Packages/manifest.json differs from the template's"
-            $useTemplate = $null
-        }
-    }
-    if ($useTemplate) {
-        $watch = [Diagnostics.Stopwatch]::StartNew()
-        Copy-UnityTemplate $useTemplate $UnityProject
-        "Seeded $UnityProject from the Unity $editor template $($useTemplate.path) in $([Math]::Round($watch.Elapsed.TotalSeconds))s"
-    }
+# The shared logic is Python (Tools/liberatools, #315); this script calls it through the bridge until it is ported too.
+$python = if ($IsWindows) { 'python' } else { 'python3' }
+$bridge = Join-Path $PSScriptRoot '../../../../Tools/LiberaToolsBridge.py'
+if ($Template -ne 'none' -and $UnityExe) {
+    $seed = @('unity-seed', '--unity-exe', $UnityExe, '--repo', $Repo, '--project', $UnityProject, '--max-age-days', $TemplateMaxAgeDays)
+    if ($NativeDll) { $seed += @('--native-dll', $NativeDll) }
+    if ($Template -eq 'rebuild') { $seed += '--rebuild' }
+    & $python $bridge @seed
+    if ($LASTEXITCODE) { throw 'The project could not be seeded from a template.' }
 }
 $src = Join-Path $Repo "Runtime\Integrations\Unity"
 $dst = Join-Path $UnityProject "Assets\LiberaFx"
@@ -79,8 +65,9 @@ if (Test-Path -LiteralPath $manifestPath) {
     $added = @()
     $versionFile = Join-Path $UnityProject 'ProjectSettings\ProjectVersion.txt'
     $editorVersion = if (Test-Path -LiteralPath $versionFile) { (Select-String -LiteralPath $versionFile -Pattern '^m_EditorVersion:\s*(\S+)').Matches.Groups[1].Value } else { '' }
-    # The list lives in UnityLibraryTemplate.psm1, which keys the templates on it.
-    $packages = @((Get-LiberaUnityPackages $editorVersion).GetEnumerator() | ForEach-Object { @{ Name = $_.Key; Version = $_.Value } })
+    # The list lives in unity_template.py, which keys the templates on it.
+    $packages = @(& $python $bridge unity-packages --editor $editorVersion | ConvertFrom-Json)
+    if ($LASTEXITCODE) { throw 'The list of packages could not be read.' }
     if (-not ($packages | Where-Object Name -eq 'com.unity.render-pipelines.universal')) {
         "URP not added: no built-in com.unity.render-pipelines.universal for editor '$editorVersion' (the decal visual check will fail)"
     }

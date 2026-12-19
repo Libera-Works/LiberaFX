@@ -5,7 +5,7 @@
 // about 100 alive). 1 / 4 / 16 / 64 children: the render graphs,
 // simulation passes and uploads per frame, and the milliseconds per frame (steady state) of the game thread, the render
 // thread and the GPU after it, batched (one pass per kernel for the template) and unbatched. The milliseconds count only from
-// a run under the measure lock (Tools/EngineLock.psm1). Libera.Runtime.GpuChildren.Batched: the particles of 16 children
+// a run under the measure lock (engine_lock.py). Libera.Runtime.GpuChildren.Batched: the particles of 16 children
 // are the same bytes batched and unbatched.
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"

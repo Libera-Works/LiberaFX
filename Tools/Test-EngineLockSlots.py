@@ -1,0 +1,550 @@
+"""Checks the counted engine slots and the measuring lock of Tools/liberatools/engine_lock.py (#269).
+
+Each case uses its own private lock folder, so it never touches the machine's real engine locks, and cases run side by side.
+A case starts small processes (holders) that take a lock, write a marker file once they hold it, and stay:
+- slots: Unity has two slots: two holders run at once, a third waits until one ends. An exclusive job waits for every slot,
+  and a job that arrives while it waits does not overtake it, even while a slot is free.
+- measure: The measuring lock waits for a running engine job to end; while it is held, a new engine job waits; a child of the
+  measuring process takes an engine slot at once; when the measuring lock is released, the waiting job runs.
+- stale: A slot whose process is gone is removed and taken, whether its record was made up, its process id is in use again,
+  or its holder was killed.
+- drain: A measuring job still waiting after its drain time gives the lock back: the engine job queued behind it runs, and
+  the measuring job takes the lock again once the machine is quiet.
+- race: An engine job that checked the measuring lock just before a measuring job took it (a test pause holds it in that
+  window) does not run while the measuring job measures; it runs once the measuring lock is released.
+- keep: After its last give-back a measuring job keeps the lock until the machine is quiet: a job that arrives then waits,
+  the measuring job measures once the running job ends.
+- release: A release frees the slot even when another process is reading the lock file at that moment.
+- step: A step of a job that already holds a build lock takes its engine slot while a measurement waits for that job.
+- bridge: A PowerShell script takes its lock through Tools/LiberaToolsBridge.py: the script is the holder, its child shares
+  the lock, its death frees it, and a bridge whose script died while waiting ends without a lock.
+
+Old checkouts still take the same locks with the PowerShell module this code replaced (#315). So every case but the last
+runs three times: all holders Python (new), and the holders alternately old and new, beginning with either (old-new,
+new-old). The old module is read from git history. Without PowerShell, or without that history (a shallow clone), the mixed
+runs are left out, and the test says so.
+
+Nothing is decided by elapsed time, so a busy machine makes the test slower, not wrong. In a holder the module's clock and
+sleep are replaced: every wait between two tries is counted and cut short, so "stays out" means the job was seen to try and
+fail again; a holder can be held still between two tries; and drain times pass on a clock the test moves. The test moves a
+clock only after the holder was seen to begin a wait: what it measures from (the start of a drain or of a retry pause) is
+read before that wait, so a step cannot land first and be swallowed. --clock-delay makes every clock read of a holder wait
+first, which forces the orders a busy machine gives by chance.
+A failure prints the case's state: lock files, and per holder its markers, waits, clock and output. --timeout-seconds only
+bounds how long a condition that never comes true is awaited."""
+import argparse
+import concurrent.futures
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from liberatools import engine_lock, files, paths, processes
+
+TOOLS = Path(__file__).resolve().parent
+BUILD = 'build-0123456789abcdef'
+MIXES = ('new', 'old-new', 'new-old')
+OPTIONS = argparse.Namespace()
+
+
+# --- A holder in Python: this file, started with --holder ---------------------------------------------------------
+class Holder:
+    """Files next to its marker: .pid, .polls (its length: waits so far), .hold / .held (stop between two tries),
+    .paused / .go (the race pause), .clock (its length: minutes its clock is ahead)."""
+
+    def __init__(self, spec: dict):
+        self.spec = spec
+        self.marker = Path(spec['marker'])
+
+    def file(self, suffix: str) -> Path:
+        return self.marker.with_name(self.marker.name + suffix)
+
+    def moment(self, seconds: float = 0.2) -> None:
+        time.sleep(seconds)
+        if not processes.is_running(self.spec['test']):
+            os._exit(9)   # no orphans
+
+    def await_file(self, suffix: str) -> None:
+        while not self.file(suffix).exists():
+            self.moment()
+
+    def now(self) -> float:
+        time.sleep(self.spec['clockDelay'] / 1000)
+        clock = self.file('.clock')
+        return time.time() + 60 * (clock.stat().st_size if clock.exists() else 0)
+
+    def sleep(self, seconds: float) -> None:
+        if seconds == 777:
+            self.file('.paused').touch()
+            self.await_file('.go')
+            return
+        with open(self.file('.polls'), 'a') as polls:
+            polls.write('.')
+        self.moment()
+        while self.file('.hold').exists():
+            self.file('.held').touch()
+            self.moment(0.05)
+
+    def run(self) -> None:
+        self.file('.pid').write_text(str(os.getpid()))
+        engine_lock._now, engine_lock._sleep = self.now, self.sleep
+        if self.spec['race']:
+            os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'] = '777'
+        locks = engine_lock.EngineLocks()
+        locks.enter(self.spec['lock'], self.spec['purpose'], **self.spec['options'])
+        if self.spec['waitGo']:
+            self.await_file('.go')
+        if self.spec['child']:
+            subprocess.Popen(self.spec['child'], **processes.hidden_window())
+        if self.spec['releases']:
+            self.file('.releasing').touch()
+            locks.exit(self.spec['lock'])
+        self.marker.touch()
+        while True:
+            self.moment(0.5)
+
+
+# --- The same holder with the old module --------------------------------------------------------------------------
+OLD_HOLDER = r'''
+$ErrorActionPreference = 'Stop'
+$spec = Get-Content -LiteralPath $args[0] -Raw | ConvertFrom-Json
+$global:HolderFile = $spec.marker; $global:HolderTest = $spec.test; $global:HolderClockDelay = $spec.clockDelay
+[IO.File]::WriteAllText("$HolderFile.pid", "$PID")
+function global:Wait-Moment([int] $Milliseconds = 200) {
+    [Threading.Thread]::Sleep($Milliseconds)
+    if (-not (Get-Process -Id $HolderTest -ErrorAction SilentlyContinue)) { [Environment]::Exit(9) }
+}
+function global:Wait-File([string] $Suffix) { while (-not [IO.File]::Exists("$HolderFile$Suffix")) { Wait-Moment } }
+function global:Get-Date {
+    if ($HolderClockDelay) { [Threading.Thread]::Sleep($HolderClockDelay) }
+    $clock = [IO.FileInfo]::new("$HolderFile.clock")
+    [datetime]::Now.AddMinutes($(if ($clock.Exists) { $clock.Length } else { 0 }))
+}
+function global:Start-Sleep([double] $Seconds, [int] $Milliseconds) {
+    if ($Seconds -eq 777) { [IO.File]::WriteAllText("$HolderFile.paused", ''); Wait-File '.go'; return }
+    [IO.File]::AppendAllText("$HolderFile.polls", '.')
+    Wait-Moment
+    while ([IO.File]::Exists("$HolderFile.hold")) { [IO.File]::WriteAllText("$HolderFile.held", ''); Wait-Moment 50 }
+}
+Import-Module $spec.module
+if ($spec.race) { $env:LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS = 777 }
+$options = @{ Engine = $spec.lock; Purpose = $spec.purpose }
+foreach ($option in $spec.options.PSObject.Properties) { $options[$option.Name -replace '_'] = $option.Value }
+Enter-EngineLock @options
+if ($spec.waitGo) { Wait-File '.go' }
+if ($spec.child) { Start-Process -FilePath $spec.child[0] -ArgumentList @($spec.child | Select-Object -Skip 1 | ForEach-Object { "`"$_`"" }) -WindowStyle Hidden }
+if ($spec.releases) { [IO.File]::WriteAllText("$HolderFile.releasing", ''); Exit-EngineLock -Engine $spec.lock }
+[IO.File]::WriteAllText($HolderFile, '')
+while ($true) { Wait-Moment 500 }
+'''
+
+# A script as those that are still PowerShell: it takes its lock through the bridge.
+BRIDGE_HOLDER = r'''
+$ErrorActionPreference = 'Stop'
+$spec = Get-Content -LiteralPath $args[0] -Raw | ConvertFrom-Json
+[IO.File]::WriteAllText("$($spec.marker).pid", "$PID")
+$env:LIBERAFX_ENGINE_LOCK_OWNER_GODOT = & $spec.python $spec.bridge lock-enter $spec.lock --owner-pid $PID --purpose $spec.purpose
+if ($LASTEXITCODE) { throw 'no lock' }
+if ($spec.child) { Start-Process -FilePath $spec.child[0] -ArgumentList @($spec.child | Select-Object -Skip 1 | ForEach-Object { "`"$_`"" }) -WindowStyle Hidden }
+[IO.File]::WriteAllText($spec.marker, '')
+if ($spec.releases) {
+    while (-not [IO.File]::Exists("$($spec.marker).go")) { Start-Sleep -Milliseconds 200 }
+    & $spec.python $spec.bridge lock-exit $spec.lock --owner-pid $PID
+    [IO.File]::WriteAllText("$($spec.marker).released", '')
+}
+while (Get-Process -Id $spec.test -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 500 }
+'''
+
+
+def old_module() -> str:
+    """The PowerShell module as the last commit that had it; '' when it cannot be found."""
+    def git(*arguments: str) -> str:
+        return subprocess.run(['git', '-C', str(TOOLS.parent), *arguments], capture_output=True, encoding='utf-8').stdout
+    name = 'Tools/EngineLock.psm1'
+    removed = git('log', '-1', '--diff-filter=D', '--format=%H', '--', name).strip()
+    return git('show', f'HEAD:{name}') or (git('show', f'{removed}^:{name}') if removed else '')
+
+
+# --- The test's side ------------------------------------------------------------------------------------------------
+class Failed(Exception):
+    pass
+
+
+class Case:
+    """One case: its lock folder, its holders, and what it found wrong."""
+
+    def __init__(self, name: str, mix: str, folder: Path, module: Path):
+        self.name, self.mix, self.folder, self.module = name, mix, folder, module
+        self.label = name if mix == 'new' else f'{name}, {mix}'
+        self.markers = folder / 'markers'
+        self.markers.mkdir(parents=True)
+        self.failures: list[str] = []
+        self.running: dict[str, subprocess.Popen] = {}
+        self.made = 0
+
+    # --- Holders -----------------------------------------------------------------------------------------
+    def command(self, name: str, lock: str, kind: str = '', child: list[str] | None = None, wait_go: bool = False,
+                releases: bool = False, race: bool = False, **options) -> list[str]:
+        """Writes down what the holder does (no command-line quoting) and returns how to start it."""
+        if not kind:
+            kind = 'new' if self.mix == 'new' else self.mix.split('-')[self.made % 2]
+            self.made += 1
+        spec = self.markers / f'{name}.json'
+        spec.write_text(json.dumps({
+            'marker': str(self.markers / name), 'lock': lock, 'purpose': f'test {name} ({kind})', 'kind': kind, 'options': options,
+            'child': child or [], 'waitGo': wait_go, 'releases': releases, 'race': race, 'test': os.getpid(), 'clockDelay': OPTIONS.clock_delay,
+            'module': str(self.module), 'python': sys.executable, 'bridge': str(TOOLS / 'LiberaToolsBridge.py')}), encoding='utf-8')
+        if kind == 'new':
+            return [sys.executable, str(Path(__file__).resolve()), '--holder', str(spec)]
+        script = self.markers / f'{kind}.ps1'
+        if not script.exists():
+            script.write_text(OLD_HOLDER if kind == 'old' else BRIDGE_HOLDER, encoding='utf-8')
+        return ['pwsh', '-NoProfile', '-File', str(script), str(spec)]
+
+    def start(self, name: str, lock: str, **what) -> None:
+        command = self.command(name, lock, **what)
+        environment = {key: value for key, value in os.environ.items()   # the machine's own settings must not reach the test
+                       if not key.upper().startswith(('LIBERAFX_ENGINE_LOCK_', 'LIBERAFX_MEASURE_', 'LIBERAFX_LOCK_WAIT_LOG'))}
+        environment |= {'LIBERAFX_LOCK_DIR': str(self.folder), 'LIBERAFX_ENGINE_SLOTS': 'unity=2,unreal=1,godot=1'}
+        with open(self.markers / f'{name}.out', 'wb') as out, open(self.markers / f'{name}.err', 'wb') as err:
+            self.running[name] = subprocess.Popen(command, stdout=out, stderr=err, env=environment, **processes.hidden_window())
+
+    def pid(self, name: str) -> int:
+        try:
+            return int((self.markers / f'{name}.pid').read_text())
+        except (OSError, ValueError):
+            return 0
+
+    def stop(self, name: str) -> None:
+        """The process is gone (so its lock is stale) when this returns."""
+        process = self.running.pop(name, None)
+        for target in {self.pid(name), process.pid if process else 0} - {0}:
+            processes.stop(target)
+        if process:
+            process.wait()
+        if not processes.wait_gone(self.pid(name), OPTIONS.timeout_seconds):
+            raise Failed(f'{name} could not be stopped.')
+
+    # --- Looking -----------------------------------------------------------------------------------------
+    def flag(self, name: str) -> None:
+        (self.markers / name).touch()
+
+    def has(self, name: str) -> bool:
+        return (self.markers / name).exists()
+
+    def length(self, name: str) -> int:
+        file = self.markers / name
+        return file.stat().st_size if file.exists() else 0
+
+    def output(self, name: str, stream: str) -> str:
+        file = self.markers / f'{name}.{stream}'
+        return file.read_text(encoding='utf-8', errors='replace') if file.exists() else ''
+
+    def lock_file(self, lock: str) -> Path:
+        return self.folder / f'{lock}.lock'
+
+    def is_locked_by(self, lock: str, name: str) -> bool:
+        holder = engine_lock.read_lock(self.lock_file(lock))
+        return bool(holder) and holder['pid'] == self.pid(name)
+
+    def wait_for(self, condition, what: str) -> None:
+        deadline = time.monotonic() + OPTIONS.timeout_seconds
+        while not condition():
+            for name, process in self.running.items():
+                if process.poll() is not None:
+                    raise Failed(f"The holder {name} ended while waiting for {what}. {self.output(name, 'err')}")
+            if time.monotonic() > deadline:
+                raise Failed(f'Timed out after {OPTIONS.timeout_seconds} s waiting for {what}.')
+            time.sleep(0.1)
+
+    def wait_holds(self, name: str, what: str) -> None:
+        self.wait_for(lambda: self.has(name), what)
+
+    def wait_lock(self, lock: str, name: str, what: str) -> None:
+        self.wait_for(lambda: self.is_locked_by(lock, name), what)
+
+    def stays(self, name: str, why: str) -> None:
+        """Two whole tries that began after this call and did not get the lock: the first wait counted may end a try that
+        began before it. A holder that gets the lock writes its marker instead and waits no more."""
+        until = self.length(f'{name}.polls') + 3
+        self.wait_for(lambda: self.has(name) or self.length(f'{name}.polls') >= until, f'{name} to try for its lock again')
+        if self.has(name):
+            self.failures.append(f'[{self.label}] {why}')
+
+    def suspend(self, name: str) -> None:
+        """Holds a waiting holder still between two tries, so the test can change the locks before its next one."""
+        self.flag(f'{name}.hold')
+        self.wait_holds(f'{name}.held', f'{name} to stop between two tries')
+
+    def resume(self, name: str) -> None:
+        (self.markers / f'{name}.hold').unlink()
+
+    def step_clock(self, name: str, minutes: int) -> None:
+        """Moves a holder's clock, once it has begun a wait after this call: the time it measures from (the start of its drain
+        or of its retry pause) is read before that wait. Moved earlier, the step could be part of that time already, and the
+        pause would then end on a clock nobody moves again."""
+        seen = self.length(f'{name}.polls')
+        self.wait_for(lambda: self.length(f'{name}.polls') > seen, f'{name} to wait, so that its clock can be moved')
+        with open(self.markers / f'{name}.clock', 'a') as clock:
+            clock.write('.' * minutes)
+
+    def state(self) -> str:
+        """What a failed case leaves behind, for the log: the next failure has to explain itself."""
+        lines = [f"state of [{self.label}] at {time.strftime('%H:%M:%S')}:"]
+        for file in sorted(self.folder.glob('*.lock')):
+            try:
+                lines.append(f"    {file.name}: {file.read_text(encoding='utf-8', errors='replace')}")
+            except OSError as error:
+                lines.append(f'    {file.name}: unreadable, {error}')
+        for spec in sorted(self.markers.glob('*.json')):
+            name = spec.stem
+            flags = ' '.join(flag for flag in ('hold', 'held', 'paused', 'go', 'releasing') if self.has(f'{name}.{flag}'))
+            lines.append(f"    {name} ({json.loads(spec.read_text(encoding='utf-8'))['kind']}): process {self.pid(name)} "
+                         f"{'running' if processes.is_running(self.pid(name)) else 'ended'}, holds {self.has(name)}, "
+                         f"waits {self.length(f'{name}.polls')}, clock +{self.length(f'{name}.clock')} min, flags: {flags}")
+            lines += [f'      {stream}| {line}' for stream in ('out', 'err') for line in self.output(name, stream).splitlines()[-6:]]
+        return '\n'.join(lines)
+
+    def run(self) -> list[str]:
+        try:
+            CASES[self.name](self)
+        except Failed as error:
+            self.failures.append(f'[{self.label}] {error}')
+        except Exception as error:
+            self.failures.append(f'[{self.label}] {type(error).__name__}: {error}')
+        if self.failures:
+            self.failures.append(self.state())
+        for spec in self.markers.glob('*.json'):   # children too
+            self.stop(spec.stem)
+        return self.failures
+
+
+# --- The cases --------------------------------------------------------------------------------------------------------
+def slots(case: Case) -> None:
+    # Two Unity slots run side by side; a third job waits for one of them.
+    case.start('unityA', 'unity')
+    case.start('unityB', 'unity')
+    case.wait_for(lambda: case.has('unityA') and case.has('unityB'), 'two Unity jobs to hold the two slots')
+    case.start('unityC', 'unity')
+    case.stays('unityC', 'A third Unity job ran while both slots were held.')
+    case.stop('unityA')
+    case.wait_holds('unityC', 'the third Unity job to take the freed slot')
+
+    # An exclusive job waits for every slot and a later job does not overtake it, even while a slot is free.
+    case.start('unityExclusive', 'unity', exclusive=True)
+    case.wait_lock('unity.wait', 'unityExclusive', 'the exclusive Unity job to queue')
+    case.suspend('unityExclusive')
+    case.stop('unityB')
+    case.start('unityD', 'unity')
+    case.stays('unityD', 'A later Unity job overtook the waiting exclusive job.')
+    case.resume('unityExclusive')
+    case.stays('unityExclusive', 'The exclusive Unity job ran while another job still held a slot.')
+    case.stop('unityC')
+    case.wait_holds('unityExclusive', 'the exclusive Unity job to hold every slot')
+    case.stays('unityD', 'A Unity job ran while the exclusive job held every slot.')
+    case.stop('unityExclusive')
+    case.wait_holds('unityD', 'the later Unity job after the exclusive one')
+
+
+def measure(case: Case) -> None:
+    # The measuring lock waits for a running engine job, keeps new ones out, and lets its own children in.
+    case.start('godotRun', 'godot')
+    case.wait_holds('godotRun', 'a Godot job to hold its slot')
+    case.start('measure', 'measure', drain_minutes=60, child=case.command('measureChild', 'unreal'))
+    case.wait_lock('measure', 'measure', 'the measuring job to take its lock and drain')
+    case.stays('measure', 'The measuring lock was taken while a Godot job was running.')
+    case.start('unrealDuring', 'unreal')
+    case.stays('unrealDuring', 'A new Unreal job started while a measuring job waited for the running one.')
+    case.stop('godotRun')
+    case.wait_holds('measure', 'the measuring lock once the Godot job ended')
+    case.wait_holds('measureChild', "the measuring process's own child to take an Unreal slot")
+    # The child's slot alone would keep this job out: end the child first.
+    case.stop('measureChild')
+    case.stays('unrealDuring', 'An Unreal job started while the machine was being measured.')
+    case.stop('measure')
+    case.wait_holds('unrealDuring', 'the waiting Unreal job after the measuring lock was released')
+
+
+def stale(case: Case) -> None:
+    # A slot whose process is gone is stale: it is removed and taken.
+    case.lock_file('godot').write_text('{"pid":999999,"purpose":"gone","started":"2026-01-01T00:00:00Z"}')
+    case.start('godotStale', 'godot')
+    case.wait_holds('godotStale', 'a Godot job to replace a stale slot')
+    # A process id in use again: the process that has it now is not the one that took the lock.
+    case.lock_file('unreal').write_text(json.dumps({'pid': os.getpid(), 'processStart': '2026-01-01T00:00:00.0000000Z', 'purpose': 'reused id'}))
+    case.start('unrealReused', 'unreal')
+    case.wait_holds('unrealReused', 'an Unreal job to replace the slot of a reused process id')
+    case.stop('godotStale')
+    case.start('godotKilled', 'godot')
+    case.wait_holds('godotKilled', 'a Godot job to replace the slot of a killed holder')
+
+
+def release(case: Case) -> None:
+    # A waiter may be reading the lock file when its owner releases it, which blocks the delete on Windows: the release must
+    # not give up silently while the owner lives on. (If this machine is so slow that the delete starts after the reader
+    # closed, the check passes without having tested it; it cannot fail wrongly.)
+    case.start('godotDone', 'godot', wait_go=True, releases=True)
+    case.wait_lock('godot', 'godotDone', 'a Godot job to hold its slot')
+    with open(case.lock_file('godot'), 'rb'):
+        case.flag('godotDone.go')
+        case.wait_holds('godotDone.releasing', 'the Godot job to release its slot')
+        time.sleep(0.5)
+    case.wait_holds('godotDone', 'the release to return')
+    if case.lock_file('godot').exists():
+        case.failures.append(f'[{case.label}] A slot stayed held after its release, because another process was reading the lock file.')
+
+
+def drain(case: Case) -> None:
+    # A measuring job that is still draining after its drain time gives the lock back, so a job queued behind it runs, then
+    # tries again after its retry pause and measures once all have ended.
+    case.start('godotLong', 'godot')
+    case.wait_holds('godotLong', 'a long Godot job to hold its slot')
+    case.start('measureDrain', 'measure', drain_minutes=30, retry_minutes=30)
+    case.wait_lock('measure', 'measureDrain', 'the measuring job to take its lock and drain')
+    case.start('unrealQueued', 'unreal')
+    case.stays('unrealQueued', 'An Unreal job ran before the draining measuring job gave the lock back.')
+    case.step_clock('measureDrain', 31)
+    case.wait_holds('unrealQueued', 'the Unreal job queued behind a draining measuring job')
+    case.step_clock('measureDrain', 31)
+    case.wait_lock('measure', 'measureDrain', 'the measuring job to take its lock again after its pause')
+    case.stays('measureDrain', 'The measuring job measured while engine jobs were still running.')
+    case.stop('unrealQueued')
+    case.stop('godotLong')
+    case.wait_holds('measureDrain', 'the measuring job to measure once the machine is quiet')
+
+
+def race(case: Case) -> None:
+    # An engine job checks the measuring lock (free) and pauses before taking its slot; meanwhile a measuring job takes its
+    # lock and finds no engine slot. The engine job must step back, not run beside it.
+    case.start('unrealRace', 'unreal', race=True)
+    case.wait_holds('unrealRace.paused', 'the engine job to pause after its check of the measuring lock')
+    case.start('measureRace', 'measure')
+    case.wait_holds('measureRace', 'the measuring job to take its lock while the engine job pauses')
+    case.flag('unrealRace.go')
+    case.stays('unrealRace', 'An engine job that passed the measuring check just before the measuring lock was taken ran while the machine was measured.')
+    case.stop('measureRace')
+    case.wait_holds('unrealRace', 'the paused engine job after the measuring lock was released')
+
+
+def keep(case: Case) -> None:
+    # After its last give-back (one here) the measuring job keeps the lock until the machine is quiet: an engine job that
+    # arrives after it took the lock again waits, even though the (doubled) drain time has long passed.
+    case.start('godotLonger', 'godot')
+    case.wait_holds('godotLonger', 'a long Godot job to hold its slot')
+    case.start('measureHold', 'measure', drain_minutes=30, retry_minutes=30, max_give_backs=1)
+    case.wait_lock('measure', 'measureHold', 'the measuring job to take its lock and drain')
+    case.stays('measureHold', 'The measuring job measured while a Godot job was still running.')
+    case.step_clock('measureHold', 31)
+    case.wait_for(lambda: not case.lock_file('measure').exists(), 'the measuring job to give its lock back once')
+    case.step_clock('measureHold', 31)
+    case.wait_lock('measure', 'measureHold', 'the measuring job to take its lock again')
+    case.step_clock('measureHold', 100)
+    case.start('unrealLate', 'unreal')
+    case.stays('measureHold', 'The measuring job measured while a Godot job was still running.')
+    case.stays('unrealLate', 'An Unreal job ran while the measuring job kept the lock after its last give-back.')
+    if not case.is_locked_by('measure', 'measureHold'):
+        case.failures.append(f'[{case.label}] The measuring job gave its lock back more often than max_give_backs.')
+    case.stop('godotLonger')
+    case.wait_holds('measureHold', 'the measuring job to measure once the Godot job ended')
+    case.stays('unrealLate', 'An Unreal job started while the machine was being measured.')
+    case.stop('measureHold')
+    case.wait_holds('unrealLate', 'the waiting Unreal job after the measurement')
+
+
+def step(case: Case) -> None:
+    # A step of a job that already holds a build lock (Select-Tests starting an engine run) takes its engine slot while a
+    # measuring job waits for that job: otherwise each would wait for the other until the drain time.
+    case.start('buildJob', BUILD, wait_go=True, child=case.command('buildStep', 'godot'))
+    case.wait_lock(BUILD, 'buildJob', 'a job to hold its build lock')
+    case.start('measureWaits', 'measure', drain_minutes=60)
+    case.wait_lock('measure', 'measureWaits', 'the measuring job to take its lock and drain')
+    case.stays('measureWaits', 'The measuring job measured while a job held a build lock.')
+    case.flag('buildJob.go')
+    case.wait_holds('buildStep', "the running job's own engine step during the measurement's drain")
+    case.stays('measureWaits', 'The measuring job measured while a job and its engine step were running.')
+    case.stop('buildStep')
+    case.stop('buildJob')
+    case.wait_holds('measureWaits', 'the measuring job once the job and its step ended')
+    case.start('godotFresh', 'godot')
+    case.stays('godotFresh', 'A new Godot job (not a step of a running job) started while the machine was being measured.')
+    case.stop('measureWaits')
+    case.wait_holds('godotFresh', 'the new Godot job after the measurement')
+
+
+def bridge(case: Case) -> None:
+    case.start('script', 'godot', kind='bridge', child=case.command('scriptChild', 'godot', kind='new'))
+    case.wait_holds('script', 'a PowerShell script to take its slot through the bridge')
+    if not case.is_locked_by('godot', 'script'):
+        case.failures.append(f'[{case.label}] The lock file does not name the script that asked for the lock.')
+    case.wait_holds('scriptChild', "the script's child to run under its lock")
+    case.start('waiter', 'godot', kind='new')
+    case.stays('waiter', 'A Godot job ran while a script held the slot through the bridge.')
+    case.stop('scriptChild')
+    case.stop('script')
+    case.wait_holds('waiter', 'the waiting job after the script that held the lock was killed')
+
+    # The script dies while its bridge waits: the bridge ends, and the lock stays where it is. Its sleeps are real ones.
+    case.start('killed', 'godot', kind='bridge')
+    case.wait_for(lambda: "Waiting for engine lock 'godot'" in case.output('killed', 'err'), 'the second script to wait for the lock')
+    below = processes.tree(case.pid('killed'))[1:]
+    case.stop('killed')
+    if not below or not all(processes.wait_gone(pid, 60) for pid in below):
+        case.failures.append(f'[{case.label}] The bridge went on waiting for a script that was gone ({below}).')
+    if case.has('killed') or not case.is_locked_by('godot', 'waiter'):
+        case.failures.append(f'[{case.label}] The lock changed hands although its holder still ran.')
+    case.stop('waiter')
+
+    case.start('gives', 'godot', kind='bridge', releases=True)
+    case.wait_lock('godot', 'gives', 'the third script to take the lock')
+    case.flag('gives.go')
+    case.wait_holds('gives.released', 'the script to give its lock back')
+    if case.lock_file('godot').exists():
+        case.failures.append(f'[{case.label}] The lock stayed held after lock-exit.')
+
+
+CASES = {case.__name__: case for case in (slots, keep, measure, step, drain, race, stale, release, bridge)}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--case', choices=CASES, action='append')
+    parser.add_argument('--mix', choices=MIXES, action='append')
+    parser.add_argument('--timeout-seconds', type=float, default=300)
+    parser.add_argument('--parallel', type=int, default=4)
+    parser.add_argument('--clock-delay', type=int, default=0, help='milliseconds')
+    parser.add_argument('--holder', type=Path, help=argparse.SUPPRESS)
+    parser.parse_args(namespace=OPTIONS)
+    if OPTIONS.holder:
+        Holder(json.loads(OPTIONS.holder.read_text(encoding='utf-8'))).run()
+    begin = time.monotonic()
+    root = Path(tempfile.mkdtemp(prefix='liberafx-lock-slots-', dir=paths.scratch_root()))
+    try:
+        powershell = bool(shutil.which('pwsh'))
+        module = root / 'EngineLock.psm1'
+        module.write_text(old_module() if powershell else '', encoding='utf-8')
+        has_old = module.stat().st_size > 0
+        cases = [Case(name, mix, root / f'{name}-{mix}', module)
+                 for mix in OPTIONS.mix or MIXES if mix == 'new' or has_old
+                 for name in OPTIONS.case or CASES if name != 'bridge' or (mix == 'new' and powershell)]
+        with concurrent.futures.ThreadPoolExecutor(OPTIONS.parallel) as pool:
+            failures = [failure for result in pool.map(Case.run, cases) for failure in result]
+    finally:
+        files.remove_tree(root, ignore_errors=True)
+    for failure in failures:
+        print(f'FAIL: {failure}')
+    if failures or not cases:
+        return 1
+    print(f"OK ({'; '.join(case.label for case in cases)}) in {time.monotonic() - begin:.0f}s: Unity runs share two slots, an exclusive job "
+          'waits for all of them, the measuring lock keeps the machine quiet and gives the lock back while a long job drains, then keeps '
+          'it until quiet; steps of running jobs are not held back.')
+    if not has_old:
+        print('NOT CHECKED: beside the old PowerShell module (no PowerShell here, or no git history).')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

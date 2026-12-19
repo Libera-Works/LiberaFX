@@ -10,7 +10,7 @@
 #include "Misc/Paths.h"
 
 // #280 loud skips: a test that cannot run its body logs "LIBERA-SKIP [<test>] {<condition>} <reason>" as a warning and
-// returns. run-ue-tests.ps1 lists every skip by name (TestSkips.psm1), and a Select-Tests engine run fails on a skip
+// returns. run-ue-tests.ps1 lists every skip by name (test_skips.py), and a Select-Tests engine run fails on a skip
 // that Tools/test-skip-allowlist.json does not name. Never return success without running the body any other way.
 // Use: if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaFooFixture="), path)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaFooFixture"));
 namespace LiberaTestSkip

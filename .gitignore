@@ -40,3 +40,4 @@ Assets/Inspectors/
 
 # Editor app data written when the editor runs with the repo as its data root
 /LiberaFx/
+__pycache__/

@@ -2,7 +2,7 @@ using LiberaFx.Services.Preview;
 
 // #305: what a suite needs from its environment. A check never returns success because a variable or file is missing:
 // it throws here, or, when the machine itself lacks something (a platform, an installed tool), it logs a LIBERA-SKIP line,
-// which run-dotnet-suites.sh counts and names in its summary (the same line as the engine tests, scripts/TestSkips.psm1).
+// which run-dotnet-suites.sh counts and names in its summary (the same line as the engine tests, Tools/liberatools/test_skips.py).
 internal static class TestEnvironment
 {
     // LIBERAFX_NATIVE_TEST_LIBRARY, else the library the editor itself would load (the build puts it beside the tests).

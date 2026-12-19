@@ -29,9 +29,13 @@ function Stop-CiTree([int] $Root) {
     for ($i = $tree.Count - 1; $i -ge 0; $i--) { Stop-Process -Id $tree[$i].ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
+# The shared logic in Python (Tools/liberatools, #315), from the runner's own checkout: a commit under test may be older.
+$script:CiPython = if ($IsWindows) { 'python' } else { 'python3' }
+$script:CiBridge = Join-Path $PSScriptRoot '../LiberaToolsBridge.py'
+
 # Runs a script or command to its end. Returns the exit code, 'timeout' or 'stopped'. While it waits the runner goes on
 # landing what is reviewed.
-function Invoke-CiChild($Ci, [string[]] $Arguments, [string] $Log, [hashtable] $Environment = @{}) {
+function Invoke-CiChild($Ci, [string[]] $Arguments, [string] $Log, [hashtable] $Environment = @{}, [string] $Program = (Get-Process -Id $PID).Path) {
     $set = @{ TEMP = Join-Path $Ci.Root 'tmp'; TMP = Join-Path $Ci.Root 'tmp'; 'UE-LocalDataCachePath' = Join-Path $Ci.Root 'ddc'; LIBERAFX_PREVIEW_LOOPBACK_ONLY = '1'; LIBERAFX_REQUIRE_NO_SKIPS = $null; LIBERAFX_TEST_CAPTURES = $null }
     foreach ($key in $Environment.Keys) { $set[$key] = $Environment[$key] }
     $saved = @{}
@@ -39,7 +43,7 @@ function Invoke-CiChild($Ci, [string[]] $Arguments, [string] $Log, [hashtable] $
     try {
         # One quoted string: Start-Process joins an array with spaces and would split paths that contain one.
         $joined = ($Arguments | ForEach-Object { '"' + ($_ -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }) -join ' '
-        $process = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $joined -WorkingDirectory $Ci.Config.worktree -RedirectStandardOutput $Log -RedirectStandardError "$Log.err" -WindowStyle Hidden -PassThru
+        $process = Start-Process -FilePath $Program -ArgumentList $joined -WorkingDirectory $Ci.Config.worktree -RedirectStandardOutput $Log -RedirectStandardError "$Log.err" -WindowStyle Hidden -PassThru
         $null = $process.Handle   # keeps the exit code readable after the process has ended
     }
     finally { foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) } }
@@ -85,10 +89,9 @@ function Get-CiExcerpt([string] $StepDir, [string] $Suite, [string] $Test = '') 
 function Test-CiUnrealRanAll([string] $Folder) {
     $logs = @(Get-ChildItem -LiteralPath $Folder -Filter 'ue*.log' -File -ErrorAction SilentlyContinue)
     if (-not $logs.Count) { return $false }
-    Import-Module (Join-Path $PSScriptRoot '../../.agents/skills/liberafx-local-test-suites/scripts/UeAutomationLog.psm1')
     foreach ($log in $logs) {
-        $outcome = Read-UeAutomationLog -Lines @(Get-Content -LiteralPath $log.FullName)
-        if ($outcome.Crash -or $outcome.Requested -lt 1 -or $outcome.Completed.Count -lt $outcome.Requested) { return $false }
+        $outcome = & $script:CiPython $script:CiBridge ue-log $log.FullName | ConvertFrom-Json
+        if (-not $outcome -or $outcome.Crash -or $outcome.Requested -lt 1 -or $outcome.Completed -lt $outcome.Requested) { return $false }
     }
     $true
 }

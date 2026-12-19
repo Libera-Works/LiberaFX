@@ -1,0 +1,162 @@
+"""Checks what one process does with Tools/liberatools/engine_lock.py: names, slot counts, the record in the file, entering
+again, timeouts, what is left behind; and the command Tools/Invoke-WithEngineLock.py. Several processes against each other, the
+old PowerShell module included: Test-EngineLockSlots.py. Uses a private lock folder."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from liberatools import engine_lock, files, paths, processes
+
+TOOLS = Path(__file__).resolve().parent
+OTHER = [sys.executable, '-c', 'import time; time.sleep(600)']
+SHOW = 'import sys; print(sys.argv[1:])'
+failures: list[str] = []
+
+
+def check(condition: bool, message: str) -> None:
+    if not condition:
+        failures.append(message)
+
+
+def names(folder: Path) -> list[str]:
+    return sorted(file.name for file in folder.glob('*.lock'))
+
+
+def module(folder: Path, other: subprocess.Popen) -> None:
+    said: list[str] = []
+    locks = engine_lock.EngineLocks(say=said.append)
+    check(engine_lock.resolve_name(' Unity ') == 'unity', 'a name is read whatever its case')
+    for wrong in ('blender', 'build-12', 'unity.slot2', '../x'):
+        try:
+            engine_lock.resolve_name(wrong)
+            check(False, f"'{wrong}' is refused")
+        except ValueError:
+            pass
+    os.environ['LIBERAFX_ENGINE_SLOTS'] = 'Unity = 3; godot=0,unreal=x'
+    counts = [engine_lock.slot_count(name) for name in ('unity', 'godot', 'unreal', 'measure')]
+    check(counts == [3, 1, 1, 1], f'slots come from the variable, nonsense keeps the default ({counts})')
+    del os.environ['LIBERAFX_ENGINE_SLOTS']
+
+    # The record is what older checkouts read.
+    check(locks.enter('unity', 'a "purpose" 炎') == os.getpid(), 'enter names the holder')
+    record = json.loads((folder / 'unity.lock').read_text(encoding='utf-8'))
+    check(list(record) == ['pid', 'processStart', 'purpose', 'user', 'machine', 'started', 'exclusive'], f'the fields of the record: {record}')
+    check(record['pid'] == os.getpid() and record['purpose'] == 'a "purpose" 炎' and record['processStart'].endswith('Z') and record['exclusive'] is False,
+          f'the record names this process: {record}')
+    check([(item['engine'], item['slot']) for item in engine_lock.holders()] == [('unity', 1)], 'holders lists it')
+    check(os.environ.get('LIBERAFX_ENGINE_LOCK_OWNER_UNITY') == str(os.getpid()), 'children are told who holds it')
+    # Entering again takes nothing more, and only the last exit gives it back.
+    locks.enter('unity', 'again')
+    check(names(folder) == ['unity.lock'], 'entering again takes no second slot')
+    locks.exit('unity')
+    check(names(folder) == ['unity.lock'], 'an inner exit keeps the lock')
+    locks.exit('unity')
+    check(names(folder) == [] and 'LIBERAFX_ENGINE_LOCK_OWNER_UNITY' not in os.environ, 'the outer exit gives it back and clears the variable')
+    locks.exit('unity')
+    with locks.held('unity', 'all', exclusive=True):
+        check(names(folder) == ['unity.lock', 'unity.slot2.lock'], f'exclusive takes every slot and leaves the queue: {names(folder)}')
+    check(names(folder) == [], 'and gives every slot back')
+    try:
+        with locks.held('godot', 'fails'):
+            raise KeyError('x')
+    except KeyError:
+        check(names(folder) == [], 'an error inside gives the lock back')
+
+    # A busy lock: the timeout says so in the words the local CI looks for, and leaves nothing behind.
+    engine_lock._sleep = lambda seconds: None
+    born = processes.started_at(other.pid)
+    foreign = json.dumps({'pid': other.pid, 'processStart': engine_lock._iso(born), 'purpose': 'other job', 'started': 'then'})
+    (folder / 'unity.lock').write_text(foreign)
+    log = folder / 'waits.jsonl'
+    os.environ['LIBERAFX_LOCK_WAIT_LOG'] = str(log)
+    for name, purpose, exclusive, words in (('unity', 'exclusive', True, "Engine lock 'unity' not taken after 0 minutes: held by process"),
+                                            ('measure', 'timing', False, 'The measuring lock waited 0 minutes for: unity (process')):
+        try:
+            locks.enter(name, purpose, exclusive=exclusive, timeout_minutes=0)
+            check(False, f'{name} is busy')
+        except engine_lock.LockTimeout as error:
+            check(words in str(error) and 'other job' in str(error), f'the timeout says who holds it: {error}')
+        check(names(folder) == ['unity.lock'], f'a timeout of {name} leaves no slot and no place in the queue: {names(folder)}')
+    check(not log.exists(), 'a lock that was not taken writes no wait')
+    with locks.held('unity', 'second slot', timeout_minutes=0.5):
+        check(names(folder) == ['unity.lock', 'unity.slot2.lock'] and said[-1] == "Engine lock 'unity' taken (slot 2 of 2): second slot", f'the free slot is used: {said[-1]}')
+    wait = json.loads(log.read_text())
+    check(wait == {'engine': 'unity', 'purpose': 'second slot', 'waitSeconds': wait['waitSeconds']} and wait['waitSeconds'] < 5, f'the wait is logged: {wait}')
+    check((folder / 'unity.lock').read_text() == foreign, "another process's lock is not touched")
+    del os.environ['LIBERAFX_LOCK_WAIT_LOG']
+    # The machine-wide lock of very old scripts holds up every engine.
+    (folder / 'unity.lock').rename(folder / 'engine.lock')
+    try:
+        locks.enter('godot', 'x', timeout_minutes=0)
+        check(False, 'the old machine-wide lock holds up every engine')
+    except engine_lock.LockTimeout as error:
+        check('old machine-wide' in str(error), f'and the message says so: {error}')
+    (folder / 'engine.lock').unlink()
+
+
+def systems() -> None:
+    """What can be checked of the other systems' branches from here."""
+    fields = processes._linux_stat('42 (a b) c) S 7 42 42 0 -1 4194560 1 2 3 4 5 6 7 8 20 0 1 0 987654 1000 10 18446744073709551615')
+    check(fields[0] == 'S' and fields[1] == '7' and fields[19] == '987654', f'state, parent and start in /proc/<pid>/stat: {fields}')
+    check(not processes.is_running(0) and not processes.is_running(999999) and processes.is_running(os.getpid()), 'who runs')
+    check(os.getpid() in processes.tree(os.getppid()), 'this process is below its parent')
+
+
+def command(folder: Path) -> None:
+    script = [sys.executable, str(TOOLS / 'Invoke-WithEngineLock.py')]
+
+    def invoke(*arguments: str) -> subprocess.CompletedProcess:
+        return subprocess.run([*script, *arguments], capture_output=True, text=True, errors='replace')
+    python = [sys.executable, '-c']
+    result = invoke('--engine', 'godot', '--purpose', 'p', '--', *python, SHOW, 'two words', 'a"b', '--engine', '')
+    check(result.returncode == 0 and "['two words', 'a\"b', '--engine', '']" in result.stdout, f'arguments arrive as they were given: {result}')
+    result = invoke('--engine', 'godot', '--', *python, 'import sys; sys.exit(7)', '--then', *python, 'print("second ran")')
+    check(result.returncode == 7 and 'second ran' not in result.stdout, f'a failed step ends it with its exit code: {result}')
+    result = invoke('--engine', 'godot', '--', *python, 'print("first")', '--then', *python, 'print("second")')
+    check(result.returncode == 0 and 'first' in result.stdout and 'second' in result.stdout, f'--then runs the next step: {result}')
+    lists = 'import pathlib, sys; print(sorted(f.name for f in pathlib.Path(sys.argv[1]).glob("*.lock")))'
+    result = invoke('--engine', 'unity', '--exclusive', '--', *script, '--engine', 'unity', '--', *python, lists, str(folder))
+    check("['unity.lock', 'unity.slot2.lock']" in result.stdout and 'running under it' in result.stdout,
+          f'the command runs under the lock, and a nested one shares it: {result}')
+    check(names(folder) == [], 'the lock is free afterwards')
+    check(invoke('--engine', 'unity', '--', 'no-such-program-315').returncode == 127, 'a missing program fails')
+    check(invoke('--engine', 'unity').returncode == 2 and invoke('--', *python, '0').returncode == 2, 'a command and an engine are needed')
+    if processes.WINDOWS:
+        batch = folder / 'Program Files/Build.bat'
+        batch.parent.mkdir()
+        batch.write_text('@echo off\r\necho got %1 %~2\r\nexit /b 5\r\n')
+        result = invoke('--engine', 'unreal', '--', batch.as_posix(), 'Editor', '-Project=G:/a b/c.uproject')
+        check(result.returncode == 5 and 'got Editor -Project=G:/a b/c.uproject' in result.stdout, f'a batch file in a folder with spaces: {result}')
+    with engine_lock.EngineLocks(say=lambda text: None).held('godot', 'status test'):
+        lines = invoke('--status').stdout.splitlines()
+    check(len(lines) == 4 and any(f"'godot' slot 1/1 is held by process {os.getpid()}: status test" in line for line in lines) and
+          any("'unity' is free, 2 slot(s)" in line for line in lines), f'--status shows who holds what: {lines}')
+
+
+def main() -> int:
+    for variable in [name for name in os.environ if name.upper().startswith(('LIBERAFX_ENGINE_LOCK_', 'LIBERAFX_ENGINE_SLOTS', 'LIBERAFX_LOCK_', 'LIBERAFX_MEASURE_'))]:
+        del os.environ[variable]
+    folder = Path(tempfile.mkdtemp(prefix='liberafx-lock-', dir=paths.scratch_root()))
+    os.environ['LIBERAFX_LOCK_DIR'] = str(folder)
+    other = subprocess.Popen(OTHER, **processes.hidden_window())
+    try:
+        systems()
+        module(folder, other)
+        command(folder)
+    finally:
+        other.kill()
+        other.wait()
+        files.remove_tree(folder, ignore_errors=True)
+    for failure in failures:
+        print(f'FAIL: {failure}')
+    if failures:
+        return 1
+    print('OK: the engine lock of one process, and commands that run under it.')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

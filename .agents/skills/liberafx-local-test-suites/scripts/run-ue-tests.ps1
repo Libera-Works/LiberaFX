@@ -20,15 +20,18 @@ param(
     [string]$Extra = "",
     # #279: the folder under LIBERAFX_TEST_CAPTURES (set by Select-Tests for full engine runs) for this engine version.
     [string]$CaptureName = "unreal")
-Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
-Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
-Import-Module (Join-Path $PSScriptRoot 'UeAutomationLog.psm1')
-Import-Module (Join-Path $PSScriptRoot 'TestCaptures.psm1')
-Import-Module (Join-Path $PSScriptRoot 'TestSkips.psm1')
-Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
+# The shared logic is Python (Tools/liberatools, #315); this script calls it through the bridge until it is ported too.
+$python = if ($IsWindows) { 'python' } else { 'python3' }
+$bridge = Join-Path $PSScriptRoot '../../../../Tools/LiberaToolsBridge.py'
+& $python $bridge no-crash-dialogs --pid $PID   # a crashed engine exits at once instead of waiting on the Windows crash dialog
 # Benchmark.* tests report timings: they need a quiet machine (#269), so take the measuring lock first.
-if ($Filter -match 'Benchmark') { Enter-EngineLock -Engine measure -Purpose "Unreal benchmarks ($Filter)" }
-Enter-EngineLock -Engine unreal -Purpose 'Unreal automation run'  # a slot of the Unreal lock; freed when this process ends
+if ($Filter -match 'Benchmark') {
+    $env:LIBERAFX_ENGINE_LOCK_OWNER_MEASURE = & $python $bridge lock-enter measure --owner-pid $PID --purpose "Unreal benchmarks ($Filter)"
+    if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
+}
+# A slot of the Unreal lock; freed when this process ends.
+$env:LIBERAFX_ENGINE_LOCK_OWNER_UNREAL = & $python $bridge lock-enter unreal --owner-pid $PID --purpose 'Unreal automation run'
+if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
 $S = $Fixtures; $O = $Output
 if (-not $Log) { $Log = Join-Path $O "ue.log" }
 New-Item -ItemType Directory -Force $O, "$O\live", "$O\rr", "$O\proc", "$O\pm", "$O\metaball", "$O\visual" | Out-Null
@@ -66,17 +69,18 @@ $a = @(
 if ($Extra) { $a += $Extra }
 # #279: in a full engine run the tests' read-back images go to <captures>/unreal/<test path> (LiberaTestCapture.h adds the
 # test; Benchmark tests never capture). The runner leaves the variable unset otherwise, so nothing is saved.
-$captureRoot = Get-TestCaptureRoot $CaptureName
-$previousCaptureDir = Set-TestCaptureDir $captureRoot
+$previousCaptureDir = $env:LIBERAFX_TEST_CAPTURE_DIR
+$env:LIBERAFX_TEST_CAPTURE_DIR = & $python $bridge capture-open $CaptureName
 # One editor process: the run passes only when the log shows every matched test completed, none failed and the editor
-# did not crash (UeAutomationLog.psm1); the exit code says so, so Select-Tests and batch runs cannot pass a crashed run.
+# did not crash (Tools/liberatools/ue_automation_log.py); the exit code says so, so Select-Tests and batch runs cannot pass a crashed run.
 function Invoke-UeAutomationRun([string[]]$Arguments, [string]$RunFilter, [string]$RunLog) {
     $runArgs = @($Arguments | ForEach-Object { $_ -replace [regex]::Escape("-abslog=`"$Log`""), "-abslog=`"$RunLog`"" })
     $runArgs += "-ExecCmds=`"Automation RunTests $RunFilter; Quit`""
     # PowerShell 7 re-quotes native arguments; one joined string keeps them intact.
     $editor = Start-Process -FilePath (Join-Path $Engine "Engine\Binaries\Win64\UnrealEditor-Cmd.exe") -ArgumentList ($runArgs -join " ") -Wait -NoNewWindow -PassThru
-    $lines = if (Test-Path -LiteralPath $RunLog) { @(Get-Content -LiteralPath $RunLog) } else { @() }
-    [pscustomobject]@{ Outcome = Read-UeAutomationLog -Lines $lines -EditorExitCode $editor.ExitCode; Crash = Format-CrashExitCode $editor.ExitCode; Log = $RunLog }
+    $outcome = & $python $bridge ue-log $RunLog --exit-code $editor.ExitCode | ConvertFrom-Json
+    if (-not $outcome) { throw "The log could not be read: $RunLog" }
+    [pscustomobject]@{ Outcome = $outcome; Crash = & $python $bridge crash-note $editor.ExitCode; Log = $RunLog }
 }
 $runs = @(Invoke-UeAutomationRun $a $Filter $Log)
 # #280 two-step pass: a check that must survive an editor restart (a saved package reloads, an editor setting persists)
@@ -97,12 +101,8 @@ if ($twoStep.Count -gt 0) {
     }
 }
 [Environment]::SetEnvironmentVariable('LIBERAFX_TEST_CAPTURE_DIR', $previousCaptureDir)
-if ($captureRoot -and (Test-Path -LiteralPath $captureRoot)) {
-    $failedTests = @($runs | ForEach-Object { @($_.Outcome.Failed) + @($_.Outcome.CrashTest | Where-Object { $_ }) })
-    foreach ($folder in @(Get-ChildItem -LiteralPath $captureRoot -Directory | Where-Object { -not $_.Name.StartsWith('FAIL_') })) {
-        Complete-TestCapture $folder.FullName (@($failedTests | Where-Object { (ConvertTo-TestCaptureName $_) -eq $folder.Name }).Count -gt 0)
-    }
-}
+$failedTests = @($runs | ForEach-Object { @($_.Outcome.Failed) + @($_.Outcome.CrashTest) } | Where-Object { $_ })
+& $python $bridge capture-complete-all $CaptureName --failed @failedTests
 $problems = @()
 foreach ($run in $runs) {
     $outcome = $run.Outcome
@@ -113,8 +113,9 @@ foreach ($run in $runs) {
     $skipped = @($outcome.Skipped | Where-Object { -not ($run -eq $runs[0] -and $_.Condition -like 'two-step:*') })
     "Skipped: $($skipped.Count)"
     foreach ($skip in $skipped) { "SKIP $($skip.Test) {$($skip.Condition)} $($skip.Reason)" }
-    $runProblems = @($outcome.Problems) + @(Get-LiberaUnallowedSkips 'unreal' $skipped | ForEach-Object {
-        "$($_.Test) skipped ({$($_.Condition)}) and Tools/test-skip-allowlist.json does not allow it." })
+    $refused = if ($skipped.Count) { ConvertTo-Json -Compress $skipped | & $python $bridge unallowed-skips unreal | ConvertFrom-Json }
+    $runProblems = @($outcome.Problems) + @($refused | Where-Object { $null -ne $_ } | ForEach-Object {
+        "$($skipped[$_].Test) skipped ({$($skipped[$_].Condition)}) and Tools/test-skip-allowlist.json does not allow it." })
     if ($runProblems.Count -gt 0) {
         if ($run.Crash) { $runProblems = @("the editor $($run.Crash)") + $runProblems }
         $problems += @($runProblems | ForEach-Object { "$_ (log: $($run.Log))" })

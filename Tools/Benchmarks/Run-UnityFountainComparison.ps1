@@ -59,9 +59,12 @@ New-Item -ItemType Directory -Force $results | Out-Null
 $env:LIBERAFX_COMPARISON_FIXTURES = $fixtures
 $env:LIBERAFX_COMPARISON_OUTPUT = $results
 # Timings need a quiet machine (#269): wait until no other engine or build job runs, and keep new ones out until the end.
-Import-Module (Join-Path $repo 'Tools/EngineLock.psm1')
-Enter-EngineLock -Engine measure -Purpose 'Unity fountain comparison (timings)'
-Enter-EngineLock -Engine unity -Purpose 'Unity fountain comparison'
+$python = if ($IsWindows) { 'python' } else { 'python3' }
+$bridge = Join-Path $repo 'Tools/LiberaToolsBridge.py'
+$env:LIBERAFX_ENGINE_LOCK_OWNER_MEASURE = & $python $bridge lock-enter measure --owner-pid $PID --purpose 'Unity fountain comparison (timings)'
+if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
+$env:LIBERAFX_ENGINE_LOCK_OWNER_UNITY = & $python $bridge lock-enter unity --owner-pid $PID --purpose 'Unity fountain comparison'
+if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
 $failed = 0
 foreach ($method in @(if ($Mode -ne 'timing') { 'Capture' }; if ($Mode -ne 'capture') { 'Timing' })) {
     $log = Join-Path $results "unity-$($method.ToLower()).log"

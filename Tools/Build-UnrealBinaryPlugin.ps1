@@ -14,9 +14,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'EngineLock.psm1')
 # A dry run only stages files: it needs no engine, so it takes no lock. A real build takes the Unreal lock.
-if (-not $DryRun) { Enter-EngineLock -Engine unreal -Purpose 'Unreal binary plugin build' }  # freed when this process ends
+if (-not $DryRun) {
+    $python = if ($IsWindows) { 'python' } else { 'python3' }
+    $env:LIBERAFX_ENGINE_LOCK_OWNER_UNREAL = & $python (Join-Path $PSScriptRoot 'LiberaToolsBridge.py') lock-enter unreal --owner-pid $PID --purpose 'Unreal binary plugin build'  # freed when this process ends
+    if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
+}
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $comparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
 if (-not [IO.Path]::IsPathFullyQualified($OutputDirectory)) { throw 'Use an absolute output directory.' }

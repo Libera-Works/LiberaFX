@@ -50,8 +50,9 @@ if (-not $SkipBuild -or -not (Test-Path $fixtures)) {
 }
 $exe = Join-Path $build 'Release/liberafx_particle_host_benchmarks.exe'
 # Timings need a quiet machine (#269): wait until no other engine or build job runs, and keep new ones out until the end.
-Import-Module (Join-Path $repo 'Tools/EngineLock.psm1')
-Enter-EngineLock -Engine measure -Purpose "Measure-ParticleCommit $full (CPU particle timings)"
+$python = if ($IsWindows) { 'python' } else { 'python3' }
+$env:LIBERAFX_ENGINE_LOCK_OWNER_MEASURE = & $python (Join-Path $repo 'Tools/LiberaToolsBridge.py') lock-enter measure --owner-pid $PID --purpose "Measure-ParticleCommit $full (CPU particle timings)"
+if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
 $rows = [System.Collections.Generic.List[string]]::new()
 $rows.Add('commit,fixture,particles,hosts,mode,repeat,simulation_mean_ms,simulation_p95_ms,initial_spawn_ms,checksum')
 foreach ($count in $Counts) {

@@ -185,7 +185,8 @@ function Invoke-CiSingle($Ci, $Request) {
             if ($Request.prepare) { $exit = Invoke-CiChild $Ci @('-NoProfile', '-Command', "$($Request.prepare); exit `$LASTEXITCODE") $log $environment }
             if ($exit -eq 0) {
                 $log = Join-Path $step 'measure.log'
-                $exit = Invoke-CiChild $Ci @('-NoProfile', '-File', (Join-Path $Ci.Config.worktree 'Tools/Invoke-WithEngineLock.ps1'), '-Engine', 'measure', '-Purpose', "local CI timing $($Request.id)", '-Run', $Request.command) $log $environment
+                $command = "`$ErrorActionPreference = 'Stop'`n$($Request.command)`nexit `$LASTEXITCODE"
+                $exit = Invoke-CiChild $Ci @((Join-Path $PSScriptRoot '../Invoke-WithEngineLock.py'), '--engine', 'measure', '--purpose', "local CI timing $($Request.id)", '--', (Get-Process -Id $PID).Path, '-NoProfile', '-Command', $command) $log $environment -Program $script:CiPython
             }
             $more = [ordered]@{ run = $run; logs = $step; excerpt = @(Get-Content -LiteralPath $log, "$log.err" -ErrorAction SilentlyContinue | Where-Object { $_.Trim() } | Select-Object -Last 40) }
             if ($exit -eq 'stopped') { $failure = 'the runner was stopped'; $later = $true }

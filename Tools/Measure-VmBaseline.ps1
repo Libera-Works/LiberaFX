@@ -45,8 +45,9 @@ $particleExe = Join-Path $build 'Release/liberafx_particle_host_benchmarks.exe'
 $mathExe = Join-Path $build 'Release/liberafx_math_backend_benchmarks.exe'
 $phaseExe = Join-Path $build 'Release/liberafx_particle_phase_benchmarks.exe'
 # Timings need a quiet machine (#269): wait until no other engine or build job runs, and keep new ones out until the end.
-Import-Module (Join-Path $root 'Tools/EngineLock.psm1')
-Enter-EngineLock -Engine measure -Purpose 'Measure-VmBaseline (CPU particle VM timings)'
+$python = if ($IsWindows) { 'python' } else { 'python3' }
+$env:LIBERAFX_ENGINE_LOCK_OWNER_MEASURE = & $python (Join-Path $root 'Tools/LiberaToolsBridge.py') lock-enter measure --owner-pid $PID --purpose 'Measure-VmBaseline (CPU particle VM timings)'
+if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
 
 $rows = [System.Collections.Generic.List[string]]::new()
 $rows.Add('fixture,particles,hosts,mode,repeat,simulation_mean_ms,simulation_p95_ms,initial_spawn_ms,checksum,cpu_bytes_created,cpu_bytes_spawned')

@@ -68,7 +68,6 @@ function New-World([string] $Folder) {
     foreach ($name in 'a', 'b', 'c', 'd', 'e', 'net1') { $files["features/$name.txt"] = "fine`n" }
     foreach ($path in $files.Keys) { $file = Join-Path $script:repo $path; [IO.Directory]::CreateDirectory((Split-Path $file)) | Out-Null; [IO.File]::WriteAllText($file, $files[$path]) }
     Copy-Item (Join-Path $Tools 'LocalCi/Testing/StubSelectTests.ps1') (Join-Path $script:repo 'Tools/Select-Tests.ps1')
-    Copy-Item (Join-Path $PSScriptRoot 'EngineLock.psm1'), (Join-Path $PSScriptRoot 'Invoke-WithEngineLock.ps1') (Join-Path $script:repo 'Tools')
     Git add -A | Out-Null; Git commit -q -m start | Out-Null; Git branch batch/1 | Out-Null
     Git worktree add -q $script:batchTree batch/1 | Out-Null
     Set-Config @{}
@@ -412,6 +411,7 @@ try {
             $copy = Join-Path $folder 'tools'
             [IO.Directory]::CreateDirectory($copy) | Out-Null
             Copy-Item (Join-Path $using:Tools 'LocalCi.ps1') $copy; Copy-Item (Join-Path $using:Tools 'LocalCi') $copy -Recurse
+            Copy-Item (Join-Path $using:Tools 'Invoke-WithEngineLock.py') $copy; Copy-Item (Join-Path $using:Tools 'liberatools') $copy -Recurse
             $path = Join-Path $copy "LocalCi/$file.ps1"
             $text = [IO.File]::ReadAllText($path).Replace("`r`n", "`n")
             if (-not $text.Contains($old)) { return [pscustomobject]@{ What = $what; Scenario = $name; Ok = $false; Text = "not found in ${file}: $old" } }

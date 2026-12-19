@@ -53,16 +53,18 @@ function Get-SuiteFailedTests([string] $Suite, [string] $Work, [datetime] $Since
             Get-Content -LiteralPath $file | Where-Object { $_ -match '^\d+:(.+)$' } | ForEach-Object { "ctest:$($Matches[1].Trim())" }
         }
         'unreal' {
-            $scripts = Join-Path $PSScriptRoot '../.agents/skills/liberafx-local-test-suites/scripts'
-            Import-Module (Join-Path $scripts 'UeAutomationLog.psm1'); Import-Module (Join-Path $scripts 'TestSkips.psm1')
+            $python = if ($IsWindows) { 'python' } else { 'python3' }
+            $bridge = Join-Path $PSScriptRoot 'LiberaToolsBridge.py'
             $names = [Collections.Generic.List[string]]::new()
             foreach ($log in 'ue.log', 'ue-two-step-write.log', 'ue-two-step-read.log') {
                 $file = Join-Path $Work "ue-out/$log"
                 if (-not (& $fresh $file)) { continue }
-                $outcome = Read-UeAutomationLog -Lines @(Get-Content -LiteralPath $file)
+                $outcome = & $python $bridge ue-log $file | ConvertFrom-Json
+                if (-not $outcome) { return }
                 if ($outcome.Crash -and -not $outcome.CrashTest) { return }
                 $skips = @($outcome.Skipped | Where-Object { -not ($log -eq 'ue.log' -and $_.Condition -like 'two-step:*') })
-                foreach ($name in @($outcome.Failed) + @($outcome.CrashTest) + @(Get-LiberaUnallowedSkips 'unreal' $skips | ForEach-Object Test)) {
+                $refused = if ($skips.Count) { ConvertTo-Json -Compress $skips | & $python $bridge unallowed-skips unreal | ConvertFrom-Json }
+                foreach ($name in @($outcome.Failed) + @($outcome.CrashTest) + @($refused | Where-Object { $null -ne $_ } | ForEach-Object { $skips[$_].Test })) {
                     if ($name -and -not $names.Contains("unreal:$name")) { $names.Add("unreal:$name") }
                 }
             }

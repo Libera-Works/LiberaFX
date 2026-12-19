@@ -7,7 +7,7 @@ result is green and reviewed.
 
 The CI is `Tools/LocalCi.ps1` (commands) and `Tools/LocalCi/*.ps1` (logic). It decides *what to put together, what to run next and who
 caused a failure*. Choosing tests, building and running them stays in `Tools/Select-Tests.ps1`, and the engine locks stay in
-`Tools/EngineLock.psm1`.
+`Tools/liberatools/engine_lock.py`.
 
 ## Commands
 

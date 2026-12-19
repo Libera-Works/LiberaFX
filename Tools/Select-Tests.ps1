@@ -89,8 +89,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'CrashDialogs.psm1')
-Disable-CrashDialogs   # every child (dotnet, engines) inherits it: a crash fails its test at once, no Windows crash dialog
+# The shared logic is Python (Tools/liberatools, #315); this script calls it through the bridge until it is ported too.
+$python = if ($IsWindows) { 'python' } else { 'python3' }
+$bridge = Join-Path $PSScriptRoot 'LiberaToolsBridge.py'
+& $python $bridge no-crash-dialogs --pid $PID   # every child (dotnet, engines) inherits it: a crash fails its test at once, no Windows crash dialog
 $scriptParameters = @{} + $PSBoundParameters
 if ($Head -ne 'HEAD') { $NoUncommitted = $true }   # the uncommitted files belong to the checkout, not to -Head
 # Machine-local defaults (#282): local-test-paths.json, outside every checkout so all worktrees share it
@@ -701,7 +703,7 @@ function New-Placeholders {
     $values = @{
         repo = $repository; work = $work; bin = Join-Path $work 'bin'; nativeBuild = $nativeBuild; native = $native
         fixtures = if ($Fixtures) { [IO.Path]::GetFullPath($Fixtures) } else { Join-Path $work 'fixtures' }
-        bash = Resolve-Bash; python = if ($IsWindows) { 'python' } else { 'python3' }; pwsh = (Get-Process -Id $PID).Path
+        bash = Resolve-Bash; python = $python; pwsh = (Get-Process -Id $PID).Path
         ueEngineRoot = $UnrealEngineRoot; ueProject = $UnrealProject
         ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
         godotExe = $GodotExe; godotBuildDir = $GodotBuildDir; unityExe = $UnityExe; unityProject = $UnityProject
@@ -879,7 +881,7 @@ function Skip-Suite([string] $Suite, [string] $Why) {
     Write-Host "==> [$Suite] SKIP: $Why" -ForegroundColor Yellow
 }
 
-# Engine locks write how long each wait took to $env:LIBERAFX_LOCK_WAIT_LOG (Tools/EngineLock.psm1).
+# Engine locks write how long each wait took to $env:LIBERAFX_LOCK_WAIT_LOG (Tools/liberatools/engine_lock.py).
 function Start-LockWaitLog([string] $Suite) {
     $path = Join-Path $values.work "lock-wait-$Suite.jsonl"
     Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -901,7 +903,7 @@ function ConvertTo-PwshLiteral($Value) {
 }
 
 # Suites marked "parallel" in test-impact.json (each engine, packaging) run side by side after every other suite:
-# each engine has its own lock (Tools/EngineLock.psm1) and they need nothing from each other. Fewer than two: no
+# each engine has its own lock (Tools/liberatools/engine_lock.py) and they need nothing from each other. Fewer than two: no
 # group, they run in tier order as before. -SerialEngines turns this off.
 function Get-ParallelSuites {
     if ($SerialEngines -or $OnlySuite.Count) { return @() }
@@ -964,7 +966,7 @@ function Invoke-ParallelSuites([string[]] $Group) {
             [void]$pending.Remove($child); $ordered.Add($child)
             $child.Process.WaitForExit()
             if ($child.Process.ExitCode -ne 0 -and -not $cancelled.ContainsKey($child.Suite) -and $pending.Count) {
-                foreach ($id in @(Stop-EngineLockWaiters -ProcessId @($pending | ForEach-Object { $_.Process.Id }))) {
+                foreach ($id in @(& $python $bridge lock-stop-waiters @($pending | ForEach-Object { $_.Process.Id }))) {
                     $stopped = $pending | Where-Object { $_.Process.Id -eq $id }
                     $cancelled[$stopped.Suite] = "cancelled: [$($child.Suite)] failed while it waited for its engine lock"
                     Write-Host "    [$($stopped.Suite)] cancelled (still waiting for its engine lock after [$($child.Suite)] failed)" -ForegroundColor Yellow
@@ -1070,18 +1072,20 @@ if ($missingParameters.Count) {
 # Runtime/build-native (LiberaFx.csproj builds liberafx_native there on every build), and the setup builds
 # <work>/native: two CMake builds of one build folder at once fail with "Cannot restore timestamp ...
 # generate.stamp: access denied" and leave targets unbuilt. Runs in different worktrees still run side by side.
-Import-Module (Join-Path $PSScriptRoot 'EngineLock.psm1') -Force
 $buildLocks = foreach ($folder in @($repository, $values.work)) {
     $key = [IO.Path]::GetFullPath($folder).TrimEnd('\', '/').ToLowerInvariant()
     $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($key))).Substring(0, 16)
     "build-$hash"
 }
-foreach ($lock in $buildLocks) { Enter-EngineLock -Engine $lock -Purpose "Select-Tests -Run builds ($repository, $($values.work))" }
+foreach ($lock in $buildLocks) {
+    $owner = & $python $bridge lock-enter $lock --owner-pid $PID --purpose "Select-Tests -Run builds ($repository, $($values.work))"
+    if ($LASTEXITCODE) { throw 'No build lock (the message is above).' }
+    [Environment]::SetEnvironmentVariable("LIBERAFX_ENGINE_LOCK_OWNER_$($lock.ToUpperInvariant())", $owner)
+}
 
 # #279: a full engine run (-Run -IncludeEngines) saves the images the engine tests read back as PNG under
 # <work>/captures/<engine>/<test>/ (emptied first); the runners pass the folder on to the engines. -NoCaptures, and
 # every run without -IncludeEngines, saves nothing. Suites started for one suite (-OnlySuite) inherit the variable.
-Import-Module (Join-Path $repository '.agents/skills/liberafx-local-test-suites/scripts/TestCaptures.psm1') -Force
 $captureRoot = ''
 if ($Run -and $IncludeEngines -and -not $NoCaptures -and -not $OnlySuite.Count -and @($selected | Where-Object { $willRun[$_] -and $map.suites.$_.engine }).Count) {
     $captureRoot = Join-Path $values.work 'captures'
@@ -1093,7 +1097,7 @@ if ($Run -and $IncludeEngines -and -not $NoCaptures -and -not $OnlySuite.Count -
     $env:LIBERAFX_TEST_CAPTURES = $captureRoot
 }
 
-# #280: engine runs accept no skip that Tools/test-skip-allowlist.json does not name (TestSkips.psm1); the runners
+# #280: engine runs accept no skip that Tools/test-skip-allowlist.json does not name (Tools/liberatools/test_skips.py); the runners
 # report every skip, and fail on an unlisted one when this is set. Children (-OnlySuite) inherit it.
 if ($Run -and $IncludeEngines) { $env:LIBERAFX_REQUIRE_NO_SKIPS = '1' }
 $failed = $false
@@ -1146,7 +1150,7 @@ if (-not $failed -and $parallelGroup.Count) {
     if (-not (Invoke-ParallelSuites $parallelGroup)) { $failed = $true }
 }
 
-foreach ($lock in $buildLocks) { Exit-EngineLock -Engine $lock }
+foreach ($lock in $buildLocks) { & $python $bridge lock-exit $lock --owner-pid $PID }
 
 $totalSeconds = [Math]::Round($runWatch.Elapsed.TotalSeconds, 1)
 $timingPath = Join-Path $values.work $(if ($OnlySuite.Count) { "test-timing-$($OnlySuite -join '+').json" } else { 'test-timing.json' })
@@ -1158,7 +1162,7 @@ Write-Host "`n=== Selected test summary ($($totalSeconds)s wall; timing: $timing
 $results | Format-Table -AutoSize | Out-String | Write-Host
 if ($captureRoot) {
     $env:LIBERAFX_TEST_CAPTURES = $null
-    $captureRows = @(Get-TestCaptureSummary $captureRoot)
+    $captureRows = @(& $python $bridge capture-summary $captureRoot | ConvertFrom-Json)
     Write-Host "Captures (read-back images of the engine tests; FAIL_ = a failed test): $captureRoot" -ForegroundColor White
     if ($captureRows.Count) { $captureRows | Format-Table -AutoSize | Out-String -Width 220 | Write-Host }
     else { Write-Host '  (none saved)' }

@@ -3,7 +3,7 @@
 // (engine-fountain-points-100x1k, about 100,000 live particles in one CPU system). Its simulation runs in lanes and
 // its CPU sprite render data is read and packed in pieces on the game's threads: 1, 2 and 8 threads give the same
 // particles and the same render data, bit for bit, as one thread with the render data read on the game thread. The
-// milliseconds per frame are logged; they count only from a run under the measure lock (Tools/EngineLock.psm1, #269). #267: the 1,000,000-capacity
+// milliseconds per frame are logged; they count only from a run under the measure lock (engine_lock.py, #269). #267: the 1,000,000-capacity
 // effect (engine-fountain-points-500x1k) plays.
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"

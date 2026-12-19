@@ -15,8 +15,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'EngineLock.psm1')
-Enter-EngineLock -Engine unreal -Purpose "Unreal binary plugin packaging $BuildVersion"  # one Unreal job at a time; freed when this process ends
+$python = if ($IsWindows) { 'python' } else { 'python3' }
+# One Unreal job at a time; freed when this process ends.
+$env:LIBERAFX_ENGINE_LOCK_OWNER_UNREAL = & $python (Join-Path $PSScriptRoot 'LiberaToolsBridge.py') lock-enter unreal --owner-pid $PID --purpose "Unreal binary plugin packaging $BuildVersion"
+if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $comparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
 if (-not [IO.Path]::IsPathFullyQualified($OutputDirectory)) { throw 'Use an absolute output directory.' }

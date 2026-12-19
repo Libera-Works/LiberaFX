@@ -31,9 +31,9 @@ param(
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'TestCaptures.psm1')
-Import-Module (Join-Path $PSScriptRoot 'TestSkips.psm1')
-$captureRoot = Get-TestCaptureRoot $CaptureName
+# The shared logic is Python (Tools/liberatools, #315); this script calls it through the bridge until it is ported too.
+$python = if ($IsWindows) { 'python' } else { 'python3' }
+$bridge = Join-Path $PSScriptRoot '../../../../Tools/LiberaToolsBridge.py'
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Godot/Tests/smokes.json') -Raw | ConvertFrom-Json
 $all = @($manifest.smokes.PSObject.Properties.Name)
 # pwsh -File passes "a,b" as one string, so split on commas too.
@@ -54,10 +54,10 @@ if (@($wanted | Where-Object { $manifest.smokes.$_.driver }).Count) {
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $testExe)) { throw "Building the editor test binary into $TestBin failed." }
     }
 }
-Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
-Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
-Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
-Enter-EngineLock -Engine godot -Purpose 'Godot smoke run'  # a slot of the Godot lock; freed when this process ends
+& $python $bridge no-crash-dialogs --pid $PID   # a crashed engine exits at once instead of waiting on the Windows crash dialog
+# A slot of the Godot lock; freed when this process ends.
+$env:LIBERAFX_ENGINE_LOCK_OWNER_GODOT = & $python $bridge lock-enter godot --owner-pid $PID --purpose 'Godot smoke run'
+if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
 $Fixtures = [IO.Path]::GetFullPath($Fixtures)
 $project = Join-Path $Output 'project'
 $artifacts = Join-Path $Output 'artifacts'
@@ -109,13 +109,25 @@ function Invoke-Godot([string[]] $Arguments, [string] $Log, [int] $Seconds, [str
         }
     }
     $process.WaitForExit()
-    $crash = Format-CrashExitCode $process.ExitCode
+    $crash = if ($process.ExitCode) { & $python $bridge crash-note $process.ExitCode }
     if ($crash) { return "$($process.ExitCode) ($crash)" }
     $process.ExitCode
 }
 
 # One import pass registers the extension and imports textures and shader includes.
 [void](Invoke-Godot @('--headless', '--path', $project, '--import') (Join-Path $logs 'import.log') 300)
+
+# Points the next process at its capture folder ('' when captures are off) and keeps the old value in $Saved.
+function Open-Capture($Entry, [string] $Test, [hashtable] $Saved) {
+    $folder = if (-not $Entry.timed) { & $python $bridge capture-open $CaptureName --test $Test }
+    $Saved['LIBERAFX_TEST_CAPTURE_DIR'] = $env:LIBERAFX_TEST_CAPTURE_DIR
+    $env:LIBERAFX_TEST_CAPTURE_DIR = $folder
+    $folder
+}
+function Close-Capture([string] $Folder, [bool] $Passed) {
+    if ($Folder) { & $python $bridge capture-complete $Folder $(if (-not $Passed) { '--failed' }) }
+}
+function Get-FirstSkip([string] $Log, [string] $Test) { & $python $bridge skips $Log --test $Test | ConvertFrom-Json | Select-Object -First 1 }
 
 function Expand-Value([string] $Text) {
     $Text.Replace('{fixtures}', $Fixtures).Replace('{artifacts}', $script:smokeArtifacts).Replace('{repo}', $Repo).Replace('{project}', $script:root).
@@ -168,15 +180,14 @@ foreach ($smoke in $wanted) {
         }
         $log = Join-Path $logs "$smoke.driver.log"
         $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 180 }
-        $captureFolder = if ($captureRoot -and -not $entry.timed) { Join-Path $captureRoot (ConvertTo-TestCaptureName $smoke) } else { '' }
-        $saved['LIBERAFX_TEST_CAPTURE_DIR'] = Set-TestCaptureDir $captureFolder
+        $captureFolder = Open-Capture $entry $smoke $saved
         $watch = [Diagnostics.Stopwatch]::StartNew()
         try { $exit = Invoke-Godot @($entry.driver | ForEach-Object { '"' + (Expand-Value $_) + '"' }) $log $timeout $testExe }
         finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
         $passed = $exit -is [int] -and $exit -eq 0
-        Complete-TestCapture $captureFolder (-not $passed)
+        Close-Capture $captureFolder $passed
         $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
-        $skip = if ($passed -and (Test-Path -LiteralPath $log)) { @(Get-LiberaSkips @(Get-Content -LiteralPath $log) $smoke) | Select-Object -First 1 } else { $null }
+        $skip = if ($passed -and (Test-Path -LiteralPath $log)) { Get-FirstSkip $log $smoke } else { $null }
         if ($skip) { $detail = "{$($skip.Condition)} $($skip.Reason)" }
         $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = 'driver'; Result = if ($skip) { 'SKIP' } elseif ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail; Condition = if ($skip) { $skip.Condition } else { '' } })
         Write-Host ("{0,-4} {1} (driver) {2}s {3}" -f $results[-1].Result, $smoke, $results[-1].Seconds, $detail)
@@ -213,13 +224,12 @@ foreach ($smoke in $wanted) {
         $log = Join-Path $logs "$smoke.$label.log"
         $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 180 }
         # #279: the smoke's images go to <captures>/godot/<smoke>.<renderer>; timed smokes never capture.
-        $captureFolder = if ($captureRoot -and -not $entry.timed) { Join-Path $captureRoot (ConvertTo-TestCaptureName "$smoke.$label") } else { '' }
-        $saved['LIBERAFX_TEST_CAPTURE_DIR'] = Set-TestCaptureDir $captureFolder
+        $captureFolder = Open-Capture $entry "$smoke.$label" $saved
         $watch = [Diagnostics.Stopwatch]::StartNew()
         try { $exit = Invoke-Godot $arguments $log $timeout }
         finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
         $passed = $exit -is [int] -and $exit -eq 0
-        Complete-TestCapture $captureFolder (-not $passed)
+        Close-Capture $captureFolder $passed
         $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } elseif ($exit -eq 'script error') { "script error; $log.err" } else { "exit $exit; $log" }
         # A smoke whose checks do not look at the picture can end with 0 after Godot lost the D3D12 device: not a pass.
         if ($passed -and $run.Driver -eq 'd3d12' -and (Select-String -LiteralPath "$log.err" -Pattern 'Close failed with error|0x887a0005' -Quiet)) {
@@ -227,7 +237,7 @@ foreach ($smoke in $wanted) {
             $detail = "Direct3D 12 device lost; $log.err"
         }
         # #280: a smoke that ran without its body logs LIBERA-SKIP and counts as SKIP, not PASS.
-        $skip = if ($passed -and (Test-Path -LiteralPath $log)) { @(Get-LiberaSkips @(Get-Content -LiteralPath $log) $smoke) | Select-Object -First 1 } else { $null }
+        $skip = if ($passed -and (Test-Path -LiteralPath $log)) { Get-FirstSkip $log $smoke } else { $null }
         # Without Direct3D 12 Godot falls back to Vulkan and names it in its first lines: that run did not test D3D12.
         if ($run.Driver -eq 'd3d12' -and (Test-Path -LiteralPath $log)) {
             $device = [string]@(Get-Content -LiteralPath $log -TotalCount 20 | Where-Object { $_ -match ' - Using Device' } | Select-Object -First 1)
@@ -243,10 +253,11 @@ foreach ($smoke in $wanted) {
 }
 
 # #280: a skip the allowlist does not name fails a Select-Tests engine run (LIBERAFX_REQUIRE_NO_SKIPS=1).
-$skips = @($results | Where-Object Result -eq 'SKIP' | ForEach-Object { [pscustomobject]@{ Test = $_.Smoke; Condition = $_.Condition; Reason = $_.Detail; Row = $_ } })
-foreach ($skip in @(Get-LiberaUnallowedSkips 'godot' $skips)) {
-    $skip.Row.Result = 'FAIL'
-    $skip.Row.Detail = "skipped ({$($skip.Condition)}) and Tools/test-skip-allowlist.json does not allow it: $($skip.Reason)"
+$skips = @($results | Where-Object Result -eq 'SKIP')
+$refused = if ($skips.Count) { ConvertTo-Json -Compress @($skips | Select-Object @{ n = 'Test'; e = 'Smoke' }, Condition) | & $python $bridge unallowed-skips godot | ConvertFrom-Json }
+foreach ($place in @($refused | Where-Object { $null -ne $_ })) {
+    $skips[$place].Result = 'FAIL'
+    $skips[$place].Detail = "skipped ({$($skips[$place].Condition)}) and Tools/test-skip-allowlist.json does not allow it: $($skips[$place].Detail)"
 }
 $results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
 [IO.File]::WriteAllText((Join-Path $Output 'results.json'), (ConvertTo-Json @($results) -Depth 3), [Text.UTF8Encoding]::new($false))

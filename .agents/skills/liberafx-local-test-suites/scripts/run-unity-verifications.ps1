@@ -34,14 +34,13 @@ param(
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'TestCaptures.psm1')
-Import-Module (Join-Path $PSScriptRoot 'TestSkips.psm1')
-$captureRoot = Get-TestCaptureRoot $CaptureName
-Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
-Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
-Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
-Import-Module (Join-Path $PSScriptRoot 'UnityLibraryTemplate.psm1')
-Enter-EngineLock -Engine unity -Purpose 'Unity verification run'  # a slot of the Unity lock (2 by default, #269); freed when this process ends
+# The shared logic is Python (Tools/liberatools, #315); this script calls it through the bridge until it is ported too.
+$python = if ($IsWindows) { 'python' } else { 'python3' }
+$bridge = Join-Path $PSScriptRoot '../../../../Tools/LiberaToolsBridge.py'
+& $python $bridge no-crash-dialogs --pid $PID   # a crashed engine exits at once instead of waiting on the Windows crash dialog
+# A slot of the Unity lock (2 by default, #269); freed when this process ends.
+$env:LIBERAFX_ENGINE_LOCK_OWNER_UNITY = & $python $bridge lock-enter unity --owner-pid $PID --purpose 'Unity verification run'
+if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Unity/Editor/Tests/verifications.json') -Raw | ConvertFrom-Json
 $all = @($manifest.verifications.PSObject.Properties.Name)
 # pwsh -File passes "a,b" as one string, so split on commas too.
@@ -170,10 +169,11 @@ if (Test-Path -LiteralPath $timingFile) {
 
 function Write-Summary($Results, [switch] $Record) {
     # #280: a skip the allowlist does not name fails a Select-Tests engine run (LIBERAFX_REQUIRE_NO_SKIPS=1).
-    $skips = @($Results | Where-Object Result -eq 'SKIP' | ForEach-Object { [pscustomobject]@{ Test = $_.Method; Condition = $_.Condition; Reason = $_.Detail; Row = $_ } })
-    foreach ($skip in @(Get-LiberaUnallowedSkips 'unity' $skips)) {
-        $skip.Row.Result = 'FAIL'
-        $skip.Row.Detail = "skipped ({$($skip.Condition)}) and Tools/test-skip-allowlist.json does not allow it: $($skip.Reason)"
+    $skips = @($Results | Where-Object Result -eq 'SKIP')
+    $refused = if ($skips.Count) { ConvertTo-Json -Compress @($skips | Select-Object @{ n = 'Test'; e = 'Method' }, Condition) | & $python $bridge unallowed-skips unity | ConvertFrom-Json }
+    foreach ($place in @($refused | Where-Object { $null -ne $_ })) {
+        $skips[$place].Result = 'FAIL'
+        $skips[$place].Detail = "skipped ({$($skips[$place].Condition)}) and Tools/test-skip-allowlist.json does not allow it: $($skips[$place].Detail)"
     }
     $Results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
     [IO.File]::WriteAllText((Join-Path $Output 'results.json'), (@($Results) | ConvertTo-Json -Depth 3), [Text.UTF8Encoding]::new($false))
@@ -265,10 +265,9 @@ if (-not $NoWarmup -and @($wanted | Where-Object { -not $manifest.verifications.
     $exit = Invoke-UnityBatch $UnityProject $warmupLog 'LiberaFx.Unity.Editor.LiberaShaderWarmup.Run' $true $false $WarmupTimeoutSeconds
     # A project seeded from a warmed template (stage-unity.ps1, #238) whose import logged a broken-Library error: mark the
     # template broken (the next staging rebuilds it), drop this Library and warm up from scratch.
-    $importErrors = @(Test-UnityImportErrors $warmupLog)
-    if ($importErrors.Count -and (Test-Path -LiteralPath (Join-Path $UnityProject '.libera-template.json'))) {
-        $brokenTemplate = Set-UnityTemplateBroken $UnityProject $importErrors
-        Write-Host "Template $brokenTemplate gave import errors ($($importErrors[0])); marked broken, warming up with a new Library"
+    $check = & $python $bridge unity-check-warmup $warmupLog --project $UnityProject | ConvertFrom-Json
+    if ($check.Template) {
+        Write-Host "Template $($check.Template) gave import errors ($($check.Error)); marked broken, warming up with a new Library"
         Copy-Item -LiteralPath $warmupLog -Destination (Join-Path $logs '_shader-warmup-template-broken.log') -Force
         Remove-Item -LiteralPath (Join-Path $UnityProject 'Library') -Recurse -Force
         $exit = Invoke-UnityBatch $UnityProject $warmupLog 'LiberaFx.Unity.Editor.LiberaShaderWarmup.Run' $true $false $WarmupTimeoutSeconds
@@ -341,8 +340,9 @@ foreach ($method in $wanted) {
     $log = Join-Path $logs "$short.log"
     $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 600 }
     # #279: the verification's images go to <captures>/unity/<Class.Method>; timed verifications never capture.
-    $captureFolder = if ($captureRoot -and -not $entry.timed) { Join-Path $captureRoot (ConvertTo-TestCaptureName $short) } else { '' }
-    $saved['LIBERAFX_TEST_CAPTURE_DIR'] = Set-TestCaptureDir $captureFolder
+    $captureFolder = if (-not $entry.timed) { & $python $bridge capture-open $CaptureName --test $short }
+    $saved['LIBERAFX_TEST_CAPTURE_DIR'] = $env:LIBERAFX_TEST_CAPTURE_DIR
+    $env:LIBERAFX_TEST_CAPTURE_DIR = $captureFolder
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
         if ($entry.driver) {
@@ -357,11 +357,11 @@ foreach ($method in $wanted) {
     }
     finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
     $passed = $exit -is [int] -and $exit -eq 0
-    Complete-TestCapture $captureFolder (-not $passed)
+    if ($captureFolder) { & $python $bridge capture-complete $captureFolder $(if (-not $passed) { '--failed' }) }
     $detail = if ($passed) { '' } elseif ($exit -eq 'timeout-shaders') { "timeout while compiling shaders after ${timeout}s (the warm-up missed a variant); $log" }
         elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
     # #280: a verification that ran without its body logs LIBERA-SKIP and counts as SKIP, not PASS.
-    $skip = if ($passed -and (Test-Path -LiteralPath $log)) { @(Get-LiberaSkips @(Get-Content -LiteralPath $log) $method) | Select-Object -First 1 } else { $null }
+    $skip = if ($passed -and (Test-Path -LiteralPath $log)) { & $python $bridge skips $log --test $method | ConvertFrom-Json | Select-Object -First 1 } else { $null }
     $result = if ($skip) { 'SKIP' } elseif ($passed) { 'PASS' } else { 'FAIL' }
     if ($skip) { $detail = "{$($skip.Condition)} $($skip.Reason)" }
     $results.Add([pscustomobject]@{ Method = $method; Result = $result; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail; Condition = if ($skip) { $skip.Condition } else { '' } })

@@ -89,7 +89,7 @@ scales as a small fixed cost plus a linear part: 0.0063 ms at ~525 live particle
 dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --engine-comparison-fixtures <new dir>
 # an isolated UE 5.9 project with LiberaRuntimeForUnreal (Install-LiberaRuntimeForUnreal.ps1 -Link) and
 # Tools/Benchmarks/Unreal/LiberaEngineComparison junctioned into Plugins; build MyProjectEditor, then, under the
-# measuring lock (Tools/Invoke-WithEngineLock.ps1 -Engine measure), then the unreal engine lock, one group per launch:
+# measuring lock (Tools/Invoke-WithEngineLock.py --engine measure), then the unreal engine lock, one group per launch:
 UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests Benchmark.LiberaComparison.Niagara.CreateAssets; Quit" -unattended -RenderOffscreen -LiberaComparisonSpawnRates="<1k>,<10k>"
 UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests Benchmark.LiberaComparison.Fountain.TemplateTiming; Quit" -unattended -RenderOffscreen -LiberaComparisonFixtures=<dir> -LiberaComparisonOutput=<dir>
 ```

@@ -86,20 +86,22 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294)",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the engine lock, also beside the old PowerShell module of older checkouts, and the other shared Python tools (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294)",
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
         { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-TestSelection.ps1"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-EngineLockCancel.ps1"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-EngineLockSlots.ps1"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-CrashDialogs.ps1"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-UeAutomationLog.ps1"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-TestCaptures.ps1"] },
+        { "run": ["{python}", "Tools/Test-EngineLock.py"] },
+        { "run": ["{python}", "Tools/Test-EngineLockCancel.py"] },
+        { "run": ["{python}", "Tools/Test-EngineLockSlots.py"] },
+        { "run": ["{python}", "Tools/Test-CrashDialogs.py"] },
+        { "run": ["{python}", "Tools/Test-UeAutomationLog.py"] },
+        { "run": ["{python}", "Tools/Test-TestCaptures.py"] },
+        { "run": ["{python}", "Tools/Test-LiberaToolsBridge.py"] },
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-UnityLibraryTemplate.ps1"] },
+        { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] }
       ]
     },
@@ -198,7 +200,7 @@
       "title": "Unreal plugin build and Libera automation against the fixtures",
       "requires": ["fixtures-regen"],
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "unreal", "-Purpose", "Unreal plugin build (Select-Tests)", "-Run", "& '{ueEngineRoot}/Engine/Build/BatchFiles/Build.bat' {ueProjectName}Editor Win64 Development '-Project={ueProject}' -WaitMutex"] },
+        { "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "unreal", "--purpose", "Unreal plugin build (Select-Tests)", "--", "{ueEngineRoot}/Engine/Build/BatchFiles/Build.bat", "{ueProjectName}Editor", "Win64", "Development", "-Project={ueProject}", "-WaitMutex"] },
         {
           "$comment": "-Command, because -File would read the -Extra value as a parameter name. The text-preview fixture lets one run cover LiveDisconnect too.",
           "run": ["{pwsh}", "-NoProfile", "-Command",
@@ -215,7 +217,7 @@
       "requires": ["fixtures-regen"],
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.ps1", "-Repo", "{repo}", "-UnrealProject", "{ueFiveEightProject}"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "unreal", "-Purpose", "Unreal 5.8 plugin build (Select-Tests)", "-Run", "& '{ueFiveEightRoot}/Engine/Build/BatchFiles/Build.bat' {ueFiveEightProjectName}Editor Win64 Development '-Project={ueFiveEightProject}' -WaitMutex"] },
+        { "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "unreal", "--purpose", "Unreal 5.8 plugin build (Select-Tests)", "--", "{ueFiveEightRoot}/Engine/Build/BatchFiles/Build.bat", "{ueFiveEightProjectName}Editor", "Win64", "Development", "-Project={ueFiveEightProject}", "-WaitMutex"] },
         {
           "run": ["{pwsh}", "-NoProfile", "-Command",
                   "& '.agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1' -Project '{ueFiveEightProject}' -Fixtures '{fixtures}' -Output '{work}/ue-out-5.8' -Engine '{ueFiveEightRoot}' -Filter '{ueFilter}' -CaptureName 'unreal-5.8' -Extra '-LiberaDebugTextFixture={fixtures}/preview/text-preview.lfxp'"],
@@ -232,7 +234,8 @@
       "steps": [
         {
           "$comment": "Configure and build under the godot lock (other Godot runs share the machine).",
-          "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "godot", "-Purpose", "Godot GDExtension build (Select-Tests)", "-Run", "& cmake -S 'Runtime/Integrations/Godot' -B '{godotBuildDir}' -DLIBERAFX_GODOT_TEST_HOOKS=ON; if ($LASTEXITCODE -eq 0) { & cmake --build '{godotBuildDir}' --config Release }"]
+          "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "godot", "--purpose", "Godot GDExtension build (Select-Tests)",
+                  "--", "cmake", "-S", "Runtime/Integrations/Godot", "-B", "{godotBuildDir}", "-DLIBERAFX_GODOT_TEST_HOOKS=ON", "--then", "cmake", "--build", "{godotBuildDir}", "--config", "Release"]
         },
         { "run": ["{pwsh}", "-NoProfile", "-Command", "if (Test-Path -LiteralPath '{work}/godot-canonical') { Remove-Item -LiteralPath '{work}/godot-canonical' -Recurse -Force }"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-canonical", "-GodotExecutable", "{godotExe}"] },
@@ -475,7 +478,7 @@
     },
     {
       "name": "Unreal test runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.ps1", ".agents/skills/liberafx-local-test-suites/scripts/UeAutomationLog.psm1", "Tools/Test-UeAutomationLog.ps1"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.ps1", "Tools/liberatools/ue_automation_log.py", "Tools/liberatools/test_skips.py", "Tools/test-skip-allowlist.json", "Tools/Test-UeAutomationLog.py"],
       "suites": ["unreal", "docs-links"]
     },
     {
@@ -485,12 +488,12 @@
     },
     {
       "name": "Engine test captures (#279: read-back images saved in full engine runs)",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/TestCaptures.psm1", "Tools/Test-TestCaptures.ps1", "Tools/Compare-EngineCaptures.py", "Tools/engine-capture-pairs.json", "Tools/Test-CompareEngineCaptures.py"],
+      "globs": ["Tools/liberatools/test_captures.py", "Tools/Test-TestCaptures.py", "Tools/Compare-EngineCaptures.py", "Tools/engine-capture-pairs.json", "Tools/Test-CompareEngineCaptures.py"],
       "suites": ["unreal", "godot", "unity", "docs-links"]
     },
     {
       "name": "Unity staging runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", ".agents/skills/liberafx-local-test-suites/scripts/UnityLibraryTemplate.psm1", "Tools/Test-UnityLibraryTemplate.ps1", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "Runtime/Integrations/Unity/Editor/Tests/verifications.json"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "Tools/liberatools/unity_template.py", "Tools/liberatools/files.py", "Tools/Test-UnityLibraryTemplate.py", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "Runtime/Integrations/Unity/Editor/Tests/verifications.json"],
       "suites": ["unity", "docs-links"]
     },
     {
@@ -500,12 +503,12 @@
     },
     {
       "name": "Local CI (#313) and the tools it calls",
-      "globs": ["Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/TestSpecs.ps1", "Tools/Select-Tests.ps1", "Tools/EngineLock.psm1", "Tools/Invoke-WithEngineLock.ps1"],
+      "globs": ["Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/TestSpecs.ps1", "Tools/Select-Tests.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py"],
       "suites": ["local-ci"]
     },
     {
       "name": "Test selection data, the feature graph and its page",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/TestSpecs.ps1", "Tools/Test-TestSelection.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/Test-EngineLockCancel.ps1", "Tools/Test-EngineLockSlots.ps1", "Tools/EngineLock.psm1", "Tools/Invoke-WithEngineLock.ps1", "Tools/Test-CrashDialogs.ps1", "Tools/CrashDialogs.psm1", "Tools/Test-UnityLibraryTemplate.ps1", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/TestSpecs.ps1", "Tools/Test-TestSelection.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-CrashDialogs.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {
