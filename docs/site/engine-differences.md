@@ -181,8 +181,10 @@ checked in all three engines.
   three engines (Unity with URP). Unreal Engine has no Max angle: a decal projects on every surface in
   its box. Unity draws decals with URP only (a URP Decal Renderer Feature on
   the renderer); the built-in pipeline draws nothing and logs a warning once.
-  In Unity a decal whose Color is not white draws with its own copy of the
-  material, so it does not batch with the others. The default decal takes
+  In Unity decals of one Color share one copy of the material, over all effects;
+  each further colour is a material, and so a draw, of its own. At most 256
+  colours of one material show at a time: a decal past them takes the nearest
+  colour in use, and the effect's statistics say so (`Unmerged`). The default decal takes
   the colour as its Base_Map. An Engine Material receives it only through a
   Color property named `_LiberaDecalColor`; without that property it is not
   tinted. In Unreal Engine the default decal and an Engine Material get the

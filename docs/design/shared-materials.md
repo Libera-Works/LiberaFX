@@ -114,6 +114,11 @@ A URP `DecalProjector` has no property block and no per-instance value: its mate
 colour. Decided (user, 2026-12-18): **one shared material per distinct colour** (8 bits per channel), capped; past the
 cap a decal takes the nearest colour already there, and the statistics say so.
 
+Done in `LiberaFxDecalColors`: at most 256 colours of one source material at a time, told apart in sRGB (what a screen
+resolves; 8 linear bits are too coarse in the dark). A white decal draws with the source itself. A copy no decal uses is
+recoloured for the next new colour, so decals that change colour make no new materials (16 such copies are kept); a decal in the nearest colour
+takes its own as soon as there is room. The copies follow a source the game changes.
+
 `_LiberaDecalColor` and the fade factor work as before. There is no extra interface for custom decals: a project that
 wants to draw them its own way adds its own renderer card (user, 2026-12-18).
 
@@ -280,8 +285,8 @@ so the engines and the editor say the same:
   sees it from the shader's files in the editor, and in a build from the property of §5.3. LIBERA FX's editor says it on the Render Output
   of such a renderer and in the parameter list.
 - Editor: the Statistics card and MCP `libera_statistics` (`unmerged`, with the renderer's node id).
-- To come: a texture that another node generates per effect (Core's render configuration does not hold that binding), and
-  decals past the colour cap (§3.3). Once Libera Parameter nodes exist, the line names the one to use instead.
+- Unity adds a line while decals are past the colour cap (§3.3).
+- To come: a texture that another node generates per effect (Core's render configuration does not hold that binding). Once Libera Parameter nodes exist, the line names the one to use instead.
 
 ## 7. Editor
 
@@ -322,7 +327,7 @@ Render Output with a check box per name (*Pass to the material*), which edits `m
 | 4 `Unmerged` and shared material count in the statistics | done |
 | 5 Parameter list, top-level `owner`, MCP, `parameters` command | done |
 | 6 LIBERA's list, helper files and nodes, channels 32 and up, editor list | done: Sprite and Model Renderers, CPU and GPU, in the three engines |
-| 7 Unreal / Godot time per particle, Unity decal material per colour, one material for a view's copies | done: Unreal and Godot CPU sprites; the view copies' materials. Open: Unity decals |
+| 7 Unreal / Godot time per particle, Unity decal material per colour, one material for a view's copies | done |
 | 8 Measurement | for stages 2-4 and 6; again with 7 |
 
 **Measured** (2026-12-19, stages 2-4 against batch/11 before them; measure lock, Windows, D3D11 / D3D12, RX 6700 XT;

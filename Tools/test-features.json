@@ -3921,6 +3921,7 @@
         "Assets/Nodes/GpuParticleDecalRenderer.json",
         "Assets/Samples/GpuDecalSplats.lfxproj", "Services/Samples/ParticleSamples.GpuDecal.cs",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalColors.cs",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuDecalVerification.cs",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDecals.h",

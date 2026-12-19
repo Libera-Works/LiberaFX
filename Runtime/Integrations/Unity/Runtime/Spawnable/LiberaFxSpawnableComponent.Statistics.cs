@@ -98,6 +98,8 @@ namespace LiberaFx.Unity
                 unsafe { value = statistics.counters[index]; }
                 counters.Add(LiberaFxLimits.Counter(index, value));
             }
+            var apart = new List<string>(unmerged);
+            LiberaFxDecalProjectors.AddUnmerged(this, apart);
             return new LiberaFxEffectStatistics
             {
                 AdvanceCount = statistics.advanceCount,
@@ -112,8 +114,8 @@ namespace LiberaFx.Unity
                 CpuBytes = statistics.cpuBytes,
                 Instances = statistics.instances,
                 RenderBytes = statistics.renderBytes,
-                Unmerged = unmerged,
-                SharedMaterials = LiberaFxSharedMaterials.Count,
+                Unmerged = apart,
+                SharedMaterials = LiberaFxSharedMaterials.Count + LiberaFxDecalColors.Count,
                 Counters = counters
             };
         }

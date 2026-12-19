@@ -9,8 +9,9 @@ namespace LiberaFx.Unity
     // DecalProjector per decal box. The Libera box projects along its -Y; a DecalProjector projects along its local +Z
     // over size (width, height, depth) around its pivot, so its forward is the box's -Y, its up the box's Z, size is
     // (X, Z, Y) and the pivot is 0. Color alpha is the projector's fade factor; Color RGB tints the decal through a
-    // per-projector copy of its material (made only once a decal is not white): URP's default decal gets a 1 x 1 Base_Map
-    // of that colour, an Engine Material gets it in its _LiberaDecalColor property when it has one (engine-differences.md).
+    // copy of its material that all decals of that colour share (#300, LiberaFxDecalColors; a white decal draws with the
+    // material itself): URP's default decal gets a 1 x 1 Base_Map of that colour, an Engine Material gets it in its
+    // _LiberaDecalColor property when it has one (engine-differences.md).
     // Max angle is its angle fade. URP is reached by reflection: the package does not reference
     // it, and without URP (the built-in pipeline) decals draw nothing and log once.
     internal sealed class LiberaFxDecalProjectors : IDisposable
@@ -23,16 +24,15 @@ namespace LiberaFx.Unity
         private readonly string nodeId;
         private readonly float maxAngle;
         private readonly LiberaFxMetaballMaterialInstance material;
-        // Without an Engine Material: a material with URP's Shader Graphs/Decal shader, owned by these projectors.
+        // Without an Engine Material: the shared material with URP's Shader Graphs/Decal shader.
         private Material defaultMaterial;
+        private LiberaFxDecalColors colors; // null: the material takes no colour
         private readonly List<Component> projectors = new List<Component>();
-        // Per projector: its tinted material copy (null while white), the 1 x 1 Base_Map of the default material, and the
-        // colour they hold.
-        private readonly List<Material> tinted = new List<Material>();
-        private readonly List<Texture2D> tintTextures = new List<Texture2D>();
+        // Per projector: the coloured copy it draws with (null while white), its colour, and whether the copy is that colour
+        // or the nearest one (LiberaFxDecalColors.Limit).
+        private readonly List<LiberaFxDecalColors.Entry> tinted = new List<LiberaFxDecalColors.Entry>();
         private readonly List<Color> tints = new List<Color>();
-        private static readonly int DecalColorId = Shader.PropertyToID("_LiberaDecalColor");
-        private static readonly int BaseMapId = Shader.PropertyToID("Base_Map");
+        private readonly List<bool> nearest = new List<bool>();
         private readonly PropertyInfo materialProperty, sizeProperty, pivotProperty, fadeProperty, startAngleProperty, endAngleProperty;
         private int shown;
         private bool disposed;
@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
             {
                 var shader = Shader.Find("Shader Graphs/Decal");
                 if (shader && shader.isSupported)
-                    defaultMaterial = new Material(shader) { name = "Libera FX Default Decal", hideFlags = HideFlags.DontSave };
+                    defaultMaterial = LiberaFxSharedMaterials.Of(shader, "Libera FX Default Decal", null);
                 else
                     Debug.LogWarning("LIBERA FX: " + nodeId + " has no decal material and URP's Shader Graphs/Decal " +
                         "shader is not in the build; connect an Engine Material with a URP decal shader.");
@@ -61,6 +61,7 @@ namespace LiberaFx.Unity
                 fadeProperty = ProjectorType.GetProperty("fadeFactor");
                 startAngleProperty = ProjectorType.GetProperty("startAngleFade");
                 endAngleProperty = ProjectorType.GetProperty("endAngleFade");
+                colors = LiberaFxDecalColors.Open(SourceMaterial, material == null);
             }
             else if (!warned)
             {
@@ -68,6 +69,7 @@ namespace LiberaFx.Unity
                 Debug.LogWarning("LIBERA FX: Decal Renderers need the Universal Render Pipeline (URP DecalProjector); " +
                     "they draw nothing in this project.");
             }
+            LiberaFxDecalColors.Renderers.Add(this);
         }
 
         internal static bool Available => ProjectorType != null;
@@ -77,14 +79,7 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxDecalProjectors));
             shown = 0;
-            // An Engine Material's inputs may change every frame: its tinted copies follow it, keeping their colour.
-            if (material != null && material.material)
-                for (var index = 0; index < tinted.Count; ++index)
-                {
-                    if (!tinted[index]) continue;
-                    tinted[index].CopyPropertiesFromMaterial(material.material);
-                    if (tinted[index].HasProperty(DecalColorId)) tinted[index].SetVector(DecalColorId, tints[index]);
-                }
+            colors?.Follow();
         }
 
         // One decal box in Unity world space: its centre and its X (width), Y (projection depth) and Z (length) edges.
@@ -121,8 +116,29 @@ namespace LiberaFx.Unity
         internal void End()
         {
             for (var index = shown; index < projectors.Count; ++index)
+            {
                 if (projectors[index] && projectors[index].gameObject.activeSelf) projectors[index].gameObject.SetActive(false);
+                Tint(index, projectors[index], Color.white); // its colour is free for another decal
+            }
             ActiveDecals = shown;
+            NearestColors = 0;
+            for (var index = 0; index < shown; ++index) if (nearest[index]) ++NearestColors;
+        }
+
+        /// <summary>#300: the decals now drawn in the nearest colour because too many colours are in use.</summary>
+        internal int NearestColors { get; private set; }
+
+        /// <summary>The statistics' lines of an effect whose decals are past the colour limit.</summary>
+        internal static void AddUnmerged(LiberaFxSpawnableComponent effect, List<string> lines)
+        {
+            foreach (var renderer in LiberaFxDecalColors.Renderers)
+            {
+                if (renderer.NearestColors == 0 || !renderer.parent ||
+                    renderer.parent.GetComponentInParent<LiberaFxSpawnableComponent>(true) != effect) continue;
+                var line = renderer.SourceMaterial.name + ": more than " + LiberaFxDecalColors.Limit +
+                    " decal colours at a time: the decals past them take the nearest colour in use";
+                if (!lines.Contains(line)) lines.Add(line);
+            }
         }
 
         // The box of one Render Graph row (offsets of position, xAxis, yAxis, zAxis, size and color), effect world to Unity.
@@ -144,31 +160,18 @@ namespace LiberaFx.Unity
         private void Tint(int index, Component projector, Color color)
         {
             var rgb = new Color(Finite(color.r), Finite(color.g), Finite(color.b), 1);
-            if (tints[index] == rgb) return;
+            if (tints[index] == rgb && !nearest[index]) return; // one in the nearest colour asks again each frame
             tints[index] = rgb;
-            var source = SourceMaterial;
-            if (!source || materialProperty == null) return;
+            if (colors == null || materialProperty == null) return;
+            var before = tinted[index];
+            var exact = true;
             var white = rgb == Color.white;
-            if (white && !tinted[index]) return;
-            if (!tinted[index])
-                tinted[index] = new Material(source) { name = source.name + " (Libera FX tint)", hideFlags = HideFlags.DontSave };
-            var copy = tinted[index];
-            if (material != null)
-            {
-                // #282: SetVector, not SetColor: a LIBERA FX colour is linear already, and SetColor would treat it as
-                // sRGB and darken it once more in a Linear project.
-                if (copy.HasProperty(DecalColorId)) copy.SetVector(DecalColorId, rgb);
-            }
-            else if (copy.HasProperty(BaseMapId))
-            {
-                if (!tintTextures[index])
-                    // #282: a linear texture: the tint is a linear LIBERA FX colour, not an sRGB one.
-                    tintTextures[index] = new Texture2D(1, 1, TextureFormat.RGBA32, false, true) { name = "Libera FX decal tint", hideFlags = HideFlags.DontSave };
-                tintTextures[index].SetPixel(0, 0, rgb);
-                tintTextures[index].Apply(false);
-                copy.SetTexture(BaseMapId, tintTextures[index]);
-            }
-            materialProperty.SetValue(projector, copy);
+            // Released first, so that a colour only this decal had is free for its next one.
+            colors.Release(before);
+            tinted[index] = white ? null : colors.Acquire(rgb, out exact);
+            nearest[index] = !exact;
+            if (tinted[index] == before || !projector) return;
+            materialProperty.SetValue(projector, white ? SourceMaterial : tinted[index].material);
         }
 
         private static float Finite(float value) => float.IsFinite(value) ? Mathf.Clamp01(value) : 1;
@@ -191,8 +194,8 @@ namespace LiberaFx.Unity
                 if (decalMaterial) materialProperty?.SetValue(projector, decalMaterial);
                 projectors.Add(projector);
                 tinted.Add(null);
-                tintTextures.Add(null);
                 tints.Add(Color.white);
+                nearest.Add(false);
             }
             return projectors[index];
         }
@@ -208,25 +211,17 @@ namespace LiberaFx.Unity
                 else UnityEngine.Object.DestroyImmediate(projector.gameObject);
             }
             projectors.Clear();
-            foreach (var copy in tinted) DestroyObject(copy);
-            foreach (var texture in tintTextures) DestroyObject(texture);
+            foreach (var entry in tinted) colors?.Release(entry);
+            colors?.Close();
+            colors = null;
             tinted.Clear();
-            tintTextures.Clear();
             tints.Clear();
+            nearest.Clear();
+            LiberaFxDecalColors.Renderers.Remove(this);
+            NearestColors = 0;
             material?.Dispose();
-            if (defaultMaterial)
-            {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(defaultMaterial);
-                else UnityEngine.Object.DestroyImmediate(defaultMaterial);
-            }
+            LiberaFxSharedMaterials.Release(defaultMaterial);
             defaultMaterial = null;
-        }
-
-        private static void DestroyObject(UnityEngine.Object value)
-        {
-            if (!value) return;
-            if (Application.isPlaying) UnityEngine.Object.Destroy(value);
-            else UnityEngine.Object.DestroyImmediate(value);
         }
     }
 }
