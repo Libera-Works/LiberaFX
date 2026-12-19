@@ -3,6 +3,7 @@
 # starting with "net"); its text decides what the test does:
 #   BROKEN fails    FLAKY fails the first time only    SUITE fails without naming the test    SLEEP <s> takes that long
 #   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
+# BROKEN in prepare.txt: the fixtures, which run before every other suite, fail.
 param([string] $Base, [string] $Head = 'HEAD', [switch] $NoUncommitted, [string] $SelectionJson, [switch] $Run, [string[]] $Tests,
     [switch] $IncludeEngines, [string] $WorkRoot, [string] $GodotBuildDir, [string] $UnityProject, [string] $UnrealProject)
 $ErrorActionPreference = 'Stop'
@@ -41,7 +42,11 @@ if ($GodotBuildDir) {
 
 $feature = { param($Name) $file = Join-Path $repository "features/$Name.txt"; if (Test-Path -LiteralPath $file) { [IO.File]::ReadAllText($file) } else { '' } }
 $suites = @(); $failedTests = [ordered]@{}
+$prepare = Join-Path $repository 'prepare.txt'
+$noFixtures = (Test-Path -LiteralPath $prepare) -and [IO.File]::ReadAllText($prepare) -match 'BROKEN'
+if ($noFixtures) { "==> [fixtures-regen] stub`nerror: no fixtures"; $suites += [ordered]@{ Suite = 'fixtures-regen'; Status = 'FAIL'; Seconds = 1; LockWait = 0; Detail = '[fixtures-regen] exited with 1' } }
 foreach ($suite in 'dotnet-smoke', 'godot') {
+    if ($noFixtures) { break }
     $mine = @($names | Where-Object { $_.StartsWith($(if ($suite -eq 'godot') { 'godot:' } else { 'dotnet:' })) })
     if (-not $mine.Count) { continue }
     "==> [$suite] stub"

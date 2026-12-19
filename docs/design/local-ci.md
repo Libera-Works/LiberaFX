@@ -103,7 +103,8 @@ removed change selects, the failed ones and those that had not run. The result s
 
 **Intermittent and older failures are never hidden.** They blame nobody. The note names the batch head and every run it was compared with,
 each with its commit and log, so accepting it is a decision on evidence. The candidate becomes green *with notes*, and then lands only after
-`review -AcceptNotes`, given after the notes were there. A note from the first pass stays when a later pass of the same run is clean.
+`review -AcceptNotes`, given after the notes were there. An older failure in front of other tests (the fixtures, a build) holds the requests
+instead: those tests cannot run. A note from the first pass stays when a later pass of the same run is clean.
 
 ## Landing
 

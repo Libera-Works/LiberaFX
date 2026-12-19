@@ -81,6 +81,18 @@ function Get-CiExcerpt([string] $StepDir, [string] $Suite, [string] $Test = '') 
     @($(if ($named.Count) { $named } elseif ($telling.Count) { $telling } else { $lines }) | Select-Object -Last 15 | ForEach-Object { $line = $_.Trim(); if ($line.Length -gt 300) { $line.Substring(0, 300) + ' ...' } else { $line } } | Where-Object { $_ })
 }
 
+# Did every Unreal test of the run get to its end? Each editor log of the run must say so.
+function Test-CiUnrealRanAll([string] $Folder) {
+    $logs = @(Get-ChildItem -LiteralPath $Folder -Filter 'ue*.log' -File -ErrorAction SilentlyContinue)
+    if (-not $logs.Count) { return $false }
+    Import-Module (Join-Path $PSScriptRoot '../../.agents/skills/liberafx-local-test-suites/scripts/UeAutomationLog.psm1')
+    foreach ($log in $logs) {
+        $outcome = Read-UeAutomationLog -Lines @(Get-Content -LiteralPath $log.FullName)
+        if ($outcome.Crash -or $outcome.Requested -lt 1 -or $outcome.Completed.Count -lt $outcome.Requested) { return $false }
+    }
+    $true
+}
+
 # Runs the named tests on a commit in the CI's worktree. Failed: one item per failed test, or per suite when the suite
 # failed as a whole (Tests = what to run to see it again). Error: the run says nothing about the code.
 function Invoke-CiTests($Ci, [string] $Commit, [string[]] $Tests, [string] $StepDir, [string] $What, [switch] $SecondTry) {
@@ -125,7 +137,7 @@ function Invoke-CiTests($Ci, [string] $Commit, [string[]] $Tests, [string] $Step
         if ($names.Count) {
             foreach ($name in $names) { $items.Add([pscustomobject]@{ Key = $name; Suite = $suite.Suite; Tests = @($name); Excerpt = @(Get-CiExcerpt $StepDir $suite.Suite $name); Evidence = [Collections.Generic.List[object]]::new() }) }
             # These runners go on after a failure, so their other tests passed. An Unreal editor that crashed did not.
-            $complete[$suite.Suite] = $suite.Suite -ne 'unreal'
+            $complete[$suite.Suite] = $suite.Suite -ne 'unreal' -or (Test-CiUnrealRanAll (Join-Path $StepDir 'unreal'))
         }
         else { $items.Add([pscustomobject]@{ Key = "suite:$($suite.Suite)"; Suite = $suite.Suite; Tests = $(if ($mine.Count) { $mine } else { @("suite:$($suite.Suite)") }); Excerpt = @("$($suite.Detail)") + @(Get-CiExcerpt $StepDir $suite.Suite); Evidence = [Collections.Generic.List[object]]::new() }) }
     }

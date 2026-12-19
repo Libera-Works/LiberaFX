@@ -49,6 +49,13 @@ function Test-CiCandidate($Ci, $Candidate, [string[]] $Tests, [string] $RunDir, 
         if ($run.Error) { return [pscustomobject]@{ Status = 'error'; Error = $run.Error; TryLater = $run.TryLater } }
         $passed += $run.Passed
         if (-not $run.Failed.Count) { break }
+        # Already noted and failing again: it stands before the tests that still wait for their turn (fixtures, a build), so
+        # they would never get one.
+        $again = @($run.Failed | Where-Object { @($notes | ForEach-Object test) -contains $_.Key })
+        if ($again.Count) {
+            $first = $notes | Where-Object test -eq $again[0].Key | Select-Object -First 1
+            return [pscustomobject]@{ Status = 'error'; Error = "$($first.test) keeps $($todo.Count) test name(s) from running; $($first.text); log $step"; TryLater = $false }
+        }
         foreach ($item in $run.Failed) { Add-CiEvidence $item 'fails' 'the candidate' $run }
         $causes = Find-CiCauses $Ci $Candidate $run.Failed $RunDir $BaseText
         if ($causes.Error) { return [pscustomobject]@{ Status = 'error'; Error = $causes.Error; TryLater = $causes.TryLater } }

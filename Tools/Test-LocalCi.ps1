@@ -181,6 +181,29 @@ $scenarios = [ordered]@{
         Assert ($accept.Exit -eq 0 -and $accept.Text -match 'godot:e') 'accepting shows what is accepted'
         Run-Once | Out-Null; Assert-State $a 'landed'
     }
+    'broken before every test' = {
+        # The fixtures fail without any request too, so the wanted tests never get their turn: held, not tried for ever.
+        [IO.File]::WriteAllText("$batchTree/prepare.txt", "BROKEN`n"); Git -C $batchTree add -A | Out-Null; Git -C $batchTree commit -q -m 'broken fixtures' | Out-Null
+        New-Change one @{ 'features/a.txt' = "better`n" } | Out-Null
+        $a = Submit one; $runner = Start-Runner; Invoke-Ci now | Out-Null
+        try { Wait-Until { (State $a) -eq 'held' } 'the request is held' }
+        finally { Invoke-Ci stop -Now | Out-Null; if (-not $runner.WaitForExit(30000)) { Stop-Process -Id $runner.Id -Force } }
+        Assert ((Detail $a) -match 'suite:fixtures-regen keeps 1 test name\(s\) from running; not from any request') "it says what is in the way: $(Detail $a)"
+    }
+    'Unreal run to its end' = {
+        . (Join-Path $Tools 'LocalCi/CiRun.ps1')
+        $folder = Join-Path $root 'unreal'; [IO.Directory]::CreateDirectory($folder) | Out-Null
+        $log = { param($Name, [string[]] $Lines) [IO.File]::WriteAllLines((Join-Path $folder $Name), $Lines) }
+        $one = 'Test Started. Name={A} Path={Libera.A}', 'Test Completed. Result={Fail} Name={A} Path={Libera.A}'
+        $two = 'Test Started. Name={B} Path={Libera.B}', 'Test Completed. Result={Success} Name={B} Path={Libera.B}'
+        Assert (-not (Test-CiUnrealRanAll $folder)) 'no log, no verdict'
+        & $log 'ue.log' (@('Found 2 automation tests') + $one + $two)
+        Assert (Test-CiUnrealRanAll $folder) 'a failed test does not keep the others from counting'
+        & $log 'ue-two-step-read.log' (@('Found 2 automation tests') + $one)
+        Assert (-not (Test-CiUnrealRanAll $folder)) 'a test without an end'
+        & $log 'ue-two-step-read.log' (@('Found 1 automation tests') + $one + 'Fatal error!')
+        Assert (-not (Test-CiUnrealRanAll $folder)) 'a crash'
+    }
     'intermittent failure' = {
         New-Change one @{ 'features/a.txt' = "FLAKY`n"; 'features/net1.txt' = "better`n" } | Out-Null
         $a = Submit one; $start = Head
@@ -379,6 +402,7 @@ try {
             @('CiRunner', "[IO.File]::Open((Join-Path `$Ci.Root 'runner.lock'), 'OpenOrCreate', 'ReadWrite', 'Read')", "[IO.MemoryStream]::new()", 'collecting and try runs', 'two runners work at once'),
             @('CiRunner', "Stop-CiTree `$old.child.pid", "", 'crash in the middle', 'the old test process goes on'),
             @('CiRunner', "if (`$gone) {", "if (`$false) {", 'one of three is bad', 'stacked work lands without its base'),
+            @('CiRunner', "if (`$again.Count) {", "if (`$false) {", 'broken before every test', 'a broken preparation is tried for ever'),
             @('CiRun', "if (`$stale.Count) {", "if (`$false) {", 'stale build', 'a stale build passes'),
             @('CiRun', "`$result.TryLater = `$true; return `$result }`n    }", "return `$result }`n    }", 'no runner, held, timing', 'a busy lock is not tried again')
         )
