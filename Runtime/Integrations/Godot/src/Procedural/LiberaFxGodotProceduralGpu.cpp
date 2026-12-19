@@ -40,6 +40,10 @@ auto sharedSlot() -> std::weak_ptr<Shared>&
     static auto slot = std::weak_ptr<Shared>{};
     return slot;
 }
+auto program(RenderingDevice& device, RID& shader, RID& pipeline, String& detail) -> bool
+{
+    return sharedCompute(device, procedural_shader::kLbSource, "Libera FX procedural", shader, pipeline, detail);
+}
 auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shared>
 {
     if (auto existing = sharedSlot().lock(); existing && existing->device == &device)
@@ -48,7 +52,7 @@ auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shar
     }
     auto shared = std::make_shared<Shared>();
     shared->device = &device;
-    if (!sharedCompute(device, procedural_shader::kLbSource, "Libera FX procedural", shared->shader, shared->pipeline, detail))
+    if (!program(device, shared->shader, shared->pipeline, detail))
     {
         return {};
     }
@@ -77,6 +81,11 @@ auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shar
     return shared;
 }
 } // namespace procedural_gpu_detail
+auto createProceduralTextureProgram(RenderingDevice& device, String& detail) -> bool
+{
+    RID shader, pipeline;
+    return procedural_gpu_detail::program(device, shader, pipeline, detail);
+}
 struct ProceduralGpu::State
 {
     Ref<detail::GpuRenderTaskQueue> queue;

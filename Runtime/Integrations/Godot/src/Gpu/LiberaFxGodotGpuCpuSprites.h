@@ -13,6 +13,7 @@
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbRuntimeResult.h"
+#include "liberafx/LbSpawnablePackage.h"
 
 #include <godot_cpp/classes/texture2drd.hpp>
 #include <godot_cpp/variant/aabb.hpp>
@@ -31,6 +32,11 @@ namespace liberafx::godot_adapter::gpu_detail {
 // LIBERAFX_CPU_SPRITES_GPU is 0 (measurements and comparisons); test hooks may switch it.
 auto cpuSpritesOnGpu() -> bool;
 void setCpuSpritesOnGpu(bool enabled);
+
+// #304: makes the compute programs (shared by every player) the package's CPU sprites and models draw with, so their first
+// draw does not compile: those of the chain, the sort and the model kernels when used, a batch's when batchDraws, and the
+// one that fills Procedural Textures. Main thread; nothing happens without a RenderingDevice.
+void prewarmCpuDrawPrograms(const SpawnablePackage& package, bool batchDraws);
 
 // What a CPU sprite draw needs on the GPU, fixed for its lifetime.
 struct CpuSpriteGpuConfig final {

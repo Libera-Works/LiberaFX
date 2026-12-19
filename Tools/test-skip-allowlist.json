@@ -1,4 +1,11 @@
 {
   "description": "#280: the only skips a Select-Tests engine run accepts (TestSkips.psm1). Each entry names the engine, the test (a trailing * matches a prefix), the condition the test reports when it skips, and why the skip is acceptable. A machine that meets the condition runs the test body. A missing fixture argument is never listed here, and an obsolete test is deleted or rewritten, not listed.",
-  "skips": []
+  "skips": [
+    {
+      "engine": "godot",
+      "test": "*",
+      "condition": "gpu:d3d12",
+      "reason": "#304: the Direct3D 12 runs of smokes.json need a Windows machine with a Direct3D 12 GPU; elsewhere the same smokes still run on Vulkan."
+    }
+  ]
 }

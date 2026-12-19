@@ -1,9 +1,13 @@
 #pragma once
 #include "liberafx/host/LbProceduralAdapter.h"
+#include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/texture2drd.hpp>
 #include <memory>
 
 namespace liberafx::godot_adapter {
+// #304 render thread: the compute program every Procedural Texture is filled with, made once (sharedCompute).
+auto createProceduralTextureProgram(godot::RenderingDevice& device, godot::String& detail) -> bool;
+
 class ProceduralGpu final
 {
 public:

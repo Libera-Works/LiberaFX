@@ -1,6 +1,8 @@
 // #151 fix 2b: CpuSpriteGpu's main-thread API (LiberaFxGodotGpuCpuSprites.h); the render-thread chain is
 // LiberaFxGodotGpuCpuSprites.cpp.
 #include "LiberaFxGodotGpuCpuSpritesState.h"
+#include "../Procedural/LiberaFxGodotProceduralGpu.h"
+#include <godot_cpp/variant/utility_functions.hpp>
 
 namespace liberafx::godot_adapter {
 namespace gpu_detail {
@@ -19,6 +21,52 @@ auto runAndWait(std::function<Result()> task, String& error) -> Result
     return result;
 }
 } // namespace
+
+void prewarmCpuDrawPrograms(const SpawnablePackage& package, bool batchDraws)
+{
+    auto* server = RenderingServer::get_singleton();
+    if (!server || !server->get_rendering_device()) return;
+    auto chain = false, textures = false, models = false, sorts = false, batches = false, values = false;
+    const auto read = [&](const std::vector<std::uint8_t>& configuration) {
+        auto description = draw::RenderDescription{};
+        // A configuration that cannot be read is left to play, which reports it.
+        if (configuration.empty() || draw::describeRender(configuration.data(), configuration.size(), description) != Result::Ok) return;
+        textures |= std::any_of(description.procedural.begin(), description.procedural.end(),
+            [](const auto& resource) { return resource.kind == draw::ProceduralKind::Texture; });
+        if (!cpuSpritesOnGpu()) return;
+        for (const auto& described : description.draws)
+        {
+            const auto sprite = described.kind == draw::Kind::Sprite;
+            const auto model = described.kind == draw::Kind::Model && !described.proceduralModel; // a procedural one draws on the CPU path
+            if ((!sprite && !model) || !described.gpuRenderGraph || !described.gpuRenderGraph->program) continue;
+            chain = true;
+            models |= model;
+            sorts |= described.sortMode != ParticleSortMode::None;
+            // As PackageRenderRenderer::batchesCpuSprite: a graph without a Position output draws alone.
+            if (!sprite || !batchDraws || described.gpuRenderGraph->program->slots[0] < 0) continue;
+            batches = true;
+            values |= described.proceduralMaterial.has_value();
+        }
+    };
+    read(package.rootRenderConfiguration);
+    for (const auto& entry : package.templates) read(entry.renderConfiguration);
+    if (!chain && !textures) return;
+    auto error = String{};
+    const auto result = runAndWait([&]() -> Result {
+        auto pipelines = Pipelines{}; // only names them: sharedCompute keeps the programs
+        pipelines.device = server->get_rendering_device();
+        if (!pipelines.device) return Result::NotReady;
+        auto made = Result::Ok;
+        if (textures && !createProceduralTextureProgram(*pipelines.device, error)) made = Result::NotReady;
+        if (made == Result::Ok && chain) made = pipelines.create(error);
+        if (made == Result::Ok && models) made = pipelines.createModel(error);
+        if (made == Result::Ok && sorts) made = pipelines.sort.create(*pipelines.device, error);
+        if (made == Result::Ok && batches) made = pipelines.createBatch(error);
+        if (made == Result::Ok && values) made = pipelines.createValues(error);
+        return made;
+    }, error);
+    if (result != Result::Ok) UtilityFunctions::push_warning("Libera FX prewarm: ", error);
+}
 
 CpuSpriteGpu::CpuSpriteGpu(CpuSpriteGpuConfig config) : state_(std::make_shared<State>())
 {

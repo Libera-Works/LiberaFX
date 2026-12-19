@@ -11,8 +11,9 @@ pool grows in chunks of that size up to the profile's preparedHostPool (1024)
 within preparedPoolMemoryMiB, then reports InsufficientWork (play_package then
 uses an ordinary host). get_prepared_pool_statistics() returns hosts, active,
 idle, growths, exhausted and reserved_bytes of the shared world's pools.
-For a package with GPU particles prewarm_package also makes the compute shaders
-and pipelines its first play needs (#304). They are made once and shared by every
+prewarm_package also makes the compute shaders and pipelines the first play needs
+(#304), for GPU particles and for CPU sprites and models, which Godot draws
+through the GPU. They are made once and shared by every
 player until the extension unloads; without prewarm the first play makes them
 inside play_package, on the main thread. It matters most with the Direct3D 12
 driver, where Godot translates each shader. Call it while the game loads.

@@ -5,6 +5,7 @@
     "Extensions: directory=true on a file entry copies the folder's contents into to ('.' = res:// root). extension=false stages the smoke in a project without the GDExtension. testHooks=true means the smoke calls _test_* methods, so the extension must be built with LIBERAFX_GODOT_TEST_HOOKS.",
     "Every entry also needs the extension staged at res://liberafx.gdextension (with its bin folder) unless its $comment says otherwise; the addon sources live in Runtime/Integrations/Godot.",
     "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}, {godot} (the Godot executable), {dll} (the staged GDExtension).",
+    "d3d12: renderers the smoke also runs with on Direct3D 12 (--rendering-driver d3d12, the default of new Windows projects since Godot 4.6; every other run uses the test project's driver, Vulkan). SKIP {gpu:d3d12} where Godot cannot use it.",
     "driver: the smoke is started by the editor test binary (CommentImageSmokeTests.exe <driver...>), which plays the editor's side and launches Godot itself; renderers, window and args do not apply."
   ],
   "schemaVersion": 1,
@@ -427,7 +428,7 @@
       "testHooks": true
     },
     "gpu_start_programs_smoke": {
-      "$comment": "#304: compute shaders and pipelines are made once and shared: later players of a package make none, they outlive the last player, and prewarm_package makes them ahead of the first play (test hook _test_shader_cache).",
+      "$comment": "#304: compute shaders and pipelines are made once and shared: later players of a package make none, they outlive the last player, and prewarm_package makes them ahead of the first play, for CPU sprites and models too (test hook _test_shader_cache).",
       "files": [
         {
           "from": "gpu-procedural-model.lfxp",
@@ -436,11 +437,22 @@
         {
           "from": "draw-order/per-view-gpu-ribbon.lfxp",
           "to": "per-view-gpu-ribbon.lfxp"
+        },
+        {
+          "from": "comparison/engine-fountain-sim-1k.lfxp",
+          "to": "engine-fountain-sim-1k.lfxp"
+        },
+        {
+          "from": "direct-model.lfxp",
+          "to": "direct-model.lfxp"
         }
       ],
       "repoFiles": [],
       "renderers": [
         "mobile",
+        "forward_plus"
+      ],
+      "d3d12": [
         "forward_plus"
       ],
       "window": true,
@@ -463,6 +475,9 @@
       ],
       "repoFiles": [],
       "renderers": [
+        "forward_plus"
+      ],
+      "d3d12": [
         "forward_plus"
       ],
       "window": true,
@@ -1573,6 +1588,9 @@
         "mobile",
         "forward_plus",
         "gl_compatibility"
+      ],
+      "d3d12": [
+        "forward_plus"
       ],
       "window": true,
       "env": {},

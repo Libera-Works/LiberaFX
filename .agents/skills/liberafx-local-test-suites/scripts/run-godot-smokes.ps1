@@ -3,6 +3,10 @@
 # Runtime/Integrations/Godot/Tests/smokes.json, each with its own fixtures, renderers and environment.
 # Usage: run-godot-smokes.ps1 -GodotExe <console exe> -BuildDir <godot build dir> -Fixtures <regen-fixtures.sh output>
 #        -Output <work folder> [-Smokes a,b | all] [-Renderers mobile,forward_plus] [-TestBin <folder>]
+#        [-RenderingDriver d3d12]
+# Runs use the test project's rendering driver (Vulkan on Windows). A smoke with "d3d12": [renderers] runs again with
+# Direct3D 12 for those, and reports SKIP {gpu:d3d12} where Godot cannot use it (#304). -RenderingDriver d3d12 instead
+# runs every windowed Forward+ / Mobile smoke with Direct3D 12 only.
 # Smokes marked testHooks need the GDExtension built with LIBERAFX_GODOT_TEST_HOOKS.
 # Smokes with a "driver" are started by the editor test binary (CommentImageSmokeTests.exe <driver args>), which
 # plays the editor's side (execution debugger, PreviewHost) and launches Godot itself. -TestBin names the folder with
@@ -20,6 +24,7 @@ param(
     [Parameter(Mandatory)][string] $Output,
     [string[]] $Smokes = @('all'),
     [string[]] $Renderers = @(),
+    [ValidateSet('', 'd3d12')] [string] $RenderingDriver = '',
     [string] $TestBin = '',
     # #279: the folder under LIBERAFX_TEST_CAPTURES (set by Select-Tests for full engine runs) for this engine version.
     [string] $CaptureName = 'godot',
@@ -180,14 +185,24 @@ foreach ($smoke in $wanted) {
     }
     $methods = @($entry.renderers | Where-Object { $_ })
     if (-not $methods.Count) { $methods = @('mobile') }
-    if ($rendererFilter.Count) { $methods = @($methods | Where-Object { $rendererFilter -contains $_ }) }
-    foreach ($method in $methods) {
+    $runs = if ($RenderingDriver) {
+        @($methods | Where-Object { $entry.window -and $_ -ne 'gl_compatibility' } | ForEach-Object { [pscustomobject]@{ Method = $_; Driver = $RenderingDriver } })
+    }
+    else {
+        @($methods | ForEach-Object { [pscustomobject]@{ Method = $_; Driver = '' } }) +
+            @($entry.d3d12 | Where-Object { $_ } | ForEach-Object { [pscustomobject]@{ Method = $_; Driver = 'd3d12' } })
+    }
+    if ($rendererFilter.Count) { $runs = @($runs | Where-Object { $rendererFilter -contains $_.Method }) }
+    foreach ($run in $runs) {
+        $method = $run.Method
+        $label = if ($run.Driver) { "$method.$($run.Driver)" } else { $method } # names the log, the captures and the result
         $saved = @{}
         foreach ($property in @($entry.env.PSObject.Properties)) {
             $saved[$property.Name] = [Environment]::GetEnvironmentVariable($property.Name)
             [Environment]::SetEnvironmentVariable($property.Name, (Expand-Value $property.Value))
         }
         $arguments = @('--path', $script:root, '--rendering-method', $method)
+        if ($run.Driver) { $arguments += @('--rendering-driver', $run.Driver) }
         # Every frame steps 1/60 s whatever the machine's load, as Unity's captureFramerate = 60; a smoke that
         # needs the real frame time sets "realTime": true in smokes.json.
         if (-not $entry.realTime) { $arguments += @('--fixed-fps', '60') }
@@ -195,10 +210,10 @@ foreach ($smoke in $wanted) {
         $arguments += @('--script', "res://$smoke.gd")
         $extra = @($entry.args | Where-Object { $_ } | ForEach-Object { Expand-Value $_ })
         if ($extra.Count) { $arguments += @('--') + $extra }
-        $log = Join-Path $logs "$smoke.$method.log"
+        $log = Join-Path $logs "$smoke.$label.log"
         $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 180 }
         # #279: the smoke's images go to <captures>/godot/<smoke>.<renderer>; timed smokes never capture.
-        $captureFolder = if ($captureRoot -and -not $entry.timed) { Join-Path $captureRoot (ConvertTo-TestCaptureName "$smoke.$method") } else { '' }
+        $captureFolder = if ($captureRoot -and -not $entry.timed) { Join-Path $captureRoot (ConvertTo-TestCaptureName "$smoke.$label") } else { '' }
         $saved['LIBERAFX_TEST_CAPTURE_DIR'] = Set-TestCaptureDir $captureFolder
         $watch = [Diagnostics.Stopwatch]::StartNew()
         try { $exit = Invoke-Godot $arguments $log $timeout }
@@ -206,11 +221,23 @@ foreach ($smoke in $wanted) {
         $passed = $exit -is [int] -and $exit -eq 0
         Complete-TestCapture $captureFolder (-not $passed)
         $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } elseif ($exit -eq 'script error') { "script error; $log.err" } else { "exit $exit; $log" }
+        # A smoke whose checks do not look at the picture can end with 0 after Godot lost the D3D12 device: not a pass.
+        if ($passed -and $run.Driver -eq 'd3d12' -and (Select-String -LiteralPath "$log.err" -Pattern 'Close failed with error|0x887a0005' -Quiet)) {
+            $passed = $false
+            $detail = "Direct3D 12 device lost; $log.err"
+        }
         # #280: a smoke that ran without its body logs LIBERA-SKIP and counts as SKIP, not PASS.
         $skip = if ($passed -and (Test-Path -LiteralPath $log)) { @(Get-LiberaSkips @(Get-Content -LiteralPath $log) $smoke) | Select-Object -First 1 } else { $null }
-        if ($skip) { $detail = "{$($skip.Condition)} $($skip.Reason)" }
-        $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = $method; Result = if ($skip) { 'SKIP' } elseif ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail; Condition = if ($skip) { $skip.Condition } else { '' } })
-        Write-Host ("{0,-4} {1} ({2}) {3}s {4}" -f $results[-1].Result, $smoke, $method, $results[-1].Seconds, $detail)
+        # Without Direct3D 12 Godot falls back to Vulkan and names it in its first lines: that run did not test D3D12.
+        if ($run.Driver -eq 'd3d12' -and (Test-Path -LiteralPath $log)) {
+            $device = [string]@(Get-Content -LiteralPath $log -TotalCount 20 | Where-Object { $_ -match ' - Using Device' } | Select-Object -First 1)
+            if ($device -and $device -notmatch '^D3D12 ') {
+                $skip = [pscustomobject]@{ Condition = 'gpu:d3d12'; Reason = "Godot could not use Direct3D 12 here and ran with: $device" }
+            }
+        }
+        if ($skip) { $passed = $true; $detail = "{$($skip.Condition)} $($skip.Reason)" }
+        $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = $label; Result = if ($skip) { 'SKIP' } elseif ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail; Condition = if ($skip) { $skip.Condition } else { '' } })
+        Write-Host ("{0,-4} {1} ({2}) {3}s {4}" -f $results[-1].Result, $smoke, $label, $results[-1].Seconds, $detail)
         if (-not $passed -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log -Tail 12 | ForEach-Object { Write-Host "     $_" -ForegroundColor DarkGray } }
     }
 }

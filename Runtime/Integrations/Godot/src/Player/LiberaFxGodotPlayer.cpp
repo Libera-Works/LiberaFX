@@ -7,6 +7,7 @@
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "../Render/LiberaFxGodotSharedMaterials.h"
+#include "../Render/LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotAssetOverride.h"
 #include "liberafx/math/LbMathDeterminism.h"
 #include "liberafx/LbLibraries.h"
@@ -355,10 +356,14 @@ int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capaci
     const auto result = prepared.prepare(played.bytes, played.count, options);
     if (result == Result::Ok)
     {
-        // #304: the first play of a GPU effect also makes its compute programs; make them here, while the game loads.
+        // #304: the first play also makes the compute programs of the effect's GPU particles, and of its CPU sprites and
+        // models (drawn through the GPU chain) and Procedural Textures; make them here, while the game loads.
         auto package = SpawnablePackage{};
         if (liberafx::loadSpawnablePackage(played.bytes, played.count, package) == Result::Ok)
+        {
             PackageGpuRenderer::prewarmPrograms(package, textureBindings_);
+            gpu_detail::prewarmCpuDrawPrograms(package, cpu_sprite_batches::enabled());
+        }
     }
     return code(result);
 }

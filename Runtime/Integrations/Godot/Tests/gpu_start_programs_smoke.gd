@@ -6,6 +6,8 @@ extends SceneTree
 # - five players of one package: the first makes the programs, the other four make none;
 # - every player stopped and freed, then a new one: none (the programs outlive the last player), and it draws the same
 #   picture as the first (both advanced by hand, compared pixel for pixel);
+# - packages with CPU particles only, a sprite (two players, so their draws share a batch) and a model: prewarm_package
+#   makes the programs Godot draws them with, so playing and drawing them makes none;
 # - a package with a GPU ribbon: prewarm_package makes the programs it adds, so its first player makes none.
 # Needs a RenderingDevice: run windowed (not --headless).
 const PLAYERS := 5
@@ -56,6 +58,37 @@ func lit_pixels(image: Image) -> int:
 	return lit
 
 
+# A package with CPU particles only: every program its draws need is made by prewarm_package.
+func cpu_only(name: String, mesh: Mesh) -> void:
+	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % name)
+	if not check(not bytes.is_empty(), name + ": the fixture is staged"):
+		return
+	var players := [add_player(), add_player()]
+	var before := counts(players[0])
+	for player in players:
+		if mesh != null:
+			player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh)
+	check(players[0].prewarm_package(bytes) == 0, name + " prewarms")
+	var prepared := counts(players[0])
+	for player in players: # processed by the shared world, whose draws share a batch
+		check(player.play_package(bytes) == 0, "%s plays: %s" % [name, player.get_gpu_error()])
+	for frame in 40:
+		await process_frame
+	var stats: Dictionary = players[0].get_render_stats()
+	var drawn := int(stats.get("cpu_sprite_gpu_draws", 0)) + int(stats.get("cpu_model_gpu_draws", 0))
+	var played := counts(players[0])
+	print("gpu_start_programs_smoke: %s: %d programs by prewarm_package, %d by two players (%d GPU draws)" %
+		[name, int(prepared.programs) - int(before.programs), int(played.programs) - int(prepared.programs), drawn])
+	check(drawn > 0, name + " draws through the GPU chain")
+	check(int(prepared.programs) > int(before.programs), name + ": prewarm_package makes the programs its CPU particles draw with")
+	check(int(played.programs) == int(prepared.programs), name + ": playing and drawing it then makes none")
+	for player in players:
+		player.stop()
+		player.queue_free()
+	for frame in 3:
+		await process_frame
+
+
 func run() -> void:
 	const EXTENSION = "res://liberafx.gdextension"
 	if not GDExtensionManager.is_extension_loaded(EXTENSION):
@@ -73,6 +106,10 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
+
+	# First, while no program of the GPU packages below exists yet.
+	await cpu_only("engine-fountain-sim-1k", null)
+	await cpu_only("direct-model", BoxMesh.new())
 
 	var first: Variant = add_player()
 	var none := counts(first)
