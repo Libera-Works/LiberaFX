@@ -4,12 +4,13 @@
   python Tools/Build-UnrealShippedPlugin.py --engine-root <UE 5.9> <UE 5.8> --output G:/logs --clean
 
 Without --clean it builds incrementally in a project that stays in --place (suite unreal-ship). --clean runs the release's own
-Build-UnrealBinaryPlugin.ps1 from nothing (suite unreal-ship-clean). It takes the Unreal lock only for the build. How: Tools/liberatools/unreal_ship_build.py."""
+Build-UnrealBinaryPlugin.ps1 from nothing (suite unreal-ship-clean). It takes the Unreal lock only for the build. Ending it
+in any way ends the build too. How: Tools/liberatools/unreal_ship_build.py."""
 import argparse
 import sys
 import time
 
-from liberatools import engine_run, files
+from liberatools import engine_run, files, processes
 from liberatools.unreal_ship_build import BuildFailed, Engine, build_clean, build_warm, default_place
 
 
@@ -26,7 +27,8 @@ def main() -> int:
         started = time.monotonic()
         try:
             engine = Engine.at(root)
-            (build_clean if options.clean else build_warm)(engine, options.place, options.output)
+            with processes.children_end_with_me():
+                (build_clean if options.clean else build_warm)(engine, options.place, options.output)
             print(f'PASS: the shipped plugin builds for Unreal {engine.version} ({time.monotonic() - started:.0f}s)')
         except BuildFailed as error:
             print(f'FAIL: {error}')

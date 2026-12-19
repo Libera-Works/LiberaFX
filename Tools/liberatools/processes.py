@@ -1,6 +1,7 @@
 """Processes, for every system: is one running, since when, its children, stopping it.
 
 What differs per system is in the functions _windows_*, _linux_* and _mac_*."""
+import contextlib
 import ctypes
 import dataclasses
 import datetime
@@ -9,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 WINDOWS = sys.platform == 'win32'
@@ -93,6 +95,25 @@ def stop_tree(root: int) -> None:
         stop(pid)
 
 
+@contextlib.contextmanager
+def children_end_with_me() -> Iterator[None]:
+    """Inside, whatever ends this process also ends everything it started: an engine lock is free as soon as its holder is gone, and a
+    build that runs on would disturb the next holder. Windows: also when this process is killed at once (a job object). Elsewhere
+    when it is asked to end (SIGTERM); SIGKILL leaves the children. What is still there at the normal end stays, as it may be a
+    server that other builds share."""
+    if WINDOWS:
+        with _windows_job():
+            yield
+        return
+    def ended(*_) -> None:
+        raise SystemExit(128 + signal.SIGTERM)   # whoever waits for a child stops it on the way out
+    before = signal.signal(signal.SIGTERM, ended)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, before)
+
+
 def program_name(name: str) -> str:
     """The file name of a program we build, on this system."""
     return f'{name}.exe' if WINDOWS else name
@@ -129,6 +150,35 @@ def _kernel32():
     api.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
     api.Process32FirstW.argtypes = api.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
     return api
+
+
+@contextlib.contextmanager
+def _windows_job() -> Iterator[None]:
+    from ctypes import wintypes
+
+    class Limits(ctypes.Structure):   # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [('process_time', wintypes.LARGE_INTEGER), ('job_time', wintypes.LARGE_INTEGER), ('flags', wintypes.DWORD),
+                    ('min_set', ctypes.c_size_t), ('max_set', ctypes.c_size_t), ('active', wintypes.DWORD), ('affinity', ctypes.c_size_t),
+                    ('priority', wintypes.DWORD), ('scheduling', wintypes.DWORD), ('io', ctypes.c_ulonglong * 6),
+                    ('process_memory', ctypes.c_size_t), ('job_memory', ctypes.c_size_t), ('peak_process', ctypes.c_size_t), ('peak_job', ctypes.c_size_t)]
+    api = _kernel32()
+    api.CreateJobObjectW.restype = api.GetCurrentProcess.restype = wintypes.HANDLE
+    api.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    api.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    api.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    extended_limits, breakaway_ok, kill_on_close = 9, 0x800, 0x2000   # mspdbsrv.exe, which all builds share, breaks away
+    job = api.CreateJobObjectW(None, None)
+
+    def limit(flags: int) -> bool:
+        limits = Limits(flags=flags)
+        return api.SetInformationJobObject(job, extended_limits, ctypes.byref(limits), ctypes.sizeof(limits))
+    if not job or not limit(breakaway_ok | kill_on_close) or not api.AssignProcessToJobObject(job, api.GetCurrentProcess()):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        yield   # the system closes the handle when this process ends, and the job's processes end with it
+    finally:
+        limit(breakaway_ok)
+        api.CloseHandle(job)
 
 
 def _windows_start(pid: int) -> float | None:

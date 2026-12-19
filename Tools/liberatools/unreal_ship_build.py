@@ -92,7 +92,12 @@ def bring_up_to_date(staged: Path, plugin: Path) -> int:
 
 def _run(command: list[str], log: Path, what: str) -> None:
     with open(log, 'wb') as output:
-        ended = engine_run.wait(engine_run.start(command, stdout=output, stderr=subprocess.STDOUT), 0)
+        process = engine_run.start(command, stdout=output, stderr=subprocess.STDOUT)
+        try:
+            ended = engine_run.wait(process, 0)
+        except BaseException:   # interrupted: the build ends before the caller frees the lock
+            processes.stop_tree(process.pid)
+            raise
     if ended.passed:
         return
     lines = log.read_text(encoding='utf-8', errors='replace').splitlines()

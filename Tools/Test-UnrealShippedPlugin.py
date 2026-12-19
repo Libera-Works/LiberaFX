@@ -5,9 +5,10 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
-from liberatools import engine_run, files, unreal_ship_build
+from liberatools import engine_run, files, processes, unreal_ship_build
 from liberatools.unreal_ship_build import PLUGIN, BuildFailed, Engine
 
 failures = []
@@ -92,6 +93,46 @@ def commands_and_failures(folder: Path) -> None:
         engine_run.start = kept
 
 
+# A run that is cancelled during its build. The build is a child with a child of its own; their ids go to a file.
+CANCELLED = """
+import pathlib, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+from liberatools import engine_lock, processes, unreal_ship_build
+child = "import os, pathlib, subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); f = pathlib.Path(sys.argv[1]); f.with_suffix('.new').write_text(f'{os.getpid()} {p.pid}'); f.with_suffix('.new').rename(f); time.sleep(60)"
+def watch():
+    if sys.argv[3] == 'interrupted' and pathlib.Path(sys.argv[2]).exists(): raise KeyboardInterrupt
+wait = unreal_ship_build.engine_run.wait
+unreal_ship_build.engine_run.wait = lambda process, seconds: wait(process, seconds, watch)
+with processes.children_end_with_me(), engine_lock.EngineLocks().held('unreal', 'a build that is cancelled'):
+    unreal_ship_build._run([sys.executable, '-c', child, sys.argv[2]], pathlib.Path(sys.argv[2] + '.log'), 'It failed')
+"""
+
+
+def cancelled(folder: Path) -> None:
+    """However the run ends, its build does not go on without the lock."""
+    folder.mkdir()
+    for how in ('interrupted', 'ended'):
+        ids = folder / how
+        run = subprocess.Popen([sys.executable, '-c', CANCELLED, str(Path(__file__).parent), str(ids), how], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.monotonic() + 30
+        while not ids.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        if how == 'ended':
+            run.terminate()   # on Windows at once, with no chance to clean up
+        run.wait(30)
+        started = [int(pid) for pid in ids.read_text().split()]
+        left = [pid for pid in started if not processes.wait_gone(pid, 2)]
+        check(len(started) == 2 and not left, f'A run that was {how} leaves {len(left)} of {len(started)} processes of its build.')
+        for pid in left:
+            processes.stop(pid)
+    # What a run that came to its end leaves is not stopped: compiler servers are shared with other builds.
+    script = ("import subprocess, sys; sys.path.insert(0, sys.argv[1]); from liberatools import processes\n"
+              "with processes.children_end_with_me(): print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdout=subprocess.DEVNULL).pid)")
+    server = int(subprocess.run([sys.executable, '-c', script, str(Path(__file__).parent)], capture_output=True, text=True).stdout)
+    check(processes.is_running(server), 'A server that a finished build left was stopped.')
+    processes.stop(server)
+
+
 def main() -> int:
     work = Path(tempfile.mkdtemp(prefix='lfxship-'))
     os.environ['LIBERAFX_LOCK_DIR'] = str(work / 'locks')
@@ -100,11 +141,12 @@ def main() -> int:
     try:
         only_changed_files_are_written(work / 'sync')
         commands_and_failures(work)
+        cancelled(work / 'cancelled')
     finally:
         files.remove_tree(work, ignore_errors=True)
     for failure in failures:
         print(f'FAIL: {failure}')
-    print(f'{len(failures)} problem(s).' if failures else 'OK: the build of the shipped Unreal plugin writes only what changed, builds three targets and reports failures.')
+    print(f'{len(failures)} problem(s).' if failures else 'OK: the build of the shipped Unreal plugin writes only what changed, builds three targets, reports failures and leaves nothing running when it is cancelled.')
     return 1 if failures else 0
 
 
