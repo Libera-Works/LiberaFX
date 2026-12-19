@@ -1,0 +1,122 @@
+using System.Text;
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Converter.Cpu;
+
+internal enum GeometryOperation : uint { Shape, Modifier, Merge, Group, Keep }
+
+/// <summary>How a Group step chooses its points or triangles; the numbers are those of GroupRule in LbGeometryPlan.h.</summary>
+internal sealed record GeometryGroupRule
+{
+    public uint Domain { get; init; }
+    public uint Test { get; init; }
+    public uint Combine { get; init; }
+    public bool Invert { get; init; }
+    public bool Animated { get; init; }
+    public float[] Minimum { get; init; } = [0, 0, 0];
+    public float[] Maximum { get; init; } = [0, 0, 0];
+    public float[] Direction { get; init; } = [0, 1, 0];
+    public float AngleDegrees { get; init; } = 45;
+    public uint First { get; init; }
+    public uint Every { get; init; } = 1;
+    public uint Run { get; init; } = 1;
+}
+
+/// <summary>One step of a geometry plan. Inputs are the numbers of earlier steps.</summary>
+internal sealed record GeometryStep(GeometryOperation Operation, params uint[] Inputs)
+{
+    public int Group { get; init; } = -1;
+    public bool InvertGroup { get; init; }
+    public ProceduralRecipe? Shape { get; init; }
+    public ProceduralModifier? Modifier { get; init; }
+    public GeometryGroupRule? Rule { get; init; }
+}
+
+/// <summary>
+/// Writes a geometry plan as an LFGP packet (docs/design/geometry-plan.md). GeometryPlanPacket.cpp reads the same fields
+/// in the same order; GeometryPlanPacketFixture.h is a packet both sides are tested with.
+/// </summary>
+internal static class GeometryPlanWriter
+{
+    internal const uint Magic = 0x5047464c; // LFGP
+    internal const uint Version = 1;
+    internal const int MaximumSteps = 64, MaximumInputs = 8, MaximumGroups = 16, MaximumBytes = 12 * 1024;
+    private const uint Tangents = 2, AnimatedBase = 8, AnimatedModifier = 16;
+
+    /// <summary>A shape and its modifiers, one step each; <paramref name="animated"/> says which have a connected value.</summary>
+    internal static GeometryStep[] Chain(ProceduralRecipe recipe, Func<ProceduralModifier, bool> animated) =>
+        [new GeometryStep(GeometryOperation.Shape) { Shape = recipe },
+            .. recipe.Modifiers.Select((modifier, index) => new GeometryStep(GeometryOperation.Modifier, (uint)index)
+            {
+                Modifier = animated(modifier) ? modifier with { Flags = modifier.Flags | AnimatedModifier } : modifier
+            })];
+
+    internal static byte[] Encode(IReadOnlyList<GeometryStep> steps)
+    {
+        if (steps.Count is 0 or > MaximumSteps)
+            throw new InvalidDataException($"A procedural model needs 1 to {MaximumSteps} steps.");
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
+        writer.Write(Magic);
+        writer.Write(Version);
+        writer.Write((uint)steps.Count);
+        writer.Write(0u); // the size, below
+        for (var index = 0; index < steps.Count; index++) Write(writer, steps[index], index);
+        if (stream.Length > MaximumBytes)
+            throw new InvalidDataException($"A procedural model's steps take more than {MaximumBytes} bytes.");
+        writer.Seek(12, SeekOrigin.Begin);
+        writer.Write((uint)stream.Length);
+        return stream.ToArray();
+    }
+
+    private static void Write(BinaryWriter writer, GeometryStep step, int index)
+    {
+        if (step.Inputs.Length > MaximumInputs || step.Inputs.Any(input => input >= index) || step.Group is < -1 or >= MaximumGroups)
+            throw new InvalidDataException($"Step {index} of a procedural model has a wrong input or group.");
+        writer.Write((uint)step.Operation);
+        writer.Write((uint)step.Inputs.Length);
+        foreach (var input in step.Inputs) writer.Write(input);
+        writer.Write(step.Group);
+        writer.Write(step.InvertGroup ? 1u : 0u);
+        switch (step.Operation)
+        {
+            case GeometryOperation.Shape: Write(writer, step.Shape!); break;
+            case GeometryOperation.Modifier: Write(writer, step.Modifier!); break;
+            case GeometryOperation.Group: Write(writer, step.Rule!); break;
+        }
+    }
+
+    private static void Write(BinaryWriter writer, ProceduralRecipe shape)
+    {
+        writer.Write((uint)shape.Version); writer.Write((uint)shape.Shape); writer.Write(shape.SegmentsU); writer.Write(shape.SegmentsV);
+        Write(writer, shape.Size, 3);
+        writer.Write(shape.InnerRadius); writer.Write(shape.SweepDegrees); writer.Write(shape.Turns); writer.Write(shape.TubeRadius);
+        writer.Write(shape.PivotMode);
+        writer.Write((shape.Capped ? 1u : 0u) | Tangents | (shape.AnimatedBase ? AnimatedBase : 0u));
+        Write(writer, shape.Pivot, 3);
+        writer.Write(0u); writer.Write(0u); // no tighter limits
+        writer.Write(shape.PivotVertex); writer.Write(0u);
+    }
+
+    private static void Write(BinaryWriter writer, ProceduralModifier modifier)
+    {
+        writer.Write((uint)modifier.Kind); writer.Write((uint)modifier.Axis); writer.Write(modifier.Flags); writer.Write(modifier.Count);
+        writer.Write(modifier.Seed); writer.Write(0u); writer.Write(0u); writer.Write(0u);
+        Write(writer, modifier.Values, 16);
+    }
+
+    private static void Write(BinaryWriter writer, GeometryGroupRule rule)
+    {
+        writer.Write(rule.Domain); writer.Write(rule.Test); writer.Write(rule.Combine);
+        writer.Write(rule.Invert ? 1u : 0u); writer.Write(rule.Animated ? 1u : 0u);
+        Write(writer, rule.Minimum, 3); Write(writer, rule.Maximum, 3); Write(writer, rule.Direction, 3);
+        writer.Write(rule.AngleDegrees);
+        writer.Write(rule.First); writer.Write(rule.Every); writer.Write(rule.Run);
+    }
+
+    private static void Write(BinaryWriter writer, float[] values, int count)
+    {
+        if (values.Length != count) throw new InvalidDataException($"A procedural model needs {count} numbers here, not {values.Length}.");
+        foreach (var value in values) writer.Write(value);
+    }
+}

@@ -11,9 +11,12 @@ struct Affine {
     auto apply(Vec3 p) const -> Vec3 { return x * p.x + y * p.y + z * p.z + translation; }
 };
 
-// The position a modifier that keeps the points moves `p` to. Only Inflate reads the normal, only Wave reads u.
-auto deform(const LiberaProceduralModelModifier& modifier, Vec3 p, Vec3 pointNormal, float u,
-    const Bounds& bounds, Vec3 pivot, double time) -> Vec3;
+using Uv = std::array<float, 2>;
+
+// Where a modifier that keeps the points (all but Inflate, which needs normals) moves each of `count` positions. A point
+// with selected[i] == 0 stays; null selects all. The loop is here because a call for every point cost a third more.
+void deformPositions(const LiberaProceduralModelModifier& modifier, const Vec3* positions, const Uv* uvs,
+    const std::uint8_t* selected, std::uint32_t count, const Bounds& bounds, Vec3 pivot, double time, Vec3* out);
 auto copyTransform(const LiberaProceduralModelModifier& modifier, std::uint32_t copy, Vec3 pivot) -> Affine;
 
 

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <type_traits>
+#include <vector>
 
 #ifndef LIBERA_RUNTIME_CORE_API
 #define LIBERA_RUNTIME_CORE_API
@@ -76,6 +77,7 @@ enum class Problem : std::uint32_t {
     Limit,             // vertices, triangles or memory
     NotFinite,
     NotAnimated,       // evaluate: a value changed that its step does not mark as animated
+    Packet,            // readPacket: not a packet of this version, cut off, or bytes left over
 };
 struct Failure {
     Problem problem = Problem::None;
@@ -97,13 +99,24 @@ struct Limits {
 LIBERA_RUNTIME_CORE_API Result predict(const Step* steps, std::uint32_t count, const Limits& limits, Counts& counts,
     Failure* failure = nullptr) noexcept;
 
+// The steps as a package carries them: little-endian words, a header (magic, version, steps, bytes) and then each step
+// with only the fields its operation uses. docs/design/geometry-plan.md has the list.
+inline constexpr std::uint32_t kLbGeometryPacketMagic = 0x5047464cu; // LFGP
+inline constexpr std::uint32_t kLbGeometryPacketVersion = 1;
+inline constexpr std::size_t kLbMaxGeometryPacketBytes = 12 * 1024;
+// A packet may come from anywhere: every count, input, group and number is checked before memory is taken, and the
+// steps are predicted. On an error `steps` and `counts` are unchanged.
+LIBERA_RUNTIME_CORE_API Result readPacket(const std::uint8_t* bytes, std::size_t size, std::vector<Step>& steps,
+    Counts& counts, Failure* failure = nullptr) noexcept;
+
 struct PlanData;
 struct InstanceData;
 class Instance; // before the friend below, which could mean a class of this name in liberafx
 
 class LIBERA_RUNTIME_CORE_API Plan final {
 public:
-    // Builds every mesh that stays fixed, and the result at time 0. On an error `plan` is unchanged.
+    // Builds every mesh that stays fixed, and the result at time 0, or takes the plan of the same steps and limits that
+    // is in use already. Any thread. On an error `plan` is unchanged.
     static Result create(const Step* steps, std::uint32_t count, const Limits& limits, Plan& plan,
         Failure* failure = nullptr) noexcept;
     explicit operator bool() const noexcept { return data_ != nullptr; }

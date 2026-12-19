@@ -208,6 +208,7 @@
     <Compile Include="..\..\Converter\Cpu\ProceduralProgramBindings.cs" Link="Services\ProceduralProgramBindings.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralLowering.cs" Link="Services\ProceduralLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralDefinitionWriter.cs" Link="Services\ProceduralDefinitionWriter.cs" />
+    <Compile Include="..\..\Converter\Cpu\GeometryPlanWriter.cs" Link="Services\GeometryPlanWriter.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralPixelCompilation.cs" Link="Services\ProceduralPixelCompilation.cs" />
     <Compile Include="..\..\Converter\Cpu\PreviewDebugDraw.cs" Link="Services\PreviewDebugDraw.cs" />
     <Compile Include="..\..\Services\Sprite\SpriteAnimationData.cs" Link="Services\SpriteAnimationData.cs" />

@@ -5,10 +5,11 @@ A geometry plan builds a mesh from a graph: shapes and modifiers as steps, branc
 converter.
 
 **State.** The Core part exists as its own library, `liberafx_geometry_plan`, with its tests
-(`liberafx_geometry_plan_tests`). No converter writes plans yet and no engine calls the library, so nothing changes for a
-user. The Unreal module compiles the files already, because it compiles every Core file.
+(`liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`). The converter's writer and Core's reader of the
+packet exist too, but no package holds one yet and no engine calls the library, so nothing changes for a user. The Unreal module compiles the files already, because it compiles every Core file.
 
-Files: `Runtime/include/liberafx/LbGeometryPlan.h`, `Runtime/Core/GeometryPlan/`, `Runtime/tests/GeometryPlanTests.cpp`.
+Files: `Runtime/include/liberafx/LbGeometryPlan.h`, `Runtime/Core/GeometryPlan/`, `Runtime/tests/GeometryPlan*`,
+`Converter/Cpu/GeometryPlanWriter.cs`, `Tests/GeometryPlanWriterTests.cs`.
 
 ## Steps
 
@@ -51,10 +52,31 @@ The result replaces what the group holds, or is joined to it, cut with it or tak
 - Modifiers that add points (Array, Subdivide, Solidify, Mirror beside the original) take no group. Keep the part, modify
   it, keep the rest, and Merge. This way there is one rule for what happens at the border of the group.
 
+## The packet
+
+A package carries the steps as an LFGP packet: 32-bit little-endian words, at most 12 KB. A chain with 16 modifiers takes
+2 KB.
+
+| Part | Words |
+| --- | --- |
+| Header | magic `LFGP`, version 1, number of steps, size in bytes |
+| Every step | operation, number of inputs, the inputs, group (-1: none), invert |
+| + Shape | the 20 words of `LiberaProceduralModelDescriptor` |
+| + Modifier | the 24 words of `LiberaProceduralModelModifier` |
+| + Group | the 18 words of `GroupRule` |
+
+The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The
+generator for the GPU particle record (#291) cannot hold it, because that one describes fixed rows of 16 bytes and a
+packet has parts of different length. So `GeometryPlanPacketFixture.h` is one packet with another value in every field.
+The writer's test must write exactly that packet, and the reader's test must read the same steps from it.
+
+`readPacket` treats a packet as untrusted. It reads and checks everything once without taking memory: the size, the number
+of steps, the inputs, the groups, and every number. Then it fills the list of steps and predicts the plan.
+
 ## What runs when
 
 A step is **changing** when its own numbers are marked as animated, when time moves it (Wave and Noise with a speed), or
-when it reads something that changes. Everything else is built once, when the plan is created, and instances share it.
+when it reads something that changes. Everything else is built once, when the plan is created, and instances share it. A plan with the same steps as one in use is that plan.
 
 - `Instance::evaluate` works out the steps whose numbers changed, and those that read what they change. A Bend that moved
   does not run the branch beside it.
@@ -87,8 +109,8 @@ The limits hold for every step, not only for the result. `predict` gives upper b
 
 ## What comes next
 
-The converter needs to write the steps in order, number the groups, and mark what is animated. The engines get the result
-as the `LiberaProceduralModelView` they read today. When the first caller exists, the library's files move into
+The procedural resources and the Point Set table change from the old packet to this one, all callers in one step. The
+engines get the result as the `LiberaProceduralModelView` they read today. The library's files then move into
 `liberafx_runtime`.
 
 UV1 and colour have no column yet, because no step writes them: UV1 repeats UV0 and the colour is white, as in every shape.

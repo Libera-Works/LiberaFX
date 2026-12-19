@@ -648,6 +648,27 @@ static void refusals()
 }
 
 // The last columns go where today's engines and the Point Sets read them.
+// Many copies of one effect: one plan, while one of them lives.
+static void samePlanIsShared()
+{
+    auto steps = Steps{shape(LIBERA_SHAPE_TORUS), modifier(LIBERA_MOD_TWIST, 0)};
+    auto first = create(steps);
+    const auto id = first.view().definitionId;
+    {
+        const auto second = create(steps);
+        LIBERAFX_CHECK(second.view().definitionId == id && second.view().vertices == first.view().vertices);
+    }
+    auto tighter = Plan{};
+    auto failure = Failure{};
+    LIBERAFX_CHECK(Plan::create(steps.data(), count(steps), {10, 0}, tighter, &failure) == liberafx::Result::InsufficientWork &&
+        failure.problem == Problem::Limit);
+    auto other = steps;
+    other[1].modifier.values[0] += 1;
+    LIBERAFX_CHECK(create(other).view().definitionId != id);
+    first = {};
+    LIBERAFX_CHECK(create(steps).view().definitionId != id);
+}
+
 static void feedsPointSets()
 {
     const auto instance = create({shape(LIBERA_SHAPE_TORUS), modifier(LIBERA_MOD_SUBDIVIDE, 0), merge({1, 0})});
@@ -696,6 +717,7 @@ int main()
     pivots();
     failuresKeepTheView();
     refusals();
+    samePlanIsShared();
     feedsPointSets();
     sameBitsEverywhere();
     std::cout << "geometry plan tests passed\n";

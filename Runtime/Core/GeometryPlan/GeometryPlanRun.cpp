@@ -95,11 +95,9 @@ static void runCopies(const NodeRun& n, model::Vec3 center, std::vector<model::V
     const auto inputCount = n.input.topology->vertexCount;
     if (m.kind == LIBERA_MOD_MIRROR)
     {
-        for (auto i = 0u; i < inputCount; ++i)
-        {
-            out[i] = n.in.positions[i];
-            out[i + inputCount] = model::deform(m, n.in.positions[i], {}, 0, n.in.bounds, center, n.run.time);
-        }
+        std::copy_n(n.in.positions, inputCount, out.begin());
+        model::deformPositions(m, n.in.positions, n.input.uvs->data(), nullptr, inputCount, n.in.bounds, center,
+            n.run.time, out.data() + inputCount);
         return;
     }
     for (auto copy = 0u; copy < m.count; ++copy)
@@ -190,12 +188,7 @@ static void runModifier(const NodeRun& n, std::vector<model::Vec3>& out)
             }
         }
     }
-    const auto& uvs = *n.input.uvs;
-    for (auto i = 0u; i < inputCount; ++i)
-    {
-        out[i] = selected == nullptr || selected[i] != 0 ?
-            model::deform(m, positions[i], {}, uvs[i][0], bounds, center, n.run.time) : positions[i];
-    }
+    model::deformPositions(m, positions, n.input.uvs->data(), selected, inputCount, bounds, center, n.run.time, out.data());
 }
 
 static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)

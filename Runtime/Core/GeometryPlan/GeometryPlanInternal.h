@@ -44,7 +44,7 @@ struct Layout {
     Counts counts;
 };
 
-using Uv = std::array<float, 2>;
+using Uv = model::Uv;
 
 // What does not change while playing. UV1 repeats UV0 and the colour is white in every shape, so neither has a column
 // until an operation writes one.
@@ -92,6 +92,7 @@ struct Published {
 };
 
 struct PlanData {
+    Limits limits;
     Layout layout;
     std::vector<Step> steps;
     std::vector<Mesh> meshes; // a node

@@ -1,5 +1,7 @@
 #include "GeometryPlanInternal.h"
+#include <mutex>
 #include <new>
+#include <unordered_map>
 
 namespace liberafx::geometry_plan {
 
@@ -62,6 +64,7 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
     }
     const auto& layout = plan->layout;
     const auto nodes = layout.nodes.size();
+    plan->limits = limits;
     plan->steps.assign(steps, steps + count);
     plan->meshes.resize(nodes);
     plan->buffers.resize(nodes);
@@ -109,6 +112,84 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
     plan->id = model::nextDefinitionId();
     plan->bytes = planBytes(*plan);
     result = std::move(plan);
+    return Result::Ok;
+}
+
+// Plans in use, by a hash of their steps, so that many copies of one effect build and keep one plan.
+static auto planMutex = std::mutex{};
+static auto livePlans = std::unordered_multimap<std::uint64_t, std::weak_ptr<const PlanData>>{};
+
+static auto hashOf(const Step* steps, std::uint32_t count) -> std::uint64_t
+{
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(steps);
+    auto hash = std::uint64_t{14695981039346656037u};
+    for (auto i = std::size_t{}; i < count * sizeof(Step); i += 4)
+    {
+        auto word = std::uint32_t{};
+        std::memcpy(&word, bytes + i, 4);
+        hash = (hash ^ word) * 1099511628211u;
+    }
+    return hash;
+}
+
+static auto findPlan(std::uint64_t hash, const Step* steps, std::uint32_t count, const Limits& limits)
+    -> std::shared_ptr<const PlanData>
+{
+    auto [item, end] = livePlans.equal_range(hash);
+    while (item != end)
+    {
+        auto plan = item->second.lock();
+        if (!plan)
+        {
+            item = livePlans.erase(item);
+            continue;
+        }
+        if (plan->steps.size() == count && std::memcmp(plan->steps.data(), steps, count * sizeof(Step)) == 0 &&
+            std::memcmp(&plan->limits, &limits, sizeof(limits)) == 0)
+        {
+            return plan;
+        }
+        ++item;
+    }
+    return nullptr;
+}
+
+static auto obtain(const Step* steps, std::uint32_t count, const Limits& limits, Failure& failure,
+    std::shared_ptr<const PlanData>& result) -> Result
+{
+    if (steps == nullptr || count == 0 || count > kLbMaxGeometrySteps)
+    {
+        failure = {Problem::Order, 0};
+        return Result::InvalidArgument;
+    }
+    const auto hash = hashOf(steps, count);
+    {
+        const auto lock = std::lock_guard<std::mutex>{planMutex};
+        if (auto found = findPlan(hash, steps, count, limits))
+        {
+            result = std::move(found);
+            return Result::Ok;
+        }
+    }
+    auto built = std::shared_ptr<const PlanData>{};
+    const auto status = build(steps, count, limits, failure, built);
+    if (status != Result::Ok)
+    {
+        return status;
+    }
+    const auto lock = std::lock_guard<std::mutex>{planMutex};
+    // Another thread may have built the same plan meanwhile.
+    if (auto found = findPlan(hash, steps, count, limits))
+    {
+        result = std::move(found);
+        return Result::Ok;
+    }
+    for (auto item = livePlans.begin(); item != livePlans.end();)
+    {
+        item = item->second.expired() ? livePlans.erase(item) : std::next(item);
+    }
+    livePlans.emplace(hash, built);
+    result = std::move(built);
     return Result::Ok;
 }
 
@@ -377,7 +458,7 @@ Result predict(const Step* steps, std::uint32_t count, const Limits& limits, Cou
 
 Result Plan::create(const Step* steps, std::uint32_t count, const Limits& limits, Plan& plan, Failure* failure) noexcept
 {
-    return guarded(failure, [&](Failure& found) { return build(steps, count, limits, found, plan.data_); });
+    return guarded(failure, [&](Failure& found) { return obtain(steps, count, limits, found, plan.data_); });
 }
 
 Instance::Instance() noexcept = default;

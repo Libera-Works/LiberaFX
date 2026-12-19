@@ -160,10 +160,16 @@ static auto midpoint(const LiberaProceduralModelVertex& a, const LiberaProcedura
     return out;
 }
 
-auto deform(const LiberaProceduralModelModifier& m, Vec3 p, Vec3 pointNormal, float u,
-    const Bounds& bounds, Vec3 pivot, double time) -> Vec3
+void deformPositions(const LiberaProceduralModelModifier& modifier, const Vec3* positions, const Uv* uvs,
+    const std::uint8_t* selected, std::uint32_t count, const Bounds& bounds, Vec3 pivot, double time, Vec3* out)
 {
-    return deformPoint(m, DeformedPoint{p, pointNormal, u}, bounds, pivot, time);
+    const auto m = modifier; // a copy cannot overlap `out`
+    const auto extent = bounds;
+    for (auto i = 0u; i < count; ++i)
+    {
+        out[i] = selected == nullptr || selected[i] != 0 ?
+            deformPoint(m, DeformedPoint{positions[i], {}, uvs[i][0]}, extent, pivot, time) : positions[i];
+    }
 }
 
 auto evaluate(const Definition& definition, const LiberaProceduralModelDescriptor& d,

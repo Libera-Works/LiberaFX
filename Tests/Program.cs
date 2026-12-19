@@ -173,6 +173,11 @@ internal static class Program
             GraphRerouteTests.Run();
             return;
         }
+        if (args is ["--geometry-plan-writer"])
+        {
+            LiberaFx.Tests.GeometryPlanWriterTests.Run(GodotPackagePreviewTests.FindRepositoryRoot());
+            return;
+        }
         if (args is ["--procedural-resources"])
         {
             InitializeIsolatedUi();

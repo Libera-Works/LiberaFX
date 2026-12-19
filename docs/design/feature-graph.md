@@ -1524,11 +1524,12 @@ Meshes from a graph of shapes, modifiers, Merge and groups (#192): a Core librar
 
 - Depends on: `point-sets`, `procedural-resources`
 - Used by: nothing
-- Files: `Runtime/tests/cmake/geometry-plan.cmake`, `Runtime/Core/GeometryPlan/**`, `Runtime/include/liberafx/LbGeometryPlan.h`, `Runtime/tests/GeometryPlanTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGeometryPlan*.cpp`, `docs/design/geometry-plan.md`
+- Files: `Runtime/tests/cmake/geometry-plan.cmake`, `Runtime/Core/GeometryPlan/**`, `Runtime/include/liberafx/LbGeometryPlan.h`, `Runtime/tests/GeometryPlanTests.cpp`, `Runtime/tests/GeometryPlanPacketTests.cpp`, `Runtime/tests/GeometryPlanPacketFixture.h`, `Converter/Cpu/GeometryPlanWriter.cs`, `Tests/GeometryPlanWriterTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGeometryPlan*.cpp`, `docs/design/geometry-plan.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Native | ctest | `liberafx_geometry_plan_tests` (smoke) |
+| Logic | .NET | `--geometry-plan-writer` |
+| Native | ctest | `liberafx_geometry_plan_tests` (smoke), `liberafx_geometry_plan_packet_tests` (smoke) |
 
 #### Procedural Resources (`procedural-resources`)
 

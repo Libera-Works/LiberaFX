@@ -4,6 +4,7 @@ add_library(liberafx_geometry_plan STATIC EXCLUDE_FROM_ALL
     ${CMAKE_CURRENT_LIST_DIR}/LbGeometryPlan.cpp
     ${CMAKE_CURRENT_LIST_DIR}/GeometryPlanLayout.cpp
     ${CMAKE_CURRENT_LIST_DIR}/GeometryPlanMesh.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/GeometryPlanPacket.cpp
     ${CMAKE_CURRENT_LIST_DIR}/GeometryPlanRun.cpp)
 target_link_libraries(liberafx_geometry_plan PUBLIC liberafx_runtime)
 target_compile_options(liberafx_geometry_plan PRIVATE ${LIBERAFX_HIDDEN_NAME_ERRORS})
