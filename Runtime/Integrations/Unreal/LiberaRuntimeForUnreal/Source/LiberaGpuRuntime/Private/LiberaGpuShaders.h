@@ -437,15 +437,26 @@ void AddLiberaGpuModelInstancesBuild(FRDGBuilder& graph, const FLiberaGpuFlowSte
     FRDGBufferRef outputs, int32 count, const FVector4f rows[6], FRDGBufferRef instances, FRDGBufferSRVRef order, bool sorted,
     uint32 particleBase = 0);
 
+/// #300: the step's material parameters, from Core's description.
+void LiberaGpuSetStepParameters(FLiberaGpuFlowStep& step, const liberafx::draw::MaterialParameters& parameters);
+
+/// #300: the material parameter blocks of count * parts instances (gpu-instance-parameters over the Render Graph outputs, in
+/// the instance kernel's order; partMajor: a CPU sprite's), ParameterOffsets.Num() float4 per instance. Null, and no pass,
+/// for a step without parameters.
+FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FRDGBufferRef outputs,
+    int32 count, int32 parts, bool partMajor, FRDGBufferSRVRef order, bool sorted);
+
 /// Effect world to host world (rows 0-2), then the model's own space back to effect space (rows 3-5): a model keeps
 /// its host size (the CPU Model Renderer's conjugation); the sprite quad is authored in effect units (identity).
 void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVector4f rows[6]);
 
 /// LiberaGpuModelSceneWriter.usf: instanceCount instances (all-zero rows hide one) and, with extra, the sprite
 /// channels 4-19 into the primitive's GPU Scene instances; the rows are relative to hostOrigin. drawnSlots (#151, CPU
-/// sprites): each instance's particle index as channel 20 (custom vector 5), for procedural materials.
+/// sprites): each instance's particle index as channel 20 (custom vector 5), for procedural materials. parameters (#300,
+/// AddLiberaGpuInstanceParameters of step; null: none): the blocks from step's first channel, zeros in the unused ones before it.
 void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, FRDGBufferRef instances,
-    FRDGBufferRef extra, int32 instanceCount, const FVector& hostOrigin, FRDGBufferRef drawnSlots = nullptr);
+    FRDGBufferRef extra, int32 instanceCount, const FVector& hostOrigin, FRDGBufferRef drawnSlots,
+    FRDGBufferRef parameters, const FLiberaGpuFlowStep& step);
 
 /// Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) for the built-in diagnostic draws.
 const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep();

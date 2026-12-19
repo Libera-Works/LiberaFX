@@ -231,7 +231,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     if (!actor || !world || !world->Scene || !mesh || !mesh->GetRenderData() ||
         materials.IsEmpty() || worldTransforms.Num() != customData.Num() ||
         (!particleValues.IsEmpty() && particleValues.Num() != worldTransforms.Num()) ||
-        extraStride < 0 || extraStride > 64 || extraCustom.Num() != worldTransforms.Num() * extraStride)
+        extraStride < 0 || extraStride > kLbMaxExtraFloats || extraCustom.Num() != worldTransforms.Num() * extraStride)
     {
         return false;
     }
@@ -423,7 +423,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableCompo
     TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity, int32 extraStride)
 {
     check(IsInGameThread());
-    if (capacity <= 0 || extraStride < 0 || extraStride > 64) return false;
+    if (capacity <= 0 || extraStride < 0 || extraStride > kLbMaxExtraFloats) return false;
     // Zero-scale instances at the origin until the first GPU write hides or places them.
     auto transforms = TArray<FTransform>{};
     transforms.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), capacity);
@@ -474,6 +474,7 @@ void FLiberaNativeInstancedMeshPrimitive::SetComputeBounds(const FBoxSphereBound
 
 bool FLiberaNativeInstancedMeshPrimitive::GetSortInfo(FLiberaPrimitiveSortInfo& info) const
 {
+    info.CustomDataFloats = GetCustomDataFloats();
     return Impl && Impl->bAdded && LiberaNativeRenderPrimitives::SortInfo(Impl->SceneDesc, WorldBounds, info);
 }
 

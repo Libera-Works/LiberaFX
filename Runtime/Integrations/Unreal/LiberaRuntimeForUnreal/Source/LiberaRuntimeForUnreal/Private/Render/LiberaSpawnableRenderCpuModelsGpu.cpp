@@ -178,8 +178,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
         batch.GpuSpritePrimitive.Reset();
-        // Custom data 0-3: the Render Graph colour, as on the CPU path.
-        if (!created->CreateForCompute(Owner, batch.ModelMesh.Get(), materials, capacity, 4))
+        // Custom data 0-3: the Render Graph colour, as on the CPU path; #300: the material parameters from channel 16.
+        if (!created->CreateForCompute(Owner, batch.ModelMesh.Get(), materials, capacity,
+                LiberaInstanceParameters::ExtraFloats(system.Parameters, 4)))
             return Fail(TEXT("Could not create the CPU model GPU primitive."));
         batch.GpuSpritePrimitive = MoveTemp(created);
         batch.GpuSpriteCapacity = capacity;

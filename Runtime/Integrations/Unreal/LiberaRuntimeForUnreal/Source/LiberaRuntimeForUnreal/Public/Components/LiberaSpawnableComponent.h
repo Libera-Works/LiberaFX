@@ -239,6 +239,8 @@ struct FLiberaNativePrimitiveSortInfo
     int32 SortPriority = 0;
     float SortDistanceOffset = 0;
     bool bHasProxy = false;
+    /** An instanced draw's custom data floats per instance (#300: up to its last material parameter); 0 for others. */
+    int32 CustomDataFloats = 0;
     /** #135: drawn, unseen (built within the grace frames) or "skipped (not visible)" in the last frame. */
     FString Visibility;
     /** #135: frames the renderer card's render data was built / skipped because the engine did not draw it. */

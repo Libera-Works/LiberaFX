@@ -172,6 +172,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
     entry.GpuIndex = gpuIndex;
     entry.ViewDependent = renderer.viewDependent; // #285
     entry.FlowId = Text(renderer.flowId);
+    entry.Sprite.Parameters = renderer.materialParameters; // #300
+    if (const auto wrong = LiberaMaterialParameterList::Check(entry.Sprite.Parameters); !wrong.IsEmpty()) return Fail(wrong);
     const auto material = Text(renderer.material);
     const auto procedural = renderer.proceduralMaterial ? IdText(*renderer.proceduralMaterial) : FString{};
     switch (renderer.kind)
@@ -704,7 +706,8 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             primitive->Placement = InstancePlacement(model.Placement, instance);
             if (!primitive->CreateForCompute(Owner, model.Sprite.Mesh.Get(), overrides,
-                    runtime->GetStepInstanceCount(model.FlowId), LiberaSpriteMaterials::kLbSystemChannels))
+                    runtime->GetStepInstanceCount(model.FlowId),
+                    LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, LiberaSpriteMaterials::kLbSystemChannels)))
                 return Fail(TEXT("Could not register a GPU sprite primitive."));
             instance.GpuModels.Add(MoveTemp(primitive));
             instance.GpuModelMaterials.Add({TStrongObjectPtr<UMaterialInterface>(material)});
@@ -731,7 +734,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         primitive->Placement = InstancePlacement(model.Placement, instance);
         if (!primitive->CreateForCompute(Owner, model.Draw.Mesh.Get(), overrides,
-                runtime->GetParticleCapacity()))
+                runtime->GetParticleCapacity(), LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, 0)))
             return Fail(TEXT("Could not register a GPU model primitive."));
         instance.GpuModels.Add(MoveTemp(primitive));
         instance.GpuModelMaterials.Add(MoveTemp(materials));

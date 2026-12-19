@@ -511,7 +511,7 @@ void Flush(UWorld* world)
                 created->Placement.BatchAnchor = anchor;
             }
             Release(batch);
-            if (!owner || !created->CreateForCompute(*owner, first.Mesh.Get(), overrides, capacity, LiberaSpriteMaterials::kLbSystemChannels + 4))
+            if (!owner || !created->CreateForCompute(*owner, first.Mesh.Get(), overrides, capacity, first.ExtraFloats))
                 continue;
             batch.Primitive = MoveTemp(created);
             batch.Capacity = capacity;

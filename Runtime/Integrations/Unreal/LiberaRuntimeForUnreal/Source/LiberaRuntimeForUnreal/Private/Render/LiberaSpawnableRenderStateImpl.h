@@ -18,6 +18,8 @@
 #include "LiberaProceduralGpu.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaDrawPlacement.h"
+#include "LiberaInstanceParameters.h"
+#include "LiberaMaterialParameterList.h"
 #include "LiberaLodViews.h"
 #include "LiberaDrawViews.h"
 #include "LiberaRenderTargetRegistry.h"
@@ -104,7 +106,7 @@ struct FBatch
     TArray<FTransform> Transforms;
     // CPU sprites: one quad instance matrix per particle part (parts may shear).
     TArray<FMatrix> Matrices;
-    TArray<float> SpriteChannels;
+    TArray<float> SpriteChannels; // the instances' custom data after the colour (models: only #300 parameters)
     TArray<FLinearColor> Colors;
     TArray<LiberaParticleMaterialValues> ParticleValues;
     TArray<float> ExtraValues;
@@ -404,6 +406,8 @@ struct FCpuParticleDraw
     TStrongObjectPtr<UMaterialInterface> Material;
     FString ProceduralMaterial;
     bool bCustomMaterial = false;
+    // #300: the material parameters every instance holds (sprites and models; also in FGpuModel::Sprite of a GPU model).
+    liberafx::draw::MaterialParameters Parameters;
     // Scene identity of the slot-0 custom material; empty otherwise.
     FString MaterialIdentity;
     // #112: the render target slot of a renderer under a Render Texture target; None for the Framebuffer.

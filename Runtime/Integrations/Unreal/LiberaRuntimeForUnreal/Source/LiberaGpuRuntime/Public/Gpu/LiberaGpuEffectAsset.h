@@ -171,6 +171,18 @@ struct FLiberaGpuFlowStep
     UPROPERTY()
     int32 RenderScaleSlot = 0;
 
+    // #300 Sprite / Model: the material parameters every instance holds (liberafx::draw::MaterialParameters): four custom
+    // data channels per block from ParameterFirstChannel, read from the output row at the block's offset, or (offset
+    // negative) the block's four values. No blocks: no parameters.
+    UPROPERTY()
+    int32 ParameterFirstChannel = 0;
+
+    UPROPERTY()
+    TArray<int32> ParameterOffsets;
+
+    UPROPERTY()
+    TArray<float> ParameterValues;
+
     // A GPU Metaball Renderer step ("builtin:metaball"): extracts a fused Marching Cubes mesh
     // from position, radius (RenderRightSlot), weight (RenderUpSlot) and color (RenderColorSlot).
     UPROPERTY()

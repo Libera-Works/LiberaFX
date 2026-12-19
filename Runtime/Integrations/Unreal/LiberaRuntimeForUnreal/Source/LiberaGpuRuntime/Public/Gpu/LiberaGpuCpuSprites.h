@@ -62,6 +62,8 @@ LIBERAGPURUNTIME_API bool LiberaGpuCpuSpriteSegment(const FLiberaGpuCpuSpriteFra
 
 // #285 tests: how many times a slot pass ran a CPU sprite's chain for a Render Texture target (render thread count).
 LIBERAGPURUNTIME_API uint64 LiberaGpuCpuSpriteTargetDispatches();
+// #300 tests: how many times gpu-instance-parameters ran, for any renderer (render thread count).
+LIBERAGPURUNTIME_API uint64 LiberaGpuInstanceParameterDispatches();
 
 class LIBERAGPURUNTIME_API FLiberaGpuCpuSprites
 {
@@ -88,9 +90,9 @@ public:
     bool Sorted() const { return Step.IsValid() && Step->SortMode != 0; }
     // The parity test (#151): runs the chain on frame now and reads back InstanceCount(frame.Count) instances, 16
     // floats each (three host rows relative to HostOrigin, colour), their channels 4-19 (16 floats each) and the
-    // particle index each draws (channel 20).
+    // particle index each draws (channel 20). parameters (#300): the instances' material parameter blocks.
     bool ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, TArray<float>& instances, TArray<float>& channels,
-        TArray<uint32>& slots);
+        TArray<uint32>& slots, TArray<float>* parameters = nullptr);
     // How far the drawn sprites reach past the CPU position box (liberafx::CpuSpriteGpuReachTracker::margin, host
     // units): measured from the downloads, else estimate (liberafx::cpuSpriteGpuSizeReach; negative when there is
     // none); false without either.

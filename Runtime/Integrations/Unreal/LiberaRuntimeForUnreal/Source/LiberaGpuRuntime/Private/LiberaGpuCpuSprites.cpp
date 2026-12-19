@@ -59,6 +59,7 @@ bool FLiberaGpuCpuSprites::Configure(const liberafx::draw::Draw& draw)
         step->RenderSizeSlot = graph.slots[3];
         step->RenderColorSlot = graph.slots[4];
     }
+    LiberaGpuSetStepParameters(*step, draw.materialParameters);
     if (draw.spriteAnimation)
     {
         step->bSpriteAnimation = true;
@@ -94,12 +95,14 @@ namespace LiberaGpuCpuSpriteChain
 {
 // The chain on one frame's particles: Render Graph, sort, sprite instances (CPU flag) or (#285 stage 2) model instances.
 // Fills instances (capacity instances, zero past the frame's) and returns whether it built them (false without particles
-// or a valid graph); channels: a sprite's channels buffer (null for a model).
+// or a valid graph); channels: a sprite's channels buffer (null for a model); parameters: #300 the instances' material
+// parameter blocks (null for a draw without them).
 bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSpriteResources& resources,
     const FLiberaGpuCpuSpriteFrame& frame, int32 parts, FRDGBufferRef instances, FRDGBufferRef* drawnSlots,
-    FRDGBufferRef* channels)
+    FRDGBufferRef* channels, FRDGBufferRef* parameters = nullptr)
 {
     if (channels) *channels = nullptr;
+    if (parameters) *parameters = nullptr;
     // Instances past this frame's particles stay all zero: the scene writer hides them.
     AddClearUAVFloatPass(graph, graph.CreateUAV(instances), 0.0f);
     const auto count = frame.Count;
@@ -202,6 +205,7 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
     static const uint32 kLbExactPlan[528]{};
     const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, step, render.View, sorted,
         frame.Segments.Num() > FLiberaGpuCpuSpriteFrame::kLbSegmentVectors ? kLbExactPlan : nullptr);
+    if (parameters) *parameters = AddLiberaGpuInstanceParameters(graph, step, outputs, count, parts, !step.bModel, order, sorted);
     if (step.bModel)
     {
         AddLiberaGpuModelInstancesBuild(graph, step, particles, outputs, count, rows, instances, order, sorted);
@@ -242,11 +246,12 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
         RDG_EVENT_SCOPE(graph, "LiberaGpu.CpuSprites");
         auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(capacity) * 4u),
             TEXT("LiberaGpu.CpuSpriteInstances"));
-        FRDGBufferRef slots = nullptr, extra = nullptr;
-        const auto built = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, &slots, &extra);
+        FRDGBufferRef slots = nullptr, extra = nullptr, parameters = nullptr;
+        const auto built = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, &slots, &extra,
+            &parameters);
         bounds->Update(graph, instances, built ? uint32(frame->Count * parts) : 0u, *frame);
         AddLiberaGpuInstanceSceneWrite(graph, params, instances, extra, capacity, frame->HostOrigin,
-            frame->bParticleIndex ? slots : nullptr);
+            frame->bParticleIndex ? slots : nullptr, parameters, *step);
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     return true;
@@ -290,9 +295,10 @@ FLiberaRenderTargetGpuSource FLiberaGpuCpuSprites::RenderTargetSource(
 }
 
 bool FLiberaGpuCpuSprites::ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, TArray<float>& instances, TArray<float>& channels,
-    TArray<uint32>& slots)
+    TArray<uint32>& slots, TArray<float>* parameters)
 {
     check(IsInGameThread());
+    if (parameters) parameters->Reset();
     instances.Reset();
     channels.Reset();
     slots.Reset();
@@ -304,10 +310,12 @@ bool FLiberaGpuCpuSprites::ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, 
         FRHIGPUBufferReadback instanceReadback(TEXT("LiberaGpu.CpuSpriteInstancesReadback"));
         FRHIGPUBufferReadback channelReadback(TEXT("LiberaGpu.CpuSpriteChannelsReadback"));
         FRHIGPUBufferReadback slotReadback(TEXT("LiberaGpu.CpuSpriteSlotsReadback"));
+        FRHIGPUBufferReadback parameterReadback(TEXT("LiberaGpu.InstanceParametersReadback"));
         FRDGBuilder graph(commandList);
         auto buffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * 4u), TEXT("LiberaGpu.CpuSpriteInstances"));
-        FRDGBufferRef drawn = nullptr, extra = nullptr;
-        const auto built = LiberaGpuCpuSpriteChain::Add(graph, *Step, *Resources, frame, Parts(), buffer, &drawn, &extra);
+        FRDGBufferRef drawn = nullptr, extra = nullptr, blocks = nullptr;
+        const auto built = LiberaGpuCpuSpriteChain::Add(graph, *Step, *Resources, frame, Parts(), buffer, &drawn, &extra,
+            parameters ? &blocks : nullptr);
         // #285 stage 2: a model's chain writes instances only (no channels or drawn slots).
         const auto model = Step->bModel;
         if (!built || (!model && (!extra || !drawn))) return;
@@ -318,7 +326,15 @@ bool FLiberaGpuCpuSprites::ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, 
             AddEnqueueCopyPass(graph, &channelReadback, extra, bytes);
             AddEnqueueCopyPass(graph, &slotReadback, drawn, uint32(count) * 4u);
         }
+        const auto parameterFloats = count * Step->ParameterOffsets.Num() * 4;
+        if (blocks) AddEnqueueCopyPass(graph, &parameterReadback, blocks, uint32(parameterFloats) * 4u);
         graph.Execute();
+        if (blocks && WaitForLiberaGpuReadback(commandList, parameterReadback))
+            if (const auto* data = static_cast<const float*>(parameterReadback.Lock(uint32(parameterFloats) * 4u)))
+            {
+                parameters->Append(data, parameterFloats);
+                parameterReadback.Unlock();
+            }
         if (!WaitForLiberaGpuReadback(commandList, instanceReadback) ||
             (!model && (!WaitForLiberaGpuReadback(commandList, channelReadback) || !WaitForLiberaGpuReadback(commandList, slotReadback))))
             return;
@@ -383,7 +399,9 @@ bool FLiberaGpuCpuSprites::SameChain(const FLiberaGpuCpuSprites& other) const
     return a.RenderPacket == b.RenderPacket && a.RenderStride == b.RenderStride && a.RenderPositionSlot == b.RenderPositionSlot &&
         a.SortMode == b.SortMode && a.SortMethod == b.SortMethod && a.SortResolution == b.SortResolution &&
         a.bSortBox == b.bSortBox && a.SortBoxCenter == b.SortBoxCenter && a.SortBoxExtent == b.SortBoxExtent &&
-        a.bSpriteAnimation == b.bSpriteAnimation && a.SpritePartCount == b.SpritePartCount && a.SpriteValues == b.SpriteValues;
+        a.bSpriteAnimation == b.bSpriteAnimation && a.SpritePartCount == b.SpritePartCount && a.SpriteValues == b.SpriteValues &&
+        a.ParameterFirstChannel == b.ParameterFirstChannel && a.ParameterOffsets == b.ParameterOffsets &&
+        a.ParameterValues == b.ParameterValues;
 }
 
 uint32 FLiberaGpuCpuSprites::ChainHash() const
@@ -391,7 +409,9 @@ uint32 FLiberaGpuCpuSprites::ChainHash() const
     if (!Step) return 0;
     auto hash = FCrc::MemCrc32(Step->RenderPacket.GetData(), Step->RenderPacket.Num());
     hash = FCrc::MemCrc32(Step->SpriteValues.GetData(), Step->SpriteValues.Num() * sizeof(float), hash);
-    const int32 values[]{Step->RenderStride, Step->SortMode, Step->SortMethod, Step->SpritePartCount};
+    hash = FCrc::MemCrc32(Step->ParameterOffsets.GetData(), Step->ParameterOffsets.Num() * sizeof(int32), hash);
+    hash = FCrc::MemCrc32(Step->ParameterValues.GetData(), Step->ParameterValues.Num() * sizeof(float), hash);
+    const int32 values[]{Step->RenderStride, Step->SortMode, Step->SortMethod, Step->SpritePartCount, Step->ParameterFirstChannel};
     return FCrc::MemCrc32(values, sizeof values, hash);
 }
 

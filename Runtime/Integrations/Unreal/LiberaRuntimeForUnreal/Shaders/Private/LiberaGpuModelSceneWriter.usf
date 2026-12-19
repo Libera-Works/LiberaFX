@@ -21,6 +21,13 @@ uint LiberaExtraVectors;
 // texture) is the slot the instance draws. Ignored when LiberaSlotVector is 0.
 StructuredBuffer<uint> LiberaDrawnSlots;
 uint LiberaSlotVector;
+#if LIBERA_PARAMETERS
+// #300: material parameters, LiberaParameterVectors float4 per instance, the custom data vectors from
+// LiberaFirstParameterVector on. The vectors before them that nothing else fills are 0.
+StructuredBuffer<float4> LiberaParameters;
+uint LiberaParameterVectors;
+uint LiberaFirstParameterVector;
+#endif
 // #144 stage 5: the instance origin O (double-float); the rows are relative to it.
 float3 LiberaOriginHigh;
 float3 LiberaOriginLow;
@@ -65,6 +72,17 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
         {
             WriteInstanceCustomData(PayloadOffsets, Vector + 1u, LiberaExtra[LocalInstanceId * LiberaExtraVectors + Vector]);
         }
+#if LIBERA_PARAMETERS
+        for (uint Unused = LiberaExtraVectors + 1u; Unused < LiberaFirstParameterVector; ++Unused)
+        {
+            WriteInstanceCustomData(PayloadOffsets, Unused, 0.0f);
+        }
+        for (uint Block = 0u; Block < LiberaParameterVectors && (LiberaFirstParameterVector + Block + 1u) * 4u <= LiberaCustomDataCount; ++Block)
+        {
+            WriteInstanceCustomData(PayloadOffsets, LiberaFirstParameterVector + Block,
+                LiberaParameters[LocalInstanceId * LiberaParameterVectors + Block]);
+        }
+#endif
         if (LiberaSlotVector != 0u && 24u <= LiberaCustomDataCount)
         {
             WriteInstanceCustomData(PayloadOffsets, 5u, float4(float(LiberaDrawnSlots[LocalInstanceId]), 0.0f, 0.0f, 0.0f));

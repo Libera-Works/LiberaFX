@@ -15,6 +15,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     // Material pin (an Engine Material) into the model's slots, textures and parameters.
     draw.Id = Guid(description.nodeId);
     draw.RenderGraph = description.renderGraph;
+    draw.Parameters = description.materialParameters; // #300
+    if (const auto wrong = LiberaMaterialParameterList::Check(draw.Parameters); !wrong.IsEmpty()) return Fail(wrong);
     draw.SortMode = description.sortMode;
     draw.SortMethod = description.sortMethod;
     draw.SortResolution = description.sortResolution;
@@ -291,6 +293,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         batch.Transforms.Add(FTransform(matrix));
         batch.Colors.Add(FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]));
     }
+    batch.SpriteChannels.Reset();
+    const auto extraStride = LiberaInstanceParameters::Append(system.Parameters, outputs, stride, order, count, count, 0,
+        batch.SpriteChannels); // #300
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
     const auto rootTransform = FTransform(drawWorld.GetOrigin());
     // Graph-driven material inputs (an Engine Model's material pins): this instance's source values.
@@ -306,11 +311,11 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
         if (!created->CreateWithInstances(Owner, batch.ModelMesh.Get(), MakeArrayView(materials),
-                batch.Transforms, batch.Colors, rootTransform))
+                batch.Transforms, batch.Colors, rootTransform, {}, batch.SpriteChannels, extraStride))
             return Fail(TEXT("Could not create the CPU model primitive."));
         batch.Primitive = MoveTemp(created);
     }
-    else if (!batch.Primitive->Update(batch.Transforms, batch.Colors, rootTransform))
+    else if (!batch.Primitive->Update(batch.Transforms, batch.Colors, rootTransform, {}, batch.SpriteChannels))
     {
         return Fail(TEXT("Could not update the CPU model primitive."));
     }

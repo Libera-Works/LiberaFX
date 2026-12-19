@@ -352,7 +352,8 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                         {
                             for (auto& transform : frameBatch.Transforms)
                                 if (follows) transform = transform.GetRelativeTransform(instance->PresentationRootTransform) * rootTransform;
-                            updated = frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, rootTransform) && updated;
+                            updated = frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, rootTransform, {},
+                                frameBatch.SpriteChannels) && updated;
                         }
                         frameBatch.Primitive->SetVisible(visible);
                     });

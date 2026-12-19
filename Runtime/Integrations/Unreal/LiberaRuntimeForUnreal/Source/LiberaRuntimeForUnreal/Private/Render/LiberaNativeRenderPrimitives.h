@@ -51,6 +51,8 @@ public:
         TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
         TConstArrayView<LiberaParticleMaterialValues> particleValues = {},
         TConstArrayView<float> extraCustom = {});
+    // #300: up to the last material parameter channel (159); the engine's limit is 255 custom data floats.
+    static constexpr int32 kLbMaxExtraFloats = 156;
     // extraCustom: extraStride more custom data floats per instance after the colour (sprites: the
     // system channels 4-19, docs/design/sprite-materials.md); a particle index follows them when
     // particleValues is given (procedural materials).

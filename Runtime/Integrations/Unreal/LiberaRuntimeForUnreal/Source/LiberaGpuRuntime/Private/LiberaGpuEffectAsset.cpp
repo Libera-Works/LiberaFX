@@ -40,6 +40,7 @@ FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
     step.RenderStride = static_cast<int32>(graph.stride);
     const auto& slots = graph.slots;
     step.RenderPositionSlot = slots[0];
+    LiberaGpuSetStepParameters(step, renderer.materialParameters);
     switch (renderer.kind)
     {
     case lbgpu::RendererKind::Model:

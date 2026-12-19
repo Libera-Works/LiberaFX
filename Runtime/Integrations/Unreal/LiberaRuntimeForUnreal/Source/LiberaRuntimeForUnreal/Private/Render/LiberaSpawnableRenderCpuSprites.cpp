@@ -71,6 +71,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
             draw.GpuSprites = sprites;
         }
     }
+    draw.Parameters = description.materialParameters; // #300
+    if (const auto wrong = LiberaMaterialParameterList::Check(draw.Parameters); !wrong.IsEmpty()) return Fail(wrong);
     draw.DrawScale = static_cast<float>(description.drawScale);
     draw.SortMode = description.sortMode;
     draw.SortMethod = description.sortMethod;
@@ -348,6 +350,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
             visible && LiberaLodViews::DrawnAnywhere(instance.Lod, system.Placement.LodEntry)); // #146/#185: slots are not per view
         return true;
     }
+    const auto extraStride = LiberaInstanceParameters::Append(system.Parameters, outputs, stride, order, count,
+        batch.Matrices.Num(), SpriteExtraStride, channels); // #300
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
     const auto rootTransform = FTransform(drawWorld.GetOrigin());
     if (!batch.Primitive.IsValid())
@@ -356,7 +360,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
         if (!created->CreateWithMatrices(Owner, system.Mesh.Get(), MakeArrayView(overrides), batch.Matrices, batch.Colors,
-                rootTransform, {}, channels, SpriteExtraStride))
+                rootTransform, {}, channels, extraStride))
             return Fail(TEXT("Could not create the CPU Sprite primitive."));
         batch.Primitive = MoveTemp(created);
     }
@@ -840,6 +844,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         }
         member.Owner = &Owner;
         member.Sprites = system.GpuSprites;
+        member.ExtraFloats = LiberaInstanceParameters::ExtraFloats(system.Parameters, LiberaSpriteMaterials::kLbSystemChannels + 4);
         member.Mesh.Reset(system.Mesh.Get());
         member.Material.Reset(batch.Material.Get());
         member.Placement = placement;
@@ -880,8 +885,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
         batch.GpuSpritePrimitive.Reset();
-        // Channels 4-19, then the particle index (channel 20) and three spare floats: whole custom vectors.
-        if (!created->CreateForCompute(Owner, system.Mesh.Get(), overrides, capacity, LiberaSpriteMaterials::kLbSystemChannels + 4))
+        // Channels 4-19, then the particle index (channel 20) and three spare floats: whole custom vectors (#300: and the
+        // material parameters after them).
+        if (!created->CreateForCompute(Owner, system.Mesh.Get(), overrides, capacity,
+                LiberaInstanceParameters::ExtraFloats(system.Parameters, LiberaSpriteMaterials::kLbSystemChannels + 4)))
             return Fail(TEXT("Could not create the CPU Sprite GPU primitive."));
         batch.GpuSpritePrimitive = MoveTemp(created);
         batch.GpuSpriteCapacity = capacity;
