@@ -123,6 +123,9 @@ internal static class ParticleBenchmarkFixtures
                     File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                             CompareVariant(mode == "late-error" ? graph : shortLived, mode), options: referenceOptions)));
+                // #270: steps every particle shares: constants, the effect's time and the host's quality tier.
+                File.WriteAllBytes(Path.Combine(directory, "CpuBatch-shared.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(SharedVariant(shortLived), options: referenceOptions)));
                 // ... and with Emit Event, read by a second system's Event Points; the Constraint Solver's settings.
                 foreach (var name in new[] { "CpuCollideRain", "CpuEventRainSplash", "CpuConstraintCloth" })
                     File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
@@ -315,6 +318,42 @@ internal static class ParticleBenchmarkFixtures
         system = system with { ChildGraph = system.ChildGraph! with
             { Nodes = system.ChildGraph.Nodes.Select(TransformStage).ToArray() } };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
+    }
+
+    // #270: both stages set the size from sin(0.7) (never changes), the quality tier (may change every step) and the
+    // effect's age (changes every step), so a value kept too long shows.
+    private static GraphSnapshot SharedVariant(GraphSnapshot graph)
+    {
+        GraphNodeSnapshot Transform(GraphNodeSnapshot stage)
+        {
+            if (CpuParticleSchema.IsContainer(stage.Kind))
+                return stage with { ChildGraph = stage.ChildGraph! with { Nodes = stage.ChildGraph.Nodes.Select(Transform).ToArray() } };
+            if (CpuParticleSchema.Name(stage.Kind) is not ("CpuParticleSpawn" or "CpuParticleUpdate")) return stage;
+            var nodes = stage.ChildGraph!.Nodes.ToList();
+            var edges = stage.ChildGraph.Connections.ToList();
+            GraphNodeSnapshot Add(string kind, params (string Id, string Type, object Value)[] parameters)
+            {
+                var definition = GraphNodeDefinition.All.Single(item => item.TypeName == kind);
+                var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0,
+                    definition.PortType, definition.PortCategory, Parameters: parameters.Select(parameter =>
+                        new NodeParameterSnapshot(parameter.Id, parameter.Type, JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
+                nodes.Add(node); return node;
+            }
+            void Wire(GraphNodeSnapshot source, GraphNodeSnapshot target, string input) => edges.Add(new(source.Id, target.Id, input,
+                GraphNodeDefinition.All.Single(item => item.Kind == source.Kind).OutputPorts?.FirstOrDefault()?.Id));
+            var last = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+            var sine = Add("Sin", ("a", "float", .7));
+            var tier = Add("Scalability", [.. new[] { "low", "medium", "high", "ultra", "cinematic" }.Select((id, index) =>
+                (id, "float", (object)(1d + index)))]);
+            var effect = Add("RuntimeEffectAge");
+            var first = Add("Multiply"); Wire(sine, first, "a"); Wire(tier, first, "b");
+            var sum = Add("Add"); Wire(first, sum, "a"); Wire(effect, sum, "b");
+            var size = Add("ComposeVector2"); Wire(sum, size, "x"); Wire(first, size, "y");
+            var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value");
+            edges.Add(new(last.Id, setSize.Id, "signal", "then"));
+            return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
+        }
+        return graph with { Nodes = graph.Nodes.Select(Transform).ToArray() };
     }
 
     // Matrix-heavy Update for #144 baselines: per particle it builds a TRS matrix, multiplies it with a

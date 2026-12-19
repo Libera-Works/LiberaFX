@@ -859,6 +859,9 @@ struct System final {
     }
     Result runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
         const HostQualitySnapshot& quality) noexcept;
+    // Runs plan.values[first, last) over the block.
+    Result runBatchSteps(ParticleBatchPlan& plan, std::size_t first, std::size_t last, const std::uint32_t* particles,
+        std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
     Result runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,
         std::size_t lane, BatchEvents* blockEvents) noexcept;
     Result readConstraint(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot, std::size_t lane,

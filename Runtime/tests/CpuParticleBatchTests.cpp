@@ -75,6 +75,9 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
             "Isolated stages retained per-particle VM storage.");
         if (movingOwner) require(!system->spawnBatch.uniforms.empty(),
             "The Spawn stage does not read the Emitter Matrix as a bound input.");
+        // #270: what depends only on the Emitter Matrix runs once per step, not once per block.
+        if (movingOwner) require(system->spawnBatch.frameSteps != 0 && !system->spawnBatch.sharedColumns.empty(),
+            "The Spawn stage computes the Emitter Matrix work for every block.");
         if (expectFusion>=0) {
             const auto fused=std::count_if(system->updateBatch.values.begin(),system->updateBatch.values.end(),
                 [](const auto& step) { return step.kind==cpu_particle_detail::BatchStepKind::LifetimeColor; });
@@ -103,6 +106,13 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         }
         const auto delta = frame==0 ? 0.0 : expectError ? .25 : frame%7==0 ? .1 : frame%3==0 ? 1.0/120 : 1.0/60;
         time += delta;
+        if (frame % 25 == 0) { // #270: a step's shared values follow the host's quality
+            auto quality = HostQualitySnapshot{};
+            quality.availability = HostQualityAvailability::Known;
+            quality.tier = static_cast<HostQualityTier>(frame / 25 % 5);
+            quality.frameSerial = static_cast<std::uint64_t>(frame) + 1;
+            check(automatic->setHostQuality(quality)); check(reference->setHostQuality(quality));
+        }
         if (movingOwner) { moveOwner(*automatic, frame); moveOwner(*reference, frame); }
         const auto actual = automatic->advance(time,delta), expected = reference->advance(time,delta);
         require(actual == expected, "Batch and interpreter returned different status codes.");

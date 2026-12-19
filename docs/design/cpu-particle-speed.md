@@ -822,6 +822,37 @@ for `HitFlash`).
 
 The solver's code stays out of `runColumnCommands`: inside it, effects without a solver took 2–4 % longer.
 
+### Steps every particle shares (#270 B, 2026-12-19)
+
+A plan now puts the steps whose result is the same for every particle first (`gatherSharedSteps`): those that read only
+constants, then those that also read this step's bound inputs or the host's quality. They run for one particle, and
+only the columns that later steps and commands read are filled: the constants' once, the others' once per step and lane.
+An error there fails every block, so the interpreter still reports it in order. Nothing is folded or removed.
+
+The host time nodes count as per particle: they read the particle's age, or the time of the Spawn call, of which a step
+can have several. `CpuBatch-shared` (a constant, a Scalability node whose tier the test changes, and Runtime Effect Age)
+fails when such a value is kept too long.
+
+ms per frame under the measure lock: 15 rounds in which the builds run back to back for each package, in rotated order;
+medians, and the median of the ratios within a round. A second copy of the old build reads within 0.7 % of the first (1.6 %
+for `HitFlash`).
+
+| Package | Lanes | Before | After | |
+| --- | --- | --- | --- | --- |
+| CpuConstraintRope | 1 | 0.0139 | 0.0138 | −0.7 % |
+| CpuConstraintCloth | 1 | 0.3103 | 0.3127 | +0.2 % |
+| CpuFountain | 1 | 0.0158 | 0.0157 | −0.6 % |
+| ReferenceFire | 1 | 0.0367 | 0.0352 | −4.1 % |
+| ReferenceBeam | 1 | 0.0153 | 0.0146 | −5.1 % |
+| ReferenceAura | 1 | 0.0262 | 0.0253 | −3.8 % |
+| HitFlash | 1 | 0.0062 | 0.0062 | −1.6 % |
+| CpuDriftHome | 1 | 0.1597 | 0.1577 | −0.7 % |
+| CpuFountain-10000 | 1 | 0.0934 | 0.0951 | +1.5 % |
+| engine-fountain-template | 1 | 0.3223 | 0.3103 | −4.3 % |
+| engine-fountain-template | 8 | 0.1714 | 0.1576 | −7.7 % |
+
+`CpuFountain-10000` has no shared step, so it only pays for the changed code of the step loop.
+
 Still on the interpreter: the other Logical nodes (their state also changes while Signals run), Enum Select, branch
 guards and branch clocks, Game I/O outputs, stateful custom nodes. The order of work is in
 [vm-speed.md](vm-speed.md), "What is left".

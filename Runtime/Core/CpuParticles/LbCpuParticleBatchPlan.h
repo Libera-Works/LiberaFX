@@ -46,6 +46,7 @@ struct BatchStep final {
     std::uint16_t op = 0;
     std::uint32_t node = 0;        // program node index
     std::uint32_t output = 0;      // first output column
+    std::uint32_t outputWords = 0; // output columns
     std::uint32_t firstInput = 0;  // into ParticleBatchPlan::inputs / inputTypes
     std::uint8_t inputCount = 0;
     bool inputsFinite = false;     // #270: every input word is finite whenever the step runs (see decodeBatch)
@@ -79,6 +80,14 @@ struct ParticleBatchPlan final {
     std::vector<BatchUniform> uniforms;
     // The step's injection failed: every block fails with it, so the interpreter replays and reports it in order.
     Result uniformStatus = Result::Ok;
+    // #270: `values` starts with the steps whose result every particle shares: `constantSteps` read only constants,
+    // the next `frameSteps` also this step's bound inputs. They run for one particle and their result fills the columns
+    // later steps and commands read (`sharedColumns`: the constants' first), for at least as many particles as the block
+    // has. `constantsFilled` stays while the plan lives, `frameFilled` is 0 at the start of every step.
+    std::size_t constantSteps = 0, frameSteps = 0;
+    std::vector<std::uint32_t> sharedColumns;
+    std::size_t constantColumns = 0;
+    std::size_t constantsFilled = 0, frameFilled = 0;
     std::vector<BatchStep> values;
     std::vector<BatchCommand> commands;
     // #151: the first `generated` commands are sent by Compare nodes; `masks` are their mask columns. When
@@ -122,6 +131,8 @@ struct ParticleBatchPlan final {
             std::fill_n(wider.data() + std::size_t{index} * lanes, lanes, column(index)[0]);
         scratch = std::move(wider);
         width = lanes;
+        if (constantsFilled != 0) constantsFilled = lanes;
+        if (frameFilled != 0) frameFilled = lanes;
     }
     // Allocates count columns; false past kLbBatchMaxColumns. May throw std::bad_alloc.
     auto allocate(std::uint32_t count, std::uint32_t& first) -> bool

@@ -120,6 +120,51 @@ auto fuseLifetimeColor(cpu_particle_detail::ParticleBatchPlan& plan, const std::
     return fused;
 }
 
+// #270: puts the steps every particle shares first (constants, then this step's bound inputs) and lists the columns of
+// theirs that the remaining steps and the commands read. A step's class is at least that of its inputs and every result
+// has columns of its own, so the order within a class is enough.
+void gatherSharedSteps(cpu_particle_detail::ParticleBatchPlan& plan)
+{
+    using cpu_particle_detail::ValueChange;
+    const auto rank = [](const cpu_particle_detail::BatchStep& step) {
+        return step.changes == ValueChange::Constant ? 0 : step.changes == ValueChange::Particle ? 2 : 1;
+    };
+    std::stable_sort(plan.values.begin(), plan.values.end(),
+        [&](const auto& a, const auto& b) { return rank(a) < rank(b); });
+    for (const auto& step : plan.values)
+    {
+        if (rank(step) == 0) ++plan.constantSteps;
+        else if (rank(step) == 1) ++plan.frameSteps;
+    }
+    const auto shared = plan.constantSteps + plan.frameSteps;
+    if (shared == 0) return;
+    std::vector<bool> read(plan.columns, false);
+    const auto reads = [&](std::uint32_t first, std::uint32_t count) {
+        for (auto input = first; input < first + count; ++input)
+            for (auto word = 0u; word < vmTypeWords(plan.inputTypes[input]); ++word) read[plan.inputs[input] + word] = true;
+    };
+    for (auto index = shared; index < plan.values.size(); ++index) reads(plan.values[index].firstInput, plan.values[index].inputCount);
+    for (const auto& command : plan.commands) reads(command.firstInput, command.inputCount);
+    for (auto index = std::size_t{}; index < shared; ++index)
+    {
+        const auto& step = plan.values[index];
+        for (auto word = 0u; word < step.outputWords; ++word)
+            if (read[step.output + word]) plan.sharedColumns.push_back(step.output + word);
+        if (index + 1 == plan.constantSteps) plan.constantColumns = plan.sharedColumns.size();
+    }
+}
+
+// #270: how often a Core built-in's result can change beside its inputs. The host time nodes read the particle's age or the
+// time of the Spawn call; Scalability and Quality Tier read the host's quality, one for the whole step.
+auto builtinChanges(const CustomNodeDescriptor& descriptor) noexcept -> cpu_particle_detail::ValueChange
+{
+    using cpu_particle_detail::ValueChange;
+    if (!isLatePureBuiltin(&descriptor)) return ValueChange::Particle;
+    const auto id = descriptor.typeId[15];
+    if (descriptor.typeId[0] == 0x4a && (id == 0x50 || id == 0x51)) return ValueChange::Frame;
+    return descriptor.typeId[0] == 0x74 ? ValueChange::Constant : ValueChange::Particle;
+}
+
 auto routeTargets(const ProgramView& view, std::uint32_t source, std::vector<std::uint32_t>& out) -> void
 {
     for (auto index = 0u; index < view.routeCount; ++index)
@@ -209,7 +254,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     for (auto index = 0u; index < view.nodeCount; ++index)
     {
         auto outputCount = std::uint32_t{1}; // #270: the step's result words
-        auto pure = true;                    // #270: the result depends on the inputs only
+        auto pure = true;                    // #270: the result depends on the inputs only,
+        auto least = ValueChange::Constant;  // or also on something that changes this often
         const auto node = view.node(index);
         if (node.guard != kLbNoInput) return fail(F::BranchGuard, index);
         if (node.kind == NodeKind::Alias) continue;
@@ -270,7 +316,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 return fail(F::CustomNodeState, index);
             const auto* callback = particleCallback(descriptor, *this);
             if (descriptor->function == System::invoke && callback == nullptr) return fail(F::CustomNodeState, index);
-            pure = callback == nullptr && isLatePureBuiltin(descriptor);
+            least = callback == nullptr ? builtinChanges(*descriptor) : ValueChange::Particle;
+            pure = least != ValueChange::Particle;
             outputCount = outputWords(*descriptor);
             if (callback != nullptr)
             {
@@ -349,7 +396,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         }
         if (pure)
         {
-            step.changes = ValueChange::Constant;
+            step.changes = least;
             for (auto input = 0u; input < step.inputCount; ++input)
                 step.changes = std::max(step.changes, changesOf(plan.inputs[step.firstInput + input]));
         }
@@ -397,6 +444,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         if (columnChanges.size() < plan.columns) columnChanges.resize(plan.columns, ValueChange::Particle);
         for (auto word = 0u; word < outputCount && step.output + word < columnChanges.size(); ++word)
             columnChanges[step.output + word] = step.changes;
+        step.outputWords = outputCount;
         plan.values.push_back(step);
     }
     if (entry == kLbNoInput) return F::SignalFlow;
@@ -475,6 +523,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         if (!uniform) constantColumns.push_back(cached.second);
     }
     plan.fusedLifetimeColors = fuseLifetimeColor(plan, constantColumns);
+    gatherSharedSteps(plan);
     return F::None;
 }
 
@@ -554,6 +603,7 @@ void System::refreshBatchInputs() noexcept
     {
         auto& plan = stageIndex == 1 ? updateBatch : spawnBatch;
         auto* reference = stageIndex == 1 ? sharedUpdate.get() : sharedSpawn.get();
+        plan.frameFilled = 0; // also without bound inputs: the host's quality may have changed
         if (!plan.enabled || plan.uniforms.empty() || reference == nullptr) continue;
         // The same calls run() makes before every interpreted particle, once for the step.
         plan.uniformStatus = Result::Ok;

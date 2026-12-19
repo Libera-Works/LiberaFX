@@ -157,6 +157,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         if (index == 0) continue;
         // This step's bound inputs (refreshBatchInputs wrote them into updateBatch).
         lane.plan.uniformStatus = updateBatch.uniformStatus;
+        lane.plan.frameFilled = 0;
         for (const auto& uniform : updateBatch.uniforms)
             std::copy_n(updateBatch.column(uniform.column), updateBatch.width, lane.plan.column(uniform.column));
     }

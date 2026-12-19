@@ -368,9 +368,39 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
 auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
     const HostQualitySnapshot& quality) noexcept -> Result
 {
-    auto& data = particleData;
-    for (const auto& step : plan.values)
+    const auto shared = plan.constantSteps + plan.frameSteps;
+    if (shared != 0)
     {
+        // #270: what every particle shares, once (see ParticleBatchPlan::constantSteps). An error there fails the block,
+        // as every particle would; the interpreter then reports it in order.
+        const auto fill = [&](std::size_t first, std::size_t last, std::size_t firstColumn, std::size_t lastColumn,
+                              std::size_t& filled) noexcept {
+            if (first == last || filled >= size) return Result::Ok;
+            if (filled == 0)
+                if (const auto status = runBatchSteps(plan, first, last, particles, 1, time, quality); status != Result::Ok) return status;
+            for (auto index = firstColumn; index < lastColumn; ++index)
+            {
+                auto* column = plan.column(plan.sharedColumns[index]);
+                std::fill_n(column, size, column[0]);
+            }
+            filled = size;
+            return Result::Ok;
+        };
+        auto status = fill(0, plan.constantSteps, 0, plan.constantColumns, plan.constantsFilled);
+        if (status == Result::Ok)
+            status = fill(plan.constantSteps, shared, plan.constantColumns, plan.sharedColumns.size(), plan.frameFilled);
+        if (status != Result::Ok) return status;
+    }
+    return runBatchSteps(plan, shared, plan.values.size(), particles, size, time, quality);
+}
+
+auto System::runBatchSteps(ParticleBatchPlan& plan, std::size_t firstStep, std::size_t lastStep,
+    const std::uint32_t* particles, std::size_t size, double time, const HostQualitySnapshot& quality) noexcept -> Result
+{
+    auto& data = particleData;
+    for (auto index = firstStep; index < lastStep; ++index)
+    {
+        const auto& step = plan.values[index];
         auto* out = plan.column(step.output);
         auto status = Result::Ok;
 #if defined(LIBERAFX_PHASE_TIMERS)
