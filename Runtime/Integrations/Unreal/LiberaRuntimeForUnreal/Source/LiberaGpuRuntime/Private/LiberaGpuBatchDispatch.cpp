@@ -52,6 +52,7 @@ bool Admit(FLiberaGpuState& state, const FLiberaGpuFrame& frame)
         !liberafx::gpu::generationOpen(owner.Epoch))
         return false;
     state.QualityTier = frame.QualityTier;
+    state.Finish = frame.Finish;
     state.ScopeEpoch->invalidate();
     owner.Epoch->invalidate();
     return liberafx::gpu::generationOpen(state.ScopeEpoch) &&

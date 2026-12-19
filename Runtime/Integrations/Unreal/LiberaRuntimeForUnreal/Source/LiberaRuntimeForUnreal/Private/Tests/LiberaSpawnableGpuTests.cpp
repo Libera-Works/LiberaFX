@@ -177,25 +177,14 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
         world->DestroyWorld(false);
         return false;
     }
-    // AutoDestroyWhenIdle on a GPU root: only a root that keeps itself alive while it can emit (the compiler sets the
-    // keep-alive then) has a defined drain; without it the adapter refuses to play.
+    // #290: End automatically when idle with GPU particles at the root plays: their longest lifetime is known here
+    // (Libera.Runtime.Finish checks the refusal when it is not).
     automatic[28 + engineLength] = 1;
-    auto automaticMetadata = liberafx::SpawnablePackage{};
-    TestTrue(TEXT("Root auto-idle package loads in Core"), liberafx::loadSpawnablePackage(
-        automatic.GetData(), automatic.Num(), automaticMetadata) == liberafx::Result::Ok);
     TestEqual(TEXT("Root auto-idle package loads"), package->SetPackageBytes(automatic), ELiberaRuntimeResult::Ok);
-    if (automaticMetadata.dynamicEmissionKeepAlive)
-    {
-        TestEqual(TEXT("Root GPU auto-idle with the emission keep-alive plays"), component->Play(), ELiberaRuntimeResult::Ok);
-        AdvanceFrame(world, component, 0.25f);
-        TestTrue(TEXT("The keep-alive holds the emitting root"), component->bIsPlaying && !component->bRootFinished);
-        component->Stop();
-    }
-    else
-    {
-        TestEqual(TEXT("Root GPU rejects undefined auto-idle draining"), component->Play(), ELiberaRuntimeResult::UnsupportedBinary);
-        TestTrue(TEXT("Auto-idle rejection is actionable"), component->LastError.Contains(TEXT("AutoDestroyWhenIdle")));
-    }
+    TestEqual(TEXT("Root GPU auto-idle plays"), component->Play(), ELiberaRuntimeResult::Ok);
+    AdvanceFrame(world, component, 0.25f);
+    TestTrue(TEXT("The emitting root stays"), component->bIsPlaying && !component->bRootFinished);
+    component->Stop();
     TestEqual(TEXT("No root GPU scope remains before the manual package"), component->GetGpuInstanceCount(), 0);
     TestEqual(TEXT("Manual root GPU package loads"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Manual root GPU starts"), component->Play(), ELiberaRuntimeResult::Ok);
@@ -210,7 +199,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
         TestTrue(TEXT("Root GPU dispatch produces live particles"), emitters[0]->VerifyGpuSmoke(report));
         AddInfo(report);
     }
-    TestEqual(TEXT("Natural end retires root GPU"), component->Finish(), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("Natural end retires root GPU"), component->Finish(0), ELiberaRuntimeResult::Ok);
     TestTrue(TEXT("Manual root naturally finishes"), component->bRootFinished);
     TestEqual(TEXT("No GPU scope survives root completion"), component->GetGpuInstanceCount(), 0);
     component->Stop();
@@ -482,7 +471,7 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
                     fluidRuntimes[0]->VerifyFluid2DPresentation(presentation, true));
             }
             TestEqual(TEXT("Natural end retires the root fluid scope"),
-                component->Finish(), ELiberaRuntimeResult::Ok);
+                component->Finish(0), ELiberaRuntimeResult::Ok);
             TestEqual(TEXT("No root fluid runtime survives authored natural end"),
                 component->GetGpuInstanceCount(), 0);
         }

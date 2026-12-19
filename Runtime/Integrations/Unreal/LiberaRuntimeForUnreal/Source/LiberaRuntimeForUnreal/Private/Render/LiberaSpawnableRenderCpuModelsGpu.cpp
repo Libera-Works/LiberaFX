@@ -113,6 +113,8 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
     // The GPU constant is tier + 1, 0 when the game has not provided one (reads High, as on the CPU).
     frame.QualityTier = quality.availability == liberafx::HostQualityAvailability::Unprovided ? 0u
         : static_cast<uint32>(quality.tier) + 1u;
+    const auto finish = Owner.HostFinishState(); // #290
+    frame.Finish = FVector2f(finish.shaderTime(), finish.shaderProgress());
     return true;
 }
 

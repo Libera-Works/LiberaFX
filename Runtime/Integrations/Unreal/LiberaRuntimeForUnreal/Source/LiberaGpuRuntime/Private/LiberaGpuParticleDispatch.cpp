@@ -51,6 +51,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     // #109: Render Graphs of this state follow the tier of the frame being simulated.
     QualityTier = frame.QualityTier;
+    Finish = frame.Finish;
     if (!copySource)
     {
         // Direct legacy dispatches (including private verification) mutate

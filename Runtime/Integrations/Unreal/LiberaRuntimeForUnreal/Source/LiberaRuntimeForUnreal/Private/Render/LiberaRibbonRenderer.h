@@ -6,6 +6,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/host/LbRibbonAdapter.h"
 #include "liberafx/LbDrawDescription.h"
+#include "liberafx/LbHostSignalContext.h"
 #include "LiberaDrawPlacement.h"
 #include "Gpu/LiberaGpuTopologyCompute.h"
 
@@ -86,6 +87,7 @@ public:
     int32 Field() const { return definition_.native.field; }
     FGuid ParticleSystem() const;
     void ResetTopology() { geometry_.reset(); }
+    liberafx::EffectFinishState Finish; // #290: what Finish State in its Render Graph reads at the next Update
     // #88: where the last update built the topology (tests and diagnostics).
     const liberafx::ribbon_adapter::TopologyStatus& TopologyStatus() const { return geometry_.topologyStatus(); }
     const liberafx::ribbon_adapter::Geometry& Geometry() const { return geometry_; }

@@ -12,7 +12,7 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; } }
-namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct SpawnablePackage; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; class FrameInputs; } }
+namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; class FrameInputs; } }
 class ULiberaSpawnableAsset;
 class ULiberaLibraryAsset;
 struct FStreamableHandle;
@@ -279,6 +279,8 @@ public:
     // #146: the tier the host's quality nodes read (the game's, else the project's default tier baked into the
     // package); -1 when neither (High). GPU Scalability reads the same.
     int32 HostQualityTier() const;
+    // #290: what the effect's Finish State nodes read, as of the last advance (not finishing without a host).
+    liberafx::EffectFinishState HostFinishState() const;
     // O in effect coordinates (metres, effect axes), for Core conversions that take an effect origin.
     FVector EffectOrigin() const;
     liberafx::CoordinateBasis EffectCoordinateBasis() const;

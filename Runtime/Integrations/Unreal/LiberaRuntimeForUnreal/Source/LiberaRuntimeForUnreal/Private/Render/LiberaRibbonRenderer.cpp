@@ -288,6 +288,7 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     // #109: Scalability in the ribbon's Render Graph follows the live tier (High when it is not Known).
     auto quality = liberafx::HostQualitySnapshot{};
     ReadLiberaQualitySnapshot(GFrameCounter, quality);
+    quality.finish = Finish; // #290
     geometry_.setQuality(quality);
     const auto result = geometry_.update(definition_.native, history, reader, time, camera, particleReader);
     // #88: say once when a ComputeOnly topology runs on the CPU, and why.

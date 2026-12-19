@@ -258,7 +258,7 @@ Effect package playback
   the engine-neutral SpawnableHost on the game thread using scaled TimeSeconds and the unscaled
   Unreal frame delta. Blueprint events expose Spawn/Stop/Destroy/Signal and
   named game-I/O records; methods accept game signals/properties and read root
-  or active child values. RequestNaturalEnd follows the package's natural
+  or active child values. Finish follows the package's natural
   lifecycle; Stop is explicit and never publishes natural Destroy.
   Play(false) resumes paused package playback without replacing its scopes.
   DispatchNodeSignal addresses package node UUIDs. ReadRootValue/ReadChildValue
@@ -361,8 +361,8 @@ Effect package playback
   state until the render thread has consumed it.
   At most 16 emitters/scope, 128 templates, 4096 active mesh objects and 256 MiB
   aggregate active GPU state are accepted. GPU execution requires a real SM5
-  device. Root GPU auto-idle draining is unsupported: disable AutoDestroyWhenIdle
-  and call RequestNaturalEnd or Stop. Per-template named game I/O is unsupported;
+  device. Root GPU particles without a known longest lifetime cannot end
+  automatically: disable AutoDestroyWhenIdle and call Finish(Seconds) or Stop. Per-template named game I/O is unsupported;
   use root game I/O with Spawnable Capture/Live and instance-identified outputs.
   UE 5.7.4 isolated Clang compilation and MSVC Editor linking passed. The
   Libera.Runtime.Spawnable.ComponentFixture passed in the user's isolated

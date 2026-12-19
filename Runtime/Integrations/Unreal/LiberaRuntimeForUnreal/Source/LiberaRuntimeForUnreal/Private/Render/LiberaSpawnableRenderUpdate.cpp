@@ -27,6 +27,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     // #146: the tier the host's quality nodes read: the game's (or the profile's default), else the project's default
     // tier baked into the package, else -1 (High).
     const auto qualityTier = Owner.HostQualityTier();
+    const auto finish = Owner.HostFinishState(); // #290
     // #147: a fixed-step effect dispatches its GPU programs once per step the advance ran (StageFixedSteps).
     auto fixedSteps = int32{};
     const auto fixedStep = boundaryOnly ? 0.0 : Owner.ReadFixedStep(fixedSteps);
@@ -169,6 +170,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     plane->SetTexture(procTexture, FName(TEXT("Texture")));
                 }
             }
+            plane->Finish = finish;
             if (!plane->Update(time - instance->Started, transform, ribbonCamera,
                 [this, &instance](const uint8* source, double* output, uint8& width) -> LiberaResult
                 {
@@ -439,6 +441,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             }
             // #109: GPU Scalability reads the tier the CPU nodes read (#146: HostQualityTier).
             gpu->SetQualityTier(qualityTier);
+            gpu->SetFinish(FVector2f(finish.shaderTime(), finish.shaderProgress()));
             if (const auto* fieldSource = gpu->GetFieldSource())
             {
                 // W6-3: register the system (no points yet) so the next advance can tell whether a

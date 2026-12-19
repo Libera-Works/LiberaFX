@@ -75,10 +75,12 @@
 
 // #109: Scalability / Quality Tier in a CPU Render Graph follow the live tier. Called on the game thread next to
 // setContext/setView; a tier that is not Known (or a failed read) reaches the graph as High.
-inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluator& evaluator)
+inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluator& evaluator,
+    const liberafx::EffectFinishState& finish)
 {
     auto snapshot = liberafx::HostQualitySnapshot{};
     ReadLiberaQualitySnapshot(GFrameCounter, snapshot);
+    snapshot.finish = finish; // #290 Finish State
     return evaluator.setQuality(snapshot);
 }
 

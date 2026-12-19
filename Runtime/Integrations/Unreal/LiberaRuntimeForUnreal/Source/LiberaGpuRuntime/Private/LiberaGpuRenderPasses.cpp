@@ -178,6 +178,8 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
     evaluate->LiberaGpuRenderTime = render.Time;
     evaluate->LiberaGpuRenderSizeScale = render.SizeScale;
     evaluate->LiberaGpuRenderQualityTier = render.QualityTier;
+    evaluate->LiberaGpuRenderFinishTime = render.Finish.X; // #290
+    evaluate->LiberaGpuRenderFinishProgress = render.Finish.Y;
     evaluate->LiberaGpuRenderViewProjection = render.Projection;
     for (auto row = 0; row < 4; ++row)
     {

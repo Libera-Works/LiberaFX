@@ -199,6 +199,8 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
         parameters->LiberaGpuTopologyRenderOutputStride = OutputStride;
         parameters->LiberaGpuTopologyRenderTime = topology.Time;
         parameters->LiberaGpuTopologyRenderQualityTier = render.QualityTier;
+        parameters->LiberaGpuTopologyRenderFinishTime = render.Finish.X; // #290
+        parameters->LiberaGpuTopologyRenderFinishProgress = render.Finish.Y;
         // The view rows in effect world and the projection, as the sprite Render Graph pass takes them (uniforms 13-16, 23).
         for (auto row = 0; row < 4; ++row)
             parameters->LiberaGpuTopologyRenderViewRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1],

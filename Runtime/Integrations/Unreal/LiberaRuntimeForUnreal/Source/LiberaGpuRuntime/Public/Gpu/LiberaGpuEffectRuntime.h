@@ -127,6 +127,9 @@ public:
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
     // Scalability and Quality Tier read in GPU programs from the next tick on.
     void SetQualityTier(int32 tier);
+    // #290: what Finish State reads in the GPU Render Graphs (liberafx::EffectFinishState::shaderTime, shaderProgress);
+    // Spawn and Update read it from their effect value rows.
+    void SetFinish(FVector2f finish);
     // #128: the Render View token of the scope this runtime draws for (LiberaRenderViewTokens.h). Views whose
     // HiddenPrimitives hold it skip this runtime's per-view passes (ribbons, fluid plane and volume). 0 = every view.
     void SetRenderViewToken(uint32 token);
@@ -385,6 +388,7 @@ private:
     double DynamicSpawnRate = -1;
     // #109: the live quality tier + 1 for the gpu-particle QualityTier constant (0 = not provided).
     uint32 QualityTier = 0;
+    FVector2f Finish = FVector2f::ZeroVector;
     uint32 PendingBurst = 0;
     int32 LastFieldPointCount = 0;
     int32 FieldPointDeliveries = 0;

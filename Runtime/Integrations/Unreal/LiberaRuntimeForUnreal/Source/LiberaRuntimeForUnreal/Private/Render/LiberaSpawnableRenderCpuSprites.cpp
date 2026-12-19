@@ -228,7 +228,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU Sprite Render View."));
-    if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
+    if (SetLiberaRenderGraphQuality(evaluator, Owner.HostFinishState()) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
     // #151 fix 2b, #285 stage 1: on the GPU sprite chain wherever there is compute, under a Render Texture target too.
     // A sorted Procedural Material sprite under a target stays on the CPU path: the slot pass reads its particle values

@@ -25,6 +25,7 @@ struct FLiberaGpuFrame
     float Time = 0;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     uint32 QualityTier = 0;
+    FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
     FVector3f Position = FVector3f::ZeroVector;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
     // #128 the gpu-particle Owner Discontinuity rows (FieldMappings rows 16-21): 0 (Happened, Kind, Distance, 0), 1 (Offset, 0), 2-5 the Delta Matrix rows.
@@ -426,6 +427,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     FVector3f TranslatedOrigin(const FVector& preViewTranslation) const { return FVector3f(HostOrigin + preViewTranslation); }
     // #109: the tier + 1 of the last simulated frame (render thread), read by Render Graph dispatches.
     uint32 QualityTier = 0;
+    FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
     // #128: the Render View token of the scope this program draws for (LiberaRenderViewTokens.h); 0 = every view.
     std::atomic<uint32> ViewToken{0};
     // #146/#185: the token of each quality / LOD entry of the scope (LiberaLodViews.h), by entry; set at spawn, before

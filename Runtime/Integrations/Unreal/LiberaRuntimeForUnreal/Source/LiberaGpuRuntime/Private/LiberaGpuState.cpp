@@ -151,6 +151,7 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, con
     render.SizeScale = step.SizeScale;
     render.Time = time;
     render.QualityTier = QualityTier;
+    render.Finish = Finish;
     render.Projection = LiberaGpuRenderProjection(hostProjection, bHasRenderBasis ? &RenderBasis : nullptr, UnitsPerMetre);
     return render;
 }

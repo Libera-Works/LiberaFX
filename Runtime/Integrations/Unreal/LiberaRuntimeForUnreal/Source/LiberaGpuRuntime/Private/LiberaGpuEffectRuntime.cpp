@@ -416,6 +416,11 @@ void ULiberaGpuEffectRuntime::SetQualityTier(int32 tier)
     QualityTier = tier < 0 ? 0u : uint32(FMath::Min(tier, 4)) + 1u;
 }
 
+void ULiberaGpuEffectRuntime::SetFinish(FVector2f finish)
+{
+    Finish = finish;
+}
+
 void ULiberaGpuEffectRuntime::SetLodTokens(TArray<uint32> tokens)
 {
     LodTokens = MoveTemp(tokens);
@@ -1091,6 +1096,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.WorldFields = WorldFieldData;
     frame.PointSets = PointSetInstalls;
     frame.QualityTier = QualityTier;
+    frame.Finish = Finish;
     SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
     SpawnTotal += count;
     auto state = State;

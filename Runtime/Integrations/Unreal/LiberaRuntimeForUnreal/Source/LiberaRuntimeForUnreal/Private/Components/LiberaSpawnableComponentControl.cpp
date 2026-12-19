@@ -360,6 +360,12 @@ int32 ULiberaSpawnableComponent::HostQualityTier() const
     return quality.availability == liberafx::HostQualityAvailability::Known ? int32(quality.tier) : -1;
 }
 
+liberafx::EffectFinishState ULiberaSpawnableComponent::HostFinishState() const
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    return NativeHost ? NativeHost->finishState() : liberafx::EffectFinishState{};
+}
+
 auto ULiberaSpawnableComponent::ReadRootValue(FGuid nodeId, FVector4& value,
     int32& componentCount) const -> ELiberaRuntimeResult
 {
