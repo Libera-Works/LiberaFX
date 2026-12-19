@@ -350,13 +350,13 @@ private:
                         std::uint64_t instance = 0) -> Result;
     auto makeCpuRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
                            CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container = {},
-                           std::uint64_t instance = 0) -> Result;
+                           std::uint64_t instance = 0, const CpuParticleRenderInstance* first = nullptr) -> Result;
     auto makeCpuModelRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
                                 CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
-                                std::uint64_t instance) -> Result;
+                                std::uint64_t instance, const CpuParticleRenderInstance* first) -> Result;
     auto makeCpuMetaballRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
                                    CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
-                                   std::uint64_t instance) -> Result;
+                                   std::uint64_t instance, const CpuParticleRenderInstance* first) -> Result;
     // One frame of a CPU metaball: Draw Matrix (else the scope), Render View, Render Graph, then the
     // Marching Cubes mesh in that draw space; visibility stays with synchronizeCpuScope.
     auto updateCpuMetaball(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,

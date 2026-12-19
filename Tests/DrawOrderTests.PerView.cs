@@ -49,6 +49,9 @@ public static partial class DrawOrderTests
     /// <summary>#285 per-view-metaball.lfxp: the DirectMetaball sample's surface at the owner, its Radius the same camera scale.</summary>
     public const string PerViewMetaballFixture = "per-view-metaball.lfxp";
 
+    /// <summary>#300 per-view-metaball-material.lfxp: that surface with a constant Engine Material (builtin:unlit-color).</summary>
+    public const string PerViewMetaballMaterialFixture = "per-view-metaball-material.lfxp";
+
     /// <summary>#285 per-view-gpu-model.lfxp: the same camera scale on the default GPU Particle's cubes.</summary>
     public const string PerViewGpuModelFixture = "per-view-gpu-model.lfxp";
 
@@ -77,6 +80,13 @@ public static partial class DrawOrderTests
         };
     }
 
+    private static GraphNodeSnapshot UnlitMaterial(out string schema)
+    {
+        schema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "builtin:unlit-color", "Unlit color",
+            [new EngineMaterialParameter("Color", "vector", JsonSerializer.SerializeToElement(new[] { 1d, 1, 1, 1 }))])]);
+        return MakeFadeNode("EngineMaterial", FadeValue("materialSchema", "string", schema));
+    }
+
     private static void WritePerViewModelFixtures(string directory)
     {
         static GraphNodeSnapshot Scaled(GraphNodeSnapshot owner, Func<GraphNodeKind, bool> renderer) => owner with
@@ -97,9 +107,7 @@ public static partial class DrawOrderTests
                 new(owner.Id, draw.Id, "drawMatrix", "value")]
         };
         WritePerViewFixture(directory, PerViewModelFixture, direct, "cpu");
-        var schema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "builtin:unlit-color", "Unlit color",
-            [new EngineMaterialParameter("Color", "vector", JsonSerializer.SerializeToElement(new[] { 1d, 1, 1, 1 }))])]);
-        var material = MakeFadeNode("EngineMaterial", FadeValue("materialSchema", "string", schema));
+        var material = UnlitMaterial(out var schema);
         var red = MakeFadeNode("FloatX4", FadeValue("value", "vector4", new[] { 1.0, 0, 0, 1 }));
         var materialPin = CpuParticleSchema.PortId(draw.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial").Id);
         WritePerViewFixture(directory, PerViewWiredModelFixture, direct with
@@ -224,7 +232,7 @@ public static partial class DrawOrderTests
         }
         WritePerViewModelFixtures(directory);
         var surface = LiberaFx.Services.Samples.ParticleSamples.Create("DirectMetaball");
-        WritePerViewFixture(directory, PerViewMetaballFixture, surface with
+        surface = surface with
         {
             Nodes = surface.Nodes.Select(node => node.Kind != DirectDrawSchema.Kind ? node : node with
             {
@@ -233,6 +241,26 @@ public static partial class DrawOrderTests
                     Nodes = node.ChildGraph.Nodes.Select(item => DrawOrder.IsRenderer(item.Kind) ? CameraScaleRenderer(item, radius: true) : item).ToArray()
                 }
             }).ToArray()
+        };
+        WritePerViewFixture(directory, PerViewMetaballFixture, surface, "cpu");
+        // The sample's Direct Draw has no Material pin: its renderer gets one from a Material input.
+        var ball = surface.Nodes.Single(node => node.Kind == DirectDrawSchema.Kind);
+        var input = MakeFadeNode("CpuParticleInputMaterial");
+        var renderer = ball.ChildGraph!.Nodes.Single(node => DrawOrder.IsRenderer(node.Kind));
+        var skinned = ball with
+        {
+            ChildGraph = ball.ChildGraph with
+            {
+                Nodes = [.. ball.ChildGraph.Nodes, input],
+                Connections = [.. ball.ChildGraph.Connections, new(input.Id, renderer.Id, "material", "value")]
+            }
+        };
+        var material = UnlitMaterial(out _);
+        var materialPin = CpuParticleSchema.PortId(input.Id);
+        WritePerViewFixture(directory, PerViewMetaballMaterialFixture, surface with
+        {
+            Nodes = [.. surface.Nodes.Select(node => node.Id == ball.Id ? skinned : node), material],
+            Connections = [.. surface.Connections, new(material.Id, ball.Id, materialPin, "value")]
         }, "cpu");
     }
 

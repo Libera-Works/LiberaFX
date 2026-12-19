@@ -73,14 +73,22 @@ auto PackageRenderRenderer::readCpuMetaball(const draw::Draw& described, const T
 // blend and sidedness resolved on the first update in its scope), a copy of the Engine Material with
 // its textures, parameters and generated textures, or the built-in default (lit vertex colour).
 auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
-    CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container, std::uint64_t instance) -> Result
+    CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container, std::uint64_t instance,
+    const CpuParticleRenderInstance* first) -> Result
 {
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
     if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {
         return Result::InvalidBinary;
     }
     out.renderEvaluator = std::move(evaluator);
-    if (draw.material.kind == sprites::MaterialKind::Procedural)
+    if (first)
+    {
+        // #300: a view's copy of first: the material holds nothing of a view, so every copy draws with one.
+        out.drawMaterial = first->drawMaterial;
+        out.spriteMaterial = first->spriteMaterial;
+        out.proceduralBlendResolved = first->proceduralBlendResolved;
+    }
+    else if (draw.material.kind == sprites::MaterialKind::Procedural)
     {
         out.spriteMaterial.instantiate();
         out.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(false, true));
@@ -103,9 +111,10 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
     {
         out.drawMaterial = metaball_shaders::defaultCpuMaterial();
     }
-    // Global Order: on this renderer's own material, or (#300) a copy shared per priority of one it does not own.
+    // Global Order: on this renderer's own material, or (#300) a copy shared per priority of one it does not own (a view's
+    // copy has the first one's already).
     if (godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr())) draw_order::prioritize(out.drawMaterial, draw.sort);
-    else out.drawMaterial = draw_order::prioritized(out.drawMaterial, draw.sort);
+    else if (!first) out.drawMaterial = draw_order::prioritized(out.drawMaterial, draw.sort);
     out.metaballMesh.instantiate();
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || out.drawMaterial.is_null()) return Result::InvalidArgument;

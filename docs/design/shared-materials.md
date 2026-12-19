@@ -86,12 +86,12 @@ The pixel program, its textures and its time are per effect today.
 
 **Views and LOD Fade** (#285, quality-lod.md §8.2.9) never make a material. The value of a view is outside it: Unity the
 draw's property block, Unreal Custom Primitive Data, Godot the instance uniform. A view's own copy of a draw uses the same
-material: constant ones come out of the cache, and in Unreal a model's or metaball's wired or procedural one, and a sprite's wired
-one, is the first view's. Unity's are always the cache's, and a ribbon has one material in every engine. Whether a pixel
+material: constant ones come out of the cache, and in Unreal and Godot a model's or metaball's wired or procedural one, and in Unreal a
+sprite's wired one, is the first view's. Unity's are always the cache's, and a ribbon has one material in every engine. Whether a pixel
 program *reads* LOD Fade is a constant of the program, so it is in the key (Unity) or in the shader (Godot): at most two
-materials for equal other values. Left for stage 7: an Unreal CPU sprite with a Procedural Material, whose particle values
-texture is a material parameter and differs per view; and in Godot a model with a wired or procedural material and a
-metaball with a `ShaderMaterial` (one material per view's copy).
+materials for equal other values. What keeps one material per view: a CPU sprite with a Procedural Material in Unreal and
+Godot, whose particle values texture is a material parameter and is in each view's own order. Each view's copy is a draw of
+its own anyway, so sharing would save a material object and no draw.
 
 **Which Unity draws merge after stage 2**
 
@@ -322,7 +322,7 @@ Render Output with a check box per name (*Pass to the material*), which edits `m
 | 4 `Unmerged` and shared material count in the statistics | done |
 | 5 Parameter list, top-level `owner`, MCP, `parameters` command | done |
 | 6 LIBERA's list, helper files and nodes, channels 32 and up, editor list | done: Sprite and Model Renderers, CPU and GPU, in the three engines |
-| 7 Unreal / Godot time per particle, Unity decal material per colour, one material for a view's copies | Unreal and Godot CPU sprites done |
+| 7 Unreal / Godot time per particle, Unity decal material per colour, one material for a view's copies | done: Unreal and Godot CPU sprites; the view copies' materials. Open: Unity decals |
 | 8 Measurement | for stages 2-4 and 6; again with 7 |
 
 **Measured** (2026-12-19, stages 2-4 against batch/11 before them; measure lock, Windows, D3D11 / D3D12, RX 6700 XT;

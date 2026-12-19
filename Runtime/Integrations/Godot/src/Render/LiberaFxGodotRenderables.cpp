@@ -110,7 +110,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
 // instance is a particle (times its composition parts): transform, then INSTANCE_CUSTOM = color.
 auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     const CpuParticleDraw& draw, CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
-    std::uint64_t instance) -> Result
+    std::uint64_t instance, const CpuParticleRenderInstance* first) -> Result
 {
     out.bounds = draw.bounds; // bounds.md: resolved by updateCpuBounds / updateCpuMetaball
     // Under a Render Texture target, models, metaballs and Engine Material sprites draw with their own materials into
@@ -123,8 +123,8 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         return result;
     };
     if (draw.decal) return makeCpuDecalRenderable(draw, out); // #171 framebuffer only (Core)
-    if (draw.metaball) return layered(makeCpuMetaballRenderable(parent, draw, out, container, instance));
-    if (draw.model) return layered(makeCpuModelRenderable(parent, draw, out, container, instance));
+    if (draw.metaball) return layered(makeCpuMetaballRenderable(parent, draw, out, container, instance, first));
+    if (draw.model) return layered(makeCpuModelRenderable(parent, draw, out, container, instance, first));
     auto quad = godot::Ref<godot::QuadMesh>{};
     quad.instantiate();
     quad->set_size(godot::Vector2(1, 1));
@@ -232,17 +232,22 @@ auto parameterValue(godot::Variant::Type type, const std::array<double, 4>& lane
 
 // A CPU model renderer: one MultiMesh of the bound model (with its material overrides and
 // authored parameters); each instance is a particle placed and coloured by the Render Graph.
-// A Procedural Model takes its mesh from the procedural scope on the first update.
+// A Procedural Model takes its mesh from the procedural scope on the first update. first (#300): the draw this one is a
+// view's copy of; its materials hold nothing of a view, so every copy draws with them.
 auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     const CpuParticleDraw& draw, CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container,
-    std::uint64_t instance) -> Result
+    std::uint64_t instance, const CpuParticleRenderInstance* first) -> Result
 {
     auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
     if (!draw.renderGraph || RenderGraphEvaluator::create(draw.renderGraph, evaluator) != Result::Ok) {
         return Result::InvalidBinary;
     }
     out.renderEvaluator = std::move(evaluator);
-    if (!draw.proceduralModel.empty()) return makeCpuBatch(parent, {}, out);
+    if (!draw.proceduralModel.empty())
+    {
+        if (first) out.spriteMaterial = first->spriteMaterial;
+        return makeCpuBatch(parent, {}, out);
+    }
     auto found = meshBindings_.find(draw.modelDraw.assetIdentity);
     if (found == meshBindings_.end() || !found->second.is_valid()) {
         return Result::InvalidArgument;
@@ -251,8 +256,10 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     // #300: a model with constant parameters is one mesh and material set for every effect.
     const auto constant = hasConstantMaterials(draw.modelDraw);
     const auto key = constant ? modelKey(mesh, draw.modelDraw, draw.sort.priority) : godot::Array{};
-    const auto shared = constant ? godot::Ref<godot::Mesh>(shared_materials::find(key)) : godot::Ref<godot::Mesh>{};
+    const auto shared = first ? first->modelMesh
+        : constant ? godot::Ref<godot::Mesh>(shared_materials::find(key)) : godot::Ref<godot::Mesh>{};
     auto materials = RenderInstance{};
+    if (first) materials.shaderMaterials = first->modelMaterials;
     auto result = Result::Ok;
     if (shared.is_valid()) mesh = shared;
     else result = applyMaterials(mesh, draw.modelDraw, materials);
@@ -266,7 +273,7 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     // Generated textures (Fluid 2D outputs) bound to the renderer's Engine Material, from this scope's producer.
     for (const auto& binding : draw.modelDraw.generatedTextures)
     {
-        if (binding.mainTexture) continue;
+        if (binding.mainTexture || first) continue;
         const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.output)
             : godot::Ref<godot::Texture2D>{};
         const auto material = materials.shaderMaterials.find(binding.slot);

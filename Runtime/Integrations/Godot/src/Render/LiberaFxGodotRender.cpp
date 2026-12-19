@@ -361,10 +361,18 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     auto allocatedMultiMeshes = std::uint64_t{};
     auto mirroredBatches = std::uint64_t{};
     auto mirroredMembers = std::uint64_t{};
+    auto viewCopies = std::uint64_t{}; // #300: the draws made once more for another view, and those with a material of their own
+    auto viewCopyMaterials = std::uint64_t{};
     const auto countCpuInstances = [&](const auto& renderables)
     {
         for (const auto& renderable : renderables)
         {
+            for (const auto& copy : renderable.viewVariants)
+            {
+                if (!copy) continue;
+                ++viewCopies;
+                if (copy->drawMaterial != renderable.drawMaterial || copy->modelMesh != renderable.modelMesh) ++viewCopyMaterials;
+            }
             if (renderable.instance.isValid())
             {
                 ++allocatedCpuInstances;
@@ -401,6 +409,8 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     auto stats = godot::Dictionary{};
     stats["render_server_instances"] = static_cast<std::int64_t>(renderInstances);
     stats["cpu_metaballs"] = metaballStats();
+    stats["view_copies"] = static_cast<std::int64_t>(viewCopies);
+    stats["view_copy_materials"] = static_cast<std::int64_t>(viewCopyMaterials);
     stats["draw_bounds"] = drawBoundsStats();
     stats["allocated_render_server_instances"] = static_cast<std::int64_t>(allocatedInstances);
     stats["allocated_draw_instances"] = static_cast<std::int64_t>(allocatedDrawInstances);

@@ -10,6 +10,8 @@ extends SceneTree
 #   - not one pixel of the other camera's colour in either view, in any frame (a copy that ignores culling also
 #     skips the cameras' layer test and shows to both: Godot GPU variants are culled by their box);
 #   - with only one view rendering, that view still sees its own colour (no split, no copy).
+#   - #300: per-view-model-wired.lfxp (the cube with a wired ShaderMaterial) and per-view-metaball-material.lfxp (the ball with
+#     a ShaderMaterial) scale what they draw by the camera, and each view's copy draws with the one material of the draw.
 #   - per-view-model.lfxp (a CPU model) and per-view-gpu-model.lfxp (GPU models) scale a cube by the camera: the view at
 #     X >= 0 sees it, the other none of it; after the cameras changed places, the other way around.
 #   - per-view-ribbon.lfxp and per-view-chain-ribbon.lfxp (CPU ribbons: a list and a particle topology) colour their strips,
@@ -52,6 +54,8 @@ func run() -> void:
 	camera_in(right, 3.0)
 	var rendering_device := RenderingServer.get_rendering_device() != null
 	await check(left, right, "per-view.lfxp")
+	await check_model(left, right, "per-view-metaball-material.lfxp")
+	await check_model(left, right, "per-view-model-wired.lfxp")
 	await check(left, right, "per-view-ribbon.lfxp")
 	await check(left, right, "per-view-chain-ribbon.lfxp")
 	await check_model(left, right, "per-view-metaball.lfxp")
@@ -212,6 +216,11 @@ func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
 	left.add_child(holder)
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	holder.add_child(player)
+	var shader := Shader.new()
+	shader.code = "shader_type spatial; render_mode unshaded; uniform vec4 Color = vec4(1.0); void fragment() { ALBEDO = vec3(1.0, 0.0, 1.0) * max(Color.r, 0.5); }"
+	var bound := ShaderMaterial.new()
+	bound.shader = shader
+	player.set_material_binding("builtin:unlit-color", bound)
 	if player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube) != 0 or player.play_package(package) != 0 or not player.is_playing():
 		fail("%s does not play" % file)
 		holder.queue_free()
@@ -232,6 +241,12 @@ func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
 		var transform := left_camera.global_transform
 		left_camera.global_transform = right_camera.global_transform
 		right_camera.global_transform = transform
+	var stats: Dictionary = player.get_render_stats()
+	print("OBS: %s: %s view copies, %s with a material of their own" % [file, stats.get("view_copies"), stats.get("view_copy_materials")])
+	if not file.contains("gpu") and int(stats.get("view_copies", 0)) < 1:
+		fail("%s: the second view has its copy" % file)
+	if int(stats.get("view_copy_materials", -1)) != 0:
+		fail("%s: every view's copy draws with the one material (%s)" % [file, stats.get("view_copy_materials")])
 	print("OBS: %s [left, right], then with the cameras' places changed: %s" % [file, str(seen)])
 	var side := 0 if seen[0][0] > 0 else 1
 	if seen[0][side] <= MIN_PIXELS or seen[0][1 - side] != 0:

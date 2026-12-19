@@ -234,7 +234,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 if (!slot)
                 {
                     slot = std::make_unique<CpuParticleRenderInstance>();
-                    const auto made = makeCpuRenderable(node, draw, *slot, container, scope.instanceId);
+                    const auto made = makeCpuRenderable(node, draw, *slot, container, scope.instanceId, &renderable);
                     if (made != Result::Ok) return made;
                     slot->fadeKey = key;
                 }
@@ -317,7 +317,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             if (!slot)
             {
                 slot = std::make_unique<CpuParticleRenderInstance>();
-                const auto made = makeCpuRenderable(node, draw, *slot, container, scope.instanceId);
+                const auto made = makeCpuRenderable(node, draw, *slot, container, scope.instanceId, &renderable);
                 if (made != Result::Ok) return made;
                 slot->fadeKey = key;
             }
@@ -442,9 +442,12 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         {
             return Result::InvalidBinary;
         }
-        renderable.spriteMaterial.instantiate();
-        renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided, lodFade));
-        draw_order::prioritize(renderable.spriteMaterial, draw.sort);
+        if (renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
+        {
+            renderable.spriteMaterial.instantiate();
+            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided, lodFade));
+            draw_order::prioritize(renderable.spriteMaterial, draw.sort);
+        }
         renderable.drawMaterial = renderable.spriteMaterial;
         renderable.modelMesh = mesh;
         renderable.modelPivot = pivot;
