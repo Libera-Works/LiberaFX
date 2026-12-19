@@ -1,5 +1,6 @@
 // #278: the shared GPU particle pools (LiberaFxGodotGpuPool.h, docs/design/gpu-children.md §8).
 #include "LiberaFxGodotGpuPool.h"
+#include "LiberaFxGodotTestReadback.h"
 #include "liberafx/gpu/LbGpuBatch.h"
 
 #include <algorithm>
@@ -274,6 +275,7 @@ auto clearGpuPoolSlot(RenderingDevice& device, const Emitter& emitter) -> bool
 
 auto readOwnParticles(RenderingDevice& device, const EmitterResources& resources) -> PackedByteArray
 {
+    finishRecordedWork(device);
     if (!resources.poolPlace.chunk) return device.buffer_get_data(resources.particles);
     const auto& pool = *resources.poolPlace.chunk->pool;
     return device.buffer_get_data(resources.particles, resources.particleBase * kLbParticleStride, pool.capacity * kLbParticleStride);
@@ -281,6 +283,7 @@ auto readOwnParticles(RenderingDevice& device, const EmitterResources& resources
 
 auto readOwnCustom(RenderingDevice& device, const EmitterResources& resources) -> PackedByteArray
 {
+    finishRecordedWork(device);
     if (!resources.poolPlace.chunk) return device.buffer_get_data(resources.customStorage);
     const auto& pool = *resources.poolPlace.chunk->pool;
     const auto words = std::max<std::uint64_t>(1, customWords(pool));

@@ -1332,6 +1332,7 @@
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuSelected.*",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuSpatial.*",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuTestHooks.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotTestReadback.h",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuParticle.*",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LgpkBillboard.gdshader.inc",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LgpkParticleCustom.gdshader.inc",

@@ -1,5 +1,6 @@
 #include "LiberaFxGodotFluid2DBridge.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
+#include "../Gpu/LiberaFxGodotTestReadback.h"
 #include "LiberaFluid2DShaderSource.h"
 
 namespace {
@@ -139,6 +140,7 @@ auto FluidRenderBridge::testReadFields(const FluidResources& resources, std::uin
             *message = "Global Fluid2D RenderingDevice is unavailable for test readback";
             return;
         }
+        finishRecordedWork(*device_);
         for (auto index = std::size_t{}; index < kLbFieldCount; ++index) {
             (*fields)[index] = device_->buffer_get_data(resources.fields[index]);
             if (static_cast<std::uint64_t>((*fields)[index].size()) != fieldBytes) {

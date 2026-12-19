@@ -3,6 +3,7 @@
 #include "LiberaFxGodotFluid3DBridge.h"
 #include "LiberaFxGodotFluid3DVolume.h"
 #include "LiberaFxGodotCoordinates.h"
+#include "../Gpu/LiberaFxGodotTestReadback.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -420,7 +421,9 @@ auto PackageFluid3DRenderer::testReadPublished(Dictionary& out, String& detail) 
     const auto published = state.resources.fields[static_cast<std::size_t>(liberafx::gpu::Fluid3DField::Published)];
     auto bridge = impl_->bridge;
     bridge->enqueue([bridge, bytes, published]() {
-        if (bridge->device()) *bytes = bridge->device()->buffer_get_data(published);
+        if (!bridge->device()) return;
+        finishRecordedWork(*bridge->device());
+        *bytes = bridge->device()->buffer_get_data(published);
     });
     bridge->sync();
     if (bridge->hasError(detail)) return Result::NotReady;
