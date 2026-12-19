@@ -76,6 +76,13 @@ def project_version(project: Path) -> str:
     return match[1] if match else ''
 
 
+def shader_compiler_time() -> dict[str, str]:
+    """Unity stops compiling a shader after 10 minutes. The Simulate kernel comes near that with FXC, and on a busy machine over
+    it. The run's own time limit still ends a compiler that hangs."""
+    name = 'UNITY_SHADER_COMPILER_TASK_TIMEOUT_MINUTES'
+    return {name: os.environ.get(name) or '45'}
+
+
 def batch_arguments(project: Path, method: str, major: int, draws: bool = False) -> list[str]:
     """The arguments of a Unity process that runs one method on a project. A method that draws gets the built-in pipeline
     back on Unity 7000+, where it is off by default."""

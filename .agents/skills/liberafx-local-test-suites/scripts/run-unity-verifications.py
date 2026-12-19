@@ -113,14 +113,15 @@ class Runner:
         command = [str(self.options.unity_exe), *unity_project.batch_arguments(project, method, self.major, draws), '-logFile', str(log)]
         if leave:   # the method returns without exiting on success; the others exit the Editor themselves
             command.append('-quit')
-        process = engine_run.start(command, env=engine_run.environment(variables), **processes.hidden_window())
+        process = engine_run.start(command, env=engine_run.environment(unity_project.shader_compiler_time(), variables),
+                                   **processes.hidden_window())
         return self.wait(process, log, seconds)
 
     def run_driver(self, switch: str, folder: Path, log: Path, seconds: int, variables: dict) -> Exit:
         """The driver writes Unity's own log into its folders."""
         if not self.test_program:
             self.test_program = engine_run.test_binary(self.options.test_bin or self.output / 'bin', self.repo, self.logs / '_test-binary-build.log')
-        variables = {**variables, 'LIBERAFX_UNITY_EDITOR': str(self.options.unity_exe)}
+        variables = {**unity_project.shader_compiler_time(), **variables, 'LIBERAFX_UNITY_EDITOR': str(self.options.unity_exe)}
         with open(log, 'wb') as out, open(f'{log}.err', 'wb') as err:
             process = engine_run.start([str(self.test_program), switch], stdout=out, stderr=err, cwd=folder,
                                        env=engine_run.environment(variables), **processes.hidden_window())

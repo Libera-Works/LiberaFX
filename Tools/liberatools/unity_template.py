@@ -27,7 +27,7 @@ from pathlib import Path
 
 from . import engine_lock, files, paths, processes
 from .test_skips import read_log
-from .unity_project import added_packages, batch_arguments, editor_version, read_json, stage_package, write_json
+from .unity_project import added_packages, batch_arguments, editor_version, read_json, shader_compiler_time, stage_package, write_json
 
 RECIPE = 2   # bump when the build steps below change (2: Linear colour space, #282)
 MARKER = '.libera-template.json'
@@ -115,7 +115,8 @@ def find_template(editor: str, max_age_days: float = 7) -> tuple[dict | None, st
 
 
 def _run_unity(unity_exe: Path, arguments: list[str], log: Path, timeout_seconds: float) -> None:
-    process = subprocess.Popen([str(unity_exe), *arguments, '-logFile', str(log)], **processes.hidden_window())
+    process = subprocess.Popen([str(unity_exe), *arguments, '-logFile', str(log)],
+                               env={**os.environ, **shader_compiler_time()}, **processes.hidden_window())
     try:
         code = process.wait(timeout_seconds)
     except subprocess.TimeoutExpired:
