@@ -15,7 +15,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import crash_dialogs, engine_lock, engine_run, files, paths, processes, test_captures, test_names, test_selection
+from . import crash_dialogs, engine_lock, engine_run, files, paths, processes, test_captures, test_names, test_selection, test_skips
 from .test_selection import ENGINE_VERSION_SUITES, Selection, unique
 
 COLOURS = {'red': 31, 'green': 32, 'yellow': 33, 'cyan': 36, 'grey': 90}
@@ -115,6 +115,10 @@ class StepFailed(Exception):
     """A step of a suite failed; the message is the suite's detail."""
 
 
+class StepSkipped(Exception):
+    """A step ended with 77: nothing it needs is on this machine, so it checked nothing."""
+
+
 @dataclasses.dataclass
 class Options:
     """The options of Select-Tests that matter to a run."""
@@ -146,6 +150,7 @@ class SuiteRun:
         self.failed_tests: dict[str, list[str]] = {}   # suite -> its failed tests by name, when the runner's files say which
         self.manual: list[str] = []
         self.done_setup: set[str] = set()
+        self.left_out: list[str] = []   # what the steps of the running suite skipped
 
     def will_run(self, suite: str) -> bool:
         return suite in self.selection.selected and suite not in self.skipped
@@ -208,6 +213,9 @@ class SuiteRun:
             lines.append(decoded(line))
             say(lines[-1])
         code, output = engine_run.signed(process.wait()), '\n'.join(lines)
+        self.left_out += [f'{skip.test} {{{skip.condition}}}' for skip in test_skips.find_skips(lines, suite)]
+        if code == 77:
+            raise StepSkipped
         if code:
             raise StepFailed(f'[{suite}] {command[0]} exited with {code}')
         if (pattern := step.get('failPattern')) and re.search(pattern, output, re.MULTILINE):
@@ -243,7 +251,7 @@ class SuiteRun:
             del os.environ['LIBERAFX_LOCK_WAIT_LOG']
 
     def suite(self, suite: str) -> bool:
-        definition, begin, started = self.suites[suite], time.monotonic(), time.time()
+        definition, begin, started, self.left_out = self.suites[suite], time.monotonic(), time.time(), []
         say(f"==> [{suite}] {definition['title']}", 'cyan')
         with self.lock_waits(suite) as waited:
             try:
@@ -256,16 +264,25 @@ class SuiteRun:
                         say(f"    (skipped: covered by {step['skipIfSelected']})", 'grey')
                     else:
                         self.step(step, suite)
+            except StepSkipped:
+                say(f'    SKIP: {self.skips_seen()}', 'yellow')
+                self.add(suite, 'SKIP', time.monotonic() - begin, waited(), self.skips_seen())
+                return True   # the run goes on; a run in which nothing else ran still fails
             except (StepFailed, MissingOption) as error:
                 say(f'    FAIL: {error}', 'red')
                 if names := test_names.failed_tests(suite, self.work, started):
                     self.failed_tests[suite] = names
                 return self.add(suite, 'FAIL', time.monotonic() - begin, waited(), str(error))
-            return self._passed(suite, time.monotonic() - begin, waited())
+            return self._passed(suite, time.monotonic() - begin, waited(), detail=self.skips_seen())
 
-    def _passed(self, suite: str, seconds: float, wait: float, name: str = '') -> bool:
+    def skips_seen(self) -> str:
+        """The LIBERA-SKIP lines of the suite, for the last table: a pass that left something out says so there too."""
+        shown = unique(self.left_out)
+        return f"skipped: {', '.join(shown[:3])}{f' and {len(shown) - 3} more' if len(shown) > 3 else ''}" if shown else ''
+
+    def _passed(self, suite: str, seconds: float, wait: float, name: str = '', detail: str = '') -> bool:
         say(f"    {name}PASS ({seconds:.1f}s{f', {wait}s waiting for engine locks' if wait else ''})", 'green')
-        return self.add(suite, 'PASS', seconds, wait)
+        return self.add(suite, 'PASS', seconds, wait, detail)
 
     # --- Suites side by side -----------------------------------------------------------------------------------------
     def parallel_suites(self) -> list[str]:
@@ -317,7 +334,7 @@ class SuiteRun:
             self.failed_tests[suite] = report['failedTests'][suite]
         seconds, wait = child.end - child.begin, entry.get('LockWait', 0)
         if code == 0 and entry.get('Status') == 'PASS':
-            return self._passed(suite, seconds, wait, f'[{suite}] ')
+            return self._passed(suite, seconds, wait, f'[{suite}] ', entry.get('Detail', ''))
         detail = entry.get('Detail') or f'exit {code}; see {child.log}'
         say(f'    [{suite}] FAIL: {detail}', 'red')
         for line in child.log.read_bytes().splitlines()[-30:]:

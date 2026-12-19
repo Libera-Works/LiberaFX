@@ -321,6 +321,8 @@ SUITES = {
     'variables': {'tier': 'A', 'title': 'variables', 'steps': [
         python("import os; open(os.environ['LIBERAFX_DATA_ROOT'] + '/made', 'w'); print('é data', os.environ['X'], flush=True)",
                env={'LIBERAFX_DATA_ROOT': '{data}', 'X': '{ctestRegex}'}, expect=['{data}/made'], passPattern='^é data \\.$')]},
+    'skips': {'tier': 'A', 'title': 'skips', 'steps': [python("print('LIBERA-SKIP [part] {editor:7} not here'); import sys; sys.exit(77)")]},
+    'skips-part': {'tier': 'A', 'title': 'skips a part', 'steps': [python("print('LIBERA-SKIP {gpu:x} not here')")]},
     'exits': {'tier': 'B', 'title': 'exits', 'steps': [python('import sys; sys.exit(3)')]},
     'says-fail': {'tier': 'B', 'title': 'says fail', 'steps': [python("print('x'); print('Result=Fail')", failPattern='^Result=Fail$')]},
     'says-nothing': {'tier': 'B', 'title': 'says nothing', 'steps': [python("print('almost done')", passPattern='^done$')]},
@@ -384,6 +386,10 @@ def runs(folder: Path) -> None:
     bench.expect('', '', 0, '', 'Nothing to run: no suite covers the changed paths (README.md)')
     bench.expect('engine', '--engines None', 1, '', 'FAIL: nothing ran (--engines leaves out engine)')
     bench.expect('engine', '', 1, 'engine=SKIP', 'nothing ran: every selected suite was skipped')
+    # A suite that finds nothing it can check is skipped by name, and a run of nothing else fails; one that skipped a part says so.
+    _, rows, _ = bench.expect('first skips skips-part', '', 0, 'first=PASS skips=SKIP skips-part=PASS')
+    check([rows[name]['Detail'] for name in ('skips', 'skips-part')] == ['skipped: part {editor:7}', 'skipped: skips-part {gpu:x}'], f'The skips in the last table: {rows}')
+    bench.expect('skips', '', 1, 'skips=SKIP', 'nothing ran: every selected suite was skipped')
     # Every way a step can fail; the run stops there.
     for suite, text in (('exits', 'exited with 3'), ('says-fail', 'output matched failure pattern ^Result=Fail$'), ('says-nothing', 'output did not report success'),
                         ('makes-nothing', 'expected output is missing'), ('no-program', 'did not start')):

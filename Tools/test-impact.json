@@ -77,6 +77,13 @@
         }
       ]
     },
+    "unity-compile": {
+      "tier": "L0",
+      "title": "The Unity package's C# compiled for every supported Unity version that is installed (6.3, 7.0), with that version's compiler and assemblies; no editor starts",
+      "steps": [
+        { "run": ["{python}", "Tools/Compile-UnityPackage.py", "--output", "{work}/unity-compile"] }
+      ]
+    },
     "local-ci": {
       "tier": "Docs",
       "title": "The local CI logic without engines: queue, candidates, finding the cause, landing, crashes, stale builds (#313)",
@@ -99,6 +106,7 @@
         { "run": ["{python}", "Tools/Test-UeAutomationLog.py"] },
         { "run": ["{python}", "Tools/Test-TestCaptures.py"] },
         { "run": ["{python}", "Tools/Test-LiberaToolsBridge.py"] },
+        { "run": ["{python}", "Tools/Test-UnityCompile.py"] },
         { "run": ["{python}", "Tools/Test-EngineRunners.py"] },
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
@@ -386,6 +394,12 @@
       "suites": ["godot"]
     },
     {
+      "name": "Unity C# and its assembly definitions, and what compiles them",
+      "globs": ["Runtime/Integrations/Unity/**/*.cs", "Runtime/Integrations/Unity/**/*.asmdef", "Tools/Compile-UnityPackage.py", "Tools/liberatools/unity_compile.py",
+        "Tools/liberatools/unity_project.py", "Tools/liberatools/unity_template.py", "Tools/test-skip-allowlist.json"],
+      "suites": ["unity-compile"]
+    },
+    {
       "name": "Unity glue",
       "globs": ["Runtime/Integrations/Unity/**"],
       "exclude": ["**/*.txt", "**/*.md"],
@@ -517,7 +531,7 @@
     {
       "name": "Test selection data, the feature graph and its page",
       "$comment": "The three .ps1 went with #315 stage 3; named so that a change that deletes or still edits them does not select everything.",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-CrashDialogs.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {

@@ -48,20 +48,22 @@ def editor_version(unity_exe: Path) -> str:
     return match[0] if match else ''
 
 
-def _built_in_packages(editor: str) -> Path:
-    """Where a Unity installed by the Hub keeps the packages it brings along."""
-    inside = 'Resources/PackageManager/BuiltInPackages'
+def hub_folder() -> Path:
+    """Where the Hub installs editors, one folder per version."""
     if processes.WINDOWS:
-        return Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'Unity/Hub/Editor' / editor / 'Editor/Data' / inside
-    if processes.MAC:
-        return Path('/Applications/Unity/Hub/Editor') / editor / 'Unity.app/Contents' / inside
-    return Path.home() / 'Unity/Hub/Editor' / editor / 'Editor/Data' / inside
+        return Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'Unity/Hub/Editor'
+    return Path('/Applications/Unity/Hub/Editor') if processes.MAC else Path.home() / 'Unity/Hub/Editor'
+
+
+def editor_data(editor: str) -> Path:
+    """What an editor installed by the Hub brings along: its assemblies, compiler and packages."""
+    return hub_folder() / editor / ('Unity.app/Contents' if processes.MAC else 'Editor/Data')
 
 
 def added_packages(editor: str) -> dict[str, str]:
     """The packages the verifications need beyond a new project's defaults (stage-unity says why)."""
     packages = {'com.unity.splines': '2.9.2'}
-    urp = _built_in_packages(editor) / URP / 'package.json'
+    urp = editor_data(editor) / 'Resources/PackageManager/BuiltInPackages' / URP / 'package.json'
     if editor and urp.is_file():
         packages[URP] = read_json(urp)['version']
     return packages

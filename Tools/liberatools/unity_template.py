@@ -181,6 +181,21 @@ def _build(unity_exe: Path, editor: str, repo: Path, native_dll: str, warmup_tim
     return template
 
 
+def compiled_packages(editor: str) -> tuple[Path, dict[str, str]] | None:
+    """The compiled assemblies of a template project of this editor, and the version of each package it resolved. Any template
+    will do, however old or broken its imported assets are: the package versions come with the editor. Only to read."""
+    folder = template_root() / editor
+    current = folder / 'current.txt'
+    stamps = sorted((path.name for path in folder.glob('*') if re.fullmatch(r'\d+-\d+', path.name)), reverse=True)
+    if current.is_file():   # older ones may be deleted at any moment
+        stamps.insert(0, current.read_text(encoding='utf-8-sig').strip())
+    for stamp in stamps:
+        assemblies, lock = folder / stamp / 'Library/ScriptAssemblies', folder / stamp / 'Packages/packages-lock.json'
+        if assemblies.is_dir() and lock.is_file():
+            return assemblies, {name: entry['version'] for name, entry in read_json(lock)['dependencies'].items()}
+    return None
+
+
 # --- Using one ---------------------------------------------------------------------------------------------------
 def copy_template(template: dict, project: Path) -> None:
     """Copies the whole template project into project (which has no Library), writable, and records where it came from in
