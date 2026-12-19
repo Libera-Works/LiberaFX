@@ -162,7 +162,7 @@ internal static partial class ShaderSdkTests
                 Regex.Matches(match.Groups[2].Value, @"R""LFX\((.*?)\)LFX""", RegexOptions.Singleline).Select(piece => piece.Groups[1].Value))[1..]);
 
     /// <summary>
-    /// Compiles every Godot output in a real Godot: GLSL through RenderingDevice,
+    /// Compiles every Godot output and the hand-written compute GLSL in a real Godot: GLSL through RenderingDevice,
     /// gdshader through Shader.code (a broken canary proves errors are seen).
     /// </summary>
     public static void RunGodot(string godot)
@@ -219,6 +219,14 @@ internal static partial class ShaderSdkTests
                     File.WriteAllText(Path.Combine(sources, name + extension), code);
                     expected.Add(name + extension);
                 }
+            // The publish kernel is written by hand around the generated particle record; its second form is for a selected frame.
+            foreach (var file in Directory.GetFiles(Path.Combine(root, GodotShaders), "*.glsl.inc").Where(file => !file.Contains(".generated.", StringComparison.Ordinal)))
+                foreach (var (suffix, define) in new[] { ("", ""), ("-selected", "\n#define LIBERA_GPU_SELECTED_IMAGE 1") })
+                {
+                    var name = Path.GetFileName(file).Split('.')[0] + suffix + ".comp";
+                    File.WriteAllText(Path.Combine(sources, name), RawLiterals(file).Replace("#version 450", "#version 450" + define, StringComparison.Ordinal));
+                    expected.Add(name);
+                }
             File.WriteAllText(Path.Combine(sources, "canary.gdshader"), "shader_type spatial;\nvoid fragment() { ALBEDO = undefined_libera_symbol; }\n");
             File.WriteAllText(Path.Combine(project, "project.godot"), "config_version=5\n\n[application]\nconfig/name=\"LiberaShaderSdk\"\n");
             File.WriteAllText(Path.Combine(project, "check.gd"), GodotScript);
@@ -259,13 +267,21 @@ internal static partial class ShaderSdkTests
                 Require(!errors.ContainsKey(name), $"Godot compiles {name}:\n" + string.Join("\n", errors.GetValueOrDefault(name) ?? []));
                 Require(name.EndsWith(".gdshader", StringComparison.Ordinal) || log.Contains("LIBERA_OK " + name, StringComparison.Ordinal), $"Godot compiled {name}.");
             }
-            Console.WriteLine($"Godot compiled {expected.Count} generated shader source(s).");
+            Console.WriteLine($"Godot compiled {expected.Count} shader source(s).");
         }
         finally
         {
             Directory.Delete(project, recursive: true);
         }
     }
+
+    private const string GodotShaders = "Runtime/Integrations/Godot/src/Gpu/Shaders";
+
+    // The text of a hand-written .inc as the C++ compiler reads it: its raw literals and those of its includes, in order.
+    private static string RawLiterals(string file) => string.Concat(
+        Regex.Matches(File.ReadAllText(file), @"^#include ""([^""]+)""\s*$|R""(\w*)\((.*?)\)\2""", RegexOptions.Singleline | RegexOptions.Multiline)
+            .Select(match => match.Groups[1].Success ? RawLiterals(Path.Combine(Path.GetDirectoryName(file)!, match.Groups[1].Value)) : match.Groups[3].Value))
+        .TrimStart();
 
     private const string GodotScript = """
 extends SceneTree
