@@ -338,6 +338,9 @@ the same for every node: no node patterns get special treatment.
 - **Unreal.** A view-dependent draw has one instanced primitive per view while several views draw it
   (render-graph-compute.md, "Unreal per view"; `LiberaDrawViews.h`), CPU and GPU, sprites and models. One view: the
   primitive of before. Test: `Libera.Runtime.PerView`; ms per frame: `Libera.Runtime.Benchmark.PerView`.
+  The copies share one bounds download ring and update it in one graph, so a ring slot counts as finished only once its
+  copy was recorded and done on the GPU (`LiberaGpuAsyncReadback.h`, #306: the engine's `IsReady()` still answers for the
+  copy before, and queuing a slot twice crashed the editor; stress run: `Tools/Stress-UnrealReadbacks.ps1`).
 - **CPU ribbons, every engine.** Trail history, topology and the strip's points are built once. A ribbon that faces the
   camera or whose Render Graph reads it gets one strip per camera from those points: `Geometry::buildView(camera, mesh)`,
   C ABI `libera_ribbon_adapter_build_view` (up to `LIBERA_RIBBON_MAX_FURTHER_VIEWS` = 15 cameras besides the first).

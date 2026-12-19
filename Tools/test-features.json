@@ -3556,6 +3556,10 @@
         "Runtime/Shared/Shaders/GpuModelInstances/**",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelRenderer.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuCpuSprites.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuCpuSpriteBounds.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuAsyncReadback.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Tests/LiberaGpuAsyncReadbackTests.cpp",
+        "Tools/Stress-UnrealReadbacks.ps1",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuCpuSprites.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModel*",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuModelInstances.*",
@@ -3587,7 +3591,7 @@
       "tests": {
         "dotnet": ["--model-draw", "--model-material-animation", "--gpu-model", "--driven-model-material"],
         "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.ModelDraw.SavedScenePlay", "Libera.Editor.ModelDraw.CpuModelRoutes", "Libera.Editor.GpuModel", "Libera.Editor.GpuModelDrivenMaterial",
-          "Libera.Editor.GpuProceduralModel"],
+          "Libera.Editor.GpuProceduralModel", "Libera.GPU.AsyncReadback.QueuedCopy", "Libera.GPU.AsyncReadback.SpriteBoundsSlots"],
         "godot": ["model_draw_smoke", "gpu_model_smoke", "driven_model_material_smoke", "gpu_procedural_model_smoke", "shared_material_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch",

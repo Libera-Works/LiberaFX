@@ -156,6 +156,8 @@ The full pass takes tens of minutes. During development, run only the suites a c
 - **Unreal gotchas.**
   - A test named `X.Y` hides a test named `X` in the automation tree: keep test names leaf-only.
   - Unreal compiles modules as unity builds: names in anonymous namespaces must be unique across the whole module (Core uses `<file>_detail` namespaces for this).
+  - A readback queued in the scene renderer's graph (GPU Scene writes, view extensions) uses `TLiberaGpuAsyncReadback` (`LiberaGpuAsyncReadback.h`, #306), not `AddEnqueueCopyPass` with a `FRHIGPUBufferReadback`: those passes record on workers, and the engine's `IsReady()` is still true from the copy before until then. Our own `FRDGBuilder graph(commandList)` records inside `Execute()`.
+  - Crash stress runs of a `Benchmark` test pass `-NotTiming` to `run-ue-tests.ps1` (Unreal lock instead of the measuring lock); `Tools/Stress-UnrealReadbacks.ps1` does.
   - Models and sprites draw as native primitives, not `UStaticMeshComponent`s: inspect them with `GetNativeDraws` (`FLiberaNativeDrawInfo`).
   - Computed properties on JSON records the engines read need `[JsonIgnore]`, or the engines reject the extra keys.
 - **Filter.** The default is `StartsWith:Libera` (Unreal adds the dot: every `Libera.*` test). A plain filter is a case-insensitive substring match, so a bare `Libera` also ran engine tests whose names contain "deliberate" (and, before #256 moved them, the comparison benchmarks).

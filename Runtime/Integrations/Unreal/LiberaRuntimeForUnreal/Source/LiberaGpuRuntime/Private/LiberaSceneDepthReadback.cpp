@@ -1,5 +1,6 @@
 // #175 CPU scene-depth collision: the scene-depth kernel at a sampling step, read back asynchronously.
 #include "Gpu/LiberaSceneDepthReadback.h"
+#include "LiberaGpuAsyncReadback.h"
 #include "LiberaGpuSceneDepth.h"
 
 #include "FXRenderingUtils.h"
@@ -14,7 +15,7 @@ struct FLiberaSceneDepthReadback::FShared
     static constexpr int32 Ring = 3;
     std::atomic<bool> bEnabled{false};
     // Render thread only.
-    TUniquePtr<FRHIGPUTextureReadback> Readbacks[Ring];
+    FLiberaGpuAsyncTextureReadback Readbacks[Ring]; // the scene renderer's graph records on workers (#306)
     FLiberaSceneDepthImage Pending[Ring]; // the camera of each copy in flight (Depth unused)
     bool bInFlight[Ring] = {};
     uint32 LastFrame = UINT32_MAX;
@@ -29,10 +30,10 @@ struct FLiberaSceneDepthReadback::FShared
         auto free = -1;
         for (auto index = 0; index < Ring; ++index)
         {
-            if (bInFlight[index] && Readbacks[index]->IsReady())
+            if (bInFlight[index] && Readbacks[index].IsReady())
             {
                 auto pitch = 0;
-                const auto* texels = static_cast<const float*>(Readbacks[index]->Lock(pitch));
+                const auto* texels = static_cast<const float*>(Readbacks[index].Get().Lock(pitch));
                 if (texels && pitch >= Pending[index].Width)
                 {
                     FScopeLock scope(&Lock);
@@ -42,7 +43,7 @@ struct FLiberaSceneDepthReadback::FShared
                         FMemory::Memcpy(Latest.Depth.GetData() + row * Latest.Width, texels + row * pitch, Latest.Width * sizeof(float));
                     bFresh = true;
                 }
-                Readbacks[index]->Unlock();
+                Readbacks[index].Get().Unlock();
                 bInFlight[index] = false;
             }
             if (!bInFlight[index] && free < 0) free = index;
@@ -91,8 +92,7 @@ public:
         auto shader = TShaderMapRef<FLiberaSceneDepthLinearizeCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel));
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaFx.CpuSceneDepth"), shader, parameters,
             FComputeShaderUtils::GetGroupCount(size, FIntPoint(8, 8)));
-        if (!shared.Readbacks[free]) shared.Readbacks[free] = MakeUnique<FRHIGPUTextureReadback>(TEXT("LiberaFx.CpuSceneDepth"));
-        AddEnqueueCopyPass(graph, shared.Readbacks[free].Get(), output);
+        shared.Readbacks[free].Enqueue(graph, output, TEXT("LiberaFx.CpuSceneDepth"));
         auto& pending = shared.Pending[free];
         pending.Width = size.X;
         pending.Height = size.Y;
