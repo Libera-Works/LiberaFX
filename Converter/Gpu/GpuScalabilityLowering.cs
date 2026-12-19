@@ -10,6 +10,7 @@ public static class GpuScalabilityLowering
 {
     public const string TierUniform = "qualityTier";
     public const int TierCount = 5;
+    internal const string StageMessage = "Scalability and Quality Tier are read in Spawn and Update kernels, not in render kernels.";
     /// <summary>The tier a host without quality information reads (High), as on the CPU.</summary>
     public const int DefaultTier = 2;
     public static IReadOnlyList<string> TierNames { get; } = ["Low", "Medium", "High", "Ultra", "Cinematic"];
@@ -28,7 +29,7 @@ public static class GpuScalabilityLowering
     public static KernelGraph LowerKernel(KernelGraph kernel) =>
         kernel.Nodes.Any(node => node.Op == GpuOp.Scalability) ? GpuLowering.Run(kernel, GpuOp.Scalability) : kernel;
 
-    internal sealed class Handler : IGpuLoweringHandler
+    internal sealed class Handler : IGpuLoweringHandler, IGpuOperatorChecks
     {
         public void Lower(GpuKernelBuilder kernel, IReadOnlyList<GpuNode> nodes)
         {
@@ -58,6 +59,17 @@ public static class GpuScalabilityLowering
                     });
                 }
             }
+        }
+
+        public GpuNodePayload Payload(GpuOp op) => new(Values: -1);
+
+        public void Validate(GpuNode n, GpuNodeCheck check)
+        {
+            // #109: Low, Medium, High, Ultra, Cinematic; the result follows the live quality tier.
+            if (n.Value.Count != TierCount || n.Value.Any(v => !double.IsFinite(v) || Math.Abs(v) > float.MaxValue))
+                check.Error(n, "ScalabilityValues", "Scalability needs five finite values (Low, Medium, High, Ultra, Cinematic).", "value");
+            if (check.Stage == KernelStage.Render)
+                check.Error(n, "ScalabilityStage", StageMessage);
         }
     }
 }

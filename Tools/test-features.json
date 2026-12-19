@@ -1260,6 +1260,7 @@
         "Converter/Gpu/GpuCompiler.cs",
         "Converter/Gpu/GpuLowering.cs",
         "Converter/Gpu/GpuInstructionHandlers.cs",
+        "Converter/Gpu/GpuOperatorChecks.cs",
         "Converter/Gpu/GpuOrientation.cs",
         "Converter/Gpu/GpuDsl.cs",
         "Converter/Gpu/GpuEmitterShapeLowering.cs",

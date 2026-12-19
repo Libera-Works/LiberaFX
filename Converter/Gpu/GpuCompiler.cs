@@ -307,6 +307,7 @@ public static class GpuCompiler
             if (!local.Add(n.Id)) Add("DuplicateId", "Duplicate kernel-local ID.", n.Id);
             nodes.TryAdd(n.Id, n);
         }
+        var check = new GpuNodeCheck(k.Stage, resources, worldFields, pointSets, Add);
         foreach (var n in nodes.Values)
         {
             if (!Enum.IsDefined(n.Type) || n.Type == GpuType.Quaternion)
@@ -336,128 +337,24 @@ public static class GpuCompiler
                     Add("UndefinedNode", "Undefined input reference.", n.Id, $"in{i}");
                 else input.Add(referenced.Type);
             }
-            if (n.Op is not (GpuOp.Constant or GpuOp.Scalability) && n.Value.Count != 0 && !(n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.PointSetSample && n.Value.Count == 1) && !(n.Op == GpuOp.CollideShape && n.Value.Count == 2) ||
+            var checks = GpuOperatorChecks.Of(n.Op);
+            var payload = n.Op switch
+            {
+                GpuOp.Constant => new GpuNodePayload(Values: -1),
+                GpuOp.Component => new(Component: true),
+                _ => checks?.Payload(n.Op) ?? default
+            };
+            if (n.Value.Count != 0 && payload.Values != -1 && n.Value.Count != payload.Values ||
                 n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
-                n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide
-                    or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount) && n.Resource is not null ||
-                n.Op is not (GpuOp.Component or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.CollideShape
-                    or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount or GpuOp.DecomposeTransform) && n.ComponentIndex is not null ||
-                n.Op != GpuOp.FCurve && (n.Curve is not null || n.CurveTable is not null))
+                !payload.Resource && n.Resource is not null || !payload.Component && n.ComponentIndex is not null ||
+                !payload.Curve && (n.Curve is not null || n.CurveTable is not null))
                 Add("Payload", "Unexpected operation payload.", n.Id);
-            if (n.Op == GpuOp.WorldField)
-            {
-                // W6-1: a Field of the effect's Field Graph, by name; ComponentIndex selects the output.
-                var selector = n.ComponentIndex ?? -1;
-                if (string.IsNullOrWhiteSpace(n.Resource) || !GpuWorldFields.Outputs.Values.Contains(selector))
-                    Add("WorldFieldReference", "World Field needs a Field name and one of its outputs.", n.Id, "resource");
-                else if (n.Type != GpuWorldFields.Type(selector))
-                    Add("TypeMismatch", $"World Field output {GpuWorldFields.Format(n.Resource!, selector)} is {GpuWorldFields.Type(selector)}.", n.Id, "out");
-                else if (worldFields is { } table && !table.Contains(n.Resource!, StringComparer.Ordinal))
-                    Add("WorldFieldReference", $"World Field reads Field '{n.Resource}', which is not in this effect's Field Graph.", n.Id, "resource");
-                if (k.Stage == KernelStage.Render)
-                    Add("WorldFieldStage", "World Field is read in Spawn and Update kernels, not in render kernels.", n.Id);
-            }
-            if (GpuPointSets.IsPointSetOp(n.Op))
-            {
-                // A Point Set of the Attribute Graph, by name (Sample, Count); ComponentIndex: domain or attribute.
-                var selector = n.ComponentIndex ?? -1;
-                if (GpuPointSets.IsUserRead(n))
-                {
-                    // #107: a user attribute by name, bound to runtime attribute 8 + k per scope (unbound: none yet).
-                    if (string.IsNullOrWhiteSpace(n.Resource))
-                        Add("PointSetAttribute", "Read Point Attribute needs an attribute name.", n.Id, "resource");
-                    else if (!GpuPointSets.IsUserType(n.Type))
-                        Add("TypeMismatch", "A Point Set user attribute is Float, Float2, Float3 or Float4.", n.Id, "out");
-                    else if (n.ComponentIndex is { } bound && (bound < GpuPointSets.FirstUserColumn || bound >= GpuPointSets.FirstUserColumn + GpuPointSets.MaximumUserColumns))
-                        Add("PointSetAttribute", "A user attribute binds to a user column.", n.Id, "component");
-                }
-                else if (n.Op == GpuOp.PointSetRead)
-                {
-                    if (selector < 0 || selector >= GpuPointSets.Attributes.Count)
-                        Add("PointSetAttribute", "Read Point Attributes needs one of Position, Normal, Tangent, UV0, UV1, Color, Binormal, Scale, BoneIndices or BoneWeights.", n.Id, "component");
-                    else if (n.Type != GpuPointSets.AttributeType(selector))
-                        Add("TypeMismatch", $"Point Set attribute {GpuPointSets.Attributes[selector]} is {GpuPointSets.AttributeType(selector)}.", n.Id, "out");
-                }
-                else
-                {
-                    if (string.IsNullOrWhiteSpace(n.Resource))
-                        Add("PointSetReference", "Choose a Point Set from the Attribute Graph.", n.Id, "resource");
-                    else if (pointSets is { } table && !table.Contains(n.Resource!, StringComparer.Ordinal))
-                        Add("PointSetReference", $"Point Set '{n.Resource}' is not in the Attribute Graph.", n.Id, "resource");
-                    if (!(selector is 0 or 1 || n.Op == GpuOp.PointSetSample && GpuPointSets.IsCurvePick(selector)))
-                        Add("PointSetDomain", n.Op == GpuOp.PointSetSample
-                            ? "A Point Set pick is vertex (0), surface (1), curve (2), sweep (3) or uniform (4)."
-                            : "A Point Set count is points (0) or triangles (1).", n.Id, "component");
-                    if (n.Op == GpuOp.PointSetSample && selector == 3 && !(n.Value.Count == 1 && double.IsFinite(n.Value[0]) && n.Value[0] > 0))
-                        Add("PointSetDuration", "A sweep needs a duration above 0 seconds.", n.Id);
-                    else if (n.Op == GpuOp.PointSetSample && selector is 2 or 4 && n.Value.Count != 0)
-                        Add("Payload", "Curve and uniform picks take no value.", n.Id);
-                    else if (n.Op == GpuOp.PointSetSample && selector is 0 or 1 && n.Value.Count == 1 && !(n.Value[0] >= 0 && n.Value[0] <= 1000 && Math.Truncate(n.Value[0]) == n.Value[0]))
-                        Add("PointSetStream", "The random stream is a whole number from 0 to 1000.", n.Id);
-                }
-                if (k.Stage == KernelStage.Render)
-                    Add("PointSetStage", "Point Sets are read in Spawn and Update kernels, not in render kernels.", n.Id);
-            }
-            if (n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide)
-            {
-                // W7c: a Scene Depth Field of the effect's Field Graph, by name; ComponentIndex selects the output.
-                var selector = n.ComponentIndex ?? -1;
-                if (string.IsNullOrWhiteSpace(n.Resource) || !GpuSceneDepth.Valid(n.Op, selector))
-                    Add("SceneDepthReference", "Scene Depth needs a Scene Depth Field name and one of its outputs.", n.Id, "resource");
-                else if (n.Type != GpuSceneDepth.Type(n.Op, selector))
-                    Add("TypeMismatch", $"Scene Depth output {selector} is {GpuSceneDepth.Type(n.Op, selector)}.", n.Id, "out");
-                if (n.Value.Count == 1 && !(n.Value[0] > 0 && n.Value[0] <= 1e6))
-                    Add("SceneDepthThickness", "Scene Depth thickness must be positive.", n.Id);
-                if (k.Stage == KernelStage.Render)
-                    Add("SceneDepthStage", "Scene Depth is read in Spawn and Update kernels, not in render kernels.", n.Id);
-            }
-            if (n.Op == GpuOp.CollideShape)
-            {
-                // #167: Value = [shape, inside], ComponentIndex = output; the type follows the output.
-                if (!GpuCollideLowering.Valid(n))
-                    Add("CollideShape", "Collide Shape needs a shape (plane, sphere or box; inside for a sphere or box) and one of its outputs (position, velocity or hit).", n.Id);
-                else if (n.Type != GpuCollideLowering.Type(n.ComponentIndex!.Value))
-                    Add("TypeMismatch", $"Collide Shape output {n.ComponentIndex} is {GpuCollideLowering.Type(n.ComponentIndex!.Value)}.", n.Id, "out");
-                if (k.Stage == KernelStage.Render)
-                    Add("CollideShapeStage", "Collide Shape moves particles in Spawn and Update kernels, not in render kernels.", n.Id);
-            }
-            if (n.Op == GpuOp.DecomposeTransform)
-            {
-                // #182: ComponentIndex = output (position, rotation, quaternion, scale, valid); the type follows the output.
-                if (n.ComponentIndex is not (>= 0 and <= 4))
-                    Add("DecomposeOutput", "Decompose Transform needs one of its outputs: position, rotation, quaternion, scale or valid.", n.Id, "component");
-                else if (n.Type != GpuOperationRegistry.DecomposeType(n.ComponentIndex.Value))
-                    Add("TypeMismatch", $"Decompose Transform output {GpuOperationRegistry.DecomposeOutputs[n.ComponentIndex.Value]} is {GpuOperationRegistry.DecomposeType(n.ComponentIndex.Value)}.", n.Id, "out");
-            }
+            checks?.Validate(n, check);
             if (n.Op == GpuOp.EmitEvent && k.Stage == KernelStage.Render)
                 Add("EmitEventStage", "Emit Event records particles in Spawn and Update kernels, not in render kernels.", n.Id);
-            if (GpuGoalLowering.IsGoalOp(n.Op) && k.Stage == KernelStage.Render)
-                Add("GoalStage", "Spring and Arrive move particles in Spawn and Update kernels, not in render kernels.", n.Id);
-            if (n.Op == GpuOp.Scalability)
-            {
-                // #109: Low, Medium, High, Ultra, Cinematic; the result follows the live quality tier.
-                if (n.Value.Count != GpuScalabilityLowering.TierCount || n.Value.Any(v => !double.IsFinite(v) || Math.Abs(v) > float.MaxValue))
-                    Add("ScalabilityValues", "Scalability needs five finite values (Low, Medium, High, Ultra, Cinematic).", n.Id, "value");
-            }
-            if ((n.Op == GpuOp.Scalability || n.Op == GpuOp.ReadUniform && n.Uniform == GpuScalabilityLowering.TierUniform) && k.Stage == KernelStage.Render)
-                Add("ScalabilityStage", "Scalability and Quality Tier are read in Spawn and Update kernels, not in render kernels.", n.Id);
-            if (n.Op == GpuOp.FCurve && n.CurveTable is { } curveTable)
-            {
-                // #270: a table baked by the editor (a CPU sprite's F-Curve).
-                if (n.Curve is not null || !GpuCurveTable.ValidBits(curveTable.Bits) || curveTable.Samples is < GpuCurveTable.MinSamples or > GpuCurveTable.MaxSamples ||
-                    curveTable.Words.Length != GpuCurveTable.WordCount(curveTable.Samples, curveTable.Bits) ||
-                    !float.IsFinite(curveTable.TimeMin) || !float.IsFinite(curveTable.StepsPerSecond) || !float.IsFinite(curveTable.Unit) || !float.IsFinite(curveTable.Bias))
-                    Add("Curve", "Invalid F-Curve table.", n.Id, "curve");
-            }
-            else if (n.Op == GpuOp.FCurve)
-            {
-                if (n.Curve is null || n.Curve.Keys is not { Count: >= 1 and <= 64 } ||
-                    n.Curve.Keys.Any(key => key is null || !double.IsFinite(key.Time) || !double.IsFinite(key.Value) ||
-                        !double.IsFinite(key.InTangent) || !double.IsFinite(key.OutTangent) ||
-                        Math.Abs(key.Time) > 1e6 || Math.Abs(key.Value) > 1e6))
-                    Add("Curve", "F-Curve requires 1-64 finite keys.", n.Id, "curve");
-            }
+            if (n.Op == GpuOp.ReadUniform && n.Uniform == GpuScalabilityLowering.TierUniform && k.Stage == KernelStage.Render)
+                Add("ScalabilityStage", GpuScalabilityLowering.StageMessage, n.Id);
             if (n.Op == GpuOp.Constant)
             {
                 if (n.Value.Count != GpuOperationRegistry.Components(n.Type)) Add("Components", "Wrong literal component count.", n.Id, "value");
@@ -486,16 +383,7 @@ public static class GpuCompiler
                 _ => GpuOperationRegistry.TypesMatch(n.Op, n.Type, input)
             };
             if (!validType) Add("TypeMismatch", "Operation types or declared attribute/uniform do not match.", n.Id, "out");
-            if (n.Op == GpuOp.SampleFlowMap &&
-                (n.Resource is null || !resources.TryGetValue(n.Resource, out var resource) || resource.Kind != ResourceKind.FlowMap2D))
-                Add("FlowMapResource", "Flow-map sampling requires a declared FlowMap2D resource.", n.Id, "resource");
-            if (n.Op is GpuOp.SampleField or GpuOp.FieldInside)
-            {
-                if (n.Resource is null || !resources.TryGetValue(n.Resource, out var slot) || slot.Field is not { } field)
-                    Add("FieldReference", "Field sampling requires a declared program field.", n.Id, "resource");
-                else if (n.Op == GpuOp.SampleField && n.Type != GpuFieldSlots.ValueType(field))
-                    Add("TypeMismatch", $"Field '{field.Name}' samples as {GpuFieldSlots.ValueType(field)}.", n.Id, "out");
-            }
+            checks?.ValidateConnected(n, check);
             if (op.Policy == TypePolicy.FractalNoise)
                 for (int i = 2; i < 4; i++)
                     if (nodes.TryGetValue(n.Inputs[i], out var parameter) && parameter.Op == GpuOp.Constant && parameter.Value?.Count == 1 &&

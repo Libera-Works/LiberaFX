@@ -38,11 +38,24 @@ public static class GpuCollideLowering
 
     public static GpuProgram Lower(GpuProgram program) => GpuLowering.Run(program, GpuOp.CollideShape);
 
-    internal sealed class Handler : IGpuLoweringHandler
+    internal sealed class Handler : IGpuLoweringHandler, IGpuOperatorChecks
     {
         public void Lower(GpuKernelBuilder kernel, IReadOnlyList<GpuNode> nodes)
         {
             foreach (var node in nodes) Collide(kernel, node);
+        }
+
+        public GpuNodePayload Payload(GpuOp op) => new(Values: 2, Component: true);
+
+        public void Validate(GpuNode n, GpuNodeCheck check)
+        {
+            // #167: Value = [shape, inside], ComponentIndex = output; the type follows the output.
+            if (!Valid(n))
+                check.Error(n, "CollideShape", "Collide Shape needs a shape (plane, sphere or box; inside for a sphere or box) and one of its outputs (position, velocity or hit).");
+            else if (n.Type != Type(n.ComponentIndex!.Value))
+                check.Error(n, "TypeMismatch", $"Collide Shape output {n.ComponentIndex} is {Type(n.ComponentIndex!.Value)}.", "out");
+            if (check.Stage == KernelStage.Render)
+                check.Error(n, "CollideShapeStage", "Collide Shape moves particles in Spawn and Update kernels, not in render kernels.");
         }
     }
 

@@ -39,7 +39,7 @@ public static class GpuGoalLowering
     /// <summary>Records Home and the source colour in Spawn; GpuCompiler.Lower calls it after the emitter shapes.</summary>
     internal static GpuProgram Record(GpuProgram program) => RecordSourceColor(RecordHome(program));
 
-    internal sealed class Handler : IGpuLoweringHandler
+    internal sealed class Handler : IGpuLoweringHandler, IGpuOperatorChecks
     {
         public void Lower(GpuKernelBuilder kernel, IReadOnlyList<GpuNode> nodes)
         {
@@ -58,6 +58,12 @@ public static class GpuGoalLowering
                     _ => Progress(kernel, i[0], i[1], i[2], goal.Id)
                 };
             }
+        }
+
+        public void Validate(GpuNode n, GpuNodeCheck check)
+        {
+            if (check.Stage == KernelStage.Render)
+                check.Error(n, "GoalStage", "Spring and Arrive move particles in Spawn and Update kernels, not in render kernels.");
         }
     }
 
