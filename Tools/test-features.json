@@ -918,7 +918,8 @@
           "liberafx_interop_host_pool_tests",
           "liberafx_interop_package_cpu_tests",
           "liberafx_interop_package_debug_tests",
-          "liberafx_effect_world_tests"
+          "liberafx_effect_world_tests",
+          "liberafx_scoped_termination_fixture_tests"
         ],
         "unreal": [
           "Libera.Runtime.Adapters.EngineTasks",
@@ -1016,7 +1017,8 @@
           "liberafx_host_signal_context_tests",
           "liberafx_effect_lifecycle_tests",
           "liberafx_phase_primitives_tests",
-          "liberafx_lifetime_tests"
+          "liberafx_lifetime_tests",
+          "liberafx_host_signal_context_fixture_tests"
         ],
         "unreal": ["Libera.Runtime.Lifecycle.AuthoredPhaseRender"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"]
@@ -2483,7 +2485,7 @@
       "ui": ["--fluid-2d"],
       "tests": {
         "dotnet": ["--fluid-2d"],
-        "ctest": ["liberafx_fluid2d_contract_tests"],
+        "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_contract_fixture_tests"],
         "unreal": [
           "Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer",
           "Libera.GPU.Fluid2D.GeneratedFieldConsumers",
@@ -2563,7 +2565,7 @@
       "ui": ["--fluid-3d"],
       "tests": {
         "dotnet": ["--fluid-3d", "--world-fields"],
-        "ctest": ["liberafx_fluid3d_contract_tests"],
+        "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_contract_fixture_tests"],
         "unreal": ["Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField"],
         "godot": ["fluid_3d_samples_smoke", "fluid_3d_world_field_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run"]
@@ -4396,7 +4398,7 @@
       "ui": ["--runtime-integration"],
       "tests": {
         "dotnet": ["--preview-protocol", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
-        "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_prepared_execution_tests"],
+        "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_prepared_execution_tests", "liberafx_live_preview_fixture_tests"],
         "unreal": [
           "Libera.Editor.Preview.ConnectionInvitation",
           "Libera.Editor.Preview.DeferredTabRestoration",

@@ -17,5 +17,10 @@ set_tests_properties(liberafx_live_package_tests PROPERTIES SKIP_RETURN_CODE 77)
 add_executable(liberafx_preview_invitation_tests tests/PreviewInvitationTests.cpp)
 target_link_libraries(liberafx_preview_invitation_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_preview_invitation_tests COMMAND liberafx_preview_invitation_tests)
+# #305: the same program again with the compiler fixtures; without them it leaves those checks out.
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_live_preview_fixture_tests COMMAND liberafx_live_preview_tests)
+    set_tests_properties(liberafx_live_preview_fixture_tests PROPERTIES ENVIRONMENT "LIBERAFX_INSTANCE_GAMEIO_FIXTURES=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/gameio")
+endif()
 # #255: these read compiler fixtures (native-fixture-ctest).
-liberafx_fixture_tests(liberafx_live_package_tests)
+liberafx_fixture_tests(liberafx_live_preview_fixture_tests liberafx_live_package_tests)

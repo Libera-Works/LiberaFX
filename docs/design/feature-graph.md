@@ -529,7 +529,7 @@ Spawnable host, host pool, generator pool, instance sessions, scheduling and the
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Native | ctest | `liberafx_spawnable_host_pool_tests` (smoke), `liberafx_prepared_pool_memory_tests`, `liberafx_generator_pool_tests`, `liberafx_instance_session_tests`, `liberafx_scoped_termination_tests`, `liberafx_interop_scoped_termination_tests`, `liberafx_interop_host_pool_tests`, `liberafx_interop_package_cpu_tests` (smoke), `liberafx_interop_package_debug_tests`, `liberafx_effect_world_tests` |
+| Native | ctest | `liberafx_spawnable_host_pool_tests` (smoke), `liberafx_prepared_pool_memory_tests`, `liberafx_generator_pool_tests`, `liberafx_instance_session_tests`, `liberafx_scoped_termination_tests`, `liberafx_interop_scoped_termination_tests`, `liberafx_interop_host_pool_tests`, `liberafx_interop_package_cpu_tests` (smoke), `liberafx_interop_package_debug_tests`, `liberafx_effect_world_tests`, `liberafx_scoped_termination_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.Adapters.EngineTasks`, `Libera.Runtime.Adapters.RenderThreadSnapshot`, `Libera.Runtime.Spawnable.ComponentFixture` (smoke), `Libera.Runtime.SharedSimulation` |
 | Engine | Godot | `package_smoke` (smoke), `advance_failure_smoke`, `world_swap_control_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run` (smoke) |
@@ -547,7 +547,7 @@ Effect lifecycle phases, signals, logical/enum branches, delays, temporal values
 | --- | --- | --- |
 | UI | .NET | `--lifecycle-authoring-ui` |
 | Logic | .NET | `--logical-signals` (smoke), `--runtime-enum-branches`, `--authored-lifecycle`, `--fireworks-lifecycle`, `--fixed-step` |
-| Native | ctest | `liberafx_enum_branch_tests`, `liberafx_logical_node_tests`, `liberafx_host_signal_context_tests`, `liberafx_effect_lifecycle_tests` (smoke), `liberafx_phase_primitives_tests`, `liberafx_lifetime_tests` |
+| Native | ctest | `liberafx_enum_branch_tests`, `liberafx_logical_node_tests`, `liberafx_host_signal_context_tests`, `liberafx_effect_lifecycle_tests` (smoke), `liberafx_phase_primitives_tests`, `liberafx_lifetime_tests`, `liberafx_host_signal_context_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.Lifecycle.AuthoredPhaseRender` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke) |
 
@@ -1132,7 +1132,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--fluid-2d` (smoke) |
-| Native | ctest | `liberafx_fluid2d_contract_tests` (smoke) |
+| Native | ctest | `liberafx_fluid2d_contract_tests` (smoke), `liberafx_fluid2d_contract_fixture_tests` |
 | Engine | Unreal | `Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer` (smoke), `Libera.GPU.Fluid2D.GeneratedFieldConsumers`, `Libera.GPU.Fluid2D.ModelsAndSceneFramebuffer`, `Libera.GPU.Fluid2D.VorticityConfinement`, `Libera.Runtime.Spawnable.Fluid2DCompilerFixtures`, `Libera.Runtime.Spawnable.FluidWind` |
 | Engine | Godot | `fluid_2d_draw_consumers_smoke`, `fluid_2d_field_consumers_smoke`, `fluid_2d_generated_smoke`, `fluid_2d_gpu_smoke` (smoke), `fluid_2d_matrix_production_smoke`, `fluid_2d_models_smoke`, `fluid_2d_vorticity_smoke`, `fluid_2d_wind_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunPackage`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunCompiledScopes`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunNestedPackage`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunOrientation`, `LiberaFx.Unity.Editor.LiberaFluid2DAllVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DFieldConsumersVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DGeneratedVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run` |
@@ -1150,7 +1150,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | --- | --- | --- |
 | UI | .NET | `--fluid-3d` (smoke) |
 | Logic | .NET | `--world-fields` |
-| Native | ctest | `liberafx_fluid3d_contract_tests` (smoke) |
+| Native | ctest | `liberafx_fluid3d_contract_tests` (smoke), `liberafx_fluid3d_contract_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.Spawnable.Fluid3DSamples` (smoke), `Libera.Runtime.Spawnable.Fluid3DLargeWorldField` |
 | Engine | Godot | `fluid_3d_samples_smoke` (smoke), `fluid_3d_world_field_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke) |
@@ -1649,7 +1649,7 @@ Editor-to-engine preview protocol, compiled package preview, viewer discovery, c
 | --- | --- | --- |
 | UI | .NET | `--runtime-integration` |
 | Logic | .NET | `--preview-protocol` (smoke), `--compiled-preview-protocol`, `--editor-checks` |
-| Native | ctest | `liberafx_live_preview_tests` (smoke), `liberafx_live_package_tests`, `liberafx_preview_invitation_tests`, `liberafx_prepared_execution_tests` |
+| Native | ctest | `liberafx_live_preview_tests` (smoke), `liberafx_live_package_tests`, `liberafx_preview_invitation_tests`, `liberafx_prepared_execution_tests`, `liberafx_live_preview_fixture_tests` |
 | Engine | Unreal | `Libera.Editor.Preview.ConnectionInvitation`, `Libera.Editor.Preview.DeferredTabRestoration`, `Libera.Editor.Preview.EmptySceneAndDeferredConnection`, `Libera.Editor.Preview.LocalDiscovery`, `Libera.Editor.Preview.MenuShowLifecycle`, `Libera.Editor.Preview.NativeCameraNavigation`, `Libera.Editor.Preview.ProfileRestart`, `Libera.Runtime.EditorConnection.PreviewMotionInstances`, `Libera.Runtime.EditorConnection.PreviewMotionWorldFields`, `Libera.Runtime.EditorTransport.ReceiveQueueBurst`, `Libera.Runtime.EditorTransport.Validation` (smoke) |
 | Engine | Godot | `package_preview_smoke` (smoke), `godot_wss_editor_send_smoke`, `godot_editor_preview` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run` |

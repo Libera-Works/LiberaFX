@@ -98,6 +98,8 @@ run --cpu-particle-fixture "$S/fallback"
 LIBERAFX_INT32_FIXTURE_DIR="$S/int32" run --int32
 run --debugger-fixtures "$S/debugger"
 run --render-graph "$S/render-graph"
+run --runtime-enum-branches "$S/enum-branch"
+run --fluid-3d-fixtures "$S/f3d"
 # Fixtures made by other tools (Godot smokes, Unity GPU checks).
 # A Windows path in Git Bash (pwd -W): pwsh and dotnet get it as is, also with MSYS_NO_PATHCONV=1.
 REPO=$(cd "$(dirname "$0")/../../../.." && { pwd -W 2>/dev/null || pwd; })

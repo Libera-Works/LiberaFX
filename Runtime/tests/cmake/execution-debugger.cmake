@@ -9,7 +9,7 @@ target_link_libraries(liberafx_execution_debugger_tests PRIVATE liberafx_runtime
 add_test(NAME liberafx_execution_debugger_tests COMMAND liberafx_execution_debugger_tests)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     set_tests_properties(liberafx_execution_debugger_runtime_tests PROPERTIES ENVIRONMENT
-        "LIBERAFX_INT32_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/int32;LIBERAFX_DEBUG_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/debugger")
+        "LIBERAFX_INT32_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/int32;LIBERAFX_DEBUG_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/debugger;LIBERAFX_DEBUG_BRANCH_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/enum-branch;LIBERAFX_DEBUG_QUALITY_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/quality;LIBERAFX_DEBUG_PHASE_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/lifecycle")
 endif()
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(liberafx_execution_debugger_runtime_tests)

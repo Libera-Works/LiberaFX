@@ -336,7 +336,8 @@ int main(int argc, char** argv)
     const auto fixtures = argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::path{};
     identity();
     registry();
-    if (!fixtures.empty() && std::filesystem::exists(fixtures / "model-draw" / "Cube.lfxp")) engineAssets(fixtures);
+    // Given a fixture root, a missing package fails there instead of leaving the checks out (#305).
+    if (!fixtures.empty()) engineAssets(fixtures);
     else std::puts("asset overrides: no fixture root, engine asset checks skipped");
     endpoint(fixtures);
     std::puts("asset overrides: registry, checks and spool operations");

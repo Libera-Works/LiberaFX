@@ -18,3 +18,10 @@ add_test(NAME liberafx_enum_branch_tests COMMAND liberafx_enum_branch_tests)
 add_executable(liberafx_logical_node_tests tests/LogicalNodeTests.cpp)
 target_link_libraries(liberafx_logical_node_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_logical_node_tests COMMAND liberafx_logical_node_tests)
+# #305: the same program again with the compiler fixtures; without them it leaves those checks out.
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_host_signal_context_fixture_tests COMMAND liberafx_host_signal_context_tests)
+    set_tests_properties(liberafx_host_signal_context_fixture_tests PROPERTIES ENVIRONMENT "LIBERAFX_QUALITY_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/quality")
+endif()
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_host_signal_context_fixture_tests)

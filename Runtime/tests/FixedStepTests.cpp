@@ -446,7 +446,6 @@ int main(int argc, char** argv)
     interpolatesBetweenSteps(bytes, cpu);
     capturesBeforeTheLastStep(bytes, cpu);
     std::cout << "PASS: render interpolation draws the CPU particles between their last two steps (#250)\n";
-    if (std::filesystem::exists(directory / "owner-follow.lfxp")) ownerFollow(directory);
-    else std::cout << "SKIP: owner-follow fixture is missing\n";
+    ownerFollow(directory);
     return 0;
 }

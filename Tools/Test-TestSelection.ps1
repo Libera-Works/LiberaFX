@@ -12,6 +12,8 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
 - a test that reads compiler fixtures (registered inside an if(...LIBERAFX_RUNTIME_FIXTURE_ROOT...) block, with the
   root in its command, or with LIBERAFX_RUNTIME_FIXTURE_ROOT or SKIP_RETURN_CODE 77 in its set_tests_properties) is not
   in its file's liberafx_fixture_tests(...), so native-ctest would skip it silently (#255);
+- a native test reads an environment variable that no registration sets, so the checks behind it never run (#305);
+- Select-Tests -OnlySuite does not run every named suite, or accepts an unknown name, or a run that ran nothing passes (#305);
 - changing one feature's registration file selects more than native ctest and this check (docs-links), or misses that feature's tests;
 - changing Runtime/CMakeLists.txt itself stops selecting every suite;
 - Tests/Program.cs has a layout Select-Tests cannot read, an args check naming no --switch literal,
@@ -115,6 +117,51 @@ foreach ($file in Get-ChildItem -LiteralPath $registrationRoot -Filter '*.cmake'
         $generated = $registered.Keys | Where-Object { $_.Contains('${') -and $name -like ($_ -replace '\$\{[^}]+\}', '*') }
         if (-not $registered.ContainsKey($name) -and -not $generated) { $failures.Add("Runtime/tests/cmake/$($file.Name) labels $name fixture, but no file registers it.") }
     }
+}
+
+# #305: checks behind a variable nobody sets never run, and the test still passes.
+$registrations = (Get-ChildItem -LiteralPath $registrationRoot -Filter '*.cmake' -File | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n"
+foreach ($file in Get-ChildItem -LiteralPath (Join-Path $repository 'Runtime/tests') -Recurse -File -Include '*.cpp', '*.h') {
+    foreach ($match in [regex]::Matches([IO.File]::ReadAllText($file.FullName), 'getenv\("([A-Z0-9_]+)"\)')) {
+        $variable = $match.Groups[1].Value
+        if ($registrations -notmatch "\b$variable=") {
+            $failures.Add("Runtime/tests/$($file.Name) reads $variable, which no Runtime/tests/cmake registration sets: its checks never run (#305).")
+        }
+    }
+}
+
+# #305: -OnlySuite with a map of three instant suites, one of them skipped, in a work folder of its own.
+$onlySuiteWork = Join-Path ([IO.Path]::GetTempPath()) "liberafx-only-suite-$PID"
+New-Item -ItemType Directory -Force -Path $onlySuiteWork | Out-Null
+$savedLockDirectory = $env:LIBERAFX_LOCK_DIR
+try {
+    $env:LIBERAFX_LOCK_DIR = Join-Path $onlySuiteWork 'locks'   # nothing is built here, so no need to wait for the machine's locks
+    $suite = { param($title, $extra) @{ tier = 'L0'; title = $title; steps = @(@{ run = @('{pwsh}', '-NoProfile', '-Command', "'$title ran'") }) } + $extra }
+    $fakeMap = Join-Path $onlySuiteWork 'map.json'
+    @{
+        tiers = @(@{ id = 'L0'; title = 'Quick' }); setup = @{}
+        suites = [ordered]@{ first = & $suite 'first' @{}; second = & $suite 'second' @{}; absent = & $suite 'absent' @{ engine = $true } }
+        rules = @(@{ name = 'No suite'; globs = @('**'); suites = @() })
+    } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $fakeMap
+    $select = Join-Path $repository 'Tools/Select-Tests.ps1'
+    $cases = @(
+        @{ Name = 'first,second'; Exit = 0; Text = 'first ran', 'second ran' }
+        @{ Name = 'second'; Exit = 0; Text = , 'second ran'; Not = 'first ran' }
+        @{ Name = 'first,nonsense'; Exit = 1; Text = , 'Unknown suite in -OnlySuite: nonsense'; Not = 'first ran' }
+        @{ Name = 'absent'; Exit = 1; Text = , 'absent did not run' }
+    )
+    foreach ($case in $cases) {
+        $output = & (Get-Process -Id $PID).Path -NoProfile -File $select -Run -MapPath $fakeMap -WorkRoot $onlySuiteWork -Paths 'README.md' -OnlySuite $case.Name *>&1 | Out-String
+        $code = $LASTEXITCODE
+        $missing = @($case.Text | Where-Object { -not $output.Contains($_) })
+        if ($code -ne $case.Exit -or $missing.Count -or ($case.Not -and $output.Contains($case.Not))) {
+            $failures.Add("Select-Tests -OnlySuite $($case.Name) exited $code (expected $($case.Exit)); missing output: [$($missing -join '; ')].`n$output")
+        }
+    }
+}
+finally {
+    $env:LIBERAFX_LOCK_DIR = $savedLockDirectory
+    Remove-Item -LiteralPath $onlySuiteWork -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 function Get-Selection([string] $Path, [string[]] $Extra = @()) {

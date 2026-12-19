@@ -624,7 +624,7 @@ void verifyBatchMatchesInterpreter(const std::filesystem::path& folder)
 
 auto main(int argc, char** argv) -> int
 {
-    const char* folder = argc > 1 ? argv[1] : std::getenv("LIBERAFX_RENDER_GRAPH_FIXTURES");
+    const char* folder = argc > 1 ? argv[1] : nullptr;
     try {
         verifyHostView();
         verifyHostProjection();
