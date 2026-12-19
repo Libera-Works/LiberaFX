@@ -111,7 +111,7 @@ function Invoke-CiLandRun($Ci) {
             }
             # Moved, or an earlier green candidate was taken apart: this one stands on something that will not land.
             if ((Get-CiTip $Ci $branch).Commit -ne $tip.Commit) { & $back "$branch moved during the run"; return }
-            $common = [ordered]@{ run = $run; base = $tip.Text; tests = "$($tests.Count) name(s), see $($outcome.Log)\tests.txt"; logs = $runDir }
+            $common = [ordered]@{ run = $run; base = $tip.Text; tests = $(if ($tests.Count) { "$($tests.Count) name(s), see $($outcome.Log)\tests.txt" } else { 'none: no suite covers these files' }); logs = $runDir }
             if ($removed) { $common.retest = if ($Ci.Config.retest -eq 'all') { 'all - the whole selection of the remaining requests ran again' } else { 'affected - tests that had passed and that the removed change does not select did not run again' } }
             $captures = Join-Path $outcome.Log 'captures'
             if (Test-Path -LiteralPath $captures) { $common.captures = $captures }

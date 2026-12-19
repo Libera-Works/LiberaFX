@@ -111,6 +111,12 @@ $scenarios = [ordered]@{
         Assert ((Invoke-Ci wait -Id $b -Until landed).Exit -eq 0) 'wait ends with 0'
         Assert (@(Calls).Count -eq 1) 'landing tests nothing again'
     }
+    'change that needs no test' = {
+        New-Change one @{ 'notes.md' = "text`n" } | Out-Null
+        $a = Submit one; Review $a; Run-Once | Out-Null
+        Assert-State $a 'landed'; Assert (@(Calls).Count -eq 0) 'nothing ran, and the result says so'
+        Assert ((Result $a).tests -match '^none') "the result says that nothing ran: $((Result $a).tests)"
+    }
     'one of three is bad' = {
         New-Change one @{ 'features/a.txt' = "better`n" } | Out-Null
         New-Change two @{ 'features/b.txt' = "BROKEN`n" } | Out-Null

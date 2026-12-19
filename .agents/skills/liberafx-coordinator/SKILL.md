@@ -121,6 +121,7 @@ Engine tests go through the local CI; do not start engines or take engine locks 
 5. Failed: fix it and hand in the new commit (a new request). "Not from any request" in a green result is not your failure; report it.
 One short engine test without landing: pwsh Tools/LocalCi.ps1 try -Commit HEAD -Tests godot:<smoke>, then wait.
 A timing: pwsh Tools/LocalCi.ps1 measure -Commit HEAD -Prepare '<build command>' -Run '<command>', then wait; it runs alone.
+   Smokes and verifications marked "manual": true are timings: run them this way, not with submit.
 review, reject, retry, start, stop and above all review -AcceptNotes are the coordinator's, never yours.
 ```
 
