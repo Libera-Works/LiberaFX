@@ -79,7 +79,7 @@
     },
     "unity-compile": {
       "tier": "L0",
-      "title": "The Unity package's C# compiled for every supported Unity version that is installed (6.3, 7.0), with that version's compiler and assemblies; no editor starts",
+      "title": "The Unity package's C# compiled for every supported Unity version that is installed (6.3, 7.0), as the editor does and as a release and a development player, with that version's compiler and assemblies; no editor starts",
       "steps": [
         { "run": ["{python}", "Tools/Compile-UnityPackage.py", "--output", "{work}/unity-compile"] }
       ]

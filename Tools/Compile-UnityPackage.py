@@ -1,4 +1,5 @@
-"""Compiles the Unity package of this checkout for every supported Unity version that is installed, without starting an editor.
+"""Compiles the Unity package of this checkout for every supported Unity version that is installed, without starting an editor:
+as the editor does, and what goes into a game also as a release and as a development player.
 Tools/liberatools/unity_compile.py says how. Errors are file:line in the checkout; warnings are only counted.
 
 An editor that is not installed, or an assembly whose package no project of that editor has compiled yet, is a named skip
@@ -19,7 +20,7 @@ SUPPORTED = '6000.3,7000.0'
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--output', type=Path, required=True, help='a folder for the compiled assemblies and response files, one subfolder per editor')
+    parser.add_argument('--output', type=Path, required=True, help='a folder for the compiled assemblies and response files, one subfolder per editor and build')
     parser.add_argument('--editors', default=SUPPORTED, help=f'version lines; the newest installed editor of each is used (default {SUPPORTED})')
     parser.add_argument('--repo', type=Path, default=paths.REPOSITORY, help='the checkout whose package is compiled (default: this one)')
     options = parser.parse_args()
@@ -34,9 +35,10 @@ def main() -> int:
             if not version:
                 skips.append(Skip(unity_compile.SUITE, f'editor:{line}', f'no Unity {line} is installed'))
                 continue
-            found, missing = unity_compile.compile_package(repository, version, assemblies, output / version)
-            errors += [f'{error} [Unity {version}]' for error in found]
-            skips += missing
+            for build in unity_compile.BUILDS:
+                found, missing = unity_compile.compile_package(repository, version, assemblies, output / version / build.replace(' ', '-'), build)
+                errors += [f'{error} [Unity {version}, {build}]' for error in found]
+                skips += [skip for skip in missing if skip not in skips]
             compiled += 1
             print(f'  {time.monotonic() - begin:.1f}s', flush=True)
     except unity_compile.CannotCheck as error:
@@ -51,7 +53,7 @@ def main() -> int:
     if errors or refused:
         print(f'FAIL: the Unity package: {len(errors)} error(s), {len(refused)} skip(s) that are not allowed')
         return 1
-    print(f'OK: the Unity package compiles for {compiled} editor(s).' if compiled else 'SKIP: no supported Unity is installed.')
+    print(f'OK: the Unity package compiles for {compiled} Unity version(s), as editor and as player.' if compiled else 'SKIP: no supported Unity is installed.')
     return 0 if compiled else 77
 
 

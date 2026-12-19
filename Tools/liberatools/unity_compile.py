@@ -3,8 +3,14 @@
 Everyday engine runs use one Unity version. What another supported version refuses (an API that became an error there) was
 only seen in the full run before a release. This takes seconds per version and no engine lock, as no editor starts.
 
+The package is compiled three times: as the editor does, and what goes into a game also as a release and as a development player.
+No other test builds a player, so a UnityEditor call outside #if UNITY_EDITOR, or a test helper used outside its guard, would
+show first in somebody's game.
+
 Where the compiler's input comes from:
 - The engine's assemblies, the .NET reference assemblies and the compiler: from the installed editor.
+- A player's engine modules: from the installed player support, which lacks UnityEditor. Without it, the editor's UnityEngine
+  modules, and the output says so.
 - Assemblies and their options: from the package's .asmdef files, read the way Unity reads them. A new .asmdef is found by itself.
 - Symbols: only those that follow from the version and the platform, plus the versionDefines of the .asmdef. Unity defines about
   a hundred more (ENABLE_...); a source that asks for a symbol this module does not know is an error here, not a guess.
@@ -12,7 +18,8 @@ Where the compiler's input comes from:
   newest warmed project of this version (unity_template.py), which is only read. Any age or state will do, as only the
   packages are used: a template cannot be rebuilt while the package does not compile, and that is when this is needed most.
   Unity's response files in that project would give the exact command line, but know nothing of a new assembly or package
-  symbol. Without a project the package compiles as in a project without these packages, and what needs them is skipped by name."""
+  symbol. They were compiled for the editor, so a player that uses something a package has in the editor only is not noticed.
+  Without a project the package compiles as in a project without these packages, and what needs them is skipped by name."""
 import dataclasses
 import graphlib
 import re
@@ -31,9 +38,10 @@ _OLD_RELEASES = {5: range(3, 7), 2017: range(1, 5), 2018: range(1, 5), 2019: ran
 _FINISHED = {6000: range(8)}
 _PLATFORM = ['UNITY_EDITOR_WIN', 'UNITY_STANDALONE_WIN'] if processes.WINDOWS else \
     ['UNITY_EDITOR_OSX', 'UNITY_STANDALONE_OSX'] if processes.MAC else ['UNITY_EDITOR_LINUX', 'UNITY_STANDALONE_LINUX']
-# Symbols the editor is known not to define.
-_ABSENT = re.compile(r'UNITY_(IOS|ANDROID|WEBGL|TVOS|VISIONOS|SERVER|(EDITOR|STANDALONE)_(WIN|OSX|LINUX))|DEVELOPMENT_BUILD|NET\d+_\d+(_OR_GREATER)?'
+# Symbols that are known, so a build that does not define them lacks them on purpose.
+_ABSENT = re.compile(r'UNITY_(EDITOR(_64)?|INCLUDE_TESTS|ASSERTIONS|IOS|ANDROID|WEBGL|TVOS|VISIONOS|SERVER|(EDITOR|STANDALONE)_(WIN|OSX|LINUX))|DEVELOPMENT_BUILD|DEBUG|TRACE|NET\d+_\d+(_OR_GREATER)?'
                      r'|UNITY_\d+(_\d+)*(_OR_NEWER)?')
+EDITOR, PLAYER, DEVELOPMENT_PLAYER = BUILDS = ('editor', 'player', 'development player')
 
 
 class CannotCheck(Exception):
@@ -59,6 +67,13 @@ class Assembly:
     def in_editor(self) -> bool:
         include = self.data.get('includePlatforms')
         return 'Editor' in include if include else 'Editor' not in self.data.get('excludePlatforms', [])
+
+    @property
+    def in_player(self) -> bool:
+        """For this system's desktop, as the platform symbols say."""
+        platform = 'WindowsStandalone64' if processes.WINDOWS else 'macOSStandalone' if processes.MAC else 'LinuxStandalone64'
+        include = self.data.get('includePlatforms')
+        return platform in include if include else platform not in self.data.get('excludePlatforms', [])
 
 
 def package_files(repository: Path) -> list[str]:
@@ -100,12 +115,24 @@ def find_editor(line: str) -> str:
     return max((path.name for path in folder.glob('*') if version_key(path.name)[:2] == wanted), key=version_key, default='')
 
 
-def editor_symbols(editor: str) -> set[str]:
+def engine_symbols(editor: str, build: str = EDITOR) -> set[str]:
     major, minor, patch = version_key(editor)[:3]
     newer = {(old, part) for old, parts in {**_OLD_RELEASES, **_FINISHED}.items() for part in parts if (old, part) < (major, minor)}
     newer |= {(major, part) for part in range(minor + 1)} if major >= 6000 else set()
-    return {'UNITY_EDITOR', 'UNITY_EDITOR_64', 'UNITY_STANDALONE', 'UNITY_INCLUDE_TESTS', 'UNITY_ASSERTIONS', 'DEBUG', 'TRACE', *_PLATFORM,
+    checked = {'UNITY_ASSERTIONS', 'DEBUG', 'TRACE'}
+    own = {EDITOR: {'UNITY_EDITOR', 'UNITY_EDITOR_64', 'UNITY_INCLUDE_TESTS', *checked, *_PLATFORM}, PLAYER: {_PLATFORM[1]},
+           DEVELOPMENT_PLAYER: {'DEVELOPMENT_BUILD', *checked, _PLATFORM[1]}}[build]
+    return {'UNITY_STANDALONE', *own,
             f'UNITY_{major}', f'UNITY_{major}_{minor}', f'UNITY_{major}_{minor}_{patch}', *(f'UNITY_{old}_{part}_OR_NEWER' for old, part in newer)}
+
+
+def player_modules(data: Path) -> Path | None:
+    """The engine modules that Unity compiles the scripts of a desktop player with: Mono's in 6.x, CoreCLR's in 7.0. (The folders
+    named after a whole player, such as win64_player_..., have the same list of modules.)"""
+    system = 'windows' if processes.WINDOWS else 'mac' if processes.MAC else 'linux'
+    found = [folder for support in sorted((data / 'PlaybackEngines').glob('*')) if support.name.lower() == f'{system}standalonesupport'
+             for runtime in ('mono', 'coreclr') if (folder := support / 'Variations' / runtime / 'Managed').joinpath('UnityEngine.CoreModule.dll').is_file()]
+    return found[0] if found else None
 
 
 @dataclasses.dataclass
@@ -117,22 +144,28 @@ class Editor:
     symbols: set[str]
     assemblies: Path | None      # compiled packages
     packages: dict[str, str]     # their versions
+    build: str = EDITOR
+    player: Path | None = None   # the engine modules of the installed player support
 
     @classmethod
-    def open(cls, version: str) -> 'Editor':
+    def open(cls, version: str, build: str = EDITOR) -> 'Editor':
         data = editor_data(version)
         program = '.exe' if processes.WINDOWS else ''
         for runtime, compiler in (('NetCoreRuntime', 'DotNetSdkRoslyn/csc.dll'), ('DotNetSdk', 'DotNetSdk/sdk/*/Roslyn/bincore/csc.dll')):   # 6.x, 7.0
             found = sorted(data.glob(compiler))
             if found and (data / runtime / f'dotnet{program}').is_file():
                 packages = unity_template.compiled_packages(version) or (None, {})
-                return cls(version, data, [str(data / runtime / f'dotnet{program}'), str(found[-1])], editor_symbols(version), *packages)
+                return cls(version, data, [str(data / runtime / f'dotnet{program}'), str(found[-1])], engine_symbols(version, build), *packages,
+                           build, player_modules(data))
         raise CannotCheck(f'Unity {version}: no C# compiler where Tools/liberatools/unity_compile.py looks for it in {data}')
 
     def references(self, editor_only: bool) -> list[Path]:
         """Unity gives every assembly all engine modules. An assembly for the editor alone sees .NET Framework, others .NET
         Standard 2.1."""
-        folders = ['Managed/UnityEngine/UnityE*.dll', 'Managed/Bootstrap/*.dll', 'BCLExtensions/TargetingPacks/netstandard2.1/ref/*.dll']
+        engine = ['Managed/UnityEngine/UnityE*.dll' if self.build == EDITOR else 'Managed/UnityEngine/UnityEngine*.dll', 'Managed/Bootstrap/*.dll']
+        if self.build != EDITOR and self.player:
+            engine = [f'{self.player.relative_to(self.data).as_posix()}/Unity*.dll']   # 7.0: with what Bootstrap has in the editor
+        folders = [*engine, 'BCLExtensions/TargetingPacks/netstandard2.1/ref/*.dll']
         folders += ['UnityReferenceAssemblies/unity-4.8-api/*.dll', 'UnityReferenceAssemblies/unity-4.8-api/Facades/*.dll'] if editor_only else \
             ['NetStandard/ref/2.1.0/*.dll', 'NetStandard/compat/2.1.0/shims/*/*.dll', 'NetStandard/Extensions/2.0.0/*.dll']
         return [file for folder in folders for file in sorted(self.data.glob(folder))]
@@ -208,13 +241,15 @@ def compile_assembly(repository: Path, editor: Editor, assembly: Assembly, symbo
 
 
 # --- The package for one editor ------------------------------------------------------------------------------------------
-def compile_package(repository: Path, version: str, assemblies: list[Assembly], out: Path) -> tuple[list[str], list[Skip]]:
-    """Compiles every assembly the editor would. Prints one line for each; gives the errors and what was skipped."""
-    editor = Editor.open(version)
+def compile_package(repository: Path, version: str, assemblies: list[Assembly], out: Path, build: str = EDITOR) -> tuple[list[str], list[Skip]]:
+    """Compiles every assembly the editor or the player would. Prints one line for each; gives the errors and what was skipped."""
+    editor = Editor.open(version, build)
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob('*.dll'):
         old.unlink()
-    print(f'Unity {version}, packages from {editor.assemblies or "nowhere"}')
+    modules = '' if build == EDITOR else f', engine modules from {editor.player}' if editor.player else \
+        ", engine modules of the EDITOR, as this Unity's player support is not installed"
+    print(f'Unity {version}, {build}, packages from {editor.assemblies or "nowhere"}{modules}')
     by_name = {assembly.name: assembly for assembly in assemblies}
     order = graphlib.TopologicalSorter({name: [other for other in assembly.data.get('references', []) if other in by_name] for name, assembly in by_name.items()})
     errors, skips, built = [], [], {}
@@ -226,9 +261,9 @@ def compile_package(repository: Path, version: str, assemblies: list[Assembly], 
         # Sources behind the symbol of a missing package are left out, or the whole assembly when that is its condition.
         missing = {entry['define']: entry['name'] for entry in assembly.data.get('versionDefines', []) if entry['name'] not in editor.packages}
         skips += [Skip(f'{SUITE}.{name}', f'package:{package}', f'no Unity {version} project on this machine has compiled it yet') for package in missing.values()]
-        if unmet or not assembly.in_editor:
+        if unmet or not (assembly.in_editor if build == EDITOR else assembly.in_player):
             packages = [missing[symbol] for symbol in unmet if symbol in missing]
-            print(f"  {name}: {'not compiled, without ' + ', '.join(packages) if packages else 'Unity does not compile it in the editor'}"
+            print(f"  {name}: {'not compiled, without ' + ', '.join(packages) if packages else f'Unity does not compile it for the {build}'}"
                   f"{' (' + ', '.join(unmet) + ')' if unmet else ''}")
         elif blocked:
             print(f"  {name}: not compiled, it needs {', '.join(blocked)}")

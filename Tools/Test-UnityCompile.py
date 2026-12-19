@@ -2,6 +2,7 @@
 compiler and made-up editor folders, so it runs on a machine without Unity: which sources belong to which assembly, the
 symbols, the references, what is skipped and what is an error."""
 import contextlib
+import dataclasses
 import io
 import json
 import os
@@ -74,12 +75,12 @@ def made_up_package(folder: Path) -> tuple[Path, Path]:
     return repository, package
 
 
-def compiled(repository: Path, editor: Editor, out: Path) -> tuple[list[str], list[str], str]:
+def compiled(repository: Path, editor: Editor, out: Path, build: str = unity_compile.EDITOR) -> tuple[list[str], list[str], str]:
     """The errors, the skips and the output of compiling the package as it is now."""
-    unity_compile.Editor.open, kept = lambda version: editor, unity_compile.Editor.open
+    unity_compile.Editor.open, kept = lambda version, build: editor, unity_compile.Editor.open
     try:
         with contextlib.redirect_stdout(io.StringIO()) as output:
-            errors, skips = unity_compile.compile_package(repository, editor.version, read_assemblies(repository, package_files(repository)), out)
+            errors, skips = unity_compile.compile_package(repository, editor.version, read_assemblies(repository, package_files(repository)), out, build)
     finally:
         unity_compile.Editor.open = kept
     return errors, [f'{skip.test} {skip.condition}' for skip in skips], output.getvalue()
@@ -98,7 +99,7 @@ def the_package(folder: Path) -> None:
         write(data / file)
     packages = folder / 'packages'
     write(packages / 'Unity.Splines.dll')
-    editor = Editor('6000.3.1f1', data, [sys.executable, str(write(folder / 'compiler.py', COMPILER))], unity_compile.editor_symbols('6000.3.1f1'),
+    editor = Editor('6000.3.1f1', data, [sys.executable, str(write(folder / 'compiler.py', COMPILER))], unity_compile.engine_symbols('6000.3.1f1'),
                     packages, {'com.unity.splines': '2.9.2', URP: '17.3.0'})
     # The stand-in is started as "<python> compiler.py -noconfig @file".
     out = folder / 'out'
@@ -129,6 +130,23 @@ def the_package(folder: Path) -> None:
     check(len(errors) == 1 and 'a.cs:5: error: ENABLE_THING:' in errors[0], f'Unknown symbols: {errors}')
     write(package / 'Runtime/a.cs')
 
+    # As a player: no assembly for the editor alone, none of the editor's modules and symbols, and the player's own engine modules.
+    write(package / 'Runtime/a.cs', '#if UNITY_EDITOR || UNITY_INCLUDE_TESTS || DEBUG\n#endif')
+    (out / 'A.Editor.dll').unlink(missing_ok=True)
+    for build, modules, name in ((unity_compile.PLAYER, None, 'UnityEngine.X.dll'), (unity_compile.DEVELOPMENT_PLAYER, data / 'PlaybackEngines/p/Managed', 'UnityEngine.P.dll')):
+        write(data / 'PlaybackEngines/p/Managed/UnityEngine.P.dll')
+        player = dataclasses.replace(editor, build=build, player=modules, symbols=unity_compile.engine_symbols('6000.3.1f1', build))
+        errors, skips, text = compiled(repository, player, out, build)
+        made, main = sorted(file.stem for file in out.glob('*.dll')), (out / 'Main.rsp').read_text(encoding='utf-8').split('\n')
+        check(not errors and not skips and made == ['Main', 'Main.Urp'], f'As {build}: {errors} {skips} {made}\n{text}')
+        check(references(main) == [name, 'netstandard.dll', 'Unity.Splines.dll'], f'As {build}, Main references {references(main)}')
+        check(('engine modules of the EDITOR' in text) == (modules is None), f'As {build}, the output does not say whose modules it used:\n{text}')
+        symbols = {line.removeprefix('-define:') for line in main if line.startswith('-define:')}
+        check(not {symbol for symbol in symbols if symbol.startswith('UNITY_EDITOR')} and 'UNITY_INCLUDE_TESTS' not in symbols and 'UNITY_STANDALONE' in symbols and
+              ({'DEVELOPMENT_BUILD', 'DEBUG', 'TRACE', 'UNITY_ASSERTIONS'} & symbols) == ({'DEVELOPMENT_BUILD', 'DEBUG', 'TRACE', 'UNITY_ASSERTIONS'} if modules else set()),
+              f'The symbols of a {build}: {sorted(symbols)}')
+    write(package / 'Runtime/a.cs')
+
     # Without a project that compiled the packages, and with an older package.
     editor.assemblies, editor.packages = None, {}
     errors, skips, text = compiled(repository, editor, out)
@@ -152,7 +170,7 @@ def the_package(folder: Path) -> None:
 
 
 def the_editor(folder: Path) -> None:
-    new, old = unity_compile.editor_symbols('7000.0.0a16'), unity_compile.editor_symbols('6000.3.30f1')
+    new, old = unity_compile.engine_symbols('7000.0.0a16'), unity_compile.engine_symbols('6000.3.30f1')
     check({'UNITY_7000', 'UNITY_7000_0', 'UNITY_7000_0_0', 'UNITY_7000_0_OR_NEWER', 'UNITY_6000_7_OR_NEWER', 'UNITY_5_3_OR_NEWER', 'UNITY_EDITOR'} <= new
           and not {'UNITY_6000', 'UNITY_7000_1_OR_NEWER'} & new, f'The symbols of 7.0: {sorted(new)}')
     check({'UNITY_6000_3_30', 'UNITY_6000_0_OR_NEWER', 'UNITY_6000_3_OR_NEWER', 'UNITY_2023_3_OR_NEWER'} <= old and 'UNITY_6000_4_OR_NEWER' not in old, f'The symbols of 6.3: {sorted(old)}')
@@ -168,6 +186,10 @@ def the_editor(folder: Path) -> None:
         program = 'dotnet.exe' if processes.WINDOWS else 'dotnet'
         data = unity_project.editor_data('7000.0.0b2')
         write(data / 'DotNetSdk' / program), write(data / 'DotNetSdk/sdk/10.0.1/Roslyn/bincore/csc.dll')
+        support = data / 'PlaybackEngines' / f"{'Windows' if processes.WINDOWS else 'Mac' if processes.MAC else 'Linux'}StandaloneSupport" / 'Variations'
+        check(Editor.open('7000.0.0b2', unity_compile.PLAYER).player is None, 'Player support is found without any.')
+        write(support / 'il2cpp/Managed/UnityEngine.CoreModule.dll'), write(support / 'coreclr/Managed/UnityEngine.CoreModule.dll')
+        check(Editor.open('7000.0.0b2', unity_compile.PLAYER).player == support / 'coreclr/Managed', 'The engine modules of the player are not found.')
         check(Editor.open('7000.0.0b2').compiler[1].endswith('csc.dll') and Editor.open('7000.0.0b2').assemblies is None, 'The compiler of 7.0 is not found.')
         # The current template first, else the newest that is whole; one that is being built never counts.
         for stamp in ('20260101-000000', '20260102-000000', '20260103-000000.building'):
