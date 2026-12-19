@@ -4,7 +4,7 @@
 
 A folder is searched for .lfxproj, .lfxgroup and .lfxmodule files (not through links). Only these nodes change: the
 "proceduralState" and "stage_..." parameters become a child graph and a few plain parameters, and the wires to their
-stage pins get the new pin names. The saved edit history is converted with the document. The script needs no other file. Every other byte, the line endings and a byte order mark stay. Nodes that were never edited
+stage pins get the new pin names. Only exposed values are pins now: the script exposes those with a wire. The saved edit history is converted with the document. The script needs no other file. Every other byte, the line endings and a byte order mark stay. Nodes that were never edited
 stay as they are. All files are checked before one is written: a file this script cannot convert stops the run. Running
 it again changes nothing. Very old steps of a long edit history are saved compressed and cannot be converted: such a
 file needs --drop-history, which keeps the document and forgets its undo steps. Keep a copy of the projects, as with any conversion.
@@ -182,8 +182,8 @@ def whole(value, what):
     return int(value)
 
 
-def graph_of(recipe, owner):
-    """ProceduralPixelGraph.FromRecipe, with every stage id made the owner's own."""
+def graph_of(recipe, owner, wired):
+    """ProceduralPixelGraph.FromRecipe, with every stage id made the owner's own. `wired`: the (stage, value) pins to expose."""
     operations = recipe.get("operations") or []
     ids = [stage_id(owner, operation["id"]) for operation in operations]
     columns, rows, nodes, edges = [0] * (len(ids) + 1), {}, [], []
@@ -217,7 +217,7 @@ def graph_of(recipe, owner):
             if source:
                 wire(ids[source - 1], ids[index], port)
                 columns[index + 1] = max(columns[index + 1], columns[source] + 1)
-        parameters, at = [], 0
+        parameters, at, exposed = [], 0, []
         for name, kind_name, label in items:
             if name == "seed":
                 seed = operation.get("seed", 1)
@@ -231,8 +231,12 @@ def graph_of(recipe, owner):
             elif kind_name == "vector4":
                 value, at = values[at:at + 4], at + 4
             else:
+                if (guid(operation["id"]), at) in wired:
+                    exposed.append(name)
                 value, at = whole(values[at], label) if kind_name == "int" else values[at], at + 1
             parameters.append(parameter(name, kind_name, value))
+        if exposed:
+            parameters.append(parameter("exposed", "string", ",".join(exposed)))
         node(ids[index], node_kind, (operation.get("name") or "").strip() and operation["name"] or node_name,
              columns[index + 1], parameters)
 
@@ -305,11 +309,15 @@ class Converter:
             self.visit(nested)
 
     def graph(self, graph):
-        owners = {}
+        owners, pins = {}, {}
+        for edge in graph.items("connections"):
+            match = WIRE.match(edge.text("targetPortId") or "")
+            if match and edge.text("targetNodeId"):
+                pins.setdefault(guid(edge.text("targetNodeId")), set()).add((guid(match.group(1)), int(match.group(2))))
         for node in graph.items("nodes"):
             kind = node.text("kind")
             if kind in TEXTURE | MATERIAL:
-                owners[guid(node.text("id"))] = self.owner(node, kind in MATERIAL)
+                owners[guid(node.text("id"))] = self.owner(node, kind in MATERIAL, pins.get(guid(node.text("id")), set()))
             elif node.get("childGraph") is not None:
                 self.graph(node.get("childGraph"))
         for edge in graph.items("connections"):
@@ -323,17 +331,17 @@ class Converter:
             if new:
                 self.replace(edge.get("targetPortId"), f"stage_{uuid.UUID(new).hex}_p{match.group(2)}")
 
-    def owner(self, node, material):
-        """Converts one node. The result maps its old stage ids to the new node ids."""
+    def owner(self, node, material, wired):
+        """Converts one node; `wired` are its stage pins with a wire. The result maps its old stage ids to the new node ids."""
         identity = guid(node.text("id"))
         saved = {item.text("id"): item for item in node.items("parameters")}
         state = saved["proceduralState"].get("value") if "proceduralState" in saved else None
         recipe = lower(json.loads(state.data)) if state is not None and state.data else default_recipe(material)
         ids = {guid(operation["id"]): stage_id(identity, operation["id"]) for operation in recipe["operations"]}
         edited = "proceduralState" in saved or any(name.startswith("stage_") for name in saved)
-        if not edited:
+        if not edited and (node.get("childGraph") is not None or not wired & {(stage, value) for stage in ids for value in range(12)}):
             # Converted before, or never edited: the editor gives it the default graph when it opens the file.
-            return ids if node.get("childGraph") is None else {}
+            return {}
         if node.get("childGraph") is not None:
             raise Refused(f"'{node.text('name')}' has both a stage list and a graph")
         for operation in recipe["operations"]:
@@ -341,7 +349,7 @@ class Converter:
                 override = saved.get(f"stage_{uuid.UUID(operation['id']).hex}_{block}")
                 if override is not None:
                     operation["values"][block * 4:block * 4 + 4] = override.get("value").plain()
-        child = graph_of(recipe, identity)
+        child = graph_of(recipe, identity, wired)
         parameters = [parameter(item.text("id"), item.text("type"), item.get("value").plain())
                       for name, item in saved.items() if name != "proceduralState" and not name.startswith("stage_")]
         parameters.append(parameter("resolution", "int", recipe.get("resolution", 256)))

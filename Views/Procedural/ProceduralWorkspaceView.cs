@@ -580,7 +580,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         parent.Children.Add(new TextBlock { Text = label });
         parent.Children.Add(box);
     }
-    private void Number(Panel parent, string label, float value, Action<float> set)
+    private void Number(Panel parent, string label, float value, Action<float> set, Control? side = null)
     {
         var box = new TextBox { Text = value.ToString("G9", CultureInfo.InvariantCulture), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26, Height = 26 };
         var committed = value;
@@ -614,7 +614,23 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis });
         Grid.SetColumn(box, 1);
         row.Children.Add(box);
+        if (side is not null)
+        {
+            row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            Grid.SetColumn(side, 2);
+            row.Children.Add(side);
+        }
         parent.Children.Add(row);
+    }
+    // #114: a value is a pin of the Texture or Material node only if it is exposed.
+    private Button ExposeButton(string label, bool exposed, Action<bool> set)
+    {
+        var button = Controls.ParameterEditorHost.CreateActionButton("ExposePin", Models.Appearance.EditorIcon.Pin);
+        if (exposed) button.Bind(ForegroundProperty, button.GetResourceObservable("EffectSelectionBorderBrush"));
+        Avalonia.Automation.AutomationProperties.SetName(button, $"{T("ExposePin")}: {label}");
+        ToolTip.SetTip(button, T(exposed ? "HidePinHelp" : "ExposePinHelp"));
+        button.Click += (_, _) => set(!exposed);
+        return button;
     }
     private void TextField(Panel parent, string label, string? value, string placeholder, Action<string> set)
     {
@@ -839,11 +855,16 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     var parameter = Model ? ModelParameter(kind, j) : PixelParameter(kind, j);
                     if (parameter is null || !Model && kind is 28 or 44 or 45 && j == 0 || Model && (j == 15 || j >= 12 && (r.Modifiers[index].Flags & 2) == 0)) continue;
                     var component = j;
-                    Number(stage, parameter is null ? T("Value") + " " + j : T("Parameter." + parameter), data[j], v =>
+                    var label = parameter is null ? T("Value") + " " + j : T("Parameter." + parameter);
+                    Number(stage, label, data[j], v =>
                     {
                         if (Model) Modify(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });
                         else Pixel(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });
-                    });
+                    }, Model || !ProceduralResourceSchema.CanExpose((uint)kind, j) ? null
+                        : ExposeButton(label, ProceduralResourceSchema.IsOuterPin(r.Operations[index], j), exposed => Pixel(slot, x => x with
+                        {
+                            Exposed = exposed ? x.Exposed | 1u << component : x.Exposed & ~(1u << component)
+                        })));
                 }
             }
             Card(T("Result"), -2, subtitle: StageSummary(r, -2));

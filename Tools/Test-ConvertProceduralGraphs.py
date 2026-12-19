@@ -84,6 +84,7 @@ class Convert(unittest.TestCase):
         self.assertEqual(values["seed"], 3000000000 - (1 << 32))
         self.assertIn(7, values.values())     # the value saved beside the stage list wins
         self.assertEqual(document["Connections"][0]["TargetPortId"], f"stage_{noise['Id'].replace('-', '')}_p0")
+        self.assertEqual(values["exposed"], "frequencyU")     # the value with the wire, and no other
         link = next(item["Value"] for item in tint["Parameters"] if item["Id"] == "link")
         self.assertEqual(json.loads(renderer["Parameters"][0]["Value"])[0]["parameterId"], link)
         self.assertEqual({item["Id"]: item["Value"] for item in owner["Parameters"]},
@@ -104,6 +105,16 @@ class Convert(unittest.TestCase):
         self.check(document["History"]["Entries"][0]["State"])
         self.assertIn("0 of 1 files changed", run(self.folder).stdout)
         self.assertEqual(path.read_bytes(), data)
+
+    def test_unedited_texture_with_a_wire(self):
+        document = {"Nodes": [{"Id": OWNER, "Kind": "ProceduralTexture", "Name": "T", "Parameters": []}], "Connections": [
+            {"SourceNodeId": READER, "TargetNodeId": OWNER, "TargetPortId": "stage_89e9b18d9ea248c0bb26a89000000011_p2"}]}
+        path = self.write("a.lfxproj", document)
+        self.assertIn("1 of 1 files changed", run(path).stdout)
+        changed = json.loads(path.read_text(encoding="utf-8"))
+        radial = changed["Nodes"][0]["ChildGraph"]["Nodes"][0]
+        self.assertEqual(radial["Parameters"][-1], {"Id": "exposed", "Type": "string", "Value": "scale"})
+        self.assertEqual(changed["Connections"][0]["TargetPortId"], f"stage_{radial['Id'].replace('-', '')}_p2")
 
     def test_compressed_history(self):
         path = self.write("a.lfxproj", project([{"Id": "a", "Count": 1, "Data": "AAAA"}]), newline="\n")

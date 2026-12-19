@@ -67,7 +67,8 @@ All of these follow the same rule.
   is converted with `python Tools/Convert-GpuOperatorNames.py <project or folder>`.
 - **Procedural Textures and Materials (#114)** are stored as a child graph of image nodes plus `resolution` (a material
   also `blend`, `emission`, `doubleSided`). Never edited ones have no graph and get the default one when the project
-  opens. A project that still has the older stage list (`proceduralState`) is refused, and converted with
+  opens. An image node's `exposed` parameter names the values that are pins of the Texture or Material; a wire to another
+  value is an error. A project that still has the older stage list (`proceduralState`) is refused, and converted with
   `python Tools/Convert-ProceduralGraphs.py <project or folder>`. The compiled package format did not change.
 - **Topology settings** name their feature with `kind`; the version does not encode it.
 - **Render configuration** carries `renderView` per scope (absent = `Game`; #127).

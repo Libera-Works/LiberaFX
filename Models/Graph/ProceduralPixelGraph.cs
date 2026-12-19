@@ -14,6 +14,8 @@ public static class ProceduralPixelGraph
     public const string OperatorPrefix = "libera.nodes.image/";
     public const string ResultKind = "ImageResult";
     public const string StateParameter = "proceduralState";
+    /// <summary>The values of an image node that are pins of its Texture or Material: their parameter ids, with commas.</summary>
+    public const string ExposedParameter = "exposed";
     private const string Lanes = "rgba";
     private const string ComposeInputs = "xyzw";
     private static readonly Guid ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
@@ -245,6 +247,13 @@ public static class ProceduralPixelGraph
         }
     }
 
+    internal static NodeParameterDefinition Exposure() =>
+        new(ExposedParameter, "Exposed", "string", JsonSerializer.SerializeToElement("")) { Hidden = true };
+
+    private static IEnumerable<(string Id, uint Bit)> Exposable(uint kind) => Enumerable.Range(0, 12)
+        .Where(index => ProceduralResourceSchema.CanExpose(kind, index))
+        .Select(index => (ParameterId(ProceduralResourceSchema.PixelParameterName((int)kind, index)!), 1u << index));
+
     private static ProceduralPixelOperation Operation(GraphNodeSnapshot node, GraphNodeDefinition definition, uint kind)
     {
         var values = new float[12];
@@ -255,8 +264,10 @@ public static class ProceduralPixelGraph
             for (var block = 0; block < ParticleParamBlocks.Length; block++)
                 Read(node.Parameters, definition, ParticleParamBlocks[block]).EnumerateArray().Select(value => value.GetSingle())
                     .ToArray().CopyTo(values, block * 4);
+        var exposed = (Read(node.Parameters, definition, ExposedParameter).GetString() ?? "").Split(',');
         return new()
         {
+            Exposed = Exposable(kind).Where(value => exposed.Contains(value.Id)).Aggregate(0u, (bits, value) => bits | value.Bit),
             Id = node.Id,
             Name = node.Name == definition.Name ? null : node.Name,
             Kind = kind,
@@ -288,6 +299,8 @@ public static class ProceduralPixelGraph
                 result.Add(Value(ParticleParamBlocks[block], "vector4", op.Values.Skip(block * 4).Take(4).ToArray()));
         }
         if (definition.Parameters.Any(parameter => parameter.Id == "seed")) result.Add(Value("seed", "int", unchecked((int)op.Seed)));
+        var exposed = string.Join(',', Exposable(op.Kind).Where(value => (op.Exposed & value.Bit) != 0).Select(value => value.Id));
+        if (exposed.Length > 0) result.Add(Value(ExposedParameter, "string", exposed));
         return result.ToArray();
     }
 

@@ -33,6 +33,8 @@ public sealed record ProceduralPixelOperation
     /// </summary>
     [JsonIgnore] public Guid LinkId { get; init; }
     [JsonIgnore] public Guid Link => LinkId == Guid.Empty ? Id : LinkId;
+    /// <summary>One bit for each value that is a pin of the Texture or Material node ("Expose as pin").</summary>
+    [JsonIgnore] public uint Exposed { get; init; }
     public float[] Values { get; init; } = new float[12];
 }
 
@@ -509,12 +511,11 @@ public static class ProceduralResourceSchema
         return index < names.Length ? names[index] : null;
     }
 
-    /// <summary>
-    /// Whether a value of an image node is a pin of its Procedural Texture or Material. Every named value is one, except
-    /// a texture slot (#114: the one place that decides it, so "only exposed values" is a change here).
-    /// </summary>
-    public static bool IsOuterPin(ProceduralPixelOperation op, int index) =>
-        !SamplesTexture(op.Kind) && PixelParameterName((int)op.Kind, index) is not null;
+    /// <summary>Whether a value of an image node can be a pin of its Procedural Texture or Material: all but a texture slot.</summary>
+    public static bool CanExpose(uint kind, int index) => !SamplesTexture(kind) && PixelParameterName((int)kind, index) is not null;
+
+    /// <summary>Whether a value of an image node is a pin of its Procedural Texture or Material: only if the user exposed it.</summary>
+    public static bool IsOuterPin(ProceduralPixelOperation op, int index) => CanExpose(op.Kind, index) && (op.Exposed >> index & 1) != 0;
 
     /// <summary>A producer with the pins of its stages. A Texture's and Material's come from their graph (<paramref name="child"/>).</summary>
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters,
@@ -549,7 +550,7 @@ public static class ProceduralResourceSchema
                 !usedSlots.Contains(slot));
         }
         var values = definition.Parameters.ToList();
-        void Add(Guid id, float[] data, string label, Func<int, string?> nameOf, int maxBlocks)
+        void Add(Guid id, float[] data, string label, Func<int, string?> nameOf, int maxBlocks, Func<int, bool>? isPin = null)
         {
             var firstScalar = true;
             for (var block = 0; block < Math.Min(data.Length / 4, maxBlocks); ++block)
@@ -568,7 +569,7 @@ public static class ProceduralResourceSchema
                     for (var c = 0; c < 4; ++c)
                     {
                         var j = block * 4 + c;
-                        if (nameOf(j) is not { } slotName) continue;
+                        if (nameOf(j) is not { } slotName || isPin?.Invoke(j) == false) continue;
                         ports.Add(new(ScalarPort(id, j), slotName, "Float",
                             GroupHeader: firstScalar ? label : null)
                         {
@@ -594,7 +595,7 @@ public static class ProceduralResourceSchema
         {
             var label = string.IsNullOrWhiteSpace(op.Name) ? PixelNames[op.Kind] : op.Name.Trim();
             Add(op.Id, op.Values, $"{index + 1}. {label}",
-                j => IsOuterPin(op, j) ? PixelParameterName((int)op.Kind, j) : null, 3);
+                j => CanExpose(op.Kind, j) ? PixelParameterName((int)op.Kind, j) : null, 3, j => IsOuterPin(op, j));
         }
         return definition with { InputPorts = ports, Parameters = values };
     }

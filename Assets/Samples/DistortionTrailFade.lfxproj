@@ -131,6 +131,11 @@
                 "Id": "alpha",
                 "Type": "float",
                 "Value": 1
+              },
+              {
+                "Id": "exposed",
+                "Type": "string",
+                "Value": "red,green,blue,alpha"
               }
             ],
             "GroupAsset": null,
@@ -1293,6 +1298,11 @@
                 "Id": "strength",
                 "Type": "float",
                 "Value": 0.03
+              },
+              {
+                "Id": "exposed",
+                "Type": "string",
+                "Value": "strength"
               }
             ],
             "GroupAsset": null,
@@ -1773,6 +1783,11 @@
                         "Id": "alpha",
                         "Type": "float",
                         "Value": 1
+                      },
+                      {
+                        "Id": "exposed",
+                        "Type": "string",
+                        "Value": "red,green,blue,alpha"
                       }
                     ],
                     "GroupAsset": null,
@@ -2944,6 +2959,11 @@
                         "Id": "strength",
                         "Type": "float",
                         "Value": 0.03
+                      },
+                      {
+                        "Id": "exposed",
+                        "Type": "string",
+                        "Value": "strength"
                       }
                     ],
                     "GroupAsset": null,

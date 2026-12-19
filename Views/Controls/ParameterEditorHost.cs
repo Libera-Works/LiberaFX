@@ -228,7 +228,7 @@ public sealed class ParameterEditorHost : ContentControl
         return grid;
     }
 
-    private static IconButton CreateActionButton(string name, EditorIcon icon)
+    internal static IconButton CreateActionButton(string name, EditorIcon icon)
     {
         var button = new IconButton
         {

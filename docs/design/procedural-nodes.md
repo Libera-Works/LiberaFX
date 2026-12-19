@@ -375,6 +375,9 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 
 Why: with nodes there can be a hundred values, and only exposed ones tell us what can change while playing.
 
+**Answered on 2026-12-20: (a).** An image node keeps its choice in the hidden parameter `exposed` (parameter ids with
+commas). The script exposes the values that have a wire. Procedural Models keep every pin until #192 makes them graphs.
+
 **P2. In the stack, are Multiply, Saturate and Invert cards or calculations?** They are cards today.
 
 | | Option |
@@ -403,6 +406,9 @@ convert them once?**
 | (c) | No. Remove them from the test |
 
 Why: they are the best proof that the change lost nothing.
+
+**Answered on 2026-12-20: yes.** The 18 files with textures or materials are converted
+([past assets](past-assets.md)). The answer covers these files and this change only.
 
 **P5. What happens when a material has too many steps?**
 

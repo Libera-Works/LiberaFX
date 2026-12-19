@@ -51,7 +51,11 @@ This editor capture shows how to select a step and edit its settings. It shows t
    renderer directly.
 
 No imported engine mesh or image is required for these generated resources.
-Continuous numeric values can also be driven by graph connections.
+Continuous numeric values can also be driven by graph connections. A Procedural
+Model has a pin for each of them. A Procedural Texture or Material has a pin only
+for the values you expose: select the step, and in the Inspector click the pin
+icon right of the value (**Expose as pin**). Click it again to remove the pin and
+its wire.
 
 ## Play a sprite's flipbook in a Procedural Material
 

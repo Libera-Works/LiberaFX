@@ -170,9 +170,22 @@ internal static class ProceduralGraphTests
         graph.ApplyProceduralRecipe(material, recipe);
         var ring = recipe.Operations[1].Id;
         var pin = ProceduralResourceSchema.ScalarPort(ring, 0);
-        Require(material.Definition.InputPorts!.Any(port => port.Id == pin), "A stage's values must be pins of the node.");
+        string[] Pins() => graph.GetNode(material.Id).Definition.InputPorts!.Select(port => port.Id)
+            .Where(port => ProceduralResourceSchema.TryParseScalarPort(port, out _, out _)).ToArray();
+        Require(Pins().Length == 0 && !graph.TryConnectNodes(value, material, out _, targetPortId: pin), "A value must not be a pin before it is exposed.");
+        void Expose(uint exposed) => graph.ApplyProceduralRecipe(graph.GetNode(material.Id), recipe with
+        {
+            Operations = recipe.Operations.Select(op => op.Id == ring ? op with { Exposed = exposed } : op).ToArray()
+        });
+        Expose(0b101);
+        Require(Pins() is [var radius, var strength] && radius == pin && strength == ProceduralResourceSchema.ScalarPort(ring, 2),
+            "Only the exposed values must be pins.");
+        material = graph.GetNode(material.Id);
         Require(graph.TryConnectNodes(value, material, out var problem, targetPortId: pin), problem ?? "The pin must take a wire.");
         var before = graph.CreateSnapshot();
+        Expose(0b100);
+        Require(graph.Connections.Count == 0 && Pins().Length == 1, "Hiding a pin must remove its wire.");
+        Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo must bring the pin and its wire back.");
         graph.ApplyProceduralRecipe(graph.GetNode(material.Id), ProceduralResourceSchema.Default("ProceduralMaterial") with { Emission = 3 });
         Require(graph.Connections.Count == 0 && ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single(node => node.Id == material.Id)).Emission == 3,
             "Removing a stage must remove the wires to its pins.");
@@ -183,7 +196,9 @@ internal static class ProceduralGraphTests
     private static void Copies()
     {
         var recipe = ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset);
+        recipe = recipe with { Operations = recipe.Operations.Select((op, index) => index == 1 ? op with { Exposed = 1 << 2 } : op).ToArray() };
         var material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), recipe, ownStages: false);
+        Require(ProceduralResourceSchema.ReadEffective(material).Operations.Select(op => op.Exposed).SequenceEqual(recipe.Operations.Select(op => op.Exposed)), "The graph must keep what is exposed.");
         var value = Node("Float");
         var pin = ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(material.Id, recipe.Operations[1].Id), 2);
         var source = new GraphSnapshot([value, material], [new(value.Id, material.Id, pin, null)]);

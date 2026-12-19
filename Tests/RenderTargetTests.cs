@@ -522,10 +522,14 @@ public static class RenderTargetTests
             ProceduralResourceSchema.PixelParameterName((int)ring.Kind, 2) == "Strength",
             "Radius 0.65, Width 0.25, Strength 0.03 UV units, named so their pins drive them.");
         var material = RingMaterial();
-        var effective = ProceduralResourceSchema.Effective(GraphNodeDefinition.Find(material.Kind)!, material.Parameters, material.ChildGraph);
+        var exposed = ProceduralPixelGraph.WithRecipe(material, recipe with
+        {
+            Operations = recipe.Operations.Select(op => op.Id == ring.Id ? op with { Exposed = 0b111 } : op).ToArray()
+        });
+        var effective = ProceduralResourceSchema.Effective(GraphNodeDefinition.Find(exposed.Kind)!, exposed.Parameters, exposed.ChildGraph);
         Require(effective.InputPorts!.Count(port => port.Id.StartsWith("stage_", StringComparison.Ordinal) &&
                 port.Id.Contains(ring.Id.ToString("N"), StringComparison.Ordinal)) == 3,
-            "The ring's Radius / Width / Strength are material inputs.");
+            "The ring's Radius / Width / Strength can be material inputs.");
 
         foreach (var (u, v, alpha) in new[] { (0.5, 0.5, 1.0), (0.5 + 0.65 / 2, 0.5, 1.0), (0.3, 0.2, 1.0), (0.75, 0.9, 0.5), (0.95, 0.95, 1.0), (0.42, 0.61, 0.25) })
         {

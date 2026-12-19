@@ -58,7 +58,7 @@ public static partial class ParticleSamples
         var constant = new Guid("5f1a3c2e-7b84-4d1e-9a3f-1c0b2d4e6f01");
         var fadeRecipe = ProceduralResourceSchema.Default("ProceduralMaterial") with
         {
-            Operations = [new() { Id = constant, Kind = 1, Values = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0] }],
+            Operations = [new() { Id = constant, Kind = 1, Exposed = 0b1111, Values = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0] }],
             OutputRegister = 1,
             OutputChannels = [new() { Register = 1, Channel = 0 }, new() { Register = 1, Channel = 1 },
                 new() { Register = 1, Channel = 2 }, new() { Register = 1, Channel = 3 }]
@@ -87,8 +87,12 @@ public static partial class ParticleSamples
         };
         var trail = root.AddChild(DirectDrawSchema.KindName, "Trail quad", trailChild);
         var ringRecipe = ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset);
-        var ring = root.AddPixels("ProceduralMaterial", "Distortion Ring (built-in)", ringRecipe);
         var ringStage = ringRecipe.Operations.Single(op => op.Kind == ProceduralResourceSchema.DistortionRingKind).Id;
+        ringRecipe = ringRecipe with
+        {
+            Operations = ringRecipe.Operations.Select(op => op.Id == ringStage ? op with { Exposed = 1 << 2 } : op).ToArray()
+        };
+        var ring = root.AddPixels("ProceduralMaterial", "Distortion Ring (built-in)", ringRecipe);
         root.Wire(strength, ring, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(ring, ringStage), 2));
         root.Wire(ring, trail, DirectDrawSchema.SpriteMaterialPin(trailChild)!, "value");
         root.Comment("Distortion Trail Fade: set the Distortion slot's Clear to InUse (Settings > Render Targets, and the " +
