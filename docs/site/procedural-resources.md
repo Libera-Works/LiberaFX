@@ -57,6 +57,31 @@ for the values you expose: select the step, and in the Inspector click the pin
 icon right of the value (**Expose as pin**). Click it again to remove the pin and
 its wire.
 
+## Show a texture or material as Stack or Nodes {#stack-and-nodes}
+
+A Procedural Texture or Material is one graph with two displays. The switch
+**Stack / Nodes** is at the top of the editor while the texture or material is open.
+
+* **Stack** shows the steps as cards from top to bottom. It is the quick way for
+  a few steps after each other.
+* **Nodes** shows the same steps as nodes and wires, each with a small picture of
+  its result. Use it to branch, to mix two results, or to read one result twice.
+
+An edit in one display is in the other at once. The choice is saved on the node, so
+it opens the same way next time. A new texture or material opens as Stack. The
+display never changes the result.
+
+In the stack:
+
+* A small round **Calculation** button stands for maths steps (Multiply, Power,
+  Saturate, Invert...) that are wired together. Click it to see and edit them in
+  Nodes.
+* A step marked **unused** does not reach the result. It stands below **Result**.
+* Below a name, `#3` means that the step reads step 3.
+
+In Nodes, the Inspector shows the resolution, the blend settings and the preview of
+the result while no node is selected.
+
 ## Play a sprite's flipbook in a Procedural Material
 
 A Procedural Material on a Sprite renderer shows its whole texture until it reads

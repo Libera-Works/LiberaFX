@@ -485,6 +485,11 @@ public sealed record GraphNodeDefinition(
     /// libera.nodes.image/Ring; ProceduralPixelGraph.Operator). Null: not an image node.
     /// </summary>
     public string? PixelOperator { get; init; }
+    /// <summary>
+    /// #114: in an owner with a card graph (CardGraph) this node is a small calculation, not a card of its own: the stack
+    /// draws connected calculations as one chip (node JSON "calculation").
+    /// </summary>
+    public bool IsCalculation { get; init; }
     /// <summary>#121: where the node is usable (node JSON "places", node-availability.md). Default: the default places.</summary>
     public NodePlaces Places { get; init; } = NodePlaces.Default;
     /// <summary>Graph layers some place of this node belongs to (world-layers.md §6.2): effect, field, topology, attribute.</summary>
@@ -911,6 +916,7 @@ public sealed record GraphNodeDefinition(
             Keywords = ParseKeywords(node.Keywords),
             RendererTarget = node.RendererTarget,
             PixelOperator = node.PixelOperator,
+            IsCalculation = node.Calculation,
             Places = NodePlaces.Parse(node.Places, renderer: !string.IsNullOrEmpty(node.RendererTarget)),
             RenderGraph = renderGraph,
             RendererCards = cards,
@@ -960,6 +966,7 @@ public sealed record GraphNodeDefinition(
         public List<string>? Keywords { get; set; }
         public string? RendererTarget { get; set; }
         public string? PixelOperator { get; set; }
+        public bool Calculation { get; set; }
         public JsonElement Places { get; set; }
         public string? PortType { get; set; }
         public string? PortCategory { get; set; }

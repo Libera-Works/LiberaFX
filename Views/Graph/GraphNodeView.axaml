@@ -357,6 +357,19 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Border>
+            <StackPanel Grid.Row="5" Margin="8,0,8,8" Spacing="3" IsVisible="{Binding HasPicture}">
+                <Border HorizontalAlignment="Center" Width="96" Height="96" CornerRadius="3" ClipToBounds="True"
+                        BorderThickness="1" BorderBrush="{DynamicResource EffectBorderBrush}"
+                        AutomationProperties.Name="{DynamicResource Text.Procedural.NodePicture}">
+                    <Grid>
+                        <viewsControls:ColorSwatch Color="Transparent" />
+                        <Image x:Name="NodePicture" Source="{Binding Picture}" Stretch="Uniform" />
+                    </Grid>
+                </Border>
+                <TextBlock Text="{Binding PictureProblem}" IsVisible="{Binding HasPictureProblem}" TextWrapping="Wrap"
+                           FontSize="{DynamicResource EditorSmallFontSize}"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+            </StackPanel>
             <Grid Grid.Row="5" IsVisible="{Binding IsInlineExpanded}" RowDefinitions="*,Auto">
                 <viewsGraph:InlineGraphHost Height="{Binding InlineHeight}" ClipToBounds="True" />
                 <Border Grid.Row="1" HorizontalAlignment="Right" Padding="6,1" Background="Transparent"

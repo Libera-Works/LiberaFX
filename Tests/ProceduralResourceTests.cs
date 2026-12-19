@@ -136,10 +136,9 @@ internal static class ProceduralResourceTests
         {
             window.Show(); workspace.Open(graph, material.Id); Dispatcher.UIThread.RunJobs();
             var flow = workspace.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "FlowPanel");
-            var targetTitle = "6. " + LocalizationService.Shared.Get("Procedural.Pixel.ComposeVector4");
-            flow.Children.OfType<Button>().Single(b =>
-                    Avalonia.Automation.AutomationProperties.GetName(b) == targetTitle || Equals(b.Content, targetTitle))
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            // Compose Vector4 is a calculation: the stack shows it in a chip, and it is selected here as Nodes selects it (#114).
+            Require(flow.Children.OfType<Button>().Any(b => b.Name == "CalculationChip"), "Compose Vector4 must be a calculation chip.");
+            workspace.SelectStage(compose.Id);
             Dispatcher.UIThread.RunJobs();
             var inspector = workspace.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "NodeInspector");
             var inputs = inspector.GetVisualDescendants().OfType<ComboBox>().ToArray();

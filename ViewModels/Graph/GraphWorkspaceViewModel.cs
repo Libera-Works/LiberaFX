@@ -607,6 +607,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             OnPropertyChanged(nameof(CanNavigateForward));
             RefreshContainingSpawnable();
             RefreshInlineReadOnlyState();
+            FollowCardDisplay();
         };
         }
 

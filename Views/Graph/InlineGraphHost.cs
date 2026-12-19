@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LiberaFx.Models.Graph;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Gpu;
 using LiberaFx.Views.Procedural;
@@ -102,7 +103,7 @@ public sealed class InlineGraphHost : ContentControl
             }
             return;
         }
-        if (node.IsProcedural)
+        if (node.IsProcedural && !(CardGraph.IsOwner(node.BaseDefinition.Kind) && CardGraph.OpensAsNodes(node.Parameters)))
         {
             if (_procedural is null)
             {

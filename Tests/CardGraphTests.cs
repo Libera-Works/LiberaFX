@@ -1,0 +1,194 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Graph;
+
+/// <summary>#114: one graph with two displays, Stack and Nodes: which cards and chips the stack shows, the switch, and edits in one seen in the other.</summary>
+internal static class CardGraphTests
+{
+    private const uint Uv = 0, Radial = 5, Ring = 6, Fractal = 13, Warp = 16, Multiply = 18, Power = 23, Saturate = 24, Invert = 25, Cellular = 11, ParticleParam = 38;
+
+    public static void Run()
+    {
+        Cells();
+        RandomCells();
+        Switching();
+        Screen();
+        Copies();
+        Console.WriteLine("Card graphs passed: cards and chips, the Stack / Nodes switch with undo, pictures, edits in both, copies.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static string Text(IEnumerable<CardGraph.Cell> cells) => string.Join(' ', cells.Select(cell =>
+        (cell.IsChip ? "[" + string.Join(',', cell.Rows) + "]" : string.Join(',', cell.Rows)) + (cell.Unused ? "-" : "") + (cell.Shared ? "+" : "")));
+
+    private static void Cells()
+    {
+        string Stack(string calculations, int[] outputs, params int[][] inputs) =>
+            Text(CardGraph.Stack(inputs, outputs, row => calculations[row] == 'c'));
+        Require(Stack("kcck", [3], [], [0], [1], [2]) == "0 [1,2] 3", "Connected calculations between two cards are one chip.");
+        Require(Stack("kckck", [4], [], [0], [1], [1, 2], [3]) == "0 [1]+ 2 [3] 4",
+            "A calculation before a card and one after it must be two chips, also when they are joined by a wire.");
+        Require(Stack("kkcck", [4], [], [], [0], [1], [2, 3]) == "0 1 [2] [3] 4", "Calculations that are not joined are two chips.");
+        Require(Stack("kkkc", [1], [], [], [0], [2]) == "1 0- 2- [3]-", "What does not reach the result comes last.");
+        Require(Stack("kc", [1], [], [0, 0]) == "0 [1]", "Reading one stage twice is one reader.");
+        var calculations = GraphNodeDefinition.All.Where(definition => definition.IsCalculation).ToArray();
+        Require(calculations.Length > 0 && calculations.All(definition => definition.PixelOperator is not null), "Only image nodes are calculations today.");
+        Require(new[] { "ImageMultiply", "ImageSaturate", "ImageInvert" }.All(kind => GraphNodeDefinition.Find(new(kind))!.IsCalculation) &&
+            new[] { "ImageRing", "ImageColorRamp", "ImageWarpUV", "ImageResult" }.All(kind => !GraphNodeDefinition.Find(new(kind))!.IsCalculation),
+            "Maths is a calculation, an image operation is a card.");
+    }
+
+    // Every row has one place, and every place comes after the places it reads.
+    private static void RandomCells()
+    {
+        var random = new Random(114);
+        for (var round = 0; round < 500; round++)
+        {
+            var count = random.Next(1, 33);
+            var inputs = Enumerable.Range(0, count).Select(row => (IReadOnlyList<int>)Enumerable.Range(0, random.Next(0, 4))
+                .Where(_ => row > 0).Select(_ => random.Next(row)).Distinct().ToArray()).ToArray();
+            var calculation = Enumerable.Range(0, count).Select(_ => random.Next(3) > 0).ToArray();
+            var stack = CardGraph.Stack(inputs, [random.Next(count)], row => calculation[row]);
+            Require(stack.SelectMany(cell => cell.Rows).Order().SequenceEqual(Enumerable.Range(0, count)), "Every stage must have one place.");
+            var seen = new HashSet<int>();
+            foreach (var cell in stack)
+            {
+                Require(cell.Rows.SelectMany(row => inputs[row]).All(source => seen.Contains(source) || cell.Rows.Contains(source)),
+                    "A card must come after what it reads: " + Text(stack));
+                Require(cell.IsChip ? cell.Rows.All(row => calculation[row]) : cell.Rows.Count == 1 && !calculation[cell.Rows[0]], "Only calculations are in chips.");
+                seen.UnionWith(cell.Rows);
+            }
+        }
+    }
+
+    private static ProceduralPixelOperation Op(uint kind, uint a = 0, uint b = 0) => ProceduralResourceSchema.CreatePixel(kind, 0) with { InputA = a, InputB = b };
+
+    private static ProceduralRecipe Branched() => new()
+    {
+        OutputRegister = 7, Operations = [Op(Fractal), Op(Warp, 0, 1), Op(Ring, 2), Op(Radial), Op(Multiply, 3, 4), Op(Power, 5), Op(Multiply, 6, 1), Op(Cellular)]
+    };
+
+    private static string Program(GraphWorkspaceViewModel graph, Guid id)
+    {
+        var node = graph.CreateSnapshot().Nodes.Single(item => item.Id == id);
+        return ProceduralDefinitionWriter.Encode(ProceduralResourceSchema.Name(node.Kind)!,
+            ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node)), node, Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
+    }
+
+    private static void Switching()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var id = graph.CreateNode(new("ProceduralTexture"), 0, 0).Id;
+        graph.ApplyProceduralRecipe(graph.GetNode(id), Branched());
+        Require(!CardGraph.OpensAsNodes(graph.GetNode(id).Parameters), "A new texture opens as Stack.");
+        var before = Program(graph, id);
+        graph.OpenCardDisplay(graph.GetNode(id), true);
+        Require(graph.IsCardGraph && graph.HasCardDisplays && graph.GraphPath.SequenceEqual([id]) && graph.Nodes.Count == 9, "Nodes must show the texture's own graph.");
+        Require(Program(graph, id) == before, "The display must not be part of the program.");
+        var node = graph.CreateNode(new("ImageRing"), 900, 900);
+        Require(graph.Nodes.Contains(node), "An image node can be added in Nodes.");
+        graph.NavigateToGraph(0);
+        Require(CardGraph.OpensAsNodes(graph.GetNode(id).Parameters), "The choice must stay on the node.");
+        Require(ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single()).Operations.Any(op => op.Id == node.Id), "The stack must show a node added in Nodes.");
+        graph.OpenProceduralEditor(graph.GetNode(id));
+        Require(graph.IsCardGraph, "The node must open with its last display.");
+        // A stage edit keeps the choice.
+        graph.NavigateToGraph(0);
+        graph.ApplyProceduralRecipe(graph.GetNode(id), Branched() with { Resolution = 64 });
+        Require(CardGraph.OpensAsNodes(graph.GetNode(id).Parameters), "An edit in the stack must keep the choice.");
+    }
+
+    private static void Pump(Window window, Func<bool> done)
+    {
+        var until = DateTime.UtcNow.AddSeconds(15);
+        do { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Thread.Sleep(5); } while (!done() && DateTime.UtcNow < until);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+    }
+
+    private static void Screen()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var id = graph.CreateNode(new("ProceduralTexture"), 0, 0).Id;
+        var value = graph.CreateNode(GraphNodeKind.Float, -300, 0).Id;
+        graph.ApplyProceduralRecipe(graph.GetNode(id), Branched());
+        var ring = ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single(node => node.Id == id)).Operations[2].Id;
+        var pin = ProceduralResourceSchema.ScalarPort(ring, 2);
+        Require(graph.TryConnectNodes(graph.GetNode(value), graph.GetNode(id), out var problem, targetPortId: pin), problem ?? "The pin must take a wire.");
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Content = view, Width = 1300, Height = 900 };
+        window.Show();
+        try
+        {
+            graph.OpenProceduralEditor(graph.GetNode(id));
+            Pump(window, () => graph.IsCardStackOpen);
+            Button[] Chips() => view.GetVisualDescendants().OfType<Button>().Where(button => button.Name == "CalculationChip").ToArray();
+            Require(graph is { IsCardStackOpen: true, HasCardDisplays: true, IsCardGraph: false } && Chips().Length == 1, "The stack must show its three calculations as one chip.");
+            Chips()[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(window, () => graph.IsCardGraph);
+            Require(graph is { IsCardGraph: true, IsCardStackOpen: false } && graph.SelectedNodes.Count == 3 &&
+                graph.SelectedNodes.All(node => node.BaseDefinition.IsCalculation), "A click on the chip must show its nodes, selected, in Nodes.");
+            Pump(window, () => graph.Nodes.All(node => node.Picture is not null));
+            Require(graph.Nodes.All(node => node is { HasPicture: true, Picture: not null, HasPictureProblem: false }), "Every image node must show its result.");
+            // Only the picture of a node that changed, and of those after it, is drawn again.
+            var radial = graph.Nodes.Single(node => node.BaseDefinition.Kind.Value == "ImageRadial");
+            var multiply = graph.Nodes.Single(node => node.Id == graph.Connections.Single(edge => edge.Source == radial).Target.Id);
+            var (unchanged, changed) = (graph.GetNode(ring).Picture, multiply.Picture);
+            graph.SetParameter(radial, "scale", System.Text.Json.JsonSerializer.SerializeToElement(.2f));
+            Pump(window, () => !ReferenceEquals(multiply.Picture, changed));
+            Require(!ReferenceEquals(multiply.Picture, changed) && ReferenceEquals(graph.GetNode(ring).Picture, unchanged), "An edit must redraw what it changes, and only that.");
+            // Removing the stage an outside wire goes to removes the wire; one undo brings both back.
+            graph.DeleteNode(graph.GetNode(ring));
+            var snapshot = graph.CreateSnapshot();
+            Require(snapshot.Connections.Count == 0, "The wire to a pin of a removed node must go.");
+            Pump(window, () => multiply.Picture is not null);
+            Require(graph.History.Undo() && graph.CreateSnapshot().Connections.Count == 1, "Undo must bring the node and its outside wire back.");
+            graph.SelectNode(graph.GetNode(ring));
+            graph.SwitchCardDisplay(false);
+            Pump(window, () => graph.IsCardStackOpen);
+            Require(graph is { IsCardStackOpen: true, IsCardGraph: false } && graph.GraphPath.Count == 0 && Chips().Length == 1, "The switch must show the stack again.");
+            Require(graph.History.Undo(), "The switch is one step of the history.");
+            Pump(window, () => graph.IsCardGraph);
+            Require(graph.IsCardGraph, "Undo of the switch must show the display it brings back.");
+            Require(graph.History.Redo(), "The switch can be done again.");
+            Pump(window, () => graph.IsCardStackOpen);
+            Require(graph.IsCardStackOpen, "Redo must show the stack.");
+            graph.NavigateBack();
+            Pump(window, () => graph.IsCardGraph);
+            Require(graph.IsCardGraph, "Back must show the display that was open before.");
+        }
+        finally { window.Close(); }
+    }
+
+    private static void Copies()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var (first, second) = (graph.CreateNode(new("ProceduralMaterial"), 0, 0).Id, graph.CreateNode(new("ProceduralMaterial"), 0, 600).Id);
+        graph.ApplyProceduralRecipe(graph.GetNode(first), new() { Operations = [Op(ParticleParam), Op(Invert, 1), Op(Saturate, 2)], OutputRegister = 3 });
+        Guid[] Links(Guid owner) => ParticleMaterialBindings.Parameters(ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single(node => node.Id == owner)))
+            .Select(parameter => parameter.Id).ToArray();
+        var link = Links(first).Single();
+        var copied = graph.CreateSnapshot().Nodes.Single(node => node.Id == first).ChildGraph!;
+        copied = copied with { Nodes = copied.Nodes.Where(node => !ProceduralPixelGraph.IsResult(node.Kind)).ToArray(),
+            Connections = copied.Connections.Where(edge => edge.TargetPortId != "color").ToArray() };
+        graph.OpenCardDisplay(graph.GetNode(first), true);
+        graph.PasteSnapshot(copied, 0, 900);
+        Require(Links(first) is [var kept, var own] && kept == link && own != link, "A particle parameter copied beside its original needs its own link.");
+        graph.NavigateToGraph(0);
+        graph.OpenCardDisplay(graph.GetNode(second), true);
+        var count = graph.Nodes.Count;
+        graph.PasteSnapshot(copied, 0, 900);
+        Require(Links(second).Single() == link, "A particle parameter copied to another material keeps its link.");
+        Require(graph.Nodes.Count == count + 3, "Nodes copied to another material must be in its graph.");
+    }
+}

@@ -238,11 +238,12 @@ public sealed partial class GraphWorkspaceViewModel
                 } : newNode).ToArray()
             };
         }
+        var links = IsCardGraph ? Nodes.Select(node => ProceduralPixelGraph.LinkOf(node.Parameters)).OfType<Guid>().ToHashSet() : [];
         foreach (var original in snapshot.Nodes)
         {
             var replacement = nodesByOldId[original.Id];
-            replacement.SetParametersValue(ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
-                GpuParticleEditorService.RemapReferences(original, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds)));
+            replacement.SetParametersValue(ProceduralPixelGraph.WithOwnLink(replacement.Id, ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
+                GpuParticleEditorService.RemapReferences(original, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds)), links));
             if (original.ChildGraph is { } oldChild && replacement.ChildGraph is { } newChild)
                 replacement.SetChildGraphValue(RewriteNested(oldChild, newChild));
         }

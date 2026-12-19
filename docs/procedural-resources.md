@@ -40,6 +40,8 @@ Node parameter definitions accept `"hidden": true`. Such parameters remain persi
 
 Procedural producers use the bounded `proceduralState` parameter type for their internal Flow data (maximum 64 KiB of recipe text). Earlier procedural snapshots using the `string` type remain readable. Numeric stage blocks are hidden parameters with stable input IDs and localized, readable port labels; the Flow inspector exposes their meaningful individual controls.
 
+`"calculation": true` on an image node says that the stack shows it as a calculation (a chip together with the calculations wired to it) and not as a card of its own. It only changes the display.
+
 ## Validation status
 
 Local checks passed on Windows for portable geometry and cache identity/lifetime; managed authoring, history, persistence and Flow editing; Unity 7000.0.0a16 with D3D11; Godot 4.7.2 with Vulkan; and Unreal 5.7 with D3D11. Engine checks captured generated models, animated frames and disappearance after Stop. Unity also verified actual GPU output identity, static dispatch suppression, independent animation and dependency lifetime. Exported-player/cook acceptance is not established by these editor-host checks.

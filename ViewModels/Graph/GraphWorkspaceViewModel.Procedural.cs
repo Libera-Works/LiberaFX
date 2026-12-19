@@ -10,8 +10,9 @@ public sealed partial class GraphWorkspaceViewModel
     public event EventHandler<Guid>? ProceduralEditorRequested;
     public void OpenProceduralEditor(GraphNodeViewModel node)
     {
-        if (Nodes.Contains(node) && ProceduralResourceSchema.IsMetadata(node.Definition.Kind))
-            _document.ProceduralEditorRequested?.Invoke(this, node.Id);
+        if (!Nodes.Contains(node) || !ProceduralResourceSchema.IsMetadata(node.Definition.Kind)) return;
+        if (CardGraph.IsOwner(node.BaseDefinition.Kind)) ShowCardGraph(node, CardGraph.OpensAsNodes(node.Parameters), null);
+        else _document.ProceduralEditorRequested?.Invoke(this, node.Id);
     }
 
     public void ApplyProceduralRecipe(GraphNodeViewModel node, ProceduralRecipe recipe)

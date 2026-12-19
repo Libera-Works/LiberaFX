@@ -1,6 +1,6 @@
 # Procedural nodes: one graph for textures, materials and, later, geometry (#114, #192)
 
-Status: plan, 2026-12-20. Nothing here is built. Questions for the user are in section 8 (P1 to P7).
+Status: plan, 2026-12-20. Stage 1 and a first version of stage 2 are built on branches and not landed. Questions for the user are in section 8 (P1 to P7).
 Builds on [procedural resources](../procedural-resources.md), [node availability](node-availability.md),
 [shared contracts](shared-contracts.md) (one operation table, node packs) and
 [Point Sets & Attributes](point-sets-attributes.md).
@@ -307,7 +307,7 @@ How to measure (quiet machine, through the local CI's `measure`, always ms per f
 - As built in stage 1: node ids are unique in a document, so the script and every copy give image nodes new ids (a hash
   of the owner's id and the old one). A Particle Param also has a hidden `link` value, the id that renderer links name it
   by. It stays the same in a copy of the material, so a particle wired to the copy keeps its links. From stage 2 on,
-  copying a Particle Param **inside one** graph must give the copy its own link.
+  copying a Particle Param **inside one** graph gives the copy its own link.
 - The script works as a single downloaded file: its table of image nodes is written by
   `python Tools/Test-ConvertProceduralGraphs.py --write-table`, and the same test fails when the table is out of date.
 - **What a project must do:** run the script once, open, export again. Old packages do not load.
@@ -356,6 +356,22 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | #309 (engine GPU particle files) | Engine GPU folders | Only stage 4, other files of the same plugins |
 | #315 (scripts to Python) | `Tools/`, test lists | New scripts are Python; small conflicts in lists |
 | #300 (material parameters) | Engine material files | Stage 4 waits until it lands |
+
+#### Stage 2 as built (first version, not landed)
+
+Each open answer is in one place: P1 in `ProceduralResourceSchema.IsOuterPin` (today's pins), P2 in the node JSON
+(`"calculation": true`), P3 in `CardGraph.OpensAsNodes`.
+
+- **Where a chip stands.** Connected calculations become one chip only if the same number of cards comes before them.
+  Without this rule a chip could need a card that needs the chip. So a calculation before a card and one after it are two
+  chips, also when a wire joins them. Used and unused calculations are never in one chip.
+- **Unused steps stand below Result**, without an arrow.
+- **Texture inputs need no new node.** Texture Sample with its slot is the input node.
+- **The owner's settings** (resolution, blend) are in the Inspector while no node is selected; the plan had no place for them.
+- **Undo** of a switch also shows the display it brings back.
+- **Not in yet:** Graph Groups inside an image graph (the compiler cannot read them), and adding or dragging a card in the
+  stack still works on rows and does not rewire as 2.1 says. Pictures on nodes are drawn at time 0. Chips have no colours
+  by value type until stage 5.
 
 ## 7. Considered and refused
 

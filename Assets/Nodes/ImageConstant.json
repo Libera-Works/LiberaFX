@@ -12,6 +12,7 @@
   "portCategory": "Parameter",
   "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
   "pixelOperator": "libera.nodes.image/Constant",
+  "calculation": true,
   "inputPorts": [],
   "outputPorts": [
     {"id": "value", "name": "Value", "portType": "FloatX4"}

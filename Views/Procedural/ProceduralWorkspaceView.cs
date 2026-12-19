@@ -138,6 +138,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         }
     }
     private readonly List<Button> _cards = [];
+    private readonly List<int> _cardRows = []; // the row each card shows
     private readonly HashSet<Guid> _expandedStages = [];
     private readonly Dictionary<Guid, StagePreviewSlot> _stagePreviewSlots = new();
     private static readonly Guid BaseStageId = Guid.Empty;
@@ -186,7 +187,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             ? string.Join(", ", Enumerable.Range(0, inputCount).Select(c =>
             {
                 var reg = ProceduralResourceSchema.PixelInput(op, c);
-                return reg == 0 ? T("Pixel.UV") : $"#{reg}";
+                return reg == 0 ? T("Pixel.UV") : $"#{Number((int)reg - 1)}";
             }))
             : "";
         var opDesc = StageDescription("PixelDesc." + ProceduralResourceSchema.PixelNames[op.Kind]);
@@ -194,8 +195,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         return string.IsNullOrEmpty(opDesc) ? inputs : $"{inputs} · {opDesc}";
     }
 
+    // A stage is named by the number of its card; the calculations of one chip share the chip's number.
+    private int[] _numbers = [];
+    private int Number(int row) => row < _numbers.Length ? _numbers[row] : row + 1;
     private string StageLabel(int index, string kindKey, string? customName) =>
-        $"{index + 1}. {(string.IsNullOrWhiteSpace(customName) ? T(kindKey) : customName.Trim())}";
+        $"{Number(index)}. {(string.IsNullOrWhiteSpace(customName) ? T(kindKey) : customName.Trim())}";
 
     private IReadOnlyList<string> StageBadges(ProceduralRecipe r, int index)
     {
@@ -239,9 +243,9 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         }
     }
 
-    private void Card(string text, int index, Guid? stageId = null, string? subtitle = null, IReadOnlyList<string>? badges = null)
+    private void Card(string text, int index, Guid? stageId = null, string? subtitle = null, IReadOnlyList<string>? badges = null, bool arrow = true)
     {
-        if (_flow.Children.Count > 0) _flow.Children.Add(new TextBlock { Text = "↓", HorizontalAlignment = HorizontalAlignment.Center });
+        if (arrow && _flow.Children.Count > 0) _flow.Children.Add(new TextBlock { Text = "↓", HorizontalAlignment = HorizontalAlignment.Center });
         var button = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 48,
             Padding = new Thickness(12, 10), BorderThickness = new Thickness(_selected == index ? 2 : 1),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -405,13 +409,13 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             for (var i = 0; i < _cards.Count; i++)
             {
                 var bounds = _cards[i].Bounds;
-                if (pos.Y >= bounds.Top && pos.Y <= bounds.Bottom) { target = i; break; }
-                if (pos.Y > bounds.Bottom) target = i;
+                if (pos.Y >= bounds.Top && pos.Y <= bounds.Bottom) { target = _cardRows[i]; break; }
+                if (pos.Y > bounds.Bottom) target = _cardRows[i];
             }
             _dragTargetIndex = target;
             for (var i = 0; i < _cards.Count; i++)
             {
-                _cards[i].Opacity = i == _dragSourceIndex ? 0.55 : i == _dragTargetIndex ? 0.85 : 1.0;
+                _cards[i].Opacity = _cardRows[i] == _dragSourceIndex ? 0.55 : _cardRows[i] == _dragTargetIndex ? 0.85 : 1.0;
             }
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -462,10 +466,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 var count = Model ? r.Modifiers.Length : r.Operations.Length;
                 items.Add(BuildAddMenu(T("AddBelow"), index + 1));
                 items.Add(new Separator());
-                var up = new MenuItem { Header = T("Up"), IsEnabled = index > 0 };
-                up.Click += (_, _) => MoveTo(index, index - 1);
-                var down = new MenuItem { Header = T("Down"), IsEnabled = index < count - 1 };
-                down.Click += (_, _) => MoveTo(index, index + 1);
+                var place = _cards.Count; // the card is added to the list below
+                var up = new MenuItem { Header = T("Up"), IsEnabled = place > 0 };
+                up.Click += (_, _) => MoveTo(index, _cardRows[place - 1]);
+                var down = new MenuItem { Header = T("Down"), IsEnabled = place < CardCount(r) - 1 };
+                down.Click += (_, _) => MoveTo(index, _cardRows[place + 1]);
                 var remove = new MenuItem { Header = T("Remove"), IsEnabled = Model || count > 1 };
                 remove.Click += (_, _) => Remove(index);
                 items.Add(up);
@@ -482,7 +487,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             if (items.Count > 0)
                 button.ContextMenu = new ContextMenu { ItemsSource = items };
         }
-        if (index >= 0) _cards.Add(button);
+        if (index >= 0) { _cards.Add(button); _cardRows.Add(index); }
         _flow.Children.Add(button);
     }
     private MenuItem BuildAddMenu(string header, int insertIndex)
@@ -664,7 +669,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     private void ShowUnreadable(string problem)
     {
         _selected = -1; _selectedStage = null;
-        _cards.Clear(); _stagePreviewSlots.Clear();
+        _cards.Clear(); _cardRows.Clear(); _stagePreviewSlots.Clear();
         _flow.Children.Clear(); _inspector.Children.Clear(); _toolbar.Children.Clear();
         _flowScroll.ContextMenu = null;
         ClearTexturePreview();
@@ -709,7 +714,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             _selectedStage = _selected < 0 ? null : Model ? r.Modifiers[_selected].Id : r.Operations[_selected].Id;
             _inspector.IsEnabled = !_workspace.IsReadOnly;
             _breadcrumb.Text = T(ProceduralResourceSchema.Name(_node.Definition.Kind)!) + " / " + T("Flow");
-            _cards.Clear();
+            _cards.Clear(); _cardRows.Clear();
             ClearStageBitmaps();
             _stagePreviewSlots.Clear();
             _flow.Children.Clear(); _inspector.Children.Clear();
@@ -782,8 +787,25 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             }
             }
             var count = Model ? r.Modifiers.Length : r.Operations.Length;
-            for (var index = 0; index < count; ++index)
+            var stack = StackOf(r);
+            _numbers = new int[count];
+            for (var place = 0; place < stack.Count; ++place)
+                foreach (var row in stack[place].Rows) _numbers[row] = place + 1;
+            var resultShown = false;
+            void ShowResult()
             {
+                resultShown = true;
+                Card(T("Result"), -2, subtitle: StageSummary(r, -2));
+            }
+            foreach (var cell in stack)
+            {
+                if (cell.Unused && !resultShown) ShowResult(); // what does not reach the result stands below it
+                if (cell.IsChip)
+                {
+                    Chip(r, cell);
+                    if (!cell.Rows.Contains(_selected)) continue;
+                }
+                var index = cell.IsChip ? _selected : cell.Rows[0];
                 var slot = index;
                 var names = Model ? ProceduralResourceSchema.ModifierNames : ProceduralResourceSchema.PixelNames;
                 var kind = Model ? r.Modifiers[index].Kind : (int)r.Operations[index].Kind;
@@ -791,7 +813,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 var customName = Model ? r.Modifiers[index].Name : r.Operations[index].Name;
                 var title = StageLabel(index, kindKey, customName);
                 var stageId = Model ? r.Modifiers[index].Id : r.Operations[index].Id;
-                Card(title, index, stageId, StageSummary(r, index), StageBadges(r, index));
+                if (!cell.IsChip) Card(title, index, stageId, StageSummary(r, index), [.. StageBadges(r, index), .. cell.Unused ? [T("Unused")] : Array.Empty<string>()], arrow: !cell.Unused);
                 if (_selected != index) continue;
                 var stage = _inspector;
                 stage.Children.Add(new TextBlock { Text = title, FontSize = 17 });
@@ -867,7 +889,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                         })));
                 }
             }
-            Card(T("Result"), -2, subtitle: StageSummary(r, -2));
+            if (!resultShown) ShowResult();
             if (_selected == -2)
             {
                 _inspector.Children.Add(new TextBlock { Text = T("Result"), FontSize = 17 });
@@ -880,8 +902,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         finally { _refreshing = false; }
         if (hadFocus)
         {
-            if (_selected >= 0 && _selected < _cards.Count) _cards[_selected].Focus();
-            else Focus();
+            FocusSelected();
         }
         RefreshTexturePreview();
     }
@@ -1017,7 +1038,12 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             _selectedStage = null;
             RemapPixels(r, r.Operations.Where((_, i) => i != index).ToArray());
         }
-        if (_selected >= 0 && _selected < _cards.Count) _cards[_selected].Focus();
+        FocusSelected();
+    }
+    private void FocusSelected()
+    {
+        var card = _cardRows.IndexOf(_selected);
+        if (card >= 0) _cards[card].Focus();
         else Focus();
     }
     private void RemapPixels(ProceduralRecipe old, ProceduralPixelOperation[] next)

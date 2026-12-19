@@ -113,7 +113,7 @@ public sealed partial class GraphWorkspaceViewModel
                     };
                     // No canvas shows the hidden containers; keep them (as CreateSnapshot does).
                     current = GraphLayers.KeepHidden(current, GraphAt(before, _graphPath));
-                    after = ReplaceGraph(after, _graphPath, 0, current);
+                    after = DropLostPins(ReplaceGraph(after, _graphPath, 0, current));
                     // Root-only document state (a root edit replaces the whole snapshot).
                     after = after with { ResourceIdentities = before.ResourceIdentities, TargetEngines = before.TargetEngines,
                         SortGroups = before.SortGroups, LodLevels = before.LodLevels, FixedStepRate = before.FixedStepRate,
@@ -200,11 +200,12 @@ public sealed partial class GraphWorkspaceViewModel
             OpenProceduralEditor(node);
             return true;
         }
-        if (node.ChildGraph is null)
-        {
-            return false;
-        }
+        return node.ChildGraph is not null && MaximizeChildGraph(node);
+    }
 
+    // Opens the node's own graph in the document's graph area.
+    private bool MaximizeChildGraph(GraphNodeViewModel node)
+    {
         var path = _graphPath.ToArray();
         _document._restoringNavigation = true;
         try

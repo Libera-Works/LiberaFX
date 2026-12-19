@@ -12,6 +12,7 @@
   "portCategory": "Parameter",
   "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
   "pixelOperator": "libera.nodes.image/Add",
+  "calculation": true,
   "inputPorts": [
     {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"},
     {"id": "b", "name": "Input B", "displayNameKey": "Procedural.InputB", "portType": "FloatX4"}

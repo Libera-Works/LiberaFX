@@ -68,7 +68,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public GraphSnapshot? ChildGraph { get; private set; }
     public IReadOnlyList<GroupInstanceValue>? GroupOverrides { get; private set; }
     public GroupAssetReference? GroupAsset { get; private set; }
-    // A Procedural Texture or Material opens its card editor, not its image graph (#114 stage 1).
+    // A Procedural Texture or Material opens as Stack or Nodes (CardGraph), not as a group.
     public bool IsGraphGroup => ChildGraph is not null && !ProceduralPixelGraph.IsOwner(BaseDefinition.Kind);
     public bool IsSpawnableGroup => Definition.Kind == GraphNodeKind.SpawnableGroup;
     /// <summary>#180: an Effect node (a Spawnable Group that plays another .lfxproj); null for any other node.</summary>
@@ -161,6 +161,18 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value);
     public IBrush UnknownNodeBrush => ThemeSettingsService.EditorBrush("GraphSignal");
     public bool IsGpuParticle => GpuParticleEditorService.IsGpu(Definition.Kind);
+    /// <summary>#114: an image node shows a small picture of its result; Image Result shows the whole picture.</summary>
+    public bool HasPicture => !IsUnknownNode && (BaseDefinition.PixelOperator is not null || ProceduralPixelGraph.IsResult(BaseDefinition.Kind));
+    private IImage? _picture;
+    private string _pictureProblem = "";
+    public IImage? Picture => _picture;
+    public string PictureProblem => _pictureProblem;
+    public bool HasPictureProblem => _pictureProblem.Length > 0;
+    internal void SetPicture(IImage? picture, string problem = "")
+    {
+        SetProperty(ref _picture, picture, nameof(Picture));
+        if (SetProperty(ref _pictureProblem, problem, nameof(PictureProblem))) OnPropertyChanged(nameof(HasPictureProblem));
+    }
     public bool IsProcedural => ProceduralResourceSchema.IsMetadata(Definition.Kind);
     public bool HasInlineWorkspace => IsGraphGroup && !IsEffectNode || IsGpuParticle || IsProcedural;
     public bool ShowCollapsedResizeGrip => HasInlineWorkspace && !IsInlineExpanded;
@@ -175,7 +187,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public GraphOutputPortDefinition? RerouteOutputPort => IsReroute ? OutputPorts.FirstOrDefault() : null;
     public bool HasPorts => !IsComment && (!IsGraphGroup ||
         IsSpawnableGroup || Definition.InputPorts is { Count: > 0 } || Definition.OutputPorts is { Count: > 0 });
-    public bool ShowPortType => HasPorts && !IsAnyReroute && Definition.Kind != GraphNodeKind.GraphGroup;
+    // An image node is already as high as its picture, so it repeats its type only when it was renamed.
+    public bool ShowPortType => HasPorts && !IsAnyReroute && Definition.Kind != GraphNodeKind.GraphGroup &&
+        (!HasPicture || DisplayName != OriginalNodeName);
     public string OriginalNodeName => LocalizationService.Shared.GetNodeLabel(BaseDefinition.DisplayNameKey, BaseDefinition.Name);
     public int InputColumnSpan => Definition.OutputPorts is not null && OutputPorts.Count == 0 ? 3 : 1;
     // These are authored sources. Keep old relay connections readable in saved projects,
@@ -785,6 +799,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         if (SetProperty(ref _name, value, nameof(Name)))
         {
             OnPropertyChanged(nameof(DisplayName));
+            OnPropertyChanged(nameof(ShowPortType));
             _workspace.RefreshTypeDiagnostics();
         }
     }
@@ -826,6 +841,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 RefreshEffectiveDefinition();
             foreach (var parameter in InlineParameters) parameter.Refresh();
             OnPropertyChanged(nameof(DisplayName));
+            OnPropertyChanged(nameof(ShowPortType));
             OnPropertyChanged(nameof(CommentText));
             OnPropertyChanged(nameof(CommentStyle));
             OnPropertyChanged(nameof(HasFormattedComment));

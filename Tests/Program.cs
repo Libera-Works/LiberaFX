@@ -189,6 +189,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             ProceduralGraphTests.Run();
+            CardGraphTests.Run();
             return;
         }
         if (args is ["--procedural-local-preview"])

@@ -17,9 +17,8 @@ internal static class ProceduralTexturePreview
         if (size is < 16 or > 256 || !double.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(size));
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
-        var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node));
-        var bytes = Convert.FromBase64String(ProceduralDefinitionWriter.Encode(kind, recipe, node,
-            Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
+        var (encoded, recipe) = Program(node);
+        var bytes = Convert.FromBase64String(encoded);
         var libraryPath = PreviewNativeLibrary.ResolveLibraryPath();
         var library = NativeLibrary.Load(libraryPath);
         var memory = Marshal.AllocHGlobal(bytes.Length);
@@ -80,6 +79,16 @@ internal static class ProceduralTexturePreview
         }
         finally { Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
     }
+    /// <summary>The program a picture is drawn from: two nodes with the same key have the same picture.</summary>
+    public static string Key(GraphNodeSnapshot node) => Program(node).Encoded;
+
+    private static (string Encoded, ProceduralRecipe Recipe) Program(GraphNodeSnapshot node)
+    {
+        var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node));
+        return (ProceduralDefinitionWriter.Encode(ProceduralResourceSchema.Name(node.Kind)!, recipe, node,
+            Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)), recipe);
+    }
+
     /// <summary>
     /// The material's raw RGBA at one UV for one particle colour, through the native reference evaluator (signed
     /// values unclamped: what a Render Texture target stores; post-process.md §1.4).

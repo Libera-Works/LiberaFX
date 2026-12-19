@@ -68,6 +68,7 @@ public partial class GraphEditorView : UserControl
     private Point _nodeSearchPosition;
     private GraphWorkspaceViewModel? _observedGraph;
     private readonly HashSet<GraphNodeViewModel> _observedNodes = [];
+    private readonly CardGraphPictures _pictures = new();
     internal const string ClipboardPrefix = "LIBERA-FX-GRAPH-1\n";
     public GraphEditorView()
     {
@@ -144,6 +145,7 @@ public partial class GraphEditorView : UserControl
     private void ObserveDefinitionChanges(bool subscribe)
     {
         ObserveSpecializedWorkspaces(subscribe);
+        _pictures.Attach(subscribe ? DataContext as GraphWorkspaceViewModel : null);
         if (_observedGraph is not null)
         {
             _observedGraph.FrameSelectionRequested -= OnFrameSelectionRequested;

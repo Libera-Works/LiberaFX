@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Gpu;
@@ -13,6 +14,7 @@ public partial class GraphEditorView
     private Guid? _specializedNodeId;
     private GpuWorkspaceView? _gpuWorkspace;
     private ProceduralWorkspaceView? _proceduralWorkspace;
+    private ProceduralWorkspaceView? _cardInspector;
 
     private void ObserveSpecializedWorkspaces(bool subscribe)
     {
@@ -22,10 +24,13 @@ public partial class GraphEditorView
             previous.ProceduralEditorRequested -= OpenProceduralWorkspace;
             previous.TopologyEditorRequested -= OpenTopologyWorkspace;
             previous.SpecializedNavigationRequested -= RestoreSpecializedNavigation;
+            previous.CardStageSelectionRequested -= SelectCardStage;
+            previous.PropertyChanged -= FollowCardGraph;
         }
         _specializedDocument = null;
         if (!subscribe)
         {
+            _cardInspector?.CloseInspector();
             CloseSpecializedWorkspace();
             return;
         }
@@ -35,6 +40,9 @@ public partial class GraphEditorView
         _specializedDocument.ProceduralEditorRequested += OpenProceduralWorkspace;
         _specializedDocument.TopologyEditorRequested += OpenTopologyWorkspace;
         _specializedDocument.SpecializedNavigationRequested += RestoreSpecializedNavigation;
+        _specializedDocument.CardStageSelectionRequested += SelectCardStage;
+        _specializedDocument.PropertyChanged += FollowCardGraph;
+        UpdateCardInspector();
     }
 
     private bool PrepareSpecializedWorkspace(object? sender, Guid nodeId)
@@ -84,6 +92,37 @@ public partial class GraphEditorView
         // Open closes an earlier session before making the workspace visible.
         _proceduralWorkspace.Open(_specializedDocument!, nodeId);
         RefreshSpecializedBreadcrumbs(this, EventArgs.Empty);
+    }
+
+    private void FollowCardGraph(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsCardGraph)) UpdateCardInspector();
+    }
+
+    private void UpdateCardInspector()
+    {
+        if (_specializedDocument is not { IsCardGraph: true } document ||
+            TopLevel.GetTopLevel(this)?.DataContext is not ViewModels.Main.MainViewModel main)
+        {
+            _cardInspector?.CloseInspector();
+            return;
+        }
+        var path = document.GraphPath;
+        _cardInspector ??= new ProceduralWorkspaceView();
+        _cardInspector.OpenInspector(document.WorkspaceAtPath(path.Take(path.Count - 1).ToArray()), path[^1], main.ActiveGraphProvider);
+    }
+
+    private void SelectCardStage(object? sender, Guid stage) => _proceduralWorkspace?.SelectStage(stage);
+    private void OnShowStackClick(object? sender, RoutedEventArgs e) => SwitchCardDisplay(false);
+    private void OnShowNodesClick(object? sender, RoutedEventArgs e) => SwitchCardDisplay(true);
+
+    private void SwitchCardDisplay(bool nodes)
+    {
+        if (DataContext is not GraphWorkspaceViewModel graph) return;
+        graph.RunAuthoringAction(() => graph.SwitchCardDisplay(nodes));
+        // The buttons show the display, also when the click did not change it.
+        ShowStackButton.SetCurrentValue(Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, graph.IsCardStackOpen);
+        ShowNodesButton.SetCurrentValue(Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, graph.IsCardGraph);
     }
 
     internal void OpenEmissionWorkspace(GraphWorkspaceViewModel source, Guid nodeId)

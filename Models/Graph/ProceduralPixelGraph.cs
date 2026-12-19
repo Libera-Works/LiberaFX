@@ -16,6 +16,7 @@ public static class ProceduralPixelGraph
     public const string StateParameter = "proceduralState";
     /// <summary>The values of an image node that are pins of its Texture or Material: their parameter ids, with commas.</summary>
     public const string ExposedParameter = "exposed";
+    private const string LinkParameter = "link";
     private const string Lanes = "rgba";
     private const string ComposeInputs = "xyzw";
     private static readonly Guid ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
@@ -113,6 +114,17 @@ public static class ProceduralPixelGraph
             rows[column] = row + 1;
             return old.TryGetValue(id, out var saved) ? (saved.X, saved.Y) : (80 + 300 * column, 80 + 240 * row);
         }
+        // A stage added in the stack goes right of what it reads, on a free place; the other nodes stay where they were put.
+        (double X, double Y) Beside(Guid id, (double X, double Y) place)
+        {
+            var sources = edges.Where(edge => edge.TargetNodeId == id).Select(edge => nodes.First(node => node.Id == edge.SourceNodeId)).ToArray();
+            if (previous is null || sources.Length == 0) return place;
+            var x = sources.Max(source => source.X) + 300;
+            if (old.TryGetValue(id, out var saved)) return IsResult(saved.Kind) && saved.X < x ? (x, sources[0].Y) : place;
+            var y = sources[0].Y;
+            while (nodes.Concat(previous.Nodes).Any(node => Math.Abs(node.X - x) < 280 && Math.Abs(node.Y - y) < 220)) y += 240;
+            return (x, y);
+        }
         for (var i = 0; i < ids.Length; i++)
         {
             var op = recipe.Operations[i];
@@ -129,7 +141,7 @@ public static class ProceduralPixelGraph
                 edges.Add(new(ids[source - 1], ids[i], inputs[c].Id, "value"));
                 columns[i + 1] = Math.Max(columns[i + 1], columns[source] + 1);
             }
-            var (x, y) = Position(ids[i], columns[i + 1]);
+            var (x, y) = Beside(ids[i], Position(ids[i], columns[i + 1]));
             nodes.Add(new(ids[i], definition.Kind, string.IsNullOrWhiteSpace(op.Name) ? definition.Name : op.Name, x, y,
                 definition.PortType, definition.PortCategory, Parameters: Values(definition, op)));
         }
@@ -147,7 +159,7 @@ public static class ProceduralPixelGraph
                 values.Add(Value(Lanes[c] + "Constant", "float", channels[c].Constant));
             }
         }
-        var place = Position(result, columns.Max() + 1);
+        var place = Beside(result, Position(result, columns.Max() + 1));
         nodes.Add(new(result, resultDefinition.Kind, resultDefinition.Name, place.X, place.Y, resultDefinition.PortType,
             resultDefinition.PortCategory, Parameters: values));
         var kept = previous?.Nodes.Where(node => !IsResult(node.Kind) && Operator(node.Kind) is null).ToArray() ?? [];
@@ -202,6 +214,37 @@ public static class ProceduralPixelGraph
         var rows = new Rows(graph, strict: false);
         rows.VisitAll();
         return rows.Operations;
+    }
+
+    /// <summary>
+    /// The values of a node copied into a graph whose particle parameters already have <paramref name="links"/>: renderers
+    /// name a parameter by its link, so a copy beside its original gets its own, <paramref name="id"/>.
+    /// </summary>
+    public static IReadOnlyList<NodeParameterSnapshot>? WithOwnLink(Guid id, IReadOnlyList<NodeParameterSnapshot>? parameters, IReadOnlySet<Guid> links) =>
+        LinkOf(parameters) is { } link && links.Contains(link)
+            ? [.. parameters!.Select(item => item.Id == LinkParameter ? Value(LinkParameter, "string", id.ToString("D")) : item)] : parameters;
+
+    /// <summary>The link a particle parameter node was saved with, or null.</summary>
+    public static Guid? LinkOf(IReadOnlyList<NodeParameterSnapshot>? parameters) =>
+        parameters?.FirstOrDefault(item => item.Id == LinkParameter)?.Value is { ValueKind: JsonValueKind.String } value &&
+        Guid.TryParse(value.GetString(), out var link) && link != Guid.Empty ? link : null;
+
+    /// <summary>The owner with <paramref name="shown"/> as its result, and only the nodes that make it: its picture.</summary>
+    public static GraphNodeSnapshot Showing(GraphNodeSnapshot owner, Guid shown)
+    {
+        var graph = owner.ChildGraph!;
+        var needed = new HashSet<Guid>();
+        var open = new Stack<Guid>([shown]);
+        while (open.TryPop(out var id))
+            if (needed.Add(id))
+                foreach (var edge in graph.Connections.Where(edge => edge.TargetNodeId == id)) open.Push(edge.SourceNodeId);
+        var result = graph.Nodes.First(node => IsResult(node.Kind)) with { Parameters = null };
+        return owner with { ChildGraph = graph with
+        {
+            Nodes = [.. graph.Nodes.Where(node => needed.Contains(node.Id) && !IsResult(node.Kind)), result],
+            Connections = [.. graph.Connections.Where(edge => needed.Contains(edge.TargetNodeId) && edge.TargetNodeId != result.Id),
+                new(shown, result.Id, "color", "value")]
+        } };
     }
 
     /// <summary>Puts the image nodes in rows. Not strict: wires and nodes that cannot be read count as no input.</summary>
@@ -274,7 +317,7 @@ public static class ProceduralPixelGraph
             Seed = definition.Parameters.Any(parameter => parameter.Id == "seed") ? Seed(Read(node.Parameters, definition, "seed")) : 1,
             ParameterName = kind == 38 ? Read(node.Parameters, definition, "parameterName").GetString() : null,
             ParameterWidth = kind == 38 ? Whole(node.Parameters, definition, "parameterWidth") : 1,
-            LinkId = kind == 38 && Guid.TryParse(Read(node.Parameters, definition, "link").GetString(), out var link) ? link : Guid.Empty,
+            LinkId = kind == 38 && Guid.TryParse(Read(node.Parameters, definition, LinkParameter).GetString(), out var link) ? link : Guid.Empty,
             Values = values
         };
     }
@@ -294,7 +337,7 @@ public static class ProceduralPixelGraph
         {
             result.Add(Value("parameterName", "string", op.ParameterName ?? ""));
             result.Add(Value("parameterWidth", "int", op.ParameterWidth));
-            result.Add(Value("link", "string", op.Link.ToString("D")));
+            result.Add(Value(LinkParameter, "string", op.Link.ToString("D")));
             for (var block = 0; block < ParticleParamBlocks.Length; block++)
                 result.Add(Value(ParticleParamBlocks[block], "vector4", op.Values.Skip(block * 4).Take(4).ToArray()));
         }

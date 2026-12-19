@@ -1,0 +1,168 @@
+using Avalonia.Threading;
+using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
+
+namespace LiberaFx.ViewModels.Graph;
+
+// #114: the two displays of an owner with a card graph (CardGraph): Stack is the card editor above the owner's graph,
+// Nodes is the owner's own graph on the canvas.
+public sealed partial class GraphWorkspaceViewModel
+{
+    // What the open owner's setting was when its display opened; an undo that changes it changes the display.
+    private (Guid Owner, bool ShownAsNodes, bool AsNodes)? _cardSetting;
+    private bool _changingCardDisplay;
+
+    /// <summary>The owner of the graph on the canvas when that is a card graph, else null.</summary>
+    internal GraphNodeSnapshot? CanvasCardOwner
+    {
+        get
+        {
+            GraphNodeSnapshot? owner = null;
+            var graph = _rootSnapshot;
+            foreach (var id in _graphPath)
+            {
+                owner = graph.Nodes.FirstOrDefault(node => node.Id == id);
+                if (owner?.ChildGraph is not { } child) return null;
+                graph = child;
+            }
+            return owner is not null && CardGraph.IsOwner(owner.Kind) ? owner : null;
+        }
+    }
+
+    private GraphNodeViewModel? OpenStackOwner => _navigationSpecializedNode is { } id &&
+        Nodes.FirstOrDefault(node => node.Id == id) is { } node && CardGraph.IsOwner(node.BaseDefinition.Kind) ? node : null;
+
+    public bool IsCardGraph => CanvasCardOwner is not null;
+    public bool IsCardStackOpen => OpenStackOwner is not null;
+    public bool HasCardDisplays => IsCardGraph || IsCardStackOpen;
+
+    /// <summary>The stack editor should select this stage: it was selected in Nodes.</summary>
+    public event EventHandler<Guid>? CardStageSelectionRequested;
+
+    /// <summary>Changes the display of the owner that is open in this document.</summary>
+    public void SwitchCardDisplay(bool nodes)
+    {
+        if (OpenStackOwner is { } stack)
+        {
+            if (nodes) OpenCardDisplay(stack, true);
+            return;
+        }
+        if (nodes || CanvasCardOwner is not { } canvas) return;
+        var selected = SelectedNode?.Id;
+        LeaveCardGraph();
+        if (Nodes.FirstOrDefault(node => node.Id == canvas.Id) is not { } owner) return;
+        OpenCardDisplay(owner, false, selected is { } id ? [id] : null);
+    }
+
+    /// <summary>Opens <paramref name="owner"/> as Stack or Nodes and remembers the choice on it.</summary>
+    public void OpenCardDisplay(GraphNodeViewModel owner, bool nodes, IReadOnlyCollection<Guid>? select = null)
+    {
+        if (!Nodes.Contains(owner) || !CardGraph.IsOwner(owner.BaseDefinition.Kind))
+            throw new InvalidOperationException("The node has no card graph.");
+        if (CardGraph.OpensAsNodes(owner.Parameters) != nodes && !IsReadOnly)
+        {
+            _document._changingCardDisplay = true;
+            try
+            {
+                ExecuteEdit(new SetNodeParametersCommand(owner, owner.Parameters, CardGraph.WithDisplay(owner.Parameters, nodes),
+                    LocalizationService.Shared.Get(nodes ? "Procedural.ShowNodes" : "Procedural.ShowStack")));
+            }
+            finally { _document._changingCardDisplay = false; }
+        }
+        ShowCardGraph(owner, nodes, select);
+    }
+
+    private void ShowCardGraph(GraphNodeViewModel owner, bool nodes, IReadOnlyCollection<Guid>? select)
+    {
+        if (!nodes)
+        {
+            _document.ProceduralEditorRequested?.Invoke(this, owner.Id);
+            if (select is { Count: > 0 }) _document.CardStageSelectionRequested?.Invoke(_document, select.First());
+            return;
+        }
+        if (_graphPath.Count >= MaxGraphDepth)
+        {
+            SetConnectionStatus("Messages.MaxGraphDepth");
+            return;
+        }
+        if (!MaximizeChildGraph(owner) || select is not { Count: > 0 }) return;
+        _document.SetSelection(_document.Nodes.Where(node => select.Contains(node.Id)).ToArray());
+        _document.FrameSelectionRequested?.Invoke(_document, EventArgs.Empty);
+    }
+
+    // An edit on the canvas of a card graph can take pins away from its owner: the wires to them go in the same step, as
+    // they do for an edit in the stack.
+    private GraphSnapshot DropLostPins(GraphSnapshot document)
+    {
+        var graph = document;
+        for (var depth = 0; depth < _graphPath.Count; depth++)
+        {
+            if (graph.Nodes.FirstOrDefault(node => node.Id == _graphPath[depth]) is not { ChildGraph: { } child } owner) return document;
+            if (CardGraph.IsOwner(owner.Kind))
+            {
+                var pins = GraphNodeViewModel.EffectiveDefinition(GraphNodeDefinition.Find(owner.Kind)!, owner.Parameters, child)
+                    .InputPorts!.Select(port => port.Id).ToHashSet(StringComparer.Ordinal);
+                var kept = graph.Connections.Where(edge => edge.TargetNodeId != owner.Id || edge.TargetPortId is { } port && pins.Contains(port)).ToArray();
+                return kept.Length == graph.Connections.Count ? document
+                    : ReplaceGraph(document, _graphPath.Take(depth).ToArray(), 0, graph with { Connections = kept });
+            }
+            graph = child;
+        }
+        return document;
+    }
+
+    internal sealed record CardPictures(GraphNodeSnapshot Owner, IReadOnlyList<GraphNodeSnapshot?> Textures);
+
+    /// <summary>What the pictures on the nodes are drawn from: the owner with the graph on the canvas, and the textures wired to it.</summary>
+    internal CardPictures? CardPictureSource()
+    {
+        if (CanvasCardOwner is not { } owner) return null;
+        var around = GraphAt(_rootSnapshot, _graphPath.Take(_graphPath.Count - 1).ToArray())!;
+        return new(owner, Enumerable.Range(0, 4).Select(slot => around.Connections.FirstOrDefault(edge =>
+                edge.TargetNodeId == owner.Id && edge.TargetPortId == "texture" + slot) is { } edge &&
+            around.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId) is { } source &&
+            ProceduralResourceSchema.Name(source.Kind) == "ProceduralTexture" ? source : null).ToArray());
+    }
+
+    // To the owner's graph, without a step for Back: the stack opens next.
+    private void LeaveCardGraph()
+    {
+        _restoringNavigation = true;
+        try { NavigateToGraph(_graphPath.Count - 1); }
+        finally { _restoringNavigation = false; }
+    }
+
+    private (Guid Owner, bool ShownAsNodes, bool AsNodes)? CurrentCardSetting() => CanvasCardOwner is { } canvas
+        ? (canvas.Id, true, CardGraph.OpensAsNodes(canvas.Parameters))
+        : OpenStackOwner is { } stack ? (stack.Id, false, CardGraph.OpensAsNodes(stack.Parameters)) : null;
+
+    private void RaiseCardDisplay()
+    {
+        var setting = CurrentCardSetting();
+        if (setting?.Owner != _cardSetting?.Owner || setting?.ShownAsNodes != _cardSetting?.ShownAsNodes) _cardSetting = setting;
+        OnPropertyChanged(nameof(IsCardGraph));
+        OnPropertyChanged(nameof(IsCardStackOpen));
+        OnPropertyChanged(nameof(HasCardDisplays));
+    }
+
+    // Undo and redo of a switch also show the display they bring back.
+    private void FollowCardDisplay()
+    {
+        if (_changingCardDisplay || !HasCardDisplays) return;
+        var (before, now) = (_cardSetting, CurrentCardSetting());
+        if (before == now) return;
+        _cardSetting = now;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (CurrentCardSetting() is not { } setting || setting != now || setting.AsNodes == setting.ShownAsNodes) return;
+            if (setting.AsNodes)
+            {
+                if (OpenStackOwner is { } stack) ShowCardGraph(stack, true, null);
+                return;
+            }
+            LeaveCardGraph();
+            if (Nodes.FirstOrDefault(node => node.Id == setting.Owner) is { } owner) ShowCardGraph(owner, false, null);
+        });
+    }
+}

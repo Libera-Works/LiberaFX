@@ -260,11 +260,15 @@ public sealed partial class GraphWorkspaceViewModel
         {
             var node = graph.Nodes.First(item => item.Id == _graphPath[depth]);
             var icon = node.Kind == GraphNodeKind.SpawnableGroup ? Models.Appearance.EditorIcon.Play :
+                CardGraph.IsOwner(node.Kind) ? Models.Appearance.EditorIcon.Image :
                 CpuParticleSchema.HasChild(node.Kind) ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Group;
             var name = node.Kind == GraphLayers.FieldKind ? localization.Get("Layers.Field")
                 : node.Kind == GraphLayers.TopologyKind ? localization.Get("Layers.Topology")
                 : node.Kind == GraphLayers.ParticleTopologyKind ? localization.Get("Layers.ParticleTopology")
-                : node.Kind == GraphLayers.LocalTopologyKind ? localization.Get("Layers.LocalTopology") : node.Name;
+                : node.Kind == GraphLayers.LocalTopologyKind ? localization.Get("Layers.LocalTopology")
+                : CardGraph.IsOwner(node.Kind) && GraphNodeDefinition.Find(node.Kind) is { } owner && node.Name == owner.Name
+                    ? localization.GetNodeLabel(owner.DisplayNameKey, node.Name) // the name the stack shows
+                : node.Name;
             Breadcrumbs.Add(new GraphBreadcrumb(name, depth + 1, GraphLayers.IsHidden(node.Kind) ? Models.Appearance.EditorIcon.Group : icon,
                 IsLayer: GraphLayers.IsLayer(node.Kind),
                 GpuNode: LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind) ? node.Id : null));
@@ -295,6 +299,7 @@ public sealed partial class GraphWorkspaceViewModel
             }
         }
         RefreshContainingSpawnable();
+        RaiseCardDisplay();
     }
 
     private void RefreshContainingSpawnable()
