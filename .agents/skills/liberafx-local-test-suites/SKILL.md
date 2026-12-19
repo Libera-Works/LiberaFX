@@ -16,11 +16,13 @@ Use isolated projects under the test workspace **`G:\libera_agent_test_work_spac
 ## Scripts are Python (user, 2026-12-19)
 
 The main logic of every test, tool and build script is **one Python script that runs on Windows, Linux and macOS**, because the work is done
-on several systems. No new `.ps1`, `.sh` or `.bat`; the existing ones are ported step by step (issue "スクリプトを Python に統一").
+on several systems. No new `.ps1`, `.sh` or `.bat`; the existing ones are ported step by step (#315).
 
 - Python 3.12, standard library only; paths with `pathlib`, child processes with argument lists, never through a shell.
 - What exists on one system only (job objects, junctions, Windows crash dialogs) goes into small functions with a branch per system, not into separate scripts.
 - Port a script whole and delete the old one in the same change, callers, CI and docs included: never two versions of one logic.
+- The Unreal installer that users run (`Install-LiberaRuntimeForUnreal`) is Python too and runs with the Python that ships with Unreal
+  Engine, so users install nothing. Only a small starter that finds that Python and calls the script may be a system script; no logic in it.
 - Small fixes to a script that is not ported yet stay in its language.
 
 ## Pieces and order
