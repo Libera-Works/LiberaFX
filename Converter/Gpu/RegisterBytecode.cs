@@ -7,7 +7,7 @@ using System.Text;
 namespace LiberaFx.Converter.Gpu;
 
 // GpuInstructionOpcode: GpuInstructionOpcode.generated.cs (from Assets/Vm/Operations.json, #291).
-public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
+// GpuAttributeSlot: GpuLayout.generated.cs (from Assets/Gpu/Layout.json, #291).
 public enum GpuUniformSlot : uint
 {
     DeltaTime = 0, Time = 1, EmitterPosition = 2,
@@ -140,7 +140,7 @@ public sealed class CompiledRegisterKernel
             uint AttributeSlot(string name) =>
                 Enum.TryParse<GpuAttributeSlot>(name, out var slot)
                     ? (uint)slot
-                    : 12u + (uint)customLayout.Offsets[name].FloatOffset;
+                    : GpuParticleLayout.NamedSlot + (uint)customLayout.Offsets[name].FloatOffset;
             uint aux = n.Op switch
             {
                 GpuOp.ReadAttribute => AttributeSlot(n.Attribute!),
@@ -224,7 +224,7 @@ public sealed class CompiledRegisterKernel
             var slot = k.Stage == KernelStage.Render ? GpuRenderKernel.OutputOffset(w.Attribute)
                 : Enum.TryParse<GpuAttributeSlot>(w.Attribute, out var builtinSlot)
                 ? (uint)builtinSlot
-                : 12u + (uint)customLayout.Offsets[w.Attribute].FloatOffset;
+                : GpuParticleLayout.NamedSlot + (uint)customLayout.Offsets[w.Attribute].FloatOffset;
             instructions.Add(new(GpuInstructionOpcode.WriteAttribute, MissingRegister, registers[w.Value], MissingRegister, MissingRegister, MissingRegister,
                 lookup[w.Value].Type, slot, Vector4.Zero));
         }

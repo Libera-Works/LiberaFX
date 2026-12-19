@@ -6,6 +6,7 @@
 #include "liberafx/LbVmOperations.generated.h"
 #include "liberafx/math/LbMatrixMath.h"
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <iterator>
 #include "GpuVerificationHostTests.h"
@@ -22,6 +23,18 @@ int main() {
         kLbGpuPacketVersion != 1u || kLbGpuMetadataVersion != 1u ||
         kLbGpuPacketMagic != "LGPK") {
         std::cerr << "GPU ABI layout constants mismatch\n";
+        return 1;
+    }
+    // #291: the record of Assets/Gpu/Layout.json, value by value, so a wrong row or lane there fails here and not in an engine.
+    if (kLbGpuParticleWords != 20u || kLbGpuParticlePositionOffset != 0u || kLbGpuParticleAgeOffset != 12u ||
+        kLbGpuParticleVelocityOffset != 16u || kLbGpuParticleLifetimeOffset != 28u || kLbGpuParticleColorOffset != 32u ||
+        kLbGpuParticleSizeOffset != 48u || kLbGpuParticleRotationOffset != 56u || kLbGpuParticleCustom0Offset != 60u ||
+        kLbGpuParticleSeedOffset != 64u || kLbGpuParticleAliveOffset != 68u || kLbGpuParticleCustom1Offset != 72u ||
+        kLbGpuParticleCustom2Offset != 76u || offsetof(LbGpuParticle, velocityLifetime) != kLbGpuParticleVelocityOffset ||
+        offsetof(LbGpuParticle, color) != kLbGpuParticleColorOffset || offsetof(LbGpuParticle, sizeRotation) != kLbGpuParticleSizeOffset ||
+        offsetof(LbGpuParticle, seedAlive) != kLbGpuParticleSeedOffset ||
+        kLbGpuAttributeTypes != std::array<std::uint32_t, 12>{5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u, 0u, 0u, 0u}) {
+        std::cerr << "GPU particle record mismatch\n";
         return 1;
     }
     if (!validGpuAttribute(12u + 76u, 6u, 80u) || validGpuAttribute(12u + 77u, 6u, 80u) ||

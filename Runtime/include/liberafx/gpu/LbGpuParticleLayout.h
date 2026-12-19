@@ -5,10 +5,11 @@
 #include <string_view>
 
 #include "liberafx/LbFormatVersions.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 
 namespace liberafx::gpu {
 
-inline constexpr std::uint32_t kLbGpuParticleStrideBytes = 80u;
+// The particle record itself (stride, offsets, attribute slots and types) is generated: LbGpuLayout.generated.h.
 inline constexpr std::uint32_t kLbGpuUniformBufferBytes = 48u;
 // #225 LGPK (docs/design/vm-typed-values.md, "#225: the concrete GPU format"): a 64-byte header, 32-byte instructions,
 // then the constant pool (words, padded to 16 bytes). Registers are words: at most 512 per particle (2 KiB, limit
@@ -48,11 +49,6 @@ inline constexpr std::uint32_t kLbGpuPacketVersion = formatVersions::kLbGpuPacke
 inline constexpr std::uint32_t kLbGpuMetadataVersion = formatVersions::kLbGpuMetadata;
 inline constexpr double kLbGpuMaxSpawnRate = 1'000'000.0;
 inline constexpr std::string_view kLbGpuPacketMagic = "LGPK";
-// LGPK slots: position, velocity, color, size, rotation, age, lifetime,
-// alive, seed, Custom0 (sizeRotation.w), Custom1/2 (seedAlive.z/w float bits).
-inline constexpr std::array<std::uint32_t, 12> kLbGpuAttributeTypes = {
-    5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u, 0u, 0u, 0u
-};
 inline constexpr auto gpuAttributeComponents(std::uint32_t type) -> std::uint32_t { return type >= 4 && type <= 6 ? type - 2 : 1; }
 inline constexpr auto validGpuAttribute(std::uint32_t slot, std::uint32_t type, std::uint32_t customStride) -> bool
 {

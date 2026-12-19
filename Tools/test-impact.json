@@ -318,7 +318,7 @@
         "Models/Graph/**", "Models/Resources/**", "Models/Dependencies/**", "Services/Dependencies/**",
         "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**",
         "Converter/Gpu/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**",
-        "Assets/Vm/**", "Tools/Write-VmOperations.py", "Services/Native/**", "Tools/Packaging/Native/**"
+        "Assets/Vm/**", "Tools/Write-VmOperations.py", "Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Services/Native/**", "Tools/Packaging/Native/**"
       ],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["@allButPackaging"]

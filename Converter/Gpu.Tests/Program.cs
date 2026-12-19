@@ -50,6 +50,15 @@ internal static partial class Program
                 Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.SizeRotation)).ToInt32() == 48, "Size offset");
                 Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.Seed)).ToInt32() == 64, "Seed offset");
                 Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.Alive)).ToInt32() == 68, "Alive offset");
+                // #291: the generated layout (Assets/Gpu/Layout.json) says the same, value by value.
+                Check(GpuParticleLayout.Stride == 80 && GpuParticleLayout.Words == 20 && ParticleAbi.Stride == GpuParticleLayout.Stride, "Generated stride");
+                int[] offsets = [GpuParticleLayout.PositionOffset, GpuParticleLayout.VelocityOffset, GpuParticleLayout.ColorOffset,
+                    GpuParticleLayout.SizeOffset, GpuParticleLayout.RotationOffset, GpuParticleLayout.AgeOffset, GpuParticleLayout.LifetimeOffset,
+                    GpuParticleLayout.AliveOffset, GpuParticleLayout.SeedOffset, GpuParticleLayout.Custom0Offset,
+                    GpuParticleLayout.Custom1Offset, GpuParticleLayout.Custom2Offset];
+                Check(offsets.SequenceEqual([0, 16, 32, 48, 56, 12, 28, 68, 64, 60, 72, 76]), "Generated offsets");
+                Check(GpuParticleLayout.NamedSlot == 12 && GpuParticleLayout.Attributes.SequenceEqual(ParticleAbi.Attributes), "Generated attributes");
+                Check(GpuParticleLayout.Attributes.Select((a, slot) => Enum.Parse<GpuAttributeSlot>(a.Id) == (GpuAttributeSlot)slot).All(same => same), "Generated slots");
                 Check(Marshal.SizeOf<LiberaGpuUniforms>() == 48, "Uniform stride");
                 Check(Marshal.OffsetOf<LiberaGpuUniforms>(nameof(LiberaGpuUniforms.EmitterPosition)).ToInt32() == 32, "Emitter offset");
             });
