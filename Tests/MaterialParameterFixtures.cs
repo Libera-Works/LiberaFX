@@ -255,7 +255,8 @@ internal static class MaterialParameterFixtures
     private static void ShippedFiles()
     {
         var integrations = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Runtime", "Integrations");
-        foreach (var (engine, folder) in new[] { (MaterialParameterEngine.Unity, "Unity/Runtime/LiberaParams") })
+        foreach (var (engine, folder) in new[] { (MaterialParameterEngine.Unity, "Unity/Runtime/LiberaParams"),
+            (MaterialParameterEngine.Godot, "Godot/shaders/params") })
         {
             var stale = MaterialParameterFiles.Write(LiberaMaterialParameters.List, engine, Path.Combine(integrations, folder), verify: true);
             Require(stale.Count == 0, $"{string.Join(", ", stale)}: run LiberaFxConverter parameters --libera --plugin {engine.ToString().ToLowerInvariant()} --outdir {folder}");

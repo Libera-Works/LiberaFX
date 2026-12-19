@@ -2,3 +2,6 @@
 # fixtures (white-emitter.lfxgpu), so the line endings must not depend on checkout.
 Converter/Gpu/GpuSamples.cs text eol=lf
 Converter/Gpu/GpuConstraintSamples.cs text eol=lf
+# LiberaFxConverter parameters writes LF; a test compares the bytes.
+Runtime/Integrations/Unity/Runtime/LiberaParams/** text eol=lf
+Runtime/Integrations/Godot/shaders/params/parameters.gdshaderinc text eol=lf
