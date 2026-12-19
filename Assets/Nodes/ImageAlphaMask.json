@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000001d",
+  "namespace": "LiberaFx",
+  "kind": "ImageAlphaMask",
+  "name": "Image Alpha Mask",
+  "displayNameKey": "Procedural.Pixel.AlphaMask",
+  "descriptionKey": "Procedural.PixelDesc.AlphaMask",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/AlphaMask",
+  "inputPorts": [
+    {"id": "color", "name": "Color", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"},
+    {"id": "mask", "name": "Mask", "displayNameKey": "Procedural.InputB", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": []
+}

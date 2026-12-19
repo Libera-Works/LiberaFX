@@ -169,8 +169,7 @@ internal static class EngineComparisonFixtures
             if (CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn" && child is not null) child = WriteCustom(child);
             node = node with { ChildGraph = child };
             if (node.Kind.Value == "ProceduralMaterial")
-                return node with { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != "proceduralState"),
-                    new("proceduralState", "string", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
+                return ProceduralPixelGraph.WithRecipe(node, recipe);
             if (node.Kind.Value == "CpuParticleSpriteDraw")
                 return node with { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != ParticleMaterialBindings.ParameterId),
                     new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(TintId, "Custom", 0, "XYZ")]))] };
@@ -227,9 +226,7 @@ internal static class EngineComparisonFixtures
         GraphSnapshot Rewrite(GraphSnapshot current) => current with { Nodes = current.Nodes.Select(node =>
         {
             node = node with { ChildGraph = node.ChildGraph is { } nested ? Rewrite(nested) : null };
-            return node.Kind.Value != "ProceduralMaterial" ? node : node with { Parameters =
-                [.. (node.Parameters ?? []).Where(item => item.Id != "proceduralState"),
-                    new("proceduralState", "string", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
+            return node.Kind.Value != "ProceduralMaterial" ? node : ProceduralPixelGraph.WithRecipe(node, recipe);
         }).ToArray() };
         return Rewrite(graph);
     }

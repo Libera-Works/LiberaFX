@@ -14,11 +14,93 @@
         "Y": 80,
         "PortType": "ProceduralTexture",
         "PortCategory": "Parameter",
+        "ChildGraph": {
+          "Nodes": [
+            {
+              "Id": "7d5ee555-1f22-c392-04c9-83f638c00829",
+              "Kind": "ImageRadial",
+              "Name": "Image Radial",
+              "X": 80,
+              "Y": 80,
+              "PortType": "FloatX4",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [
+                {
+                  "Id": "centerU",
+                  "Type": "float",
+                  "Value": 0.5
+                },
+                {
+                  "Id": "centerV",
+                  "Type": "float",
+                  "Value": 0.5
+                },
+                {
+                  "Id": "scale",
+                  "Type": "float",
+                  "Value": 0.5
+                }
+              ],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null
+            },
+            {
+              "Id": "490bdfa1-e7c6-8273-8393-cf61eaceb629",
+              "Kind": "ImageInvert",
+              "Name": "Image Invert",
+              "X": 380,
+              "Y": 80,
+              "PortType": "FloatX4",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null
+            },
+            {
+              "Id": "c7cb0b5b-3887-35df-5ba2-9b3dd87165cd",
+              "Kind": "ImageResult",
+              "Name": "Image Result",
+              "X": 680,
+              "Y": 80,
+              "PortType": "FloatX4",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": [],
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null
+            }
+          ],
+          "Connections": [
+            {
+              "SourceNodeId": "7d5ee555-1f22-c392-04c9-83f638c00829",
+              "TargetNodeId": "490bdfa1-e7c6-8273-8393-cf61eaceb629",
+              "TargetPortId": "a",
+              "SourcePortId": "value"
+            },
+            {
+              "SourceNodeId": "490bdfa1-e7c6-8273-8393-cf61eaceb629",
+              "TargetNodeId": "c7cb0b5b-3887-35df-5ba2-9b3dd87165cd",
+              "TargetPortId": "color",
+              "SourcePortId": "value"
+            }
+          ]
+        },
         "Parameters": [
           {
-            "Id": "proceduralState",
-            "Type": "string",
-            "Value": "{\"operations\":[{\"id\":\"c201ffff-0000-4000-8000-000000000011\",\"kind\":5,\"inputA\":0,\"inputB\":0,\"seed\":0,\"values\":[0.5,0.5,0.5,1,0,0,0,0,0,0,0,0]},{\"id\":\"c201ffff-0000-4000-8000-000000000012\",\"kind\":25,\"inputA\":1,\"inputB\":0,\"seed\":0,\"values\":[0,0,0,0,0,0,0,0,0,0,0,0]}],\"outputRegister\":2}"
+            "Id": "resolution",
+            "Type": "int",
+            "Value": 256
           }
         ]
       }

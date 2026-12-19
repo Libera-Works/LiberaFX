@@ -35,10 +35,10 @@ public static class ParticleMaterialBindingAuthoring
                     var flat = GroupBoundaryLowering.Lower(scope);
                     var source = flat.Connections.SingleOrDefault(e => e.TargetNodeId == node.Id && e.TargetPortId == port);
                     var material = source is null ? null : flat.Nodes.FirstOrDefault(n => n.Id == source.SourceNodeId);
-                    var recipe = material is not null && ProceduralResourceSchema.Name(material.Kind) == "ProceduralMaterial"
-                        ? ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.Find(material.Kind)!, material.Parameters) : null;
+                    var parameters = material is not null && ProceduralResourceSchema.Name(material.Kind) == "ProceduralMaterial"
+                        ? ParticleMaterialBindings.Parameters(material) : [];
                     return new(draw, node, material,
-                        recipe is null ? [] : ParticleMaterialBindings.Parameters(recipe), gpu ? flowId ?? "" : null,
+                        parameters, gpu ? flowId ?? "" : null,
                         gpu ? null : ParticleTopology.Read(node.Parameters));
                 }
                 if (node.ChildGraph is { } child && !CpuParticleSchema.IsContainer(node.Kind))

@@ -185,6 +185,12 @@ internal static class Program
             ProceduralProgramBytesTests.Run(args.Length == 2 ? args[1] : null);
             return;
         }
+        if (args is ["--procedural-graphs"])
+        {
+            InitializeIsolatedUi();
+            ProceduralGraphTests.Run();
+            return;
+        }
         if (args is ["--procedural-local-preview"])
         {
             InitializeIsolatedUi();

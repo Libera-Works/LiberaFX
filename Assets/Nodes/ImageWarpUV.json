@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000010",
+  "namespace": "LiberaFx",
+  "kind": "ImageWarpUV",
+  "name": "Image Warp UV",
+  "displayNameKey": "Procedural.Pixel.WarpUV",
+  "descriptionKey": "Procedural.PixelDesc.WarpUV",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/WarpUV",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
+    {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.Parameter.Offset", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "amplitude", "name": "Amplitude", "displayNameKey": "Procedural.Parameter.Amplitude", "type": "float", "defaultValue": 0.1},
+    {"id": "center", "name": "Center", "displayNameKey": "Procedural.Parameter.Center", "type": "float", "defaultValue": 0.5}
+  ]
+}

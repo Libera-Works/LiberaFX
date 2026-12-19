@@ -39,12 +39,15 @@ Code: `Models/Graph/NodePlaces.cs` (format), `Models/Graph/NodeAvailability.cs` 
 | `attribute` | The Attribute graph |
 | `localField` | A scope's Local Field graph (#120): the hidden `LocalFieldLayer` container in the Effect Graph root or a Spawnable Group |
 | `topology` (Local Topology) | A scope's Local Topology graph (#202): the hidden `LocalTopologyLayer` container in the Effect Graph root or a Spawnable Group; its children use the topology place |
+| `proceduralTexture` | A Procedural Texture's graph of image nodes (#114, [procedural-nodes.md](procedural-nodes.md)) |
+| `proceduralMaterial` | A Procedural Material's graph: also the image nodes that read particles, sprites and the scene |
 
 The place of a graph is found by walking the owners from the root (`NodeAvailability.ChildPlace`): a Graph Group keeps
 its parent's place; a Spawnable Group opens `spawnable`; a CPU/GPU Particle, Fluid or Direct Draw opens `particle`;
 Emission opens `emission`; a CPU stage `cpuStage`; a renderer with a Render Graph `cpuRender` or `gpuRender` (its
 `rendererTarget`); Custom Topology `customTopology`; Point Attributes `pointAttributes`; the layer containers `field`,
-`topology` and `attribute`; a Local Field graph container `localField`. Any other owner keeps its parent's place.
+`topology` and `attribute`; a Local Field graph container `localField`; a
+Procedural Texture or Material `proceduralTexture` or `proceduralMaterial`. Any other owner keeps its parent's place.
 
 ## 2. JSON format
 

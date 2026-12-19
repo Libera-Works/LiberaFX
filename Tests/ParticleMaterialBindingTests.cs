@@ -30,8 +30,7 @@ internal static class ParticleMaterialBindingTests
     internal static void Run()
     {
         var read = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Scroll", ParameterWidth = 2 };
-        var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState",
-            ProceduralResourceSchema.Encode(new() { Operations = [read], OutputRegister = 1 })));
+        var material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), new() { Operations = [read], OutputRegister = 1 });
         var system = Node("CpuParticle") with { ChildGraph = CpuParticleSchema.CreateChild(new("CpuParticle")) };
         var child = system.ChildGraph!;
         var first = child.Nodes.Single(n => CpuParticleSchema.IsRenderer(n.Kind));
@@ -76,8 +75,7 @@ internal static class ParticleMaterialBindingTests
         }
         var roundtrip = JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(snapshot))!;
         Require(GraphSnapshot.ContentEquals(snapshot, roundtrip), "Renderer links must persist in project snapshots.");
-        var renamed = material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(
-            new() { Operations = [read with { ParameterName = "Renamed" }], OutputRegister = 1 }))] };
+        var renamed = ProceduralPixelGraph.WithRecipe(material, new() { Operations = [read with { ParameterName = "Renamed" }], OutputRegister = 1 });
         SpawnableGroupPackage.Compile(snapshot with { Nodes = [renamed, system] });
         Require(ParticleMaterialBindings.Channels(new(read.Id, "Age", 0, "XX"), 2).SequenceEqual(new[] { 1, 1 }), "Scalar attributes can broadcast.");
         try { ParticleMaterialBindings.Channels(new(read.Id, "Age", 0, "XY"), 2); throw new Exception("Invalid scalar swizzle accepted."); }
@@ -121,7 +119,7 @@ internal static class ParticleMaterialBindingTests
             ProceduralResourceSchema.CreatePixel(17, 1) with { InputB = 2 }], OutputRegister = 4 };
         var next = ProceduralResourceSchema.CreatePixel(38, 0, [ProceduralResourceSchema.CreatePixel(38, 0)]);
         Require(next.ParameterName == "Parameter2", "New parameter nodes need distinct default names.");
-        material = material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe))] };
+        material = ProceduralPixelGraph.WithRecipe(material, recipe);
         ParticleMaterialBinding[] links = [new(first.Id, "Age", 0, "XX"), new(duplicate.Id, "Color", 0, "ZW"), new(unused.Id, "Seed", 0, "XX")];
         draw = draw with { Parameters = [new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links))] };
         system = system with { ChildGraph = system.ChildGraph! with { Nodes = system.ChildGraph!.Nodes.Select(n => n.Id == draw.Id ? draw : n).ToArray() } };
@@ -146,7 +144,7 @@ internal static class ParticleMaterialBindingTests
         var (gpuWithPins, gpuPin) = GpuRenderGraph.RendererPin(gpu);
         CheckPackage(SpawnableGroupPackage.Compile(new([material, gpuWithPins], [new(material.Id, gpu.Id, gpuPin, "value")])));
         // Selecting the disconnected node as output activates its retained link.
-        var active = material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe with { OutputRegister = 3 }))] };
+        var active = ProceduralPixelGraph.WithRecipe(material, recipe with { OutputRegister = 3 });
         SpawnableGroupPackage.Compile(snapshot with { Nodes = [active, system] });
 
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(snapshot);
@@ -207,8 +205,7 @@ internal static class ParticleMaterialBindingTests
                 Capacity = 8, InitialBurst = 0, SpawnRate = 0, Kernels = [spawn, update]
             } };
             var scalar = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Brightness" };
-            var gpuMaterial = Node("ProceduralMaterial", Param("proceduralState", "proceduralState",
-                ProceduralResourceSchema.Encode(new() { Operations = [scalar], OutputRegister = 1 })));
+            var gpuMaterial = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), new() { Operations = [scalar], OutputRegister = 1 });
             var gpuNode = WithGpuLinks(gpu with { ChildGraph = null, Parameters = [Param("burstCount", "float", 1d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(gpuState, GpuParticleEditorService.Json))] },
                 [new(scalar.Id, "Custom", 0, "Z")], flow.Id);
             var compiled = GpuParticleEditorService.Compile(gpuState);
@@ -266,7 +263,7 @@ internal static class ParticleMaterialBindingTests
             return new ParticleMaterialBinding(op.Id, field.Attribute, field.Slot, field.Width == 4 ? "W" : "X");
         }).ToArray();
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaFx.Converter.Gpu.FlowKind.RenderSprite);
-        var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
+        var material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), recipe);
         var gpu = WithGpuLinks(Node("GpuParticle", Param("burstCount", "float", 2d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))),
             links, flow.Id);
         var start = Node("OnStart"); var sequence = Node("Sequence"); var delay = Node("Delay", Param("seconds", "float", 5d));

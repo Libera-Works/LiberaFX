@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000002f",
+  "namespace": "LiberaFx",
+  "kind": "ImageDistortionRing",
+  "name": "Image Distortion Ring",
+  "displayNameKey": "Procedural.Pixel.DistortionRing",
+  "descriptionKey": "Procedural.PixelDesc.DistortionRing",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/DistortionRing",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "radius", "name": "Radius", "displayNameKey": "Procedural.Parameter.Radius", "type": "float", "defaultValue": 0.65},
+    {"id": "width", "name": "Width", "displayNameKey": "Procedural.Parameter.Width", "type": "float", "defaultValue": 0.25},
+    {"id": "strength", "name": "Strength", "displayNameKey": "Procedural.Parameter.Strength", "type": "float", "defaultValue": 0.03}
+  ]
+}

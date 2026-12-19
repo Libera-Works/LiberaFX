@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000024",
+  "namespace": "LiberaFx",
+  "kind": "ImageParticleSeed",
+  "name": "Image Particle Seed",
+  "displayNameKey": "Procedural.Pixel.ParticleSeed",
+  "descriptionKey": "Procedural.PixelDesc.ParticleSeed",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/ParticleSeed",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": []
+}

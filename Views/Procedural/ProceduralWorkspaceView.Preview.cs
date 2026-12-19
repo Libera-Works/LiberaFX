@@ -163,7 +163,7 @@ public sealed partial class ProceduralWorkspaceView
         }
         var node = _node;
         var snapshot = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0,
-            node.PortType, node.BaseDefinition.PortCategory, Parameters: node.Parameters);
+            node.PortType, node.BaseDefinition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters);
         var canPreviewSelected = _selected >= 0 || (_selected == -1 && Model);
         var mainSnapshot = _previewSelectedStage && canPreviewSelected
             ? BuildSlicedSnapshot(node, snapshot, _selected)
@@ -190,7 +190,7 @@ public sealed partial class ProceduralWorkspaceView
                     if (edge?.Source is { } src && ProceduralResourceSchema.Name(src.BaseDefinition.Kind) == "ProceduralTexture")
                     {
                         textureInputs[slot] = new GraphNodeSnapshot(src.Id, src.BaseDefinition.Kind, src.Name, 0, 0,
-                            src.PortType, src.BaseDefinition.PortCategory, Parameters: src.Parameters);
+                            src.PortType, src.BaseDefinition.PortCategory, ChildGraph: src.ChildGraph, Parameters: src.Parameters);
                     }
                 }
             }
@@ -235,11 +235,12 @@ public sealed partial class ProceduralWorkspaceView
 
     private GraphNodeSnapshot BuildSlicedSnapshot(GraphNodeViewModel node, GraphNodeSnapshot snapshot, int stageIndex)
     {
-        var baseRecipe = ProceduralResourceSchema.ReadEffective(node.BaseDefinition, node.Parameters);
-        var baseParams = (node.Parameters ?? []).Where(p => p.Id != "proceduralState").ToList();
+        var baseRecipe = ProceduralResourceSchema.ReadEffective(snapshot);
         var sliced = Model
             ? baseRecipe with { Modifiers = stageIndex < 0 ? [] : baseRecipe.Modifiers[..(stageIndex + 1)] }
             : baseRecipe with { Operations = baseRecipe.Operations[..(stageIndex + 1)], OutputRegister = (uint)(stageIndex + 1), OutputChannels = null };
+        if (!Model) return ProceduralPixelGraph.WithRecipe(snapshot, sliced);
+        var baseParams = (node.Parameters ?? []).Where(p => p.Id != "proceduralState").ToList();
         var stageParams = new List<NodeParameterSnapshot>(baseParams)
         {
             new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(sliced)))

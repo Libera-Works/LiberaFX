@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 404 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 455 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (13)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
-  - [Procedural (3)](#family-group-procedural)
+  - [Procedural (54)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
@@ -2443,7 +2443,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Bool`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2454,7 +2454,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Color`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2465,7 +2465,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2476,7 +2476,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2487,7 +2487,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Matrix`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 
 <span id="node-groupinputsignal"></span>
 #### Group Input (Signal)
@@ -2496,7 +2496,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Signal`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 
 <span id="node-groupinputvector2"></span>
 #### Group Input (Vector2)
@@ -2505,7 +2505,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX2`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2516,7 +2516,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2527,7 +2527,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2538,7 +2538,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2549,7 +2549,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Color`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2560,7 +2560,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2571,7 +2571,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Int32`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2582,7 +2582,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 
 <span id="node-groupoutputsignal"></span>
 #### Group Output (Signal)
@@ -2591,7 +2591,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 
 <span id="node-groupoutputvector2"></span>
 #### Group Output (Vector2)
@@ -2600,7 +2600,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX2`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2611,7 +2611,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX3`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2622,7 +2622,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX4`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -4331,7 +4331,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Name `name` (`string`): `"Var"`
 
@@ -4342,7 +4342,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -4353,7 +4353,7 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
 
 <span id="family-group-noise"></span>
 ### Noise
@@ -4670,6 +4670,607 @@ This reference covers 404 built-in authoring definitions. Some typed variants ar
 
 <span id="family-group-procedural"></span>
 ### Procedural
+
+<span id="node-imageadd"></span>
+#### Add
+
+`ImageAdd` — Adds two inputs (A + B).
+
+- **Inputs:** Input A `a`: `FloatX4`, Input B `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagealphamask"></span>
+#### AlphaMask
+
+`ImageAlphaMask` — Combines RGB color with a separate alpha mask.
+
+- **Inputs:** Input A `color`: `FloatX4`, Input B `mask`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagecamerafade"></span>
+#### Camera Fade
+
+`ImageCameraFade` — 0 closer to the camera than the fade start, rising to 1 over the fade length. Multiply alpha by it so particles vanish before they touch the camera.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Fade start (m) `fadeStart` (`float`): `0.2`
+  - Fade length (m) `fadeLength` (`float`): `0.5`
+
+<span id="node-imagecelledges"></span>
+#### CellEdges
+
+`ImageCellEdges` — Extracts crisp borders between cellular regions.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Frequency U `frequencyU` (`float`): `8`
+  - Frequency V `frequencyV` (`float`): `8`
+  - Scroll U / second `speedU` (`float`): `0.1`
+  - Scroll V / second `speedV` (`float`): `0.05`
+  - Seed `seed` (`int`): `1`
+
+<span id="node-imagecellular"></span>
+#### Cellular
+
+`ImageCellular` — Generates Voronoi-style cellular patterns.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Frequency U `frequencyU` (`float`): `8`
+  - Frequency V `frequencyV` (`float`): `8`
+  - Scroll U / second `speedU` (`float`): `0.1`
+  - Scroll V / second `speedV` (`float`): `0.05`
+  - Seed `seed` (`int`): `1`
+
+<span id="node-imagechannel"></span>
+#### Channel / Break to Scalar
+
+`ImageChannel` — Extracts a single R/G/B/A component.
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Component `channel` (`int`): `0`
+
+<span id="node-imagechecker"></span>
+#### Checker
+
+`ImageChecker` — Generates a checkerboard pattern.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Repeat U `repeatU` (`float`): `8`
+  - Repeat V `repeatV` (`float`): `8`
+
+<span id="node-imagecolorramp"></span>
+#### ColorRamp
+
+`ImageColorRamp` — Maps grayscale values to a color gradient.
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Start red `startRed` (`float`): `0`
+  - Start green `startGreen` (`float`): `0`
+  - Start blue `startBlue` (`float`): `0`
+  - Start alpha `startAlpha` (`float`): `0`
+  - End red `endRed` (`float`): `1`
+  - End green `endGreen` (`float`): `1`
+  - End blue `endBlue` (`float`): `1`
+  - End alpha `endAlpha` (`float`): `1`
+  - Lower edge `lower` (`float`): `0`
+  - Upper edge `upper` (`float`): `1`
+
+<span id="node-imagecomposevector2"></span>
+#### Compose Vector2
+
+`ImageComposeVector2` — Packs two scalars into a Vector2.
+
+- **Inputs:** X (U) `x`: `FloatX4`, Y (V) `y`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagecomposevector3"></span>
+#### Compose Vector3
+
+`ImageComposeVector3` — Packs three scalars into a Vector3.
+
+- **Inputs:** X (U) `x`: `FloatX4`, Y (V) `y`: `FloatX4`, Z (B) `z`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagecomposevector4"></span>
+#### Compose Vector4
+
+`ImageComposeVector4` — Packs four scalars into a Vector4.
+
+- **Inputs:** X (U) `x`: `FloatX4`, Y (V) `y`: `FloatX4`, Z (B) `z`: `FloatX4`, W (A) `w`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imageconstant"></span>
+#### Constant
+
+`ImageConstant` — Outputs a constant color or scalar value.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Red `red` (`float`): `1`
+  - Green `green` (`float`): `1`
+  - Blue `blue` (`float`): `1`
+  - Alpha `alpha` (`float`): `1`
+
+<span id="node-imagecurl"></span>
+#### Curl
+
+`ImageCurl` — Generates swirling curl-like noise.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Frequency U `frequencyU` (`float`): `8`
+  - Frequency V `frequencyV` (`float`): `8`
+  - Scroll U / second `speedU` (`float`): `0.1`
+  - Scroll V / second `speedV` (`float`): `0.05`
+  - Seed `seed` (`int`): `1`
+
+<span id="node-imagedepthfade"></span>
+#### Depth Fade (soft particle)
+
+`ImageDepthFade` — 0 where the scene is right behind the pixel, rising to 1 at the fade distance. Multiply alpha by it to soften where smoke meets the ground. 1 where the engine has no scene depth.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Fade distance (m) `fadeDistance` (`float`): `0.5`
+
+<span id="node-imagedistortionring"></span>
+#### Distortion Ring
+
+`ImageDistortionRing` — Generates shockwave ring distortion offsets.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Radius `radius` (`float`): `0.65`
+  - Width `width` (`float`): `0.25`
+  - Strength `strength` (`float`): `0.03`
+
+<span id="node-imageflipbookuv"></span>
+#### Flipbook UV
+
+`ImageFlipbookUV` — Computes flipbook cell UV coordinates.
+
+- **Inputs:** UV `uv`: `FloatX4`, Phase (frame) `phase`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Columns `columns` (`int`): `1`
+  - Rows `rows` (`int`): `1`
+  - Loop `loop` (`int`): `1`
+  - StartFrame `startFrame` (`int`): `0`
+
+<span id="node-imagefractal"></span>
+#### Fractal
+
+`ImageFractal` — Layers multiple octaves of fractal noise.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Frequency U `frequencyU` (`float`): `8`
+  - Frequency V `frequencyV` (`float`): `8`
+  - Scroll U / second `speedU` (`float`): `0.1`
+  - Scroll V / second `speedV` (`float`): `0.05`
+  - Octaves (1–8) `octaves` (`int`): `4`
+  - Roughness `roughness` (`float`): `0.5`
+  - Seed `seed` (`int`): `1`
+
+<span id="node-imagegradientnoise"></span>
+#### GradientNoise
+
+`ImageGradientNoise` — Generates Perlin-style gradient noise.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Frequency U `frequencyU` (`float`): `8`
+  - Frequency V `frequencyV` (`float`): `8`
+  - Scroll U / second `speedU` (`float`): `0.1`
+  - Scroll V / second `speedV` (`float`): `0.05`
+  - Seed `seed` (`int`): `1`
+
+<span id="node-imageinvert"></span>
+#### Invert
+
+`ImageInvert` — Inverts values (1 - A).
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagelerp"></span>
+#### Lerp
+
+`ImageLerp` — Linearly interpolates between A and B.
+
+- **Inputs:** Input A `a`: `FloatX4`, Input B `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Blend `blend` (`float`): `0.5`
+
+<span id="node-imagelinear"></span>
+#### Linear
+
+`ImageLinear` — Generates a directional linear gradient.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Direction U `directionU` (`float`): `1`
+  - Direction V `directionV` (`float`): `0`
+  - Offset `offset` (`float`): `0`
+
+<span id="node-imagelodfade"></span>
+#### LOD Fade
+
+`ImageLodFade` — This draw's LOD transition in the view it is drawn in, as three channels: fade (1 fully shown; rises from 0 coming in, falls to 0 going out), progress (0 to 1 through the window, 1 outside) and direction (+1 in, -1 out, 0 not switching). Read one with Channel and multiply your alpha by the fade. A draw whose material reads it keeps drawing through the transition window of the LOD settings. The preview shows 1, 1, 0.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+
+<span id="node-imagemax"></span>
+#### Max
+
+`ImageMax` — Takes the maximum of two inputs.
+
+- **Inputs:** Input A `a`: `FloatX4`, Input B `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagemin"></span>
+#### Min
+
+`ImageMin` — Takes the minimum of two inputs.
+
+- **Inputs:** Input A `a`: `FloatX4`, Input B `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagemultiply"></span>
+#### Multiply
+
+`ImageMultiply` — Multiplies two inputs (A * B).
+
+- **Inputs:** Input A `a`: `FloatX4`, Input B `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagenormalmap"></span>
+#### Normal Map
+
+`ImageNormalMap` — Derives a tangent-space normal map from height.
+
+- **Inputs:** Input A `height`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Strength `strength` (`float`): `2`
+  - Sample step `step` (`float`): `0.005`
+  - Flip Y (0 or 1) `flipY` (`float`): `0`
+
+<span id="node-imageoutput"></span>
+#### Output
+
+`ImageOutput` — Combines final color and alpha for output.
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imageparticleage"></span>
+#### Particle Age
+
+`ImageParticleAge` — Reads particle age in seconds.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+
+<span id="node-imageparticlecolor"></span>
+#### Particle Color
+
+`ImageParticleColor` — Reads per-particle vertex color.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+
+<span id="node-imageparticlelife"></span>
+#### Particle Life
+
+`ImageParticleLife` — Reads particle lifetime in seconds.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+
+<span id="node-imageparticlenormalizedage"></span>
+#### Particle Normalized Age
+
+`ImageParticleNormalizedAge` — Reads particle normalized age (0-1).
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+
+<span id="node-imageparticleparam"></span>
+#### Particle Param
+
+`ImageParticleParam` — Reads a custom particle parameter.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Value type `parameterWidth` (`int`): `1`
+
+<span id="node-imageparticleseed"></span>
+#### Particle Seed
+
+`ImageParticleSeed` — Reads per-particle random seed.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+
+<span id="node-imagepower"></span>
+#### Power
+
+`ImagePower` — Raises input A to the power of B.
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Exponent `power` (`float`): `2`
+
+<span id="node-imageradial"></span>
+#### Radial
+
+`ImageRadial` — Generates a radial falloff gradient from center.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Center U `centerU` (`float`): `0.5`
+  - Center V `centerV` (`float`): `0.5`
+  - Scale `scale` (`float`): `2`
+
+<span id="node-imageresult"></span>
+#### Result
+
+`ImageResult` — The result of the image graph: wire a colour to Color, or turn on separate channels and wire or set R, G, B and A.
+
+- **Inputs:** Output `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`
+- **Outputs:** None
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Map R, G, B, A separately (render targets) `channels` (`bool`): `false`
+  - R component `rComponent` (`int`): `0`
+  - R constant `rConstant` (`float`): `0`
+  - G component `gComponent` (`int`): `1`
+  - G constant `gConstant` (`float`): `0`
+  - B component `bComponent` (`int`): `2`
+  - B constant `bConstant` (`float`): `0`
+  - A component `aComponent` (`int`): `3`
+  - A constant `aConstant` (`float`): `0`
+
+<span id="node-imageridged"></span>
+#### Ridged
+
+`ImageRidged` — Generates sharp ridge patterns for energy and cracks.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Frequency U `frequencyU` (`float`): `8`
+  - Frequency V `frequencyV` (`float`): `8`
+  - Scroll U / second `speedU` (`float`): `0.1`
+  - Scroll V / second `speedV` (`float`): `0.05`
+  - Octaves (1–8) `octaves` (`int`): `4`
+  - Roughness `roughness` (`float`): `0.5`
+  - Seed `seed` (`int`): `1`
+
+<span id="node-imagering"></span>
+#### Ring
+
+`ImageRing` — Generates a ring mask with configurable radius and thickness.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Center U `centerU` (`float`): `0.5`
+  - Center V `centerV` (`float`): `0.5`
+  - Radius `radius` (`float`): `0.35`
+  - Width `width` (`float`): `0.05`
+  - Softness `softness` (`float`): `0.02`
+
+<span id="node-imagesaturate"></span>
+#### Saturate
+
+`ImageSaturate` — Clamps values to the 0-1 range.
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagesmoothstep"></span>
+#### Smoothstep
+
+`ImageSmoothstep` — Applies smooth Hermite thresholding between 0 and 1.
+
+- **Inputs:** Input A `a`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Lower edge `lower` (`float`): `0`
+  - Upper edge `upper` (`float`): `1`
+
+<span id="node-imagespriteflipbook"></span>
+#### Sprite Flipbook
+
+`ImageSpriteFlipbook` — Samples and crossfades sprite flipbook cells.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Texture slot (0–3) `textureSlot` (`int`): `0`
+
+<span id="node-imagespriteflipbookuv"></span>
+#### Sprite Flipbook UV
+
+`ImageSpriteFlipbookUV` — Reads current or next sprite cell UV.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Cell `spriteCell` (`int`): `0`
+
+<span id="node-imagespritetime"></span>
+#### Sprite Time
+
+`ImageSpriteTime` — Reads sprite playback phase, frame, or blend.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Value `spriteValue` (`int`): `0`
+
+<span id="node-imagestripes"></span>
+#### Stripes
+
+`ImageStripes` — Generates repeating stripe bands.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Frequency U `frequencyU` (`float`): `8`
+  - Frequency V `frequencyV` (`float`): `0`
+  - Phase `phase` (`float`): `0`
+
+<span id="node-imagesubtract"></span>
+#### Subtract
+
+`ImageSubtract` — Subtracts input B from A (A - B).
+
+- **Inputs:** Input A `a`: `FloatX4`, Input B `b`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagetexturesample"></span>
+#### TextureSample
+
+`ImageTextureSample` — Samples an engine or connected texture slot.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Texture slot (0–3) `textureSlot` (`int`): `0`
+
+<span id="node-imagetime"></span>
+#### Time
+
+`ImageTime` — Outputs elapsed effect time in seconds.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagetransformuv"></span>
+#### TransformUV
+
+`ImageTransformUV` — Offsets, rotates, and scales UV coordinates.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Scale U `scaleU` (`float`): `1`
+  - Scale V `scaleV` (`float`): `1`
+  - Offset U `offsetU` (`float`): `0`
+  - Offset V `offsetV` (`float`): `0`
+  - Angle (degrees) `angle` (`float`): `0`
+  - Center U `centerU` (`float`): `0.5`
+  - Center V `centerV` (`float`): `0.5`
+
+<span id="node-imageuv"></span>
+#### UV
+
+`ImageUV` — Generates normalized 0-1 texture coordinates.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagevaluenoise"></span>
+#### ValueNoise
+
+`ImageValueNoise` — Generates smooth value noise.
+
+- **Inputs:** UV `uv`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Frequency U `frequencyU` (`float`): `8`
+  - Frequency V `frequencyV` (`float`): `8`
+  - Scroll U / second `speedU` (`float`): `0.1`
+  - Scroll V / second `speedV` (`float`): `0.05`
+  - Seed `seed` (`int`): `1`
+
+<span id="node-imagewarpuv"></span>
+#### WarpUV
+
+`ImageWarpUV` — Distorts UV coordinates using an input offset.
+
+- **Inputs:** UV `uv`: `FloatX4`, Offset `offset`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+- **Settings and defaults:**
+  - Amplitude `amplitude` (`float`): `0.1`
+  - Neutral value `center` (`float`): `0.5`
 
 <span id="node-proceduralmaterial"></span>
 #### Procedural Material

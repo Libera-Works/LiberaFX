@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000005",
+  "namespace": "LiberaFx",
+  "kind": "ImageRadial",
+  "name": "Image Radial",
+  "displayNameKey": "Procedural.Pixel.Radial",
+  "descriptionKey": "Procedural.PixelDesc.Radial",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Radial",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "centerU", "name": "Center U", "displayNameKey": "Procedural.Parameter.CenterU", "type": "float", "defaultValue": 0.5},
+    {"id": "centerV", "name": "Center V", "displayNameKey": "Procedural.Parameter.CenterV", "type": "float", "defaultValue": 0.5},
+    {"id": "scale", "name": "Scale", "displayNameKey": "Procedural.Parameter.Scale", "type": "float", "defaultValue": 2}
+  ]
+}

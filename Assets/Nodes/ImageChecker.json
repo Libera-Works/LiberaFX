@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000008",
+  "namespace": "LiberaFx",
+  "kind": "ImageChecker",
+  "name": "Image Checker",
+  "displayNameKey": "Procedural.Pixel.Checker",
+  "descriptionKey": "Procedural.PixelDesc.Checker",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Checker",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "repeatU", "name": "Repeat U", "displayNameKey": "Procedural.Parameter.RepeatU", "type": "float", "defaultValue": 8},
+    {"id": "repeatV", "name": "Repeat V", "displayNameKey": "Procedural.Parameter.RepeatV", "type": "float", "defaultValue": 8}
+  ]
+}

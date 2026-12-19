@@ -27,10 +27,9 @@ internal static class ProceduralTexturePreviewTests
         if (frame.UsesTime || frame.Pixels[center + 3] < 245 || frame.Pixels[3] != 0 ||
             frame.Pixels[center] > frame.Pixels[center + 3])
             throw new InvalidOperationException($"Local preview must use the runtime radial mask and premultiplied transparency: animated={frame.UsesTime}, center={string.Join(',', frame.Pixels.Skip(center).Take(4))}, corner={string.Join(',', frame.Pixels.Take(4))}.");
-        var animatedNode = new GraphNodeSnapshot(Guid.NewGuid(), new("ProceduralTexture"), "Animated", 0, 0,
-            node.PortType, node.Definition.PortCategory, Parameters: [new("proceduralState", "proceduralState",
-                System.Text.Json.JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(new ProceduralRecipe
-                { Operations = [ProceduralResourceSchema.CreatePixel(2, 0)], OutputRegister = 1 })))]);
+        var animatedNode = ProceduralPixelGraph.WithRecipe(new GraphNodeSnapshot(Guid.NewGuid(), new("ProceduralTexture"), "Animated", 0, 0,
+            node.PortType, node.Definition.PortCategory), new ProceduralRecipe
+                { Operations = [ProceduralResourceSchema.CreatePixel(2, 0)], OutputRegister = 1 });
         var animated = ProceduralTexturePreview.Render(animatedNode, 0, CancellationToken.None);
         var later = ProceduralTexturePreview.Render(animatedNode, 1, CancellationToken.None);
         if (!animated.UsesTime || animated.Pixels.SequenceEqual(later.Pixels))
@@ -74,9 +73,71 @@ internal static class ProceduralTexturePreviewTests
         if (materialFrame.Pixels.Length != materialFrame.Width * materialFrame.Height * 4)
             throw new InvalidOperationException("ProceduralMaterial default preview must render pixels.");
 
+        MaterialShowsItsTexture();
+        UnreadableGraph();
         MissingNativeLibraryGracefulFallback();
 
         Console.WriteLine("Local procedural texture preview: runtime pixels, transparency, animation and UI lifetime passed.");
+    }
+
+    // The preview of a material draws the textures wired to it as they are, not as a new texture.
+    private static void MaterialShowsItsTexture()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var texture = graph.CreateNode(new("ProceduralTexture"));
+        var material = graph.CreateNode(new("ProceduralMaterial"));
+        graph.ApplyProceduralRecipe(material, new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(30, 0)], OutputRegister = 1 });
+        if (!graph.TryConnectNodes(texture, material, out var problem, targetPortId: "texture0", sourcePortId: "value")) throw new InvalidOperationException(problem);
+        var green = ProceduralResourceSchema.CreatePixel(1, 0);
+        graph.ApplyProceduralRecipe(texture, new ProceduralRecipe { Operations = [green with { Values = [0, 1, 0, 1, .. new float[8]] }], OutputRegister = 1 });
+        var view = new ProceduralWorkspaceView();
+        var window = new Window { Content = view, Width = 1120, Height = 760 };
+        window.Show();
+        try
+        {
+            view.Open(graph, material.Id);
+            window.UpdateLayout();
+            var image = view.GetVisualDescendants().OfType<Image>().Single(item => item.Name == "TexturePreviewImage");
+            var watch = Stopwatch.StartNew();
+            while (image.Source is null && watch.Elapsed < TimeSpan.FromSeconds(10)) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+            if (image.Source is not Avalonia.Media.Imaging.WriteableBitmap bitmap) throw new InvalidOperationException("The material has no preview.");
+            using var pixels = bitmap.Lock();
+            var corner = new byte[4];
+            System.Runtime.InteropServices.Marshal.Copy(pixels.Address, corner, 0, 4);
+            if (corner[0] != 0 || corner[1] < 250 || corner[2] != 0 || corner[3] < 250)
+                throw new InvalidOperationException($"A material's preview must show the texture wired to it: {string.Join(',', corner)}.");
+        }
+        finally { view.CloseWorkspace(); window.Close(); }
+    }
+
+    // A graph with an image node that is not installed opens with a message and stays as it is.
+    private static void UnreadableGraph()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = graph.CreateNode(new("ProceduralTexture"));
+        var saved = graph.CreateSnapshot();
+        var owner = saved.Nodes.Single();
+        var reroute = GraphNodeDefinition.Find(new GraphNodeKind("Reroute"))!;
+        var child = owner.ChildGraph!;
+        var broken = saved with { Nodes = [owner with { ChildGraph = child with { Nodes = child.Nodes.Select(item => item.Kind.Value != "ImageInvert" ? item
+            : item with { Kind = reroute.Kind, PortType = reroute.PortType, PortCategory = reroute.PortCategory, Parameters = null }).ToArray(), Connections = child.Connections.Where(edge =>
+                child.Nodes.Single(item => item.Id == edge.TargetNodeId).Kind.Value != "ImageInvert").Select(edge => edge with { SourcePortId =
+                child.Nodes.Single(item => item.Id == edge.SourceNodeId).Kind.Value == "ImageInvert" ? reroute.OutputPorts?[0].Id : edge.SourcePortId }).ToArray() } }] };
+        graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(broken);
+        var view = new ProceduralWorkspaceView();
+        var window = new Window { Content = view, Width = 1120, Height = 760 };
+        window.Show();
+        try
+        {
+            view.Open(graph, node.Id);
+            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+            if (!view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "UnreadableGraph"))
+                throw new InvalidOperationException("The cards must say why they cannot show an image graph.");
+            if (!GraphSnapshot.ContentEquals(broken, graph.CreateSnapshot()))
+                throw new InvalidOperationException("Opening an image graph that cannot be shown must not change it.");
+        }
+        finally { view.CloseWorkspace(); window.Close(); }
     }
 
     private static void MissingNativeLibraryGracefulFallback()

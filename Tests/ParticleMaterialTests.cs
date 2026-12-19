@@ -49,7 +49,7 @@ internal static class ParticleMaterialTests
             Operations = [Read("A", 1), Read("B", 3), ProceduralResourceSchema.CreatePixel(17, 1) with { InputB = 2 }],
             OutputRegister = 3
         };
-        GraphSnapshot Graph(ProceduralRecipe r) => new([material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(r))] }, system],
+        GraphSnapshot Graph(ProceduralRecipe r) => new([ProceduralPixelGraph.WithRecipe(material, r), system],
             [new(material.Id, system.Id, CpuParticleSchema.PortId(boundary.Id), "value")]);
         var graph = Graph(recipe);
         var package = SpawnableGroupPackage.Compile(graph);
@@ -120,7 +120,7 @@ internal static class ParticleMaterialTests
         update = update with { ChildGraph = new([Node("CpuParticleStageEvent")], []) };
         system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(n => n.Id == spawn.Id ? spawn : n.Id == update.Id ? update : n).ToArray() } };
         var recipe = new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Brightness" }], OutputRegister = 1 };
-        var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
+        var material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), recipe);
         var graph = new GraphSnapshot([system, material], [new(material.Id, system.Id, CpuParticleSchema.PortId(boundary.Id), "value")]);
         File.WriteAllBytes(Path.Combine(directory, "TwoParticles.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         var packedValue = Node("ComposeVector4");
@@ -156,7 +156,7 @@ internal static class ParticleMaterialTests
         File.WriteAllBytes(Path.Combine(directory, "HighCustomSlot.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(graph with { Nodes = [highSystem, material] })));
         var manyRecipe = ManyParameterRecipe();
-        var manyMaterial = material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(manyRecipe))] };
+        var manyMaterial = ProceduralPixelGraph.WithRecipe(material, manyRecipe);
         var manySystem = highSystem with { ChildGraph = highSystem.ChildGraph! with
         {
             Nodes = highSystem.ChildGraph!.Nodes.Select(n => CpuParticleSchema.IsRenderer(n.Kind)
@@ -194,7 +194,7 @@ internal static class ParticleMaterialTests
         color = ProceduralResourceSchema.WithPixelInput(ProceduralResourceSchema.WithPixelInput(color, 2, 3), 3, 5);
         var recipe = new ProceduralRecipe { Operations = [cell, count, quarter, green, opaque, color], OutputRegister = 6 };
         ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
-        var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
+        var material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), recipe);
         var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager()) { AutoDestroyWhenIdle = false };
         var empty = workspace.CreateSnapshot();
         workspace.History.Execute(new LiberaFx.Models.Commands.ReplaceGraphSnapshotCommand(workspace, empty, empty with

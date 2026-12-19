@@ -215,8 +215,7 @@ public static class PointAttributeCompilation
             var source = graph.Nodes.FirstOrDefault(item => item.Id == wires[0].SourceNodeId);
             if (source is null || ProceduralResourceSchema.Name(source.Kind) != "ProceduralTexture" || wires[0].SourcePortId is not (null or "value"))
                 throw new InvalidDataException($"'{node.Name}' takes a Procedural Texture in its Procedural Texture pin.");
-            var definition = GraphNodeDefinition.Find(source.Kind)!;
-            var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(definition, source.Parameters));
+            var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(source));
             if (recipe.Operations.Any(operation => ProceduralResourceSchema.SamplesTexture(operation.Kind)))
                 throw new InvalidDataException($"'{source.Name}' samples another texture; a Point Texture reads a Procedural Texture that stands alone.");
             var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);

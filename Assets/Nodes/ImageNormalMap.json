@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000020",
+  "namespace": "LiberaFx",
+  "kind": "ImageNormalMap",
+  "name": "Image Normal Map",
+  "displayNameKey": "Procedural.Pixel.NormalMap",
+  "descriptionKey": "Procedural.PixelDesc.NormalMap",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/NormalMap",
+  "inputPorts": [
+    {"id": "height", "name": "Height", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "strength", "name": "Strength", "displayNameKey": "Procedural.Parameter.Strength", "type": "float", "defaultValue": 2},
+    {"id": "step", "name": "Step", "displayNameKey": "Procedural.Parameter.Step", "type": "float", "defaultValue": 0.005},
+    {"id": "flipY", "name": "Flip Y", "displayNameKey": "Procedural.Parameter.FlipY", "type": "float", "defaultValue": 0}
+  ]
+}

@@ -343,10 +343,10 @@ public sealed partial class GraphWorkspaceViewModel
         {
             throw new InvalidOperationException("Assign an engine asset to update the material schema.");
         }
-        if (ProceduralResourceSchema.IsMetadata(node.Definition.Kind) && id == "proceduralState")
+        if (ProceduralResourceSchema.Name(node.Definition.Kind) == "ProceduralModel" && id == "proceduralState")
         {
             var recipe = ProceduralResourceSchema.Read(node.BaseDefinition,
-                [new NodeParameterSnapshot("proceduralState", "string", value)]);
+                [new NodeParameterSnapshot("proceduralState", "string", value)], null);
             ApplyProceduralRecipe(node, recipe);
             return;
         }

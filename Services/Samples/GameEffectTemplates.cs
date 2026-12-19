@@ -127,7 +127,7 @@ public static class GameEffectTemplates
         {
             if (ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel")
             {
-                var recipe = ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters) with
+                var recipe = ProceduralResourceSchema.ReadEffective(node) with
                 {
                     Shape = 0, Size = [.08f, 5, .08f], SegmentsU = 24, SegmentsV = 1,
                     Modifiers = [new() { Kind = 5, Axis = 1, Seed = 31, Flags = 1,

@@ -99,7 +99,9 @@ public static class RenderNodeSchema
         IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
     {
         ArgumentNullException.ThrowIfNull(baseDefinition);
-        baseDefinition = ProceduralResourceSchema.Effective(baseDefinition, nodeParameters);
+        // A Procedural Texture's and Material's pins come from their graph (SpawnableGroupSchema.Effective).
+        if (!ProceduralPixelGraph.IsOwner(baseDefinition.Kind))
+            baseDefinition = ProceduralResourceSchema.Effective(baseDefinition, nodeParameters, null);
         baseDefinition = WithRibbonPointsInput(baseDefinition, nodeParameters);
         if (!IsRenderNode(baseDefinition)) return baseDefinition;
 

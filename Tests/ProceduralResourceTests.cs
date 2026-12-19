@@ -114,7 +114,7 @@ internal static class ProceduralResourceTests
         catch (InvalidDataException) { }
         var sample = ProceduralSamples.Create("Slash");
         var material = sample.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralMaterial");
-        material = material with { Parameters = [new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
+        material = ProceduralPixelGraph.WithRecipe(material, recipe);
         var package = SpawnableGroupPackage.Compile(sample with
         {
             Nodes = sample.Nodes.Select(n => n.Id == material.Id ? material : n).ToArray(),
@@ -146,12 +146,12 @@ internal static class ProceduralResourceTests
             Require(inputs.Length == 4 && inputs.Select(input => input.SelectedIndex).SequenceEqual(new[] { 1, 3, 4, 5 }),
                 "Compose Vector4 must show independent X/Y/Z/W selectors.");
             inputs[3].SelectedIndex = 2; Dispatcher.UIThread.RunJobs();
-            Require(ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters).Operations[^1].Values[1] == 2,
+            Require(ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters, graph.GetNode(material.Id).ChildGraph).Operations[^1].Values[1] == 2,
                 "Editing W must persist its source register.");
             Require(graph.History.Undo(), "Editing W must support Undo.");
-            Require(ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters).Operations[^1].Values[1] == 5,
+            Require(ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters, graph.GetNode(material.Id).ChildGraph).Operations[^1].Values[1] == 5,
                 "Undo must restore W's previous source.");
-            var editedRecipe = ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters);
+            var editedRecipe = ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters, graph.GetNode(material.Id).ChildGraph);
             var renamedOps = (ProceduralPixelOperation[])editedRecipe.Operations.Clone();
             renamedOps[0] = renamedOps[0] with { Name = "Base UV" };
             graph.ApplyProceduralRecipe(graph.GetNode(material.Id), editedRecipe with { Operations = renamedOps });
@@ -187,10 +187,10 @@ internal static class ProceduralResourceTests
             }
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(sample);
             var model = graph.Nodes.Single(n => ProceduralResourceSchema.Name(n.Definition.Kind) == "ProceduralModel");
-            var recipe = ProceduralResourceSchema.Read(model.BaseDefinition, model.Parameters);
+            var recipe = ProceduralResourceSchema.Read(model.BaseDefinition, model.Parameters, model.ChildGraph);
             graph.ApplyProceduralRecipe(model, recipe with { PivotMode = 4, Pivot = [2, 3, 4] });
-            Require(ProceduralResourceSchema.Read(model.BaseDefinition, model.Parameters).Pivot[0] == 2, "Pivot edits must persist.");
-            Require(graph.History.Undo() && ProceduralResourceSchema.Read(model.BaseDefinition, graph.Nodes.Single(n => n.Id == model.Id).Parameters).PivotMode == recipe.PivotMode,
+            Require(ProceduralResourceSchema.Read(model.BaseDefinition, model.Parameters, model.ChildGraph).Pivot[0] == 2, "Pivot edits must persist.");
+            Require(graph.History.Undo() && ProceduralResourceSchema.Read(model.BaseDefinition, graph.Nodes.Single(n => n.Id == model.Id).Parameters, null).PivotMode == recipe.PivotMode,
                 "Pivot edits must undo atomically.");
             Require(graph.History.Redo(), "Pivot edits must redo.");
             model = graph.Nodes.Single(n => n.Id == model.Id);
@@ -210,7 +210,7 @@ internal static class ProceduralResourceTests
             var addTaper = addMenu.ItemsSource!.OfType<MenuItem>().Single(m => Equals(m.Header, LocalizationService.Shared.Get("Procedural.Modifier.Taper")));
             addTaper.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); Dispatcher.UIThread.RunJobs();
             Require(flow.Children.OfType<Button>().Count() == recipe.Modifiers.Length + 3, "Context-menu additions must add real ordered stages.");
-            Require(ProceduralResourceSchema.Read(graph.GetNode(model.Id).BaseDefinition, graph.GetNode(model.Id).Parameters).Modifiers[0].Kind == 2,
+            Require(ProceduralResourceSchema.Read(graph.GetNode(model.Id).BaseDefinition, graph.GetNode(model.Id).Parameters, graph.GetNode(model.Id).ChildGraph).Modifiers[0].Kind == 2,
                 "Adding from a selected/target card menu must insert right below that card.");
             Require(graph.History.Undo(), "Context-menu additions must support Undo."); Dispatcher.UIThread.RunJobs();
             Require(flow.Children.OfType<Button>().Count() == recipe.Modifiers.Length + 2, "Undo must refresh the Flow after restoring the producer.");
@@ -263,11 +263,11 @@ internal static class ProceduralResourceTests
         var draw = RenderNodeAuthoring.AddToGraph(graph, [directNode], [])[directNode.Id];
         foreach (var producer in new[] { texture, material })
         {
-            var first = ProceduralResourceSchema.Effective(producer.BaseDefinition, producer.Parameters);
-            var second = ProceduralResourceSchema.Effective(producer.BaseDefinition, producer.Parameters);
+            var first = ProceduralResourceSchema.Effective(producer.BaseDefinition, producer.Parameters, producer.ChildGraph);
+            var second = ProceduralResourceSchema.Effective(producer.BaseDefinition, producer.Parameters, producer.ChildGraph);
             Require(first.InputPorts!.Select(p => p.Id).SequenceEqual(second.InputPorts!.Select(p => p.Id)),
                 "Untouched producers must retain stable input identities before their first edit.");
-            Require(producer.BaseDefinition.Parameters.Single(p => p.Id == "proceduralState").Hidden,
+            Require(producer.BaseDefinition.Parameters.All(p => p.Hidden) && producer.InlineParameters.Count == 0,
                 "Hidden must be loaded from node definitions, rather than special-cased in one inspector.");
         }
         graph.ApplyProceduralRecipe(material, new ProceduralRecipe { Operations = [new() { Kind = 30 }], OutputRegister = 1 });

@@ -32,8 +32,7 @@ internal static class ProceduralMeshPreview
     public static ProceduralMeshPreviewFrame Render(GraphNodeSnapshot node, double time, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        var definition = GraphNodeDefinition.Find(node.Kind) ?? throw new ArgumentException("Unknown procedural model.");
-        var recipe = ProceduralResourceSchema.ReadEffective(definition, node.Parameters);
+        var recipe = ProceduralResourceSchema.ReadEffective(node);
         var bytes = Convert.FromBase64String(ProceduralDefinitionWriter.Encode("ProceduralModel", recipe, node,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());

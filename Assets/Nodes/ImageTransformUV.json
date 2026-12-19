@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000003",
+  "namespace": "LiberaFx",
+  "kind": "ImageTransformUV",
+  "name": "Image Transform UV",
+  "displayNameKey": "Procedural.Pixel.TransformUV",
+  "descriptionKey": "Procedural.PixelDesc.TransformUV",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/TransformUV",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "scaleU", "name": "Scale U", "displayNameKey": "Procedural.Parameter.ScaleU", "type": "float", "defaultValue": 1},
+    {"id": "scaleV", "name": "Scale V", "displayNameKey": "Procedural.Parameter.ScaleV", "type": "float", "defaultValue": 1},
+    {"id": "offsetU", "name": "Offset U", "displayNameKey": "Procedural.Parameter.OffsetU", "type": "float", "defaultValue": 0},
+    {"id": "offsetV", "name": "Offset V", "displayNameKey": "Procedural.Parameter.OffsetV", "type": "float", "defaultValue": 0},
+    {"id": "angle", "name": "Angle", "displayNameKey": "Procedural.Parameter.Angle", "type": "float", "defaultValue": 0},
+    {"id": "centerU", "name": "Center U", "displayNameKey": "Procedural.Parameter.CenterU", "type": "float", "defaultValue": 0.5},
+    {"id": "centerV", "name": "Center V", "displayNameKey": "Procedural.Parameter.CenterV", "type": "float", "defaultValue": 0.5}
+  ]
+}

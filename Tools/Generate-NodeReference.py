@@ -22,6 +22,8 @@ PLACE_NAMES = {
     "customTopology": ("Custom Topology", "Custom Topology"), "pointAttributes": ("Point Attributes", "Point Attributes"),
     "field": ("World Field", "World Field"), "topology": ("Topology", "Topology"), "attribute": ("Attribute", "Attribute"),
     "localField": ("Local Field", "Local Field"),
+    "proceduralTexture": ("Procedural Texture", "Procedural Texture"),
+    "proceduralMaterial": ("Procedural Material", "Procedural Material"),
 }
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.

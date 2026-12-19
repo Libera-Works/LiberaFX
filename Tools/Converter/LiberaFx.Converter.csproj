@@ -202,6 +202,8 @@
     <Compile Include="..\..\Converter\Cpu\RenderProgramBindings.cs" Link="Services\RenderProgramBindings.cs" />
     <Compile Include="..\..\Converter\Cpu\RibbonRendererCompiler.cs" Link="Services\RibbonRendererCompiler.cs" />
     <Compile Include="..\..\Models\Graph\ProceduralResourceSchema.cs" Link="Models\ProceduralResourceSchema.cs" />
+    <Compile Include="..\..\Models\Graph\ProceduralPixelGraph.cs" Link="Models\ProceduralPixelGraph.cs" />
+    <Compile Include="..\..\Models\Graph\ImageNodeCatalog.cs" Link="Models\ImageNodeCatalog.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralProgramBindings.cs" Link="Services\ProceduralProgramBindings.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralLowering.cs" Link="Services\ProceduralLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralDefinitionWriter.cs" Link="Services\ProceduralDefinitionWriter.cs" />

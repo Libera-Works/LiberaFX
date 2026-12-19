@@ -703,6 +703,13 @@ public static partial class ParticleSamples
                         ? element.Clone() : JsonSerializer.SerializeToElement(value.Value))).ToArray())));
             return id;
         }
+        // A Procedural Texture or Material with the image graph of a recipe.
+        public Guid AddPixels(string kind, string name, ProceduralRecipe recipe)
+        {
+            var id = Add(kind, name);
+            _nodes[^1] = ProceduralPixelGraph.WithRecipe(_nodes[^1] with { ChildGraph = null }, recipe, ownStages: false);
+            return id;
+        }
         // #170: a standard module with its settings as Group instance values.
         public LiberaFx.Services.Assets.StandardModuleInstance Module(Guid moduleId, string? name, params (string Setting, object Value)[] settings)
         {

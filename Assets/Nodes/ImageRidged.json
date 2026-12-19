@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000000e",
+  "namespace": "LiberaFx",
+  "kind": "ImageRidged",
+  "name": "Image Ridged",
+  "displayNameKey": "Procedural.Pixel.Ridged",
+  "descriptionKey": "Procedural.PixelDesc.Ridged",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Ridged",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "frequencyU", "name": "Frequency U", "displayNameKey": "Procedural.Parameter.FrequencyU", "type": "float", "defaultValue": 8},
+    {"id": "frequencyV", "name": "Frequency V", "displayNameKey": "Procedural.Parameter.FrequencyV", "type": "float", "defaultValue": 8},
+    {"id": "speedU", "name": "Speed U", "displayNameKey": "Procedural.Parameter.SpeedU", "type": "float", "defaultValue": 0.1},
+    {"id": "speedV", "name": "Speed V", "displayNameKey": "Procedural.Parameter.SpeedV", "type": "float", "defaultValue": 0.05},
+    {"id": "octaves", "name": "Octaves", "displayNameKey": "Procedural.Parameter.Octaves", "type": "int", "defaultValue": 4},
+    {"id": "roughness", "name": "Roughness", "displayNameKey": "Procedural.Parameter.Roughness", "type": "float", "defaultValue": 0.5},
+    {"id": "seed", "name": "Seed", "displayNameKey": "Procedural.Seed", "type": "int", "defaultValue": 1}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000001a",
+  "namespace": "LiberaFx",
+  "kind": "ImageSmoothstep",
+  "name": "Image Smoothstep",
+  "displayNameKey": "Procedural.Pixel.Smoothstep",
+  "descriptionKey": "Procedural.PixelDesc.Smoothstep",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Smoothstep",
+  "inputPorts": [
+    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "lower", "name": "Lower", "displayNameKey": "Procedural.Parameter.Lower", "type": "float", "defaultValue": 0},
+    {"id": "upper", "name": "Upper", "displayNameKey": "Procedural.Parameter.Upper", "type": "float", "defaultValue": 1}
+  ]
+}

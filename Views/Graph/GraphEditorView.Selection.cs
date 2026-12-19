@@ -36,7 +36,7 @@ public partial class GraphEditorView : UserControl
         var position = ToGraphPoint(e.GetPosition(GraphCanvas));
         try
         {
-            if (FindHitNode(e.Source)?.DataContext is GraphNodeViewModel { ChildGraph: not null } owner)
+            if (FindHitNode(e.Source)?.DataContext is GraphNodeViewModel { IsGraphGroup: true } owner)
             {
                 graph = graph.OpenInlineGraph(owner);
                 position = new Point(80, 80);
@@ -228,7 +228,7 @@ public partial class GraphEditorView : UserControl
     {
         return this.GetVisualDescendants().OfType<GraphNodeView>()
             .Where(view => view.IsEffectivelyVisible && ReferenceEquals(view.FindAncestorOfType<GraphEditorView>(), this) &&
-                view.DataContext is GraphNodeViewModel { ChildGraph: not null } node && !dragged.Contains(node))
+                view.DataContext is GraphNodeViewModel { IsGraphGroup: true } node && !dragged.Contains(node))
             .Reverse().FirstOrDefault(view => view.TranslatePoint(default, this) is { } origin &&
                 new Rect(origin, view.Bounds.Size).Contains(point))?.DataContext as GraphNodeViewModel;
     }

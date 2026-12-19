@@ -434,9 +434,8 @@ public static partial class ParticleSamples
             ("blendMode", "string", layer.Additive ? "Additive" : "Alpha"));
         particle.Wire(material, draw, "material", "value");
         var node = root.AddChild("CpuParticle", layer.Name, particle.Graph, ("capacity", "int", layer.Capacity));
-        var texture = root.Add("ProceduralTexture", layer.Name + " texture", layer.Texture == Look.Smoke
-            ? [("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(SmokeTexture))]
-            : []);
+        var texture = layer.Texture == Look.Smoke ? root.AddPixels("ProceduralTexture", layer.Name + " texture", SmokeTexture)
+            : root.Add("ProceduralTexture", layer.Name + " texture");
         // Smoke and fireballs are soft particles (#169): their material fades alpha where the puff meets the scene and
         // near the camera.
         var procedural = layer.Texture == Look.Smoke
@@ -538,7 +537,8 @@ public static partial class ParticleSamples
     }
 
     private static Guid ProceduralNode(Builder root, string kind, string name, ProceduralRecipe recipe) =>
-        root.Add(kind, name, ("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
+        kind == "ProceduralModel" ? root.Add(kind, name, ("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)))
+            : root.AddPixels(kind, name, recipe);
 
     // A procedural model drawn by a Direct Draw, placed by a Transform: rotation / scale driven by Effect Age.
     private static void AddDirectModel(Builder root, string name, ProceduralRecipe model, double[] color, Guid placement,

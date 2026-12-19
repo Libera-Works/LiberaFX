@@ -68,7 +68,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public GraphSnapshot? ChildGraph { get; private set; }
     public IReadOnlyList<GroupInstanceValue>? GroupOverrides { get; private set; }
     public GroupAssetReference? GroupAsset { get; private set; }
-    public bool IsGraphGroup => ChildGraph is not null;
+    // A Procedural Texture or Material opens its card editor, not its image graph (#114 stage 1).
+    public bool IsGraphGroup => ChildGraph is not null && !ProceduralPixelGraph.IsOwner(BaseDefinition.Kind);
     public bool IsSpawnableGroup => Definition.Kind == GraphNodeKind.SpawnableGroup;
     /// <summary>#180: an Effect node (a Spawnable Group that plays another .lfxproj); null for any other node.</summary>
     public EffectNodeSchema.Link? EffectLink => IsSpawnableGroup ? EffectNodeSchema.TryParse(
@@ -696,7 +697,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         _signalKeys = signalKeys;
         ChildGraph = definition.Kind == GraphNodeKind.GraphGroup || definition.Kind == GraphNodeKind.SpawnableGroup ||
             (CpuParticleSchema.HasChild(definition.Kind) || GpuParticleEditorService.IsGpu(definition.Kind))
-            ? childGraph ?? (CpuParticleSchema.HasChild(definition.Kind) ? CpuParticleSchema.CreateChild(definition.Kind) :
+            ? childGraph ?? (ProceduralPixelGraph.IsOwner(definition.Kind) ? ProceduralPixelGraph.CreateDefault(definition.Kind, Id) :
+                CpuParticleSchema.HasChild(definition.Kind) ? CpuParticleSchema.CreateChild(definition.Kind) :
                 definition.Kind == GraphNodeKind.SpawnableGroup ? GraphDefaults.CreateEffect() : new GraphSnapshot([], [])) : null;
         if (ParticleEmission.IsContainer(definition.Kind))
             ChildGraph = ParticleEmission.Migrate(new GraphSnapshot([new GraphNodeSnapshot(Id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory, ChildGraph: ChildGraph, Parameters: parameters)], [])).Nodes[0].ChildGraph;

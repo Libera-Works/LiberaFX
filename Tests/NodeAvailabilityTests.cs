@@ -403,6 +403,8 @@ internal static class NodeAvailabilityTests
             var spawnable = builder.CreateNode(GraphNodeKind.SpawnableGroup, 0, 200);
             var cpu = builder.CreateNode(new GraphNodeKind("CpuParticle"), 0, 400);
             var gpu = GpuParticleEditorService.Create(builder, 0, 600);
+            var texture = builder.CreateNode(new GraphNodeKind("ProceduralTexture"), 0, 800);
+            var material = builder.CreateNode(new GraphNodeKind("ProceduralMaterial"), 0, 1000);
             var root = builder.CreateSnapshot();
             root = GraphLayers.Ensure(root, GraphLayer.Field, out var field);
             root = GraphLayers.Ensure(root, GraphLayer.Topology, out var topology);
@@ -437,6 +439,8 @@ internal static class NodeAvailabilityTests
                 [NodePlace.Topology] = [topology.Id],
                 [NodePlace.Attribute] = [attribute.Id],
                 [NodePlace.LocalField] = [localField.Id],
+                [NodePlace.ProceduralTexture] = [texture.Id],
+                [NodePlace.ProceduralMaterial] = [material.Id],
             });
         }
 

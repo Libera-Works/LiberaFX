@@ -156,7 +156,7 @@ public static partial class ParticleSamples
         var output = graph.Add(RenderGraphSchema.OutputKind, "Render Output", (RenderGraphSchema.RendererTypeParameter, "string", owner.TypeId.ToString("D")));
         if (engineTexture is null)
         {
-            var texture = graph.Add("ProceduralTexture", name + " logo", ("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(logo)));
+            var texture = graph.AddPixels("ProceduralTexture", name + " logo", logo);
             graph.Wire(texture, read, "proceduralTexture", "value");
         }
         graph.Wire(read, output, "color", "color");

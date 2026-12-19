@@ -789,12 +789,238 @@
       "X": 0,
       "Y": 0,
       "Curve": null,
-      "ChildGraph": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "78fead3c-d52f-84a0-9cc9-870d562ec69a",
+            "Kind": "ImageUV",
+            "Name": "Image UV",
+            "X": 80,
+            "Y": 80,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "66e67fc8-2a64-d202-2780-c8f1f49cffc6",
+            "Kind": "ImageDistortionRing",
+            "Name": "Image Distortion Ring",
+            "X": 380,
+            "Y": 80,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "radius",
+                "Type": "float",
+                "Value": 0.65
+              },
+              {
+                "Id": "width",
+                "Type": "float",
+                "Value": 0.25
+              },
+              {
+                "Id": "strength",
+                "Type": "float",
+                "Value": 0.03
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "3f9998f6-2fa7-1135-8415-513463d43d4d",
+            "Kind": "ImageParticleColor",
+            "Name": "Image Particle Color",
+            "X": 80,
+            "Y": 320,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "16a9a29c-c6c0-4e4c-03a1-3a65acfb514b",
+            "Kind": "ImageChannel",
+            "Name": "Image Channel",
+            "X": 380,
+            "Y": 320,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "channel",
+                "Type": "int",
+                "Value": 3
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+            "Kind": "ImageMultiply",
+            "Name": "Image Multiply",
+            "X": 680,
+            "Y": 80,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "4f9528f5-abf9-f2c9-7987-5c437c64c6ae",
+            "Kind": "ImageResult",
+            "Name": "Image Result",
+            "X": 980,
+            "Y": 80,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "channels",
+                "Type": "bool",
+                "Value": true
+              },
+              {
+                "Id": "rComponent",
+                "Type": "int",
+                "Value": 0
+              },
+              {
+                "Id": "rConstant",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "gComponent",
+                "Type": "int",
+                "Value": 1
+              },
+              {
+                "Id": "gConstant",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "bComponent",
+                "Type": "int",
+                "Value": 0
+              },
+              {
+                "Id": "bConstant",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "aComponent",
+                "Type": "int",
+                "Value": 0
+              },
+              {
+                "Id": "aConstant",
+                "Type": "float",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "78fead3c-d52f-84a0-9cc9-870d562ec69a",
+            "TargetNodeId": "66e67fc8-2a64-d202-2780-c8f1f49cffc6",
+            "TargetPortId": "uv",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "3f9998f6-2fa7-1135-8415-513463d43d4d",
+            "TargetNodeId": "16a9a29c-c6c0-4e4c-03a1-3a65acfb514b",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "66e67fc8-2a64-d202-2780-c8f1f49cffc6",
+            "TargetNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+            "TargetPortId": "a",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "16a9a29c-c6c0-4e4c-03a1-3a65acfb514b",
+            "TargetNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+            "TargetPortId": "b",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+            "TargetNodeId": "4f9528f5-abf9-f2c9-7987-5c437c64c6ae",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+            "TargetNodeId": "4f9528f5-abf9-f2c9-7987-5c437c64c6ae",
+            "TargetPortId": "r",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+            "TargetNodeId": "4f9528f5-abf9-f2c9-7987-5c437c64c6ae",
+            "TargetPortId": "g",
+            "SourcePortId": "value"
+          }
+        ]
+      },
       "Parameters": [
         {
-          "Id": "proceduralState",
-          "Type": "proceduralState",
-          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d01\u0022,\u0022kind\u0022:0,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d02\u0022,\u0022kind\u0022:47,\u0022inputA\u0022:1,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.65,0.25,0.03,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d03\u0022,\u0022kind\u0022:37,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d04\u0022,\u0022kind\u0022:28,\u0022inputA\u0022:3,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[3,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d05\u0022,\u0022kind\u0022:18,\u0022inputA\u0022:2,\u0022inputB\u0022:4,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:5,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1,\u0022outputChannels\u0022:[{\u0022register\u0022:5,\u0022channel\u0022:0,\u0022constant\u0022:0},{\u0022register\u0022:5,\u0022channel\u0022:1,\u0022constant\u0022:0},{\u0022register\u0022:null,\u0022channel\u0022:0,\u0022constant\u0022:0},{\u0022register\u0022:null,\u0022channel\u0022:0,\u0022constant\u0022:0}]}"
+          "Id": "resolution",
+          "Type": "int",
+          "Value": 256
+        },
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        },
+        {
+          "Id": "emission",
+          "Type": "float",
+          "Value": 1
+        },
+        {
+          "Id": "doubleSided",
+          "Type": "bool",
+          "Value": true
         }
       ],
       "GroupAsset": null,
@@ -1666,12 +1892,238 @@
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
-              "ChildGraph": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "78fead3c-d52f-84a0-9cc9-870d562ec69a",
+                    "Kind": "ImageUV",
+                    "Name": "Image UV",
+                    "X": 80,
+                    "Y": 80,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "66e67fc8-2a64-d202-2780-c8f1f49cffc6",
+                    "Kind": "ImageDistortionRing",
+                    "Name": "Image Distortion Ring",
+                    "X": 380,
+                    "Y": 80,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "radius",
+                        "Type": "float",
+                        "Value": 0.65
+                      },
+                      {
+                        "Id": "width",
+                        "Type": "float",
+                        "Value": 0.25
+                      },
+                      {
+                        "Id": "strength",
+                        "Type": "float",
+                        "Value": 0.03
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "3f9998f6-2fa7-1135-8415-513463d43d4d",
+                    "Kind": "ImageParticleColor",
+                    "Name": "Image Particle Color",
+                    "X": 80,
+                    "Y": 320,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "16a9a29c-c6c0-4e4c-03a1-3a65acfb514b",
+                    "Kind": "ImageChannel",
+                    "Name": "Image Channel",
+                    "X": 380,
+                    "Y": 320,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "channel",
+                        "Type": "int",
+                        "Value": 3
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+                    "Kind": "ImageMultiply",
+                    "Name": "Image Multiply",
+                    "X": 680,
+                    "Y": 80,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "4f9528f5-abf9-f2c9-7987-5c437c64c6ae",
+                    "Kind": "ImageResult",
+                    "Name": "Image Result",
+                    "X": 980,
+                    "Y": 80,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "channels",
+                        "Type": "bool",
+                        "Value": true
+                      },
+                      {
+                        "Id": "rComponent",
+                        "Type": "int",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "rConstant",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "gComponent",
+                        "Type": "int",
+                        "Value": 1
+                      },
+                      {
+                        "Id": "gConstant",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "bComponent",
+                        "Type": "int",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "bConstant",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "aComponent",
+                        "Type": "int",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "aConstant",
+                        "Type": "float",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "78fead3c-d52f-84a0-9cc9-870d562ec69a",
+                    "TargetNodeId": "66e67fc8-2a64-d202-2780-c8f1f49cffc6",
+                    "TargetPortId": "uv",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "3f9998f6-2fa7-1135-8415-513463d43d4d",
+                    "TargetNodeId": "16a9a29c-c6c0-4e4c-03a1-3a65acfb514b",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "66e67fc8-2a64-d202-2780-c8f1f49cffc6",
+                    "TargetNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+                    "TargetPortId": "a",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "16a9a29c-c6c0-4e4c-03a1-3a65acfb514b",
+                    "TargetNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+                    "TargetPortId": "b",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+                    "TargetNodeId": "4f9528f5-abf9-f2c9-7987-5c437c64c6ae",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+                    "TargetNodeId": "4f9528f5-abf9-f2c9-7987-5c437c64c6ae",
+                    "TargetPortId": "r",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "5fa2f9a9-0518-ead1-99cd-fc3c6c3f0b4f",
+                    "TargetNodeId": "4f9528f5-abf9-f2c9-7987-5c437c64c6ae",
+                    "TargetPortId": "g",
+                    "SourcePortId": "value"
+                  }
+                ]
+              },
               "Parameters": [
                 {
-                  "Id": "proceduralState",
-                  "Type": "proceduralState",
-                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d01\u0022,\u0022kind\u0022:0,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d02\u0022,\u0022kind\u0022:47,\u0022inputA\u0022:1,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.65,0.25,0.03,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d03\u0022,\u0022kind\u0022:37,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d04\u0022,\u0022kind\u0022:28,\u0022inputA\u0022:3,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[3,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000d05\u0022,\u0022kind\u0022:18,\u0022inputA\u0022:2,\u0022inputB\u0022:4,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:5,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1,\u0022outputChannels\u0022:[{\u0022register\u0022:5,\u0022channel\u0022:0,\u0022constant\u0022:0},{\u0022register\u0022:5,\u0022channel\u0022:1,\u0022constant\u0022:0},{\u0022register\u0022:null,\u0022channel\u0022:0,\u0022constant\u0022:0},{\u0022register\u0022:null,\u0022channel\u0022:0,\u0022constant\u0022:0}]}"
+                  "Id": "resolution",
+                  "Type": "int",
+                  "Value": 256
+                },
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                },
+                {
+                  "Id": "emission",
+                  "Type": "float",
+                  "Value": 1
+                },
+                {
+                  "Id": "doubleSided",
+                  "Type": "bool",
+                  "Value": true
                 }
               ],
               "GroupAsset": null,

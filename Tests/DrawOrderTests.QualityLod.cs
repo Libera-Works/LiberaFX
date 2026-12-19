@@ -55,7 +55,7 @@ public static partial class DrawOrderTests
             OutputRegister = 4,
             OutputChannels = [new() { Constant = 1 }, new() { Register = 4 }, new() { Constant = 0 }, new() { Constant = 1 }]
         };
-        return MakeFadeNode("ProceduralMaterial", FadeValue("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
+        return ProceduralPixelGraph.WithRecipe(MakeFadeNode("ProceduralMaterial"), recipe);
     }
 
     private static string MaterialPin(GraphNodeSnapshot holder, Func<GraphNodeKind, bool> isRenderer) =>

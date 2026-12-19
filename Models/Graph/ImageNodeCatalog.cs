@@ -1,0 +1,71 @@
+namespace LiberaFx.Models.Graph;
+
+/// <summary>
+/// Stable identities of the image nodes: the nodes of a Procedural Texture's or Material's graph (#114,
+/// docs/design/procedural-nodes.md). Their definitions, with the operator each one runs, are Assets/Nodes/Image*.json.
+/// </summary>
+public static class ImageNodeCatalog
+{
+    private const string IdPrefix = "89e9b18d-9ea2-48c0-bb26-a891";
+
+    public static Dictionary<Guid, string> WithBuiltInIds(Dictionary<Guid, string> ids)
+    {
+        foreach (var (suffix, name) in Names) ids.Add(Guid.Parse(IdPrefix + suffix), name);
+        return ids;
+    }
+
+    private static readonly (string Suffix, string Name)[] Names =
+    [
+        ("00000000", "ImageUV"),
+        ("00000001", "ImageConstant"),
+        ("00000002", "ImageTime"),
+        ("00000003", "ImageTransformUV"),
+        ("00000004", "ImageLinear"),
+        ("00000005", "ImageRadial"),
+        ("00000006", "ImageRing"),
+        ("00000007", "ImageStripes"),
+        ("00000008", "ImageChecker"),
+        ("00000009", "ImageValueNoise"),
+        ("0000000a", "ImageGradientNoise"),
+        ("0000000b", "ImageCellular"),
+        ("0000000c", "ImageCellEdges"),
+        ("0000000d", "ImageFractal"),
+        ("0000000e", "ImageRidged"),
+        ("0000000f", "ImageCurl"),
+        ("00000010", "ImageWarpUV"),
+        ("00000011", "ImageAdd"),
+        ("00000012", "ImageMultiply"),
+        ("00000013", "ImageSubtract"),
+        ("00000014", "ImageMin"),
+        ("00000015", "ImageMax"),
+        ("00000016", "ImageLerp"),
+        ("00000017", "ImagePower"),
+        ("00000018", "ImageSaturate"),
+        ("00000019", "ImageInvert"),
+        ("0000001a", "ImageSmoothstep"),
+        ("0000001b", "ImageColorRamp"),
+        ("0000001c", "ImageChannel"),
+        ("0000001d", "ImageAlphaMask"),
+        ("0000001e", "ImageTextureSample"),
+        ("0000001f", "ImageOutput"),
+        ("00000020", "ImageNormalMap"),
+        ("00000021", "ImageParticleNormalizedAge"),
+        ("00000022", "ImageParticleAge"),
+        ("00000023", "ImageParticleLife"),
+        ("00000024", "ImageParticleSeed"),
+        ("00000025", "ImageParticleColor"),
+        ("00000026", "ImageParticleParam"),
+        ("00000027", "ImageFlipbookUV"),
+        ("00000028", "ImageComposeVector2"),
+        ("00000029", "ImageComposeVector3"),
+        ("0000002a", "ImageComposeVector4"),
+        ("0000002b", "ImageSpriteFlipbook"),
+        ("0000002c", "ImageSpriteFlipbookUV"),
+        ("0000002d", "ImageSpriteTime"),
+        ("0000002f", "ImageDistortionRing"),
+        ("00000030", "ImageDepthFade"),
+        ("00000031", "ImageCameraFade"),
+        ("00000032", "ImageLodFade"),
+        ("000000ff", "ImageResult"),
+    ];
+}

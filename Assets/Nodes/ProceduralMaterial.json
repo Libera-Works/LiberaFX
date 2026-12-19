@@ -42,12 +42,36 @@
   ],
   "parameters": [
     {
-      "id": "proceduralState",
-      "name": "Flow",
-      "displayNameKey": "Procedural.Flow",
-      "type": "proceduralState",
+      "id": "resolution",
+      "name": "Resolution",
+      "displayNameKey": "Procedural.Resolution",
+      "type": "int",
       "hidden": true,
-      "defaultValue": ""
+      "defaultValue": 256
+    },
+    {
+      "id": "blend",
+      "name": "Blend",
+      "displayNameKey": "Procedural.Blend",
+      "type": "string",
+      "hidden": true,
+      "defaultValue": "alpha"
+    },
+    {
+      "id": "emission",
+      "name": "Emission",
+      "displayNameKey": "Procedural.Emission",
+      "type": "float",
+      "hidden": true,
+      "defaultValue": 1
+    },
+    {
+      "id": "doubleSided",
+      "name": "Double sided",
+      "displayNameKey": "Procedural.DoubleSided",
+      "type": "bool",
+      "hidden": true,
+      "defaultValue": true
     }
   ]
 }

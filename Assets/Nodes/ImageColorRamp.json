@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000001b",
+  "namespace": "LiberaFx",
+  "kind": "ImageColorRamp",
+  "name": "Image Color Ramp",
+  "displayNameKey": "Procedural.Pixel.ColorRamp",
+  "descriptionKey": "Procedural.PixelDesc.ColorRamp",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/ColorRamp",
+  "inputPorts": [
+    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "startRed", "name": "Start Red", "displayNameKey": "Procedural.Parameter.StartRed", "type": "float", "defaultValue": 0},
+    {"id": "startGreen", "name": "Start Green", "displayNameKey": "Procedural.Parameter.StartGreen", "type": "float", "defaultValue": 0},
+    {"id": "startBlue", "name": "Start Blue", "displayNameKey": "Procedural.Parameter.StartBlue", "type": "float", "defaultValue": 0},
+    {"id": "startAlpha", "name": "Start Alpha", "displayNameKey": "Procedural.Parameter.StartAlpha", "type": "float", "defaultValue": 0},
+    {"id": "endRed", "name": "End Red", "displayNameKey": "Procedural.Parameter.EndRed", "type": "float", "defaultValue": 1},
+    {"id": "endGreen", "name": "End Green", "displayNameKey": "Procedural.Parameter.EndGreen", "type": "float", "defaultValue": 1},
+    {"id": "endBlue", "name": "End Blue", "displayNameKey": "Procedural.Parameter.EndBlue", "type": "float", "defaultValue": 1},
+    {"id": "endAlpha", "name": "End Alpha", "displayNameKey": "Procedural.Parameter.EndAlpha", "type": "float", "defaultValue": 1},
+    {"id": "lower", "name": "Lower", "displayNameKey": "Procedural.Parameter.Lower", "type": "float", "defaultValue": 0},
+    {"id": "upper", "name": "Upper", "displayNameKey": "Procedural.Parameter.Upper", "type": "float", "defaultValue": 1}
+  ]
+}

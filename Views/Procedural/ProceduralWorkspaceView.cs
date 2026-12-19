@@ -24,7 +24,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     private readonly TextBlock _status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private bool _refreshing;
     private string T(string key) => LocalizationService.Shared.Get("Procedural." + key);
-    private ProceduralRecipe Recipe => ProceduralResourceSchema.ReadEffective(_node.BaseDefinition, _node.Parameters);
+    private ProceduralRecipe Recipe => ProceduralResourceSchema.ReadEffective(_node.BaseDefinition, _node.Parameters, _node.ChildGraph);
     private bool Model => ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralModel";
 
     private readonly StackPanel _inspector = new() { Name = "NodeInspector", Spacing = 6, Margin = new Thickness(12) };
@@ -539,7 +539,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     }
     private void NodeChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!_refreshing && e.PropertyName is nameof(GraphNodeViewModel.Parameters) or nameof(GraphNodeViewModel.Definition)) Refresh();
+        if (!_refreshing && e.PropertyName is nameof(GraphNodeViewModel.Parameters) or nameof(GraphNodeViewModel.Definition) or
+            nameof(GraphNodeViewModel.ChildGraph)) Refresh();
     }
     private bool _suppressInspectorRebuild;
 
@@ -642,6 +643,21 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         row.Children.Add(box);
         parent.Children.Add(row);
     }
+    // #114: an image graph the cards cannot show (a node that is not installed, a circle, no result). The editor changes
+    // nothing in it; undo, replacing the node or installing its definition brings the cards back.
+    private void ShowUnreadable(string problem)
+    {
+        _selected = -1; _selectedStage = null;
+        _cards.Clear(); _stagePreviewSlots.Clear();
+        _flow.Children.Clear(); _inspector.Children.Clear(); _toolbar.Children.Clear();
+        _flowScroll.ContextMenu = null;
+        ClearTexturePreview();
+        _texturePreview.IsVisible = false;
+        if (!UseDocumentNavigation) Button(_toolbar, "Back", CloseWorkspace);
+        _flow.Children.Add(new TextBlock { Name = "UnreadableGraph", Text = T("CannotShow") + " " + problem, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        _status.Text = "";
+    }
+
     private void Refresh(bool restoreFocus = false)
     {
         if (_refreshing || !IsVisible || _workspace is null) return;
@@ -666,7 +682,10 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 _observedNode = currentNode;
                 _observedNode.PropertyChanged += NodeChanged;
             }
-            var r = Recipe;
+            ProceduralRecipe r;
+            try { r = Recipe; }
+            catch (InvalidDataException error) when (!Model) { ShowUnreadable(error.Message); return; }
+            _texturePreview.IsVisible = true;
             var stageCount = Model ? r.Modifiers.Length : r.Operations.Length;
             if (_selectedStage is { } selectedId)
                 _selected = Model ? Array.FindIndex(r.Modifiers, m => m.Id == selectedId) : Array.FindIndex(r.Operations, op => op.Id == selectedId);

@@ -355,8 +355,11 @@ public sealed partial class GraphWorkspaceViewModel
     public GraphNodeViewModel CreateMaterialPresetNode(string preset, double? x = null, double? y = null)
     {
         var recipe = ProceduralResourceSchema.MaterialPreset(preset);
+        // New stage ids: the preset's own are the same in every material made from it.
+        var ids = Guid.NewGuid();
         var node = CreateNodeCore(NamedNodePreset.MaterialKind, x, y, false,
-            [new NodeParameterSnapshot("proceduralState", "string", System.Text.Json.JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))]);
+            ProceduralPixelGraph.OwnerParameters(NamedNodePreset.MaterialKind, recipe),
+            ProceduralPixelGraph.FromRecipe(recipe, ids, ownStages: false));
         node.Name = LiberaFx.Services.Settings.LocalizationService.Shared.Get("Procedural.Preset.DistortionRing");
         return node;
     }

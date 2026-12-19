@@ -176,7 +176,7 @@ internal static class GpuPointSetSourceTests
     // A Point Set Count of Spark deaths (domain "events" or "points") next to the systems.
     private static GraphSnapshot WithEventCount(GraphSnapshot graph, string domain)
     {
-        var template = graph.Nodes.First(node => node.ChildGraph is null);
+        var template = graph.Nodes[0];
         var count = template with
         {
             Id = Guid.NewGuid(), Name = "Count", Kind = new GraphNodeKind(PointSetCountBinding.Kind), ChildGraph = null,

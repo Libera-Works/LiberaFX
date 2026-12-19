@@ -157,7 +157,7 @@ public sealed partial class OutlinerViewModel : Tool
         var result = new List<OutlinerNode>();
         foreach (var node in graph.Nodes)
         {
-            var children = node.ChildGraph is null
+            var children = node.ChildGraph is null || ProceduralPixelGraph.IsOwner(node.Kind) // its card editor shows the stages
                 ? []
                 : BuildNodes(node.ChildGraph, [.. path, node.Id], search, current);
             var toggleable = PreviewVisibilityFilter.IsToggleable(node.Kind);

@@ -59,6 +59,8 @@ public static class NodeAvailability
         if (CpuParticleSchema.IsStage(owner)) return NodePlace.CpuStage;
         if (CustomTopologyCompilation.IsCustom(owner)) return NodePlace.CustomTopology;
         if (PointAttributeCompilation.IsOwner(owner)) return NodePlace.PointAttributes;
+        if (ProceduralPixelGraph.IsOwner(owner))
+            return ProceduralResourceSchema.Name(owner) == "ProceduralMaterial" ? NodePlace.ProceduralMaterial : NodePlace.ProceduralTexture;
         if (GraphNodeDefinition.Find(owner) is { RenderGraph: not null } renderer)
             return renderer.RendererTarget == "Gpu" ? NodePlace.GpuRender : NodePlace.CpuRender;
         if (CpuParticleSchema.IsContainer(owner) || GpuParticleEditorService.IsGpu(owner) || DirectDrawSchema.IsNode(owner))
@@ -130,6 +132,8 @@ public static class NodeAvailability
         NodePlace.Topology => "a Topology Graph",
         NodePlace.Attribute => "the Attribute Graph",
         NodePlace.LocalField => "a Local Field graph",
+        NodePlace.ProceduralTexture => "a Procedural Texture's graph",
+        NodePlace.ProceduralMaterial => "a Procedural Material's graph",
         _ => place.ToString()
     };
 

@@ -28,8 +28,8 @@ public static partial class ParticleSamples
         var material = child.Nodes.Single(node => CpuParticleSchema.IsRendererInput(node.Kind));
         var particle = root.AddChild("CpuParticle", "Shock wave", child,
             ("capacity", "int", 8), ("burst", "int", 1), ("rate", "float", 0.5));
-        var ring = root.Add("ProceduralMaterial", "Distortion Ring (built-in)", ("proceduralState", "proceduralState",
-            ProceduralResourceSchema.Encode(ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset))));
+        var ring = root.AddPixels("ProceduralMaterial", "Distortion Ring (built-in)",
+            ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset));
         root.Wire(ring, particle, CpuParticleSchema.PortId(material.Id), "value");
         root.Comment("Distortion Shockwave: one quad every two seconds under the Render Texture target \"Distortion\". " +
             "Its Render Graph grows the quad from 0.5 m to 6.5 m and fades its alpha from 1 to 0 over its 1.2 s life; the " +
@@ -63,10 +63,9 @@ public static partial class ParticleSamples
             OutputChannels = [new() { Register = 1, Channel = 0 }, new() { Register = 1, Channel = 1 },
                 new() { Register = 1, Channel = 2 }, new() { Register = 1, Channel = 3 }]
         };
-        var fadeMaterial = root.Add("ProceduralMaterial", "Fade factor material",
-            ("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(fadeRecipe)));
+        var fadeMaterial = root.AddPixels("ProceduralMaterial", "Fade factor material", fadeRecipe);
         for (var channel = 0; channel < 4; channel++)
-            root.Wire(factor, fadeMaterial, ProceduralResourceSchema.ScalarPort(constant, channel), "value");
+            root.Wire(factor, fadeMaterial, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(fadeMaterial, constant), channel), "value");
         var fadeChild = DirectDrawSchema.CreateChild();
         fadeChild = fadeChild with
         {
@@ -88,10 +87,9 @@ public static partial class ParticleSamples
         };
         var trail = root.AddChild(DirectDrawSchema.KindName, "Trail quad", trailChild);
         var ringRecipe = ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset);
-        var ring = root.Add("ProceduralMaterial", "Distortion Ring (built-in)",
-            ("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(ringRecipe)));
+        var ring = root.AddPixels("ProceduralMaterial", "Distortion Ring (built-in)", ringRecipe);
         var ringStage = ringRecipe.Operations.Single(op => op.Kind == ProceduralResourceSchema.DistortionRingKind).Id;
-        root.Wire(strength, ring, ProceduralResourceSchema.ScalarPort(ringStage, 2));
+        root.Wire(strength, ring, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(ring, ringStage), 2));
         root.Wire(ring, trail, DirectDrawSchema.SpriteMaterialPin(trailChild)!, "value");
         root.Comment("Distortion Trail Fade: set the Distortion slot's Clear to InUse (Settings > Render Targets, and the " +
             "engine's slot list) so the slot keeps last frame's offsets. Fade quad covers the view and draws first in the " +

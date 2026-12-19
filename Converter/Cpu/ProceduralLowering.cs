@@ -29,9 +29,8 @@ internal static class ProceduralLowering
             if (scalarEdges.Length == 0) continue;
 
             changed = true;
-            var definition = GraphNodeDefinition.All.Single(d => d.Kind == node.Kind);
-            var recipe = ProceduralResourceSchema.ReadEffective(definition, node.Parameters);
-            var blockPorts = ProceduralResourceSchema.EffectiveBlocks(definition, node.Parameters).InputPorts ?? [];
+            var recipe = ProceduralResourceSchema.ReadEffective(node);
+            var blockPorts = ProceduralResourceSchema.EffectiveBlocks(node).InputPorts ?? [];
             var removeEdges = new HashSet<GraphConnectionSnapshot>();
 
             var groups = scalarEdges

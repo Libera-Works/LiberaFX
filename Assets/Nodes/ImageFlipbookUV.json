@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000027",
+  "namespace": "LiberaFx",
+  "kind": "ImageFlipbookUV",
+  "name": "Image Flipbook UV",
+  "displayNameKey": "Procedural.Pixel.FlipbookUV",
+  "descriptionKey": "Procedural.PixelDesc.FlipbookUV",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/FlipbookUV",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
+    {"id": "phase", "name": "Phase (frame)", "displayNameKey": "Procedural.Phase", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "columns", "name": "Columns", "displayNameKey": "Procedural.Parameter.Columns", "type": "int", "defaultValue": 1},
+    {"id": "rows", "name": "Rows", "displayNameKey": "Procedural.Parameter.Rows", "type": "int", "defaultValue": 1},
+    {"id": "loop", "name": "Loop", "displayNameKey": "Procedural.Parameter.Loop", "type": "int", "defaultValue": 1},
+    {"id": "startFrame", "name": "Start Frame", "displayNameKey": "Procedural.Parameter.StartFrame", "type": "int", "defaultValue": 0}
+  ]
+}

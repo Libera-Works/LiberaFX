@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000026",
+  "namespace": "LiberaFx",
+  "kind": "ImageParticleParam",
+  "name": "Image Particle Param",
+  "displayNameKey": "Procedural.Pixel.ParticleParam",
+  "descriptionKey": "Procedural.PixelDesc.ParticleParam",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/ParticleParam",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "parameterName", "name": "Parameter name", "displayNameKey": "Procedural.ParameterName", "type": "string", "defaultValue": "Parameter"},
+    {"id": "parameterWidth", "name": "Value type", "displayNameKey": "Procedural.Width", "type": "int", "defaultValue": 1},
+    {"id": "link", "name": "Link id (renderer links name the parameter by it)", "type": "string", "hidden": true, "defaultValue": ""},
+    {"id": "source", "name": "Source (set by the compiler)", "type": "vector4", "hidden": true, "defaultValue": [0, 0, 1, 0]},
+    {"id": "lanes", "name": "Lanes (set by the compiler)", "type": "vector4", "hidden": true, "defaultValue": [0, 0, 0, 0]},
+    {"id": "laneComponents", "name": "Lane components (set by the compiler)", "type": "vector4", "hidden": true, "defaultValue": [0, 0, 0, 0]}
+  ]
+}

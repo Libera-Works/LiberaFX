@@ -36,7 +36,11 @@ public enum NodePlace
     /// <summary>The Attribute Graph (Point Sets).</summary>
     Attribute,
     /// <summary>A scope's Local Field graph (#120): Field kinds read only inside the effect, without tags.</summary>
-    LocalField
+    LocalField,
+    /// <summary>A Procedural Texture's graph of image nodes (#114).</summary>
+    ProceduralTexture,
+    /// <summary>A Procedural Material's graph of image nodes: also those that read particles, sprites and the scene.</summary>
+    ProceduralMaterial
 }
 
 /// <summary>How a node can be used in one place.</summary>
@@ -68,7 +72,8 @@ public sealed class NodePlaces
 
     /// <summary>Per-element graphs: one pure function per particle, point or view. They carry no Signals.</summary>
     public static bool IsPure(NodePlace place) =>
-        place is NodePlace.CpuRender or NodePlace.GpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes;
+        place is NodePlace.CpuRender or NodePlace.GpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes or
+            NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial;
 
     public static bool IsEffectLayer(NodePlace place) => place is not (NodePlace.Field or NodePlace.Topology or NodePlace.Attribute or NodePlace.LocalField);
 

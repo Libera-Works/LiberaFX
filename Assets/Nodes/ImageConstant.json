@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000001",
+  "namespace": "LiberaFx",
+  "kind": "ImageConstant",
+  "name": "Image Constant",
+  "displayNameKey": "Procedural.Pixel.Constant",
+  "descriptionKey": "Procedural.PixelDesc.Constant",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Constant",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "red", "name": "Red", "displayNameKey": "Procedural.Parameter.Red", "type": "float", "defaultValue": 1},
+    {"id": "green", "name": "Green", "displayNameKey": "Procedural.Parameter.Green", "type": "float", "defaultValue": 1},
+    {"id": "blue", "name": "Blue", "displayNameKey": "Procedural.Parameter.Blue", "type": "float", "defaultValue": 1},
+    {"id": "alpha", "name": "Alpha", "displayNameKey": "Procedural.Parameter.Alpha", "type": "float", "defaultValue": 1}
+  ]
+}

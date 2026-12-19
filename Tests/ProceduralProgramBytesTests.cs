@@ -22,7 +22,12 @@ internal static class ProceduralProgramBytesTests
     /// Textures whose bytes may change once, because the old rows were not in the order the wires give; every pixel must
     /// stay the same. The logos: the mask rows were made before the colour rows that the Alpha Mask reads first.
     /// </summary>
-    private static readonly HashSet<Guid> SamePixels = [];
+    private static readonly HashSet<Guid> SamePixels =
+    [
+        new("45675a3e-f2fd-47ae-b499-1f5994f36977"), new("2d8314d3-d830-45b8-9a9f-e3db081648e2"), // CpuLogoMorph, logos A and B
+        new("09789f3a-cb29-4868-a9fe-4facc6b3e148"), new("95b1543f-f815-4122-87f8-1f197761626c"), // GpuLogoMorph, logos A and B
+        new("c2010000-0000-4000-8000-000000000001") // Sphere Glow: a seed and a value that its operators never read
+    ];
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -78,7 +83,7 @@ internal static class ProceduralProgramBytesTests
                     if (ProceduralResourceSchema.Name(node.Kind) is { } kind && kind != "ProceduralModel")
                     {
                         var recipe = ProceduralPixelCompilation.Compile(
-                            ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters));
+                            ProceduralResourceSchema.ReadEffective(node));
                         var program = ProceduralDefinitionWriter.Encode(kind, recipe, node, incoming);
                         var key = Convert.ToHexString(SHA256.HashData(Convert.FromBase64String(program)), 0, 8).ToLowerInvariant();
                         programs[key] = program;

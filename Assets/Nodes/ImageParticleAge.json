@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000022",
+  "namespace": "LiberaFx",
+  "kind": "ImageParticleAge",
+  "name": "Image Particle Age",
+  "displayNameKey": "Procedural.Pixel.ParticleAge",
+  "descriptionKey": "Procedural.PixelDesc.ParticleAge",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/ParticleAge",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": []
+}

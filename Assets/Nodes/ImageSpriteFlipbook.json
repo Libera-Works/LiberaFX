@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000002b",
+  "namespace": "LiberaFx",
+  "kind": "ImageSpriteFlipbook",
+  "name": "Image Sprite Flipbook",
+  "displayNameKey": "Procedural.Pixel.SpriteFlipbook",
+  "descriptionKey": "Procedural.PixelDesc.SpriteFlipbook",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/SpriteFlipbook",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "textureSlot", "name": "Texture Slot", "displayNameKey": "Procedural.Parameter.TextureSlot", "type": "int", "defaultValue": 0}
+  ]
+}

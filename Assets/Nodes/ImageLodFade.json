@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000032",
+  "namespace": "LiberaFx",
+  "kind": "ImageLodFade",
+  "name": "Image Lod Fade",
+  "displayNameKey": "Procedural.Pixel.LodFade",
+  "descriptionKey": "Procedural.PixelDesc.LodFade",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/LodFade",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": []
+}

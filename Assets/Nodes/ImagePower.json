@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000017",
+  "namespace": "LiberaFx",
+  "kind": "ImagePower",
+  "name": "Image Power",
+  "displayNameKey": "Procedural.Pixel.Power",
+  "descriptionKey": "Procedural.PixelDesc.Power",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Power",
+  "inputPorts": [
+    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "power", "name": "Power", "displayNameKey": "Procedural.Parameter.Power", "type": "float", "defaultValue": 2}
+  ]
+}

@@ -214,6 +214,8 @@
   "Procedural.AtLeastOneOperation": "ピクセル処理は最低 1 つ必要です。",
   "Procedural.Close": "閉じる",
   "Procedural.Palette": "モディファイヤー",
+  "Procedural.CannotShow": "この画像グラフはカードで表示できません。中身は変更していません。",
+  "Procedural.ResultHint": "画像グラフの結果です。色を Color につなぐか、チャンネル別の出力をオンにして R、G、B、A をつなぐか数値で指定します。",
   "Procedural.Result": "結果",
   "Procedural.IntegerRange": "対応範囲内の整数を入力してください。",
   "Procedural.Description.ProceduralModel": "基本形状に変形を重ね、ピボットを設定します。ダブルクリックでフローを編集し、Model Draw に接続してください。",

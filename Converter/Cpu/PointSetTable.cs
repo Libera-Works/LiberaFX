@@ -460,9 +460,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 throw new InvalidDataException($"Point Set '{name}' needs a Procedural Model, Engine Mesh, Particle Points or Topology Points as its Source.");
             if (incoming[model.Id].Any())
                 throw new InvalidDataException($"Point Set '{name}': connected Procedural Model parameters are not supported yet; set them in its Flow.");
-            var definition = GraphNodeDefinition.Find(model.Kind)!;
             sets.Add(new PointSetDefinition(name, Convert.FromBase64String(ProceduralDefinitionWriter.Encode("ProceduralModel",
-                ProceduralResourceSchema.ReadEffective(definition, model.Parameters), model, incoming))) { Tags = tags, Weighting = weighting });
+                ProceduralResourceSchema.ReadEffective(model), model, incoming))) { Tags = tags, Weighting = weighting });
         }
         if (columns.Count > PointAttributeColumns.MaximumColumns)
             throw new InvalidDataException($"The Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all. Share names between Point Sets or remove some.");

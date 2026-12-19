@@ -104,7 +104,7 @@ public sealed record GraphNodeDefinition(
     public static IReadOnlyDictionary<GraphNodeKind, GraphNodeDefinition> ByKind =>
         KindIndexes.GetValue(All, static definitions => definitions.ToDictionary(d => d.Kind));
     public static GraphNodeDefinition? Find(GraphNodeKind kind) => ByKind.GetValueOrDefault(kind);
-    private static readonly Dictionary<Guid, string> BuiltInIds = CpuParticleNodeCatalog.WithBuiltInIds(QuaternionRandomNodeCatalog.WithBuiltInIds(new()
+    private static readonly Dictionary<Guid, string> BuiltInIds = ImageNodeCatalog.WithBuiltInIds(CpuParticleNodeCatalog.WithBuiltInIds(QuaternionRandomNodeCatalog.WithBuiltInIds(new()
     {
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000001")] = "DebugText",
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000002")] = "DebugModel",
@@ -440,7 +440,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000012")] = "MatrixRuntimeOrderedTransformRow3",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000013")] = "MatrixRuntimeDecomposeQuaternion",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000020")] = "ExtractTRMatrix"
-    }));
+    })));
 
     private static readonly List<string> Warnings = [];
     private static readonly object RegistryLock = new();
@@ -480,6 +480,11 @@ public sealed record GraphNodeDefinition(
     /// <summary>#230: other words the node menu finds this node by (node JSON "keywords"), e.g. "Make Transform", "TRS".</summary>
     public IReadOnlyList<string> Keywords { get; init; } = [];
     public string? RendererTarget { get; init; }
+    /// <summary>
+    /// #114: the operator an image node runs for each pixel, by its full name (node JSON "pixelOperator", e.g.
+    /// libera.nodes.image/Ring; ProceduralPixelGraph.Operator). Null: not an image node.
+    /// </summary>
+    public string? PixelOperator { get; init; }
     /// <summary>#121: where the node is usable (node JSON "places", node-availability.md). Default: the default places.</summary>
     public NodePlaces Places { get; init; } = NodePlaces.Default;
     /// <summary>Graph layers some place of this node belongs to (world-layers.md §6.2): effect, field, topology, attribute.</summary>
@@ -744,7 +749,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "PostProcessScreen" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "RenderOutput" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
+                       "RenderOutput" or "ImageResult" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }
@@ -904,6 +909,7 @@ public sealed record GraphNodeDefinition(
             GroupNameKey = node.GroupNameKey,
             Keywords = ParseKeywords(node.Keywords),
             RendererTarget = node.RendererTarget,
+            PixelOperator = node.PixelOperator,
             Places = NodePlaces.Parse(node.Places, renderer: !string.IsNullOrEmpty(node.RendererTarget)),
             RenderGraph = renderGraph,
             RendererCards = cards,
@@ -952,6 +958,7 @@ public sealed record GraphNodeDefinition(
         public string? Group { get; set; }
         public List<string>? Keywords { get; set; }
         public string? RendererTarget { get; set; }
+        public string? PixelOperator { get; set; }
         public JsonElement Places { get; set; }
         public string? PortType { get; set; }
         public string? PortCategory { get; set; }

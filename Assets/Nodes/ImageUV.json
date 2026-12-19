@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000000",
+  "namespace": "LiberaFx",
+  "kind": "ImageUV",
+  "name": "Image UV",
+  "displayNameKey": "Procedural.Pixel.UV",
+  "descriptionKey": "Procedural.PixelDesc.UV",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/UV",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": []
+}

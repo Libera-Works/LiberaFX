@@ -42,9 +42,7 @@ public static class RenderTargetTests
     };
 
     /// <summary>A Procedural Material with the builtin:distortion-ring recipe.</summary>
-    public static GraphNodeSnapshot RingMaterial() => Node("ProceduralMaterial", 0, 300, parameters:
-        [new("proceduralState", "string", JsonSerializer.SerializeToElement(
-            ProceduralResourceSchema.Encode(ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset))))]);
+    public static GraphNodeSnapshot RingMaterial() => ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial", 0, 300), ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset));
 
     // Renderers of a CPU particle or Direct Draw child graph drawing into `slot`, material wired to its Material input.
     private static GraphSnapshot Targeted(GraphSnapshot child, string? slot) => child with
@@ -478,14 +476,12 @@ public static class RenderTargetTests
         // Pruning keeps the operations the mapping reads even when the Output operation is another.
         Require(compiled.Operations.Length == 3, "Both mapped operations survive pruning.");
 
-        var material = Node("ProceduralMaterial", parameters: [new("proceduralState", "string",
-            JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))]);
+        var material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), recipe);
         var rgba = ProceduralTexturePreview.SampleParticle(material, 0.25f, 0.75f, [1, 1, 1, 1]);
         Require(Near(rgba[0], -0.5) && Near(rgba[1], 0.3) && Near(rgba[2], 0.25) && Near(rgba[3], 2),
             $"The native evaluator applies the mapping unclamped: {string.Join(", ", rgba)}");
         // Without a mapping the Output operation's colour is the result (the Framebuffer behaviour).
-        var plain = Node("ProceduralMaterial", parameters: [new("proceduralState", "string",
-            JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe with { OutputChannels = null })))]);
+        var plain = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), recipe with { OutputChannels = null });
         var colour = ProceduralTexturePreview.SampleParticle(plain, 0.25f, 0.75f, [1, 1, 1, 1]);
         Require(Near(colour[0], 0.1) && Near(colour[3], 0.4), "No mapping keeps the default colour.");
 
@@ -526,7 +522,7 @@ public static class RenderTargetTests
             ProceduralResourceSchema.PixelParameterName((int)ring.Kind, 2) == "Strength",
             "Radius 0.65, Width 0.25, Strength 0.03 UV units, named so their pins drive them.");
         var material = RingMaterial();
-        var effective = ProceduralResourceSchema.Effective(GraphNodeDefinition.Find(material.Kind)!, material.Parameters);
+        var effective = ProceduralResourceSchema.Effective(GraphNodeDefinition.Find(material.Kind)!, material.Parameters, material.ChildGraph);
         Require(effective.InputPorts!.Count(port => port.Id.StartsWith("stage_", StringComparison.Ordinal) &&
                 port.Id.Contains(ring.Id.ToString("N"), StringComparison.Ordinal)) == 3,
             "The ring's Radius / Width / Strength are material inputs.");

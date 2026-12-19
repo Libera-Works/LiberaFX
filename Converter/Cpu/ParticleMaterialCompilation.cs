@@ -65,7 +65,7 @@ internal static class ParticleMaterialCompilation
                 }
                 if (ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial")
                 {
-                    var recipe = ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters);
+                    var recipe = ProceduralResourceSchema.ReadEffective(node);
                     foreach (var op in recipe.Operations.Where(op => op.Kind == 38))
                     {
                         reads.Add((op.ParameterName!, op.ParameterWidth));
@@ -119,7 +119,7 @@ internal static class ParticleMaterialCompilation
                 var node = original.ChildGraph is { } child ? original with { ChildGraph = Rewrite(child) } : original;
                 if (ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial")
                 {
-                    var recipe = ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters);
+                    var recipe = ProceduralResourceSchema.ReadEffective(node);
                     recipe = recipe with { Operations = recipe.Operations.Select(op =>
                     {
                         if (op.Kind != 38)
@@ -135,10 +135,7 @@ internal static class ParticleMaterialCompilation
                         else values[3] = 2;
                         return op with { Values = values };
                     }).ToArray() };
-                    var parameters = (node.Parameters ?? []).Where(p => p.Id != "proceduralState" &&
-                        !recipe.Operations.Where(op => op.Kind == 38).Any(op => p.Id == ProceduralResourceSchema.Port(op.Id, 0))).ToList();
-                    parameters.Add(Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
-                    node = node with { Parameters = parameters };
+                    node = ProceduralPixelGraph.WithRecipe(node, recipe);
                 }
                 var width = WriterWidth(node.Kind);
                 if (width == 0)

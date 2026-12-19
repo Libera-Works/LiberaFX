@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000006",
+  "namespace": "LiberaFx",
+  "kind": "ImageRing",
+  "name": "Image Ring",
+  "displayNameKey": "Procedural.Pixel.Ring",
+  "descriptionKey": "Procedural.PixelDesc.Ring",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Ring",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "centerU", "name": "Center U", "displayNameKey": "Procedural.Parameter.CenterU", "type": "float", "defaultValue": 0.5},
+    {"id": "centerV", "name": "Center V", "displayNameKey": "Procedural.Parameter.CenterV", "type": "float", "defaultValue": 0.5},
+    {"id": "radius", "name": "Radius", "displayNameKey": "Procedural.Parameter.Radius", "type": "float", "defaultValue": 0.35},
+    {"id": "width", "name": "Width", "displayNameKey": "Procedural.Parameter.Width", "type": "float", "defaultValue": 0.05},
+    {"id": "softness", "name": "Softness", "displayNameKey": "Procedural.Parameter.Softness", "type": "float", "defaultValue": 0.02}
+  ]
+}

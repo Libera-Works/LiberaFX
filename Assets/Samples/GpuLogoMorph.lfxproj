@@ -975,12 +975,176 @@
                   "PortType": "ProceduralTexture",
                   "PortCategory": "Parameter",
                   "Curve": null,
-                  "ChildGraph": null,
+                  "ChildGraph": {
+                    "Nodes": [
+                      {
+                        "Id": "f3be7340-69b6-6ce7-6e55-9b038bc00c39",
+                        "Kind": "ImageRing",
+                        "Name": "Image Ring",
+                        "X": 80,
+                        "Y": 80,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "centerU",
+                            "Type": "float",
+                            "Value": 0.5
+                          },
+                          {
+                            "Id": "centerV",
+                            "Type": "float",
+                            "Value": 0.5
+                          },
+                          {
+                            "Id": "radius",
+                            "Type": "float",
+                            "Value": 0.3
+                          },
+                          {
+                            "Id": "width",
+                            "Type": "float",
+                            "Value": 0.06
+                          },
+                          {
+                            "Id": "softness",
+                            "Type": "float",
+                            "Value": 0.03
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      },
+                      {
+                        "Id": "d426a634-4153-2f65-55eb-1eef38d52d40",
+                        "Kind": "ImageColorRamp",
+                        "Name": "Image Color Ramp",
+                        "X": 80,
+                        "Y": 320,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "startRed",
+                            "Type": "float",
+                            "Value": 0.1
+                          },
+                          {
+                            "Id": "startGreen",
+                            "Type": "float",
+                            "Value": 0.3
+                          },
+                          {
+                            "Id": "startBlue",
+                            "Type": "float",
+                            "Value": 1
+                          },
+                          {
+                            "Id": "startAlpha",
+                            "Type": "float",
+                            "Value": 1
+                          },
+                          {
+                            "Id": "endRed",
+                            "Type": "float",
+                            "Value": 0.2
+                          },
+                          {
+                            "Id": "endGreen",
+                            "Type": "float",
+                            "Value": 1
+                          },
+                          {
+                            "Id": "endBlue",
+                            "Type": "float",
+                            "Value": 0.9
+                          },
+                          {
+                            "Id": "endAlpha",
+                            "Type": "float",
+                            "Value": 1
+                          },
+                          {
+                            "Id": "lower",
+                            "Type": "float",
+                            "Value": 0
+                          },
+                          {
+                            "Id": "upper",
+                            "Type": "float",
+                            "Value": 1
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      },
+                      {
+                        "Id": "652c2c81-4c7d-c780-cd90-a5d718aebd5b",
+                        "Kind": "ImageAlphaMask",
+                        "Name": "Image Alpha Mask",
+                        "X": 380,
+                        "Y": 80,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      },
+                      {
+                        "Id": "8fe2f682-82f6-59e7-19a5-a3f065e13484",
+                        "Kind": "ImageResult",
+                        "Name": "Image Result",
+                        "X": 680,
+                        "Y": 80,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      }
+                    ],
+                    "Connections": [
+                      {
+                        "SourceNodeId": "d426a634-4153-2f65-55eb-1eef38d52d40",
+                        "TargetNodeId": "652c2c81-4c7d-c780-cd90-a5d718aebd5b",
+                        "TargetPortId": "color",
+                        "SourcePortId": "value"
+                      },
+                      {
+                        "SourceNodeId": "f3be7340-69b6-6ce7-6e55-9b038bc00c39",
+                        "TargetNodeId": "652c2c81-4c7d-c780-cd90-a5d718aebd5b",
+                        "TargetPortId": "mask",
+                        "SourcePortId": "value"
+                      },
+                      {
+                        "SourceNodeId": "652c2c81-4c7d-c780-cd90-a5d718aebd5b",
+                        "TargetNodeId": "8fe2f682-82f6-59e7-19a5-a3f065e13484",
+                        "TargetPortId": "color",
+                        "SourcePortId": "value"
+                      }
+                    ]
+                  },
                   "Parameters": [
                     {
-                      "Id": "proceduralState",
-                      "Type": "proceduralState",
-                      "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u00228d3ff216-3ca7-45ef-92cc-9cef86ef1b5a\u0022,\u0022kind\u0022:6,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.5,0.5,0.3,0.06,0.03,0,0,0,0,0,0,0]},{\u0022id\u0022:\u00229f0f677b-f03f-420a-b7a0-1b176dcd29b9\u0022,\u0022kind\u0022:27,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.1,0.3,1,1,0.2,1,0.9,1,0,1,0,0]},{\u0022id\u0022:\u0022ed22a12f-4541-4de8-ac7d-7492b08b42cf\u0022,\u0022kind\u0022:29,\u0022inputA\u0022:2,\u0022inputB\u0022:1,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:3,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
+                      "Id": "resolution",
+                      "Type": "int",
+                      "Value": 256
                     }
                   ],
                   "GroupAsset": null,
@@ -1171,12 +1335,232 @@
                   "PortType": "ProceduralTexture",
                   "PortCategory": "Parameter",
                   "Curve": null,
-                  "ChildGraph": null,
+                  "ChildGraph": {
+                    "Nodes": [
+                      {
+                        "Id": "e4065fd3-d6a2-01ee-d39f-06d8ec84e842",
+                        "Kind": "ImageRadial",
+                        "Name": "Image Radial",
+                        "X": 80,
+                        "Y": 80,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "centerU",
+                            "Type": "float",
+                            "Value": 0.5
+                          },
+                          {
+                            "Id": "centerV",
+                            "Type": "float",
+                            "Value": 0.5
+                          },
+                          {
+                            "Id": "scale",
+                            "Type": "float",
+                            "Value": 1
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      },
+                      {
+                        "Id": "dc6fc1d0-1b8c-c258-7b2b-e67efe436bcf",
+                        "Kind": "ImageSmoothstep",
+                        "Name": "Image Smoothstep",
+                        "X": 380,
+                        "Y": 80,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "lower",
+                            "Type": "float",
+                            "Value": 0.36
+                          },
+                          {
+                            "Id": "upper",
+                            "Type": "float",
+                            "Value": 0.34
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      },
+                      {
+                        "Id": "fa481185-e246-c7e9-8775-1f529764a678",
+                        "Kind": "ImageChecker",
+                        "Name": "Image Checker",
+                        "X": 80,
+                        "Y": 320,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "repeatU",
+                            "Type": "float",
+                            "Value": 4
+                          },
+                          {
+                            "Id": "repeatV",
+                            "Type": "float",
+                            "Value": 4
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      },
+                      {
+                        "Id": "6fe61ffc-2ecd-4440-48cf-7900256b7970",
+                        "Kind": "ImageColorRamp",
+                        "Name": "Image Color Ramp",
+                        "X": 380,
+                        "Y": 320,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "startRed",
+                            "Type": "float",
+                            "Value": 1
+                          },
+                          {
+                            "Id": "startGreen",
+                            "Type": "float",
+                            "Value": 0.45
+                          },
+                          {
+                            "Id": "startBlue",
+                            "Type": "float",
+                            "Value": 0.1
+                          },
+                          {
+                            "Id": "startAlpha",
+                            "Type": "float",
+                            "Value": 1
+                          },
+                          {
+                            "Id": "endRed",
+                            "Type": "float",
+                            "Value": 1
+                          },
+                          {
+                            "Id": "endGreen",
+                            "Type": "float",
+                            "Value": 0.1
+                          },
+                          {
+                            "Id": "endBlue",
+                            "Type": "float",
+                            "Value": 0.6
+                          },
+                          {
+                            "Id": "endAlpha",
+                            "Type": "float",
+                            "Value": 1
+                          },
+                          {
+                            "Id": "lower",
+                            "Type": "float",
+                            "Value": 0.4
+                          },
+                          {
+                            "Id": "upper",
+                            "Type": "float",
+                            "Value": 0.6
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      },
+                      {
+                        "Id": "9d62d06f-6d87-159e-89a2-c2b6bad5fe57",
+                        "Kind": "ImageAlphaMask",
+                        "Name": "Image Alpha Mask",
+                        "X": 680,
+                        "Y": 80,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      },
+                      {
+                        "Id": "afa1adb2-5013-a421-bfcc-c3094cbda45c",
+                        "Kind": "ImageResult",
+                        "Name": "Image Result",
+                        "X": 980,
+                        "Y": 80,
+                        "PortType": "FloatX4",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null
+                      }
+                    ],
+                    "Connections": [
+                      {
+                        "SourceNodeId": "e4065fd3-d6a2-01ee-d39f-06d8ec84e842",
+                        "TargetNodeId": "dc6fc1d0-1b8c-c258-7b2b-e67efe436bcf",
+                        "TargetPortId": "a",
+                        "SourcePortId": "value"
+                      },
+                      {
+                        "SourceNodeId": "fa481185-e246-c7e9-8775-1f529764a678",
+                        "TargetNodeId": "6fe61ffc-2ecd-4440-48cf-7900256b7970",
+                        "TargetPortId": "a",
+                        "SourcePortId": "value"
+                      },
+                      {
+                        "SourceNodeId": "6fe61ffc-2ecd-4440-48cf-7900256b7970",
+                        "TargetNodeId": "9d62d06f-6d87-159e-89a2-c2b6bad5fe57",
+                        "TargetPortId": "color",
+                        "SourcePortId": "value"
+                      },
+                      {
+                        "SourceNodeId": "dc6fc1d0-1b8c-c258-7b2b-e67efe436bcf",
+                        "TargetNodeId": "9d62d06f-6d87-159e-89a2-c2b6bad5fe57",
+                        "TargetPortId": "mask",
+                        "SourcePortId": "value"
+                      },
+                      {
+                        "SourceNodeId": "9d62d06f-6d87-159e-89a2-c2b6bad5fe57",
+                        "TargetNodeId": "afa1adb2-5013-a421-bfcc-c3094cbda45c",
+                        "TargetPortId": "color",
+                        "SourcePortId": "value"
+                      }
+                    ]
+                  },
                   "Parameters": [
                     {
-                      "Id": "proceduralState",
-                      "Type": "proceduralState",
-                      "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u0022513e067c-2537-4be5-bbbe-a793a57a19f4\u0022,\u0022kind\u0022:5,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.5,0.5,1,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u00220836591b-20ba-4046-89fb-0cac4ba1a8d0\u0022,\u0022kind\u0022:26,\u0022inputA\u0022:1,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.36,0.34,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u0022b5e67ec2-74b7-43b7-902c-824a98940067\u0022,\u0022kind\u0022:8,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[4,4,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u0022adf3adaa-b4a2-41b7-b363-891b15b9d0b6\u0022,\u0022kind\u0022:27,\u0022inputA\u0022:3,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[1,0.45,0.1,1,1,0.1,0.6,1,0.4,0.6,0,0]},{\u0022id\u0022:\u0022e5f11011-6127-437d-b3c7-78c04136b4fd\u0022,\u0022kind\u0022:29,\u0022inputA\u0022:4,\u0022inputB\u0022:2,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:5,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
+                      "Id": "resolution",
+                      "Type": "int",
+                      "Value": 256
                     }
                   ],
                   "GroupAsset": null,
@@ -2350,12 +2734,176 @@
                           "PortType": "ProceduralTexture",
                           "PortCategory": "Parameter",
                           "Curve": null,
-                          "ChildGraph": null,
+                          "ChildGraph": {
+                            "Nodes": [
+                              {
+                                "Id": "f3be7340-69b6-6ce7-6e55-9b038bc00c39",
+                                "Kind": "ImageRing",
+                                "Name": "Image Ring",
+                                "X": 80,
+                                "Y": 80,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "centerU",
+                                    "Type": "float",
+                                    "Value": 0.5
+                                  },
+                                  {
+                                    "Id": "centerV",
+                                    "Type": "float",
+                                    "Value": 0.5
+                                  },
+                                  {
+                                    "Id": "radius",
+                                    "Type": "float",
+                                    "Value": 0.3
+                                  },
+                                  {
+                                    "Id": "width",
+                                    "Type": "float",
+                                    "Value": 0.06
+                                  },
+                                  {
+                                    "Id": "softness",
+                                    "Type": "float",
+                                    "Value": 0.03
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              },
+                              {
+                                "Id": "d426a634-4153-2f65-55eb-1eef38d52d40",
+                                "Kind": "ImageColorRamp",
+                                "Name": "Image Color Ramp",
+                                "X": 80,
+                                "Y": 320,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "startRed",
+                                    "Type": "float",
+                                    "Value": 0.1
+                                  },
+                                  {
+                                    "Id": "startGreen",
+                                    "Type": "float",
+                                    "Value": 0.3
+                                  },
+                                  {
+                                    "Id": "startBlue",
+                                    "Type": "float",
+                                    "Value": 1
+                                  },
+                                  {
+                                    "Id": "startAlpha",
+                                    "Type": "float",
+                                    "Value": 1
+                                  },
+                                  {
+                                    "Id": "endRed",
+                                    "Type": "float",
+                                    "Value": 0.2
+                                  },
+                                  {
+                                    "Id": "endGreen",
+                                    "Type": "float",
+                                    "Value": 1
+                                  },
+                                  {
+                                    "Id": "endBlue",
+                                    "Type": "float",
+                                    "Value": 0.9
+                                  },
+                                  {
+                                    "Id": "endAlpha",
+                                    "Type": "float",
+                                    "Value": 1
+                                  },
+                                  {
+                                    "Id": "lower",
+                                    "Type": "float",
+                                    "Value": 0
+                                  },
+                                  {
+                                    "Id": "upper",
+                                    "Type": "float",
+                                    "Value": 1
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              },
+                              {
+                                "Id": "652c2c81-4c7d-c780-cd90-a5d718aebd5b",
+                                "Kind": "ImageAlphaMask",
+                                "Name": "Image Alpha Mask",
+                                "X": 380,
+                                "Y": 80,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              },
+                              {
+                                "Id": "8fe2f682-82f6-59e7-19a5-a3f065e13484",
+                                "Kind": "ImageResult",
+                                "Name": "Image Result",
+                                "X": 680,
+                                "Y": 80,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              }
+                            ],
+                            "Connections": [
+                              {
+                                "SourceNodeId": "d426a634-4153-2f65-55eb-1eef38d52d40",
+                                "TargetNodeId": "652c2c81-4c7d-c780-cd90-a5d718aebd5b",
+                                "TargetPortId": "color",
+                                "SourcePortId": "value"
+                              },
+                              {
+                                "SourceNodeId": "f3be7340-69b6-6ce7-6e55-9b038bc00c39",
+                                "TargetNodeId": "652c2c81-4c7d-c780-cd90-a5d718aebd5b",
+                                "TargetPortId": "mask",
+                                "SourcePortId": "value"
+                              },
+                              {
+                                "SourceNodeId": "652c2c81-4c7d-c780-cd90-a5d718aebd5b",
+                                "TargetNodeId": "8fe2f682-82f6-59e7-19a5-a3f065e13484",
+                                "TargetPortId": "color",
+                                "SourcePortId": "value"
+                              }
+                            ]
+                          },
                           "Parameters": [
                             {
-                              "Id": "proceduralState",
-                              "Type": "proceduralState",
-                              "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u00228d3ff216-3ca7-45ef-92cc-9cef86ef1b5a\u0022,\u0022kind\u0022:6,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.5,0.5,0.3,0.06,0.03,0,0,0,0,0,0,0]},{\u0022id\u0022:\u00229f0f677b-f03f-420a-b7a0-1b176dcd29b9\u0022,\u0022kind\u0022:27,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.1,0.3,1,1,0.2,1,0.9,1,0,1,0,0]},{\u0022id\u0022:\u0022ed22a12f-4541-4de8-ac7d-7492b08b42cf\u0022,\u0022kind\u0022:29,\u0022inputA\u0022:2,\u0022inputB\u0022:1,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:3,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
+                              "Id": "resolution",
+                              "Type": "int",
+                              "Value": 256
                             }
                           ],
                           "GroupAsset": null,
@@ -2546,12 +3094,232 @@
                           "PortType": "ProceduralTexture",
                           "PortCategory": "Parameter",
                           "Curve": null,
-                          "ChildGraph": null,
+                          "ChildGraph": {
+                            "Nodes": [
+                              {
+                                "Id": "e4065fd3-d6a2-01ee-d39f-06d8ec84e842",
+                                "Kind": "ImageRadial",
+                                "Name": "Image Radial",
+                                "X": 80,
+                                "Y": 80,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "centerU",
+                                    "Type": "float",
+                                    "Value": 0.5
+                                  },
+                                  {
+                                    "Id": "centerV",
+                                    "Type": "float",
+                                    "Value": 0.5
+                                  },
+                                  {
+                                    "Id": "scale",
+                                    "Type": "float",
+                                    "Value": 1
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              },
+                              {
+                                "Id": "dc6fc1d0-1b8c-c258-7b2b-e67efe436bcf",
+                                "Kind": "ImageSmoothstep",
+                                "Name": "Image Smoothstep",
+                                "X": 380,
+                                "Y": 80,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "lower",
+                                    "Type": "float",
+                                    "Value": 0.36
+                                  },
+                                  {
+                                    "Id": "upper",
+                                    "Type": "float",
+                                    "Value": 0.34
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              },
+                              {
+                                "Id": "fa481185-e246-c7e9-8775-1f529764a678",
+                                "Kind": "ImageChecker",
+                                "Name": "Image Checker",
+                                "X": 80,
+                                "Y": 320,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "repeatU",
+                                    "Type": "float",
+                                    "Value": 4
+                                  },
+                                  {
+                                    "Id": "repeatV",
+                                    "Type": "float",
+                                    "Value": 4
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              },
+                              {
+                                "Id": "6fe61ffc-2ecd-4440-48cf-7900256b7970",
+                                "Kind": "ImageColorRamp",
+                                "Name": "Image Color Ramp",
+                                "X": 380,
+                                "Y": 320,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "startRed",
+                                    "Type": "float",
+                                    "Value": 1
+                                  },
+                                  {
+                                    "Id": "startGreen",
+                                    "Type": "float",
+                                    "Value": 0.45
+                                  },
+                                  {
+                                    "Id": "startBlue",
+                                    "Type": "float",
+                                    "Value": 0.1
+                                  },
+                                  {
+                                    "Id": "startAlpha",
+                                    "Type": "float",
+                                    "Value": 1
+                                  },
+                                  {
+                                    "Id": "endRed",
+                                    "Type": "float",
+                                    "Value": 1
+                                  },
+                                  {
+                                    "Id": "endGreen",
+                                    "Type": "float",
+                                    "Value": 0.1
+                                  },
+                                  {
+                                    "Id": "endBlue",
+                                    "Type": "float",
+                                    "Value": 0.6
+                                  },
+                                  {
+                                    "Id": "endAlpha",
+                                    "Type": "float",
+                                    "Value": 1
+                                  },
+                                  {
+                                    "Id": "lower",
+                                    "Type": "float",
+                                    "Value": 0.4
+                                  },
+                                  {
+                                    "Id": "upper",
+                                    "Type": "float",
+                                    "Value": 0.6
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              },
+                              {
+                                "Id": "9d62d06f-6d87-159e-89a2-c2b6bad5fe57",
+                                "Kind": "ImageAlphaMask",
+                                "Name": "Image Alpha Mask",
+                                "X": 680,
+                                "Y": 80,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              },
+                              {
+                                "Id": "afa1adb2-5013-a421-bfcc-c3094cbda45c",
+                                "Kind": "ImageResult",
+                                "Name": "Image Result",
+                                "X": 980,
+                                "Y": 80,
+                                "PortType": "FloatX4",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null
+                              }
+                            ],
+                            "Connections": [
+                              {
+                                "SourceNodeId": "e4065fd3-d6a2-01ee-d39f-06d8ec84e842",
+                                "TargetNodeId": "dc6fc1d0-1b8c-c258-7b2b-e67efe436bcf",
+                                "TargetPortId": "a",
+                                "SourcePortId": "value"
+                              },
+                              {
+                                "SourceNodeId": "fa481185-e246-c7e9-8775-1f529764a678",
+                                "TargetNodeId": "6fe61ffc-2ecd-4440-48cf-7900256b7970",
+                                "TargetPortId": "a",
+                                "SourcePortId": "value"
+                              },
+                              {
+                                "SourceNodeId": "6fe61ffc-2ecd-4440-48cf-7900256b7970",
+                                "TargetNodeId": "9d62d06f-6d87-159e-89a2-c2b6bad5fe57",
+                                "TargetPortId": "color",
+                                "SourcePortId": "value"
+                              },
+                              {
+                                "SourceNodeId": "dc6fc1d0-1b8c-c258-7b2b-e67efe436bcf",
+                                "TargetNodeId": "9d62d06f-6d87-159e-89a2-c2b6bad5fe57",
+                                "TargetPortId": "mask",
+                                "SourcePortId": "value"
+                              },
+                              {
+                                "SourceNodeId": "9d62d06f-6d87-159e-89a2-c2b6bad5fe57",
+                                "TargetNodeId": "afa1adb2-5013-a421-bfcc-c3094cbda45c",
+                                "TargetPortId": "color",
+                                "SourcePortId": "value"
+                              }
+                            ]
+                          },
                           "Parameters": [
                             {
-                              "Id": "proceduralState",
-                              "Type": "proceduralState",
-                              "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u0022513e067c-2537-4be5-bbbe-a793a57a19f4\u0022,\u0022kind\u0022:5,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.5,0.5,1,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u00220836591b-20ba-4046-89fb-0cac4ba1a8d0\u0022,\u0022kind\u0022:26,\u0022inputA\u0022:1,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0.36,0.34,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u0022b5e67ec2-74b7-43b7-902c-824a98940067\u0022,\u0022kind\u0022:8,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[4,4,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u0022adf3adaa-b4a2-41b7-b363-891b15b9d0b6\u0022,\u0022kind\u0022:27,\u0022inputA\u0022:3,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[1,0.45,0.1,1,1,0.1,0.6,1,0.4,0.6,0,0]},{\u0022id\u0022:\u0022e5f11011-6127-437d-b3c7-78c04136b4fd\u0022,\u0022kind\u0022:29,\u0022inputA\u0022:4,\u0022inputB\u0022:2,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:5,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
+                              "Id": "resolution",
+                              "Type": "int",
+                              "Value": 256
                             }
                           ],
                           "GroupAsset": null,

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000007",
+  "namespace": "LiberaFx",
+  "kind": "ImageStripes",
+  "name": "Image Stripes",
+  "displayNameKey": "Procedural.Pixel.Stripes",
+  "descriptionKey": "Procedural.PixelDesc.Stripes",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Stripes",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "frequencyU", "name": "Frequency U", "displayNameKey": "Procedural.Parameter.FrequencyU", "type": "float", "defaultValue": 8},
+    {"id": "frequencyV", "name": "Frequency V", "displayNameKey": "Procedural.Parameter.FrequencyV", "type": "float", "defaultValue": 0},
+    {"id": "phase", "name": "Phase", "displayNameKey": "Procedural.Parameter.Phase", "type": "float", "defaultValue": 0}
+  ]
+}

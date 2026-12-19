@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000030",
+  "namespace": "LiberaFx",
+  "kind": "ImageDepthFade",
+  "name": "Image Depth Fade",
+  "displayNameKey": "Procedural.Pixel.DepthFade",
+  "descriptionKey": "Procedural.PixelDesc.DepthFade",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/DepthFade",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "fadeDistance", "name": "Fade Distance", "displayNameKey": "Procedural.Parameter.FadeDistance", "type": "float", "defaultValue": 0.5}
+  ]
+}

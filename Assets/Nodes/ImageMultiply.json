@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000012",
+  "namespace": "LiberaFx",
+  "kind": "ImageMultiply",
+  "name": "Image Multiply",
+  "displayNameKey": "Procedural.Pixel.Multiply",
+  "descriptionKey": "Procedural.PixelDesc.Multiply",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Multiply",
+  "inputPorts": [
+    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"},
+    {"id": "b", "name": "Input B", "displayNameKey": "Procedural.InputB", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": []
+}

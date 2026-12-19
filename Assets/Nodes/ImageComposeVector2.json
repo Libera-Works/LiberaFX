@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000028",
+  "namespace": "LiberaFx",
+  "kind": "ImageComposeVector2",
+  "name": "Image Compose Vector2",
+  "displayNameKey": "Procedural.Pixel.ComposeVector2",
+  "descriptionKey": "Procedural.PixelDesc.ComposeVector2",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/ComposeVector2",
+  "inputPorts": [
+    {"id": "x", "name": "X", "displayNameKey": "Procedural.ComponentX", "portType": "FloatX4"},
+    {"id": "y", "name": "Y", "displayNameKey": "Procedural.ComponentY", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": []
+}

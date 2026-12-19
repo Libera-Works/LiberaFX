@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000004",
+  "namespace": "LiberaFx",
+  "kind": "ImageLinear",
+  "name": "Image Linear",
+  "displayNameKey": "Procedural.Pixel.Linear",
+  "descriptionKey": "Procedural.PixelDesc.Linear",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "pixelOperator": "libera.nodes.image/Linear",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "portType": "FloatX4"}
+  ],
+  "parameters": [
+    {"id": "directionU", "name": "Direction U", "displayNameKey": "Procedural.Parameter.DirectionU", "type": "float", "defaultValue": 1},
+    {"id": "directionV", "name": "Direction V", "displayNameKey": "Procedural.Parameter.DirectionV", "type": "float", "defaultValue": 0},
+    {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.Parameter.Offset", "type": "float", "defaultValue": 0}
+  ]
+}

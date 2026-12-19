@@ -15,10 +15,9 @@ internal static class ProceduralTexturePreview
         CancellationToken cancellation, int size = 128, IReadOnlyList<ProceduralTexturePreviewFrame?>? textures = null)
     {
         if (size is < 16 or > 256 || !double.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(size));
-        var definition = GraphNodeDefinition.Find(node.Kind) ?? throw new ArgumentException("Unknown procedural node.");
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
-        var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(definition, node.Parameters));
+        var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node));
         var bytes = Convert.FromBase64String(ProceduralDefinitionWriter.Encode(kind, recipe, node,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
         var libraryPath = PreviewNativeLibrary.ResolveLibraryPath();
@@ -87,9 +86,8 @@ internal static class ProceduralTexturePreview
     /// </summary>
     public static float[] SampleParticle(GraphNodeSnapshot node, float u, float v, float[] particleColor, double time = 0)
     {
-        var definition = GraphNodeDefinition.Find(node.Kind) ?? throw new ArgumentException("Unknown procedural node.");
         var kind = ProceduralResourceSchema.Name(node.Kind) ?? throw new ArgumentException("Not a procedural producer.");
-        var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(definition, node.Parameters));
+        var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node));
         var bytes = Convert.FromBase64String(ProceduralDefinitionWriter.Encode(kind, recipe, node,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());

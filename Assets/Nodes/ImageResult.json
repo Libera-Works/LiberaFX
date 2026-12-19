@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a891000000ff",
+  "namespace": "LiberaFx",
+  "kind": "ImageResult",
+  "name": "Image Result",
+  "displayNameKey": "Procedural.Result",
+  "descriptionKey": "Procedural.ResultHint",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
+  "inputPorts": [
+    {"id": "color", "name": "Color", "displayNameKey": "Procedural.Output", "portType": "FloatX4"},
+    {"id": "r", "name": "R", "portType": "FloatX4"},
+    {"id": "g", "name": "G", "portType": "FloatX4"},
+    {"id": "b", "name": "B", "portType": "FloatX4"},
+    {"id": "a", "name": "A", "portType": "FloatX4"}
+  ],
+  "outputPorts": [],
+  "parameters": [
+    {"id": "channels", "name": "Map R, G, B, A separately", "displayNameKey": "Procedural.OutputChannels.Custom", "type": "bool", "defaultValue": false},
+    {"id": "rComponent", "name": "R component", "type": "int", "defaultValue": 0},
+    {"id": "rConstant", "name": "R constant", "type": "float", "defaultValue": 0},
+    {"id": "gComponent", "name": "G component", "type": "int", "defaultValue": 1},
+    {"id": "gConstant", "name": "G constant", "type": "float", "defaultValue": 0},
+    {"id": "bComponent", "name": "B component", "type": "int", "defaultValue": 2},
+    {"id": "bConstant", "name": "B constant", "type": "float", "defaultValue": 0},
+    {"id": "aComponent", "name": "A component", "type": "int", "defaultValue": 3},
+    {"id": "aConstant", "name": "A constant", "type": "float", "defaultValue": 0}
+  ]
+}

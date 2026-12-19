@@ -214,6 +214,8 @@
   "Procedural.AtLeastOneOperation": "At least one pixel operation is required.",
   "Procedural.Close": "Close",
   "Procedural.Palette": "Modifiers",
+  "Procedural.CannotShow": "These cards cannot show this image graph. Nothing in it was changed.",
+  "Procedural.ResultHint": "The result of the image graph: wire a colour to Color, or turn on separate channels and wire or set R, G, B and A.",
   "Procedural.Result": "Result",
   "Procedural.IntegerRange": "Enter an integer within the supported range.",
   "Procedural.Description.ProceduralModel": "Choose a shape, stack modifiers and set its pivot. Double-click to edit the Flow, then connect to Model Draw.",

@@ -35,9 +35,10 @@ public static class ProceduralSamples
         GraphNodeSnapshot Producer(string kind, ProceduralRecipe recipe, double y)
         {
             var definition = GraphNodeDefinition.All.Single(d => d.TypeName == kind);
-            return new(Guid.NewGuid(), definition.Kind, name + " " + definition.Name, 0, y,
-                definition.PortType, definition.PortCategory, Parameters:
-                [new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))]);
+            var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, name + " " + definition.Name, 0, y,
+                definition.PortType, definition.PortCategory);
+            return ProceduralPixelGraph.IsOwner(definition.Kind) ? ProceduralPixelGraph.WithRecipe(node, recipe, ownStages: false) :
+                node with { Parameters = [new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
         }
         var model = Producer("ProceduralModel", modelRecipe, 0);
         var texture = Producer("ProceduralTexture", textureRecipe, 250);

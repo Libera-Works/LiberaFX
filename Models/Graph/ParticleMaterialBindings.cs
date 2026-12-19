@@ -62,9 +62,13 @@ public static class ParticleMaterialBindings
         return JsonSerializer.SerializeToElement(JsonSerializer.Serialize(all, Json));
     }
 
+    /// <summary>The particle parameters of a Procedural Material, also when its graph cannot compile at the moment.</summary>
+    public static ParticleMaterialParameter[] Parameters(GraphNodeSnapshot material) => Parameters(material.ChildGraph is { } child
+        ? new ProceduralRecipe { Operations = ProceduralPixelGraph.PinOperations(child).ToArray() } : ProceduralResourceSchema.ReadEffective(material));
+
     public static ParticleMaterialParameter[] Parameters(ProceduralRecipe recipe) => recipe.Operations
         .Where(op => op.Kind == 38)
-        .Select(op => new ParticleMaterialParameter(op.Id, op.ParameterName!, op.ParameterWidth)).ToArray();
+        .Select(op => new ParticleMaterialParameter(op.Link, op.ParameterName!, op.ParameterWidth)).ToArray();
 
     public static int[] Channels(ParticleMaterialBinding binding, int width, bool gpu = false)
     {

@@ -166,6 +166,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // stage (older programmatic graphs, retired Burst pins) gets the one the editor builds when it loads the
         // document, so an engine plays what the editor shows; GPU programs carry no initial burst of their own.
         if (HasLegacyBurst(graph) || MissingEmission(graph)) graph = ParticleEmission.Migrate(graph);
+        // #114: a Procedural Texture or Material made without a graph has the default one, as the editor gives it.
+        graph = ProceduralPixelGraph.Complete(graph);
+        UnknownNodes.RequireNone(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);
         // #183: fluids and Flow Maps are stored in their scope's Local Field graph; they run as the scope's GPU work.

@@ -36,7 +36,7 @@ internal static class ProceduralProgramBindings
         var result = new List<object>();
         ProceduralRecipe Recipe(GraphNodeSnapshot node)
         {
-            var r = ProceduralResourceSchema.ReadEffective(GraphNodeDefinition.All.Single(d => d.Kind == node.Kind), node.Parameters);
+            var r = ProceduralResourceSchema.ReadEffective(node);
             return ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel" ? r : ProceduralPixelCompilation.Compile(r);
         }
         var used = new HashSet<Guid>();
@@ -79,10 +79,9 @@ internal static class ProceduralProgramBindings
         foreach (var node in nodes.Values.Where(n => used.Contains(n.Id)))
         {
             if (result.Count >= 64) throw new InvalidDataException("A scope supports at most 64 procedural resources." + LimitRegistry.Cite("procedural-resources"));
-            var definition = GraphNodeDefinition.All.Single(d => d.Kind == node.Kind);
             var kind = ProceduralResourceSchema.Name(node.Kind)!;
             var recipe = Recipe(node);
-            var effective = ProceduralResourceSchema.EffectiveBlocks(definition, node.Parameters);
+            var effective = ProceduralResourceSchema.EffectiveBlocks(node);
             var inputs = ResourceInputs(node, kind, recipe, effective, nodes, incoming);
             var slots = ProceduralPixelCompilation.TextureSlots(node, recipe, incoming);
             var textures = kind == "ProceduralMaterial" ? slots.Order().Select(slot => new

@@ -4015,17 +4015,21 @@
         "Tests/ProceduralResourceTests.cs",
         "Tests/ProceduralTexturePreviewTests.cs",
         "Tests/ProceduralProgramBytesTests.cs",
+        "Tests/ProceduralGraphTests.cs",
+        "Models/Graph/ProceduralPixelGraph.cs",
+        "Models/Graph/ImageNodeCatalog.cs",
         "Tests/Fixtures/Procedural/PixelPrograms.json",
         "Runtime/tests/ProceduralResourceTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp",
         "Runtime/Integrations/Godot/Tests/procedural_resources_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaProceduralVerification.cs",
-        "Assets/Nodes/Procedural*.json"
+        "Assets/Nodes/Procedural*.json",
+        "Assets/Nodes/Image*.json"
       ],
       "dependsOn": ["runtime-host", "shader-sdk", "engine-resources"],
       "ui": ["--procedural-local-preview", "--procedural-resources"],
       "tests": {
-        "dotnet": ["--procedural-resources", "--procedural-local-preview", "--procedural-program-bytes"],
+        "dotnet": ["--procedural-resources", "--procedural-local-preview", "--procedural-program-bytes", "--procedural-graphs"],
         "ctest": ["liberafx_procedural_tests", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
         "unreal": ["Libera.Runtime.Procedural.RealRhi"],
         "godot": ["procedural_resources_smoke"],

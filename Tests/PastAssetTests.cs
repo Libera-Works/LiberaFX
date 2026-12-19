@@ -155,7 +155,9 @@ internal static class PastAssetTests
     {
         var nodes = graph.Nodes.Count;
         var edges = graph.Connections.Count;
-        foreach (var child in graph.Nodes.Select(node => node.ChildGraph).OfType<GraphSnapshot>())
+        // #114: the image nodes of a Procedural Texture or Material were a list in one parameter when the assets were made;
+        // they are not counted, so the numbers still mean what they meant.
+        foreach (var child in graph.Nodes.Where(node => !ProceduralPixelGraph.IsOwner(node.Kind)).Select(node => node.ChildGraph).OfType<GraphSnapshot>())
         {
             var (n, e) = Count(child);
             nodes += n;
