@@ -51,6 +51,7 @@ T95 = [12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.20, 2.18, 
 # Name, package, children. The population of each is steady: life 2 s with a steady rate, or longer than the run.
 LAYOUT = [
     ('memory speed 100k', 'gpu-live-100000-100-curl.lfxp', 1),
+    ('lane operations 100k', 'gpu-live-100000-100-math.lfxp', 1),
     ('small effects x64', 'gpu-live-256-100.lfxp', 64),
     ('dead slots x1', 'gpu-live-16384-1.lfxp', 1),
     ('dead slots x60', 'gpu-live-16384-1.lfxp', 60),

@@ -42,7 +42,7 @@ public static partial class DrawOrderTests
 
     /// <summary>The timing cases of Tools/Benchmarks/measure-gpu-live.py: gpu-live-&lt;slots&gt;-&lt;alive percent&gt;.lfxp; the same with
     /// "-curl": the Curl Turbulence sample's Update, the live ones spread over the whole ring (GpuLiveCurl), or with "-curlarc" side by
-    /// side; and gpu-live-named.lfxp: the GpuLogoMorph sample (many named attributes) with every slot alive for the whole run.</summary>
+    /// side; "-math": an Update of operations that run lane by lane (GpuLiveMath); and gpu-live-named.lfxp: the GpuLogoMorph sample (many named attributes) with every slot alive for the whole run.</summary>
     public static void WriteGpuLiveTimingFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -52,6 +52,8 @@ public static partial class DrawOrderTests
         foreach (var alive in (int[])[2, 10])
             WriteGpuChildrenFixture(directory, $"gpu-live-16384-{alive}-curl.lfxp", 16384, 8192, program: program => GpuLiveCurl(program, alive));
         WriteGpuChildrenFixture(directory, "gpu-live-100000-100-curl.lfxp", 100_000, 50_000, program: program => GpuLiveCurl(program, 100));
+        foreach (var slots in (uint[])[16384, 100_000])
+            WriteGpuChildrenFixture(directory, $"gpu-live-{slots}-100-math.lfxp", slots, slots / 2.0, program: GpuLiveMath);
         WriteGpuChildrenFixture(directory, "gpu-live-16384-2-curlarc.lfxp", 16384, 16384 * 0.02 / 2, program: program => GpuLiveCurl(program, 100));
         File.WriteAllBytes(Path.Combine(directory, "gpu-live-named.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
             ParticleSamples.GpuLogoMorph(burst: 16384, capacity: 16384, lifetime: 1000))));
@@ -70,6 +72,28 @@ public static partial class DrawOrderTests
             @Color = float4(0.12, 0.65, 1, 0.4);
             """, "spawn", KernelStage.Spawn);
         return program with { Kernels = [spawn, curl.Kernels.Single(kernel => kernel.Stage == KernelStage.Update)], Flow = curl.Flow };
+    }
+
+    /// <summary>An Update of operations that LiberaGpuExtendedScalar runs a lane at a time, on three lanes each.</summary>
+    private static GpuProgram GpuLiveMath(GpuProgram program)
+    {
+        var live = GpuLiveCurl(program, 100);
+        var update = GpuDsl.Compile("""
+            let a = frac(@Position * 0.37 + @Age);
+            let b = pow(a, 2.2);
+            let c = exp(b * -1.5);
+            let d = smoothstep(0.1, 0.9, c);
+            let e = lerp(b, d, 0.3);
+            let f = log(e + 1.0);
+            let g = fpow(saturate(f), 1.3);
+            let h = fexp(g * -0.7);
+            let i = fsin(h * 6.2831853);
+            let j = sqrt(abs(i));
+            let k = pow(saturate(j), 0.4545);
+            @Position += (k - 0.5) * deltaTime;
+            @Color = float4(k.x, k.y, k.z, 0.4);
+            """, "update", KernelStage.Update);
+        return live with { Kernels = [live.Kernels[0], update] };
     }
 
     private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate, string? sortMode = null,
