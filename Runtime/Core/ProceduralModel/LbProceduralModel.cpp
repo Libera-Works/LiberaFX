@@ -14,6 +14,11 @@ static auto plans = std::unordered_map<std::string, std::weak_ptr<const Plan>>{}
 static auto nextId = std::atomic<std::uint64_t>{1};
 constexpr auto maximumCachedDefinitions = std::size_t{256};
 
+auto nextDefinitionId() -> std::uint64_t
+{
+    return nextId.fetch_add(1, std::memory_order_relaxed);
+}
+
 template<typename T>
 static void keyAppend(std::string& key, const T& value)
 {
@@ -221,7 +226,7 @@ static auto obtainDefinition(const LiberaProceduralModelDescriptor& descriptor,
     {
         definition->prefix = initial;
     }
-    definition->id = nextId.fetch_add(1, std::memory_order_relaxed);
+    definition->id = nextDefinitionId();
     if (definitionBytes(*definition) > LIBERA_PROCEDURAL_MAX_WORK_BYTES)
     {
         return LIBERA_INSUFFICIENT_WORK;

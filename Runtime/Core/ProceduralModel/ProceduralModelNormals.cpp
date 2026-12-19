@@ -1,4 +1,4 @@
-#include "ProceduralModelInternal.h"
+#include "ProceduralModelKernels.h"
 #include "liberafx/math/LbDeterministicMath.h"
 
 namespace liberafx::procedural_model {
@@ -6,64 +6,18 @@ namespace liberafx::procedural_model {
 void rebuildNormals(const Topology& topology, std::uint32_t activeSigns, std::uint32_t globalParity,
     std::vector<LiberaProceduralModelVertex>& vertices, EvaluationWork& work, bool tangents)
 {
-    std::fill_n(work.normalSums.begin(), topology.normalGroupCount, Vec3{});
-    if (tangents)
+    struct Mesh {
+        LiberaProceduralModelVertex* items;
+        auto positionOf(std::uint32_t i) const -> Vec3 { return position(items[i]); }
+        auto uOf(std::uint32_t i) const -> float { return items[i].uv[0]; }
+        auto vOf(std::uint32_t i) const -> float { return items[i].uv[1]; }
+        void store(std::uint32_t i, Vec3 n, Vec3 tangent, float sign) { storeFrame(items[i], n, tangent, sign); }
+    };
+    rebuildNormalsOf(topology, work, tangents, Mesh{vertices.data()},
+        [parity = topology.triangleParity.data(), activeSigns, globalParity](std::size_t triangle)
     {
-        std::fill_n(work.tangentSums.begin(), topology.normalGroupCount, Vec3{});
-        std::fill_n(work.bitangentSums.begin(), topology.normalGroupCount, Vec3{});
-    }
-    for (auto triangle = std::size_t{}; triangle < topology.triangleParity.size(); ++triangle)
-    {
-        const auto reverse = oddParity(activeSigns & (topology.triangleParity[triangle] ^ globalParity));
-        const auto a = topology.indices[triangle * 3];
-        const auto b = topology.indices[triangle * 3 + (reverse ? 2 : 1)];
-        const auto c = topology.indices[triangle * 3 + (reverse ? 1 : 2)];
-        const auto edgeA = position(vertices[b]) - position(vertices[a]);
-        const auto edgeB = position(vertices[c]) - position(vertices[a]);
-        const auto face = cross(edgeA, edgeB);
-        for (const auto vertex : {a, b, c})
-        {
-            auto& sum = work.normalSums[topology.normalGroups[vertex]];
-            sum = sum + face;
-        }
-        if (!tangents)
-        {
-            continue;
-        }
-        const auto u1 = vertices[b].uv[0] - vertices[a].uv[0];
-        const auto v1 = vertices[b].uv[1] - vertices[a].uv[1];
-        const auto u2 = vertices[c].uv[0] - vertices[a].uv[0];
-        const auto v2 = vertices[c].uv[1] - vertices[a].uv[1];
-        const auto determinant = u1 * v2 - u2 * v1;
-        if (std::abs(determinant) <= 1.e-12f)
-        {
-            continue;
-        }
-        const auto tangent = (edgeA * v2 - edgeB * v1) / determinant;
-        const auto bitangent = (edgeB * u1 - edgeA * u2) / determinant;
-        for (const auto vertex : {a, b, c})
-        {
-            const auto group = topology.normalGroups[vertex];
-            work.tangentSums[group] = work.tangentSums[group] + tangent;
-            work.bitangentSums[group] = work.bitangentSums[group] + bitangent;
-        }
-    }
-    for (auto vertex = 0u; vertex < topology.vertexCount; ++vertex)
-    {
-        auto& output = vertices[vertex];
-        const auto group = topology.normalGroups[vertex];
-        const auto n = normalized(work.normalSums[group]);
-        output.normal[0] = n.x;
-        output.normal[1] = n.y;
-        output.normal[2] = n.z;
-        const auto fallback = normalized(cross(std::abs(n.y) < .9f ? Vec3{0, 1, 0} : Vec3{0, 0, 1}, n), {1, 0, 0});
-        const auto sum = tangents ? work.tangentSums[group] : fallback;
-        const auto tangent = normalized(sum - n * dot(n, sum), fallback);
-        output.tangent[0] = tangent.x;
-        output.tangent[1] = tangent.y;
-        output.tangent[2] = tangent.z;
-        output.tangent[3] = tangents && dot(cross(n, tangent), work.bitangentSums[group]) < 0 ? -1.0f : 1.0f;
-    }
+        return oddParity(activeSigns & (parity[triangle] ^ globalParity));
+    });
 }
 
 auto allocateWork(const Plan& plan, EvaluationWork& work, Geometry& result) -> LiberaResult
@@ -78,6 +32,16 @@ auto allocateWork(const Plan& plan, EvaluationWork& work, Geometry& result) -> L
     result.vertices.reserve(plan.maximumVertices);
     result.indices.reserve(plan.maximumIndices);
     return LIBERA_OK;
+}
+
+auto baseUv(const SourceSample& sample) -> std::array<float, 2>
+{
+    if ((sample.patch & 0x10000000u) != 0)
+    {
+        return {.5f + .5f * sample.v * liberafx::math::deterministic::cos(2 * kLbPi * sample.u),
+            .5f + .5f * sample.v * liberafx::math::deterministic::sin(2 * kLbPi * sample.u)};
+    }
+    return {sample.u, sample.v};
 }
 
 auto generateBase(const LiberaProceduralModelDescriptor& d, const Plan& plan,
@@ -96,16 +60,9 @@ auto generateBase(const LiberaProceduralModelDescriptor& d, const Plan& plan,
         auto& vertex = result.vertices[i];
         vertex = LiberaProceduralModelVertex{};
         setPosition(vertex, p);
-        if ((sample.patch & 0x10000000u) != 0)
-        {
-            vertex.uv[0] = .5f + .5f * sample.v * liberafx::math::deterministic::cos(2 * kLbPi * sample.u);
-            vertex.uv[1] = .5f + .5f * sample.v * liberafx::math::deterministic::sin(2 * kLbPi * sample.u);
-        }
-        else
-        {
-            vertex.uv[0] = sample.u;
-            vertex.uv[1] = sample.v;
-        }
+        const auto uv = baseUv(sample);
+        vertex.uv[0] = uv[0];
+        vertex.uv[1] = uv[1];
         vertex.uv2[0] = vertex.uv[0];
         vertex.uv2[1] = vertex.uv[1];
         std::fill_n(vertex.color, 4, 1.0f);

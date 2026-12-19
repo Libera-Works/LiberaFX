@@ -1,0 +1,135 @@
+#pragma once
+
+// The arithmetic of the shapes' modifiers without a storage layout: the procedural model keeps whole vertices, the
+// geometry plan (Core/GeometryPlan) one column per attribute, and both must give the same bits.
+#include "ProceduralModelInternal.h"
+
+namespace liberafx::procedural_model {
+
+struct Affine {
+    Vec3 x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1}, translation;
+    auto apply(Vec3 p) const -> Vec3 { return x * p.x + y * p.y + z * p.z + translation; }
+};
+
+// The position a modifier that keeps the points moves `p` to. Only Inflate reads the normal, only Wave reads u.
+auto deform(const LiberaProceduralModelModifier& modifier, Vec3 p, Vec3 pointNormal, float u,
+    const Bounds& bounds, Vec3 pivot, double time) -> Vec3;
+auto copyTransform(const LiberaProceduralModelModifier& modifier, std::uint32_t copy, Vec3 pivot) -> Affine;
+
+
+// Outer and inner surface distance of Solidify along the shared displacement.
+inline auto solidifyDistance(const LiberaProceduralModelModifier& m, bool outer) -> float
+{
+    return outer ? m.values[0] * .5f * (1 + m.values[1]) : m.values[0] * .5f * (m.values[1] - 1);
+}
+
+// One displacement per weld into work.normalSums. normalAt(i) is the normal of vertex i.
+template<typename NormalAt>
+void weldDisplacements(const Topology& topology, EvaluationWork& work, NormalAt normalAt)
+{
+    std::fill_n(work.normalSums.begin(), topology.weldCount, Vec3{});
+    std::fill_n(work.tangentSums.begin(), topology.weldCount, Vec3{1, 0, 0});
+    const auto* welds = topology.welds.data();
+    auto* normalSums = work.normalSums.data();
+    auto* smallest = work.tangentSums.data(); // x: the smallest cosine to a normal of the weld
+    for (auto i = 0u; i < topology.vertexCount; ++i)
+    {
+        const auto weld = welds[i];
+        normalSums[weld] = normalSums[weld] + normalAt(i);
+    }
+    for (auto weld = 0u; weld < topology.weldCount; ++weld)
+    {
+        normalSums[weld] = normalized(normalSums[weld]);
+    }
+    for (auto i = 0u; i < topology.vertexCount; ++i)
+    {
+        const auto weld = welds[i];
+        smallest[weld].x = std::min(smallest[weld].x,
+            dot(normalSums[weld], normalAt(i)));
+    }
+    for (auto weld = 0u; weld < topology.weldCount; ++weld)
+    {
+        // Shared displacement seals UV/hard-normal duplicates. A bounded miter
+        // preserves box face thickness without exploding at nearly folded edges.
+        normalSums[weld] = normalSums[weld] / std::max(.25f, smallest[weld].x);
+    }
+}
+
+// Smooth normals and tangents from the triangles. `mesh` gives positionOf, uOf and vOf and takes store(i, normal,
+// tangent, sign); reversed(t) says whether triangle t is wound the other way than the topology has it.
+template<typename Mesh, typename Reversed>
+void rebuildNormalsOf(const Topology& topology, EvaluationWork& work, bool tangents, Mesh&& mesh, Reversed reversed)
+{
+    std::fill_n(work.normalSums.begin(), topology.normalGroupCount, Vec3{});
+    if (tangents)
+    {
+        std::fill_n(work.tangentSums.begin(), topology.normalGroupCount, Vec3{});
+        std::fill_n(work.bitangentSums.begin(), topology.normalGroupCount, Vec3{});
+    }
+    // Plain pointers: the sums are written in the loops, so a vector's own pointer would be read again each time.
+    const auto triangles = topology.indices.size() / 3;
+    const auto* indices = topology.indices.data();
+    const auto* groups = topology.normalGroups.data();
+    auto* normalSums = work.normalSums.data();
+    auto* tangentSums = work.tangentSums.data();
+    auto* bitangentSums = work.bitangentSums.data();
+    for (auto triangle = std::size_t{}; triangle < triangles; ++triangle)
+    {
+        const auto reverse = reversed(triangle);
+        const auto a = indices[triangle * 3];
+        const auto b = indices[triangle * 3 + (reverse ? 2 : 1)];
+        const auto c = indices[triangle * 3 + (reverse ? 1 : 2)];
+        const auto edgeA = mesh.positionOf(b) - mesh.positionOf(a);
+        const auto edgeB = mesh.positionOf(c) - mesh.positionOf(a);
+        const auto face = cross(edgeA, edgeB);
+        for (const auto vertex : {a, b, c})
+        {
+            auto& sum = normalSums[groups[vertex]];
+            sum = sum + face;
+        }
+        if (!tangents)
+        {
+            continue;
+        }
+        const auto u1 = mesh.uOf(b) - mesh.uOf(a);
+        const auto v1 = mesh.vOf(b) - mesh.vOf(a);
+        const auto u2 = mesh.uOf(c) - mesh.uOf(a);
+        const auto v2 = mesh.vOf(c) - mesh.vOf(a);
+        const auto determinant = u1 * v2 - u2 * v1;
+        if (std::abs(determinant) <= 1.e-12f)
+        {
+            continue;
+        }
+        const auto tangent = (edgeA * v2 - edgeB * v1) / determinant;
+        const auto bitangent = (edgeB * u1 - edgeA * u2) / determinant;
+        for (const auto vertex : {a, b, c})
+        {
+            const auto group = groups[vertex];
+            tangentSums[group] = tangentSums[group] + tangent;
+            bitangentSums[group] = bitangentSums[group] + bitangent;
+        }
+    }
+    for (auto vertex = 0u; vertex < topology.vertexCount; ++vertex)
+    {
+        const auto group = groups[vertex];
+        const auto n = normalized(normalSums[group]);
+        const auto fallback = normalized(cross(std::abs(n.y) < .9f ? Vec3{0, 1, 0} : Vec3{0, 0, 1}, n), {1, 0, 0});
+        const auto sum = tangents ? tangentSums[group] : fallback;
+        const auto tangent = normalized(sum - n * dot(n, sum), fallback);
+        mesh.store(vertex, n, tangent,
+            tangents && dot(cross(n, tangent), bitangentSums[group]) < 0 ? -1.0f : 1.0f);
+    }
+}
+
+inline void storeFrame(LiberaProceduralModelVertex& output, Vec3 n, Vec3 tangent, float sign)
+{
+    output.normal[0] = n.x;
+    output.normal[1] = n.y;
+    output.normal[2] = n.z;
+    output.tangent[0] = tangent.x;
+    output.tangent[1] = tangent.y;
+    output.tangent[2] = tangent.z;
+    output.tangent[3] = sign;
+}
+
+}

@@ -171,8 +171,8 @@ auto basePosition(const LiberaProceduralModelDescriptor& d, const SourceSample& 
     return {p.x * d.size[0], p.y * d.size[1], p.z * d.size[2]};
 }
 
-auto resolvePivot(const LiberaProceduralModelDescriptor& d,
-    const std::vector<LiberaProceduralModelVertex>& vertices, const Bounds& bounds, Vec3& pivot) -> LiberaResult
+auto resolvePivot(const LiberaProceduralModelDescriptor& d, const Vec3* chosen,
+    const Bounds& bounds, Vec3& pivot) -> LiberaResult
 {
     pivot = bounds.center();
     switch (d.pivotMode)
@@ -187,15 +187,23 @@ auto resolvePivot(const LiberaProceduralModelDescriptor& d,
         pivot = basePosition(d, {d.pivotMode == LIBERA_PIVOT_END ? 1.0f : 0.0f, .5f, 0});
         break;
     case LIBERA_PIVOT_VERTEX:
-        if (d.pivotVertex >= vertices.size())
+        if (chosen == nullptr)
         {
             return LIBERA_INVALID_ARGUMENT;
         }
-        pivot = position(vertices[d.pivotVertex]);
+        pivot = *chosen;
         break;
     default: return LIBERA_INVALID_ARGUMENT;
     }
     return finite(pivot) ? LIBERA_OK : LIBERA_NON_FINITE;
+}
+
+auto resolvePivot(const LiberaProceduralModelDescriptor& d,
+    const std::vector<LiberaProceduralModelVertex>& vertices, const Bounds& bounds, Vec3& pivot) -> LiberaResult
+{
+    const auto present = d.pivotVertex < vertices.size();
+    const auto chosen = present ? position(vertices[d.pivotVertex]) : Vec3{};
+    return resolvePivot(d, present ? &chosen : nullptr, bounds, pivot);
 }
 
 }

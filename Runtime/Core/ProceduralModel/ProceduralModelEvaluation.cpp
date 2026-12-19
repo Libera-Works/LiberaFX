@@ -1,4 +1,4 @@
-#include "ProceduralModelInternal.h"
+#include "ProceduralModelKernels.h"
 #include "liberafx/math/LbDeterministicMath.h"
 #include "liberafx/procedural/LbProceduralNoise.h"
 
@@ -23,12 +23,7 @@ static auto rotateEuler(Vec3 p, Vec3 angles) -> Vec3
     return p;
 }
 
-struct Affine {
-    Vec3 x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1}, translation;
-    auto apply(Vec3 p) const -> Vec3 { return x * p.x + y * p.y + z * p.z + translation; }
-};
-
-static auto copyTransform(const LiberaProceduralModelModifier& m, std::uint32_t copy, Vec3 pivot) -> Affine
+auto copyTransform(const LiberaProceduralModelModifier& m, std::uint32_t copy, Vec3 pivot) -> Affine
 {
     const auto factor = static_cast<float>(copy);
     const auto angles = Vec3{m.values[3], m.values[4], m.values[5]} * factor;
@@ -53,10 +48,21 @@ static auto copyTransform(const LiberaProceduralModelModifier& m, std::uint32_t 
     return out;
 }
 
-static auto deform(const LiberaProceduralModelModifier& m, const LiberaProceduralModelVertex& vertex,
+// `point` is a whole vertex or only the numbers a deformation reads, so a vertex is not taken apart for each call.
+struct DeformedPoint {
+    Vec3 p, n;
+    float u;
+};
+static auto position(const DeformedPoint& point) -> Vec3 { return point.p; }
+static auto normal(const DeformedPoint& point) -> Vec3 { return point.n; }
+static auto firstU(const DeformedPoint& point) -> float { return point.u; }
+static auto firstU(const LiberaProceduralModelVertex& vertex) -> float { return vertex.uv[0]; }
+
+template<typename Point>
+static auto deformPoint(const LiberaProceduralModelModifier& m, const Point& point,
     const Bounds& bounds, Vec3 pivot, double time) -> Vec3
 {
-    auto p = position(vertex);
+    auto p = position(point);
     auto relative = p - pivot;
     const auto extent = std::max(bounds.maximum[m.axis] - bounds.minimum[m.axis], 1.e-6f);
     switch (m.kind)
@@ -89,7 +95,7 @@ static auto deform(const LiberaProceduralModelModifier& m, const LiberaProcedura
     case LIBERA_MOD_WAVE:
     {
         const auto phase = std::fmod(static_cast<double>(m.values[2]) + time * m.values[3], 1.0);
-        p[m.axis] += m.values[0] * liberafx::math::deterministic::sin(2 * kLbPi * (m.values[1] * vertex.uv[0] + static_cast<float>(phase)));
+        p[m.axis] += m.values[0] * liberafx::math::deterministic::sin(2 * kLbPi * (m.values[1] * firstU(point) + static_cast<float>(phase)));
         return p;
     }
     case LIBERA_MOD_SWIRL:
@@ -120,7 +126,7 @@ static auto deform(const LiberaProceduralModelModifier& m, const LiberaProcedura
         return pivot + relative * (1 - m.values[0]) + target * m.values[0];
     }
     case LIBERA_MOD_INFLATE:
-        return p + normal(vertex) * m.values[0];
+        return p + normal(point) * m.values[0];
     case LIBERA_MOD_TRANSFORM:
         relative = {relative.x * m.values[6], relative.y * m.values[7], relative.z * m.values[8]};
         return pivot + rotateEuler(relative, {m.values[3], m.values[4], m.values[5]}) +
@@ -154,32 +160,10 @@ static auto midpoint(const LiberaProceduralModelVertex& a, const LiberaProcedura
     return out;
 }
 
-static void weldDisplacements(const Topology& topology,
-    const std::vector<LiberaProceduralModelVertex>& vertices, EvaluationWork& work)
+auto deform(const LiberaProceduralModelModifier& m, Vec3 p, Vec3 pointNormal, float u,
+    const Bounds& bounds, Vec3 pivot, double time) -> Vec3
 {
-    std::fill_n(work.normalSums.begin(), topology.weldCount, Vec3{});
-    std::fill_n(work.tangentSums.begin(), topology.weldCount, Vec3{1, 0, 0});
-    for (auto i = 0u; i < topology.vertexCount; ++i)
-    {
-        const auto weld = topology.welds[i];
-        work.normalSums[weld] = work.normalSums[weld] + normal(vertices[i]);
-    }
-    for (auto weld = 0u; weld < topology.weldCount; ++weld)
-    {
-        work.normalSums[weld] = normalized(work.normalSums[weld]);
-    }
-    for (auto i = 0u; i < topology.vertexCount; ++i)
-    {
-        const auto weld = topology.welds[i];
-        work.tangentSums[weld].x = std::min(work.tangentSums[weld].x,
-            dot(work.normalSums[weld], normal(vertices[i])));
-    }
-    for (auto weld = 0u; weld < topology.weldCount; ++weld)
-    {
-        // Shared displacement seals UV/hard-normal duplicates. A bounded miter
-        // preserves box face thickness without exploding at nearly folded edges.
-        work.normalSums[weld] = work.normalSums[weld] / std::max(.25f, work.tangentSums[weld].x);
-    }
+    return deformPoint(m, DeformedPoint{p, pointNormal, u}, bounds, pivot, time);
 }
 
 auto evaluate(const Definition& definition, const LiberaProceduralModelDescriptor& d,
@@ -249,7 +233,7 @@ auto evaluate(const Definition& definition, const LiberaProceduralModelDescripto
         const auto inputCount = stage.input->vertexCount;
         if (m.kind == LIBERA_MOD_SOLIDIFY || m.kind == LIBERA_MOD_INFLATE)
         {
-            weldDisplacements(*stage.input, input, work);
+            weldDisplacements(*stage.input, work, [vertices = input.data()](std::uint32_t i) { return normal(vertices[i]); });
         }
         if (m.kind == LIBERA_MOD_SUBDIVIDE)
         {
@@ -261,8 +245,8 @@ auto evaluate(const Definition& definition, const LiberaProceduralModelDescripto
         }
         else if (m.kind == LIBERA_MOD_SOLIDIFY)
         {
-            const auto outerDistance = m.values[0] * .5f * (1 + m.values[1]);
-            const auto innerDistance = m.values[0] * .5f * (m.values[1] - 1);
+            const auto outerDistance = solidifyDistance(m, true);
+            const auto innerDistance = solidifyDistance(m, false);
             for (auto i = 0u; i < inputCount; ++i)
             {
                 output[i] = input[i];
@@ -314,7 +298,7 @@ auto evaluate(const Definition& definition, const LiberaProceduralModelDescripto
             for (auto i = 0u; i < inputCount; ++i)
             {
                 output[inputCount + i] = input[i];
-                setPosition(output[inputCount + i], deform(m, input[i], bounds, center, time));
+                setPosition(output[inputCount + i], deformPoint(m, input[i], bounds, center, time));
             }
         }
         else
@@ -322,7 +306,7 @@ auto evaluate(const Definition& definition, const LiberaProceduralModelDescripto
             for (auto i = 0u; i < inputCount; ++i)
             {
                 output[i] = input[i];
-                setPosition(output[i], deform(m, input[i], bounds, center, time));
+                setPosition(output[i], deformPoint(m, input[i], bounds, center, time));
             }
         }
         bounds = Bounds{};

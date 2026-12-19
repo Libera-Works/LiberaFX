@@ -8,7 +8,7 @@ static auto edgeKey(std::uint32_t a, std::uint32_t b) -> std::uint64_t
     return (static_cast<std::uint64_t>(std::min(a, b)) << 32) | std::max(a, b);
 }
 
-static auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror,
+auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror,
     std::uint32_t parityBit) -> std::shared_ptr<const Topology>
 {
     auto out = std::make_shared<Topology>();
@@ -40,7 +40,7 @@ static auto copiedTopology(const Topology& source, std::uint32_t copies, bool mi
     return out;
 }
 
-static auto subdividedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>
+auto subdividedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>
 {
     auto out = std::make_shared<Topology>();
     out->welds = source.welds;
@@ -115,10 +115,10 @@ static auto subdividedTopology(const Topology& source, Stage& stage) -> std::sha
 }
 
 struct BoundaryEdge {
-    std::uint32_t a = 0, b = 0, parity = 0, uses = 0;
+    std::uint32_t a = 0, b = 0, triangle = 0, uses = 0;
 };
 
-static auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>
+auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>
 {
     auto boundary = std::unordered_map<std::uint64_t, BoundaryEdge>{};
     for (auto i = std::size_t{}; i < source.triangleParity.size(); ++i)
@@ -139,7 +139,7 @@ static auto solidifiedTopology(const Topology& source, Stage& stage) -> std::sha
             {
                 item.a = a;
                 item.b = b;
-                item.parity = source.triangleParity[i];
+                item.triangle = static_cast<std::uint32_t>(i);
             }
             ++item.uses;
         }
@@ -182,13 +182,13 @@ static auto solidifiedTopology(const Topology& source, Stage& stage) -> std::sha
     {
         const auto& edge = ordered[i].second;
         stage.edges.push_back({edge.a, edge.b});
-        stage.edgeParity.push_back(edge.parity);
+        stage.edgeTriangles.push_back(edge.triangle);
         const auto a = source.welds[edge.a], b = source.welds[edge.b];
         out->welds.insert(out->welds.end(), {a, a + source.weldCount, b + source.weldCount, b});
         out->normalGroups.insert(out->normalGroups.end(), 4, source.normalGroupCount * 2 + static_cast<std::uint32_t>(i));
         const auto start = source.vertexCount * 2 + static_cast<std::uint32_t>(i) * 4;
         out->indices.insert(out->indices.end(), {start, start + 1, start + 2, start, start + 2, start + 3});
-        out->triangleParity.insert(out->triangleParity.end(), 2, edge.parity);
+        out->triangleParity.insert(out->triangleParity.end(), 2, source.triangleParity[edge.triangle]);
     }
     return out;
 }
@@ -241,7 +241,7 @@ auto compileStages(const LiberaProceduralModelModifier* modifiers, std::uint32_t
                 plan.retainedBytes += current->indices.size() * 4 + current->triangleParity.size() * 4 +
                     current->vertexCount * 8;
             }
-            plan.retainedBytes += stage.edges.size() * sizeof(stage.edges[0]) + stage.edgeParity.size() * 4;
+            plan.retainedBytes += stage.edges.size() * sizeof(stage.edges[0]) + stage.edgeTriangles.size() * 4;
             if (plan.retainedBytes > LIBERA_PROCEDURAL_MAX_WORK_BYTES || current->vertexCount > LIBERA_PROCEDURAL_MAX_VERTICES ||
                 current->indices.size() > LIBERA_PROCEDURAL_MAX_TRIANGLES * 3u)
             {
