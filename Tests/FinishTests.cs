@@ -169,7 +169,7 @@ internal static class FinishTests
     {
         var graph = FinishFixtures.CpuRockets();
         var sparks = graph.Nodes.Single(node => node.Name == "Sparks").Id;
-        (int Most, double End) Play(int finishAt)
+        int Play(int finishAt)
         {
             using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
             session.Advance(0);
@@ -178,15 +178,15 @@ internal static class FinishTests
             {
                 session.Advance(frame / 60.0, 1 / 60.0);
                 if (frame == finishAt) session.Finish(-1);
-                if (!session.RootVisible) return (most, frame);
+                Require(session.RootVisible, "The particles of 2 s keep the effect.");
                 most = Math.Max(most, session.CpuParticlePositions(sparks).Count);
             }
-            return (most, double.PositiveInfinity);
+            return most;
         }
-        Require(Play(0) is { Most: 320 }, "Without Finish 8 rockets burst into 40 sparks each.");
-        Require(Play(20) is { Most: 0, End: 31 }, "A rocket in the air at Finish lives out its life and does not burst.");
-        Require(Play(31) is { Most: 0 }, "Nor does one that died in the step before Finish.");
-        Require(Play(32) is { Most: 320 }, "Sparks born before Finish live on.");
+        Require(Play(0) == 320, "Without Finish 8 rockets burst into 40 sparks each.");
+        Require(Play(20) == 0, "A rocket in the air at Finish lives out its life and does not burst.");
+        Require(Play(31) == 0, "Nor does one that died in the step before Finish.");
+        Require(Play(32) == 320, "Sparks born before Finish live on.");
 
         var gpu = SpawnableGroupPackage.Compile(FinishFixtures.GpuRockets());
         var life = gpu.RootGpuLifetime!;

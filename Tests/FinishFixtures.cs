@@ -86,7 +86,8 @@ internal static class FinishFixtures
         return graph with
         {
             AutoDestroyWhenIdle = false,
-            Nodes = graph.Nodes.Select(node => node.Name == "Rockets" ? Once(Short(node)) : node.Name == "Sparks" ? Short(node) : node).ToArray()
+            // "cpu" outlives them: without it the effect would be over in the step in which the last rocket dies.
+            Nodes = graph.Nodes.Select(node => node.Name == "Rockets" ? Once(Short(node)) : node.Name == "Sparks" ? Short(node) : node).Append(Cpu(rate: 0)).ToArray()
         };
     }
 
