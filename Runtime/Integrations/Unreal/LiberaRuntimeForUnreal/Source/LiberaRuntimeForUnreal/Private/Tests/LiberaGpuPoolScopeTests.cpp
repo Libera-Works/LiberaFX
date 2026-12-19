@@ -185,12 +185,16 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
                 if (!scene.Fire(*this, children, count)) return false;
                 children = count;
                 WaitForShaders();
-                for (auto frame = 0; frame < 130; ++frame) // past the 2 s particle life: the steady state
+                // 8,000 systems that each dispatch alone cost more than a second a frame: this one case plays 30 frames for its
+                // counts (the same in every frame) and says that its ms are no steady state. The others go past the 2 s
+                // particle life first.
+                const auto countsOnly = mode == ELbPoolMode::Unbatched && item.Effects * count >= 8000;
+                for (auto frame = 0; frame < (countsOnly ? 20 : 130); ++frame)
                 {
                     scene.Frame();
                     LiberaTestFrame::End();
                 }
-                constexpr auto Frames = 60;
+                const auto Frames = countsOnly ? 10 : 60;
                 auto game = 0.0, render = 0.0, gpu = 0.0;
                 const auto before = LiberaGpuReadDispatchCounts();
                 for (auto frame = 0; frame < Frames; ++frame)
@@ -213,10 +217,11 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
                 ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
                 AddInfo(FString::Printf(TEXT("pool scope: %s, %d effects x %d children, %s: per frame %.1f render graphs, %.1f simulation passes, ")
                     TEXT("%.1f uploads; shared GPU pools %llu, slots %llu (%llu used), %.3f MiB (%.3f MiB used); ms per frame: game %.3f, ")
-                    TEXT("render thread %.3f, GPU wait %.3f, total %.3f"), item.File, item.Effects, count,
+                    TEXT("render thread %.3f, GPU wait %.3f, total %.3f%s"), item.File, item.Effects, count,
                     PoolModeName(mode), double(after.Graphs - before.Graphs) / Frames, double(after.Passes - before.Passes) / Frames,
                     double(after.Uploads - before.Uploads) / Frames, pools, slots, used, poolBytes / (1024.0 * 1024.0), usedBytes / (1024.0 * 1024.0),
-                    game * 1000 / Frames, render * 1000 / Frames, gpu * 1000 / Frames, (game + render + gpu) * 1000 / Frames));
+                    game * 1000 / Frames, render * 1000 / Frames, gpu * 1000 / Frames, (game + render + gpu) * 1000 / Frames,
+                    countsOnly ? TEXT(" (NOT steady-state ms: 20 + 10 frames, for the counts only)") : TEXT("")));
                 TestTrue(TEXT("The children simulate on the GPU"), after.Passes > before.Passes);
             }
         }
