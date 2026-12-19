@@ -134,7 +134,7 @@ Checks:
   Cleanup releases native instances and destroys only verification-owned meshes.
 
 Local proof project:
-  C:\Users\taku3\.copilot\session-state\2122b19b-84fc-4304-ab9b-66ba26ad42bf\files\unity-interop-validation
+  a separate Unity project in a local work folder, not part of this repository
 Verified with Unity 6000.2.6f1, Direct3D11, AMD Radeon RX 6700 XT.
 The Editor process exited 0; native, cube, static atlas, dynamic quad, shader,
 buffer reuse, zero-GC and all three framebuffer checks passed.
