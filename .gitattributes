@@ -5,3 +5,4 @@ Converter/Gpu/GpuConstraintSamples.cs text eol=lf
 # LiberaFxConverter parameters writes LF; a test compares the bytes.
 Runtime/Integrations/Unity/Runtime/LiberaParams/** text eol=lf
 Runtime/Integrations/Godot/shaders/params/parameters.gdshaderinc text eol=lf
+Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Parameters.ush text eol=lf

@@ -255,7 +255,7 @@ internal static class MaterialParameterFixtures
     private static void ShippedFiles()
     {
         var integrations = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Runtime", "Integrations");
-        foreach (var (engine, folder) in new[] { (MaterialParameterEngine.Unity, "Unity/Runtime/LiberaParams"),
+        foreach (var (engine, folder) in new[] { (MaterialParameterEngine.Unity, "Unity/Runtime/LiberaParams"), (MaterialParameterEngine.Unreal, "Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams"),
             (MaterialParameterEngine.Godot, "Godot/shaders/params") })
         {
             var stale = MaterialParameterFiles.Write(LiberaMaterialParameters.List, engine, Path.Combine(integrations, folder), verify: true);
