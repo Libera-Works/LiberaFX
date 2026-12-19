@@ -36,7 +36,7 @@ public:
     DECLARE_GLOBAL_SHADER(FLiberaGpuFieldGatherCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuFieldGatherCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaGatherParticle>, LiberaGpuFieldGatherParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuFieldGatherParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuFieldGatherCustomData)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuFieldGatherCells)
         SHADER_PARAMETER(FVector4f, LiberaGpuFieldGatherGridRow0)

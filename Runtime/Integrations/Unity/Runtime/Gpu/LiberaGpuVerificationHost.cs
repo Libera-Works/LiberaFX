@@ -172,7 +172,7 @@ namespace LiberaFx.Unity
             uint[] ids, uint[] planned, int capacity, uint start, uint count, uint selector, uint[] receipt)
         {
             if (source == null || capacity <= 0 || capacity > 4096 || before == null || after == null ||
-                ids == null || planned == null || before.Length != capacity * 80 || after.Length != capacity * 80 ||
+                ids == null || planned == null || before.Length != capacity * LiberaGpuLayout.ParticleStride || after.Length != capacity * LiberaGpuLayout.ParticleStride ||
                 ids.Length != capacity * 2 || planned.Length != capacity || receipt == null || receipt.Length != 9)
                 return false;
             var result = libera_gpu_verification_topology_prepare(handle, source.handle, before, after, ids, planned,

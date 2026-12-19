@@ -2,15 +2,6 @@
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies built this step into each particle's link slots for the next step.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-struct LiberaConstraintParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-
 LIBERA_DECLARATIONS
 
 bool LiberaConstraintFinite(float3 v)
@@ -125,7 +116,7 @@ void BeginMain(uint3 id)
     uint capacity = LIBERA_CONST(Capacity);
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = LIBERA_LOAD(Particles, i);
+    LiberaParticle p = LIBERA_LOAD(Particles, i);
     if (p.seedAlive.y == 0u) return;
     if (LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u)
     {
@@ -272,7 +263,7 @@ void FinishMain(uint3 id)
     uint i = id.x;
     uint passIndex = LIBERA_CONST(Pass);
     if (i >= capacity) return;
-    LiberaConstraintParticle p = LIBERA_LOAD(Particles, i);
+    LiberaParticle p = LIBERA_LOAD(Particles, i);
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = LIBERA_CONST(TensionOffset) != 0xffffffffu;

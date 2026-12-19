@@ -3,6 +3,12 @@
 add_executable(liberafx_gpu_contract_parity_tests tests/GpuContractParityTests.cpp)
 target_link_libraries(liberafx_gpu_contract_parity_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_contract_parity_tests COMMAND liberafx_gpu_contract_parity_tests)
+# #291: the generated declarations of the GPU particle record are up to date and product code has no copy of its own.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME liberafx_gpu_layout_generated
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../Tools/Write-GpuLayout.py" --check)
+endif()
 if(LIBERAFX_BUILD_INTEROP)
     add_executable(liberafx_gpu_verification_interop_tests tests/GpuVerificationInteropTests.cpp)
     target_compile_features(liberafx_gpu_verification_interop_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})

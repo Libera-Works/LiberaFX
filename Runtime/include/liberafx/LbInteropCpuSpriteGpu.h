@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-/* Words of one packed GPU particle (80 bytes). */
+/* Words of one packed GPU particle (Core asserts that it is the record of gpu/LbGpuLayout.generated.h). */
 #define LIBERA_CPU_SPRITE_GPU_PARTICLE_WORDS 20u
 
 enum { LIBERA_CPU_SPRITE_GPU_INPUT_SEED = 0, LIBERA_CPU_SPRITE_GPU_INPUT_ID = 1, LIBERA_CPU_SPRITE_GPU_INPUT_NORMALIZED_AGE = 2,

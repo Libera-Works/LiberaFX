@@ -43,7 +43,7 @@ public sealed record GpuExportMetadata
     public string ProgramId { get; init; } = "";
     public string ContentHash { get; init; } = "";
     public uint Capacity { get; init; }
-    public int ParticleStride { get; init; } = 80;
+    public int ParticleStride { get; init; } = GpuParticleLayout.Stride;
     public IReadOnlyList<KernelMetadata> Kernels { get; init; } = [];
     public IReadOnlyList<FlowMetadata> Flow { get; init; } = [];
     public IReadOnlyList<ResourceMetadata> Resources { get; init; } = [];

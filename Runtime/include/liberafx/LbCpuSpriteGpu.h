@@ -3,6 +3,7 @@
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbRuntimeResult.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -13,8 +14,8 @@
 // evaluator reads for the same particle (only the precision changes, to float).
 namespace liberafx {
 
-// Words of one GPU particle (LiberaParticle: positionAge, velocityLifetime, color, sizeRotation, seedAlive; 80 bytes).
-inline constexpr std::size_t kLbCpuSpriteGpuParticleWords = 20;
+// Words of one GPU particle (gpu/LbGpuLayout.generated.h).
+inline constexpr std::size_t kLbCpuSpriteGpuParticleWords = gpu::kLbGpuParticleWords;
 
 // Render Particle Seed of the CPU Render Graph: SplitMix64 of the particle ID, in [0, 1).
 LIBERA_RUNTIME_CORE_API auto renderParticleSeed(std::uint64_t id) noexcept -> double;

@@ -8,8 +8,9 @@
   "version": 1,
   "prefix": "LiberaGpuFieldReduce",
   "source": "GpuFieldReduce.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaFieldParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     // Words 0 occupied cells, 1 dropped particles, 2..3 reserved; then per slot 5 words:
     // cell key + 1 (0 empty), count, and the summed offsets inside the cell (x, y, z in 1/1024 cells).
     { "name": "Cells", "kind": "rwBuffer", "type": "uint" }

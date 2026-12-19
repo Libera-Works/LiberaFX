@@ -1,5 +1,8 @@
 #include "LiberaGpuState.h"
 
+using liberafx::gpu::kLbGpuParticleAliveOffset;
+using liberafx::gpu::kLbGpuParticleStrideBytes;
+
 // Selected-frame verification (WITH_DEV_AUTOMATION_TESTS). No public mode.
 // Intentionally expensive, serialized GT -> RT -> actual GPU -> GT validation.
 #if WITH_DEV_AUTOMATION_TESTS
@@ -32,7 +35,7 @@ auto ReadLiberaGpuSelectedDiagnostic(FRHICommandListImmediate& commands,
     const auto work = MakeShared<FLiberaGpuSelectedReadback, ESPMode::ThreadSafe>(selected->Owner);
     FRDGBuilder graph(commands);
     AddEnqueueCopyPass(graph, &work->SourceData, LiberaGpuOwnParticles(graph, work->Source->ParticleBuffer(),
-        work->Source->ParticleBase(), uint32(bytes.Num() / 80)), bytes.Num()); // #278
+        work->Source->ParticleBase(), uint32(bytes.Num() / kLbGpuParticleStrideBytes)), bytes.Num()); // #278
     graph.Execute();
     work->Fence = RHICreateGPUFence(TEXT("LiberaGpu.SelectedDiagnostic"));
     if (work->Fence) commands.WriteGPUFence(work->Fence);
@@ -76,10 +79,10 @@ static auto CompleteLiberaGpuSelected(FRHICommandListImmediate& commands,
     if (!work->Candidate) return false;
     FRDGBuilder graph(commands);
     AddEnqueueCopyPass(graph, &work->SourceData, LiberaGpuOwnParticles(graph, work->Source->ParticleBuffer(),
-        work->Source->ParticleBase(), uint32(state->Capacity)), state->Capacity * 80); // #278
+        work->Source->ParticleBase(), uint32(state->Capacity)), state->Capacity * kLbGpuParticleStrideBytes); // #278
     AddEnqueueCopyPass(graph, &work->Receipt, graph.RegisterExternalBuffer(work->Candidate->ParticleReceipt), 36);
     AddEnqueueCopyPass(graph, &work->Selector, graph.RegisterExternalBuffer(work->Candidate->FrameSelector), 4);
-    AddEnqueueCopyPass(graph, &work->Particles, graph.RegisterExternalBuffer(work->Candidate->Particles), state->Capacity * 80);
+    AddEnqueueCopyPass(graph, &work->Particles, graph.RegisterExternalBuffer(work->Candidate->Particles), state->Capacity * kLbGpuParticleStrideBytes);
     AddEnqueueCopyPass(graph, &work->Ids, graph.RegisterExternalBuffer(work->Candidate->IdentityIds), state->Capacity * 8);
     AddEnqueueCopyPass(graph, &work->Plan, graph.RegisterExternalBuffer(work->Candidate->ExpectedBirths), state->Capacity * 4);
     graph.Execute();
@@ -117,11 +120,11 @@ static auto CompleteLiberaGpuSelected(FRHICommandListImmediate& commands,
     if (!selector) { error = TEXT("Selected selector mapping failed."); return false; }
     FMemory::Memcpy(&target, selector, 4);
     work->Selector.Unlock();
-    auto before = std::vector<std::uint8_t>(state->Capacity * 80);
-    auto after = std::vector<std::uint8_t>(state->Capacity * 80);
+    auto before = std::vector<std::uint8_t>(state->Capacity * kLbGpuParticleStrideBytes);
+    auto after = std::vector<std::uint8_t>(state->Capacity * kLbGpuParticleStrideBytes);
     auto ids = std::vector<std::uint32_t>(state->Capacity * 2);
     auto plan = std::vector<std::uint32_t>(state->Capacity);
-    const auto* particles = static_cast<const uint8*>(work->SourceData.Lock(state->Capacity * 80));
+    const auto* particles = static_cast<const uint8*>(work->SourceData.Lock(state->Capacity * kLbGpuParticleStrideBytes));
     if (!particles) { error = TEXT("Selected source mapping failed."); return false; }
     auto valid = true;
     FMemory::Memcpy(before.data(), particles, before.size());
@@ -129,7 +132,7 @@ static auto CompleteLiberaGpuSelected(FRHICommandListImmediate& commands,
     for (auto index = 0u; index < uint32(state->Capacity); ++index)
     {
         auto alive = uint32{};
-        FMemory::Memcpy(&alive, particles + index * 80 + 68, 4);
+        FMemory::Memcpy(&alive, particles + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset, 4);
         if (alive > 1 || (source->Selector == 0 && alive != 0)) valid = false;
         if (alive == 0 && (index + uint32(state->Capacity) - frame.SpawnStart) %
             uint32(state->Capacity) < frame.SpawnCount) ++births;

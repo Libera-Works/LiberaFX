@@ -9,15 +9,6 @@
 // Besides the transform and color (channels 0-3) each instance gets the system custom-data
 // channels 4-19 the material helpers read: current rect, next rect, blend / frame position /
 // frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.
-struct LiberaSpriteParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-
 #define LiberaSpriteRead(index) LIBERA_LOAD(Timeline, index)
 
 LIBERA_DECLARATIONS
@@ -55,7 +46,7 @@ void InstancesMain(uint3 id)
     uint slot = info.w != 0u ? LIBERA_LOAD(Order, rank).y : rank;
     LIBERA_STORE(DrawnSlots, i, slot);
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
-    LiberaSpriteParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
+    LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
     if (p.seedAlive.y == 0u)
     {
         LiberaGpuSpriteStore(i, zero, zero, zero, zero, zero, zero, zero, zero);

@@ -6,7 +6,7 @@
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     // Generated from Runtime/Shared/Shaders/GpuConstraint (gpu-constraint@2). Every kernel binds the whole set, in the
     // module's order.
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaConstraintParticle>, LiberaGpuConstraintParticles)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuConstraintParticles)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuConstraintCustomData)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuConstraintPositions)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuConstraintLinks)

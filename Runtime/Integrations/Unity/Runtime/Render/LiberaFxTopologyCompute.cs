@@ -169,21 +169,21 @@ namespace LiberaFx.Unity
                 meta.SetData(new uint[metaCount * 4]);
             }
             var particleCount = (int)Math.Max(frame->particleCount, 1u);
-            if (particleWords.Length < particleCount * 20) particleWords = new uint[particleCount * 20];
-            Array.Clear(particleWords, 0, particleCount * 20);
+            if (particleWords.Length < particleCount * LiberaGpuLayout.ParticleWords) particleWords = new uint[particleCount * LiberaGpuLayout.ParticleWords];
+            Array.Clear(particleWords, 0, particleCount * LiberaGpuLayout.ParticleWords);
             if (frame->particleCount != 0)
                 fixed (uint* words = particleWords)
-                    Buffer.MemoryCopy((void*)frame->particles, words, (long)particleWords.Length * 4, (long)frame->particleCount * 80);
+                    Buffer.MemoryCopy((void*)frame->particles, words, (long)particleWords.Length * 4, (long)frame->particleCount * LiberaGpuLayout.ParticleStride);
             var rows = new uint[12];
             fixed (uint* target = rows) Buffer.MemoryCopy(frame->pointRows, target, 48, 48);
-            var particles = new ComputeBuffer(particleCount, 80);
+            var particles = new ComputeBuffer(particleCount, LiberaGpuLayout.ParticleStride);
             var pointBuffer = new ComputeBuffer(pointCount, 16);
             var segments = new ComputeBuffer(segmentCount, 4);
             var counters = new ComputeBuffer(counterCount, 4);
             var pointRows = new ComputeBuffer(3, 16);
             try
             {
-                particles.SetData(particleWords, 0, 0, particleCount * 20);
+                particles.SetData(particleWords, 0, 0, particleCount * LiberaGpuLayout.ParticleWords);
                 counters.SetData(new uint[counterCount]);
                 pointRows.SetData(rows);
                 for (var lane = 0; lane < 9; ++lane) shader.SetInt(ConstantIds[lane], (int)frame->constants[lane]);

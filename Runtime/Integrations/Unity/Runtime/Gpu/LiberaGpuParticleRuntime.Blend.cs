@@ -138,8 +138,8 @@ namespace LiberaFx.Unity
             copyShader = UnityEngine.Object.Instantiate(copier);
             copyKernel = copyShader.FindKernel("CopyParticles");
             copyWordsKernel = copyShader.FindKernel("CopyWords");
-            blendPrevious = new ComputeBuffer(program.capacity, 80);
-            blendDrawn = new ComputeBuffer(program.capacity, 80);
+            blendPrevious = new ComputeBuffer(program.capacity, LiberaGpuLayout.ParticleStride);
+            blendDrawn = new ComputeBuffer(program.capacity, LiberaGpuLayout.ParticleStride);
             blendPreviousValid = false;
             FlushPooledStep(resources);
             Copy(resources.particles, blendDrawn, resources.ParticleBase);

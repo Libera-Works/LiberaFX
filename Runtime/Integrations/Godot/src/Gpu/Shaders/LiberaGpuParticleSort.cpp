@@ -5,21 +5,25 @@ const char* const kLbGpuParticleSortKeys =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaSortParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
@@ -84,6 +88,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 // Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
 uint LiberaGpuSortBits(float value)
@@ -98,7 +107,7 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaSortParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = _Particles[pc.ParticleBase + slot];
     if (p.seedAlive.y == 0u) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
@@ -138,7 +147,7 @@ void KeysMain(uvec3 id)
         _Keys[i]=uvec2(last, i);
         return;
     }
-    LiberaSortParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u)
     {
         _Keys[i]=uvec2(last, i);
@@ -252,21 +261,25 @@ const char* const kLbGpuParticleSortStep =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaSortParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
@@ -331,6 +344,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 // Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
 uint LiberaGpuSortBits(float value)
@@ -345,7 +363,7 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaSortParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = _Particles[pc.ParticleBase + slot];
     if (p.seedAlive.y == 0u) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
@@ -385,7 +403,7 @@ void KeysMain(uvec3 id)
         _Keys[i]=uvec2(last, i);
         return;
     }
-    LiberaSortParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u)
     {
         _Keys[i]=uvec2(last, i);
@@ -499,21 +517,25 @@ const char* const kLbGpuParticleSortClear =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaSortParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
@@ -578,6 +600,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 // Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
 uint LiberaGpuSortBits(float value)
@@ -592,7 +619,7 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaSortParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = _Particles[pc.ParticleBase + slot];
     if (p.seedAlive.y == 0u) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
@@ -632,7 +659,7 @@ void KeysMain(uvec3 id)
         _Keys[i]=uvec2(last, i);
         return;
     }
-    LiberaSortParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u)
     {
         _Keys[i]=uvec2(last, i);
@@ -746,21 +773,25 @@ const char* const kLbGpuParticleSortDigits =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaSortParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
@@ -825,6 +856,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 // Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
 uint LiberaGpuSortBits(float value)
@@ -839,7 +875,7 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaSortParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = _Particles[pc.ParticleBase + slot];
     if (p.seedAlive.y == 0u) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
@@ -879,7 +915,7 @@ void KeysMain(uvec3 id)
         _Keys[i]=uvec2(last, i);
         return;
     }
-    LiberaSortParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u)
     {
         _Keys[i]=uvec2(last, i);
@@ -993,21 +1029,25 @@ const char* const kLbGpuParticleSortOffsets =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaSortParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
@@ -1072,6 +1112,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 // Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
 uint LiberaGpuSortBits(float value)
@@ -1086,7 +1131,7 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaSortParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = _Particles[pc.ParticleBase + slot];
     if (p.seedAlive.y == 0u) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
@@ -1126,7 +1171,7 @@ void KeysMain(uvec3 id)
         _Keys[i]=uvec2(last, i);
         return;
     }
-    LiberaSortParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u)
     {
         _Keys[i]=uvec2(last, i);
@@ -1240,21 +1285,25 @@ const char* const kLbGpuParticleSortBases =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaSortParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
@@ -1319,6 +1368,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 // Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
 uint LiberaGpuSortBits(float value)
@@ -1333,7 +1387,7 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaSortParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = _Particles[pc.ParticleBase + slot];
     if (p.seedAlive.y == 0u) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
@@ -1373,7 +1427,7 @@ void KeysMain(uvec3 id)
         _Keys[i]=uvec2(last, i);
         return;
     }
-    LiberaSortParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u)
     {
         _Keys[i]=uvec2(last, i);
@@ -1487,21 +1541,25 @@ const char* const kLbGpuParticleSortScatter =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaSortParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
@@ -1566,6 +1624,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 // Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
 uint LiberaGpuSortBits(float value)
@@ -1580,7 +1643,7 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaSortParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = _Particles[pc.ParticleBase + slot];
     if (p.seedAlive.y == 0u) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
@@ -1620,7 +1683,7 @@ void KeysMain(uvec3 id)
         _Keys[i]=uvec2(last, i);
         return;
     }
-    LiberaSortParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u)
     {
         _Keys[i]=uvec2(last, i);

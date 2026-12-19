@@ -5,14 +5,7 @@
 #define LIBERA_GPU_PARTICLE_CUSTOM 1
 #include "/LiberaGpu/Private/LiberaPixelMaterial.ush"
 
-struct LiberaParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
+#include "/LiberaGpu/Private/LiberaGpuLayout.generated.ush"
 
 StructuredBuffer<LiberaParticle> ParticleData;
 #if LIBERA_GPU_SELECTED

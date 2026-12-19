@@ -14,15 +14,8 @@ SamplerState sampler_MainTex;
 int _UsePixelProgram;
 float _Emission;
 #if defined(LIBERA_GPU_SPRITE)
-struct LiberaSpriteGpuParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-StructuredBuffer<LiberaSpriteGpuParticle> _LiberaParticles;
+#include "LiberaGpuLayout.generated.hlsl"
+StructuredBuffer<LiberaParticle> _LiberaParticles;
 uint _LiberaSpriteParts;
 #include "LiberaGpuParticleCustom.hlsl"
 // A selected (committed) GPU generation draws only once its receipt matches (LiberaGpuParticleRuntime.Selected).
@@ -97,7 +90,7 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
         uint instance = LiberaSpriteInstance();
 #if defined(LIBERA_GPU_SPRITE)
         uint slot = _LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[instance] : instance / max(_LiberaSpriteParts, 1u);
-        LiberaSpriteGpuParticle p = _LiberaParticles[_LiberaParticleBase + slot]; // #278 pool slot
+        LiberaParticle p = _LiberaParticles[_LiberaParticleBase + slot]; // #278 pool slot
         o.particleColor = p.color;
         o.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
         o.particleIndex.x = float(slot);

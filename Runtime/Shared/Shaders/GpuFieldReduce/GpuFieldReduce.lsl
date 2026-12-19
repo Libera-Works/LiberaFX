@@ -4,15 +4,6 @@
 // the hash table for that cell with a compare-exchange and adds itself: count and its
 // offset inside the cell. The CPU turns every occupied slot into one point at the
 // cells' particle mean. Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaFieldParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-
 LIBERA_DECLARATIONS
 
 LIBERA_KERNELS
@@ -22,7 +13,7 @@ void ReduceMain(uint3 id)
 {
     uint slot = id.x;
     if (slot >= LIBERA_CONST(Capacity)) return;
-    LiberaFieldParticle p = LIBERA_LOAD(Particles, slot);
+    LiberaParticle p = LIBERA_LOAD(Particles, slot);
     if (p.seedAlive.y == 0u) return;
     float3 position = p.positionAge.xyz;
     if (!(isfinite(position.x) && isfinite(position.y) && isfinite(position.z))) return;

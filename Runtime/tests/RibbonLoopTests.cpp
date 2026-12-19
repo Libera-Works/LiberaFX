@@ -299,7 +299,7 @@ void gpuBuildParity()
             c.UvMode = modes[variant];
             c.Uv = float4(uvs[variant][0], uvs[variant][1], uvs[variant][2], uvs[variant][3]);
             c.Tint = float4(1, 1, 1, 1);
-            c.Particles.assign(c.Capacity, LiberaTopologyParticle{});
+            c.Particles.assign(c.Capacity, LiberaParticle{});
             for (auto index = 0u; index < count; ++index)
             {
                 auto& p = c.Particles[index];

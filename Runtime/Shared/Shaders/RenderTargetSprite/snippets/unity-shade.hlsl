@@ -17,15 +17,8 @@ float4 _DepthMap;
 uint LiberaCount__Instances() { uint count, stride; _Instances.GetDimensions(count, stride); return count; }
 uint LiberaCount__Custom() { uint count, stride; _Custom.GetDimensions(count, stride); return count; }
 #if defined(LIBERA_GPU_SPRITE)
-struct LiberaSpriteGpuParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-StructuredBuffer<LiberaSpriteGpuParticle> _LiberaParticles;
+#include "LiberaGpuLayout.generated.hlsl"
+StructuredBuffer<LiberaParticle> _LiberaParticles;
 uint _LiberaSpriteParts;
 #if defined(LIBERA_GPU_SPRITE)
 // #168: with a Sort Mode the slot each instance draws (gpu-sprite-instances DrawnSlots).
@@ -60,7 +53,7 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
 #if defined(LIBERA_GPU_SPRITE)
         // GPU instances are part-minor: instance = slot * parts + part.
         uint slot = _LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[varyings.index] : varyings.index / max(_LiberaSpriteParts, 1u);
-        LiberaSpriteGpuParticle p = _LiberaParticles[slot];
+        LiberaParticle p = _LiberaParticles[slot];
         particle.color = p.color;
         particle.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
         particle.index = float(slot);

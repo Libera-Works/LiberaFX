@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Services.Preview;
 
@@ -15,7 +16,7 @@ public sealed record GpuBatchRow(Guid TemplateId, string TemplateName, Guid Syst
 {
     public bool Batched => Batch == "batch";
 
-    public long SlotBytes => (long)Capacity * 80 + (long)Capacity * CustomFloatStride * 4;
+    public long SlotBytes => (long)Capacity * GpuParticleLayout.Stride + (long)Capacity * CustomFloatStride * 4;
 
     /// <summary>A readable sentence for the reason (a current limit of the batch, not advice about nodes).</summary>
     public string Text => GpuBatchReport.Describe(Batch);

@@ -40,8 +40,8 @@ namespace LiberaFx.Unity
             pointSetPublishes = created;
             if (Array.Exists(publishes, publish => publish.events != 0))
             {
-                events = new ComputeBuffer(program.capacity * 2, 80);
-                events.SetData(new byte[program.capacity * 2 * 80]);
+                events = new ComputeBuffer(program.capacity * 2, LiberaGpuLayout.ParticleStride);
+                events.SetData(new byte[program.capacity * 2 * LiberaGpuLayout.ParticleStride]);
                 clearEventsKernel = simulate.FindKernel("ClearEvents");
             }
         }

@@ -31,7 +31,7 @@ public: \
 };
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuPointSetParticlesParameters, )
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaPointSetParticle>, LiberaGpuPointSetParticlesParticles)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuPointSetParticlesParticles)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuPointSetParticlesRegion)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuPointSetParticlesScratch)
     SHADER_PARAMETER(FUintVector4, LiberaGpuPointSetParticlesSource)

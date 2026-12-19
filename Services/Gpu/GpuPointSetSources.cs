@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Services.Gpu;
 
@@ -210,8 +211,8 @@ public static class GpuPointSetSources
             var region = RegionWords(points, topology is null ? 0 : points);
             bytes += (ulong)(region + ScratchWords(slots, topology is null ? 0 : slots) + region * MaximumLatencyFrames) * 4;
         }
-        // #175: the system's Events buffer (two 80-byte copies per slot) when an Event Points set reads it.
-        if (pending.Any(item => item.Events != 0)) bytes += (ulong)capacity * 2 * 80;
+        // #175: the system's Events buffer (two particle records per slot) when an Event Points set reads it.
+        if (pending.Any(item => item.Events != 0)) bytes += (ulong)capacity * 2 * GpuParticleLayout.Stride;
         return bytes;
     }
 

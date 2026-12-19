@@ -1,14 +1,5 @@
 // #295 the live instances of a GPU Sprite / Model renderer, first in the draw order and counted on the GPU
 // (docs/design/gpu-children.md §9). Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaLiveParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-
 LIBERA_DECLARATIONS
 
 uint LiberaGpuLiveBits(uint word)

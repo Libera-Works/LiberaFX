@@ -83,7 +83,7 @@ Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a 
 | `Runtime/include/liberafx/LbInteropGpuLayout.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
 | `Converter/Gpu/Model.cs` (`Stride = 80`), `CompiledGpuProgram.cs` (`ParticleStride = 80`), `Services/Preview/GpuBatchReport.cs` (`* 80`) | stride |
 | `Runtime/Integrations/Unity/Runtime/**/*.cs` | 35 literal `80`s (ComputeBuffer strides, byte counts) |
-| 12 `.lsl` particle structs: `LiberaParticle` (GpuInterpreterCore) and `LiberaConstraintParticle`, `LiberaGatherParticle`, `LiberaFieldParticle`, `LiberaMetaballParticle`, `LiberaModelParticle`, `LiberaBlendParticle`, `LiberaSortParticle`, `LiberaPointSetParticle`, `LiberaReceiptParticle`, `LiberaSpriteParticle`, `LiberaTopologyParticle` | the five `float4/uint4` rows (`positionAge`, `velocityLifetime`, `color`, `sizeRotation`, `seedAlive`) |
+| 12 `.lsl` particle structs (until stage 1b; now one generated struct): `LiberaParticle` (GpuInterpreterCore) and `LiberaConstraintParticle`, `LiberaGatherParticle`, `LiberaFieldParticle`, `LiberaMetaballParticle`, `LiberaModelParticle`, `LiberaBlendParticle`, `LiberaSortParticle`, `LiberaPointSetParticle`, `LiberaReceiptParticle`, `LiberaSpriteParticle`, `LiberaTopologyParticle` | the five `float4/uint4` rows (`positionAge`, `velocityLifetime`, `color`, `sizeRotation`, `seedAlive`) |
 | `GpuParticle.lsl` `LiberaGpuDiscontinuityRow() { return 16u; }`, `LiberaGpuEmitterDeltaRow() { return 22u; }`, `slot < 12u` | FieldMappings rows, built-in attribute count |
 | C++ structs `LbGpuPointSetSource.h`, `LbTopologyCompute.h`, `LbCpuSpriteGpu.h` (`seedAlive[4]`, word comments) | the particle words |
 | `Runtime/tests/GpuContractParityTests.cpp` | the same numbers again, as literals |
@@ -136,6 +136,8 @@ Checks (stage 1a):
   `kLbVmOperations`.
 
 ### 3.2 GPU particle and packet layout: `Assets/Gpu/Layout.json`
+
+Built differently from this sketch: see [particle-layout.md](particle-layout.md) §5. The file holds the particle record only.
 
 ```jsonc
 {

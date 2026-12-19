@@ -5,22 +5,26 @@ const char* const kLbGpuFieldReduce =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as World Field sources (#82 W6-3): the "reduce on the GPU, then read
 // back a little" rule of docs/design/world-layers.md §11. Each live particle finds its
 // coarse cell (Cell units, ±512 cells around the simulation origin), claims a slot of
 // the hash table for that cell with a compare-exchange and adds itself: count and its
 // offset inside the cell. The CPU turns every occupied slot into one point at the
 // cells' particle mean. Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaFieldParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaFieldParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer CellsBlock { uint _Cells[]; };
 layout(push_constant,std430) uniform Parameters
 {
@@ -79,6 +83,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 
 // Slots start after 4 header words and have 5 words each; a cell probes 16 slots.
@@ -86,7 +95,7 @@ void ReduceMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Capacity) return;
-    LiberaFieldParticle p = _Particles[slot];
+    LiberaParticle p = _Particles[slot];
     if (p.seedAlive.y == 0u) return;
     vec3 position = p.positionAge.xyz;
     if (!(isfinite(position.x) && isfinite(position.y) && isfinite(position.z))) return;

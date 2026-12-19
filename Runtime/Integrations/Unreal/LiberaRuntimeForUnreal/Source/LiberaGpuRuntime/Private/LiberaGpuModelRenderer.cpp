@@ -19,7 +19,7 @@ class FLiberaGpuModelInstancesCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuModelInstancesCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Runtime/Shared/Shaders/GpuModelInstances (gpu-model-instances).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaModelParticle>, LiberaGpuModelParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuModelParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaGpuModelOutputs)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuModelInstances)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaGpuModelOrder)
@@ -43,7 +43,7 @@ class FLiberaGpuSpriteInstancesCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuSpriteInstancesCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Runtime/Shared/Shaders/GpuSpriteInstances (gpu-sprite-instances).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaSpriteParticle>, LiberaGpuSpriteParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuSpriteParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaGpuSpriteOutputs)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuSpriteTimeline)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuSpriteInstances)

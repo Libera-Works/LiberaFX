@@ -7,8 +7,9 @@
   "version": 2,
   "prefix": "LiberaGpuMetaball",
   "source": "GpuMetaball.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaMetaballParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     { "name": "Outputs", "kind": "buffer", "type": "float" },
     // 4096 ints: 256 Marching Cubes cases * 16 edge indices (-1 terminated).
     { "name": "TriTable", "kind": "buffer", "type": "int" },

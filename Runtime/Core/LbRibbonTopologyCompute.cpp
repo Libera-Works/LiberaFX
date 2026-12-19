@@ -2,8 +2,10 @@
 // Core packs the particles and picks the constants and dispatches; the engine runs them and reads the points back;
 // Core sorts the strips into the CPU's order and styles them with the CPU's code, so the result is Parent's.
 #include "LbRibbonTopologyInternal.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <new>
 
@@ -25,6 +27,14 @@ auto bitsOf(float value) -> std::uint32_t
     std::memcpy(&bits, &value, sizeof bits);
     return bits;
 }
+
+using liberafx::gpu::LbGpuParticle;
+static_assert(sizeof(LiberaTopologyComputeParticle) == sizeof(LbGpuParticle) &&
+    offsetof(LiberaTopologyComputeParticle, positionAge) == offsetof(LbGpuParticle, positionAge) &&
+    offsetof(LiberaTopologyComputeParticle, velocityLifetime) == offsetof(LbGpuParticle, velocityLifetime) &&
+    offsetof(LiberaTopologyComputeParticle, color) == offsetof(LbGpuParticle, color) &&
+    offsetof(LiberaTopologyComputeParticle, sizeRotation) == offsetof(LbGpuParticle, sizeRotation) &&
+    offsetof(LiberaTopologyComputeParticle, seedAlive) == offsetof(LbGpuParticle, seedAlive), "the C struct is the GPU particle record");
 
 auto record(const LiberaCpuParticleSnapshot& particle, float age, std::uint32_t seed) -> LiberaTopologyComputeParticle
 {

@@ -5,20 +5,24 @@ const char* const kLbGpuModelInstances =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU Model Renderer instances. The Render Graph gives, in effect world space, a position, three
 // model axes and a per-axis scale (M = [x*sx, y*sy, z*sz, position]). The host instance transform
 // is EffectToHost * M * BasisInverse: the effect transform conjugated into host coordinates, as the
 // CPU Model Renderer converts its instances. Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaModelParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaModelParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) writeonly buffer InstancesBlock { vec4 _Instances[]; };
 layout(set=0,binding=3,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
@@ -82,6 +86,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_INSTANCEROWS
 #define LIBERA_IMPORT_INSTANCEROWS
 // Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
@@ -124,7 +133,7 @@ void InstancesMain(uvec3 id)
     uvec4 more = pc.MoreSlots;
     // #168: instance i is the rank-th in draw order; with a Sort Mode the sorted table names its slot.
     uint slot = more.z != 0u ? _Order[i].y : i;
-    LiberaModelParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = _Particles[pc.ParticleBase + slot];
     if (p.seedAlive.y == 0u)
     {
         _Instances[i * 4u]=zero; _Instances[i * 4u + 1u]=zero;

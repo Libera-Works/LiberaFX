@@ -1,15 +1,6 @@
 // Actual-adapter prepare -> real simulation -> seal -> candidate-local finalize.
 // FrameSelector is not a global active selector and does not publish on the CPU.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaReceiptParticle
-{
-    uint4 a;
-    uint4 b;
-    uint4 c;
-    uint4 d;
-    uint4 e;
-};
-
 LIBERA_DECLARATIONS
 
 bool LiberaReceiptIdLe(uint2 a, uint2 b)
@@ -105,7 +96,7 @@ void SealMain(uint3 id)
         if (last.y > 0x7fffffffu) { LiberaReceiptFail(); return; }
         for (uint i = 0u; i < capacity; ++i)
         {
-            uint alive = LIBERA_LOAD(SourceParticles, i).e.y;
+            uint alive = LIBERA_LOAD(SourceParticles, i).seedAlive.y;
             uint2 identity = uint2(0u, 0u);
             if (bootstrap == 0u) identity = LIBERA_LOAD(SourceIds, i);
             // Legacy live particles have no stable identity: never invent one.
@@ -121,7 +112,7 @@ void SealMain(uint3 id)
         for (uint j = 0u; j < count; ++j)
         {
             uint i = (start + j) % capacity;
-            if (LIBERA_LOAD(SourceParticles, i).e.y != 0u) continue;
+            if (LIBERA_LOAD(SourceParticles, i).seedAlive.y != 0u) continue;
             if (!LiberaReceiptAdvance(last)) { LiberaReceiptFail(); return; }
             LIBERA_STORE(CandidateIds, i, last);
             LIBERA_STORE(ExpectedBirths, i, 1u);
@@ -151,8 +142,8 @@ void SealMain(uint3 id)
         uint2 trace = uint2(LIBERA_LOAD(ExecutionTrace, i * 2u), LIBERA_LOAD(ExecutionTrace, i * 2u + 1u));
         uint planned = LIBERA_LOAD(ExpectedBirths, i);
         uint2 identity = LIBERA_LOAD(CandidateIds, i);
-        uint alive = LIBERA_LOAD(CandidateParticles, i).e.y;
-        uint sourceAlive = LIBERA_LOAD(SourceParticles, i).e.y;
+        uint alive = LIBERA_LOAD(CandidateParticles, i).seedAlive.y;
+        uint sourceAlive = LIBERA_LOAD(SourceParticles, i).seedAlive.y;
         uint expected = ((i + capacity - start) % capacity < count && sourceAlive == 0u) ? 1u : 0u;
         uint2 inherited = uint2(0u, 0u);
         if (bootstrap == 0u) inherited = LIBERA_LOAD(SourceIds, i);

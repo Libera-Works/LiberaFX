@@ -2,6 +2,7 @@
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
 #include "liberafx/LbRibbonDraw.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 
 #include <cstdint>
 #include <vector>
@@ -31,12 +32,8 @@ inline constexpr std::uint64_t scratchWords(std::uint32_t slots, std::uint32_t s
     return 2ull * chunks(slots) + 4ull * chunks(segments) + 4;
 }
 
-// A GPU particle as the interpreter stores it (GpuInterpreterCore.lsl LiberaParticle, 80 bytes).
-struct Particle final {
-    float positionAge[4], velocityLifetime[4], color[4], sizeRotation[4];
-    std::uint32_t seedAlive[4];
-};
-static_assert(sizeof(Particle) == 80, "A GPU particle is 80 bytes.");
+// A GPU particle as the interpreter stores it.
+using Particle = gpu::LbGpuParticle;
 // A built GpuTopology point: position + width, colour, (u, packed normal, first, last as bits).
 struct TopologyPoint final {
     float positionWidth[4], color[4], extra[4];

@@ -3,15 +3,6 @@
 // fixed-point integers; integer atomics make the sums independent of the order threads run in. The arithmetic is
 // liberafx::particle_field::scatter (Runtime/include/liberafx/LbParticleField.h) line by line, so the CPU and the GPU
 // fill the same grid from the same grid coordinates. Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaGatherParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-
 LIBERA_DECLARATIONS
 
 float LiberaGpuFieldGatherLane(float value)
@@ -73,7 +64,7 @@ void GatherMain(uint3 id)
 {
     uint slot = id.x;
     if (slot >= LIBERA_CONST(Source).x) return;
-    LiberaGatherParticle p = LIBERA_LOAD(Particles, slot);
+    LiberaParticle p = LIBERA_LOAD(Particles, slot);
     if (p.seedAlive.y == 0u) return;
     float3 position = p.positionAge.xyz;
     if (!(isfinite(position.x) && isfinite(position.y) && isfinite(position.z))) return;

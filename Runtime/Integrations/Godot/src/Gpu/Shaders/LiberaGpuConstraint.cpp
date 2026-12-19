@@ -5,20 +5,24 @@ const char* const kLbGpuConstraintBegin =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies built this step into each particle's link slots for the next step.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-struct LiberaConstraintParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaConstraintParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
@@ -104,6 +108,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -216,7 +225,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -269,12 +278,12 @@ void SolveMain(uvec3 id)
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+)LFX"
+R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
-)LFX"
-R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
@@ -364,7 +373,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -528,20 +537,24 @@ const char* const kLbGpuConstraintSolve =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies built this step into each particle's link slots for the next step.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-struct LiberaConstraintParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaConstraintParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
@@ -627,6 +640,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -739,7 +757,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -792,12 +810,12 @@ void SolveMain(uvec3 id)
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+)LFX"
+R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
-)LFX"
-R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
@@ -887,7 +905,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -1051,20 +1069,24 @@ const char* const kLbGpuConstraintFinish =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies built this step into each particle's link slots for the next step.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-struct LiberaConstraintParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaConstraintParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
@@ -1150,6 +1172,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -1262,7 +1289,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -1315,12 +1342,12 @@ void SolveMain(uvec3 id)
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+)LFX"
+R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
-)LFX"
-R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
@@ -1410,7 +1437,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -1574,20 +1601,24 @@ const char* const kLbGpuConstraintReset =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies built this step into each particle's link slots for the next step.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-struct LiberaConstraintParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaConstraintParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
@@ -1673,6 +1704,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -1785,7 +1821,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -1838,12 +1874,12 @@ void SolveMain(uvec3 id)
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+)LFX"
+R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
-)LFX"
-R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
@@ -1933,7 +1969,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -2097,20 +2133,24 @@ const char* const kLbGpuConstraintGather =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies built this step into each particle's link slots for the next step.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-struct LiberaConstraintParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaConstraintParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
@@ -2196,6 +2236,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -2308,7 +2353,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -2361,12 +2406,12 @@ void SolveMain(uvec3 id)
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+)LFX"
+R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
-)LFX"
-R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
@@ -2456,7 +2501,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -2620,20 +2665,24 @@ const char* const kLbGpuConstraintLink =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies built this step into each particle's link slots for the next step.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-struct LiberaConstraintParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaConstraintParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
@@ -2719,6 +2768,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -2831,7 +2885,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -2884,12 +2938,12 @@ void SolveMain(uvec3 id)
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+)LFX"
+R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
-)LFX"
-R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
+    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
@@ -2979,7 +3033,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaConstraintParticle p = _Particles[i];
+    LiberaParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;

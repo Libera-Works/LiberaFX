@@ -2,18 +2,9 @@
 // in slot order, written as a Point Set region. Count counts each chunk's live slots, Scan turns the counts into
 // offsets, Write writes each chunk from its offset. The arithmetic is liberafx::gpu_point_set::publishParticles
 // (Runtime/Core/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaPointSetParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-
 LIBERA_DECLARATIONS
 
-bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
+bool LiberaPointSetParticleLive(LiberaParticle p)
 {
     return p.seedAlive.y != 0u && all(isfinite(p.positionAge.xyz)) && all(isfinite(p.velocityLifetime.xyz)) &&
         all(isfinite(p.color)) && all(isfinite(p.sizeRotation.xy));
@@ -31,7 +22,7 @@ void LiberaPointSetParticleStore(uint first, uint count, float4 value)
 
 // #175: an Event Points copy (Source.w != 0) counts when it is set, finite and of a wanted kind (the first half of the
 // copies are Emit Events, kind 2; the second half deaths, kind 1).
-bool LiberaPointSetParticleTaken(LiberaPointSetParticle p, uint slot, uint4 source)
+bool LiberaPointSetParticleTaken(LiberaParticle p, uint slot, uint4 source)
 {
     if (source.w == 0u) return LiberaPointSetParticleLive(p);
     uint kind = slot < source.x / 2u ? 2u : 1u;
@@ -82,7 +73,7 @@ void WriteMain(uint3 id)
     uint points = source.y;
     LIBERA_LOOP for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
     {
-        LiberaPointSetParticle p = LIBERA_LOAD(Particles, slot);
+        LiberaParticle p = LIBERA_LOAD(Particles, slot);
         if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
         float3 velocity = p.velocityLifetime.xyz;
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);

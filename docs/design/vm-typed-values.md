@@ -857,6 +857,8 @@ This fixes the open details of the two sections above. It is built in two parts 
 
 **Part B: the declared particle layout**
 
+Replaced by [particle-layout.md](particle-layout.md); kept here for its reasons.
+
 - **What is in the record.** Position (Float3), Age (Float), Lifetime (Float), Seed (UInt) and Alive (UInt) always.
   Velocity, Color, Size, Rotation and each named attribute only when a Spawn or Update stage of the system **writes**
   it. An attribute that no stage writes keeps its spawn default for the whole life of the particle (Velocity 0,

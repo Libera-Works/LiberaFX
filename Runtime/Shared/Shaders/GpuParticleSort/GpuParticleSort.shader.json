@@ -8,8 +8,9 @@
   "version": 2,
   "prefix": "LiberaGpuParticleSort",
   "source": "GpuParticleSort.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaSortParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     // OutputStride floats per particle, written by the renderer's Render Graph kernel.
     { "name": "Outputs", "kind": "buffer", "type": "float" },
     // Size entries of (key bits, slot).

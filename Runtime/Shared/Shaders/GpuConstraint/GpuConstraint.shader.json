@@ -25,9 +25,10 @@
   "version": 2,
   "prefix": "LiberaGpuConstraint",
   "source": "GpuConstraint.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
     // The GpuParticle buffer (80-byte particles). Only Finish writes it.
-    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaConstraintParticle" },
+    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle" },
     // The GpuParticle custom words (uint), CustomStride per particle.
     { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
     // Scratch: 5 * Capacity float4. Rows 0-1: pass p reads row (p - 1) & 1 (pass 0 predicts from Particles and

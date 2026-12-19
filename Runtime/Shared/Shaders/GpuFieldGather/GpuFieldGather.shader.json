@@ -12,8 +12,9 @@
   "version": 1,
   "prefix": "LiberaGpuFieldGather",
   "source": "GpuFieldGather.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaGatherParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     // The program's custom attributes: Layout.x words a particle (the interpreter's CustomData).
     { "name": "CustomData", "kind": "buffer", "type": "uint" },
     { "name": "Cells", "kind": "rwBuffer", "type": "uint" }

@@ -5,6 +5,8 @@
 #include "LiberaGpuPointSetPublish.h"
 #include "RenderGraphUtils.h"
 
+using liberafx::gpu::kLbGpuParticleStrideBytes;
+
 bool FLiberaGpuState::RecordsEvents() const
 {
     return PointSetPublishes.ContainsByPredicate([](const auto& publish) { return publish->Desc.Events != 0; });
@@ -133,7 +135,7 @@ bool ULiberaGpuEffectRuntime::ReadPointSetPublishForTest(int32 index, TArray<uin
         FRHIGPUBufferReadback segmentReadback(TEXT("LiberaGpu.TestPointSetSegments"));
         FRHIGPUBufferReadback counterReadback(TEXT("LiberaGpu.TestPointSetCounters"));
         const auto regionBytes = publish->Desc.RegionWords * 4u;
-        const auto sourceBytes = topologyIndex < 0 ? publish->Desc.Slots * 80u : publish->Desc.Slots * 48u;
+        const auto sourceBytes = topologyIndex < 0 ? publish->Desc.Slots * kLbGpuParticleStrideBytes : publish->Desc.Slots * 48u;
         const auto segmentBytes = topologyIndex < 0 ? 0u : publish->Desc.Slots * 4u;
         {
             FRDGBuilder graph(commandList);

@@ -86,7 +86,7 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
         auto topologyCounts = std::array<std::uint32_t, 2>{};
         if (!topology)
         {
-            if (source.size() < static_cast<std::int64_t>(config.slots) * 80) return fail(error, "Short particle readback", Result::NotReady);
+            if (source.size() < static_cast<std::int64_t>(config.slots) * kLbParticleStride) return fail(error, "Short particle readback", Result::NotReady);
             liberafx::gpu_point_set::publishParticles(reinterpret_cast<const liberafx::gpu_point_set::Particle*>(source.ptr()),
                 config.slots, config.points, reference, config.events);
         }
@@ -240,7 +240,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     for (auto index = 0u; index < emitter.capacity; ++index)
     {
         auto alive = std::uint32_t{};
-        std::memcpy(&alive, bytes.ptr() + index * kLbParticleStride + 68, 4);
+        std::memcpy(&alive, bytes.ptr() + index * kLbParticleStride + liberafx::gpu::kLbGpuParticleAliveOffset, 4);
         if (alive == 0 && requestedFrame.emissionOpen)
         {
             birthIndex = index;
@@ -301,7 +301,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
             auto sourceHadLive = false;
             for (auto index = 0u; index < emitter.capacity; ++index)
             {
-                sourceHadLive = sourceHadLive || word(bytes.ptr() + index * kLbParticleStride + 68) != 0u;
+                sourceHadLive = sourceHadLive || word(bytes.ptr() + index * kLbParticleStride + liberafx::gpu::kLbGpuParticleAliveOffset) != 0u;
             }
             if (sealed.size() != 36 || (sourceHadLive && (word(sealed.ptr()) & 2u) == 0u))
             {
@@ -343,7 +343,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
                 auto alive = std::uint32_t{};
                 auto age = float{};
                 auto nextAge = float{};
-                std::memcpy(&alive, bytes.ptr() + offset + 68, 4);
+                std::memcpy(&alive, bytes.ptr() + offset + liberafx::gpu::kLbGpuParticleAliveOffset, 4);
                 auto pass = std::uint32_t{};
                 auto births = std::uint32_t{};
                 std::memcpy(&pass, trace.ptr() + index * 8, 4);
@@ -359,7 +359,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
                 if (index == birthIndex)
                 {
                     auto nextAlive = std::uint32_t{};
-                    std::memcpy(&nextAlive, staged.ptr() + offset + 68, 4);
+                    std::memcpy(&nextAlive, staged.ptr() + offset + liberafx::gpu::kLbGpuParticleAliveOffset, 4);
                     born = nextAlive != 0;
                 }
             }

@@ -137,7 +137,7 @@ auto PackageGpuRenderer::Impl::stageFromExpectedSource(const SelectedFrame& expe
         auto births = 0u;
         for (auto index = 0u; index < source.capacity; ++index)
         {
-            const auto alive = word(particles.ptr() + index * kLbParticleStride + 68);
+            const auto alive = word(particles.ptr() + index * kLbParticleStride + liberafx::gpu::kLbGpuParticleAliveOffset);
             if (alive > 1 || (expected->selector == 0 && alive != 0))
             {
                 return Result::NotReady;
@@ -214,7 +214,7 @@ auto PackageGpuRenderer::Impl::commitSelected(SelectedFrame& selected, FrameProp
             candidateParticles = gpu_runtime_detail::readOwnParticles(*device, candidate);
             identityBytes = device->buffer_get_data(candidate.identityIds);
             planBytes = device->buffer_get_data(candidate.expectedBirths);
-            if (sourceParticles.size()!=candidate.capacity*80 || candidateParticles.size()!=candidate.capacity*80 ||
+            if (sourceParticles.size()!=candidate.capacity * kLbParticleStride || candidateParticles.size()!=candidate.capacity * kLbParticleStride ||
                 identityBytes.size()!=candidate.capacity*8 || planBytes.size()!=candidate.capacity*4 ||
                 !selectedImageMatches(candidate,output,proposal.receipt,selector))
             {
@@ -492,7 +492,7 @@ auto PackageGpuRenderer::Impl::verifySelectedCommit(Dictionary& fields, String& 
         selected->cpuFrame.emitterTransform != inputs.emitterTransform || selected->selector != 5 ||
         selected->elapsed != 1.0 || selected->delta != 0.125 ||
         readSelected(lease, particles, output, selectedOutput, error) != Result::Ok ||
-        selectedOutput != selected->owner->output || word(particles.ptr() + 68) != 1 ||
+        selectedOutput != selected->owner->output || word(particles.ptr() + liberafx::gpu::kLbGpuParticleAliveOffset) != 1 ||
         std::memcmp(output.ptr() + kLbHeaderBytes, particles.ptr(), 16) != 0 ||
         floatWord(output.ptr() + kLbHeaderBytes + 32) != 1.0f || floatWord(output.ptr() + kLbHeaderBytes + 44) != 1.0f)
     {

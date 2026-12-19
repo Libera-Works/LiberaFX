@@ -49,7 +49,7 @@ LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_gpu_verification_host_crea
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_gpu_verification_host_prepare_event(
     uint64_t source, double time, double delta, uint64_t inputRevision,
     uint64_t* outHandle, LiberaGpuVerificationHostSnapshot* outSnapshot);
-/* Borrowed spans: particles capacity*80 bytes, IDs capacity*2 uints, plan capacity uints.
+/* Borrowed spans: particles capacity records of LbGpuLayout.generated.h, IDs capacity*2 uints, plan capacity uints.
    Actual fence-completed GPU readback only; this function is NOT GPU proof.
    Candidate topology is write-once and must precede selected publication. */
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_gpu_verification_topology_prepare(

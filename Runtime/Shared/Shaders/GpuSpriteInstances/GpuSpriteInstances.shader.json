@@ -12,9 +12,9 @@
   "version": 3,
   "prefix": "LiberaGpuSprite",
   "source": "GpuSpriteInstances.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/InstanceRows.lsl", "../ParticleSprite/ParticleSprite.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/InstanceRows.lsl", "../ParticleSprite/ParticleSprite.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaSpriteParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     // OutputStride floats per particle, written by the sprite Render Graph kernel.
     { "name": "Outputs", "kind": "buffer", "type": "float" },
     // The prepared sprite timeline records (liberafx/LbParticleSprite.h); one dummy record without one.

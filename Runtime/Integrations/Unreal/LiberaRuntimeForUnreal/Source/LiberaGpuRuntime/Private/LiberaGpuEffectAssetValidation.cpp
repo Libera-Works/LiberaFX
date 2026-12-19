@@ -5,6 +5,8 @@
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "Misc/DataValidation.h"
 
+using liberafx::gpu::kLbGpuParticleStrideBytes;
+
 namespace
 {
 uint32 PacketWord(const TArray<uint8>& bytes, int32 offset)
@@ -21,7 +23,7 @@ uint32 ULiberaGpuEffectAsset::GetCustomFloatStride() const
 bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
 {
     namespace lbgpu = liberafx::gpu_payload;
-    if (Capacity <= 0 || uint64(Capacity) * 80 > MaximumGpuBytes || Kernels.Num() != 2 || Kernels[0].bUpdate ||
+    if (Capacity <= 0 || uint64(Capacity) * kLbGpuParticleStrideBytes > MaximumGpuBytes || Kernels.Num() != 2 || Kernels[0].bUpdate ||
         !Kernels[1].bUpdate || Flow.Num() > 130 || Textures.Num() > int32(lbgpu::kLbMaxResources))
     {
         error = TEXT("Invalid GPU program limits: one Spawn and one Update kernel.");

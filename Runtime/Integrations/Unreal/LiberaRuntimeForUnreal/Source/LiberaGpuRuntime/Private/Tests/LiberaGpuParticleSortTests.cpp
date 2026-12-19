@@ -65,7 +65,7 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
         if (item.HasTypedField<EJson::Array>(TEXT("plan")))
             for (const auto word : numbers(item, TEXT("plan"))) plan.Add(uint32(word));
         step.SortMethod = item.HasField(TEXT("method")) ? int32(item.GetNumberField(TEXT("method"))) : 0;
-        // LiberaSortParticle: 16 floats, then seedAlive (seed, alive, 0, 0).
+        // LiberaParticle: 16 floats, then seedAlive (seed, alive, 0, 0).
         auto particles = TArray<uint32>{};
         particles.SetNumZeroed(capacity * 20);
         for (auto slot = 0; slot < capacity; ++slot)

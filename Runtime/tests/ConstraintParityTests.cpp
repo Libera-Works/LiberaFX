@@ -73,9 +73,12 @@ inline float asfloat(uint v) { float f; std::memcpy(&f, &v, sizeof f); return f;
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; word += value; return old; }
 
+#define LIBERA_DECLARATIONS
+#include "../Shared/Shaders/GpuShared/GpuLayout.generated.lsl"
+#undef LIBERA_DECLARATIONS
 #define LIBERA_DECLARATIONS                                                                                 \
     struct Context {                                                                                        \
-        std::vector<LiberaConstraintParticle> Particles;                                                    \
+        std::vector<LiberaParticle> Particles;                                                              \
         std::vector<uint> CustomData;                                                                       \
         std::vector<float4> Positions;                                                                      \
         std::vector<uint> Links;                                                                            \

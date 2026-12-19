@@ -147,8 +147,8 @@ class FLiberaGpuRecordedReceiptCS : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FLiberaGpuRecordedReceiptCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRecordedReceiptCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaReceiptParticle>, LiberaGpuReceiptSourceParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaReceiptParticle>, LiberaGpuReceiptCandidateParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuReceiptSourceParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuReceiptCandidateParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaGpuReceiptSourceIds)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuReceiptSourceReceipt)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuReceiptExecutionTrace)

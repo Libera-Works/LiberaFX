@@ -5,17 +5,21 @@ const char* const kLbGpuMetaballClear =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
 struct LiberaMetaballVertex
 {
     vec4 position;
@@ -24,7 +28,7 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaMetaballParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
@@ -94,6 +98,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 uint LiberaMetaballEncodeOrdered(float v)
 {
@@ -280,7 +289,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -318,7 +327,8 @@ void FinalizeBoundsMain(uvec3 id)
         LiberaMetaballDecodeOrdered(_Bounds[4u]),
         LiberaMetaballDecodeOrdered(_Bounds[5u])) + voxel;
     vec3 span = maxP - minP;
-    float maxSpan = max(span.x, max(span.y, span.z));
+)LFX"
+R"LFX(    float maxSpan = max(span.x, max(span.y, span.z));
     float minVoxel = maxSpan / float(maxRes - 1u);
     if (minVoxel > voxel) voxel = minVoxel;
 
@@ -331,8 +341,7 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[10u]=nz;
     _Bounds[11u]=asuint(minP.x);
     _Bounds[12u]=asuint(minP.y);
-)LFX"
-R"LFX(    _Bounds[13u]=asuint(minP.z);
+    _Bounds[13u]=asuint(minP.z);
 }
 
 // One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
@@ -360,7 +369,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -471,17 +480,21 @@ const char* const kLbGpuMetaballReduceBounds =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
 struct LiberaMetaballVertex
 {
     vec4 position;
@@ -490,7 +503,7 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaMetaballParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
@@ -560,6 +573,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 uint LiberaMetaballEncodeOrdered(float v)
 {
@@ -746,7 +764,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -784,7 +802,8 @@ void FinalizeBoundsMain(uvec3 id)
         LiberaMetaballDecodeOrdered(_Bounds[4u]),
         LiberaMetaballDecodeOrdered(_Bounds[5u])) + voxel;
     vec3 span = maxP - minP;
-    float maxSpan = max(span.x, max(span.y, span.z));
+)LFX"
+R"LFX(    float maxSpan = max(span.x, max(span.y, span.z));
     float minVoxel = maxSpan / float(maxRes - 1u);
     if (minVoxel > voxel) voxel = minVoxel;
 
@@ -797,8 +816,7 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[10u]=nz;
     _Bounds[11u]=asuint(minP.x);
     _Bounds[12u]=asuint(minP.y);
-)LFX"
-R"LFX(    _Bounds[13u]=asuint(minP.z);
+    _Bounds[13u]=asuint(minP.z);
 }
 
 // One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
@@ -826,7 +844,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -937,17 +955,21 @@ const char* const kLbGpuMetaballFinalizeBounds =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
 struct LiberaMetaballVertex
 {
     vec4 position;
@@ -956,7 +978,7 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaMetaballParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
@@ -1026,6 +1048,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 uint LiberaMetaballEncodeOrdered(float v)
 {
@@ -1212,7 +1239,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -1250,7 +1277,8 @@ void FinalizeBoundsMain(uvec3 id)
         LiberaMetaballDecodeOrdered(_Bounds[4u]),
         LiberaMetaballDecodeOrdered(_Bounds[5u])) + voxel;
     vec3 span = maxP - minP;
-    float maxSpan = max(span.x, max(span.y, span.z));
+)LFX"
+R"LFX(    float maxSpan = max(span.x, max(span.y, span.z));
     float minVoxel = maxSpan / float(maxRes - 1u);
     if (minVoxel > voxel) voxel = minVoxel;
 
@@ -1263,8 +1291,7 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[10u]=nz;
     _Bounds[11u]=asuint(minP.x);
     _Bounds[12u]=asuint(minP.y);
-)LFX"
-R"LFX(    _Bounds[13u]=asuint(minP.z);
+    _Bounds[13u]=asuint(minP.z);
 }
 
 // One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
@@ -1292,7 +1319,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -1403,17 +1430,21 @@ const char* const kLbGpuMetaballClearGrid =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
 struct LiberaMetaballVertex
 {
     vec4 position;
@@ -1422,7 +1453,7 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaMetaballParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
@@ -1492,6 +1523,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 uint LiberaMetaballEncodeOrdered(float v)
 {
@@ -1678,7 +1714,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -1716,7 +1752,8 @@ void FinalizeBoundsMain(uvec3 id)
         LiberaMetaballDecodeOrdered(_Bounds[4u]),
         LiberaMetaballDecodeOrdered(_Bounds[5u])) + voxel;
     vec3 span = maxP - minP;
-    float maxSpan = max(span.x, max(span.y, span.z));
+)LFX"
+R"LFX(    float maxSpan = max(span.x, max(span.y, span.z));
     float minVoxel = maxSpan / float(maxRes - 1u);
     if (minVoxel > voxel) voxel = minVoxel;
 
@@ -1729,8 +1766,7 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[10u]=nz;
     _Bounds[11u]=asuint(minP.x);
     _Bounds[12u]=asuint(minP.y);
-)LFX"
-R"LFX(    _Bounds[13u]=asuint(minP.z);
+    _Bounds[13u]=asuint(minP.z);
 }
 
 // One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
@@ -1758,7 +1794,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -1869,17 +1905,21 @@ const char* const kLbGpuMetaballSplat =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
 struct LiberaMetaballVertex
 {
     vec4 position;
@@ -1888,7 +1928,7 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaMetaballParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
@@ -1958,6 +1998,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 uint LiberaMetaballEncodeOrdered(float v)
 {
@@ -2144,7 +2189,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -2182,7 +2227,8 @@ void FinalizeBoundsMain(uvec3 id)
         LiberaMetaballDecodeOrdered(_Bounds[4u]),
         LiberaMetaballDecodeOrdered(_Bounds[5u])) + voxel;
     vec3 span = maxP - minP;
-    float maxSpan = max(span.x, max(span.y, span.z));
+)LFX"
+R"LFX(    float maxSpan = max(span.x, max(span.y, span.z));
     float minVoxel = maxSpan / float(maxRes - 1u);
     if (minVoxel > voxel) voxel = minVoxel;
 
@@ -2195,8 +2241,7 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[10u]=nz;
     _Bounds[11u]=asuint(minP.x);
     _Bounds[12u]=asuint(minP.y);
-)LFX"
-R"LFX(    _Bounds[13u]=asuint(minP.z);
+    _Bounds[13u]=asuint(minP.z);
 }
 
 // One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
@@ -2224,7 +2269,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -2335,17 +2380,21 @@ const char* const kLbGpuMetaballMarch =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
 struct LiberaMetaballVertex
 {
     vec4 position;
@@ -2354,7 +2403,7 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaMetaballParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
@@ -2424,6 +2473,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 uint LiberaMetaballEncodeOrdered(float v)
 {
@@ -2610,7 +2664,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -2648,7 +2702,8 @@ void FinalizeBoundsMain(uvec3 id)
         LiberaMetaballDecodeOrdered(_Bounds[4u]),
         LiberaMetaballDecodeOrdered(_Bounds[5u])) + voxel;
     vec3 span = maxP - minP;
-    float maxSpan = max(span.x, max(span.y, span.z));
+)LFX"
+R"LFX(    float maxSpan = max(span.x, max(span.y, span.z));
     float minVoxel = maxSpan / float(maxRes - 1u);
     if (minVoxel > voxel) voxel = minVoxel;
 
@@ -2661,8 +2716,7 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[10u]=nz;
     _Bounds[11u]=asuint(minP.x);
     _Bounds[12u]=asuint(minP.y);
-)LFX"
-R"LFX(    _Bounds[13u]=asuint(minP.z);
+    _Bounds[13u]=asuint(minP.z);
 }
 
 // One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
@@ -2690,7 +2744,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -2801,17 +2855,21 @@ const char* const kLbGpuMetaballFinalizeDraw =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
 struct LiberaMetaballVertex
 {
     vec4 position;
@@ -2820,7 +2878,7 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaMetaballParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
@@ -2890,6 +2948,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 uint LiberaMetaballEncodeOrdered(float v)
 {
@@ -3076,7 +3139,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -3114,7 +3177,8 @@ void FinalizeBoundsMain(uvec3 id)
         LiberaMetaballDecodeOrdered(_Bounds[4u]),
         LiberaMetaballDecodeOrdered(_Bounds[5u])) + voxel;
     vec3 span = maxP - minP;
-    float maxSpan = max(span.x, max(span.y, span.z));
+)LFX"
+R"LFX(    float maxSpan = max(span.x, max(span.y, span.z));
     float minVoxel = maxSpan / float(maxRes - 1u);
     if (minVoxel > voxel) voxel = minVoxel;
 
@@ -3127,8 +3191,7 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[10u]=nz;
     _Bounds[11u]=asuint(minP.x);
     _Bounds[12u]=asuint(minP.y);
-)LFX"
-R"LFX(    _Bounds[13u]=asuint(minP.z);
+    _Bounds[13u]=asuint(minP.z);
 }
 
 // One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
@@ -3156,7 +3219,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaMetaballParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = _Particles[pc.ParticleBase + i];
     if (p.seedAlive.y == 0u) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;

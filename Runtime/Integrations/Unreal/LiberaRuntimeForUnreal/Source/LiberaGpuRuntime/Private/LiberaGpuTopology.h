@@ -12,7 +12,7 @@
 // draw after the billboards. The CPU reads nothing back.
 
 #define LIBERA_GPU_TOPOLOGY_BUILD_PARAMETERS() \
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaTopologyParticle>, LiberaGpuTopologyParticles) \
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuTopologyParticles) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyHistory) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuTopologyMeta) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyPoints) \

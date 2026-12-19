@@ -3,15 +3,6 @@
 // age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
 // a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaSortParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-
 LIBERA_DECLARATIONS
 
 // Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
@@ -27,7 +18,7 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = LIBERA_LOAD(Plan, 1u);
-    LiberaSortParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
+    LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
     if (p.seedAlive.y == 0u) return digits;
     uint4 info = LIBERA_CONST(Info);
     uint row = slot * info.x + info.y;
@@ -68,7 +59,7 @@ void KeysMain(uint3 id)
         LIBERA_STORE(Keys, i, uint2(last, i));
         return;
     }
-    LiberaSortParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
+    LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
     if (p.seedAlive.y == 0u)
     {
         LIBERA_STORE(Keys, i, uint2(last, i));

@@ -211,10 +211,10 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Inactive recording requires a current legacy source or a sealed receipt owner with a current root ticket.");
             var particleCount = ParticleCount;
             var customCount = CustomCount;
-            if (sourceDraw.sprite == null || particles.stride != 80 || custom.stride != 4 ||
+            if (sourceDraw.sprite == null || particles.stride != LiberaGpuLayout.ParticleStride || custom.stride != 4 ||
                 (mappings != null && mappings.stride != 16) || sourceDraw.sprite.stride != 16)
                 throw new InvalidOperationException("Particle payload layout is not initialized.");
-            long bytes = checked((long)particleCount * 80 + (long)customCount * 4 +
+            long bytes = checked((long)particleCount * LiberaGpuLayout.ParticleStride + (long)customCount * 4 +
                 (long)(mappings?.count ?? 0) * 16 + (long)sourceDraw.sprite.count * 16 + 20 +
                 (captureExecution ? ((long)particleCount + 1) * 8 + (long)particleCount * 12 + 84 : 0));
             if (bytes > 128L * 1024 * 1024)
@@ -229,7 +229,7 @@ namespace LiberaFx.Unity
             LiberaGpuParticleResources pending = null;
             try
             {
-                nextParticles = new ComputeBuffer(particleCount, 80);
+                nextParticles = new ComputeBuffer(particleCount, LiberaGpuLayout.ParticleStride);
                 nextCustom = new ComputeBuffer(customCount, 4);
                 if (mappings != null) nextMappings = new ComputeBuffer(mappings.count, 16);
                 nextSprite = new ComputeBuffer(sourceDraw.sprite.count, 16);

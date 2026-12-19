@@ -5,20 +5,24 @@ const char* const kLbGpuPointSetParticlesCount =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as a Point Set source (#140, docs/design/gpu-point-set-sources.md): the live particles of one system,
 // in slot order, written as a Point Set region. Count counts each chunk's live slots, Scan turns the counts into
 // offsets, Write writes each chunk from its offset. The arithmetic is liberafx::gpu_point_set::publishParticles
 // (Runtime/Core/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaPointSetParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaPointSetParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) writeonly buffer RegionBlock { uint _Region[]; };
 layout(set=0,binding=2,std430) buffer ScratchBlock { uint _Scratch[]; };
 layout(push_constant,std430) uniform Parameters
@@ -76,6 +80,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
@@ -111,7 +120,7 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 #endif
 
 
-bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
+bool LiberaPointSetParticleLive(LiberaParticle p)
 {
     return p.seedAlive.y != 0u && all(isfinite(p.positionAge.xyz)) && all(isfinite(p.velocityLifetime.xyz)) &&
         all(isfinite(p.color)) && all(isfinite(p.sizeRotation.xy));
@@ -129,7 +138,7 @@ void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 
 // #175: an Event Points copy (Source.w != 0) counts when it is set, finite and of a wanted kind (the first half of the
 // copies are Emit Events, kind 2; the second half deaths, kind 1).
-bool LiberaPointSetParticleTaken(LiberaPointSetParticle p, uint slot, uvec4 source)
+bool LiberaPointSetParticleTaken(LiberaParticle p, uint slot, uvec4 source)
 {
     if (source.w == 0u) return LiberaPointSetParticleLive(p);
     uint kind = slot < source.x / 2u ? 2u : 1u;
@@ -179,7 +188,7 @@ void WriteMain(uvec3 id)
     uint points = source.y;
     for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
     {
-        LiberaPointSetParticle p = _Particles[slot];
+        LiberaParticle p = _Particles[slot];
         if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
         vec3 velocity = p.velocityLifetime.xyz;
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
@@ -206,20 +215,24 @@ const char* const kLbGpuPointSetParticlesScan =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as a Point Set source (#140, docs/design/gpu-point-set-sources.md): the live particles of one system,
 // in slot order, written as a Point Set region. Count counts each chunk's live slots, Scan turns the counts into
 // offsets, Write writes each chunk from its offset. The arithmetic is liberafx::gpu_point_set::publishParticles
 // (Runtime/Core/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaPointSetParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaPointSetParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) writeonly buffer RegionBlock { uint _Region[]; };
 layout(set=0,binding=2,std430) buffer ScratchBlock { uint _Scratch[]; };
 layout(push_constant,std430) uniform Parameters
@@ -277,6 +290,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
@@ -312,7 +330,7 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 #endif
 
 
-bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
+bool LiberaPointSetParticleLive(LiberaParticle p)
 {
     return p.seedAlive.y != 0u && all(isfinite(p.positionAge.xyz)) && all(isfinite(p.velocityLifetime.xyz)) &&
         all(isfinite(p.color)) && all(isfinite(p.sizeRotation.xy));
@@ -330,7 +348,7 @@ void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 
 // #175: an Event Points copy (Source.w != 0) counts when it is set, finite and of a wanted kind (the first half of the
 // copies are Emit Events, kind 2; the second half deaths, kind 1).
-bool LiberaPointSetParticleTaken(LiberaPointSetParticle p, uint slot, uvec4 source)
+bool LiberaPointSetParticleTaken(LiberaParticle p, uint slot, uvec4 source)
 {
     if (source.w == 0u) return LiberaPointSetParticleLive(p);
     uint kind = slot < source.x / 2u ? 2u : 1u;
@@ -380,7 +398,7 @@ void WriteMain(uvec3 id)
     uint points = source.y;
     for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
     {
-        LiberaPointSetParticle p = _Particles[slot];
+        LiberaParticle p = _Particles[slot];
         if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
         vec3 velocity = p.velocityLifetime.xyz;
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
@@ -407,20 +425,24 @@ const char* const kLbGpuPointSetParticlesWrite =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as a Point Set source (#140, docs/design/gpu-point-set-sources.md): the live particles of one system,
 // in slot order, written as a Point Set region. Count counts each chunk's live slots, Scan turns the counts into
 // offsets, Write writes each chunk from its offset. The arithmetic is liberafx::gpu_point_set::publishParticles
 // (Runtime/Core/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaPointSetParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaPointSetParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) writeonly buffer RegionBlock { uint _Region[]; };
 layout(set=0,binding=2,std430) buffer ScratchBlock { uint _Scratch[]; };
 layout(push_constant,std430) uniform Parameters
@@ -478,6 +500,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
@@ -513,7 +540,7 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 #endif
 
 
-bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
+bool LiberaPointSetParticleLive(LiberaParticle p)
 {
     return p.seedAlive.y != 0u && all(isfinite(p.positionAge.xyz)) && all(isfinite(p.velocityLifetime.xyz)) &&
         all(isfinite(p.color)) && all(isfinite(p.sizeRotation.xy));
@@ -531,7 +558,7 @@ void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 
 // #175: an Event Points copy (Source.w != 0) counts when it is set, finite and of a wanted kind (the first half of the
 // copies are Emit Events, kind 2; the second half deaths, kind 1).
-bool LiberaPointSetParticleTaken(LiberaPointSetParticle p, uint slot, uvec4 source)
+bool LiberaPointSetParticleTaken(LiberaParticle p, uint slot, uvec4 source)
 {
     if (source.w == 0u) return LiberaPointSetParticleLive(p);
     uint kind = slot < source.x / 2u ? 2u : 1u;
@@ -581,7 +608,7 @@ void WriteMain(uvec3 id)
     uint points = source.y;
     for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
     {
-        LiberaPointSetParticle p = _Particles[slot];
+        LiberaParticle p = _Particles[slot];
         if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
         vec3 velocity = p.velocityLifetime.xyz;
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);

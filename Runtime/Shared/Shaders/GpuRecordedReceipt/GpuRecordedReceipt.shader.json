@@ -7,9 +7,10 @@
   "version": 1,
   "prefix": "LiberaGpuReceipt",
   "source": "GpuRecordedReceipt.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "SourceParticles", "kind": "buffer", "type": "LiberaReceiptParticle" },
-    { "name": "CandidateParticles", "kind": "buffer", "type": "LiberaReceiptParticle" },
+    { "name": "SourceParticles", "kind": "buffer", "type": "LiberaParticle" },
+    { "name": "CandidateParticles", "kind": "buffer", "type": "LiberaParticle" },
     { "name": "SourceIds", "kind": "buffer", "type": "uint2" },
     // The source frame's receipt (9 words, see Receipt).
     { "name": "SourceReceipt", "kind": "buffer", "type": "uint" },

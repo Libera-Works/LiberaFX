@@ -17,7 +17,7 @@
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuMetaballParameters, )
     // Generated from Runtime/Shared/Shaders/GpuMetaball (gpu-metaball). Every kernel binds the whole set.
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaMetaballParticle>, LiberaGpuMetaballParticles)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuMetaballParticles)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaGpuMetaballOutputs)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<int>, LiberaGpuMetaballTriTable)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuMetaballBounds)

@@ -2,15 +2,6 @@
 // model axes and a per-axis scale (M = [x*sx, y*sy, z*sz, position]). The host instance transform
 // is EffectToHost * M * BasisInverse: the effect transform conjugated into host coordinates, as the
 // CPU Model Renderer converts its instances. Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaModelParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-
 LIBERA_DECLARATIONS
 
 float3 LiberaGpuModelOutput3(uint row, uint slot)
@@ -28,7 +19,7 @@ void InstancesMain(uint3 id)
     uint4 more = LIBERA_CONST(MoreSlots);
     // #168: instance i is the rank-th in draw order; with a Sort Mode the sorted table names its slot.
     uint slot = more.z != 0u ? LIBERA_LOAD(Order, i).y : i;
-    LiberaModelParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
+    LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
     if (p.seedAlive.y == 0u)
     {
         LIBERA_STORE(Instances, i * 4u, zero); LIBERA_STORE(Instances, i * 4u + 1u, zero);

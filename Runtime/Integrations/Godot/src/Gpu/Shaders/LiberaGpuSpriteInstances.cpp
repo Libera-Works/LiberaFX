@@ -5,6 +5,19 @@ const char* const kLbGpuSpriteInstances =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU sprites as quad model instances (docs/design/sprite-materials.md). The sprite Render Graph
 // gives, in effect world space, a position, right and up axes, a size and a color; the engine draws
 // a built-in unit quad (corners at +-0.5 in model x/y, normal +z) with the sprite's material, so
@@ -16,18 +29,9 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // Besides the transform and color (channels 0-3) each instance gets the system custom-data
 // channels 4-19 the material helpers read: current rect, next rect, blend / frame position /
 // frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.
-struct LiberaSpriteParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
 #define LiberaSpriteRead(index) _Timeline[index]
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSpriteParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TimelineBlock { vec4 _Timeline[]; };
 layout(set=0,binding=3,std430) writeonly buffer InstancesBlock { vec4 _Instances[]; };
@@ -95,6 +99,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -273,7 +282,8 @@ float LiberaMathSin(float x)
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
     if (q == 2u) return -LiberaMathKernelSin(reduced.x);
-    return -LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
@@ -287,8 +297,7 @@ float LiberaMathCos(float x)
 }
 float LiberaMathTan(float x)
 {
-)LFX"
-R"LFX(    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
@@ -536,7 +545,8 @@ void LiberaSpriteFlipbook(uint part, float age, bool frameBlend, out vec4 curren
     bool loop = flags.x > 0.5;
     float ticks = max(0.0, age) * h.x;
     ticks = loop ? fmod(ticks, h.y) : min(ticks, h.y);
-    uint count = uint(h.w);
+)LFX"
+R"LFX(    uint count = uint(h.w);
     uint low = 0u;
     uint high = count - 1u;
      while (low < high)
@@ -547,8 +557,7 @@ void LiberaSpriteFlipbook(uint part, float age, bool frameBlend, out vec4 curren
     vec4 f = LiberaSpriteRead(uint(h.z) + low * 2u);
     vec4 g = LiberaSpriteRead(uint(h.z) + low * 2u + 1u);
     current = vec4(f.yzw, g.x);
-)LFX"
-R"LFX(    uint following = low + 1u < count ? low + 1u : (loop ? 0u : low);
+    uint following = low + 1u < count ? low + 1u : (loop ? 0u : low);
     vec4 nf = LiberaSpriteRead(uint(h.z) + following * 2u);
     vec4 ng = LiberaSpriteRead(uint(h.z) + following * 2u + 1u);
     next = vec4(nf.yzw, ng.x);
@@ -616,7 +625,7 @@ void InstancesMain(uvec3 id)
     uint slot = info.w != 0u ? _Order[rank].y : rank;
     _DrawnSlots[i]=slot;
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    LiberaSpriteParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = _Particles[pc.ParticleBase + slot];
     if (p.seedAlive.y == 0u)
     {
         LiberaGpuSpriteStore(i, zero, zero, zero, zero, zero, zero, zero, zero);

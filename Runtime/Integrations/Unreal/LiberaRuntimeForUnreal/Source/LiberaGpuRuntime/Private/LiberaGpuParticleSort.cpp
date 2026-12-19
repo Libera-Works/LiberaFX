@@ -11,7 +11,7 @@ class FLiberaGpuParticleSortKeysCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuParticleSortKeysCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Runtime/Shared/Shaders/GpuParticleSort (gpu-particle-sort).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaSortParticle>, LiberaGpuParticleSortParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuParticleSortParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaGpuParticleSortOutputs)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, LiberaGpuParticleSortKeys)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuParticleSortPlan)

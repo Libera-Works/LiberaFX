@@ -25,7 +25,7 @@ geometry) run on that result unchanged, so a Ribbon renderer looks the same unde
 How Core keeps that promise:
 
 1. **The GPU decides only the relations.** Core turns the live CPU particles into the GPU particle records the kernels
-   read (`LiberaTopologyComputeParticle`, the shader's `LiberaTopologyParticle`), picks the kernel constants and the
+   read (`LiberaTopologyComputeParticle`, the shader's `LiberaParticle`), picks the kernel constants and the
    dispatch list (`libera_ribbon_topology_compute_prepare`). The kernels find which particles connect, in which order,
    the Trail history, the propagated colours and the Shortest Path reach. The kernels run with Tint 1, Width Scale 1,
    no taper and no Filter. Core reads the points back (`libera_ribbon_topology_compute_complete`) and applies the

@@ -40,7 +40,7 @@ enum {
     LIBERA_TOPOLOGY_COMPUTE_VERSION = 1   /* the gpu-topology module layout this header describes */
 };
 
-/* The shader's LiberaTopologyParticle (80 bytes). */
+/* The shader's LiberaParticle; the C copy of gpu/LbGpuLayout.generated.h (Core asserts that they are the same). */
 typedef struct LiberaTopologyComputeParticle {
     float positionAge[4];
     float velocityLifetime[4];

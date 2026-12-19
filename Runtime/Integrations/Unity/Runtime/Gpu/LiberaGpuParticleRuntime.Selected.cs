@@ -590,7 +590,7 @@ namespace LiberaFx.Unity
             MaterialPropertyBlock nextProperties;
             try
             {
-                particles = new ComputeBuffer(program.capacity, 80);
+                particles = new ComputeBuffer(program.capacity, LiberaGpuLayout.ParticleStride);
                 particles.SetData(new LiberaGpuParticle[program.capacity]);
                 custom = new ComputeBuffer(1, 4);
                 custom.SetData(new uint[1]);

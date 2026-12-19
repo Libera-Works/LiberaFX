@@ -1,6 +1,7 @@
 #pragma once
 #include "liberafx/LbTopologySequential.h"
 #include "liberafx/LbTopologyRibbon.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -27,7 +28,7 @@ public:
     auto edgeCount() const noexcept -> std::size_t { return state_.view.edgeCount; }
     auto receipt() const noexcept -> const std::array<std::uint32_t, 9>& { return receipt_; }
 
-    // Both spans contain capacity complete 80-byte particles. IDs are two uint
+    // Both spans contain capacity complete particles (LbGpuLayout.generated.h). IDs are two uint
     // halves per slot, planned is the actual GPU birth-plan buffer. Old frame
     // storage is immutable and never reused by a candidate.
     static auto prepare(const Frame& previous, const std::uint8_t* source, const std::uint8_t* particles,
@@ -53,7 +54,7 @@ public:
                 previous->scope_ != join(receipt[1], receipt[2]) ||
                 selected(previous->receipt_[6]) != sourceSelector ||
                 join(previous->receipt_[7], previous->receipt_[8]) == join(receipt[7], receipt[8]) ||
-                std::memcmp(previous->particles_.data(), source, capacity * 80) != 0))
+                std::memcmp(previous->particles_.data(), source, capacity * kLbGpuParticleStrideBytes) != 0))
         {
             return Result::NotReady; // Exact immutable source bytes, not just live count.
         }
@@ -63,7 +64,7 @@ public:
             next->capacity_ = capacity;
             next->scope_ = join(receipt[1], receipt[2]);
             next->receipt_ = receipt;
-            next->particles_.assign(particles, particles + capacity * 80);
+            next->particles_.assign(particles, particles + capacity * kLbGpuParticleStrideBytes);
             next->ids_.resize(capacity);
             next->nodes_.resize(capacity);
             next->edges_.resize(capacity);
@@ -77,8 +78,8 @@ public:
             auto births = std::uint32_t{};
             for (auto index = std::size_t{}; index < capacity; ++index)
             {
-                const auto before = word(source + index * 80 + 68);
-                const auto alive = word(particles + index * 80 + 68);
+                const auto before = word(source + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset);
+                const auto alive = word(particles + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset);
                 if (before > 1 || alive > 1 || (!previous && before != 0) || planned[index] > 1)
                 {
                     return Result::NotReady;
@@ -89,7 +90,7 @@ public:
             for (auto offset = 0u; offset < count; ++offset)
             {
                 const auto index = (start + offset) % capacity;
-                if (word(source + index * 80 + 68) != 0)
+                if (word(source + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset) != 0)
                 {
                     continue;
                 }
@@ -103,8 +104,8 @@ public:
             }
             for (auto index = std::size_t{}; index < capacity; ++index)
             {
-                const auto before = word(source + index * 80 + 68);
-                const auto alive = word(particles + index * 80 + 68);
+                const auto before = word(source + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset);
+                const auto alive = word(particles + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset);
                 const auto birth = before == 0 && (index + capacity - start) % capacity < count;
                 const auto inherited = previous ? previous->ids_[index] : 0;
                 if (planned[index] != std::uint32_t(birth) || (!birth && next->ids_[index] != inherited) ||
@@ -152,13 +153,13 @@ public:
                 {
                     return Result::NotReady;
                 }
-                const auto bytes = particles + std::size_t(slot - next->ids_.begin()) * 80;
+                const auto bytes = particles + std::size_t(slot - next->ids_.begin()) * kLbGpuParticleStrideBytes;
                 auto style = topology::RibbonStyle{};
                 style.ref = node.ref;
-                style.width = scalar(bytes + 48);
+                style.width = scalar(bytes + kLbGpuParticleSizeOffset);
                 for (auto channel = 0u; channel < 4; ++channel)
                 {
-                    style.color[channel] = scalar(bytes + 32 + channel * 4);
+                    style.color[channel] = scalar(bytes + kLbGpuParticleColorOffset + channel * 4);
                 }
                 next->styles_.push_back(style);
             }
@@ -258,7 +259,8 @@ private:
         value.order = std::int64_t(ids_[index]);
         for (auto channel = 0u; channel < 3; ++channel)
         {
-            value.position[channel] = scalar(particles_.data() + index * 80 + channel * 4);
+            value.position[channel] = scalar(particles_.data() + index * kLbGpuParticleStrideBytes +
+                kLbGpuParticlePositionOffset + channel * 4);
         }
         return value;
     }

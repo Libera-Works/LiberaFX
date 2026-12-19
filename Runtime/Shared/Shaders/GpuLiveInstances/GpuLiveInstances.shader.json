@@ -9,8 +9,9 @@
   "version": 1,
   "prefix": "LiberaGpuLive",
   "source": "GpuLiveInstances.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaLiveParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     // One word per 32 slots (bit = alive), then one live count per block of 128 words.
     { "name": "Live", "kind": "rwBuffer", "type": "uint" },
     // (0, slot) per particle slot: the gpu-particle-sort layout the instance kernels read.

@@ -1404,6 +1404,7 @@
         "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--gpu-fast-math"],
         "ctest": [
           "liberafx_gpu_contract_parity_tests",
+          "liberafx_gpu_layout_generated",
           "liberafx_gpu_verification_interop_tests",
           "liberafx_gpu_payload_tests",
           "liberafx_gpu_payload_fixture_tests",

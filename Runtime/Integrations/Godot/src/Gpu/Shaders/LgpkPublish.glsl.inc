@@ -1,14 +1,10 @@
 R"LGPK(
 #version 450
 layout(local_size_x = 64) in;
-struct Particle {
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-layout(set = 0, binding = 0, std430) readonly buffer ParticleBuffer { Particle particles[]; };
+)LGPK"
+#include "LgpkLayout.generated.glsl.inc"
+R"LGPK(
+layout(set = 0, binding = 0, std430) readonly buffer ParticleBuffer { LiberaParticle particles[]; };
 layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D particleOutput;
 layout(set = 0, binding = 2, std430) readonly buffer CustomBuffer { uint customValues[]; };
 // Render Graph output rows (renderer bindings v5), copied into render_state for the billboard.
@@ -57,7 +53,7 @@ void main() {
         return;
     }
 #endif
-    Particle p = particles[publish.particleBase + index];
+    LiberaParticle p = particles[publish.particleBase + index];
     imageStore(particleOutput, base, p.positionAge);
     imageStore(particleOutput, base + ivec2(1,0), p.velocityLifetime);
     imageStore(particleOutput, base + ivec2(2,0), p.color);

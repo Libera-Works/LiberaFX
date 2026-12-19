@@ -5,20 +5,24 @@ const char* const kLbRecordedReceipt =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // Actual-adapter prepare -> real simulation -> seal -> candidate-local finalize.
 // FrameSelector is not a global active selector and does not publish on the CPU.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaReceiptParticle
-{
-    uvec4 a;
-    uvec4 b;
-    uvec4 c;
-    uvec4 d;
-    uvec4 e;
-};
-
-layout(set=0,binding=0,std430) readonly buffer SourceParticlesBlock { LiberaReceiptParticle _SourceParticles[]; };
-layout(set=0,binding=1,std430) readonly buffer CandidateParticlesBlock { LiberaReceiptParticle _CandidateParticles[]; };
+layout(set=0,binding=0,std430) readonly buffer SourceParticlesBlock { LiberaParticle _SourceParticles[]; };
+layout(set=0,binding=1,std430) readonly buffer CandidateParticlesBlock { LiberaParticle _CandidateParticles[]; };
 layout(set=0,binding=2,std430) readonly buffer SourceIdsBlock { uvec2 _SourceIds[]; };
 layout(set=0,binding=3,std430) readonly buffer SourceReceiptBlock { uint _SourceReceipt[]; };
 layout(set=0,binding=4,std430) readonly buffer ExecutionTraceBlock { uint _ExecutionTrace[]; };
@@ -90,6 +94,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 
 bool LiberaReceiptIdLe(uvec2 a, uvec2 b)
 {
@@ -183,7 +192,7 @@ void SealMain(uvec3 id)
         if (last.y > 0x7fffffffu) { LiberaReceiptFail(); return; }
        for (uint i = 0u; i < capacity; ++i)
         {
-            uint alive = _SourceParticles[i].e.y;
+            uint alive = _SourceParticles[i].seedAlive.y;
             uvec2 identity = uvec2(0u, 0u);
             if (bootstrap == 0u) identity = _SourceIds[i];
             // Legacy live particles have no stable identity: never invent one.
@@ -199,7 +208,7 @@ void SealMain(uvec3 id)
        for (uint j = 0u; j < count; ++j)
         {
             uint i = (start + j) % capacity;
-            if (_SourceParticles[i].e.y != 0u) continue;
+            if (_SourceParticles[i].seedAlive.y != 0u) continue;
             if (!LiberaReceiptAdvance(last)) { LiberaReceiptFail(); return; }
             _CandidateIds[i]=last;
             _ExpectedBirths[i]=1u;
@@ -229,8 +238,8 @@ void SealMain(uvec3 id)
         uvec2 trace = uvec2(_ExecutionTrace[i * 2u], _ExecutionTrace[i * 2u + 1u]);
         uint planned = _ExpectedBirths[i];
         uvec2 identity = _CandidateIds[i];
-        uint alive = _CandidateParticles[i].e.y;
-        uint sourceAlive = _SourceParticles[i].e.y;
+        uint alive = _CandidateParticles[i].seedAlive.y;
+        uint sourceAlive = _SourceParticles[i].seedAlive.y;
         uint expected = ((i + capacity - start) % capacity < count && sourceAlive == 0u) ? 1u : 0u;
         uvec2 inherited = uvec2(0u, 0u);
         if (bootstrap == 0u) inherited = _SourceIds[i];

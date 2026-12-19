@@ -17,7 +17,7 @@ public:
     DECLARE_GLOBAL_SHADER(FLiberaGpuFieldReduceCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuFieldReduceCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaFieldParticle>, LiberaGpuFieldReduceParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuFieldReduceParticles)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuFieldReduceCells)
         SHADER_PARAMETER(uint32, LiberaGpuFieldReduceCapacity)
         SHADER_PARAMETER(uint32, LiberaGpuFieldReduceSlotCount)

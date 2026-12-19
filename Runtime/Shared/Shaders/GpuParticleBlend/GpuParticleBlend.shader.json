@@ -8,10 +8,11 @@
   "version": 2,
   "prefix": "LiberaGpuParticleBlend",
   "source": "GpuParticleBlend.lsl",
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaBlendParticle" },
-    { "name": "Previous", "kind": "buffer", "type": "LiberaBlendParticle" },
-    { "name": "Drawn", "kind": "rwBuffer", "type": "LiberaBlendParticle" }
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
+    { "name": "Previous", "kind": "buffer", "type": "LiberaParticle" },
+    { "name": "Drawn", "kind": "rwBuffer", "type": "LiberaParticle" }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },

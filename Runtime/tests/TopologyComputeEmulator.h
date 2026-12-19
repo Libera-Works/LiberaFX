@@ -84,9 +84,12 @@ inline float4 asfloat(uint4 v) { return {asfloat(v.x), asfloat(v.y), asfloat(v.z
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 inline uint asuint(double v) { return asuint(float(v)); }
 
+#define LIBERA_DECLARATIONS
+#include "../Shared/Shaders/GpuShared/GpuLayout.generated.lsl"
+#undef LIBERA_DECLARATIONS
 #define LIBERA_DECLARATIONS                                                                                 \
     struct Context {                                                                                        \
-        std::vector<LiberaTopologyParticle> Particles;                                                      \
+        std::vector<LiberaParticle> Particles;                                                              \
         std::vector<float4> History, Points, PointRows;                                                     \
         std::vector<uint4> Meta;                                                                            \
         std::vector<uint> Segments, Counters;                                                               \
@@ -179,8 +182,8 @@ struct TopologyComputeEmulator final {
         c.Center = float4(k.center[0], k.center[1], k.center[2], k.center[3]);
         c.Neighbors = float4(k.neighbors[0], k.neighbors[1], k.neighbors[2], k.neighbors[3]);
         c.Particles.resize(frame.particleCount);
-        static_assert(sizeof(LiberaTopologyParticle) == sizeof(LiberaTopologyComputeParticle));
-        if (frame.particleCount) std::memcpy(c.Particles.data(), frame.particles, frame.particleCount * sizeof(LiberaTopologyParticle));
+        static_assert(sizeof(LiberaParticle) == sizeof(LiberaTopologyComputeParticle));
+        if (frame.particleCount) std::memcpy(c.Particles.data(), frame.particles, frame.particleCount * sizeof(LiberaParticle));
         if (!frame.keepState || c.History.size() != frame.historyCount) c.History.assign(frame.historyCount, float4{});
         if (!frame.keepState || c.Meta.size() != frame.metaCount) c.Meta.assign(frame.metaCount, uint4(0, 0, 0, 0));
         c.Points.assign(frame.pointCount, float4{});

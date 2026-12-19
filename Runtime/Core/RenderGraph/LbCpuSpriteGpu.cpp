@@ -52,23 +52,20 @@ auto packCpuSpriteGpuParticles(const draw::CpuSpriteGpuProgram& program, const R
     for (std::size_t index = 0; index < count; ++index) {
         const auto& particle = particles[index];
         auto* words = particleWords + index * kLbCpuSpriteGpuParticleWords;
+        std::fill_n(words, kLbCpuSpriteGpuParticleWords, 0u);
         for (auto lane = 0u; lane < 3; ++lane) {
-            put(words + lane, particle.position[lane]);
-            put(words + 4 + lane, particle.velocity[lane]);
+            put(words + gpu::kLbGpuParticlePositionOffset / 4 + lane, particle.position[lane]);
+            put(words + gpu::kLbGpuParticleVelocityOffset / 4 + lane, particle.velocity[lane]);
         }
-        put(words + 3, particle.age);
-        put(words + 7, particle.life);
-        for (auto lane = 0u; lane < 4; ++lane) put(words + 8 + lane, particle.color[lane]);
-        put(words + 12, particle.size[0]);
-        put(words + 13, particle.size[1]);
-        put(words + 14, particle.rotation);
-        words[15] = 0;
-        // seedAlive: the GPU seed is never read (CPU-mode programs read Seed from CustomData); z carries the CPU
+        put(words + gpu::kLbGpuParticleAgeOffset / 4, particle.age);
+        put(words + gpu::kLbGpuParticleLifetimeOffset / 4, particle.life);
+        for (auto lane = 0u; lane < 4; ++lane) put(words + gpu::kLbGpuParticleColorOffset / 4 + lane, particle.color[lane]);
+        for (auto lane = 0u; lane < 2; ++lane) put(words + gpu::kLbGpuParticleSizeOffset / 4 + lane, particle.size[lane]);
+        put(words + gpu::kLbGpuParticleRotationOffset / 4, particle.rotation);
+        // The GPU seed stays 0: it is never read (CPU-mode programs read Seed from CustomData). Custom1 carries the CPU
         // instance random for the sprite-instances kernel's CPU flag.
-        words[16] = 0;
-        words[17] = 1;
-        words[18] = cpu_sprite_gpu_detail::floatBits(randoms ? randoms[index] : cpuSpriteRandom01(particle.id));
-        words[19] = 0;
+        words[gpu::kLbGpuParticleAliveOffset / 4] = 1;
+        words[gpu::kLbGpuParticleCustom1Offset / 4] = cpu_sprite_gpu_detail::floatBits(randoms ? randoms[index] : cpuSpriteRandom01(particle.id));
         if (!stride) continue;
         auto* out = customWords + index * stride;
         std::fill_n(out, stride, 0.0f);

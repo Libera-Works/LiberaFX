@@ -156,7 +156,7 @@ namespace LiberaFx.Unity
 
         /// <summary>
         /// Verification only (#175): one case of gpu-particle-sort.json through the production sort passes. particles
-        /// holds 20 words per slot (LiberaSortParticle); camera is position xyz then forward xyz. Returns the slots in
+        /// holds 20 words per slot (LiberaParticle); camera is position xyz then forward xyz. Returns the slots in
         /// draw order.
         /// </summary>
         public static uint[] RunSortForVerification(uint[] particles, float[] outputs, float[] camera, int capacity, int stride,
@@ -166,7 +166,7 @@ namespace LiberaFx.Unity
             if (source == null) throw new InvalidOperationException("The GPU particle sort shader is missing from Resources.");
             var kernel = Instantiate(source);
             var size = TableSize(capacity);
-            var particleBuffer = new ComputeBuffer(capacity, 80);
+            var particleBuffer = new ComputeBuffer(capacity, LiberaGpuLayout.ParticleStride);
             var outputBuffer = new ComputeBuffer(Math.Max(1, outputs.Length), 4);
             var order = new ComputeBuffer(size, 8);
             // #226 a Cells / Buckets case brings Core's plan (528 words).

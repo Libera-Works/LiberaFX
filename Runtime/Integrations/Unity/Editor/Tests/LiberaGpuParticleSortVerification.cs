@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
             if (fixture?.cases == null || fixture.cases.Length == 0) throw new InvalidOperationException("The fixture has no cases.");
             foreach (var item in fixture.cases)
             {
-                // LiberaSortParticle: 16 floats, then seedAlive (seed, alive, 0, 0).
+                // LiberaParticle: 16 floats, then seedAlive (seed, alive, 0, 0).
                 var words = new uint[item.capacity * 20];
                 for (var slot = 0; slot < item.capacity; ++slot)
                 {

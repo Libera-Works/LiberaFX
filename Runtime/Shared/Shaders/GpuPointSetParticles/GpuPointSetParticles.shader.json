@@ -14,9 +14,9 @@
   "version": 1,
   "prefix": "LiberaGpuPointSetParticles",
   "source": "GpuPointSetParticles.lsl",
-  "imports": [ "../GpuShared/Random.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaPointSetParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     { "name": "Region", "kind": "rwBuffer", "type": "uint" },
     { "name": "Scratch", "kind": "rwBuffer", "type": "uint" }
   ],

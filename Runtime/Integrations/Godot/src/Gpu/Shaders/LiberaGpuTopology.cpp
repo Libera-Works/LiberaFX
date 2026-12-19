@@ -5,6 +5,19 @@ const char* const kLbGpuTopologyTrail =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Runtime/Core/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
@@ -36,16 +49,7 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
-struct LiberaTopologyParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
@@ -126,6 +130,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -240,15 +249,15 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-    vec3 side = cross(tangent, reference);
+)LFX"
+R"LFX(    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-)LFX"
-R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -441,9 +450,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
-LiberaTopologyParticle LiberaTopologyLoad(uint slot)
+LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    LiberaTopologyParticle p = _Particles[slot];
+    LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
     p.positionAge.xyz = vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
@@ -482,7 +491,7 @@ bool LiberaTopologyFinite3(vec3 v)
 bool LiberaTopologyAlive(uint slot)
 {
     if (slot >= pc.Capacity) return false;
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     return p.seedAlive.y != 0u && LiberaTopologyFinite3(p.positionAge.xyz) && isfinite(p.sizeRotation.x) &&
         p.sizeRotation.x >= 0.0 && isfinite(p.color.x) && isfinite(p.color.y) && isfinite(p.color.z) && isfinite(p.color.w);
 }
@@ -513,8 +522,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyLinked(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
-    LiberaTopologyParticle pa = LiberaTopologyLoad(a);
-    LiberaTopologyParticle pb = LiberaTopologyLoad(b);
+    LiberaParticle pa = LiberaTopologyLoad(a);
+    LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
     float limit = pc.MaxSegment;
@@ -533,12 +542,13 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     LiberaTopologyPoint result;
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
@@ -548,8 +558,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 }
 
 // #149 Tile (World): a trail point's emitted length (History width row .y) after adding step. Wrapped into
-)LFX"
-R"LFX(// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
+// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
@@ -562,7 +571,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
-uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
+uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
     float maxLength = pc.Center.w;
     uint points = pc.TrailPoints;
@@ -737,7 +746,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 void LiberaTopologyBuildPairs(uint slot, uint rule)
 {
     if (!LiberaTopologyAlive(slot)) return;
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint capacity = pc.Capacity;
     if (rule == 4u)
     {
@@ -767,7 +776,7 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     for (uint other = slot + 1u; other < capacity; ++other)
     {
         if (!LiberaTopologyAlive(other)) continue;
-        LiberaTopologyParticle p = LiberaTopologyLoad(other);
+        LiberaParticle p = LiberaTopologyLoad(other);
         float d = distance(self.positionAge.xyz, p.positionAge.xyz);
         if (!LiberaTopologyEdge(slot, other, d)) continue;
         LiberaTopologyPoint a = LiberaTopologyParticlePoint(slot);
@@ -791,7 +800,7 @@ void TrailMain(uvec3 id)
     uvec4 meta = pc.Reset != 0u ? uvec4(0u, 0u, 0u, 0u) : _Meta[slot];
     uint points = pc.TrailPoints;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     if (alive && ((meta.w & 2u) == 0u || meta.z != p.seedAlive.x))
     {
         meta = uvec4(0u, 0u, p.seedAlive.x, 2u); // a new particle in this slot
@@ -843,15 +852,15 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+)LFX"
+R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
         uint index = LiberaTopologyHistoryIndex(slot, meta, meta.y);
         _History[index]=positionTime;
         _History[index + 1u]=p.color;
-)LFX"
-R"LFX(        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
+        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -989,7 +998,7 @@ void NeighborsMain(uvec3 id)
     uint rule = LiberaTopologyRuleId();
     if (slot >= pc.Capacity || !LiberaTopologyNeighbourRule(rule)) return;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint wanted = clamp(pc.TrailPoints, 1u, 64u);
     float radius = pc.Neighbors.x;
     float nearest[64];
@@ -1050,7 +1059,7 @@ void RelaxMain(uvec3 id)
     uint relaxPass = LiberaTopologyMode(24u, 255u);
     uint base = LiberaTopologyHistoryBase(slot);
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     if (rule == 4u)
     {
         if (slot == LiberaTopologySeed()) LiberaTopologyAtomicMax(16u + slot, 0xffffffffu);
@@ -1124,6 +1133,19 @@ const char* const kLbGpuTopologyNeighbors =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Runtime/Core/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
@@ -1155,16 +1177,7 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
-struct LiberaTopologyParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
@@ -1245,6 +1258,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -1359,15 +1377,15 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-    vec3 side = cross(tangent, reference);
+)LFX"
+R"LFX(    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-)LFX"
-R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -1560,9 +1578,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
-LiberaTopologyParticle LiberaTopologyLoad(uint slot)
+LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    LiberaTopologyParticle p = _Particles[slot];
+    LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
     p.positionAge.xyz = vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
@@ -1601,7 +1619,7 @@ bool LiberaTopologyFinite3(vec3 v)
 bool LiberaTopologyAlive(uint slot)
 {
     if (slot >= pc.Capacity) return false;
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     return p.seedAlive.y != 0u && LiberaTopologyFinite3(p.positionAge.xyz) && isfinite(p.sizeRotation.x) &&
         p.sizeRotation.x >= 0.0 && isfinite(p.color.x) && isfinite(p.color.y) && isfinite(p.color.z) && isfinite(p.color.w);
 }
@@ -1632,8 +1650,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyLinked(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
-    LiberaTopologyParticle pa = LiberaTopologyLoad(a);
-    LiberaTopologyParticle pb = LiberaTopologyLoad(b);
+    LiberaParticle pa = LiberaTopologyLoad(a);
+    LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
     float limit = pc.MaxSegment;
@@ -1652,12 +1670,13 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     LiberaTopologyPoint result;
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
@@ -1667,8 +1686,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 }
 
 // #149 Tile (World): a trail point's emitted length (History width row .y) after adding step. Wrapped into
-)LFX"
-R"LFX(// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
+// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
@@ -1681,7 +1699,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
-uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
+uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
     float maxLength = pc.Center.w;
     uint points = pc.TrailPoints;
@@ -1856,7 +1874,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 void LiberaTopologyBuildPairs(uint slot, uint rule)
 {
     if (!LiberaTopologyAlive(slot)) return;
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint capacity = pc.Capacity;
     if (rule == 4u)
     {
@@ -1886,7 +1904,7 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     for (uint other = slot + 1u; other < capacity; ++other)
     {
         if (!LiberaTopologyAlive(other)) continue;
-        LiberaTopologyParticle p = LiberaTopologyLoad(other);
+        LiberaParticle p = LiberaTopologyLoad(other);
         float d = distance(self.positionAge.xyz, p.positionAge.xyz);
         if (!LiberaTopologyEdge(slot, other, d)) continue;
         LiberaTopologyPoint a = LiberaTopologyParticlePoint(slot);
@@ -1910,7 +1928,7 @@ void TrailMain(uvec3 id)
     uvec4 meta = pc.Reset != 0u ? uvec4(0u, 0u, 0u, 0u) : _Meta[slot];
     uint points = pc.TrailPoints;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     if (alive && ((meta.w & 2u) == 0u || meta.z != p.seedAlive.x))
     {
         meta = uvec4(0u, 0u, p.seedAlive.x, 2u); // a new particle in this slot
@@ -1962,15 +1980,15 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+)LFX"
+R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
         uint index = LiberaTopologyHistoryIndex(slot, meta, meta.y);
         _History[index]=positionTime;
         _History[index + 1u]=p.color;
-)LFX"
-R"LFX(        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
+        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -2108,7 +2126,7 @@ void NeighborsMain(uvec3 id)
     uint rule = LiberaTopologyRuleId();
     if (slot >= pc.Capacity || !LiberaTopologyNeighbourRule(rule)) return;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint wanted = clamp(pc.TrailPoints, 1u, 64u);
     float radius = pc.Neighbors.x;
     float nearest[64];
@@ -2169,7 +2187,7 @@ void RelaxMain(uvec3 id)
     uint relaxPass = LiberaTopologyMode(24u, 255u);
     uint base = LiberaTopologyHistoryBase(slot);
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     if (rule == 4u)
     {
         if (slot == LiberaTopologySeed()) LiberaTopologyAtomicMax(16u + slot, 0xffffffffu);
@@ -2243,6 +2261,19 @@ const char* const kLbGpuTopologySeed =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Runtime/Core/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
@@ -2274,16 +2305,7 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
-struct LiberaTopologyParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
@@ -2364,6 +2386,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -2478,15 +2505,15 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-    vec3 side = cross(tangent, reference);
+)LFX"
+R"LFX(    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-)LFX"
-R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -2679,9 +2706,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
-LiberaTopologyParticle LiberaTopologyLoad(uint slot)
+LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    LiberaTopologyParticle p = _Particles[slot];
+    LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
     p.positionAge.xyz = vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
@@ -2720,7 +2747,7 @@ bool LiberaTopologyFinite3(vec3 v)
 bool LiberaTopologyAlive(uint slot)
 {
     if (slot >= pc.Capacity) return false;
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     return p.seedAlive.y != 0u && LiberaTopologyFinite3(p.positionAge.xyz) && isfinite(p.sizeRotation.x) &&
         p.sizeRotation.x >= 0.0 && isfinite(p.color.x) && isfinite(p.color.y) && isfinite(p.color.z) && isfinite(p.color.w);
 }
@@ -2751,8 +2778,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyLinked(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
-    LiberaTopologyParticle pa = LiberaTopologyLoad(a);
-    LiberaTopologyParticle pb = LiberaTopologyLoad(b);
+    LiberaParticle pa = LiberaTopologyLoad(a);
+    LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
     float limit = pc.MaxSegment;
@@ -2771,12 +2798,13 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     LiberaTopologyPoint result;
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
@@ -2786,8 +2814,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 }
 
 // #149 Tile (World): a trail point's emitted length (History width row .y) after adding step. Wrapped into
-)LFX"
-R"LFX(// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
+// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
@@ -2800,7 +2827,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
-uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
+uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
     float maxLength = pc.Center.w;
     uint points = pc.TrailPoints;
@@ -2975,7 +3002,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 void LiberaTopologyBuildPairs(uint slot, uint rule)
 {
     if (!LiberaTopologyAlive(slot)) return;
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint capacity = pc.Capacity;
     if (rule == 4u)
     {
@@ -3005,7 +3032,7 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     for (uint other = slot + 1u; other < capacity; ++other)
     {
         if (!LiberaTopologyAlive(other)) continue;
-        LiberaTopologyParticle p = LiberaTopologyLoad(other);
+        LiberaParticle p = LiberaTopologyLoad(other);
         float d = distance(self.positionAge.xyz, p.positionAge.xyz);
         if (!LiberaTopologyEdge(slot, other, d)) continue;
         LiberaTopologyPoint a = LiberaTopologyParticlePoint(slot);
@@ -3029,7 +3056,7 @@ void TrailMain(uvec3 id)
     uvec4 meta = pc.Reset != 0u ? uvec4(0u, 0u, 0u, 0u) : _Meta[slot];
     uint points = pc.TrailPoints;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     if (alive && ((meta.w & 2u) == 0u || meta.z != p.seedAlive.x))
     {
         meta = uvec4(0u, 0u, p.seedAlive.x, 2u); // a new particle in this slot
@@ -3081,15 +3108,15 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+)LFX"
+R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
         uint index = LiberaTopologyHistoryIndex(slot, meta, meta.y);
         _History[index]=positionTime;
         _History[index + 1u]=p.color;
-)LFX"
-R"LFX(        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
+        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -3227,7 +3254,7 @@ void NeighborsMain(uvec3 id)
     uint rule = LiberaTopologyRuleId();
     if (slot >= pc.Capacity || !LiberaTopologyNeighbourRule(rule)) return;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint wanted = clamp(pc.TrailPoints, 1u, 64u);
     float radius = pc.Neighbors.x;
     float nearest[64];
@@ -3288,7 +3315,7 @@ void RelaxMain(uvec3 id)
     uint relaxPass = LiberaTopologyMode(24u, 255u);
     uint base = LiberaTopologyHistoryBase(slot);
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     if (rule == 4u)
     {
         if (slot == LiberaTopologySeed()) LiberaTopologyAtomicMax(16u + slot, 0xffffffffu);
@@ -3362,6 +3389,19 @@ const char* const kLbGpuTopologyRelax =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Runtime/Core/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
@@ -3393,16 +3433,7 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
-struct LiberaTopologyParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
@@ -3483,6 +3514,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -3597,15 +3633,15 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-    vec3 side = cross(tangent, reference);
+)LFX"
+R"LFX(    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-)LFX"
-R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -3798,9 +3834,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
-LiberaTopologyParticle LiberaTopologyLoad(uint slot)
+LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    LiberaTopologyParticle p = _Particles[slot];
+    LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
     p.positionAge.xyz = vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
@@ -3839,7 +3875,7 @@ bool LiberaTopologyFinite3(vec3 v)
 bool LiberaTopologyAlive(uint slot)
 {
     if (slot >= pc.Capacity) return false;
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     return p.seedAlive.y != 0u && LiberaTopologyFinite3(p.positionAge.xyz) && isfinite(p.sizeRotation.x) &&
         p.sizeRotation.x >= 0.0 && isfinite(p.color.x) && isfinite(p.color.y) && isfinite(p.color.z) && isfinite(p.color.w);
 }
@@ -3870,8 +3906,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyLinked(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
-    LiberaTopologyParticle pa = LiberaTopologyLoad(a);
-    LiberaTopologyParticle pb = LiberaTopologyLoad(b);
+    LiberaParticle pa = LiberaTopologyLoad(a);
+    LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
     float limit = pc.MaxSegment;
@@ -3890,12 +3926,13 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     LiberaTopologyPoint result;
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
@@ -3905,8 +3942,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 }
 
 // #149 Tile (World): a trail point's emitted length (History width row .y) after adding step. Wrapped into
-)LFX"
-R"LFX(// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
+// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
@@ -3919,7 +3955,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
-uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
+uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
     float maxLength = pc.Center.w;
     uint points = pc.TrailPoints;
@@ -4094,7 +4130,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 void LiberaTopologyBuildPairs(uint slot, uint rule)
 {
     if (!LiberaTopologyAlive(slot)) return;
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint capacity = pc.Capacity;
     if (rule == 4u)
     {
@@ -4124,7 +4160,7 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     for (uint other = slot + 1u; other < capacity; ++other)
     {
         if (!LiberaTopologyAlive(other)) continue;
-        LiberaTopologyParticle p = LiberaTopologyLoad(other);
+        LiberaParticle p = LiberaTopologyLoad(other);
         float d = distance(self.positionAge.xyz, p.positionAge.xyz);
         if (!LiberaTopologyEdge(slot, other, d)) continue;
         LiberaTopologyPoint a = LiberaTopologyParticlePoint(slot);
@@ -4148,7 +4184,7 @@ void TrailMain(uvec3 id)
     uvec4 meta = pc.Reset != 0u ? uvec4(0u, 0u, 0u, 0u) : _Meta[slot];
     uint points = pc.TrailPoints;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     if (alive && ((meta.w & 2u) == 0u || meta.z != p.seedAlive.x))
     {
         meta = uvec4(0u, 0u, p.seedAlive.x, 2u); // a new particle in this slot
@@ -4200,15 +4236,15 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+)LFX"
+R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
         uint index = LiberaTopologyHistoryIndex(slot, meta, meta.y);
         _History[index]=positionTime;
         _History[index + 1u]=p.color;
-)LFX"
-R"LFX(        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
+        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -4346,7 +4382,7 @@ void NeighborsMain(uvec3 id)
     uint rule = LiberaTopologyRuleId();
     if (slot >= pc.Capacity || !LiberaTopologyNeighbourRule(rule)) return;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint wanted = clamp(pc.TrailPoints, 1u, 64u);
     float radius = pc.Neighbors.x;
     float nearest[64];
@@ -4407,7 +4443,7 @@ void RelaxMain(uvec3 id)
     uint relaxPass = LiberaTopologyMode(24u, 255u);
     uint base = LiberaTopologyHistoryBase(slot);
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     if (rule == 4u)
     {
         if (slot == LiberaTopologySeed()) LiberaTopologyAtomicMax(16u + slot, 0xffffffffu);
@@ -4481,6 +4517,19 @@ const char* const kLbGpuTopologyBuild =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Runtime/Core/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
@@ -4512,16 +4561,7 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
-struct LiberaTopologyParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
@@ -4602,6 +4642,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -4716,15 +4761,15 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-    vec3 side = cross(tangent, reference);
+)LFX"
+R"LFX(    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-)LFX"
-R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -4917,9 +4962,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
-LiberaTopologyParticle LiberaTopologyLoad(uint slot)
+LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    LiberaTopologyParticle p = _Particles[slot];
+    LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
     p.positionAge.xyz = vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
@@ -4958,7 +5003,7 @@ bool LiberaTopologyFinite3(vec3 v)
 bool LiberaTopologyAlive(uint slot)
 {
     if (slot >= pc.Capacity) return false;
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     return p.seedAlive.y != 0u && LiberaTopologyFinite3(p.positionAge.xyz) && isfinite(p.sizeRotation.x) &&
         p.sizeRotation.x >= 0.0 && isfinite(p.color.x) && isfinite(p.color.y) && isfinite(p.color.z) && isfinite(p.color.w);
 }
@@ -4989,8 +5034,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyLinked(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
-    LiberaTopologyParticle pa = LiberaTopologyLoad(a);
-    LiberaTopologyParticle pb = LiberaTopologyLoad(b);
+    LiberaParticle pa = LiberaTopologyLoad(a);
+    LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
     float limit = pc.MaxSegment;
@@ -5009,12 +5054,13 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     LiberaTopologyPoint result;
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
@@ -5024,8 +5070,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 }
 
 // #149 Tile (World): a trail point's emitted length (History width row .y) after adding step. Wrapped into
-)LFX"
-R"LFX(// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
+// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
@@ -5038,7 +5083,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
-uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
+uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
     float maxLength = pc.Center.w;
     uint points = pc.TrailPoints;
@@ -5213,7 +5258,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 void LiberaTopologyBuildPairs(uint slot, uint rule)
 {
     if (!LiberaTopologyAlive(slot)) return;
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint capacity = pc.Capacity;
     if (rule == 4u)
     {
@@ -5243,7 +5288,7 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     for (uint other = slot + 1u; other < capacity; ++other)
     {
         if (!LiberaTopologyAlive(other)) continue;
-        LiberaTopologyParticle p = LiberaTopologyLoad(other);
+        LiberaParticle p = LiberaTopologyLoad(other);
         float d = distance(self.positionAge.xyz, p.positionAge.xyz);
         if (!LiberaTopologyEdge(slot, other, d)) continue;
         LiberaTopologyPoint a = LiberaTopologyParticlePoint(slot);
@@ -5267,7 +5312,7 @@ void TrailMain(uvec3 id)
     uvec4 meta = pc.Reset != 0u ? uvec4(0u, 0u, 0u, 0u) : _Meta[slot];
     uint points = pc.TrailPoints;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     if (alive && ((meta.w & 2u) == 0u || meta.z != p.seedAlive.x))
     {
         meta = uvec4(0u, 0u, p.seedAlive.x, 2u); // a new particle in this slot
@@ -5319,15 +5364,15 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+)LFX"
+R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
         uint index = LiberaTopologyHistoryIndex(slot, meta, meta.y);
         _History[index]=positionTime;
         _History[index + 1u]=p.color;
-)LFX"
-R"LFX(        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
+        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -5465,7 +5510,7 @@ void NeighborsMain(uvec3 id)
     uint rule = LiberaTopologyRuleId();
     if (slot >= pc.Capacity || !LiberaTopologyNeighbourRule(rule)) return;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint wanted = clamp(pc.TrailPoints, 1u, 64u);
     float radius = pc.Neighbors.x;
     float nearest[64];
@@ -5526,7 +5571,7 @@ void RelaxMain(uvec3 id)
     uint relaxPass = LiberaTopologyMode(24u, 255u);
     uint base = LiberaTopologyHistoryBase(slot);
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     if (rule == 4u)
     {
         if (slot == LiberaTopologySeed()) LiberaTopologyAtomicMax(16u + slot, 0xffffffffu);
@@ -5600,6 +5645,19 @@ const char* const kLbGpuTopologyArgs =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Runtime/Core/LbRibbonTopology.cpp. Trail keeps a short history per particle
 // slot; Build turns the live particles into strips of points (Trail, Chain or
@@ -5631,16 +5689,7 @@ layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
-struct LiberaTopologyParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
@@ -5721,6 +5770,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -5835,15 +5889,15 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-    vec3 side = cross(tangent, reference);
+)LFX"
+R"LFX(    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-)LFX"
-R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -6036,9 +6090,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed)
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
-LiberaTopologyParticle LiberaTopologyLoad(uint slot)
+LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    LiberaTopologyParticle p = _Particles[slot];
+    LiberaParticle p = _Particles[slot];
     vec4 position = vec4(p.positionAge.xyz, 1.0);
     vec4 velocity = vec4(p.velocityLifetime.xyz, 0.0);
     p.positionAge.xyz = vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
@@ -6077,7 +6131,7 @@ bool LiberaTopologyFinite3(vec3 v)
 bool LiberaTopologyAlive(uint slot)
 {
     if (slot >= pc.Capacity) return false;
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     return p.seedAlive.y != 0u && LiberaTopologyFinite3(p.positionAge.xyz) && isfinite(p.sizeRotation.x) &&
         p.sizeRotation.x >= 0.0 && isfinite(p.color.x) && isfinite(p.color.y) && isfinite(p.color.z) && isfinite(p.color.w);
 }
@@ -6108,8 +6162,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyLinked(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
-    LiberaTopologyParticle pa = LiberaTopologyLoad(a);
-    LiberaTopologyParticle pb = LiberaTopologyLoad(b);
+    LiberaParticle pa = LiberaTopologyLoad(a);
+    LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
     float limit = pc.MaxSegment;
@@ -6128,12 +6182,13 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     LiberaTopologyPoint result;
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
@@ -6143,8 +6198,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 }
 
 // #149 Tile (World): a trail point's emitted length (History width row .y) after adding step. Wrapped into
-)LFX"
-R"LFX(// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
+// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
 // readback, which recovers the origin from the first point's U).
 float LiberaTopologyEmitted(float emitted, float step)
 {
@@ -6157,7 +6211,7 @@ float LiberaTopologyEmitted(float emitted, float step)
 // #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
 // (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
 // along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
-uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
+uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
 {
     float maxLength = pc.Center.w;
     uint points = pc.TrailPoints;
@@ -6332,7 +6386,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 void LiberaTopologyBuildPairs(uint slot, uint rule)
 {
     if (!LiberaTopologyAlive(slot)) return;
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint capacity = pc.Capacity;
     if (rule == 4u)
     {
@@ -6362,7 +6416,7 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     for (uint other = slot + 1u; other < capacity; ++other)
     {
         if (!LiberaTopologyAlive(other)) continue;
-        LiberaTopologyParticle p = LiberaTopologyLoad(other);
+        LiberaParticle p = LiberaTopologyLoad(other);
         float d = distance(self.positionAge.xyz, p.positionAge.xyz);
         if (!LiberaTopologyEdge(slot, other, d)) continue;
         LiberaTopologyPoint a = LiberaTopologyParticlePoint(slot);
@@ -6386,7 +6440,7 @@ void TrailMain(uvec3 id)
     uvec4 meta = pc.Reset != 0u ? uvec4(0u, 0u, 0u, 0u) : _Meta[slot];
     uint points = pc.TrailPoints;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyLoad(slot);
     if (alive && ((meta.w & 2u) == 0u || meta.z != p.seedAlive.x))
     {
         meta = uvec4(0u, 0u, p.seedAlive.x, 2u); // a new particle in this slot
@@ -6438,15 +6492,15 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+)LFX"
+R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
         uint index = LiberaTopologyHistoryIndex(slot, meta, meta.y);
         _History[index]=positionTime;
         _History[index + 1u]=p.color;
-)LFX"
-R"LFX(        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
+        _History[index + 2u]=vec4(p.sizeRotation.x, emitted, 0.0, 0.0);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -6584,7 +6638,7 @@ void NeighborsMain(uvec3 id)
     uint rule = LiberaTopologyRuleId();
     if (slot >= pc.Capacity || !LiberaTopologyNeighbourRule(rule)) return;
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     uint wanted = clamp(pc.TrailPoints, 1u, 64u);
     float radius = pc.Neighbors.x;
     float nearest[64];
@@ -6645,7 +6699,7 @@ void RelaxMain(uvec3 id)
     uint relaxPass = LiberaTopologyMode(24u, 255u);
     uint base = LiberaTopologyHistoryBase(slot);
     bool alive = LiberaTopologyAlive(slot);
-    LiberaTopologyParticle self = LiberaTopologyLoad(slot);
+    LiberaParticle self = LiberaTopologyLoad(slot);
     if (rule == 4u)
     {
         if (slot == LiberaTopologySeed()) LiberaTopologyAtomicMax(16u + slot, 0xffffffffu);
