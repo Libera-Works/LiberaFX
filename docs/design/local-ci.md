@@ -1,0 +1,170 @@
+# Local CI (#313)
+
+Several agents work on one machine, each in its own git worktree. When each ran its own engine tests, they waited for each other's
+engine locks, sometimes an hour for a one-minute test. With the local CI an agent builds, runs the tests that need no engine, hands in
+a commit and goes on working. One runner tests what was handed in, several requests at a time, and moves the batch branch when the
+result is green and reviewed.
+
+The CI is `Tools/LocalCi.ps1` (commands) and `Tools/LocalCi/*.ps1` (logic). It decides *what to put together, what to run next and who
+caused a failure*. Choosing tests, building and running them stays in `Tools/Select-Tests.ps1`, and the engine locks stay in
+`Tools/EngineLock.psm1`.
+
+## Commands
+
+| Command | Who | What |
+|---|---|---|
+| `submit -Commit <ref> -Batch batch/<N> [-Tests a,b] [-Note ..]` | agent | Hand in a change for landing. Tries the merge first: on a conflict nothing is queued and it exits 1. |
+| `try -Commit <ref> -Tests godot:<smoke>` | agent | One short engine test on a commit. Never landed. |
+| `measure -Commit <ref> -Run '<command>' [-Prepare '<build command>']` | agent | A timing, alone, under the `measure` lock. `-Prepare` runs before the lock. |
+| `wait -Id <id> [-Until green\|landed]` | agent | Ends when the result is there: exit 0 good, 1 not good, 2 time ran out. |
+| `status [-Id <id>]` | all | Queue, runner, results. |
+| `cancel -Id <id>` | agent | Withdraw a request. |
+| `review -Id <id> [-AcceptNotes]` / `reject -Id <id> -Note ..` | coordinator | The diff was read: it may land / it must not. |
+| `retry -Id <id>` | coordinator | Queue a held request again. |
+| `start`, `run [-Once]`, `now`, `stop [-Now]` | coordinator | Start the runner hidden, or in this window; start collecting now; stop. |
+
+A test is named `<kind>:<name>`: `dotnet:--switch`, `ctest:<name>`, `unreal:<test path>`, `godot:<smoke>`, `unity:<Class.Method>`, or
+`suite:<id of Tools/test-impact.json>`. `<kind>:*` is every test of the kind. Names are checked against the commit at submit, because a
+misspelt name would otherwise fail the whole collected run.
+
+## Files
+
+The root is `G:\libera_agent_test_work_space\ci`; `-Root` or `LIBERAFX_CI_ROOT` changes it (the tests use their own).
+
+```
+config.json                 machine settings, all optional
+requests/<id>/request.json  what was asked; written once
+requests/<id>/state.json    where it is now
+requests/<id>/reviewed.json, rejected.json, cancel    written by the commands
+requests/<id>/result.json, result.txt                 for the agent
+candidates/<run>.json       a green candidate: commit, base, requests, notes
+runs/<run>/<step>/          select.log, results.json, logs/, captures/
+runner.json, runner.lock    the runner and what it is doing
+wt, work, godot, unity, ue  the CI's worktree and its one warm build per engine
+stamps/<engine>.json        which sources the built binaries came from
+```
+
+A request holds: id (a number, the order of arrival), kind (`land`, `try`, `measure`), commit, batch branch, its own commits, the requests
+it is stacked on, wanted tests, note, who, when. Every file is written to a temporary name and renamed, so a reader never sees half a
+file. Changes of state happen under one short file lock (`queue.lock`). Git refs `refs/liberafx-ci/*` keep the commits from being
+collected when an agent rebases or deletes its branch.
+
+## States
+
+```
+land:     waiting -> testing -> green -> landed
+                         |        +--> waiting      (the batch branch moved, or a request of the same candidate was taken out)
+                         +--> failed | blocked | conflict | held
+try, measure:  waiting -> running -> passed | failed | held
+any open state -> cancelled
+```
+
+- **failed**: this request caused a failure, with proof.
+- **blocked**: it is stacked on a request that failed, was rejected or was cancelled.
+- **conflict**: the batch branch moved and the change no longer applies.
+- **held**: the CI could not decide or could not run (cause not found, build folder broken, time limit). The coordinator looks, then
+  `retry` or `cancel`. Held requests never hold up the others.
+
+## Collecting
+
+- When idle, a collected run starts 15 minutes (`collectMinutes`) after the oldest waiting request, or at once with `now`.
+- What arrives during a run waits for the next one. A long run uses up the 15 minutes, so the next one then starts directly.
+- Try and measure requests run before a collected run, at most three (`maxBetween`) in a row, so they cannot starve it. They never
+  interrupt one.
+
+## The candidate
+
+Each request's own commits are replayed on the batch head in order of arrival. The replay uses `git merge-tree` and writes the commits
+directly, without a worktree, so `submit` does exactly what the runner does later. Author, date and message stay. A commit that already
+sits on the right parent keeps its hash, a commit whose change is already there is dropped, and the same input gives the same hashes.
+Merge commits are refused: the batch branch stays linear.
+
+The tests are the union of what `Select-Tests` selects for the candidate and the wanted tests of its requests.
+
+## After red
+
+Only failed tests are run again. For each failed test:
+
+1. **Unchanged rerun** on the candidate. It passes: *intermittent*.
+2. **The batch head alone.** It fails there too: *not from any request*.
+3. **Which request.** The candidate is a row of prefixes: head, head + r1, head + r1 + r2, ... The test passes on the first and fails on
+   the last, so there is one request where it turns. The feature graph names the suspect (failed test, feature, files, request) and the
+   prefixes just before and with that request are tried first. A wrong guess only narrows the search, which then halves the rest. The
+   result is always a pair: *passes without this request, fails with it*, everything else equal.
+
+A failure that only two requests make together is found the same way and goes to the later one; the result names what it was tested on.
+A test that does not exist yet on a prefix counts as "does not fail there".
+
+The cause and everything stacked on it are taken out. The rest is tested again: the tests the removed change affects, the failed ones,
+and those that had not run. Tests that passed and that the removal does not touch are not repeated.
+
+**Intermittent and older failures are never hidden.** They blame nobody, and both logs are in the result. The candidate becomes green
+*with notes*, and then lands only after `review -AcceptNotes`, given after the notes were there.
+
+## Landing
+
+Only the runner moves the batch branch, and only when all of this holds:
+
+- the candidate is green and every request in it is marked reviewed. A candidate lands whole: a part of it was never tested by itself;
+- the batch branch still points at the commit the candidate was built on. If it moved, the requests go back to the queue;
+- the branch name matches `batch/*`.
+
+The move is a fast-forward. If a worktree has the branch checked out, the runner runs `git merge --ff-only` there, which brings files and
+index along and refuses when local changes are in the way; the runner then waits and says so in `status`. Otherwise it is
+`git update-ref` with the expected old value. The runner never pushes and never forces.
+
+Testing does not wait for reviews. The next candidate is built on the newest green one and lands after it. If a request is rejected or
+cancelled after green, its candidate and the later ones are taken apart and the other requests are tested again.
+
+## Work stacked on a request
+
+An agent may build on its own handed-in commit and hand that in too. The CI sees which commits belong to an earlier request and replays
+only the new ones. After landing, the commits may have new hashes. The result then gives the line to run:
+
+`git rebase --onto <landed commit> <handed-in commit>`
+
+A stacked hand-in made before that rebase also works: the CI knows the old commits as landed.
+
+## When something stops in the middle
+
+- One runner: it holds `runner.lock` open, and Windows frees it when the process ends, however it ends.
+- A run counts only when its candidate file was written, at the very end. On start, requests in `testing` or `running` without one go back
+  to `waiting` and everything is run again.
+- If the branch had moved but the state was not written yet, the branch contains the candidate, and the runner marks it landed.
+- A test process the old runner left behind is stopped, if the recorded process id and start time both match. Build servers that other
+  agents share (`mspdbsrv`, `VBCSCompiler`, the Unity licensing client) are left alone.
+- `stop` ends after the current run. `stop -Now` ends the current step; its requests go back to waiting.
+
+## One warm build per engine, and no stale build
+
+There is one worktree and one build folder or project per engine, always the same paths, so builds are incremental. git gives every file it
+changes a new time, also when going back to an older commit, so the build tools see it.
+
+After each run the CI checks that the binaries belong to the commit. `stamps/<engine>.json` keeps a key over the compiled sources of the
+commit and the hashes of the binaries. The check fails when the sources changed and no binary was written during the run, when a binary changed
+outside a run, when the Godot build folder or the Unreal plugin link belongs to another checkout, or when Unity's staged library differs from the
+one just built. The run then does not count: the build outputs are deleted, it is built from nothing and tested once more. If the
+check fails again, the requests are held.
+
+This looks from the outside. Building the source key into each binary would be stronger, but changes product code.
+
+## Locks
+
+The runner holds no engine lock. `Select-Tests` and the engine runners take the same locks as always, so the CI and agents that still run
+engines themselves exclude each other. A lock that was not free in time is not a test failure: the requests go back to waiting.
+
+## Disk
+
+About 20 GB for the warm builds (Unreal project and cache 7 GB, work folder with fixtures and captures 11 GB, the rest Godot and
+Unity). Logs and captures are kept for the last 20 runs (`keepRuns`); result texts stay. Compare with about the same again for every agent that keeps its
+own engine copies today.
+
+## Choices
+
+| Question | Chosen | Other way |
+|---|---|---|
+| Land a candidate when only some of its requests are reviewed? | No, as a whole | Land the reviewed first part, which was not tested by itself |
+| A green candidate with an intermittent or older failure? | Waits for `review -AcceptNotes` | Land and only report |
+| After taking a request out, repeat everything? | Only what the removal affects (`retest: affected`) | `retest: all` in `config.json` |
+| When does `wait` end? | At green | `-Until landed` |
+| Who keeps the runner alive? | `start` by the coordinator; a hidden process of its own | A Windows task at logon |
