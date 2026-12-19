@@ -11,6 +11,29 @@ using LiberaFx.ViewModels.Main;
 
 internal static partial class PreviewProtocolTests
 {
+    // A listener on every network makes Windows ask about the firewall for each new folder the editor starts from.
+    private static void VerifyLoopbackChoice()
+    {
+        const string loopback = "LIBERAFX_PREVIEW_LOOPBACK_ONLY", isolated = "LIBERAFX_DEBUG_ISOLATED_INSTANCE";
+        var before = (Environment.GetEnvironmentVariable(loopback), Environment.GetEnvironmentVariable(isolated));
+        try
+        {
+            foreach (var (own, instance, expected) in new (string?, string?, bool)[]
+                { (null, null, false), ("1", null, true), (null, "1", true), ("0", "1", false) })
+            {
+                Environment.SetEnvironmentVariable(loopback, own);
+                Environment.SetEnvironmentVariable(isolated, instance);
+                if (PreviewHost.LoopbackOnly != expected)
+                    throw new InvalidOperationException($"{loopback}={own}, {isolated}={instance}: loopback only must be {expected}.");
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(loopback, before.Item1);
+            Environment.SetEnvironmentVariable(isolated, before.Item2);
+        }
+    }
+
     // #145: the editor's tier reaches an engine before the program it applies to, so an engine that starts playing while
     // it loads the program spawns its first particles at the chosen tier.
     private static async Task VerifyQualityBeforeProgramAsync()

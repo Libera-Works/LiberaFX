@@ -49,8 +49,10 @@ public sealed class PreviewHost : IDisposable
 
     public PreviewHost(int port = Port) => _port = port;
 
-    /// <summary>Listen on 127.0.0.1 and ::1 only (LIBERAFX_PREVIEW_LOOPBACK_ONLY=1; the test runners set it).</summary>
-    public static bool LoopbackOnly => Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_LOOPBACK_ONLY") == "1";
+    /// <summary>Listen on 127.0.0.1 and ::1 only: LIBERAFX_PREVIEW_LOOPBACK_ONLY=1 (the test runners set it), and without
+    /// that variable in an isolated debug instance, which scripts start from new folders.</summary>
+    public static bool LoopbackOnly => Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_LOOPBACK_ONLY") is { Length: > 0 } set
+        ? set == "1" : Environment.GetEnvironmentVariable("LIBERAFX_DEBUG_ISOLATED_INSTANCE") == "1";
 
     public async Task StartAsync(MainViewModel model)
     {
