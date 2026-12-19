@@ -107,6 +107,7 @@
         { "run": ["{python}", "Tools/Test-TestCaptures.py"] },
         { "run": ["{python}", "Tools/Test-UnityCompile.py"] },
         { "run": ["{python}", "Tools/Test-UnrealShippedPlugin.py"] },
+        { "run": ["{python}", "Tools/Test-Packaging.py"] },
         { "run": ["{python}", "Tools/Test-EngineRunners.py"] },
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
@@ -409,7 +410,7 @@
       "name": "What the shipped Unreal plugin is built from (Core and its headers select every suite)",
       "globs": [
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/**", "Runtime/Integrations/Unreal/**/*.uplugin", "Runtime/Integrations/Unreal/*.ps1",
-        "Tools/Export-EngineSdk.ps1", "Tools/Build-UnrealBinaryPlugin.ps1", "Tools/Build-UnrealShippedPlugin.py", "Tools/liberatools/unreal_ship_build.py"
+        "Tools/Export-EngineSdk.*", "Tools/Build-UnrealBinaryPlugin.*", "Tools/liberatools/packaging.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/liberatools/unreal_ship_build.py"
       ],
       "suites": ["unreal-ship"]
     },
@@ -461,9 +462,9 @@
     {
       "name": "Packaging and SDK export tooling",
       "globs": ["SDK/**", "docs/sdk-distribution.md", "docs/runtime-shared-simulation.md", "docs/particle-performance.md", "Runtime/examples/CustomNodes/**", 
-        "Tools/Export-EngineSdk.ps1", "Tools/Stage-CopyReadyEngineFolder.ps1", "Tools/Build-UnrealBinaryPlugin.ps1",
-        "Tools/Package-UnrealBinaryReleases.ps1", "Tools/Invoke-LocalVerification.ps1", "Tools/Packaging/**",
-        "Tests/Verify-*.ps1", "Tests/UnrealInstallerTests.ps1", ".github/workflows/build.yml", ".config/**"
+        "Tools/Export-EngineSdk.*", "Tools/Stage-CopyReadyEngineFolder.*", "Tools/Build-UnrealBinaryPlugin.*", "Tools/liberatools/packaging.py", "Tools/liberatools/package_checks.py",
+        "Tools/Package-UnrealBinaryReleases.*", "Tools/Invoke-LocalVerification.ps1", "Tools/Packaging/**",
+        "Tests/Verify-*.ps1", "Tests/Verify-*.py", "Tests/UnrealInstallerTests.ps1", ".github/workflows/build.yml", ".config/**"
       ],
       "suites": ["packaging-verify"]
     },
@@ -471,7 +472,7 @@
       "name": "Third-party notices (generated license files, About > Licenses)",
       "globs": [
         "THIRD-PARTY-NOTICES.txt", "Runtime/Integrations/Godot/THIRD-PARTY-NOTICES.txt", "Tools/Write-ThirdPartyNotices.py",
-        "Tools/ThirdParty/**", "Tools/Copy-DotnetRuntimeNotices.ps1", "Services/Settings/ThirdPartyNotices.cs"
+        "Tools/ThirdParty/**", "Tools/Copy-DotnetRuntimeNotices.*", "Services/Settings/ThirdPartyNotices.cs"
       ],
       "suites": ["dotnet-smoke", "packaging-verify"]
     },
@@ -557,7 +558,7 @@
     {
       "name": "Test selection data, the feature graph and its page",
       "$comment": "The three .ps1 went with #315 stage 3; named so that a change that deletes or still edits them does not select everything.",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/Test-UnrealShippedPlugin.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/Test-UnrealShippedPlugin.py", "Tools/Test-Packaging.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {

@@ -317,11 +317,25 @@ def read_options() -> argparse.Namespace:
     return parser.parse_args(words)
 
 
+def nobody_reads() -> bool:
+    """Whether the reader of our output has gone, as in `status | head -1`. Windows calls that an invalid argument."""
+    try:
+        sys.stdout.flush()   # what could not be written is still waiting
+        return False
+    except OSError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())   # the flush at the end must not fail either
+        return True
+
+
 def main() -> int:
     engine_run.open_output()
     options = read_options()
     try:
         options.function(Ci(options.root, options.repo), options)
+    except OSError:
+        if not nobody_reads():
+            raise
+        return 141   # as a program that SIGPIPE ends
     except Refused as refusal:
         print(refusal)
         return refusal.code

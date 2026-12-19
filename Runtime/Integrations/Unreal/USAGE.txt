@@ -610,7 +610,7 @@ Optional example project plugin
   it does not add project-specific types to the editor's always-visible Core list.
 
 Validation sources
-  Tests\Verify-UnrealPluginPackaging.ps1 exercises isolated source installation,
+  Tests\Verify-UnrealPluginPackaging.py exercises isolated source installation,
   updates, local/unowned edit protection, obsolete cleanup and Core wrappers.
   Native CMake has runtime, render-queue, live-preview codec, SIMD and recorder tests.
   Managed smoke tests include custom-node compilation and protocol-v3 WSS cases.

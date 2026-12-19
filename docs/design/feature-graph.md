@@ -1798,7 +1798,7 @@ THIRD-PARTY-NOTICES.txt of the editor/converter release (every shipped NuGet pac
 
 - Depends on: `editor-shell`
 - Used by: nothing
-- Files: `THIRD-PARTY-NOTICES.txt`, `Runtime/Integrations/Godot/THIRD-PARTY-NOTICES.txt`, `Tools/Write-ThirdPartyNotices.py`, `Tools/ThirdParty/**`, `Tools/Copy-DotnetRuntimeNotices.ps1`, `Services/Settings/ThirdPartyNotices.cs`, `Views/Windows/LicensesWindow*`, `Tests/ThirdPartyNoticesTests.cs`
+- Files: `THIRD-PARTY-NOTICES.txt`, `Runtime/Integrations/Godot/THIRD-PARTY-NOTICES.txt`, `Tools/Write-ThirdPartyNotices.py`, `Tools/ThirdParty/**`, `Tools/Copy-DotnetRuntimeNotices.py`, `Services/Settings/ThirdPartyNotices.cs`, `Views/Windows/LicensesWindow*`, `Tests/ThirdPartyNoticesTests.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

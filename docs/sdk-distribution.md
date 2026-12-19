@@ -83,7 +83,7 @@ LIBERA FX engine integrations follow two distribution tracks:
 
 - **Binary package (end users / artists)**: Copy-ready plugin/package containing
   prebuilt native binaries (`works.libera.liberafx` for Unity, `liberafx` for
-  Godot, or a prebuilt `LiberaRuntimeForUnreal` produced by `Build-UnrealBinaryPlugin.ps1`).
+  Godot, or a prebuilt `LiberaRuntimeForUnreal` produced by `Build-UnrealBinaryPlugin.py`).
   No C++ compiler is needed for supported prebuilt targets.
 - **Source package (`Source/` + `sdk-manifest.json`, developers / studios)**:
   Full engine-independent C++ Core and adapter sources for adding project-native
@@ -97,15 +97,15 @@ produce a compiler-free binary plugin (`Binaries/` + `Installed: true`) on a
 machine or self-hosted runner with Unreal Engine installed:
 
 ```powershell
-.\Tools\Build-UnrealBinaryPlugin.ps1 `
-  -UnrealEngineRoot "C:\Program Files\Epic Games\UE_5.9" `
-  -OutputDirectory C:\SdkStaging\LiberaUnrealBinary `
-  -TargetPlatforms Win64
+python Tools/Build-UnrealBinaryPlugin.py `
+  --unreal-engine-root "C:\Program Files\Epic Games\UE_5.9" `
+  --output-directory C:\SdkStaging\LiberaUnrealBinary `
+  --target-platforms Win64
 ```
 
 This writes a versioned directory such as `C:\SdkStaging\LiberaUnrealBinary\UE5.9\LiberaRuntimeForUnreal`
-(automatically detected from `Build.version`, or specified via `-EngineVersion 5.8` / `5.9`).
-Use `-DryRun` to stage and validate the plugin layout without invoking `RunUAT`.
+(automatically detected from `Build.version`, or specified via `--engine-version 5.8` / `5.9`).
+Use `--dry-run` to stage and validate the plugin layout without invoking `RunUAT`.
 Prebuilt Unreal binaries are specific to each engine minor version (e.g. `5.8`, `5.9`)
 and target platform; copy the inner `LiberaRuntimeForUnreal` folder from the matching `UE<version>`
 directory into your project's `Plugins/` folder.
@@ -114,16 +114,16 @@ LIBERA FX supports the latest two Unreal Engine versions, listed in `SDK/compati
 (`unreal.supportedVersions`, currently 5.8 and 5.9). Older versions may keep existing code paths in the
 source plugin, but they are not built, tested or packaged, and there is no guarantee that they compile.
 
-For release publishing, `Tools/Package-UnrealBinaryReleases.ps1` builds every supported version
-from `C:\Program Files\Epic Games\UE_<version>` (it stops when one is missing; or pass `-UnrealEngineRoots`;
-`-WorkDirectory` moves its scratch folder off the system drive) and emits separate per-version
+For release publishing, `Tools/Package-UnrealBinaryReleases.py` builds every supported version
+from `C:\Program Files\Epic Games\UE_<version>` (it stops when one is missing; or pass `--unreal-engine-roots`;
+`--work-directory` moves its scratch folder off the system drive) and emits separate per-version
 release archives (`LiberaForUnreal-<BuildVersion>-UE<Major>.<Minor>-win64.zip`) alongside
 the CI-built `LiberaForUnreal-<BuildVersion>.zip` source plugin:
 
 ```powershell
-.\Tools\Package-UnrealBinaryReleases.ps1 `
-  -BuildVersion 2026.11.99 `
-  -OutputDirectory C:\SdkStaging\ReleaseAssets
+python Tools/Package-UnrealBinaryReleases.py `
+  --build-version 2026.11.99 `
+  --output-directory C:\SdkStaging\ReleaseAssets
 ```
 
 ## Third-party notices
@@ -135,7 +135,7 @@ files (#222):
 | Download | File | Contents |
 | --- | --- | --- |
 | Editor and converter (all platforms) | `THIRD-PARTY-NOTICES.txt` beside `LICENSE`, also next to the editor executable | Every shipped NuGet package of the editor and converter, including transitive ones (Avalonia, Dock, SkiaSharp and HarfBuzzSharp with the native Skia/HarfBuzz notices, ModelContextProtocol under Apache-2.0, ...), the Inter font (SIL OFL 1.1) and the self-contained .NET runtimes. The editor shows it in **About → Licenses**. |
-| Editor and converter | `dotnet-runtime-THIRD-PARTY-NOTICES.txt`, `aspnetcore-runtime-THIRD-PARTY-NOTICES.txt` | The bundled .NET runtimes' own notices, copied by `Tools/Copy-DotnetRuntimeNotices.ps1` from the exact runtime packs the publish used. |
+| Editor and converter | `dotnet-runtime-THIRD-PARTY-NOTICES.txt`, `aspnetcore-runtime-THIRD-PARTY-NOTICES.txt` | The bundled .NET runtimes' own notices, copied by `Tools/Copy-DotnetRuntimeNotices.py` from the exact runtime packs the publish used. |
 | Godot copy-ready folder | `liberafx/THIRD-PARTY-NOTICES.txt` | godot-cpp (MIT), linked into `bin/liberafx_godot.*`. |
 | Unreal and Unity packages, Core SDK | none | No third-party code; `LICENSE` only. |
 
@@ -152,22 +152,22 @@ script and commit both files.
 
 ## Reproducible local staging
 
-From PowerShell 7, export into a **new absolute directory outside the repository**:
+Export into a **new absolute directory outside the repository**:
 
 ```powershell
-.\Tools\Export-EngineSdk.ps1 -Engine Core -OutputDirectory C:\SdkStaging\LiberaSDK
-.\Tools\Export-EngineSdk.ps1 -Engine Unity -OutputDirectory C:\SdkStaging\ForUnity
-.\Tools\Export-EngineSdk.ps1 -Engine Unreal -OutputDirectory C:\SdkStaging\ForUnreal
-.\Tools\Export-EngineSdk.ps1 -Engine Godot -OutputDirectory C:\SdkStaging\ForGodot
+python Tools/Export-EngineSdk.py --engine Core --output-directory C:\SdkStaging\LiberaSDK
+python Tools/Export-EngineSdk.py --engine Unity --output-directory C:\SdkStaging\ForUnity
+python Tools/Export-EngineSdk.py --engine Unreal --output-directory C:\SdkStaging\ForUnreal
+python Tools/Export-EngineSdk.py --engine Godot --output-directory C:\SdkStaging\ForGodot
 ```
 
 The parent directory must exist. Existing destinations, links and dirty source
-trees are rejected. `-AllowDirty` is only for local development: its manifest
+trees are rejected. `--allow-dirty` is only for local development: its manifest
 explicitly records that the source does not match the recorded HEAD exactly.
 On Windows use short paths for the export, engine project and build output.
 MSBuild and Unreal generate deeply nested intermediate paths; a fresh build
 can fail on a long path before any LIBERA FX code runs.
-Each file receives a SHA-256 entry in `sdk-manifest.json`. Generated binaries,
+Each file receives a SHA-256 entry in `sdk-manifest.json`, with its path from the export's folder and forward slashes. Generated binaries,
 logs, installation markers and engine build caches are excluded. The export
 never uploads, invokes an engine, builds, or edits an installed project.
 

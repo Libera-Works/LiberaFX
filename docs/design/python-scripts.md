@@ -114,6 +114,20 @@ with its green candidates and warm builds. The two exclude each other through `r
 - The CI's project gets its plugin link from `Install-LiberaRuntimeForUnreal.ps1`, which is PowerShell until stage 5.
 - The bridge lost `ue-log`; only `lock-enter` is left, for the scripts of stage 5.
 
+## Stage 5a: release and packaging
+
+`Export-EngineSdk`, `Stage-CopyReadyEngineFolder`, `Copy-DotnetRuntimeNotices`, `Build-UnrealBinaryPlugin`, `Package-UnrealBinaryReleases`,
+`Tests/Verify-EngineSdkPackaging` and `Tests/Verify-UnrealPluginPackaging` keep their names, with `--lower-case` options. The logic is in
+`packaging.py` (what is made) and `package_checks.py` (what is verified); `Tools/Test-Packaging.py` checks both with a small made-up repository.
+
+- The outputs of the old and new scripts were compared as whole folders, for the four engines, the copy-ready folders, the staged Unreal plugin and its
+  zip: the same files with the same bytes, except `VERSION.json` and `sdk-manifest.json`. These have line feeds on every system now, and the
+  manifest's paths have forward slashes (a manifest made on Windows had backslashes). The plugin's install manifest differs in the hash of `VERSION.json` only.
+- New: the manifest check refuses backslashes and files that the manifest does not name; `__pycache__` is never exported.
+- `Tests/UnrealInstallerTests.ps1` is gone. Nothing ran it, and it failed, because its list of the C ABI files came from a CMake file that no longer
+  names them all. What only it checked (each Core file compiled once, all shaders installed, an old generated wrapper removed) is in `Verify-UnrealPluginPackaging.py`.
+- The installer users run is PowerShell until stage 7; `packaging.install_unreal_plugin` is the one place that calls it.
+
 ## The lock and older checkouts
 
 Old checkouts and a running local CI use `EngineLock.psm1` for some time. The folder, the file names, the fields of the record (`pid`,

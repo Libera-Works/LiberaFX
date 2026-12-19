@@ -41,6 +41,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from pathlib import Path
 
 from liberatools import engine_lock, files, paths, processes
@@ -310,7 +311,7 @@ class Case:
         except Failed as error:
             self.failures.append(f'[{self.label}] {error}')
         except Exception as error:
-            self.failures.append(f'[{self.label}] {type(error).__name__}: {error}')
+            self.failures.append(f'[{self.label}] {type(error).__name__}: {error}\n{traceback.format_exc()}')
         if self.failures:
             self.failures.append(self.state())
         for spec in self.markers.glob('*.json'):   # children too

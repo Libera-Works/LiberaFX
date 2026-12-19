@@ -231,6 +231,9 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
       - name: Publish editor and converter
         shell: pwsh
         env:
@@ -267,8 +270,8 @@ jobs:
           Copy-Item -LiteralPath $nativeLibrary -Destination $converter
           Copy-Item -LiteralPath 'LICENSE', 'THIRD-PARTY-NOTICES.txt' -Destination $package
           # #222: the self-contained runtimes' own notices, from the exact runtime packs this publish bundled.
-          ./Tools/Copy-DotnetRuntimeNotices.ps1 -PublishDirectory $editor -RuntimeIdentifier $env:TARGET_RID -Destination $package
-          if ($IsWindows) { python Tools/Write-ThirdPartyNotices.py --check } else { python3 Tools/Write-ThirdPartyNotices.py --check }
+          python Tools/Copy-DotnetRuntimeNotices.py --publish-directory $editor --runtime-identifier $env:TARGET_RID --destination $package
+          python Tools/Write-ThirdPartyNotices.py --check
           [ordered]@{
               buildVersion = $env:BUILD_VERSION
               sourceRevision = $env:GITHUB_SHA
@@ -344,12 +347,11 @@ jobs:
             -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug -DLIBERAFX_UNITY_CHECK=ON
           cmake --build "$RUNNER_TEMP/unity-check" --target liberafx_unity_check liberafx_unity_check_reverse
       - name: Stage Core SDK
-        shell: pwsh
         env:
           BUILD_VERSION: ${{ needs.version.outputs.value }}
         run: |
-          ./Tools/Export-EngineSdk.ps1 -Engine Core -OutputDirectory (Join-Path $env:RUNNER_TEMP 'LiberaSDK') -BuildVersion $env:BUILD_VERSION
-          ./Tests/Verify-EngineSdkPackaging.ps1 -Engine Core -ArtifactRoot (Join-Path $env:RUNNER_TEMP 'LiberaSDK')
+          python3 Tools/Export-EngineSdk.py --engine Core --output-directory "$RUNNER_TEMP/LiberaSDK" --build-version "$BUILD_VERSION"
+          python3 Tests/Verify-EngineSdkPackaging.py --engine Core --artifact-root "$RUNNER_TEMP/LiberaSDK"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'workflow_dispatch'
         with:
@@ -485,21 +487,26 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
       - name: Stage engine SDK sources
         shell: pwsh
         env:
           ENGINE: ${{ matrix.engine }}
           BUILD_VERSION: ${{ needs.version.outputs.value }}
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $stage = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'sdk')
-          ./Tools/Export-EngineSdk.ps1 -Engine $env:ENGINE -OutputDirectory (Join-Path $stage.FullName 'Source') -BuildVersion $env:BUILD_VERSION
+          python Tools/Export-EngineSdk.py --engine $env:ENGINE --output-directory (Join-Path $stage.FullName 'Source') --build-version $env:BUILD_VERSION
           Copy-Item -LiteralPath (Join-Path $stage.FullName 'Source/VERSION.json') -Destination $stage.FullName
       - name: Stage and verify the copy-ready Unreal source plugin
         if: matrix.engine == 'Unreal'
         shell: pwsh
         run: |
-          ./Tests/Verify-UnrealPluginPackaging.ps1 -UnrealSdkRoot (Join-Path $env:RUNNER_TEMP 'sdk/Source')
-          ./Tools/Build-UnrealBinaryPlugin.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'ue-dryrun') -DryRun -BuildVersion '${{ needs.version.outputs.value }}'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python Tests/Verify-UnrealPluginPackaging.py --unreal-sdk-root (Join-Path $env:RUNNER_TEMP 'sdk/Source')
+          python Tools/Build-UnrealBinaryPlugin.py --output-directory (Join-Path $env:RUNNER_TEMP 'ue-dryrun') --dry-run --build-version '${{ needs.version.outputs.value }}'
           $project = Join-Path (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'unreal-project')).FullName 'Smoke.uproject'
           Set-Content -LiteralPath $project -Value '{"FileVersion":3,"EngineAssociation":"5.9","Modules":[]}'
           & (Join-Path $env:RUNNER_TEMP 'sdk/Source/Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1') -ProjectPath $project
@@ -560,8 +567,9 @@ jobs:
         if: matrix.engine != 'Unreal'
         shell: pwsh
         run: |
-          ./Tools/Stage-CopyReadyEngineFolder.ps1 -Engine ${{ matrix.engine }} -ArtifactRoot (Join-Path $env:RUNNER_TEMP 'sdk')
-          ./Tests/Verify-EngineSdkPackaging.ps1 -Engine ${{ matrix.engine }} -ArtifactRoot (Join-Path $env:RUNNER_TEMP 'sdk')
+          $PSNativeCommandUseErrorActionPreference = $true
+          python Tools/Stage-CopyReadyEngineFolder.py --engine ${{ matrix.engine }} --artifact-root (Join-Path $env:RUNNER_TEMP 'sdk')
+          python Tests/Verify-EngineSdkPackaging.py --engine ${{ matrix.engine }} --artifact-root (Join-Path $env:RUNNER_TEMP 'sdk')
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'workflow_dispatch'
         with:

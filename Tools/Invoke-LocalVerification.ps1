@@ -54,6 +54,13 @@ function Invoke-Step([string] $Name, [scriptblock] $Action) {
     }
 }
 
+# The packaging scripts are Python (#315); one that fails ends its step.
+$allowDirty = @(if (-not $StrictClean) { '--allow-dirty' })
+function Invoke-Python([string] $Script) {
+    & ($IsWindows ? 'python' : 'python3') -B (Join-Path $repository $Script) @args
+    if ($LASTEXITCODE -ne 0) { throw "$Script failed (exit $LASTEXITCODE); its message is above." }
+}
+
 function Add-Skip([string] $Name, [string] $Reason) {
     $results.Add([pscustomobject]@{
         Step    = $Name
@@ -148,19 +155,15 @@ try {
 
         Invoke-Step 'Core SDK Export & Manifest Verify' {
             $coreOut = Join-Path $workRoot 'sdk-core'
-            $exportArgs = @{ Engine = 'Core'; OutputDirectory = $coreOut; BuildVersion = '2026.11.999' }
-            if (-not $StrictClean) { $exportArgs['AllowDirty'] = $true }
-            & (Join-Path $repository 'Tools\Export-EngineSdk.ps1') @exportArgs
-            & (Join-Path $repository 'Tests\Verify-EngineSdkPackaging.ps1') -Engine Core -ArtifactRoot $coreOut
+            Invoke-Python 'Tools/Export-EngineSdk.py' --engine Core --output-directory $coreOut --build-version '2026.11.999' @allowDirty
+            Invoke-Python 'Tests/Verify-EngineSdkPackaging.py' --engine Core --artifact-root $coreOut
             'Core SDK manifest verified'
         }
 
         Invoke-Step 'Unity Binary Package Stage & Verify' {
             $unityOut = Join-Path $workRoot 'sdk-unity'
             [IO.Directory]::CreateDirectory($unityOut) | Out-Null
-            $exportArgs = @{ Engine = 'Unity'; OutputDirectory = (Join-Path $unityOut 'Source'); BuildVersion = '2026.11.999' }
-            if (-not $StrictClean) { $exportArgs['AllowDirty'] = $true }
-            & (Join-Path $repository 'Tools\Export-EngineSdk.ps1') @exportArgs
+            Invoke-Python 'Tools/Export-EngineSdk.py' --engine Unity --output-directory (Join-Path $unityOut 'Source') --build-version '2026.11.999' @allowDirty
             Copy-Item -LiteralPath (Join-Path $unityOut 'Source\VERSION.json') -Destination (Join-Path $unityOut 'VERSION.json')
             $nativeBuild = Join-Path $workRoot 'unity-native-build'
             & cmake -S (Join-Path $unityOut 'Source\Runtime') -B $nativeBuild
@@ -170,17 +173,15 @@ try {
             $dllDir = Join-Path $unityOut 'Native\win-x64'
             [IO.Directory]::CreateDirectory($dllDir) | Out-Null
             Copy-Item -LiteralPath (Join-Path $nativeBuild 'Release\liberafx_native.dll') -Destination (Join-Path $dllDir 'liberafx_native.dll')
-            & (Join-Path $repository 'Tools\Stage-CopyReadyEngineFolder.ps1') -Engine Unity -ArtifactRoot $unityOut
-            & (Join-Path $repository 'Tests\Verify-EngineSdkPackaging.ps1') -Engine Unity -ArtifactRoot $unityOut
+            Invoke-Python 'Tools/Stage-CopyReadyEngineFolder.py' --engine Unity --artifact-root $unityOut
+            Invoke-Python 'Tests/Verify-EngineSdkPackaging.py' --engine Unity --artifact-root $unityOut
             $script:stagedUnityArtifact = Join-Path $unityOut 'works.libera.liberafx'
             'Unity binary package verified (PE exports/imports, .meta, layout)'
         }
 
         Invoke-Step 'Godot Source SDK Export & Manifest Verify' {
             $godotOut = Join-Path $workRoot 'sdk-godot'
-            $exportArgs = @{ Engine = 'Godot'; OutputDirectory = $godotOut }
-            if (-not $StrictClean) { $exportArgs['AllowDirty'] = $true }
-            & (Join-Path $repository 'Tools\Export-EngineSdk.ps1') @exportArgs
+            Invoke-Python 'Tools/Export-EngineSdk.py' --engine Godot --output-directory $godotOut @allowDirty
             $manifestPath = Join-Path $godotOut 'sdk-manifest.json'
             if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
                 throw "Missing Godot sdk-manifest.json at $manifestPath"
@@ -201,11 +202,9 @@ try {
         }
 
         Invoke-Step 'Unreal Source Packaging & Dry-Run Binary Stage' {
-            & (Join-Path $repository 'Tests\Verify-UnrealPluginPackaging.ps1') -ScratchRoot $scratchParent
+            Invoke-Python 'Tests/Verify-UnrealPluginPackaging.py' --scratch-root $scratchParent
             $ueDryOut = Join-Path $workRoot 'ue-bin-dryrun'
-            $dryArgs = @{ OutputDirectory = $ueDryOut; DryRun = $true; BuildVersion = '2026.11.999' }
-            if (-not $StrictClean) { $dryArgs['AllowDirty'] = $true }
-            & (Join-Path $repository 'Tools\Build-UnrealBinaryPlugin.ps1') @dryArgs
+            Invoke-Python 'Tools/Build-UnrealBinaryPlugin.py' --output-directory $ueDryOut --dry-run --build-version '2026.11.999' @allowDirty
             'Unreal source packaging and versioned dry-run passed'
         }
     } else {
@@ -246,9 +245,7 @@ try {
             Invoke-Step "Engine: Unreal RunUAT BuildPlugin ($(Split-Path $ueRoot -Leaf))" {
                 # Keep path short because UnrealBuildTool enforces a 260-char action path limit on Windows.
                 $ueOut = Join-Path $scratchParent ('lfx-ue-' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
-                $buildArgs = @{ UnrealEngineRoot = $ueRoot; OutputDirectory = $ueOut; BuildVersion = '2026.11.999' }
-                if (-not $StrictClean) { $buildArgs['AllowDirty'] = $true }
-                & (Join-Path $repository 'Tools\Build-UnrealBinaryPlugin.ps1') @buildArgs
+                Invoke-Python 'Tools/Build-UnrealBinaryPlugin.py' --unreal-engine-root $ueRoot --output-directory $ueOut --build-version '2026.11.999' @allowDirty
                 "Unreal binary plugin built under $ueOut"
             }
         }

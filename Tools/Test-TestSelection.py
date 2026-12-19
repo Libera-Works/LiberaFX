@@ -157,7 +157,7 @@ def selected(registered: set[str], labelled: set[str]) -> None:
     # What the shipped Unreal plugin is built from, also when no Unreal test is concerned.
     for path in ('Runtime/Core/LbVfxProgram.cpp', 'Runtime/include/liberafx/liberafx.h', 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1',
                  'Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSharedMaterialTests.cpp',
-                 'Tools/Export-EngineSdk.ps1', 'Tools/Build-UnrealBinaryPlugin.ps1'):
+                 'Tools/Export-EngineSdk.py', 'Tools/Build-UnrealBinaryPlugin.py', 'Tools/liberatools/packaging.py'):
         check('unreal-ship' in selection(path).selected, f'{path} does not select unreal-ship.')
     # A path no rule knows selects everything; notes select nothing.
     unknown = selection('some/new.thing')

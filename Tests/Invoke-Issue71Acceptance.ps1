@@ -38,7 +38,8 @@ try {
         if (-not (Test-Path -LiteralPath $UnityExe -PathType Leaf)) { throw "Unity.exe not found: $UnityExe" }
         $unityStage = Join-Path $workRoot 'unity-stage'
         [IO.Directory]::CreateDirectory($unityStage) | Out-Null
-        & (Join-Path $repository 'Tools\Export-EngineSdk.ps1') -Engine Unity -OutputDirectory (Join-Path $unityStage 'Source') -AllowDirty
+        & python (Join-Path $repository 'Tools/Export-EngineSdk.py') --engine Unity --output-directory (Join-Path $unityStage 'Source') --allow-dirty
+        if ($LASTEXITCODE -ne 0) { throw 'The Unity SDK export failed.' }
         Copy-Item -LiteralPath (Join-Path $unityStage 'Source\VERSION.json') -Destination (Join-Path $unityStage 'VERSION.json')
         $nativeBuild = Join-Path $workRoot 'unity-native'
         & cmake -S (Join-Path $unityStage 'Source\Runtime') -B $nativeBuild
@@ -48,7 +49,8 @@ try {
         $dllDir = Join-Path $unityStage 'Native\win-x64'
         [IO.Directory]::CreateDirectory($dllDir) | Out-Null
         Copy-Item -LiteralPath (Join-Path $nativeBuild 'Release\liberafx_native.dll') -Destination (Join-Path $dllDir 'liberafx_native.dll')
-        & (Join-Path $repository 'Tools\Stage-CopyReadyEngineFolder.ps1') -Engine Unity -ArtifactRoot $unityStage
+        & python (Join-Path $repository 'Tools/Stage-CopyReadyEngineFolder.py') --engine Unity --artifact-root $unityStage
+        if ($LASTEXITCODE -ne 0) { throw 'Staging the Unity package failed.' }
 
         $proj = Join-Path $workRoot 'unity-proj'
         [IO.Directory]::CreateDirectory((Join-Path $proj 'Packages')) | Out-Null
@@ -259,7 +261,8 @@ func _run_check() -> void:
             if (-not (Test-Path -LiteralPath $ueCmd -PathType Leaf)) { throw "UnrealEditor-Cmd.exe not found: $ueCmd" }
             $ueOut = Join-Path ([IO.Path]::GetTempPath()) ('lfx-i71-ue-' + [Guid]::NewGuid().ToString('N').Substring(0, 5))
             try {
-                & (Join-Path $repository 'Tools\Build-UnrealBinaryPlugin.ps1') -UnrealEngineRoot $UnrealEngineRoot -OutputDirectory $ueOut -AllowDirty -BuildVersion '2026.11.999'
+                & python (Join-Path $repository 'Tools/Build-UnrealBinaryPlugin.py') --unreal-engine-root $UnrealEngineRoot --output-directory $ueOut --allow-dirty --build-version '2026.11.999'
+                if ($LASTEXITCODE -ne 0) { throw 'The Unreal plugin build failed.' }
                 $builtPlugin = Join-Path $ueOut 'UE5.9\LibraRuntimeForUnreal'
                 $hostProjDir = Join-Path $workRoot 'ue-host-proj'
                 $hostPluginsDir = Join-Path $hostProjDir 'Plugins\LibraRuntimeForUnreal'

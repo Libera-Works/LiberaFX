@@ -4914,7 +4914,7 @@
         "Runtime/Integrations/Godot/THIRD-PARTY-NOTICES.txt",
         "Tools/Write-ThirdPartyNotices.py",
         "Tools/ThirdParty/**",
-        "Tools/Copy-DotnetRuntimeNotices.ps1",
+        "Tools/Copy-DotnetRuntimeNotices.py",
         "Services/Settings/ThirdPartyNotices.cs",
         "Views/Windows/LicensesWindow*",
         "Tests/ThirdPartyNoticesTests.cs"

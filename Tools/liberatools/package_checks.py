@@ -1,0 +1,145 @@
+"""Checks a packaged SDK folder: its manifest, the files an engine needs, and that each native library is what its name says."""
+import os
+import re
+import struct
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+from . import files, packaging
+from .packaging import PackagingFailed
+
+_DEBUG_RUNTIME = re.compile(r'(vcruntime|msvcp|ucrtbase).*d\.dll|.*clang_rt\.asan.*', re.IGNORECASE)
+_MACH_O = {0xFEEDFACF, 0xCFFAEDFE, 0xCAFEBABE, 0xBEBAFECA}
+
+
+def need_file(path: Path, what: str) -> Path:
+    if not path.is_file():
+        raise PackagingFailed(f'Missing {what}: {path}')
+    return path
+
+
+# --- Native libraries ------------------------------------------------------------------------------------------------------
+def check_windows_library(path: Path) -> None:
+    """A 64-bit DLL with exports that needs no debug or sanitizer runtime."""
+    data = need_file(path, 'native Windows x64 DLL').read_bytes()
+
+    def wrong(why: str) -> PackagingFailed:
+        return PackagingFailed(f'{why}: {path}')
+
+    def read(format: str, offset: int) -> tuple[int, ...]:
+        try:
+            return struct.unpack_from(f'<{format}', data, offset)
+        except struct.error:
+            raise wrong('The native DLL ends too early') from None
+    if data[:2] != b'MZ':
+        raise wrong('Invalid DOS header in native DLL')
+    header = read('I', 0x3C)[0]
+    if data[header:header + 4] != b'PE\0\0':
+        raise wrong('Invalid PE signature in native DLL')
+    machine, sections, _, _, _, optional_size, characteristics = read('HHIIIHH', header + 4)
+    if machine != 0x8664:
+        raise wrong(f'The native DLL is not x86-64 (machine=0x{machine:04X})')
+    if not characteristics & 0x2000:
+        raise wrong('The native binary is not a DLL')
+    optional = header + 24
+    if optional_size < 128 or read('H', optional)[0] != 0x020B:
+        raise wrong('The native DLL is not PE32+')
+    exports, exports_size, imports, imports_size = read('IIII', optional + 112)
+    if not exports or not exports_size:
+        raise wrong('The native DLL exports nothing')
+    table = [read('8sIIII', optional + optional_size + 40 * number)[1:] for number in range(sections)]
+
+    def offset(address: int) -> int | None:
+        return next((raw + address - start for size, start, raw_size, raw in table if start <= address < start + max(size, raw_size)), None)
+    entry = offset(imports) if imports and imports_size >= 20 else None
+    while entry is not None:
+        lookup, _, _, name, first = read('IIIII', entry)
+        if not lookup and not name and not first:
+            break
+        if (place := offset(name)) is not None:
+            library = data[place:data.index(b'\0', place)].decode('ascii', errors='replace')
+            if _DEBUG_RUNTIME.fullmatch(library):
+                raise wrong(f"The release DLL depends on the debug or sanitizer runtime '{library}'")
+        entry += 20
+
+
+def check_linux_library(path: Path) -> None:
+    data = need_file(path, 'native Linux x64 shared library').read_bytes()[:64]
+    if len(data) < 64 or data[:4] != b'\x7fELF' or data[4:6] != b'\x02\x01' or struct.unpack_from('<HH', data, 16) != (3, 0x3E):
+        raise PackagingFailed(f'Not a 64-bit x86 ELF shared library: {path}')
+
+
+def check_mac_library(path: Path) -> None:
+    data = need_file(path, 'native macOS library').read_bytes()[:32]
+    if len(data) < 32 or struct.unpack_from('<I', data)[0] not in _MACH_O:
+        raise PackagingFailed(f'Not a Mach-O library: {path}')
+
+
+def check_library(path: Path) -> None:
+    {'.dll': check_windows_library, '.so': check_linux_library, '.dylib': check_mac_library}[path.suffix](path)
+
+
+# --- The packaged folders --------------------------------------------------------------------------------------------------
+def check_manifest(source: Path, engine: str) -> dict:
+    """Every file the manifest names is there with its bytes, and no other file is."""
+    manifest = packaging.read_json(need_file(source / 'sdk-manifest.json', 'SDK source manifest'))
+    if manifest['engine'] != engine:
+        raise PackagingFailed(f"The SDK manifest is for '{manifest['engine']}', not '{engine}'.")
+    if not manifest.get('files'):
+        raise PackagingFailed('The SDK manifest names no files.')
+    for entry in manifest['files']:
+        path = entry['path']
+        if '\\' in path or PureWindowsPath(path).anchor or '..' in PurePosixPath(path).parts:
+            raise PackagingFailed(f'A manifest path must be relative, with forward slashes: {path}')
+        if packaging.sha256(need_file(source / path, 'file of the SDK manifest')) != entry['sha256']:
+            raise PackagingFailed(f'The bytes of a file differ from the SDK manifest: {path}')
+    there = {Path(folder, name).relative_to(source).as_posix() for folder, _, names in os.walk(source) for name in names}
+    if more := there - {entry['path'] for entry in manifest['files']} - {'sdk-manifest.json'}:
+        raise PackagingFailed(f"Files that the SDK manifest does not name: {', '.join(sorted(more)[:10])}")
+    return manifest
+
+
+def check_unity(folder: Path) -> None:
+    for name in ('VERSION.json', 'LICENSE', 'package.json', 'USAGE.txt', 'GPU-USAGE.txt', 'Runtime/LiberaFx.Unity.asmdef', 'Editor/LiberaFx.Unity.Editor.asmdef'):
+        need_file(folder / name, 'file of the Unity package')
+    if (name := packaging.read_json(folder / 'package.json')['name']) != folder.name:
+        raise PackagingFailed(f'Unexpected Unity package name: {name}')
+    if (folder / 'Editor/Tests').exists():
+        raise PackagingFailed('The copy-ready Unity package must not include the internal Editor/Tests.')
+    wanted = packaging.COPY_READY['Unity']
+    for place in (*wanted.required.values(), *wanted.optional.values()):
+        library, meta = folder / place, folder / f'{place}.meta'
+        if library.exists() or place in wanted.required.values():
+            check_library(library)
+            need_file(meta, '.meta of a native plugin')
+        elif meta.exists():
+            raise PackagingFailed(f'A .meta without its library: {meta}')
+
+
+def check_godot(folder: Path) -> None:
+    wanted = packaging.COPY_READY['Godot']
+    for name in ('VERSION.json', 'LICENSE', *wanted.items, 'liberafx.gdextension'):
+        need_file(folder / name, 'file of the Godot addon')
+    text = (folder / 'liberafx.gdextension').read_text(encoding='utf-8')
+    if not re.search(r'entry_symbol\s*=\s*"liberafx_godot_init"', text):
+        raise PackagingFailed('liberafx.gdextension lacks entry_symbol = "liberafx_godot_init".')
+    for system, required in (('windows.x86_64', True), ('linux.x86_64', False), ('macos.arm64', False)):
+        entry = re.search(rf'{re.escape(system)}\s*=\s*"([^"]+)"', text)
+        if not entry:
+            raise PackagingFailed(f'liberafx.gdextension lacks the library of {system}.')
+        library = folder / entry[1].lstrip('./\\')
+        if required or library.exists():
+            check_library(library)
+
+
+def check_artifact(artifact: Path, engine: str) -> str:
+    """A whole artifact as build.yml uploads it; says what was verified."""
+    artifact = Path(files.long_path(artifact))
+    if engine == 'Core':
+        return f"Verified the Core SDK manifest ({len(check_manifest(artifact, engine)['files'])} files)."
+    manifest = check_manifest(artifact / 'Source', engine)
+    version = packaging.read_json(need_file(artifact / 'VERSION.json', 'VERSION.json of the artifact'))
+    if version['engine'] != engine or version['sourceRevision'] != manifest['sourceRevision']:
+        raise PackagingFailed('VERSION.json of the artifact does not match Source/sdk-manifest.json.')
+    folder = packaging.COPY_READY[engine].folder
+    (check_unity if engine == 'Unity' else check_godot)(artifact / folder)
+    return f"Verified the {engine} distribution ({len(manifest['files'])} source files and {folder})."

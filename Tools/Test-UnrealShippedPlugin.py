@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from liberatools import engine_run, files, processes, unreal_ship_build
-from liberatools.unreal_ship_build import PLUGIN, BuildFailed, Engine
+from liberatools.packaging import PLUGIN, Engine, PackagingFailed, unreal_platform
 
 failures = []
 
@@ -47,8 +47,8 @@ def commands_and_failures(folder: Path) -> None:
     def start(command: list[str], **options) -> subprocess.Popen:
         commands.append(command)
         script = programs['build']
-        if command[0] == 'pwsh':
-            place = Path(command[command.index('-OutputDirectory') + 1]) / 'UE5.9' / PLUGIN
+        if 'Build-UnrealBinaryPlugin.py' in ' '.join(command):
+            place = Path(command[command.index('--output-directory') + 1]) / 'UE5.9' / PLUGIN
             script = f'import pathlib; p = pathlib.Path({str(place)!r}); p.mkdir(parents=True); (p / "a.cpp").write_text("a")\n' + programs['stage']
         return subprocess.Popen([sys.executable, '-c', script], **options)
 
@@ -58,7 +58,7 @@ def commands_and_failures(folder: Path) -> None:
         try:
             how(engine, place, folder / 'logs')
             return ''
-        except BuildFailed as error:
+        except PackagingFailed as error:
             return str(error)
     kept, engine_run.start = engine_run.start, start
     longest, unreal_ship_build.LONGEST_BELOW = unreal_ship_build.LONGEST_BELOW, 0   # the folder for temporary files can be deep itself
@@ -69,8 +69,8 @@ def commands_and_failures(folder: Path) -> None:
         check(said == '', f'A build that passes fails: {said}')
         text = ' '.join(commands[-1])
         for target in ('UnrealEditor {} Development', 'UnrealGame {} Development', 'UnrealGame {} Shipping'):
-            check(f'-Target={target.format(unreal_ship_build.platform())} -Project=' in text, f'{target} is not built: {text}')
-        check('-DryRun' in commands[0] and '-EngineVersion 5.9' in ' '.join(commands[0]), f'The staging is called as {commands[0]}.')
+            check(f'-Target={target.format(unreal_platform())} -Project=' in text, f'{target} is not built: {text}')
+        check('--dry-run' in commands[0] and '--engine-version 5.9' in ' '.join(commands[0]), f'The staging is called as {commands[0]}.')
         check(not (output / 's').exists() and (output / f'p/Plugins/{PLUGIN}/a.cpp').exists(), 'The staging stays, or the project does not.')
         programs['build'] = 'print("x.cpp(3): error C2065: it is not declared"); raise SystemExit(6)'
         said = build()
@@ -82,7 +82,7 @@ def commands_and_failures(folder: Path) -> None:
         check('Sources are missing' in said and len(commands) == 1 and not (output / 's').exists(), f'A failed staging says: {said}')
         programs['stage'] = ''
         check(build(unreal_ship_build.build_clean) == '' and not (output / 'c5.9').exists(), 'The clean build fails or leaves its folder.')
-        check('-DryRun' not in commands[0] and '-UnrealEngineRoot' in commands[0], f'The clean build is called as {commands[0]}.')
+        check('--dry-run' not in commands[0] and '--unreal-engine-root' in commands[0], f'The clean build is called as {commands[0]}.')
         unreal_ship_build.LONGEST_BELOW = longest
         if sys.platform == 'win32':
             said = build(place=folder / ('long' * 20))
@@ -90,7 +90,7 @@ def commands_and_failures(folder: Path) -> None:
         try:
             Engine.at(folder)
             failures.append('A folder without an engine is accepted.')
-        except BuildFailed:
+        except PackagingFailed:
             pass
     finally:
         engine_run.start, unreal_ship_build.LONGEST_BELOW = kept, longest

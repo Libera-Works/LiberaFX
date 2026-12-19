@@ -28,7 +28,7 @@
     },
     {
       "name": ".NET runtime and ASP.NET Core runtime",
-      "note": "The editor and converter are published self-contained. The runtimes' own third-party notices ship beside this file as dotnet-runtime-THIRD-PARTY-NOTICES.txt and aspnetcore-runtime-THIRD-PARTY-NOTICES.txt (copied from the runtime packs the build used, Tools/Copy-DotnetRuntimeNotices.ps1).",
+      "note": "The editor and converter are published self-contained. The runtimes' own third-party notices ship beside this file as dotnet-runtime-THIRD-PARTY-NOTICES.txt and aspnetcore-runtime-THIRD-PARTY-NOTICES.txt (copied from the runtime packs the build used, Tools/Copy-DotnetRuntimeNotices.py).",
       "url": "https://github.com/dotnet/runtime",
       "license": "MIT",
       "copyright": "Copyright (c) .NET Foundation and Contributors",

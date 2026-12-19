@@ -214,7 +214,7 @@ def the_command(folder: Path) -> None:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+    with tempfile.TemporaryDirectory(dir=paths.scratch_root(), ignore_cleanup_errors=True) as folder:
         for part in (the_package, the_editor, the_command):
             (Path(folder).resolve() / part.__name__).mkdir()
             part(Path(folder).resolve() / part.__name__)

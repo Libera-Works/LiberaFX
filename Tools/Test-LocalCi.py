@@ -20,7 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
-from liberatools import engine_run, files, processes
+from liberatools import engine_run, files, paths, processes
 from liberatools.local_ci import tests as ci_tests
 
 TOOLS = Path(__file__).resolve().parent
@@ -604,6 +604,10 @@ def no_runner_held_timing(world: World) -> None:
     world.change('one', {'features/a.txt': 'NORESULT\n'})
     a = world.submit('one')
     check('NO RUNNER IS ALIVE and 1 request' in world.good('status'), 'status says that nobody works')
+    cut = subprocess.Popen(world.command('status'), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=engine_run.environment(world.variables))
+    cut.stdout.close()   # as `status | head -1` does
+    said = cut.stderr.read().decode(errors='replace')
+    check(cut.wait() == 141 and not said, f'status whose reader has gone ends quietly: exit {cut.returncode}, {said}')
     alone = world.ci('wait', '--id', a)
     check(alone.code == 3 and 'NO RUNNER IS ALIVE' in alone.text, f'wait says so too and ends with 3: {alone.code}')
     world.run_once()
@@ -844,7 +848,7 @@ def main() -> int:
         return 0
     started = time.monotonic()
     function, work = (run_mutation, MUTATIONS) if options.mutations else (run_scenario, options.scenario)
-    base = Path(tempfile.mkdtemp(prefix='lci-')).resolve()
+    base = Path(tempfile.mkdtemp(prefix='lci-', dir=paths.scratch_root())).resolve()
     try:
         with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
             good = list(pool.map(function, work, [base / str(number) for number in range(len(work))]))
