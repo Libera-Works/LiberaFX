@@ -27,7 +27,7 @@
 //   -LiberaOneView: one view only (a short before/after run)
 //   -LiberaPerViewPackage=<file> -LiberaPerViewViews=<1|2> -LiberaPerViewRepeats=<n>: 16 effects of that package in place
 //   of the cases, and only those runs. #306 (a crash of CpuGlowTrails in two views) is stressed this way, in a
-//   new editor each time: Tools/Stress-UnrealReadbacks.ps1.
+//   new editor each time: Tools/Stress-UnrealReadbacks.py.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPerViewBenchmark, "Libera.Runtime.Benchmark.PerView",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::PerfFilter)
 

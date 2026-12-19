@@ -8,7 +8,7 @@
 
 // #306: a readback whose second copy is queued but not recorded yet is not ready, however finished its first copy is
 // (the engine's IsReady() says it is). Two copies of one draw in one graph depend on it. The stress run over the real
-// path is Tools/Stress-UnrealReadbacks.ps1.
+// path is Tools/Stress-UnrealReadbacks.py.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuAsyncReadbackTest, "Libera.GPU.AsyncReadback.QueuedCopy",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

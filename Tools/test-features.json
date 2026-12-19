@@ -3559,7 +3559,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuCpuSpriteBounds.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuAsyncReadback.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Tests/LiberaGpuAsyncReadbackTests.cpp",
-        "Tools/Stress-UnrealReadbacks.ps1",
+        "Tools/Stress-UnrealReadbacks.py",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuCpuSprites.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModel*",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuModelInstances.*",
