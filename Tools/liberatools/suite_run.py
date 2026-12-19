@@ -163,7 +163,7 @@ class SuiteRun:
         # A suite whose kind of tests the changed features do not have. Checked before the required suites below, so a skipped
         # consumer does not pull in fixtures.
         kinds = {suite: kind for kind, suite in test_names.KIND_SUITES.items()}
-        kinds |= {other: kinds[everyday] for everyday, other in ENGINE_VERSION_SUITES.items()} | {'native-fixture-ctest': 'ctest'}
+        kinds |= {other: kinds[everyday] for everyday, other in ENGINE_VERSION_SUITES.items() if everyday in kinds} | {'native-fixture-ctest': 'ctest'}
         for suite, kind in kinds.items():
             if suite in selection.selected and not scope.get(kind, True):
                 skipped.setdefault(suite, 'the changed features have no tests of this kind')

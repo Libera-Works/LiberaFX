@@ -15,6 +15,7 @@ Tools/liberatools/        the shared logic, one package, no command line of its 
   engine_run.py           what the runners share: which tests, a process with a time limit, results  (stage 2)
   unity_project.py        the Unity project: editor version, packages, staging the package           (stage 2)
   test_captures.py, test_skips.py, ue_automation_log.py, unity_compile.py, unity_template.py
+  unreal_ship_build.py    building the Unreal plugin as it is shipped, incrementally or from nothing
   test_selection.py       the impact map, the feature graph, which suites and tests a change needs   (stage 3)
   suite_run.py            running the selected suites, side by side at the end, test-timing.json      (stage 3)
   test_names.py           "godot:<smoke>,suite:<id>": reading names, naming the failed tests          (stage 3)

@@ -13,7 +13,7 @@ from .test_names import KIND_SUITES
 
 # #246: the suites of the other supported engine versions. Each follows its everyday suite (same reasons, same tests) and
 # runs only when its engine is asked for.
-ENGINE_VERSION_SUITES = {'unreal': 'unreal-5.8', 'unity': 'unity-7'}
+ENGINE_VERSION_SUITES = {'unreal': 'unreal-5.8', 'unreal-ship': 'unreal-ship-clean', 'unity': 'unity-7'}
 REQUIRED_BY = 'required by'
 TRANSLATION = re.compile(r'Assets/Translations/([A-Za-z0-9]+)\.[A-Za-z-]+\.json')
 

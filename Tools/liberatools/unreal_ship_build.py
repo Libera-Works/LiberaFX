@@ -1,0 +1,146 @@
+"""Builds the Unreal plugin as it is shipped: the copied plugin, for the editor, the game and the shipping game.
+
+The test suites build the plugin through a link and for the editor only. What only the copy compiles, and what only a game target
+refuses, showed first when a release was packaged. Two ways:
+
+- warm (everyday): the plugin is staged by the release's own script (Build-UnrealBinaryPlugin.ps1 -DryRun: export, then installer)
+  and brought into a project that stays between runs, writing only files whose content changed. Then one call of the build tool
+  builds the three targets that BuildPlugin builds, incrementally.
+- clean (before a release): the release's own script builds from nothing, in a scratch folder.
+
+Both need a short place: the work folder of Select-Tests is too deep for them. So the caller gives one, and the logs go elsewhere."""
+import dataclasses
+import filecmp
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from . import engine_lock, engine_run, files, paths, processes
+from .suite_run import folder_key
+
+PLUGIN = 'LiberaRuntimeForUnreal'
+# What BuildPluginCommand.Automation.cs of the engine builds for -TargetPlatforms=<this system>.
+TARGETS = (('UnrealEditor', 'Development'), ('UnrealGame', 'Development'), ('UnrealGame', 'Shipping'))
+# What a build makes in the plugin; it stays between runs.
+OUTPUT = ('Binaries', 'Intermediate')
+# The longest path a build of the plugin makes below the project's folder, rounded up (165 in 5.9: the dependency
+# file of a module's compiled source in Plugins/<plugin>/Intermediate/Build/...). Over 259 characters in all, the compiler cannot write it.
+LONGEST_BELOW = 200
+_TELLING = re.compile(r'\b(fatal )?error\b|Result: Failed|\bBUILD FAILED\b|\[\d+ characters\]', re.IGNORECASE)
+
+
+class BuildFailed(Exception):
+    pass
+
+
+@dataclasses.dataclass
+class Engine:
+    root: Path
+    version: str      # 5.9
+
+    @staticmethod
+    def at(root: Path) -> 'Engine':
+        file = root / 'Engine/Build/Build.version'
+        if not file.is_file():
+            raise BuildFailed(f'There is no Unreal Engine in {root}.')
+        data = json.loads(file.read_text(encoding='utf-8-sig'))
+        return Engine(root, f"{data['MajorVersion']}.{data['MinorVersion']}")
+
+    @property
+    def build_tool(self) -> Path:
+        folder = self.root / 'Engine/Build/BatchFiles'
+        return folder / 'Build.bat' if processes.WINDOWS else folder / ('Mac' if processes.MAC else 'Linux') / 'Build.sh'
+
+
+def default_place() -> Path:
+    """Short, one for each checkout, and the same in every run: the warm project (4 GB) stays there."""
+    key = folder_key(paths.REPOSITORY, 6)
+    return paths.workspace_or_temp(f'us-{key}', f'lfxus-{key}')
+
+
+def platform() -> str:
+    return 'Win64' if processes.WINDOWS else 'Mac' if processes.MAC else 'Linux'
+
+
+def bring_up_to_date(staged: Path, plugin: Path) -> int:
+    """Makes the plugin the staged one and returns how many files changed. A file with the same content keeps its time, so the
+    build tool compiles only what changed; a file that is not staged any more goes, or the next build would still compile it."""
+    def listed(root: Path) -> dict[str, Path]:
+        found = {}
+        for folder, folders, names in os.walk(root):
+            if Path(folder) == root:
+                folders[:] = [name for name in folders if name not in OUTPUT]
+            found |= {(Path(folder) / name).relative_to(root).as_posix(): Path(folder) / name for name in names}
+        return found
+    wanted, there = listed(staged), listed(plugin)
+    old = [name for name in there if name not in wanted]
+    new = [name for name, file in wanted.items() if name not in there or not filecmp.cmp(file, there[name], shallow=False)]
+    for name in old:
+        files.remove_file(there[name])
+    for name in new:
+        target = plugin / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if name in there:
+            files.remove_file(target)
+        shutil.copyfile(wanted[name], target)   # with the time of now: later than what was built from the old one
+    return len(old) + len(new)
+
+
+def _run(command: list[str], log: Path, what: str) -> None:
+    with open(log, 'wb') as output:
+        ended = engine_run.wait(engine_run.start(command, stdout=output, stderr=subprocess.STDOUT), 0)
+    if ended.passed:
+        return
+    lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+    telling = list(dict.fromkeys(line.strip() for line in lines if _TELLING.search(line)))
+    raise BuildFailed('\n'.join([f'{what}: {ended.text()}. Log: {log}', *(telling[:20] or lines[-20:])]))
+
+
+def _make(*folders: Path) -> None:
+    for folder in folders:
+        folder.mkdir(parents=True, exist_ok=True)
+
+
+def _script(*arguments: str) -> list[str]:
+    return ['pwsh', '-NoProfile', '-File', str(paths.REPOSITORY / 'Tools/Build-UnrealBinaryPlugin.ps1'), '-AllowDirty', *arguments]
+
+
+def build_warm(engine: Engine, place: Path, output: Path) -> None:
+    """In place: p (the project) and s (the staging, deleted at the end). In output: the logs."""
+    project, staging = place / 'p', place / 's'
+    if processes.WINDOWS and len(str(project)) + LONGEST_BELOW > 259:
+        raise BuildFailed(f'{project} is too long a place: the build would pass 259 characters. Give a shorter --place.')
+    files.remove_tree(staging)
+    _make(place, output)
+    try:
+        _run(_script('-DryRun', '-EngineVersion', engine.version, '-OutputDirectory', str(staging)), output / 'stage.log', 'Staging the plugin failed')
+        host, plugin = project / 'LiberaShip.uproject', project / 'Plugins' / PLUGIN
+        with engine_lock.EngineLocks().held('unreal', f'shipped Unreal {engine.version} plugin, incremental build'):
+            plugin.mkdir(parents=True, exist_ok=True)
+            if not host.is_file():
+                engine_run.write_json(host, {'FileVersion': 3, 'Plugins': [{'Name': PLUGIN, 'Enabled': True}]})
+            changed = bring_up_to_date(staging / f'UE{engine.version}' / PLUGIN, plugin)
+            print(f'{changed} file(s) of the plugin changed since the last build in {project}')
+            targets = [f'-Target={name} {platform()} {configuration} -Project="{host}" -plugin="{plugin / (PLUGIN + ".uplugin")}" -nohotreload'
+                       for name, configuration in TARGETS]
+            started = time.monotonic()
+            _run([str(engine.build_tool), *targets, '-WaitMutex'], output / 'build.log', f'The shipped plugin does not build for Unreal {engine.version}')
+            print(f'Built in {time.monotonic() - started:.0f}s, without the staging and the wait for the lock')
+    finally:
+        files.remove_tree(staging, ignore_errors=True)
+
+
+def build_clean(engine: Engine, place: Path, output: Path) -> None:
+    """In place: a scratch folder that is deleted. In output: the log."""
+    _make(place, output)
+    scratch = place / f'c{engine.version}'
+    files.remove_tree(scratch)
+    try:
+        _run(_script('-UnrealEngineRoot', str(engine.root), '-OutputDirectory', str(scratch)), output / f'clean-{engine.version}.log',
+             f'The release build of the plugin fails for Unreal {engine.version}')
+    finally:
+        files.remove_tree(scratch, ignore_errors=True)

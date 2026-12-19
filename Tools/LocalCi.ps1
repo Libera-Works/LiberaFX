@@ -62,7 +62,7 @@ function Read-CiHandIn($Ci) {
     foreach ($kind in $script:CiKindSuites.Keys) { $names = @($names | ForEach-Object { if ($script:CiKindSuites[$kind][0] -eq ($_ -replace '^suite:', '') -and $_ -like 'suite:*') { "${kind}:*" } else { $_ } }) }
     foreach ($name in $names) {
         # One misspelt name would fail the whole collected run.
-        if ($name -in 'suite:unreal-5.8', 'suite:unity-7') { Stop-WithMessage "$name belongs to the pre-release run; the CI tests one version per engine." }
+        if ($name -in 'suite:unreal-5.8', 'suite:unreal-ship-clean', 'suite:unity-7') { Stop-WithMessage "$name belongs to the pre-release run; the CI tests one version per engine." }
         if (-not (Test-CiTestExists $Ci $sha $name)) { Stop-WithMessage "There is no test '$name' in $(Get-CiShort $sha). Names look like godot:signal_value_smoke, dotnet:--budget, suite:docs-links." }
     }
     [pscustomobject]@{ Commit = $sha; Tests = $names }

@@ -67,7 +67,8 @@ function Test-CiStop($Ci, [switch] $Now) {
 
 $script:CiKindSuites = @{ dotnet = @('dotnet-smoke'); ctest = @('native-ctest', 'native-fixture-ctest'); unreal = @('unreal'); godot = @('godot'); unity = @('unity') }
 function Get-CiSuites([string] $Test) { $kind, $name = $Test -split ':', 2; if ($kind -eq 'suite') { @($name) } else { $script:CiKindSuites[$kind] } }
-function Get-CiEngines([string[]] $Tests) { @($Tests | ForEach-Object { ($_ -split ':', 2)[0] } | Where-Object { $_ -in 'unreal', 'godot', 'unity' } | Select-Object -Unique) }
+# suite:unreal-ship needs the engine as well, and can be selected without any Unreal test.
+function Get-CiEngines([string[]] $Tests) { @($Tests | ForEach-Object { if ($_ -eq 'suite:unreal-ship') { 'unreal' } else { ($_ -split ':', 2)[0] } } | Where-Object { $_ -in 'unreal', 'godot', 'unity' } | Select-Object -Unique) }
 
 # The lines that say what went wrong in a suite: from its own log when it ran beside others, else its part of the run's.
 function Get-CiExcerpt([string] $StepDir, [string] $Suite, [string] $Test = '') {
@@ -176,7 +177,7 @@ function Invoke-CiTests($Ci, [string] $Commit, [string[]] $Tests, [string] $Step
 # Copies what this run wrote; the work folder is used again by the next one.
 function Copy-CiLogs($Ci, [string] $StepDir, [datetime] $Since) {
     $work = $Ci.Config.work
-    foreach ($pair in @('logs', 'logs'), @('dotnet-results', 'dotnet'), @('godot/logs', 'godot'), @('unity/logs', 'unity'), @('ue-out', 'unreal')) {
+    foreach ($pair in @('logs', 'logs'), @('dotnet-results', 'dotnet'), @('godot/logs', 'godot'), @('unity/logs', 'unity'), @('ue-out', 'unreal'), @('ue-ship', 'unreal-ship')) {
         $from = Join-Path $work $pair[0]
         if (-not (Test-Path -LiteralPath $from)) { continue }
         foreach ($file in @(Get-ChildItem -LiteralPath $from -File | Where-Object { $_.LastWriteTime -ge $Since -and $_.Extension -in '.log', '.err', '.txt', '.json' })) {

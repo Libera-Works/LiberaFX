@@ -149,11 +149,16 @@ def selected(registered: set[str], labelled: set[str]) -> None:
         check(suite in everything.selected, f'Runtime/CMakeLists.txt no longer selects {suite}.')
     # #246: everyday runs use one version per engine; the others follow their everyday suite when asked for.
     engines = ('Unreal', 'Godot', 'Unity', 'Unreal58', 'Unity7')
-    others = {'unreal-5.8', 'unity-7'}
+    others = {'unreal-5.8', 'unreal-ship-clean', 'unity-7'}
     check(not others & set(everything.selected), 'The other engine versions are selected without being asked for.')
     check(others <= set(selection('Runtime/CMakeLists.txt', engines=engines).selected), 'The other engine versions do not follow their everyday suites.')
     check(not others & set(selection('Runtime/Integrations/Godot/Tests/smokes.json', engines=engines).selected),
           'A Godot-only change selects another engine version; Godot has one (4.8).')
+    # What the shipped Unreal plugin is built from, also when no Unreal test is concerned.
+    for path in ('Runtime/Core/LbVfxProgram.cpp', 'Runtime/include/liberafx/liberafx.h', 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1',
+                 'Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSharedMaterialTests.cpp',
+                 'Tools/Export-EngineSdk.ps1', 'Tools/Build-UnrealBinaryPlugin.ps1'):
+        check('unreal-ship' in selection(path).selected, f'{path} does not select unreal-ship.')
     # A path no rule knows selects everything; notes select nothing.
     unknown = selection('some/new.thing')
     check(set(impact.suites) - others == set(unknown.selected) and unknown.unmapped and not unknown.scope,

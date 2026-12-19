@@ -253,6 +253,7 @@ $scenarios = [ordered]@{
         Assert (-not (Test-CiUnrealRanAll $folder)) 'a test without an end'
         & $log 'ue-two-step-read.log' (@('Found 1 automation tests') + $one + 'Fatal error!')
         Assert (-not (Test-CiUnrealRanAll $folder)) 'a crash'
+        Assert ((Get-CiEngines 'suite:docs-links', 'suite:unreal-ship', 'godot:a') -join ' ' -eq 'unreal godot') 'a suite without test names can need an engine'
     }
     'intermittent failure' = {
         New-Change one @{ 'features/a.txt' = "FLAKY`n"; 'features/net1.txt' = "better`n" } | Out-Null
