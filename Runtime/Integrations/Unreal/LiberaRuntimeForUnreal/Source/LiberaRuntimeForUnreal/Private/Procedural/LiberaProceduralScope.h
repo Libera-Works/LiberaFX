@@ -29,7 +29,10 @@ public:
     bool IsAdditive(const FString& resourceId) const;   // a Procedural Material that blends additively
     bool ReadsLodFade(const FString& resourceId) const; // #285: a Procedural Material with the LOD Fade operation
     bool GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const;
-    bool BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material) const;
+    // timePerParticle: the draw carries the local time in its particle values (LiberaSpriteMaterials::SetLocalTime), not in
+    // the material, so effects of any age draw with equal materials (#300).
+    bool BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material, bool timePerParticle = false) const;
+    float LocalTime() const; // of the last Update: the scope's age in effect time
 private:
     struct FImpl;
     TUniquePtr<FImpl> Impl;

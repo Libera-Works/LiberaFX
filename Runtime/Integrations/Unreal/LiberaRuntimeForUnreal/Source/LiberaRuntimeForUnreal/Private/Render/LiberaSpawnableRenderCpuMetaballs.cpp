@@ -201,13 +201,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
             if (input.Kind == TEXT("scalar")) material->SetScalarParameterValueByInfo(input.Parameter, value.X);
             else material->SetVectorParameterValueByInfo(input.Parameter, FLinearColor(value.X, value.Y, value.Z, value.W));
         }
-        // A Procedural Material: the scope's pixel program and generated texture for this frame.
+        // A Procedural Material: the scope's pixel program for this frame.
         if (!system.ProceduralMaterial.IsEmpty() && instance.Procedural)
-        {
-            if (auto* texture = instance.Procedural->GetResourceTexture(system.ProceduralMaterial))
-                material->SetTextureParameterValue(TEXT("Texture"), texture);
             instance.Procedural->BindMaterial(system.ProceduralMaterial, material);
-        }
     }
 
     // The proxy swapped its previous arrays into these with the last upload; reuse them once it ran.

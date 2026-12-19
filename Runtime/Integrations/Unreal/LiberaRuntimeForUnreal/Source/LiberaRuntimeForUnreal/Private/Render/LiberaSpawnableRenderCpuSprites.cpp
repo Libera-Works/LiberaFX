@@ -57,6 +57,21 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderGraphView(double view[16], do
         liberafx::renderProjectionFromHost(basis, lens, projection) == liberafx::Result::Ok;
 }
 
+namespace
+{
+// #300: the colour of a sprite's particle values is free (the Render Graph's instance colour wins over it), so it carries
+// the effect's local time: effects of different ages then draw with equal materials, in one batch.
+void SetLocalTime(LiberaParticleMaterialValues& values, float localTime)
+{
+    values.color[0] = localTime;
+    values.color[1] = values.color[2] = values.color[3] = 1;
+}
+}
+
+static TAutoConsoleVariable<int32> CVarLiberaTimePerParticle(TEXT("libera.Render.TimePerParticle"), 1,
+    TEXT("1 (default): a CPU sprite's Procedural Material reads its effect's local time from the particle values, so effects of any age batch (#300). ")
+    TEXT("0: from a material parameter, for comparisons."));
+
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
 {
     // Core checked the Render Graph's Sprite outputs, the blend, drawScale and the sprite timeline's shape.
@@ -189,9 +204,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         return Fail(TEXT("An owned CPU Sprite batch lost its actor, material or evaluator."));
     if (instance.Procedural && !system.ProceduralMaterial.IsEmpty())
     {
-        if (auto* texture = instance.Procedural->GetResourceTexture(system.ProceduralMaterial))
-            batch.Material->SetTextureParameterValue(TEXT("Texture"), texture);
-        if (!instance.Procedural->BindMaterial(system.ProceduralMaterial, batch.Material.Get()))
+        if (!instance.Procedural->BindMaterial(system.ProceduralMaterial, batch.Material.Get(),
+                CVarLiberaTimePerParticle.GetValueOnGameThread() != 0)) // #300
             return Fail(TEXT("Cannot bind CPU Sprite procedural material."));
     }
     // Simulation space -> host world: the authored Draw Matrix. Unconnected means identity, the host world
@@ -329,8 +343,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         for (auto index = 0; index < count; ++index)
         {
             auto values = materials[index];
-            // The Render Graph colour is authoritative (instance colour).
-            values.color[0] = values.color[1] = values.color[2] = values.color[3] = 1;
+            SetLocalTime(values, instance.Procedural ? instance.Procedural->LocalTime() : 0);
             batch.ParticleValues.Add(values);
             if (extraCount) batch.ExtraValues.Append(extras.GetData() + index * extraCount, extraCount);
         }
@@ -398,8 +411,9 @@ double LargestAxis(const double* m)
 // prepared. The same arithmetic either way, so the render data does not depend on the thread count.
 bool FLiberaSpawnableRenderState::FImpl::PackCpuSprite(liberafx::SpawnableHost& host, const FInstance& instance,
     const FCpuParticleDraw& system, const LiberaCpuParticleRendering::FBatch& batch, int32 count, const double* context,
-    FPreparedCpuSprite& out, FString& error) const
+    float localTime, FPreparedCpuSprite& out, FString& error) const
 {
+    out.LocalTime = localTime;
     const auto& program = *system.GpuProgram;
     const auto customSlots = static_cast<int32>(batch.ModelEvaluator->program().customSlotCount());
     const auto procedural = !system.ProceduralMaterial.IsEmpty();
@@ -553,7 +567,7 @@ bool FLiberaSpawnableRenderState::FImpl::PackCpuSprite(liberafx::SpawnableHost& 
                     {
                         auto& values = out.Materials[index];
                         out.Randoms[index] = values.standard[3];
-                        values.color[0] = values.color[1] = values.color[2] = values.color[3] = 1;
+                        SetLocalTime(values, out.LocalTime);
                     }
                     if (out.MaterialBytes)
                         FMemory::Memcpy(out.MaterialBytes.Get() + static_cast<SIZE_T>(offset) * sizeof(LiberaParticleMaterialValues),
@@ -620,6 +634,7 @@ FLiberaSpawnableRenderState::FImpl::FPreparedCpuSprite FLiberaSpawnableRenderSta
     copy.Instance = Instance;
     copy.System = System;
     copy.Count = Count;
+    copy.LocalTime = LocalTime;
     copy.bOk = bOk;
     copy.Particles = Particles;
     copy.Custom = Custom;
@@ -677,7 +692,8 @@ void FLiberaSpawnableRenderState::FImpl::PrepareCpuSprites(liberafx::SpawnableHo
             double context[16];
             DrawContext(effectToWorld, effectToWorld, context);
             auto error = FString{};
-            prepared.bOk = PackCpuSprite(host, *instance, system, batch, static_cast<int32>(count), context, prepared, error);
+            prepared.bOk = PackCpuSprite(host, *instance, system, batch, static_cast<int32>(count), context,
+                static_cast<float>(host.timeSnapshot().effectTime - instance->Started), prepared, error);
         }
     }
 }
@@ -691,6 +707,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Gpu);
     batch.bGpuSpritePrepared = true; // #256: prepared on the game's threads from the next shared frame on
     const auto procedural = !system.ProceduralMaterial.IsEmpty();
+    const auto localTime = instance.Procedural ? instance.Procedural->LocalTime() : 0.0f;
     // #256: the particles PrepareCpuSprites read and packed for this draw (variant 0 only; the LOD Fade variants of
     // a transition read their own), else read and pack them here.
     auto own = FPreparedCpuSprite{};
@@ -701,7 +718,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         const auto systemIndex = static_cast<int32>(&system - instance.Definition->CpuParticles.GetData());
         packed = PreparedCpuSprites.FindByPredicate([&](const FPreparedCpuSprite& item)
         {
-            return item.Instance == &instance && item.System == systemIndex && item.bOk && item.Count == count;
+            return item.Instance == &instance && item.System == systemIndex && item.bOk && item.Count == count &&
+                (!procedural || item.LocalTime == localTime);
         });
     }
     const auto perView = placementViews.IsSplit();
@@ -715,7 +733,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         auto* host = Owner.RenderHost();
         auto error = FString{};
         if (!host) return Fail(TEXT("CPU Sprite Render Graph input read failed."));
-        if (!PackCpuSprite(*host, instance, system, batch, count, context, own, error)) return Fail(error);
+        if (!PackCpuSprite(*host, instance, system, batch, count, context, localTime, own, error)) return Fail(error);
         packed = &own;
     }
     else if (!packed->bBounds && system.Placement.BoundsMode != ELiberaBoundsMode::Fixed &&
@@ -724,7 +742,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         // Prepared without the Draw Matrix (its Position is not the particle's own): the box needs this frame's context.
         auto* host = Owner.RenderHost();
         auto error = FString{};
-        if (!host || !PackCpuSprite(*host, instance, system, batch, count, context, own, error))
+        if (!host || !PackCpuSprite(*host, instance, system, batch, count, context, localTime, own, error))
             return Fail(error.IsEmpty() ? FString(TEXT("CPU Sprite Render Graph input read failed.")) : error);
         packed = &own;
     }

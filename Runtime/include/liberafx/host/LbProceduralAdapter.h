@@ -209,6 +209,8 @@ public:
     }
     auto operations() const -> const std::vector<LiberaProceduralPixelOperation>& { return operations_; }
     auto definition() const -> const Definition& { return definition_; }
+    // A pixel program that reads the local time (known from initialize on).
+    auto usesTime() const -> bool { return usesTime_ != 0; }
 private:
     auto validTextureSlots() const -> bool
     {

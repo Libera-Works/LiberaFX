@@ -26,12 +26,15 @@
 // one of them hidden. The shared effect world batches them (fewer batches than drawn effects); then time stops (0x) and
 // the capture with batching on must equal the capture of the same frame with libera.Render.BatchDraws 0 (each effect
 // its own primitive) within the pixel tolerance, the hidden effect drawn in neither. Needs a real RHI.
+// #300: comparison/engine-fountain-time-1k.lfxp, whose Procedural Material's colour is half the effect's local time,
+// started four frames apart (one stopped and played again): one batch all the same, each member with its own time; the
+// picture also equals the one whose time is a material parameter (libera.Render.TimePerParticle 0), which then splits.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaDrawBatchPixelTest, "Libera.Runtime.DrawBatching",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 namespace
 {
-bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path);
+bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool readsTime = false);
 }
 
 bool FLiberaDrawBatchPixelTest::RunTest(const FString&)
@@ -49,12 +52,13 @@ bool FLiberaDrawBatchPixelTest::RunTest(const FString&)
     }
     LiberaDrawBatchPixels(*this, FPaths::Combine(directory, TEXT(".."), TEXT("direct-sprite.lfxp")));
     LiberaDrawBatchPixels(*this, FPaths::Combine(directory, TEXT(".."), TEXT("samples"), TEXT("CpuFountain.lfxp")));
+    LiberaDrawBatchPixels(*this, FPaths::Combine(directory, TEXT(".."), TEXT("comparison"), TEXT("engine-fountain-time-1k.lfxp")), true);
     return !HasAnyErrors();
 }
 
 namespace
 {
-bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path)
+bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool readsTime)
 {
     const auto name = FPaths::GetCleanFilename(path);
     TArray<uint8> bytes;
@@ -66,6 +70,11 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path)
     if (!test.TestNotNull(TEXT("libera.Render.BatchDraws"), batching)) return false;
     const auto previous = batching->GetInt();
     ON_SCOPE_EXIT { batching->Set(previous, ECVF_SetByCode); };
+    auto* perParticle = IConsoleManager::Get().FindConsoleVariable(TEXT("libera.Render.TimePerParticle"));
+    if (!test.TestNotNull(TEXT("libera.Render.TimePerParticle"), perParticle)) return false;
+    const auto previousTime = perParticle->GetInt();
+    ON_SCOPE_EXIT { perParticle->Set(previousTime, ECVF_SetByCode); };
+    perParticle->Set(1, ECVF_SetByCode);
 
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
         .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
@@ -104,7 +113,7 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path)
         effect->EffectCameraOverride = camera;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
-        if (!test.TestEqual(*FString::Printf(TEXT("Play %d: %s"), index, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
+        if (!readsTime && !test.TestEqual(*FString::Printf(TEXT("Play %d: %s"), index, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
             return false;
         effects.Add(effect);
         actors.Add(actor);
@@ -158,6 +167,16 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path)
     };
 
     batching->Set(1, ECVF_SetByCode);
+    if (readsTime)
+    {
+        for (auto* effect : effects)
+        {
+            if (!test.TestEqual(*(TEXT("Play: ") + effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+            frames(4, false);
+        }
+        effects[2]->Stop();
+        if (!test.TestEqual(TEXT("Play again"), effects[2]->Play(), ELiberaRuntimeResult::Ok)) return false;
+    }
     frames(30, false);
     frames(2, true);
     auto batches = 0, members = 0;
@@ -165,6 +184,11 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path)
     test.AddInfo(FString::Printf(TEXT("%s, batching on: %d batches draw %d effect draws"), *name, batches, members));
     test.TestTrue(*(name + TEXT(": the effects share batches")), batches > 0 && members >= 2 * batches);
     test.TestTrue(*(name + TEXT(": the hidden effect is not a member")), members <= kLbEffects - 1);
+    if (readsTime)
+    {
+        test.TestEqual(*(name + TEXT(": effects of any age draw in one batch")), batches, 1);
+        test.TestEqual(*(name + TEXT(": every drawn effect is a member")), members, kLbEffects - 1);
+    }
     TArray<FFloat16Color> on;
     if (!test.TestTrue(TEXT("Read the batched capture"), read(on))) return false;
 
@@ -188,6 +212,27 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path)
     test.AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d differ (worst %.4f)"), *name, lit, different, worst));
     test.TestTrue(*(name + TEXT(": the effects are drawn")), lit > 40);
     test.TestTrue(*(name + TEXT(": batched and separate draws look the same")), different <= on.Num() / 500);
+    if (!readsTime) return true;
+
+    // The time as a material parameter: the reference picture, one draw per age.
+    batching->Set(1, ECVF_SetByCode);
+    perParticle->Set(0, ECVF_SetByCode);
+    frames(2, true);
+    LiberaCpuSpriteBatches::Stats(world, batches, members);
+    test.TestTrue(*(name + TEXT(": with the time in the material, effects of different ages do not share a batch")), batches > 1);
+    TArray<FFloat16Color> reference;
+    if (!test.TestTrue(TEXT("Read the reference capture"), read(reference))) return false;
+    different = 0;
+    worst = 0;
+    for (auto index = 0; index < on.Num(); ++index)
+    {
+        const auto a = FLinearColor(on[index]), b = FLinearColor(reference[index]);
+        const auto difference = FMath::Max3(FMath::Abs(a.R - b.R), FMath::Abs(a.G - b.G), FMath::Abs(a.B - b.B));
+        worst = FMath::Max(worst, difference);
+        if (difference > 0.02f) ++different;
+    }
+    test.AddInfo(FString::Printf(TEXT("%s: %d pixels differ from the time as a parameter (worst %.4f)"), *name, different, worst));
+    test.TestTrue(*(name + TEXT(": each effect shows its own time")), different <= on.Num() / 500);
     return true;
 }
 }

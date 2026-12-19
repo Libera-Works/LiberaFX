@@ -23,12 +23,17 @@ struct FLiberaProceduralScope::FImpl
 {
     struct FResource
     {
-        TStrongObjectPtr<UTexture2D> Program;
-        float LocalTime = 0;
+        // A material's pixel program: shared by every effect of the template while its inputs are constant (#300), else
+        // this resource's own, uploaded when a value changes.
+        std::shared_ptr<TStrongObjectPtr<UTexture2D>> Program;
+        bool bSharedProgram = false;
+        double LocalTime = 0;
         bool bReadsLodFade = false; // #285: the pixel program has the LOD Fade operation
         liberafx::procedural_adapter::Identity Key;
         std::shared_ptr<FResource> RetainedDependencies[4];
         TUniquePtr<liberafx::procedural_adapter::Resource> Native;
+        // The evaluated texture. A material's is made on the first request (GetResourceTexture, or a texture that reads
+        // it): a draw that runs the program in its pixels never needs it (#300).
         TUniquePtr<FLiberaProceduralGpu> Gpu;
         TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> Geometry;
         struct FUpload
@@ -58,6 +63,7 @@ struct FLiberaProceduralScope::FImpl
     TSharedPtr<FLiberaProceduralDefinition> Definition;
     std::map<FString, std::shared_ptr<FResource>> Resources;
     TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
+    float LocalTime = 0;
     // #162: effect space (metres, Y up) into the owner's host space with its real basis (axes and units per metre),
     // like every other conversion; the model transforms around these vertices come from the same basis.
     static FVector Convert(const liberafx::CoordinateBasis& basis, const float* value)
@@ -90,13 +96,27 @@ struct FLiberaProceduralScope::FImpl
         }
         return determinant < 0;
     }
-    static bool UploadProgram(FResource& resource)
+    // Makes resource's program: the shared one of its constant operations (#300), else its own.
+    static bool MakeProgram(FResource& resource)
     {
-        const auto& operations = resource.Native->operations();
+        const auto constant = liberafx::procedural_adapter::constantProgram(resource.Native->definition());
+        if (constant.empty()) return UploadProgram(resource, resource.Native->operations());
+        static auto programs = liberafx::procedural_adapter::StaticResourceCache<TStrongObjectPtr<UTexture2D>>{};
+        const auto* bytes = reinterpret_cast<const uint8*>(constant.data());
+        const auto key = liberafx::procedural_adapter::Identity(bytes, bytes + constant.size() * sizeof(constant[0]));
+        resource.Program = programs.find(key);
+        if (!UploadProgram(resource, constant)) return false;
+        resource.bSharedProgram = true;
+        programs.insert(key, resource.Program);
+        return true;
+    }
+    // Writes the operations into resource's own program texture (made when there is none). A shared one has them already.
+    static bool UploadProgram(FResource& resource, const std::vector<LiberaProceduralPixelOperation>& operations)
+    {
         resource.bReadsLodFade = std::any_of(operations.begin(), operations.end(),
             [](const LiberaProceduralPixelOperation& operation) { return operation.kind == LIBERA_PIXEL_LOD_FADE; });
         const auto texels = liberafx::procedural::materialProgramTexels(operations.data(), operations.size());
-        if (!resource.Program.IsValid())
+        if (!resource.Program)
         {
             auto* texture = UTexture2D::CreateTransient(4, 32, PF_A32B32G32R32F);
             if (!texture)
@@ -108,16 +128,45 @@ struct FLiberaProceduralScope::FImpl
             auto& mip = texture->GetPlatformData()->Mips[0];
             auto* data = mip.BulkData.Lock(LOCK_READ_WRITE);
             FMemory::Memcpy(data, texels.data(), sizeof(texels)); mip.BulkData.Unlock();
-            texture->UpdateResource(); resource.Program.Reset(texture);
+            texture->UpdateResource(); resource.Program = std::make_shared<TStrongObjectPtr<UTexture2D>>(texture);
         }
-        else
+        else if (resource.Revision != 0)
         {
             auto* bytes = new uint8[sizeof(texels)];
             FMemory::Memcpy(bytes, texels.data(), sizeof(texels));
             auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, 4, 32);
-            resource.Program->UpdateTextureRegions(0, 1, region, 64, 16, bytes,
+            (*resource.Program)->UpdateTextureRegions(0, 1, region, 64, 16, bytes,
                 [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
         }
+        return true;
+    }
+    // The evaluated texture of resource, made now when nothing asked before.
+    static bool EnsureTexture(FResource& resource, FString& error)
+    {
+        if (resource.Gpu) return true;
+        UTexture* textures[4]{};
+        for (auto i = 0; i < 4; ++i)
+        {
+            auto* dependency = resource.RetainedDependencies[i].get();
+            if (!dependency) continue;
+            if (!EnsureTexture(*dependency, error)) return false;
+            textures[i] = dependency->Gpu->GetTexture();
+        }
+        const auto& definition = resource.Native->definition();
+        auto gpu = MakeUnique<FLiberaProceduralGpu>();
+        if (!gpu->Initialize(definition.resolution, definition.pixel.operationCount, definition.pixel.outputRegister,
+                MakeArrayView(textures), error))
+        {
+            return false;
+        }
+        // Evaluated already this frame (or constant): the texture catches up; from here on Update keeps it.
+        const auto& operations = resource.Native->operations();
+        if (resource.Revision != 0 && !gpu->Update(operations.data(), operations.size(), resource.LocalTime))
+        {
+            error = TEXT("Procedural upload capacity is busy or unavailable.");
+            return false;
+        }
+        resource.Gpu = MoveTemp(gpu);
         return true;
     }
     bool Upload(FResource& resource)
@@ -234,22 +283,14 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             }
             else
             {
-                UTexture* textures[4]{};
                 for (auto i = 0; i < 4; ++i)
                 {
-                    if (!data.Textures[i].IsEmpty())
-                    {
-                        resource->RetainedDependencies[i] = Impl->Resources.at(data.Textures[i]);
-                        textures[i] = resource->RetainedDependencies[i]->Gpu->GetTexture();
-                    }
+                    if (data.Textures[i].IsEmpty()) continue;
+                    resource->RetainedDependencies[i] = Impl->Resources.at(data.Textures[i]);
+                    if (!FImpl::EnsureTexture(*resource->RetainedDependencies[i], error)) return false;
                 }
-                resource->Gpu = MakeUnique<FLiberaProceduralGpu>();
-                if (!resource->Gpu->Initialize(data.Native.resolution, data.Native.pixel.operationCount,
-                    data.Native.pixel.outputRegister, MakeArrayView(textures), error))
-                {
-                    return false;
-                }
-                if (phase == 2 && !FImpl::UploadProgram(*resource))
+                if (phase == 1 && !FImpl::EnsureTexture(*resource, error)) return false;
+                if (phase == 2 && !FImpl::MakeProgram(*resource))
                 {
                     error = TEXT("Cannot allocate procedural material program.");
                     return false;
@@ -268,6 +309,7 @@ bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& re
     {
         return true;
     }
+    Impl->LocalTime = static_cast<float>(time);
     for (auto phase = 0u; phase < 3; ++phase)
     {
         for (auto& [id, resource] : Impl->Resources)
@@ -283,7 +325,7 @@ bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& re
             }
             auto dirty = false;
             const auto result = resource->Native->update(read, time, dirty);
-            resource->LocalTime = static_cast<float>(time);
+            resource->LocalTime = time;
             if (result != LIBERA_OK)
             {
                 error = FString::Printf(TEXT("Procedural evaluation failed (%d)."), result);
@@ -300,16 +342,17 @@ bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& re
             if (dirty)
             {
                 const auto& operations = resource->Native->operations();
-                if (resource->Geometry ? !Impl->Upload(*resource) : !resource->Gpu->Update(operations.data(), operations.size(), time))
+                if (resource->Geometry ? !Impl->Upload(*resource)
+                    : resource->Gpu && !resource->Gpu->Update(operations.data(), operations.size(), time))
                 {
                     error = TEXT("Procedural upload capacity is busy or unavailable.");
                     return false;
                 }
-                if (resource->Program.IsValid() && !FImpl::UploadProgram(*resource))
+                ++resource->Revision;
+                if (resource->Program && !resource->bSharedProgram && !FImpl::UploadProgram(*resource, operations))
                 {
                     return false;
                 }
-                ++resource->Revision;
             }
         }
     }
@@ -335,21 +378,24 @@ bool FLiberaProceduralScope::IsEmptyModel(const FString& resourceId) const
 bool FLiberaProceduralScope::GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const
 {
     const auto found = Impl->Resources.find(resourceId);
-    if (found == Impl->Resources.end() || !found->second->Program.IsValid())
+    if (found == Impl->Resources.end() || !found->second->Program)
     {
         return false;
     }
     const auto& resource = *found->second;
     const auto& definition = resource.Native->definition();
-    output.Program = resource.Program.Get(); output.Count = definition.pixel.operationCount;
-    output.OutputRegister = definition.pixel.outputRegister; output.Time = resource.LocalTime; output.Emission = definition.emission;
+    output.Program = resource.Program->Get(); output.Count = definition.pixel.operationCount;
+    output.OutputRegister = definition.pixel.outputRegister; output.Emission = definition.emission;
+    // Zero when the program does not read it, so the time keeps no two materials apart.
+    output.Time = resource.Native->usesTime() ? static_cast<float>(resource.LocalTime) : 0;
     for (auto slot = 0; slot < 4; ++slot)
     {
         output.Textures[slot] = resource.RetainedDependencies[slot] ? resource.RetainedDependencies[slot]->Gpu->GetTexture() : LiberaProceduralMaterial::WhiteTexture();
     }
     return true;
 }
-bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material) const
+float FLiberaProceduralScope::LocalTime() const { return Impl->LocalTime; }
+bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material, bool timePerParticle) const
 {
     auto binding = FLiberaProceduralMaterialBinding{};
     if (!material || !GetMaterialBinding(resourceId, binding))
@@ -359,7 +405,8 @@ bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialIn
     material->SetTextureParameterValue(TEXT("PixelProgram"), binding.Program);
     material->SetScalarParameterValue(TEXT("PixelCount"), binding.Count);
     material->SetScalarParameterValue(TEXT("PixelOutput"), binding.OutputRegister);
-    material->SetScalarParameterValue(TEXT("PixelTime"), binding.Time);
+    material->SetScalarParameterValue(TEXT("PixelTime"),
+        timePerParticle && Impl->Resources.find(resourceId)->second->Native->usesTime() ? -1.0f : binding.Time);
     material->SetScalarParameterValue(TEXT("Emission"), binding.Emission);
     // #162: Depth / Camera Fade read host-unit depths; the master turns them into metres with the effect's basis.
     if (const auto* owner = Impl->Owner.Get())
@@ -381,8 +428,14 @@ UTexture* FLiberaProceduralScope::GetResourceTexture(const FString& resourceId) 
         return nullptr;
     }
     const auto found = Impl->Resources.find(resourceId);
-    if (found == Impl->Resources.end() || !found->second || !found->second->Gpu)
+    if (found == Impl->Resources.end() || !found->second || found->second->Geometry)
     {
+        return nullptr;
+    }
+    auto error = FString{};
+    if (!FImpl::EnsureTexture(*found->second, error))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a Procedural Material's texture: %s"), *error);
         return nullptr;
     }
     return found->second->Gpu->GetTexture();

@@ -145,7 +145,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
     auto error = FString{};
     const auto& views = LiberaDrawViews::Filter(); // #285: the first view's read serves the others
     if (views.Index > 0 && PerViewPacked && PerViewPacked->Count == count) packed = PerViewPacked->Copy();
-    else if (!host || !PackCpuSprite(*host, instance, system, batch, count, context, packed, error))
+    else if (!host || !PackCpuSprite(*host, instance, system, batch, count, context,
+        instance.Procedural ? instance.Procedural->LocalTime() : 0.0f, packed, error))
         return Fail(error.IsEmpty() ? FString(TEXT("CPU model Render Graph input read failed.")) : error);
     if (views.IsSplit() && views.Index == 0) PerViewPacked = packed.Copy();
     // Graph-driven material inputs (an Engine Model's material pins): this instance's source values.

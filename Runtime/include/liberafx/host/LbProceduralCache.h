@@ -6,24 +6,23 @@
 namespace liberafx::procedural_adapter {
 using Identity = std::vector<std::uint8_t>;
 
-// IDs, authoring labels and effect owners are deliberately absent. Equality is
-// checked against the complete bytes, so a hash collision never aliases output.
-inline auto staticIdentity(const Definition& definition) -> Identity
+// Writes an unwired resource's constant inputs into its modifiers or operations, as Resource::update does each frame. False
+// when an input is wired (its value is the effect's own) or the definition is not valid.
+inline auto foldConstants(const Definition& definition, std::vector<LiberaProceduralModelModifier>& modifiers,
+    std::vector<LiberaProceduralPixelOperation>& operations) -> bool
 {
     for (const auto& input : definition.inputs)
     {
         if (input.connected)
         {
-            return {};
+            return false;
         }
     }
-    auto modifiers = definition.modifiers;
-    auto operations = definition.operations;
     const auto blocks = definition.kind == 0 ? 4u : 3u;
     const auto stages = definition.kind == 0 ? modifiers.size() : operations.size();
     if (definition.inputs.size() != stages * blocks)
     {
-        return {};
+        return false;
     }
     for (auto i = std::size_t{}; i < definition.inputs.size(); ++i)
     {
@@ -33,9 +32,32 @@ inline auto staticIdentity(const Definition& definition) -> Identity
         float read4[4]{};
         if (read(definition.inputs[i], {}, read4) != LIBERA_OK)
         {
-            return {};
+            return false;
         }
         std::memcpy(values, read4, sizeof(read4));
+    }
+    return true;
+}
+
+// #300: the pixel operations of a Procedural Material (kind 2) whose inputs are all constant: the same for every effect
+// of the template and every frame, also when the program reads the local time (the draw passes that). Empty otherwise.
+inline auto constantProgram(const Definition& definition) -> std::vector<LiberaProceduralPixelOperation>
+{
+    auto modifiers = definition.modifiers;
+    auto operations = definition.operations;
+    if (definition.kind != 2 || !foldConstants(definition, modifiers, operations)) return {};
+    return operations;
+}
+
+// IDs, authoring labels and effect owners are deliberately absent. Equality is
+// checked against the complete bytes, so a hash collision never aliases output.
+inline auto staticIdentity(const Definition& definition) -> Identity
+{
+    auto modifiers = definition.modifiers;
+    auto operations = definition.operations;
+    if (!foldConstants(definition, modifiers, operations))
+    {
+        return {};
     }
     if (definition.kind == 0)
     {

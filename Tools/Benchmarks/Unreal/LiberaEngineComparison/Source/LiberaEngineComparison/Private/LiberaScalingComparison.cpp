@@ -16,6 +16,8 @@
 //     -ExecCmds="libera.Comparison.Scaling" -LiberaComparisonFixtures=<dir> -LiberaComparisonOutput=<dir>
 //     [-LiberaScalingCounts=10,100,500] [-LiberaScalingWarmSeconds=4] [-LiberaScalingFrames=300]
 //     [-LiberaScalingColumns=niagara,effects,points] [-LiberaScalingLive=1,1000] [-LiberaScalingToggle=<cvar>]
+//     [-LiberaScalingEffect=engine-fountain-scroll]  (the effects column's fixture without its size; each effect then runs at
+//      its own speed, so their ages differ. #300: with -LiberaScalingToggle=libera.Render.TimePerParticle -LiberaScalingLive=1000)
 //     [-LiberaScalingSampleStartCmd=stat+dumpave+-start+-ms=0.05 -LiberaScalingSampleEndCmd=stat+dumpave+-stop]
 // Writes <output>/unreal-scaling.csv and logs "Scaling:" lines; the game quits when done.
 
@@ -221,9 +223,14 @@ class FRunner
         }
         else if (config.Column == EColumn::Effects)
         {
-            auto* package = Package(FString::Printf(TEXT("engine-fountain-sim-%s"), size));
-            for (const auto& point : points)
-                if (package) SpawnLibera(world, package, point);
+            auto name = FString(TEXT("engine-fountain-sim"));
+            const auto chosen = FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingEffect="), name);
+            auto* package = Package(name + TEXT("-") + size);
+            for (auto index = 0; package && index < points.Num(); ++index)
+            {
+                auto* effect = SpawnLibera(world, package, points[index]);
+                if (chosen) effect->GetOwner()->CustomTimeDilation = 0.75f + 0.5f * index / points.Num();
+            }
         }
         else if (config.Column == EColumn::Points)
         {

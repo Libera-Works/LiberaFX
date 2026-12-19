@@ -215,6 +215,8 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         if (sprite)
         {
             evaluator->Code += TEXT("particle.color=InstanceColor;particle.standard=ParticleMaterialStandard(InstanceMisc.x,InstanceMisc.y,InstanceMisc.z);");
+            // #300: a negative PixelTime says that each particle carries its effect's local time (its values' unused colour).
+            evaluator->Code += TEXT("if(LocalTime<0.0)context.time=ParticleValues.Load(int3((particle.index%256u)*6u+1u,particle.index/256u,0)).x;");
             evaluator->Code += TEXT("particle.spriteCurrent=SpriteCurrent;particle.spriteNext=SpriteNext;particle.spriteTime=SpriteTime;");
             for (auto block = 2; block < 6; ++block)
             {

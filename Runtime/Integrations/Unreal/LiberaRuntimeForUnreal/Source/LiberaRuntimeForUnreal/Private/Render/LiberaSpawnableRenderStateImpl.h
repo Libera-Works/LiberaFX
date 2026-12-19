@@ -788,6 +788,7 @@ struct FLiberaSpawnableRenderState::FImpl
         const FInstance* Instance = nullptr;
         int32 System = -1;
         int32 Count = 0;
+        float LocalTime = 0; // of the effect, in every particle's material values (#300)
         bool bOk = false;
         TArray<uint32> Particles;
         TArray<float> Custom;
@@ -806,7 +807,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // #285: the packed particles of the CPU draw being built per view: read once, used by each of its views.
     TOptional<FPreparedCpuSprite> PerViewPacked;
     bool PackCpuSprite(liberafx::SpawnableHost& host, const FInstance& instance, const FCpuParticleDraw& system,
-        const LiberaCpuParticleRendering::FBatch& batch, int32 count, const double* context, FPreparedCpuSprite& out,
+        const LiberaCpuParticleRendering::FBatch& batch, int32 count, const double* context, float localTime, FPreparedCpuSprite& out,
         FString& error) const;
     void PrepareCpuSprites(liberafx::SpawnableHost& host);
     // #285 (LiberaSpawnableRenderCpuModelsGpu.cpp): a GPU chain frame from packed particles (moved out of it): the view,

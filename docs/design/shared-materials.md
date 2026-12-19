@@ -27,7 +27,7 @@ material as the reason they cannot.
 
 | Place | What it sets | Replacement |
 |---|---|---|
-| `MakeSpriteMaterial` (CPU, GPU sprites, GPU procedural models) | constant: white texture, soft particles, metres per unit, textures, input defaults. Per effect: procedural program, its time and textures | constant set → shared; procedural → §3.2 |
+| `MakeSpriteMaterial` (CPU, GPU sprites, GPU procedural models) | constant: white texture, soft particles, metres per unit, textures, input defaults. Per effect: procedural program, its time and textures | constant set → shared; procedural → §3.2 (CPU sprites done) |
 | `MakeModelMaterials` (CPU, GPU models) | constant: textures, input defaults. Per effect: wired inputs (`UpdateModelMaterialInputs`) | shared unless an input is wired; wired → own instance + reason (§6), or a named parameter |
 | `MakeDecalMaterial` | constant only (the colour is the component's `DecalColor`) | shared |
 | `MakeMetaballMaterial` (metaballs, ribbon surfaces) | constant, wired inputs, procedural | as sprites / models |
@@ -75,8 +75,13 @@ The pixel program, its textures and its time are per effect today.
   **local time** in the instance data of CPU sprites: lane y of the particle index vector (channel 21). Effects of one
   template started at different times therefore have the same batch key.
 - **Unreal and Godot** have no per-draw way to set a texture on a shared material. The program texture is built from the
-  package, so it becomes one per template (key: the operation bytes), and the local time goes to system channel **21**
-  too (22-31 stay reserved). Vector 5 is (particle index, local time, 0, 0): every writer fills all of it.
+  package, so it is one per template (key: the operation bytes) unless an input is connected. CPU sprites carry the
+  **local time** in their particle values: the x of the colour texel, which is free because a sprite's colour is the
+  Render Graph's, in the instance. The material's time parameter is then -1 ("read it per particle"); a time of 0 or
+  more is used as before (GPU sprites, slot draws). This needs no instance channel and no change to the instance writers
+  (the first plan was channel 21). A program that does not read the time gets 0.
+- The **evaluated texture** of a Procedural Material (its program drawn into a texture) is made only when something asks
+  for it: a draw that runs the program in its pixels never does, and it cost every time-reading effect a pass per frame.
 - In every engine, a texture another node generates per effect still keeps the draw apart, with the reason shown.
 
 **Views and LOD Fade** (#285, quality-lod.md §8.2.9) never make a material. The value of a view is outside it: Unity the
@@ -120,7 +125,7 @@ texture is a material parameter. One material for several draws therefore needs 
 - one channel texture per effect world, each draw owning a range of rows;
 - the draw's first row as an `instance uniform` (a per-node value, not a material parameter).
 
-This is the last Godot stage; until then such draws share the shader, not the material.
+This belongs to phase 2 of `draw-batching.md`; until then such draws share the shader, not the material.
 
 ## 4. Parameter lists
 
@@ -303,8 +308,8 @@ Render Output with a check box per name (*Pass to the material*), which edits `m
 5. The project's parameter list (project settings, MCP) and the converter's `parameters` command.
 6. LIBERA's own list (JSON), helper files and nodes per engine; channels 32-159 from the Render Graph; the list in the
    editor's settings window (not before values reach the engines, or it would edit something without effect).
-7. Unreal and Godot procedural materials (program per template, time in channel 21; regenerate the shipped masters with
-   the oldest supported Unreal). Godot per-world channel texture. Unity decals: a material per colour.
+7. Unreal and Godot procedural materials (program per template, time per particle; regenerate the shipped masters with
+   the oldest supported Unreal). Unity decals: a material per colour.
 8. Measurement for every stage (no case slower), docs EN/JA.
 
 **Progress** (2026-12-18). The first landing is stages 1-5. Stages 6 and 7 go on a new branch after it.
@@ -317,7 +322,7 @@ Render Output with a check box per name (*Pass to the material*), which edits `m
 | 4 `Unmerged` and shared material count in the statistics | done |
 | 5 Parameter list, top-level `owner`, MCP, `parameters` command | done |
 | 6 LIBERA's list, helper files and nodes, channels 32 and up, editor list | done: Sprite and Model Renderers, CPU and GPU, in the three engines |
-| 7 Unreal / Godot time per instance, Godot channel texture, Unity decal material per colour | not started |
+| 7 Unreal / Godot time per particle, Unity decal material per colour, one material for a view's copies | Unreal CPU sprites done |
 | 8 Measurement | for stages 2-4 and 6; again with 7 |
 
 **Measured** (2026-12-19, stages 2-4 against batch/11 before them; measure lock, Windows, D3D11 / D3D12, RX 6700 XT;

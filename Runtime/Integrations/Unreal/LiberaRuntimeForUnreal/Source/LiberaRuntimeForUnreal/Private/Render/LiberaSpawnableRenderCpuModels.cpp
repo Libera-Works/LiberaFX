@@ -84,8 +84,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuProceduralModel(const FInstanc
     }
     if (system.ProceduralMaterial.IsEmpty()) return true;
     auto* material = CastChecked<UMaterialInstanceDynamic>(batch.ModelMaterials[0].Get());
-    if (auto* texture = instance.Procedural->GetResourceTexture(system.ProceduralMaterial))
-        material->SetTextureParameterValue(TEXT("Texture"), texture);
     return instance.Procedural->BindMaterial(system.ProceduralMaterial, material) ||
         Fail(TEXT("Cannot bind a CPU model's Procedural Material."));
 }

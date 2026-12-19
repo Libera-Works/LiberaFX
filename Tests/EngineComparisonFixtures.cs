@@ -19,6 +19,8 @@ using LiberaFx.Services.Samples;
 //                                    effects of different ages share one draw and must each keep their own time
 //   engine-fountain-template.lfxp    #151 stage 0: the engine's Fountain template rebuilt at 10000/s
 //                                    (EngineComparisonTemplateFixture)
+//   engine-fountain-scroll-1k.lfxp   #300: sim-1k whose Procedural Material is a noise that scrolls with the effect's local
+//                                    time, the usual reason a material reads it (timings)
 //   engine-fountain-spec.json        the sample's values (lifetime, size, colour, velocity, gravity, curves, rates)
 //                                    that the engine-native fountains are built from
 internal static class EngineComparisonFixtures
@@ -72,6 +74,9 @@ internal static class EngineComparisonFixtures
             if (label == "1k")
                 File.WriteAllBytes(Path.Combine(directory, "engine-fountain-time-1k.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithTimeColor(variant))));
+            if (label == "1k")
+                File.WriteAllBytes(Path.Combine(directory, "engine-fountain-scroll-1k.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithScrollingNoise(variant))));
         }
         var saved = SharedPointNames.Current;
         SharedPointNames.Current = [new SharedPointName(PointsId, PointsName, [])];
@@ -194,6 +199,31 @@ internal static class EngineComparisonFixtures
                 new() { Register = 4, Channel = 2 }, new() { Register = 1, Channel = 3 },
             ],
         };
+        return WithMaterial(graph, recipe);
+    }
+
+    // Every colour channel = a noise of 4 x 4 cells that scrolls by one cell a second; alpha = the texture's.
+    static GraphSnapshot WithScrollingNoise(GraphSnapshot graph)
+    {
+        var noise = ProceduralResourceSchema.CreatePixel(9, 0); // Value Noise: tiling (x, y), scroll (x, y)
+        return WithMaterial(graph, new ProceduralRecipe
+        {
+            Operations =
+            [
+                new() { Id = new("30000000-0000-0000-0000-000000000005"), Kind = 30 }, // Texture Sample
+                noise with { Id = new("30000000-0000-0000-0000-000000000006"), Values = [4, 4, 0, 1, .. noise.Values.Skip(4)] },
+            ],
+            OutputRegister = 1,
+            OutputChannels =
+            [
+                new() { Register = 2, Channel = 0 }, new() { Register = 2, Channel = 1 },
+                new() { Register = 2, Channel = 2 }, new() { Register = 1, Channel = 3 },
+            ],
+        });
+    }
+
+    static GraphSnapshot WithMaterial(GraphSnapshot graph, ProceduralRecipe recipe)
+    {
         GraphSnapshot Rewrite(GraphSnapshot current) => current with { Nodes = current.Nodes.Select(node =>
         {
             node = node with { ChildGraph = node.ChildGraph is { } nested ? Rewrite(nested) : null };

@@ -175,8 +175,6 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 instance->GpuSpriteMaterials.IsValidIndex(index) && instance->GpuSpriteMaterials[index].IsValid())
             {
                 auto* material = instance->GpuSpriteMaterials[index].Get();
-                if (auto* texture = instance->Procedural->GetResourceTexture(model.Sprite.ProceduralMaterial))
-                    material->SetTextureParameterValue(TEXT("Texture"), texture);
                 instance->Procedural->BindMaterial(model.Sprite.ProceduralMaterial, material);
             }
             // #133: Fixed bounds follow the owner, Camera bounds (#128) the drawing camera; the CPU never measures GPU geometry.
