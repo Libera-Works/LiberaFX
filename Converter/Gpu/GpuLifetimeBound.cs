@@ -100,6 +100,7 @@ public static class GpuLifetimeBound
         private readonly Dictionary<string, Range[]> _values = new(StringComparer.Ordinal);
 
         public KernelGraph Kernel => kernel;
+        private IReadOnlyDictionary<string, Range[]> State => state;
 
         public Range[] Value(string id)
         {
@@ -115,97 +116,110 @@ public static class GpuLifetimeBound
 
         private static Range Lane(Range[] lanes, int lane) => lanes.Length == 1 ? lanes[0] : lane < lanes.Length ? lanes[lane] : Range.Zero;
 
-        private Range[] Evaluate(GpuNode node, int width)
+        private Range[] Evaluate(GpuNode node, int width) =>
+            Rules.TryGetValue(node.Op, out var rule) ? rule(this, node, width) : [Range.Any];
+
+        private Range[] Input(GpuNode node, int index) => Value(node.Inputs[index]);
+
+        private delegate Range[] Rule(Evaluation evaluation, GpuNode node, int width);
+
+        /// <summary>A rule that works lane by lane on the node's inputs.</summary>
+        private static Rule Each(Func<Func<int, Range>, Range> operation) => (evaluation, node, width) =>
         {
-            Range[] Each(Func<Func<int, Range>, Range> operation)
+            var inputs = node.Inputs.Select(evaluation.Value).ToArray();
+            return Enumerable.Range(0, width).Select(lane => operation(index => Lane(inputs[index], lane))).ToArray();
+        };
+        private static Rule Fixed(double low, double high) => (_, _, _) => [new(low, high)];
+        private static readonly Rule Unit = Fixed(0, 1), NotNegative = (_, _, _) => [Range.NotNegative], Circular = Fixed(-1.0001, 1.0001),
+            Exponential = Each(x => Wider(new(0, Math.Exp(x(0).High)))), Power = Each(x => Pow(x(0), x(1)));
+
+        /// <summary>
+        /// What is known about an operator's result (#319). An operator without a rule can give anything: noise, Fields,
+        /// Scene Depth, Point Set values, matrices, and every new operator until it gets one.
+        /// </summary>
+        private static readonly Dictionary<GpuOp, Rule> Rules = new()
+        {
+            [GpuOp.Constant] = (_, node, width) => Enumerable.Range(0, width).Select(lane =>
             {
-                var inputs = node.Inputs.Select(Value).ToArray();
-                return Enumerable.Range(0, width).Select(lane => operation(index => Lane(inputs[index], lane))).ToArray();
-            }
-            switch (node.Op)
+                var value = node.Value.Count == 1 ? node.Value[0] : lane < node.Value.Count ? node.Value[lane] : 0;
+                return new Range(value, value);
+            }).ToArray(),
+            [GpuOp.ReadAttribute] = (self, node, _) => self.State.TryGetValue(node.Attribute!, out var own) ? own.ToArray() : [Range.Any],
+            // Another particle, alive or not: an empty slot reads zero.
+            [GpuOp.ReadAttributeById] = (self, node, _) =>
+                self.State.TryGetValue(node.Attribute!, out var other) ? other.Select(lane => lane.Join(Range.Zero)).ToArray() : [Range.Any],
+            [GpuOp.ReadUniform] = (self, node, _) => [self.Uniform(node.Uniform)],
+            [GpuOp.Reroute] = (self, node, _) => self.Input(node, 0).ToArray(),
+            [GpuOp.Component] = (self, node, _) => [Lane(self.Input(node, 0), node.ComponentIndex ?? 0)],
+            [GpuOp.Compose] = (self, node, width) => node.Inputs.SelectMany(self.Value).Take(width).ToArray(),
+            [GpuOp.Select] = (self, node, width) =>
             {
-                case GpuOp.Constant:
-                    return Enumerable.Range(0, width).Select(lane =>
-                    {
-                        var value = node.Value.Count == 1 ? node.Value[0] : lane < node.Value.Count ? node.Value[lane] : 0;
-                        return new Range(value, value);
-                    }).ToArray();
-                case GpuOp.ReadAttribute: return state.TryGetValue(node.Attribute!, out var own) ? own.ToArray() : [Range.Any];
-                // Another particle, alive or not: an empty slot reads zero.
-                case GpuOp.ReadAttributeById:
-                    return state.TryGetValue(node.Attribute!, out var other) ? other.Select(lane => lane.Join(Range.Zero)).ToArray() : [Range.Any];
-                case GpuOp.ReadUniform: return [Uniform(node.Uniform)];
-                case GpuOp.Reroute: return Value(node.Inputs[0]).ToArray();
-                case GpuOp.Component: return [Lane(Value(node.Inputs[0]), node.ComponentIndex ?? 0)];
-                case GpuOp.Compose: return node.Inputs.SelectMany(Value).Take(width).ToArray();
-                case GpuOp.Select:
-                    var condition = Value(node.Inputs[0])[0];
-                    var (yes, no) = (Value(node.Inputs[1]), Value(node.Inputs[2]));
-                    return Enumerable.Range(0, width).Select(lane => condition == new Range(1, 1) ? Lane(yes, lane)
-                        : condition == Range.Zero ? Lane(no, lane) : Lane(yes, lane).Join(Lane(no, lane))).ToArray();
-                case GpuOp.Random or GpuOp.Frac or GpuOp.Saturate or GpuOp.Smoothstep or GpuOp.ReadParticleFound:
-                    return [node.Op == GpuOp.Frac ? new(0, 1) : Range.Unit];
-                case GpuOp.GreaterThan: return [Compare(Value(node.Inputs[1])[0], Value(node.Inputs[0])[0])];
-                case GpuOp.LessThan: return [Compare(Value(node.Inputs[0])[0], Value(node.Inputs[1])[0])];
-                case GpuOp.Sin or GpuOp.Cos or GpuOp.FSin or GpuOp.FCos or GpuOp.Sign or GpuOp.Normalize: return [new(-1.0001, 1.0001)];
-                // The elastic and back curves leave 0 to 1 by less than 0.5; t is clamped.
-                case GpuOp.Ease: return [new(-1, 2)];
-                case GpuOp.PointSetCount: return [Range.NotNegative];
-                case GpuOp.Add: return Each(x => new(x(0).Low + x(1).Low, x(0).High + x(1).High));
-                case GpuOp.Sub: return Each(x => new(x(0).Low - x(1).High, x(0).High - x(1).Low));
-                case GpuOp.Mul: return Each(x => Multiply(x(0), x(1)));
-                case GpuOp.Div: return Each(x => Divide(x(0), x(1)));
-                case GpuOp.Min: return Each(x => new(Math.Min(x(0).Low, x(1).Low), Math.Min(x(0).High, x(1).High)));
-                case GpuOp.Max: return Each(x => new(Math.Max(x(0).Low, x(1).Low), Math.Max(x(0).High, x(1).High)));
-                case GpuOp.Clamp:
-                    return Each(x => new(Math.Min(Math.Max(x(0).Low, x(1).Low), x(2).Low), Math.Min(Math.Max(x(0).High, x(1).High), x(2).High)));
-                case GpuOp.Lerp:
-                    return Each(x => x(2).Low >= 0 && x(2).High <= 1 ? x(0).Join(x(1))
-                        : Sum(x(0), Multiply(new(x(1).Low - x(0).High, x(1).High - x(0).Low), x(2))));
-                case GpuOp.Abs:
-                    return Each(x => x(0).Low >= 0 ? x(0) : new(x(0).High <= 0 ? -x(0).High : 0, Math.Max(-x(0).Low, x(0).High)));
-                case GpuOp.Floor: return Each(x => new(Math.Floor(x(0).Low), Math.Floor(x(0).High)));
-                case GpuOp.Ceil: return Each(x => new(Math.Ceiling(x(0).Low), Math.Ceiling(x(0).High)));
-                case GpuOp.Round: return Each(x => new(Math.Floor(x(0).Low), Math.Ceiling(x(0).High)));
-                case GpuOp.Mod:
-                    return Each(x =>
-                    {
-                        var limit = Math.Max(Math.Abs(x(1).Low), Math.Abs(x(1).High));
-                        return new(x(0).Low >= 0 ? 0 : Math.Max(-limit, x(0).Low), x(0).High <= 0 ? 0 : Math.Min(limit, x(0).High));
-                    });
-                case GpuOp.Sqrt: return Each(x => new(Math.Sqrt(Math.Max(0, x(0).Low)), Math.Sqrt(Math.Max(0, x(0).High))));
-                // A result that is not finite reads 0.
-                case GpuOp.Exp or GpuOp.FExp: return Each(x => Wider(new(0, Math.Exp(x(0).High))));
-                case GpuOp.Pow or GpuOp.FPow:
-                    return Each(x =>
-                    {
-                        var (a, b) = (x(0), x(1));
-                        if (!(a.Low > 0) && !(a.Low == 0 && b.Low >= 0) || !a.Finite || !b.Finite) return Range.Any;
-                        double[] corners = [Math.Pow(a.Low, b.Low), Math.Pow(a.Low, b.High), Math.Pow(a.High, b.Low), Math.Pow(a.High, b.High), 0];
-                        return Wider(new(corners.Min(), Math.Max(corners.Max(), a.Low == 0 && b.Low == 0 ? 1 : 0)));
-                    });
-                case GpuOp.Length:
-                    var vector = Value(node.Inputs[0]);
-                    return [Wider(new(0, Math.Sqrt(vector.Sum(lane => Math.Pow(Math.Max(Math.Abs(lane.Low), Math.Abs(lane.High)), 2)))))];
-                case GpuOp.Distance: return [Range.NotNegative];
-                case GpuOp.Dot:
-                    var (left, right) = (Value(node.Inputs[0]), Value(node.Inputs[1]));
-                    return [Enumerable.Range(0, Math.Max(left.Length, right.Length))
-                        .Select(lane => Multiply(Lane(left, lane), Lane(right, lane))).Aggregate(Range.Zero, Sum)];
-                case GpuOp.Remap:
-                    var (value, source, target) = (Value(node.Inputs[0])[0], Value(node.Inputs[1]), Value(node.Inputs[2]));
-                    var amount = Divide(new(value.Low - source[0].High, value.High - source[0].Low),
-                        new(source[1].Low - source[0].High, source[1].High - source[0].Low));
-                    return [amount.Low >= 0 && amount.High <= 1 ? target[0].Join(target[1])
-                        : Sum(target[0], Multiply(amount, new(target[1].Low - target[0].High, target[1].High - target[0].Low)))];
-                case GpuOp.FCurve:
-                    var table = node.CurveTable ?? (node.Curve ?? GpuCurveData.DefaultLinear()).Table();
-                    var levels = Enumerable.Range(0, table.Samples).Select(index =>
-                        (double)table.Lookup(table.TimeMin + (float)(index * (double)GpuCurveTable.SubSteps / table.StepsPerSecond))).ToArray();
-                    return [Wider(new(levels.Min(), levels.Max()))];
-                // Noise, Fields, Scene Depth, Point Set values, matrices: what they give is not known here.
-                default: return [Range.Any];
+                var condition = self.Input(node, 0)[0];
+                var (yes, no) = (self.Input(node, 1), self.Input(node, 2));
+                return Enumerable.Range(0, width).Select(lane => condition == new Range(1, 1) ? Lane(yes, lane)
+                    : condition == Range.Zero ? Lane(no, lane) : Lane(yes, lane).Join(Lane(no, lane))).ToArray();
+            },
+            [GpuOp.Random] = Unit, [GpuOp.Frac] = Unit, [GpuOp.Saturate] = Unit, [GpuOp.Smoothstep] = Unit, [GpuOp.ReadParticleFound] = Unit,
+            [GpuOp.GreaterThan] = (self, node, _) => [Compare(self.Input(node, 1)[0], self.Input(node, 0)[0])],
+            [GpuOp.LessThan] = (self, node, _) => [Compare(self.Input(node, 0)[0], self.Input(node, 1)[0])],
+            [GpuOp.Sin] = Circular, [GpuOp.Cos] = Circular, [GpuOp.FSin] = Circular, [GpuOp.FCos] = Circular,
+            [GpuOp.Sign] = Circular, [GpuOp.Normalize] = Circular,
+            // The elastic and back curves leave 0 to 1 by less than 0.5; t is clamped.
+            [GpuOp.Ease] = Fixed(-1, 2),
+            [GpuOp.PointSetCount] = NotNegative,
+            [GpuOp.Add] = Each(x => new(x(0).Low + x(1).Low, x(0).High + x(1).High)),
+            [GpuOp.Sub] = Each(x => new(x(0).Low - x(1).High, x(0).High - x(1).Low)),
+            [GpuOp.Mul] = Each(x => Multiply(x(0), x(1))),
+            [GpuOp.Div] = Each(x => Divide(x(0), x(1))),
+            [GpuOp.Min] = Each(x => new(Math.Min(x(0).Low, x(1).Low), Math.Min(x(0).High, x(1).High))),
+            [GpuOp.Max] = Each(x => new(Math.Max(x(0).Low, x(1).Low), Math.Max(x(0).High, x(1).High))),
+            [GpuOp.Clamp] = Each(x => new(Math.Min(Math.Max(x(0).Low, x(1).Low), x(2).Low), Math.Min(Math.Max(x(0).High, x(1).High), x(2).High))),
+            [GpuOp.Lerp] = Each(x => x(2).Low >= 0 && x(2).High <= 1 ? x(0).Join(x(1))
+                : Sum(x(0), Multiply(new(x(1).Low - x(0).High, x(1).High - x(0).Low), x(2)))),
+            [GpuOp.Abs] = Each(x => x(0).Low >= 0 ? x(0) : new(x(0).High <= 0 ? -x(0).High : 0, Math.Max(-x(0).Low, x(0).High))),
+            [GpuOp.Floor] = Each(x => new(Math.Floor(x(0).Low), Math.Floor(x(0).High))),
+            [GpuOp.Ceil] = Each(x => new(Math.Ceiling(x(0).Low), Math.Ceiling(x(0).High))),
+            [GpuOp.Round] = Each(x => new(Math.Floor(x(0).Low), Math.Ceiling(x(0).High))),
+            [GpuOp.Mod] = Each(x =>
+            {
+                var limit = Math.Max(Math.Abs(x(1).Low), Math.Abs(x(1).High));
+                return new(x(0).Low >= 0 ? 0 : Math.Max(-limit, x(0).Low), x(0).High <= 0 ? 0 : Math.Min(limit, x(0).High));
+            }),
+            [GpuOp.Sqrt] = Each(x => new(Math.Sqrt(Math.Max(0, x(0).Low)), Math.Sqrt(Math.Max(0, x(0).High)))),
+            // A result that is not finite reads 0.
+            [GpuOp.Exp] = Exponential, [GpuOp.FExp] = Exponential,
+            [GpuOp.Pow] = Power, [GpuOp.FPow] = Power,
+            [GpuOp.Length] = (self, node, _) => [Wider(new(0, Math.Sqrt(self.Input(node, 0)
+                .Sum(lane => Math.Pow(Math.Max(Math.Abs(lane.Low), Math.Abs(lane.High)), 2)))))],
+            [GpuOp.Distance] = NotNegative,
+            [GpuOp.Dot] = (self, node, _) =>
+            {
+                var (left, right) = (self.Input(node, 0), self.Input(node, 1));
+                return [Enumerable.Range(0, Math.Max(left.Length, right.Length))
+                    .Select(lane => Multiply(Lane(left, lane), Lane(right, lane))).Aggregate(Range.Zero, Sum)];
+            },
+            [GpuOp.Remap] = (self, node, _) =>
+            {
+                var (value, source, target) = (self.Input(node, 0)[0], self.Input(node, 1), self.Input(node, 2));
+                var amount = Divide(new(value.Low - source[0].High, value.High - source[0].Low),
+                    new(source[1].Low - source[0].High, source[1].High - source[0].Low));
+                return [amount.Low >= 0 && amount.High <= 1 ? target[0].Join(target[1])
+                    : Sum(target[0], Multiply(amount, new(target[1].Low - target[0].High, target[1].High - target[0].Low)))];
+            },
+            [GpuOp.FCurve] = (_, node, _) =>
+            {
+                var table = node.CurveTable ?? (node.Curve ?? GpuCurveData.DefaultLinear()).Table();
+                var levels = Enumerable.Range(0, table.Samples).Select(index =>
+                    (double)table.Lookup(table.TimeMin + (float)(index * (double)GpuCurveTable.SubSteps / table.StepsPerSecond))).ToArray();
+                return [Wider(new(levels.Min(), levels.Max()))];
             }
+        };
+
+        private static Range Pow(Range a, Range b)
+        {
+            if (!(a.Low > 0) && !(a.Low == 0 && b.Low >= 0) || !a.Finite || !b.Finite) return Range.Any;
+            double[] corners = [Math.Pow(a.Low, b.Low), Math.Pow(a.Low, b.High), Math.Pow(a.High, b.Low), Math.Pow(a.High, b.High), 0];
+            return Wider(new(corners.Min(), Math.Max(corners.Max(), a.Low == 0 && b.Low == 0 ? 1 : 0)));
         }
 
         private Range Uniform(string? name) => name switch
