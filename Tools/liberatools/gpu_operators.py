@@ -142,6 +142,10 @@ def render_input(item: dict) -> str:
     return result + ")"
 
 
+def render_outputs(item: dict) -> str:
+    return ", ".join(f'new("{output["id"]}", GpuType.{output["type"]})' for output in item["outputs"])
+
+
 def render_csharp(gpu: dict, pack: dict, pack_id: str) -> str:
     found = operators(gpu, pack)
     lines = [
@@ -164,10 +168,15 @@ def render_csharp(gpu: dict, pack: dict, pack_id: str) -> str:
               "    private static GpuOperationDescriptor[] BuiltIn() =>",
               "    ["]
     for item in found:
-        outputs = ", ".join(f'new("{output["id"]}", GpuType.{output["type"]})' for output in item["outputs"])
+        # Several outputs: a function of their own, so the few users of the list alone do not build all descriptors.
+        outputs = f'{item["id"]}Outputs()' if len(item["outputs"]) > 1 else f'[{render_outputs(item)}]'
         lines.append(f'        Op(GpuOp.{item["id"]}, "{pack_id}/{item["id"]}", {text(item["displayName"])}, {text(item["dslName"])}, '
                      f'{item["minInputs"]}, {item["maxInputs"]}, TypePolicy.{item["typePolicy"]},')
         inputs = [render_input(entry) for entry in item["inputs"]]
-        lines.append(f'            [{", ".join(inputs)}], [{outputs}]),')
-    lines += ["    ];", "}", ""]
+        lines.append(f'            [{", ".join(inputs)}], {outputs}),')
+    lines.append("    ];")
+    for item in found:
+        if len(item["outputs"]) > 1:
+            lines.append(f'    private static GpuOutputDescriptor[] {item["id"]}Outputs() => [{render_outputs(item)}];')
+    lines += ["}", ""]
     return "\n".join(lines)

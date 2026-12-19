@@ -255,10 +255,11 @@ public static partial class GpuOperationRegistry
         Op(GpuOp.CollideShape, "libera.nodes.gpu/CollideShape", "Collide Shape", "collideShape", 5, 5, TypePolicy.CollideShape,
             [In("position", GpuType.Float3, 0), In("velocity", GpuType.Float3, 0), In("settings", GpuType.Float3, [0.05, 0.5, 0.1]), In("center", GpuType.Float3, 0), In("size", GpuType.Float3, [0, 1, 0])], []),
         Op(GpuOp.DecomposeTransform, "libera.nodes.gpu/DecomposeTransform", "Decompose Transform", "decompose", 1, 4, TypePolicy.Decompose,
-            [In("matrix", GpuType.Matrix, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])], [new("position", GpuType.Float3), new("rotation", GpuType.Float3), new("scale", GpuType.Float3), new("valid", GpuType.Float), new("quaternion", GpuType.Float4)]),
+            [In("matrix", GpuType.Matrix, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])], DecomposeTransformOutputs()),
         Op(GpuOp.TransformPoint, "libera.nodes.gpu/TransformPoint", "Transform Point", "transformPoint", 2, 2, TypePolicy.MatrixTransform,
             [In("matrix", GpuType.Matrix, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), In("point", GpuType.Float3, 0)], [new("result", GpuType.Float3)]),
         Op(GpuOp.TransformDirection, "libera.nodes.gpu/TransformDirection", "Transform Direction", "transformDirection", 2, 2, TypePolicy.MatrixTransform,
             [In("matrix", GpuType.Matrix, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), In("direction", GpuType.Float3, 0)], [new("result", GpuType.Float3)]),
     ];
+    private static GpuOutputDescriptor[] DecomposeTransformOutputs() => [new("position", GpuType.Float3), new("rotation", GpuType.Float3), new("scale", GpuType.Float3), new("valid", GpuType.Float), new("quaternion", GpuType.Float4)];
 }

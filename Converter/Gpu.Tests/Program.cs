@@ -41,6 +41,16 @@ internal static partial class Program
     {
         try
         {
+            // First in this process: the descriptors are built once.
+            Run("packets, names and hashes do not build the operators' descriptors (#318)", () =>
+            {
+                Check(GpuOperatorNames.BuiltInPacketHash != 0 && GpuOperatorNames.Packs.Count == 1, "The packet hash and packs");
+                Check(GpuOperatorNames.FullName(GpuInstructionOpcode.Mul) == "libera.nodes.gpu/Mul", "An instruction's name");
+                Check(GpuOperationRegistry.DecomposeOutputs.Count == 5 && GpuOperationRegistry.DecomposeType(4) == GpuType.Float4, "Decompose outputs");
+                Check(!GpuOperationRegistry.Built, "None of them may build the descriptors");
+                Check(GpuOperationRegistry.Operations[GpuOp.DecomposeTransform].Outputs.Select(output => output.Id)
+                    .SequenceEqual(GpuOperationRegistry.DecomposeOutputs) && GpuOperationRegistry.Built, "The first operator builds them");
+            });
             Run("particle and uniform ABI", () =>
             {
                 Check(Marshal.SizeOf<LiberaGpuParticle>() == 80, "Particle stride");

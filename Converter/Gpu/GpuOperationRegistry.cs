@@ -52,16 +52,37 @@ public static partial class GpuOperationRegistry
     private static GpuInputDescriptor In(string id, GpuType type, double[] values, bool optional = false, double? min = null, double? max = null)
         => new(id, type, Array.AsReadOnly(values), optional, min, max);
 
-    public static IReadOnlyDictionary<GpuOp, GpuOperationDescriptor> Operations { get; } =
-        new ReadOnlyDictionary<GpuOp, GpuOperationDescriptor>(BuiltIn().ToDictionary(operation => operation.Op));
+    /// <summary>
+    /// The descriptors, built at the first use of an operator. Most effects have no GPU operator, so writing a packet,
+    /// its hash or an instruction's name must not come here (<see cref="Built"/>). This class has no static value of its
+    /// own with an initializer: each would build all of them.
+    /// </summary>
+    public static IReadOnlyDictionary<GpuOp, GpuOperationDescriptor> Operations => Table.Value;
+    /// <summary>Whether this process has built the descriptors; tests guard that a conversion without GPU operators does not.</summary>
+    public static bool Built { get; private set; }
+
+    private static class Table
+    {
+        public static readonly ReadOnlyDictionary<GpuOp, GpuOperationDescriptor> Value = Create();
+        private static ReadOnlyDictionary<GpuOp, GpuOperationDescriptor> Create()
+        {
+            Built = true;
+            return new(BuiltIn().ToDictionary(operation => operation.Op));
+        }
+    }
+
+    private static class Decompose
+    {
+        public static readonly GpuOutputDescriptor[] Outputs = DecomposeTransformOutputs();
+        public static readonly IReadOnlyList<string> Ids = Array.AsReadOnly(Outputs.Select(output => output.Id).ToArray());
+    }
 
     /// <summary>#182: Decompose Transform outputs (ComponentIndex), in the CPU node's port order: position, rotation (degrees), scale, valid, quaternion.</summary>
-    public static IReadOnlyList<string> DecomposeOutputs { get; } = Array.AsReadOnly(
-        Operations[GpuOp.DecomposeTransform].Outputs.Select(output => output.Id).ToArray());
+    public static IReadOnlyList<string> DecomposeOutputs => Decompose.Ids;
 
     /// <summary>The result type of a Decompose Transform output.</summary>
     public static GpuType DecomposeType(int selector) =>
-        Operations[GpuOp.DecomposeTransform].Outputs is var outputs && (uint)selector < (uint)outputs.Count ? outputs[selector].Type : GpuType.Float3;
+        (uint)selector < (uint)Decompose.Outputs.Length ? Decompose.Outputs[selector].Type : GpuType.Float3;
 
     public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)
     {

@@ -58,6 +58,8 @@ internal static class GpuProgramExportTests
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY")))
             throw new InvalidOperationException("--gpu-program-export needs LIBERAFX_NATIVE_TEST_LIBRARY (a fresh liberafx_native).");
 
+        DescriptorsOnlyWhenUsed(repositoryRoot!);
+
         // The exporter's default bindings: the packets, resource path and default Sprite Render Graph Core reads back.
         var program = GpuSamples.CreateEmitter() with { Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }] };
         var bundle = UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "/Game/FX/T_Spark.T_Spark" });
@@ -117,6 +119,26 @@ internal static class GpuProgramExportTests
         var result = libera_gpu_payload_read_program(oldBytes, (ulong)oldBytes.Length, out var rejected, message, (ulong)message.Length);
         Check(result != Ok && rejected == IntPtr.Zero, "the old SourceExport bundle envelope is rejected");
         Console.WriteLine("GPU program export: exported, white and gpu_export_bundle deliveries read through Core; the old bundle envelope is rejected.");
+    }
+
+    // #318: an effect without GPU operators writes packets (its sprites' Render Graphs), but must not pay for building the
+    // operators' descriptors. First in this process: they are built once.
+    private static void DescriptorsOnlyWhenUsed(string repositoryRoot)
+    {
+        Check(!GpuOperationRegistry.Built, "nothing before this test uses a GPU operator's descriptor");
+        var packages = Convert("ReferenceBeam");
+        Check(packages.Any(package => Encoding.UTF8.GetString(package.Bytes).Contains("libera.nodes.gpu/", StringComparison.Ordinal)),
+            "the effect writes GPU packets");
+        Check(!GpuOperationRegistry.Built, "converting an effect without GPU operators does not build the operators' descriptors");
+        Convert("GpuCurl100k");
+        Check(GpuOperationRegistry.Built, "a GPU Particle's operators build them");
+
+        IReadOnlyList<LiberaFx.Services.Assets.EnginePackageExport.EnginePackage> Convert(string name)
+        {
+            using var stream = new MemoryStream(File.ReadAllBytes(Path.Combine(repositoryRoot, "Assets", "Samples", name + ".lfxproj")));
+            var project = LiberaFx.Services.Project.ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+            return LiberaFx.Services.Assets.EnginePackageExport.Compile(project.Graph, name);
+        }
     }
 
     // #294: names in graphs and packages, and the refusals a user sees.

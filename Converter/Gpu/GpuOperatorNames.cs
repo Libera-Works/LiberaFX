@@ -21,8 +21,12 @@ public static class GpuOperatorNames
     /// <summary>Converts projects saved with bare names.</summary>
     public const string ConvertCommand = "python Tools/Convert-GpuOperatorNames.py <project or folder>";
 
-    private static readonly Dictionary<string, GpuOp> ByName =
-        GpuOperationRegistry.Operations.Values.ToDictionary(operation => operation.FullName, operation => operation.Op, StringComparer.Ordinal);
+    /// <summary>Built when the first name is read: a class of its own, so that the packet hash does not build the descriptors.</summary>
+    private static class Names
+    {
+        public static readonly Dictionary<string, GpuOp> Operators =
+            GpuOperationRegistry.Operations.Values.ToDictionary(operation => operation.FullName, operation => operation.Op, StringComparer.Ordinal);
+    }
 
     public static string FullName(GpuOp op) => GpuOperationRegistry.Operations.TryGetValue(op, out var operation) ? operation.FullName
         : throw new InvalidDataException($"GPU operator number {(int)op} has no name.");
@@ -34,14 +38,14 @@ public static class GpuOperatorNames
     public static bool TryParse(string? name, out GpuOp op, out string problem)
     {
         problem = "";
-        if (name is not null && ByName.TryGetValue(name, out op)) return true;
+        if (name is not null && Names.Operators.TryGetValue(name, out op)) return true;
         op = default;
         var slash = name?.IndexOf('/') ?? -1;
         problem = slash >= 0
             ? name!.StartsWith(Prefix, StringComparison.Ordinal)
                 ? $"'{name}' is not an operator of pack '{GpuBuiltInPack.Id}'."
                 : $"'{name}' needs node pack '{name[..slash]}', which is not installed."
-            : name is not null && ByName.ContainsKey(Prefix + name)
+            : name is not null && Names.Operators.ContainsKey(Prefix + name)
                 ? $"'{name}' has no pack name; this version stores '{Prefix}{name}'. Convert the file: {ConvertCommand}"
                 : $"'{name}' is not a GPU operator (expected '<pack>/<operator>').";
         return false;
