@@ -107,13 +107,18 @@ func _on_game_io_event(event: Dictionary) -> void:
 
 
 func _write_marker(path: String, contents: String) -> void:
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	# The test waits for the file and reads it at once: it appears complete, under its name, or not at all.
+	var unfinished := path + ".writing"
+	var file := FileAccess.open(unfinished, FileAccess.WRITE)
 	if file == null:
 		push_error("Could not write isolated Godot test marker: " + path)
 		quit(1)
 		return
 	file.store_string(contents)
 	file.close()
+	if DirAccess.rename_absolute(unfinished, path) != OK:
+		push_error("Could not finish isolated Godot test marker: " + path)
+		quit(1)
 
 
 func _fail(message: String) -> void:
