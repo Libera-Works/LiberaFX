@@ -894,7 +894,8 @@ internal static class Program
         }
         if (args is ["--viewer-discovery"])
         {
-            ViewerDiscoveryTests.RunAsync().GetAwaiter().GetResult();
+            InitializeIsolatedUi();
+            RunOnUiThread(ViewerDiscoveryTests.RunAsync(), TimeSpan.FromSeconds(45), "Viewer discovery checks timed out.");
             return;
         }
         if (args is ["--anything-search"])

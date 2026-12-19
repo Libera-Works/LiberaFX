@@ -150,11 +150,7 @@ internal static class GroupBoundaryTests
 
     private static void VerifyNativeBuiltinFanout(byte[] bytes, Guid source)
     {
-        var path = Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY");
-        if (string.IsNullOrEmpty(path))
-        {
-            return;
-        }
+        var path = TestEnvironment.NativeLibrary();
         var package = new SpawnableGroupPackage(bytes, []) { AutoDestroyWhenIdle = false };
         using (var limited = new NativeSpawnableSession(package, path, 2))
         {
@@ -171,11 +167,7 @@ internal static class GroupBoundaryTests
 
     private static void VerifyNativeFanout(SpawnableGroupPackage package, Guid source, Guid first, Guid second)
     {
-        var path = Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY");
-        if (string.IsNullOrEmpty(path))
-        {
-            return;
-        }
+        var path = TestEnvironment.NativeLibrary();
         package = package with { AutoDestroyWhenIdle = false };
         using (var limited = new NativeSpawnableSession(package, path, 4))
         {
@@ -747,11 +739,7 @@ internal static class GroupBoundaryTests
 
     private static void VerifyNativeNumeric(byte[] bytes, Guid target, double[]? expected = null)
     {
-        var path = Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY");
-        if (string.IsNullOrEmpty(path))
-        {
-            return;
-        }
+        var path = TestEnvironment.NativeLibrary();
         using var host = new NativeSpawnableSession(new SpawnableGroupPackage(bytes, []) { AutoDestroyWhenIdle = false }, path);
         host.Advance(0);
         var value = host.ReadRoot(target);
@@ -764,11 +752,7 @@ internal static class GroupBoundaryTests
 
     private static void VerifyNativeSignal(SpawnableGroupPackage package, Guid source)
     {
-        var path = Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY");
-        if (string.IsNullOrEmpty(path))
-        {
-            return;
-        }
+        var path = TestEnvironment.NativeLibrary();
         var malformed = package with { ParentBytecode = package.ParentBytecode[..^1] };
         var rejected = false;
         try

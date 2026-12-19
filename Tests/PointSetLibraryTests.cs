@@ -352,7 +352,8 @@ internal static class PointSetLibraryTests
     // Save as Point Set library, Use library, Make local in an Attribute graph: one undoable edit each, same compiled set.
     private static void EditorFlow(GraphSnapshot effect)
     {
-        if (Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is not { Length: > 0 } data) return;
+        var data = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is { Length: > 0 } root ? root
+            : throw new InvalidOperationException("Set an isolated absolute LIBERAFX_DATA_ROOT: the Point Set library is saved there.");
         var store = PointSetLibrary.Store(Path.Combine(Path.GetFullPath(data), "points-library-" + Guid.NewGuid().ToString("N")));
         var graph = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager()) { AutoDestroyWhenIdle = false };
         graph.History.Execute(new LiberaFx.Models.Commands.ReplaceGraphSnapshotCommand(graph, graph.CreateSnapshot(), effect));

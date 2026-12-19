@@ -347,7 +347,7 @@ func check() -> void:
     private static void CompileHlsl(IReadOnlyList<GeneratedShader> shaders)
     {
         // CI sets LIBERAFX_REQUIRE_DXC=1: there a missing compiler, or one without HLSL 2021, fails the suite
-        // instead of skipping the checks. Local runs without DXC still pass with a message.
+        // instead of skipping the checks. Local runs without DXC report a skip.
         var required = Environment.GetEnvironmentVariable("LIBERAFX_REQUIRE_DXC") == "1";
         var dxc = Environment.GetEnvironmentVariable("LIBERAFX_DXC");
         // The newest Windows Kit DXC: it also takes -HV 2021, the HLSL version Unreal SM6 compiles.
@@ -359,7 +359,7 @@ func check() -> void:
         if (!File.Exists(dxc))
         {
             Require(!required, "DXC not found, but LIBERAFX_REQUIRE_DXC=1 requires the HLSL compile checks (install a Windows Kit or set LIBERAFX_DXC).");
-            Console.WriteLine("DXC not found (set LIBERAFX_DXC); HLSL compile checks skipped.");
+            TestEnvironment.Skip("tool:dxc", "DXC not found (install a Windows Kit or set LIBERAFX_DXC); no HLSL output was compiled.");
             return;
         }
         Console.WriteLine("DXC: " + dxc);
@@ -373,7 +373,7 @@ func check() -> void:
             else
             {
                 Require(!required, $"{dxc} has no HLSL 2021, but LIBERAFX_REQUIRE_DXC=1 requires the Unreal SM6 language check.");
-                Console.WriteLine("DXC without HLSL 2021: the Unreal SM6 language version is not checked.");
+                TestEnvironment.Skip("tool:dxc-2021", "DXC without HLSL 2021: the Unreal SM6 language version is not checked.");
             }
         }
         var folder = Path.Combine(Path.GetTempPath(), "libera-shader-sdk-" + Environment.ProcessId);

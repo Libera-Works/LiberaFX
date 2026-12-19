@@ -31,7 +31,7 @@ internal static class GodotEditorPreviewTests
     {
         if (!OperatingSystem.IsWindows())
         {
-            Console.WriteLine("Godot editor preview SKIP: local discovery is Windows-only.");
+            TestEnvironment.Skip("platform:windows", "Local discovery is Windows-only.");
             return;
         }
         var probe = new TcpListener(IPAddress.Loopback, 0);

@@ -102,7 +102,8 @@ internal static class ParticleSpriteAnimationTests
     // copies follow; Make local keeps the copy; Use links an existing asset; every step is one undoable edit.
     private static void LibraryFlow(GraphWorkspaceViewModel graph, GraphNodeViewModel node, bool layered)
     {
-        if (Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is not { Length: > 0 } data) return;
+        var data = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is { Length: > 0 } root ? root
+            : throw new InvalidOperationException("Set an isolated absolute LIBERAFX_DATA_ROOT: the animation library is saved there.");
         var store = SpriteAnimationLibrary.Store(Path.Combine(Path.GetFullPath(data), "sprite-library-" + Guid.NewGuid().ToString("N")));
         Require(ParticleSpriteAuthoring.ReadLink(node) is null, "A renderer starts with a local animation.");
         var local = graph.CreateSnapshot();

@@ -232,12 +232,7 @@ public static class PolymorphicMathTests
 
     private static void VerifyNativeBroadcast()
     {
-        var path = Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY");
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            Console.WriteLine("Native broadcast checks skipped: set LIBERAFX_NATIVE_TEST_LIBRARY to the interop library.");
-            return;
-        }
+        var path = TestEnvironment.NativeLibrary();
         double[] Run(GraphWorkspaceViewModel graph, GraphNodeViewModel op)
         {
             using var host = new NativeSpawnableSession(SpawnableGroupPackage.Compile(graph.CreateSnapshot()), path);

@@ -98,11 +98,11 @@ internal static class MaterialParameterTests
     }
 
     // The converter's command: exit codes, --verify, unchanged files, nothing else touched. Run in this process, and once more
-    // through the published program when LIBERAFX_CONVERTER_EXE names it.
+    // through the converter program itself.
     public static void RunCommand(string root)
     {
         Command(Path.Combine(root, "command"), arguments => (ParametersCommand.Run(arguments[1..]), ""));
-        if (Environment.GetEnvironmentVariable("LIBERAFX_CONVERTER_EXE") is not { Length: > 0 } converter) return;
+        var converter = TestEnvironment.ConverterExecutable();
         Command(Path.Combine(root, "program"), arguments =>
         {
             var start = new ProcessStartInfo(converter) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };

@@ -238,8 +238,7 @@ internal static class PointSetViewerTests
 
             // The editor's native preview host gets the cached mesh: the burst starts on the floor (y = .5).
             root = root with { Nodes = root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = graph } : node).ToArray() };
-            var library = Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY");
-            if (string.IsNullOrEmpty(library)) return;
+            var library = LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath();
             using var session = new LiberaFx.Services.Preview.EditorNativeHostSession(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(root), library);
             session.Advance(0);
             var package = LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(root));

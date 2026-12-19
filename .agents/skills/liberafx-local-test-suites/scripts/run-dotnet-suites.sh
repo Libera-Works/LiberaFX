@@ -2,9 +2,14 @@
 # Run every .NET smoke suite except fixture writers and engine-bound switches.
 # Usage (from the repository root): run-dotnet-suites.sh <results-dir> [--switch ...]
 #   With switches after the results directory, only those run (Tools/Select-Tests.ps1 passes the
-#   switches of the selected features); without them, every suite runs.
+#   switches of the selected features); without them, every suite runs. A named switch is never dropped: one the test
+#   program does not have is reported as failed. A run that ran no suite fails (#305).
 # Env: LIBERAFX_TEST_BIN, LIBERAFX_PREVIEW_NATIVE_LIBRARY (LIBERAFX_NATIVE_TEST_LIBRARY defaults to it),
 #   LIBERAFX_DOTNET_JOBS (parallel suites, default 8; 1 = one at a time).
+# Built here when a suite that needs them runs: the converter (LIBERAFX_CONVERTER_EXE, unless it is set) and the sample
+#   extensions and inspectors. A failed build is a failure of the run.
+# Skips: a check the machine cannot run prints "LIBERA-SKIP {condition} reason" (Tests/TestEnvironment.cs); the end of the
+#   output counts and lists them.
 # Speed (#176): the slowest suites start first (dotnet-suite-times.txt next to this script; each run writes
 # <results-dir>/times.txt in the same format, copy it over to refresh), and --shader-sdk runs from the built
 # test binary alongside them instead of a `dotnet run` rebuild at the end.
@@ -22,22 +27,27 @@ export LIBERAFX_NATIVE_TEST_LIBRARY=${LIBERAFX_NATIVE_TEST_LIBRARY:-$LIBERAFX_PR
 jobs=${LIBERAFX_DOTNET_JOBS:-8}
 mkdir -p "$out"
 rm -rf -- "${out:?}/data" "${out:?}/samples"
-rm -f -- "${out:?}"/*.log "${out:?}/summary.txt" "${out:?}/parallel.txt"
+rm -f -- "${out:?}"/*.log "${out:?}/summary.txt" "${out:?}/parallel.txt" "${out:?}/unknown.txt"
 
 # --vm-ir-* are measurement tools (#270) that write into a folder they are given; they are not tests.
-# The live-game suites that take an isolated artifacts directory (suite_args passes one); the other live-game
-# switches write fixtures for engine runs.
-dir_switches="--live-game-asset-override --live-game-editor-ui"
-all=$( (grep -o '"--[a-z0-9-]*"' Tests/Program.cs | tr -d '"' |
+# Suites the name filter below would leave out although they are tests (suite_args passes the folders they take); the
+# other live-game switches write fixtures for engine runs.
+extra_switches="--live-game-asset-override --live-game-editor-ui --viewer-discovery --crash-report-extension --field-ui-review --matrix-ui-review"
+known=$(grep -o '"--[a-z0-9-]*"' Tests/Program.cs | tr -d '"' | sort -u)
+all=$( (printf '%s\n' "$known" |
     grep -v "fixture\|save-sample\|godot\|unity\|unreal\|viewer-discovery\|real-rhi\|live-game\|write-authoring\|inspector-plugins-\|breakpoint\|engine-parity\|ui-review\|audit\|crash-report-extension\|regenerate\|past-assets-\|^--vm-ir-\|^--shader-sdk$\|^--all-documentation$";
-    printf '%s\n' $dir_switches) | sort -u)
+    printf '%s\n' $extra_switches) | sort -u)
 if [ $# -gt 0 ]; then
   selected=$(printf '%s\n' "$@" | sort -u)
   shader=$(printf '%s\n' "$selected" | grep -c '^--shader-sdk$')
-  switches=$(printf '%s\n' "$selected" | grep -v '^--shader-sdk$' | grep -Fx -f <(printf '%s\n' $all))
+  switches=$(printf '%s\n' "$selected" | grep -v '^--shader-sdk$' | grep -Fx -f <(printf '%s\n' "$known"))
+  unknown=$(printf '%s\n' "$selected" | grep -vFx -f <(printf '%s\n' "$known"))
 else
   shader=1
   switches=$all
+  unknown=
+  echo "not run here (fixture writers, tools and engine-bound switches):" \
+    $(printf '%s\n' "$known" | grep -v '^--shader-sdk$' | grep -vFx -f <(printf '%s\n' $all))
 fi
 
 win() { cygpath -w "$1" 2>/dev/null || echo "$1"; }
@@ -50,10 +60,11 @@ suite_args() {
   case $sw in
     --all-documentation|--*-documentation|--authored-lifecycle|--authored-quality|--emission-graphs|\
     --fireworks-lifecycle|--model-draw|--model-material-animation|--standard-modules-ui|\
-    --live-game-asset-override|--live-game-editor-ui)
+    --live-game-asset-override|--live-game-editor-ui|--field-ui-review|--matrix-ui-review)
       printf '%s\n' "$(win "$dir")\\output" ;;
     --spawnable-package-binary) printf '%s\n' "$(win "$dir")\\output\\spawnable.lfxp" ;;
     --extension-host) printf '%s\n' "$(win "$out/samples/add-comment")" ;;
+    --crash-report-extension) printf '%s\n' "$(win "$out/samples/redmine-crash")" ;;
   esac
 }
 
@@ -92,12 +103,24 @@ parallel=$(for sw in $parallel; do
 serial=$(printf '%s\n' $switches | grep -Fx -f <(printf '%s\n' $serial_switches))
 
 started=$SECONDS
-# --extension-host loads a real extension package: the Add Comment sample, built once before the suites start.
-if printf '%s\n' $switches | grep -qx -- --extension-host; then
-  dotnet build Samples/Extensions.AddComment/Extensions.AddComment.csproj -c Release \
-    -o "$(win "$out/samples/add-comment")" > "$out/extension-sample-build.log" 2>&1 ||
-    echo "extension sample build failed: see $out/extension-sample-build.log" >&2
+for sw in $unknown; do echo "1 $sw" >> "$out/unknown.txt"; done
+# Programs and packages the suites load, built once before they start.
+build_for() {  # build_for "--switch ..." <name> <project>
+  printf '%s\n' $switches | grep -qFx -f <(printf '%s\n' $1) || return 0
+  dotnet build "$3" -c Release -o "$(win "$out/samples/$2")" > "$out/build-$2.log" 2>&1 && return 0
+  echo "$2 build failed: see $out/build-$2.log" >&2
+  echo "1 build-$2" >> "$out/unknown.txt"
+}
+if [ -z "${LIBERAFX_CONVERTER_EXE:-}" ]; then
+  build_for "--effect-binary --resource-identity --project-settings" converter Tools/Converter/LiberaFx.Converter.csproj
+  LIBERAFX_CONVERTER_EXE=$(win "$out/samples/converter/LiberaFxConverter.exe")
+  export LIBERAFX_CONVERTER_EXE
 fi
+build_for --extension-host add-comment Samples/Extensions.AddComment/Extensions.AddComment.csproj
+build_for --crash-report-extension redmine-crash Samples/Extensions.RedmineCrash/Extensions.RedmineCrash.csproj
+build_for --inspector-plugins inspector-rgb Samples/Inspector.ColorRgb/Inspector.ColorRgb.csproj
+build_for --inspector-plugins inspector-hsv Samples/Inspector.ColorHsv/Inspector.ColorHsv.csproj
+export LIBERAFX_INSPECTOR_RGB_PACKAGE=$(win "$out/samples/inspector-rgb") LIBERAFX_INSPECTOR_HSV_PACKAGE=$(win "$out/samples/inspector-hsv")
 # The shader SDK suite runs alongside the others: the built test binary finds the repository from the working
 # directory (the repository root) and compiles the HLSL outputs on its own threads.
 if [ "$shader" -gt 0 ]; then
@@ -148,10 +171,20 @@ while read -r status sw _; do
     fi
   fi
 done < "$out/parallel.txt"
+if [ ! -s "$out/summary.txt" ]; then
+  echo "1 (no suite ran)" >> "$out/summary.txt"
+fi
+if [ -f "$out/unknown.txt" ]; then
+  # A build that failed, or a switch Tests/Program.cs does not have.
+  cat "$out/unknown.txt" >> "$out/summary.txt"
+fi
 
 awk '$3 ~ /s$/ { t = $3; sub(/s$/, "", t); print t, $2 }' "$out/parallel.txt" | sort -rn > "$out/times.txt"
 echo "suites: $(wc -l < "$out/summary.txt") in $((SECONDS - started))s with $jobs jobs"
 echo "parallel-only:"
 grep "parallel-only" "$out/summary.txt" || echo none
+skips=$(cd "$out" && grep -H 'LIBERA-SKIP' ./*.log 2>/dev/null | grep -v '\.parallel\.log:' | sed 's#^\./##; s#\.log:# #')
+echo "skipped checks: $(printf '%s' "$skips" | grep -c .)"
+[ -z "$skips" ] || printf '%s\n' "$skips"
 echo "failures:"
 grep -v "^0 " "$out/summary.txt" || echo none

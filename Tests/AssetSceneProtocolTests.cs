@@ -178,7 +178,7 @@ internal static class AssetSceneProtocolTests
 
     private static async Task VerifyLocalDiscoveryAsync()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) { TestEnvironment.Skip("platform:windows", "Local discovery uses Windows named pipes."); return; }
         var name = PreviewDiscoveryPipe.Prefix + Environment.ProcessId + ".test." + Guid.NewGuid().ToString("N");
         var token = new string('c', 64);
         const string pem = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";

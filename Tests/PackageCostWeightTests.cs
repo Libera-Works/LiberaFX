@@ -32,17 +32,12 @@ internal static class PackageCostWeightTests
         Require(none.Length == bytes.Length - sizeof(ulong) && SpawnableGroupPackageBinary.Deserialize(none).CostWeight == 0,
             "Without a weight the flag and its 8 bytes are left out.");
         // The C ABI statistics (LiberaEffectStatistics.scheduleWeight) and the MCP report carry it to the user.
-        if (new[] { "LIBERAFX_NATIVE_TEST_LIBRARY", "LIBERAFX_PREVIEW_NATIVE_LIBRARY" }
-                .Select(Environment.GetEnvironmentVariable).FirstOrDefault(path => !string.IsNullOrEmpty(path)) is { } library)
-        {
-            var report = EffectStatisticsMeasurement.Measure(fountain, library, 0.1);
-            Require(report.Last.ScheduleWeight == package.CostWeight && report.Last.ScheduleWork > 0,
-                $"The native statistics carry the weight ({report.Last.ScheduleWeight}, work {report.Last.ScheduleWork}).");
-            var json = System.Text.Json.JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(report));
-            Require(json.Contains($"\"Weight\":{package.CostWeight}") || json.Contains($"\"weight\":{package.CostWeight}"),
-                "libera_statistics reports the weight: " + json[..Math.Min(json.Length, 400)]);
-        }
-        else Console.WriteLine("  (no native library set: the statistics check is skipped)");
+        var report = EffectStatisticsMeasurement.Measure(fountain, TestEnvironment.NativeLibrary(), 0.1);
+        Require(report.Last.ScheduleWeight == package.CostWeight && report.Last.ScheduleWork > 0,
+            $"The native statistics carry the weight ({report.Last.ScheduleWeight}, work {report.Last.ScheduleWork}).");
+        var json = System.Text.Json.JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(report));
+        Require(json.Contains($"\"Weight\":{package.CostWeight}") || json.Contains($"\"weight\":{package.CostWeight}"),
+            "libera_statistics reports the weight: " + json[..Math.Min(json.Length, 400)]);
         Console.WriteLine($"PASS package cost weight (CpuFountain {package.CostWeight}, capacity {capacity})");
     }
 

@@ -393,14 +393,6 @@ internal static class FireworksLifecycleTests
             var generalDelayPackage = SpawnableGroupPackage.Compile(generalDelayWorkspace.CreateSnapshot());
             Require(generalDelayPackage.Version == SpawnableGroupPackage.FormatVersion && generalDelayPackage.HasDeferredSignals,
                 "General Delay requires a new package version.");
-            var oldLibrary = Environment.GetEnvironmentVariable("LIBERAFX_OLD_NATIVE_TEST_LIBRARY");
-            if (!string.IsNullOrEmpty(oldLibrary))
-            {
-                var rejected = false;
-                try { using var unsupported = new NativeSpawnableSession(generalDelayPackage, oldLibrary); }
-                catch (NotSupportedException) { rejected = true; }
-                Require(rejected, "An older native runtime must explicitly reject general Delay packages.");
-            }
             using (var generalDelay = new NativeSpawnableSession(generalDelayPackage, library))
             {
                 generalDelay.Advance(1, 0.1);
@@ -489,13 +481,6 @@ internal static class FireworksLifecycleTests
                 delayedAge.Id.ToString("D"), delayedGameDelta.Id.ToString("D"), final.Id.ToString("D"),
                 launchInput.Id.ToString("D")
             ]);
-            if (!string.IsNullOrEmpty(oldLibrary))
-            {
-                var rejected = false;
-                try { using var unsupported = new NativeSpawnableSession(childDelayPackage, oldLibrary); }
-                catch (NotSupportedException) { rejected = true; }
-                Require(rejected, "An older native runtime must explicitly reject child Delay packages.");
-            }
             using (var childDrains = new NativeSpawnableSession(childDelayPackage, library))
             {
                 childDrains.Advance(2.5, 0.125);

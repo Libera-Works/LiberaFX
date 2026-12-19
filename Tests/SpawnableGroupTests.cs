@@ -208,12 +208,7 @@ internal static class SpawnableGroupTests
 
     private static void VerifyNative(SpawnableGroupPackage package, Guid signal, Guid input, Guid color, Guid capturedTime, Guid time)
     {
-        var path = Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY");
-        if (string.IsNullOrEmpty(path))
-        {
-            Console.WriteLine("Native Spawnable Group check skipped; set LIBERAFX_NATIVE_TEST_LIBRARY.");
-            return;
-        }
+        var path = TestEnvironment.NativeLibrary();
         var template = package.Templates.Single();
         var inputs = template.Inputs.ToArray();
         inputs[0] = inputs[0] with { Width = 2 };

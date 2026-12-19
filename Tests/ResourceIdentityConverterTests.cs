@@ -6,15 +6,12 @@ using LiberaFx.Models.Project;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
 
-// Set LIBERAFX_CONVERTER_EXE to an isolated, prebuilt converter executable to run this suite.
+// Runs the converter program (TestEnvironment.ConverterExecutable).
 internal static class ResourceIdentityConverterTests
 {
     public static void Run()
     {
-        var executable = Environment.GetEnvironmentVariable("LIBERAFX_CONVERTER_EXE");
-        if (string.IsNullOrEmpty(executable)) { Console.WriteLine("Resource converter CLI check skipped: no executable supplied."); return; }
-        if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable))
-            throw new InvalidOperationException("LIBERAFX_CONVERTER_EXE must identify a prebuilt executable.");
+        var executable = TestEnvironment.ConverterExecutable();
         var directory = Path.Combine(Path.GetTempPath(), "liberafx-resource-converter-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
@@ -30,6 +27,7 @@ internal static class ResourceIdentityConverterTests
             var binding = new OpaqueBinding("unreal.object-path", "/Game/Mesh/Mesh.Mesh");
             var drawId = Guid.NewGuid();
             var drawChild = DirectDrawSchema.CreateModelChild(out var modelPin, out _);
+            var stateId = Guid.NewGuid();
             var project = new LiberaFxProjectDocument
             {
                 FormatVersion = 1,
@@ -41,7 +39,10 @@ internal static class ResourceIdentityConverterTests
                     ]),
                     new(Guid.NewGuid(), "Value", "Float", 100, 0),
                     new(drawId, "Draw", DirectDrawSchema.KindName, 400, 0, ChildGraph: drawChild)],
-                Connections = [new(nodeId, drawId, modelPin, "value")]
+                Connections = [new(nodeId, drawId, modelPin, "value")],
+                // Every project file has a history; the converter reads the graph above, not this entry.
+                History = new(stateId, stateId, Guid.NewGuid(), 1,
+                    [new(stateId, null, null, "Start", "Main", false, new GraphSnapshot([], []))])
             };
             File.WriteAllBytes(input, JsonSerializer.SerializeToUtf8Bytes(project));
             var inputBefore = File.ReadAllBytes(input);
@@ -80,23 +81,27 @@ internal static class ResourceIdentityConverterTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    private static string lastError = "";   // what the last converter run wrote to stderr
+
     private static int Invoke(string executable, string directory, IEnumerable<string> arguments)
     {
-        var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true };
+        var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
         start.Environment["LIBERAFX_DATA_ROOT"] = Path.Combine(directory, "data");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start converter.");
+        var error = process.StandardError.ReadToEndAsync();
         if (!process.WaitForExit(30000))
         {
             process.Kill(entireProcessTree: true);
             process.WaitForExit();
             throw new InvalidOperationException("Converter timed out.");
         }
+        lastError = error.GetAwaiter().GetResult();
         return process.ExitCode;
     }
 
     private static void Require(bool condition, string message)
     {
-        if (!condition) throw new InvalidOperationException(message);
+        if (!condition) throw new InvalidOperationException($"{message} Converter: {lastError}");
     }
 }

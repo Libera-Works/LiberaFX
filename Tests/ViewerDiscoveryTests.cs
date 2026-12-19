@@ -10,7 +10,7 @@ internal static class ViewerDiscoveryTests
     {
         if (!OperatingSystem.IsWindows())
         {
-            Console.WriteLine("Viewer discovery checks require Windows.");
+            TestEnvironment.Skip("platform:windows", "Viewer discovery uses Windows named pipes.");
             return;
         }
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));

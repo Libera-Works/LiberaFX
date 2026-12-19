@@ -324,11 +324,7 @@ internal static class GroupExposedInterfaceTests
 
     private static void VerifyNativeVector(byte[] bytes, Guid target, double[] expected)
     {
-        var path = Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY");
-        if (string.IsNullOrEmpty(path))
-        {
-            return;
-        }
+        var path = TestEnvironment.NativeLibrary();
         using var host = new NativeSpawnableSession(new SpawnableGroupPackage(bytes, []) { AutoDestroyWhenIdle = false }, path);
         host.Advance(2);
         var value = host.ReadRoot(target);

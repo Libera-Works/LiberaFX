@@ -158,11 +158,7 @@ public static class RenderTargetTests
         foreach (var start in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
             for (var directory = new DirectoryInfo(start); directory is not null && root is null; directory = directory.Parent)
                 if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) root = directory.FullName;
-        if (root is null)
-        {
-            Console.WriteLine("Render target engine copies not checked: run from the repository to compare them.");
-            return;
-        }
+        if (root is null) throw new InvalidOperationException("Run from the repository: the engines' copies of the render target list are compared there.");
         var source = File.ReadAllText(Path.Combine(root, "Assets", "RenderTargets", "RenderTargets.json")).ReplaceLineEndings("\n");
         foreach (var copy in new[] { Path.Combine("Runtime", "Integrations", "Unreal", "LiberaRuntimeForUnreal", "Resources", "RenderTargets.json"),
                      Path.Combine("Runtime", "Integrations", "Godot", "RenderTargets.json"),
