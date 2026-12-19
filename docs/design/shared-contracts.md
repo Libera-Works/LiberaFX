@@ -424,11 +424,13 @@ The CPU side stays on the custom node ABI.
 
 **As built for the built-in pack (#318):** `Converter/Gpu.Nodes/operators.json`.
 
-- Fields per operator: `id`, `displayName`, `dslName`, `typePolicy`, `inputs`, `minInputs`, `maxInputs`, `outputs`, `comment`.
+- Fields per operator: `id`, `displayName`, `dslName`, `typePolicy`, `inputs`, `minInputs`, `maxInputs`, `outputs`, `renderGraph`,
+  `renderNodes`, `comment`.
   What is left out has a default: the names follow from the id, the input counts from `inputs`, and an input's `default` is 0
   (Matrix: identity; one number fills every component). An unknown field is an error.
 - `outputs` is given only where the type does not follow from the inputs. The type policies read it, so Curl Noise and FBM share one
   policy without naming either.
+- `renderGraph: true` (#320): a GPU Render Graph may use the operator.
 - `renderNodes` (#319) names the Render Graph nodes that are exactly this operator, as a node kind, or `{ "node", "inputs" }` when
   the operator takes the node's input ports in another order. A node that is several operators is one entry in
   `Services/Gpu/GpuRenderGraph.Nodes.cs`. A new operator therefore needs no change in a switch of the Render Graph. The link is
@@ -446,13 +448,17 @@ The CPU side stays on the custom node ABI.
 **Handlers of the built-in operators (#321, #322):** converter-internal classes, one per group of operators.
 
 - A **lowering handler** (`GpuLowering.cs`) replaces the nodes of its operators in one kernel: Decompose, Transform Point and Direction;
-  Emitter Box, Sphere and Circle; Goal; Collide Shape; Scalability. Its stage and id prefix stand in the table `GpuLowering.BuiltIn`. The converter's own
+  Emitter Box, Sphere and Circle; Goal; Collide Shape; Scalability. Its stage and id prefix stand in `LiberaGpuPack` (`GpuNodePacks.cs`, #320),
+  where the built-in pack registers all its handlers. The converter's own
   steps (matrix rows, the Spawn shape, Home and Source Color, constraints, Orientation) run between the stages (`GpuCompiler.Lower`).
 - An **instruction handler** (`GpuInstructionHandlers.cs`) fills the extra words of one instruction: F-Curve, Decompose, Flow Map,
   Fields, World Field, Scene Depth and Collide, Point Sets. An operator without one has none.
 - Generated node ids decide the order of instructions. A changed prefix or a changed order of calls in a handler changes converted files.
 - **Checks** (`GpuOperatorChecks.cs`): a handler also says which settings its nodes may carry and checks them, their stage and their
   resource. `GpuCompiler.Validate` keeps what holds for every node (input count, types, literals) and the operators without a handler.
+
+*The details of the contract are drafted in [node-pack-contract.md](node-pack-contract.md) (#320); where it differs from the sketch
+below, the draft is newer.*
 
 **The DLL contract** lives in a new UI-independent assembly next to `LiberaFx.Extensions.Abstractions`. The converter
 loads it through the extension host's trust and fingerprint rules, with the new `converter` target:

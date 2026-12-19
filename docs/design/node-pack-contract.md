@@ -1,6 +1,7 @@
 # The contract of a node pack (#320)
 
-Status: **draft, 2026-12-20. Nothing here is built.** Choices marked **U1** to **U7** are visible to users or fix a file format:
+Status: **draft, 2026-12-20.** Built: the converter's own side of §2 and §3, for the built-in pack (§8). Not built: everything a project
+sees. Choices marked **U1** to **U7** are visible to users or fix a file format:
 the user decides them; the recommendation is ours. Everything else is internal and may change while #321 and #322 are built.
 
 Background: [shared-contracts.md](shared-contracts.md) §8 (goals, names, numbers, what reaches a game). This note replaces the
@@ -93,18 +94,21 @@ Three sources fill one table, and the converter looks only at the table:
 | Project pack | JSON, only when a project uses packs (#323); DLL later (#325) | descriptors and `graph`, later handlers |
 
 ```csharp
-public interface IGpuNodePack { void Register(IGpuPackRegistry registry); }
+internal interface IGpuNodePack { void Register(IGpuPackRegistry registry); }          // Converter/Gpu/GpuNodePacks.cs
 
-public interface IGpuPackRegistry
+internal interface IGpuPackRegistry
 {
-    GpuOperator Operator(string fullName);                       // looked up once, here; handlers keep the result
-    void Lower(GpuLoweringStage stage, IGpuLoweringHandler handler, params GpuOperator[] operators);
-    void Encode(IGpuInstructionHandler handler, params GpuOperator[] operators);
+    void Lower(GpuLoweringStage stage, string idPrefix, IGpuLoweringHandler handler, params GpuOp[] operators);
+    void Encode(IGpuInstructionHandler handler, params GpuOp[] operators);
 }
 ```
 
+This is built. A project pack also needs `Operator(string fullName)`, which gives the number of its operator; that comes with the table
+below. The id prefix stands here for the built-in pack only; a project pack gets one made from its name (§3).
+
 An operator without a handler is a plain instruction. It can have one lowering handler, one instruction handler, or one of each
 (Decompose is lowered to its row form, which then needs its `aux` word). Two of one kind for one operator is an error at start. A pack may register only its own operators.
+`Register` must not use a descriptor (§7).
 
 **The built-in pack uses nothing that a project pack could not.** That is the test of the contract. What does not fit while #321 and
 #322 are built changes the contract, not the rule.
@@ -126,7 +130,6 @@ The contract has no way to compute a value. A handler that needs one calls Core'
 ```csharp
 public interface IGpuOperatorChecks                              // both kinds; empty by default
 {
-    GpuType? OutputType(GpuNodeView node);                       // when the type depends on the chosen output
     void Validate(GpuNodeView node, IGpuDiagnostics diagnostics);
 }
 public interface IGpuLoweringHandler : IGpuOperatorChecks
@@ -150,7 +153,8 @@ public interface IGpuInstructionHandler : IGpuOperatorChecks
 - **All nodes of a kernel at once**, because Scalability reads the tier once for all its nodes, and Goal does the same with the time step.
 - **Per kernel, not per program**, because GPU Render Graphs lower single kernels.
 - **Missing inputs are filled with their defaults** before a handler runs.
-- The builder refuses an unknown input, an id used twice and a node that was not replaced. The error names pack, operator and node.
+- The builder refuses an unknown input, an id used twice and a node that was not replaced. The error names the id prefix, the operator and
+  the node.
 - A handler keeps nothing between calls. It may run on several threads.
 
 **Order.** The converter's order today is: matrices, emitter shapes, Goal, Collide, constraints, orientation, Scalability. Three stages cover
@@ -193,8 +197,8 @@ With each move, the operator's cases in `GpuCompiler` (validation) and `Register
 `GpuWorkspaceView.Graph.cs` (editor) also have cases per operator. Neither is part of this contract: until they read the table, a project
 operator has the plain call form and the plain node look.
 
-Which kernels an operator is allowed in (Spawn, Update, Render) becomes data in `operators.json` too; today it is a list in
-`GpuRenderKernel`.
+Whether a GPU Render Graph may use an operator is data: `renderGraph` in `operators.json`. No built-in operator is limited to Spawn or
+to Update, so there is no field for that.
 
 ## 5. A missing pack or operator
 
@@ -230,7 +234,7 @@ knows only instructions.
 | Project operators on CPU Particles and in the editor's CPU preview | #328 |
 | Replacing or changing a built-in operator | not planned |
 | New resource kinds, attributes or uniforms from a pack | not planned |
-| New type rules from JSON; a pack picks one of the existing `typePolicy` names | #325 (`OutputType`) |
+| New type rules from JSON; a pack picks one of the existing `typePolicy` names | #325, if a DLL needs one |
 | Reloading a DLL while the editor runs | not planned; restart, as for editor extensions |
 
 **U6. How is `graph` written?** (Needed for #323, not for #320.)
@@ -286,8 +290,18 @@ and all handlers of the built-in operators in §4, with their checks. What it ta
   `Replace(id, by)`, which points every reader at another node.
 - `Validate` is two calls: the node's settings before its input types are checked, its resource after. The order of the messages depends on it. A
   handler also says which settings its nodes may carry at all (`Payload`).
-- Still open: `OutputType` (the type rules stay in `GpuOperationRegistry`), the table by number with unknown names (step 1, needs U5),
-  read-only views instead of `GpuNode`, and the Float3 operand d of Flow Map, which the register compiler still knows by name.
+
+**Also built, independent of U1 to U7** (#320): the registry and its errors, the builder's checks, `renderGraph` as data, and the axes of a
+Flow Map, which its handler now puts into the integer word (the register compiler named that operator before).
+
+**Left out on purpose:**
+
+- `OutputType`. An operator with a chosen output lists its outputs with their types as data (Decompose does), and its handler's `Validate`
+  checks the node against them. No caller needs a method as well.
+- Read-only views instead of `GpuNode`. They are the types of the DLL's assembly and belong to #325 (U7); two sets of the same types
+  inside the converter would only cost.
+
+**Waits for an answer:** the table by number with unknown names (step 1) needs U5. It is the rest of #320; #323 builds on it.
 
 Done when every sample, past asset and fixture is byte-identical, start and conversion are not slower, and no interface offers a way to
 compute a value.
