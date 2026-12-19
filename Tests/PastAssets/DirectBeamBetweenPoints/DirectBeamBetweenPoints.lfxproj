@@ -470,12 +470,76 @@
       "X": 400,
       "Y": 1260,
       "Curve": null,
-      "ChildGraph": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "2e2fd50a-1492-26aa-6dc3-74a2d8ee0a9a",
+            "Kind": "ImageTextureSample",
+            "Name": "Image Texture Sample",
+            "X": 80,
+            "Y": 80,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "textureSlot",
+                "Type": "int",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "c5426aa6-a9cb-d294-df5a-bdde417db650",
+            "Kind": "ImageResult",
+            "Name": "Image Result",
+            "X": 380,
+            "Y": 80,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "2e2fd50a-1492-26aa-6dc3-74a2d8ee0a9a",
+            "TargetNodeId": "c5426aa6-a9cb-d294-df5a-bdde417db650",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          }
+        ]
+      },
       "Parameters": [
         {
-          "Id": "proceduralState",
-          "Type": "proceduralState",
-          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000014\u0022,\u0022kind\u0022:30,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:1,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1.5}"
+          "Id": "resolution",
+          "Type": "int",
+          "Value": 256
+        },
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        },
+        {
+          "Id": "emission",
+          "Type": "float",
+          "Value": 1.5
+        },
+        {
+          "Id": "doubleSided",
+          "Type": "bool",
+          "Value": true
         }
       ],
       "GroupAsset": null,
@@ -923,12 +987,76 @@
       "X": 400,
       "Y": 1470,
       "Curve": null,
-      "ChildGraph": null,
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "0034379f-7a6f-e7a8-bede-af962703f793",
+            "Kind": "ImageTextureSample",
+            "Name": "Image Texture Sample",
+            "X": 80,
+            "Y": 80,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "textureSlot",
+                "Type": "int",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "7cff536b-c9d3-1462-e1eb-7f9d7b5790c5",
+            "Kind": "ImageResult",
+            "Name": "Image Result",
+            "X": 380,
+            "Y": 80,
+            "PortType": "FloatX4",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "0034379f-7a6f-e7a8-bede-af962703f793",
+            "TargetNodeId": "7cff536b-c9d3-1462-e1eb-7f9d7b5790c5",
+            "TargetPortId": "color",
+            "SourcePortId": "value"
+          }
+        ]
+      },
       "Parameters": [
         {
-          "Id": "proceduralState",
-          "Type": "proceduralState",
-          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000014\u0022,\u0022kind\u0022:30,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:1,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1.5}"
+          "Id": "resolution",
+          "Type": "int",
+          "Value": 256
+        },
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        },
+        {
+          "Id": "emission",
+          "Type": "float",
+          "Value": 1.5
+        },
+        {
+          "Id": "doubleSided",
+          "Type": "bool",
+          "Value": true
         }
       ],
       "GroupAsset": null,
@@ -2110,12 +2238,76 @@
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
-              "ChildGraph": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "2e2fd50a-1492-26aa-6dc3-74a2d8ee0a9a",
+                    "Kind": "ImageTextureSample",
+                    "Name": "Image Texture Sample",
+                    "X": 80,
+                    "Y": 80,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "textureSlot",
+                        "Type": "int",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "c5426aa6-a9cb-d294-df5a-bdde417db650",
+                    "Kind": "ImageResult",
+                    "Name": "Image Result",
+                    "X": 380,
+                    "Y": 80,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "2e2fd50a-1492-26aa-6dc3-74a2d8ee0a9a",
+                    "TargetNodeId": "c5426aa6-a9cb-d294-df5a-bdde417db650",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  }
+                ]
+              },
               "Parameters": [
                 {
-                  "Id": "proceduralState",
-                  "Type": "proceduralState",
-                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000014\u0022,\u0022kind\u0022:30,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:1,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1.5}"
+                  "Id": "resolution",
+                  "Type": "int",
+                  "Value": 256
+                },
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                },
+                {
+                  "Id": "emission",
+                  "Type": "float",
+                  "Value": 1.5
+                },
+                {
+                  "Id": "doubleSided",
+                  "Type": "bool",
+                  "Value": true
                 }
               ],
               "GroupAsset": null,
@@ -2578,12 +2770,76 @@
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
-              "ChildGraph": null,
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "0034379f-7a6f-e7a8-bede-af962703f793",
+                    "Kind": "ImageTextureSample",
+                    "Name": "Image Texture Sample",
+                    "X": 80,
+                    "Y": 80,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "textureSlot",
+                        "Type": "int",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "7cff536b-c9d3-1462-e1eb-7f9d7b5790c5",
+                    "Kind": "ImageResult",
+                    "Name": "Image Result",
+                    "X": 380,
+                    "Y": 80,
+                    "PortType": "FloatX4",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "0034379f-7a6f-e7a8-bede-af962703f793",
+                    "TargetNodeId": "7cff536b-c9d3-1462-e1eb-7f9d7b5790c5",
+                    "TargetPortId": "color",
+                    "SourcePortId": "value"
+                  }
+                ]
+              },
               "Parameters": [
                 {
-                  "Id": "proceduralState",
-                  "Type": "proceduralState",
-                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:16,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:0,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[{\u0022id\u0022:\u002289e9b18d-9ea2-48c0-bb26-a89000000014\u0022,\u0022kind\u0022:30,\u0022inputA\u0022:0,\u0022inputB\u0022:0,\u0022seed\u0022:1,\u0022parameterName\u0022:null,\u0022parameterWidth\u0022:1,\u0022values\u0022:[0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022outputRegister\u0022:1,\u0022blend\u0022:\u0022additive\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1.5}"
+                  "Id": "resolution",
+                  "Type": "int",
+                  "Value": 256
+                },
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                },
+                {
+                  "Id": "emission",
+                  "Type": "float",
+                  "Value": 1.5
+                },
+                {
+                  "Id": "doubleSided",
+                  "Type": "bool",
+                  "Value": true
                 }
               ],
               "GroupAsset": null,

@@ -44,14 +44,21 @@ Added later (each frozen at the commit that added the sample):
 - 2026-12-15: `ReferenceLandingDust`, `ReferenceSplash`, `ReferenceAura` and `ReferenceBeam` (#163; the rest of the
   reference list, Effect Graph only: ground bounce with Collide Plane, a procedural Cylinder beam; frozen at f6a5b8fd).
 
-### The one exception: GPU operator names (2026-12-19, #294)
+### The two exceptions
 
-On 2026-12-19 the 18 frozen projects with GPU Particles were converted once, by the user's decision, with
+Each was the user's decision for that one change. They are not a precedent: another edit of a frozen project needs its own
+decision.
+
+**GPU operator names (2026-12-19, #294).** The 18 frozen projects with GPU Particles were converted once with
 `python Tools/Convert-GpuOperatorNames.py Tests/PastAssets`. Graphs now store a GPU operator by its full name
 (`libera.nodes.gpu/Add` instead of `Add`), and before the first release no reader for an older form is kept, so the
 projects would no longer have opened. Only the `op` values changed (1,848 of them); every other byte, `asset.json` and
-`expected.json` stayed, and the recorded summaries still match. This is not a precedent: another edit of a frozen
-project needs its own decision.
+`expected.json` stayed, and the recorded summaries still match.
+
+**Procedural textures and materials as graphs (2026-12-20, #114).** The 18 frozen projects with an edited
+Procedural Texture or Material were converted once with `python Tools/Convert-ProceduralGraphs.py Tests/PastAssets`. A
+list of stages became a graph of image nodes, and no reader for the list is kept. Nothing else in the files changed,
+`asset.json` and `expected.json` stayed, and the recorded summaries still match.
 
 ## What one run does
 
