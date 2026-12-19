@@ -35,6 +35,9 @@ def desktop(file: Path, system: str, revision: str) -> None:
     texts['build-info.json'] = json.dumps({'buildVersion': VERSION, 'sourceRevision': revision})
     if root:
         texts['LIBERA FX.app/Contents/Info.plist'] = f'<string>{VERSION}</string>'
+    config = json.dumps({'runtimeOptions': {'includedFrameworks': [{'name': 'Microsoft.NETCore.App', 'version': '10.0.1'}]}})
+    for folder, name in ((editor, 'LiberaFx'), ('Converter', 'LiberaFxConverter')):
+        texts |= {f'{folder}/{name}.runtimeconfig.json': config, f'{folder}/{name}.r2r.dll': fixtures.assembly(), f'{folder}/{name}.dll': fixtures.assembly(f'{name}.r2r.dll')}
     file.parent.mkdir(parents=True, exist_ok=True)
     with (tarfile.open(file, 'w:gz') if system.endswith('gz') else zipfile.ZipFile(file, 'w')) as archive:
         if system.endswith('gz'):
@@ -42,15 +45,16 @@ def desktop(file: Path, system: str, revision: str) -> None:
             folder.type = tarfile.DIRTYPE
             archive.addfile(folder)
         for name, text in texts.items():
+            data = text if isinstance(text, bytes) else text.encode()
             mode = 0o755 if name in programs else 0o644
             if system.endswith('gz'):
                 item = tarfile.TarInfo(name)
-                item.size, item.mode = len(text), mode
-                archive.addfile(item, io.BytesIO(text.encode()))
+                item.size, item.mode = len(data), mode
+                archive.addfile(item, io.BytesIO(data))
             else:
                 item = zipfile.ZipInfo(root + name)
                 item.external_attr = mode << 16
-                archive.writestr(item, text)
+                archive.writestr(item, data)
 
 
 def unreal_zip(file: Path, engine: str, revision: str) -> None:
@@ -164,6 +168,9 @@ def checks(work: Path) -> None:
     wrong('LiberaFxConverter cannot be run by everyone (mode 744)', linux, member('Converter/LiberaFxConverter', mode=0o744))
     wrong('LiberaFx cannot be run by everyone', mac, member(f'{app}/MacOS/LiberaFx', mode=0o100644))
     wrong('Info.plist does not have the version', mac, member(f'{app}/Info.plist', b'<string>2026.12.2</string>'))
+    wrong('Converter: 1 of 1 assemblies are not compiled into LiberaFxConverter.r2r.dll', linux, member('Converter/LiberaFxConverter.dll', fixtures.assembly()))
+    wrong('Contents/MacOS: has no composite ReadyToRun image', mac, member(f'{app}/MacOS/LiberaFx.r2r.dll'))
+    wrong('Editor: has debug symbols of others: libSkiaSharp.pdb', windows, member('Editor/libSkiaSharp.pdb', b''))
     wrong('buildVersion is', linux, member('build-info.json', json.dumps({'buildVersion': '2026.12.2', 'sourceRevision': revision}).encode()))
     wrong('is missing or is not JSON', linux, member('build-info.json'))
     wrong("contains 'some-user'", linux, member('Editor/x.pdb', rb'C:\Users\Some-User\src'))

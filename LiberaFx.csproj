@@ -19,6 +19,7 @@
   </PropertyGroup>
   <!-- #291: liberafx_native, built and copied beside the editor (shared with the command-line converter). -->
   <Import Project="Tools\Packaging\Native\LiberaFxNative.targets" />
+  <Import Project="Tools\Packaging\PublishedFiles.targets" />
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <Optimize>false</Optimize>

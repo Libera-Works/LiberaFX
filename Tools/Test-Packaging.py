@@ -326,6 +326,44 @@ def notices(folder: Path) -> None:
     check(there == {'dotnet-runtime-THIRD-PARTY-NOTICES.txt': 'net', 'aspnetcore-runtime-THIRD-PARTY-NOTICES.txt': 'asp'}, f'The notices are {there}.')
 
 
+def assembly(composite: str | None = None, flags=0x6B, signature=0x00525452) -> bytes:
+    """The smallest .NET library the check reads; with a name, a component of that composite image."""
+    section = bytearray(0x400)
+    if composite is not None:
+        struct.pack_into('<II', section, 64, 0x1100, 0x40)                          # the CLI header names the ReadyToRun header
+        struct.pack_into('<IHHII', section, 0x100, signature, 16, 0, flags, 2)
+        struct.pack_into('<IIIIII', section, 0x110, 100, 0x1000, 4, 116, 0x1200, len(composite) + 1)
+        section[0x200:0x200 + len(composite)] = composite.encode()
+    optional = struct.pack('<H', 0x20B) + bytes(110) + bytes(14 * 8) + struct.pack('<II', 0x1000, 72) + bytes(8)
+    header = b'MZ' + bytes(0x3A) + struct.pack('<I', 0x40)
+    header += b'PE\0\0' + struct.pack('<HHIIIHH', 0x8664, 1, 0, 0, 0, len(optional), 0x2000) + optional
+    header += struct.pack('<8sIIII', b'.text', 0x400, 0x1000, 0x400, 0x400) + bytes(16)
+    return header.ljust(0x400, b'\0') + bytes(section)
+
+
+def published(folder: Path) -> None:
+    program = folder / 'Converter'
+    contained = json.dumps({'runtimeOptions': {'includedFrameworks': [{'name': 'Microsoft.NETCore.App', 'version': '10.0.1'}]}})
+    good = {'App.runtimeconfig.json': contained, 'App.r2r.dll': assembly(), 'App.dll': assembly('App.r2r.dll', 0x6A), 'System.dll': assembly('App.r2r.dll'),
+            'native.dll': windows_library(), 'libx.so': LINUX, 'LiberaFx.pdb': '', 'LiberaFxConverter.pdb': '', 'BundledPlugins/Git/Git.dll': assembly()}
+
+    def wrong(what: str, name: str, data: str | bytes | None) -> None:
+        shutil.rmtree(program, ignore_errors=True)
+        write(program, {key: value for key, value in {**good, name: data}.items() if value is not None})
+        fails(what, package_checks.check_published_program, program)
+    write(program, good)
+    said = package_checks.check_published_program(program)
+    check(said == 'Converter: 2 assemblies are compiled into App.r2r.dll.', f'The check of a published program says: {said}')
+    wrong('one *.runtimeconfig.json, not 0', 'App.runtimeconfig.json', None)
+    wrong('one *.runtimeconfig.json, not 2', 'Other.runtimeconfig.json', contained)
+    wrong('not self-contained', 'App.runtimeconfig.json', '{"runtimeOptions": {}}')
+    wrong('has no composite ReadyToRun image App.r2r.dll', 'App.r2r.dll', None)
+    for data in (assembly(), assembly('App.r2r.dll', 0x4B), assembly('App.r2r.dll', signature=1), assembly('Other.r2r.dll')):
+        wrong('1 of 2 assemblies are not compiled into App.r2r.dll: System.dll', 'System.dll', data)
+    wrong('Not a whole Windows or .NET library', 'System.dll', assembly('App.r2r.dll')[:0x420])
+    wrong('has debug symbols of others: libSkiaSharp.pdb', 'libSkiaSharp.pdb', '')
+
+
 def commands(folder: Path) -> None:
     """Each command gets as far as its work with the fewest options, and a failure is one line and exit 1."""
     for command, said in (
@@ -335,6 +373,7 @@ def commands(folder: Path) -> None:
             (['Build-UnrealBinaryPlugin.py', '--output-directory', str(folder), '--dry-run'], 'already exists'),
             (['Package-UnrealBinaryReleases.py', '--output-directory', 'x', '--build-version', '2026.12.3', '--dry-run'], 'absolute output'),
             (['Copy-DotnetRuntimeNotices.py', '--publish-directory', str(folder), '--runtime-identifier', 'win-x64', '--destination', str(folder)], 'No *.runtimeconfig.json'),
+            (['Check-DesktopPackage.py', str(folder)], 'one *.runtimeconfig.json'),
             (['../Tests/Verify-EngineSdkPackaging.py', '--engine', 'Core', '--artifact-root', str(folder)], 'Missing SDK source manifest')):
         done = subprocess.run([sys.executable, '-B', str(Path(__file__).parent / command[0]), *command[1:]], capture_output=True, text=True, encoding='utf-8', errors='replace')
         check(done.returncode == 1 and done.stderr.startswith('FAIL: ') and said in done.stderr, f"{' '.join(command)} ends with {done.returncode}: {done.stderr}")
@@ -352,10 +391,11 @@ def main() -> int:
             unreal(repository, work / 'ue')
             zipped(work)
             notices(work)
+            published(work)
             commands(work)
     for failure in failures:
         print(f'FAIL: {failure}')
-    print(f'{len(failures)} problem(s).' if failures else 'OK: exports, copy-ready folders, the prebuilt Unreal plugin, its zips and the .NET notices are made and checked as they should be.')
+    print(f'{len(failures)} problem(s).' if failures else 'OK: exports, copy-ready folders, the prebuilt Unreal plugin, its zips, the .NET notices and the published programs are made and checked as they should be.')
     return 1 if failures else 0
 
 

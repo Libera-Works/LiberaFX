@@ -249,8 +249,11 @@ jobs:
               $app = Join-Path $package 'LIBERA FX.app'
               $editor = Join-Path $app 'Contents/MacOS'
           }
-          $versionProperties = @("-p:InformationalVersion=$env:BUILD_VERSION", '-p:IncludeSourceRevisionInInformationalVersion=false')
-          dotnet publish LiberaFx.csproj -c Release -r $env:TARGET_RID --self-contained true -o $editor @versionProperties
+          # #333: compiled ahead of time, each program with its runtime as one composite: conversions and the editor's start take
+          # about half the time. The compiler (crossgen2) is a NuGet package of the SDK's own version, as the runtime is.
+          $publishProperties = @("-p:InformationalVersion=$env:BUILD_VERSION", '-p:IncludeSourceRevisionInInformationalVersion=false',
+              '-p:PublishReadyToRun=true', '-p:PublishReadyToRunComposite=true')
+          dotnet publish LiberaFx.csproj -c Release -r $env:TARGET_RID --self-contained true -o $editor @publishProperties
           $nativeBuild = Join-Path $env:RUNNER_TEMP 'editor-native-build'
           $nativeArgs = @('-S', 'Runtime', '-B', $nativeBuild, '-DCMAKE_BUILD_TYPE=Release')
           if ($env:TARGET_RID -eq 'osx-arm64') { $nativeArgs += '-DCMAKE_OSX_ARCHITECTURES=arm64' }
@@ -265,9 +268,10 @@ jobs:
           }
           Copy-Item -LiteralPath $nativeLibrary -Destination $editor
           $converter = Join-Path $package 'Converter'
-          dotnet publish Tools/Converter/LiberaFx.Converter.csproj -c Release -r $env:TARGET_RID --self-contained true -o $converter @versionProperties
+          dotnet publish Tools/Converter/LiberaFx.Converter.csproj -c Release -r $env:TARGET_RID --self-contained true -o $converter @publishProperties
           # #291: the converter computes values through Core as the editor does (the same bits): the same library beside it.
           Copy-Item -LiteralPath $nativeLibrary -Destination $converter
+          python Tools/Check-DesktopPackage.py $editor $converter
           Copy-Item -LiteralPath 'LICENSE', 'THIRD-PARTY-NOTICES.txt' -Destination $package
           # #222: the self-contained runtimes' own notices, from the exact runtime packs this publish bundled.
           python Tools/Copy-DotnetRuntimeNotices.py --publish-directory $editor --runtime-identifier $env:TARGET_RID --destination $package

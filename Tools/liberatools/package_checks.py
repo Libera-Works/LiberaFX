@@ -1,4 +1,5 @@
 """Checks a packaged SDK folder: its manifest, the files an engine needs, and that each native library is what its name says."""
+import json
 import os
 import re
 import struct
@@ -76,6 +77,86 @@ def check_mac_library(path: Path) -> None:
 
 def check_library(path: Path) -> None:
     {'.dll': check_windows_library, '.so': check_linux_library, '.dylib': check_mac_library}[path.suffix](path)
+
+
+# --- The published editor and converter (#333) ------------------------------------------------------------------------------
+_READY_TO_RUN, _COMPONENT, _OWNER_COMPOSITE = 0x00525452, 0x20, 116   # 'RTR'; a flag and a section type of the ReadyToRun header
+
+
+def composite_of(where: str, data: bytes) -> str | None:
+    """The composite image that holds the machine code of a .NET assembly: '' when it has none or its own; None for a native library."""
+    if data[:2] != b'MZ':
+        return None
+    try:
+        pe, = struct.unpack_from('<I', data, 0x3C)
+        sections, optional_size = struct.unpack_from('<H12xH', data, pe + 6)
+        optional = pe + 24
+        directories = optional + (112 if struct.unpack_from('<H', data, optional)[0] == 0x020B else 96)
+        table = [struct.unpack_from('<IIII', data, optional + optional_size + 40 * number + 8) for number in range(sections)]
+
+        def offset(address: int) -> int:
+            return next(raw + address - start for size, start, raw_size, raw in table if start <= address < start + max(size, raw_size))
+        cli, = struct.unpack_from('<I', data, directories + 14 * 8)
+        if not cli:
+            return None
+        native, = struct.unpack_from('<I', data, offset(cli) + 64)
+        if not native:
+            return ''
+        header = offset(native)
+        signature, flags, entries = struct.unpack_from('<I4xII', data, header)
+        if signature != _READY_TO_RUN or not flags & _COMPONENT:
+            return ''
+        for number in range(entries):
+            kind, address, size = struct.unpack_from('<III', data, header + 16 + 12 * number)
+            if kind == _OWNER_COMPOSITE:
+                return data[offset(address):offset(address) + size].rstrip(b'\0').decode()
+    except (struct.error, StopIteration):
+        raise PackagingFailed(f'Not a whole Windows or .NET library: {where}') from None
+    return ''
+
+
+class PublishedProgram:
+    """A published program, file by file: it is self-contained, every assembly beside it has its machine code in the program's
+    composite image, and it carries no debug symbols but those of our own assemblies (crash reports name lines by them)."""
+
+    def __init__(self, name: str):
+        self.name, self.configs, self.owners, self.symbols = name, {}, {}, []
+
+    def add(self, path: str, data: bytes) -> None:
+        """A file, by its path in the program's folder with forward slashes."""
+        if path.endswith('.pdb') and not PurePosixPath(path).name.startswith(('LiberaFx.', 'LiberaFxConverter.')):
+            self.symbols.append(path)
+        if '/' in path:
+            return   # only what is beside the program belongs to its image: plugins have their own folders
+        if path.endswith('.runtimeconfig.json'):
+            self.configs[path.removesuffix('.runtimeconfig.json')] = json.loads(data.decode('utf-8-sig'))
+        elif path.endswith('.dll') and (owner := composite_of(f'{self.name}/{path}', data)) is not None:
+            self.owners[path] = owner
+
+    def check(self) -> str:
+        if len(self.configs) != 1:
+            raise PackagingFailed(f'{self.name}: a published program has one *.runtimeconfig.json, not {len(self.configs)}')
+        (program, config), = self.configs.items()
+        composite, assemblies = f'{program}.r2r.dll', dict(self.owners)
+        if not config['runtimeOptions'].get('includedFrameworks'):
+            raise PackagingFailed(f'{self.name}: is not self-contained')
+        if assemblies.pop(composite, None) is None:
+            raise PackagingFailed(f'{self.name}: has no composite ReadyToRun image {composite}')
+        if other := sorted(name for name, owner in assemblies.items() if owner != composite):
+            raise PackagingFailed(f"{self.name}: {len(other)} of {len(assemblies)} assemblies are not compiled into {composite}: {', '.join(other[:10])}")
+        if not assemblies:
+            raise PackagingFailed(f'{self.name}: has no .NET assemblies')
+        if self.symbols:
+            raise PackagingFailed(f"{self.name}: has debug symbols of others: {', '.join(sorted(self.symbols)[:10])}")
+        return f'{self.name}: {len(assemblies)} assemblies are compiled into {composite}.'
+
+
+def check_published_program(folder: Path) -> str:
+    program = PublishedProgram(folder.name)
+    for file in sorted(folder.rglob('*')):
+        if file.is_file() and file.suffix in ('.dll', '.json', '.pdb'):
+            program.add(file.relative_to(folder).as_posix(), file.read_bytes())
+    return program.check()
 
 
 # --- The packaged folders --------------------------------------------------------------------------------------------------

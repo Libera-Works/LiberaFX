@@ -7,8 +7,9 @@ release: from GitHub it only reads.
 
 pack: --downloads is what `gh run download` made of the build.yml run, one folder for each artifact. The SDK folders become zips of
 their contents, the desktop archives are copied, and SHA256SUMS.txt is written.
-check: checksums, manifests, native libraries, entry points and their Unix modes, notices, licences, versions, and that no path or
-user name of this machine is in any file (--refuse adds words to look for).
+check: checksums, manifests, native libraries, entry points and their Unix modes, notices, licences, versions, that the
+desktop programs are compiled ahead of time, and that no path or user name of this machine is in any file (--refuse adds words
+to look for).
 draft: the draft has exactly these files, with the same sizes and digests, and is a prerelease of that commit.
 
 All problems are listed, not only the first; any makes the exit code 1."""
@@ -166,11 +167,20 @@ class Check:
         root, editor, program, library = DESKTOP[system]
         small = {f'{root}build-info.json', f'{root}LIBERA FX.app/Contents/Info.plist'}
         modes, texts = {}, {}
+        published = [package_checks.PublishedProgram(folder) for folder in (editor, 'Converter')]
         for name, mode, data in self.read(file):
             name = name.removeprefix('./')
             modes[name] = mode
             if name in small:
                 texts[name] = data
+            for part in published:
+                if name.startswith(f'{root}{part.name}/'):
+                    part.add(name.removeprefix(f'{root}{part.name}/'), data)
+        for part in published:
+            try:
+                part.check()
+            except PackagingFailed as error:
+                self.problems.append(f'{file.name}: {error}')
         programs = [f'{editor}/LiberaFx{program}', f'Converter/LiberaFxConverter{program}', *(['LiberaFx.exe'] if program else [])]
         for name in ('LICENSE', *NOTICES, f'{editor}/THIRD-PARTY-NOTICES.txt', *programs, f'{editor}/{library}', f'Converter/{library}'):
             self.need(root + name in modes, f'{file.name}: has no {name}')

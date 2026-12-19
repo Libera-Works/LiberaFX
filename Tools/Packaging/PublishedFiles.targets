@@ -1,0 +1,10 @@
+<Project>
+  <!-- #333: SkiaSharp and HarfBuzzSharp ship the debug symbols of their Windows libraries (105 MB) as native files. They are
+       not copied to any output and not named in the .deps.json. Our own .pdb files stay: crash reports name lines by them. -->
+  <Target Name="DropNativeSymbolsOfPackages" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+</Project>

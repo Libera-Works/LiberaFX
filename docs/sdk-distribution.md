@@ -77,6 +77,13 @@ On Linux, extract the inner `LiberaFX-<version>-linux-x64.tar.gz` and launch `Ed
 from a graphical session with Avalonia's system dependencies installed.
 The tarball preserves executable permissions.
 
+### Compiled ahead of time
+
+The released editor and converter start faster than a local build: each is published with its .NET runtime as one
+composite ReadyToRun image (`LiberaFx.r2r.dll`, `LiberaFxConverter.r2r.dll`, #333). The files of one program belong
+together, so replace a program as a whole, never a single `.dll`. Debug symbols of third-party libraries are not in the
+package. `python Tools/Check-DesktopPackage.py <Editor> <Converter>` checks a published or unpacked package.
+
 ### Distribution tracks
 
 LIBERA FX engine integrations follow two distribution tracks:
