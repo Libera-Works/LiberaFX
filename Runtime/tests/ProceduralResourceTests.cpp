@@ -1,6 +1,7 @@
 #include "liberafx/host/LbProceduralAdapter.h"
 #include "liberafx/host/LbProceduralCache.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
+#include "ModelPacket.h"
 #include "TestCheck.h"
 #include <atomic>
 #include <cstdlib>
@@ -392,6 +393,82 @@ static void contentSharing()
     first.reset(); LIBERAFX_CHECK(*second == 7);
     second.reset(); LIBERAFX_CHECK(!cache.find(key));
 }
+// #192: a resource with a model: connected inputs write into their step, a fixed model keeps no steps, and an old one says so.
+static void modelResources()
+{
+    using namespace liberafx;
+    using namespace liberafx::procedural_adapter;
+    const auto shape = model_packet::simpleShape(LIBERA_SHAPE_CYLINDER);
+    auto twist = LiberaProceduralModelModifier{};
+    twist.kind = LIBERA_MOD_TWIST; twist.axis = 1; twist.flags = LIBERA_MOD_ENABLED; twist.count = 1; twist.values[0] = 40;
+    const auto packet = [&](const LiberaProceduralModelModifier& m) { return model_packet::write(shape, {m}); };
+    auto definition = Definition{};
+    auto bytes = packet(twist);
+    LIBERAFX_CHECK(procedural_adapter::decode(bytes.data(), bytes.size(), definition) == LIBERA_OK && definition.kind == 0);
+    const auto key = staticIdentity(definition);
+    LIBERAFX_CHECK(!key.empty());
+    auto dirty = false;
+    auto view = LiberaProceduralModelView{};
+    const auto none = Read{};
+    auto fixed = Resource(definition);
+    LIBERAFX_CHECK(fixed.initialize() == LIBERA_OK && fixed.definition().steps.empty());
+    LIBERAFX_CHECK(fixed.update(none, 0, dirty) == LIBERA_OK && dirty && fixed.view(view) == LIBERA_OK);
+    LIBERAFX_CHECK(fixed.update(none, 1, dirty) == LIBERA_OK && !dirty);
+    validGeometry(view);
+
+    twist.flags |= LIBERA_MOD_ANIMATED;
+    bytes = packet(twist);
+    LIBERAFX_CHECK(procedural_adapter::decode(bytes.data(), bytes.size(), definition) == LIBERA_OK);
+    LIBERAFX_CHECK(staticIdentity(definition).empty());
+    auto input = Input{};
+    input.width = 1;
+    input.connected = true;
+    input.defaults = {40};
+    definition.inputs.push_back(input);
+    auto wrong = Resource(definition);
+    LIBERAFX_CHECK(wrong.initialize() == LIBERA_INVALID_ARGUMENT); // an input without its target
+    definition.targets.push_back({1, 0});
+    auto angle = 40.0;
+    const auto source = Read([&](const ribbon_adapter::Id&, double* values, std::uint8_t& width) -> LiberaResult
+    {
+        values[0] = angle;
+        width = 1;
+        return LIBERA_OK;
+    });
+    auto live = Resource(definition);
+    LIBERAFX_CHECK(live.initialize() == LIBERA_OK && live.update(source, 0, dirty) == LIBERA_OK && dirty);
+    const auto before = allocations.load();
+    for (angle = 41; angle < 60; ++angle)
+    {
+        LIBERAFX_CHECK(live.update(source, 0, dirty) == LIBERA_OK && dirty);
+    }
+    LIBERAFX_CHECK(allocations.load() == before);
+    angle = 59;
+    LIBERAFX_CHECK(live.update(source, 1, dirty) == LIBERA_OK && !dirty);
+    twist.flags = LIBERA_MOD_ENABLED; twist.values[0] = 59;
+    bytes = packet(twist);
+    LIBERAFX_CHECK(procedural_adapter::decode(bytes.data(), bytes.size(), definition) == LIBERA_OK);
+    LIBERAFX_CHECK(staticIdentity(definition) != key);
+    definition.inputs.clear(); definition.targets.clear();
+    auto same = Resource(definition);
+    auto expected = LiberaProceduralModelView{};
+    LIBERAFX_CHECK(same.initialize() == LIBERA_OK && same.view(expected) == LIBERA_OK && live.view(view) == LIBERA_OK);
+    LIBERAFX_CHECK(view.vertexCount == expected.vertexCount &&
+        std::memcmp(view.vertices, expected.vertices, view.vertexCount * sizeof(*view.vertices)) == 0);
+
+    const auto old = model_packet::old();
+    definition.kind = 2;
+    LIBERAFX_CHECK(procedural_adapter::decode(old.data(), old.size(), definition) == LIBERA_UNSUPPORTED_BINARY && definition.kind == 2);
+
+    // The same packet through the C entry points.
+    auto* instance = static_cast<LiberaGeometryPlanInstance*>(nullptr);
+    auto changed = std::uint32_t{};
+    LIBERAFX_CHECK(libera_geometry_plan_create(old.data(), static_cast<std::uint32_t>(old.size()), &instance) != LIBERA_OK && !instance);
+    LIBERAFX_CHECK(libera_geometry_plan_create(bytes.data(), static_cast<std::uint32_t>(bytes.size()), &instance) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_geometry_plan_evaluate(instance, .5, &changed) == LIBERA_OK && changed == 0);
+    LIBERAFX_CHECK(libera_geometry_plan_view(instance, &view) == LIBERA_OK && view.vertices == expected.vertices);
+    libera_geometry_plan_release(instance);
+}
 static void solidifyClosesSeams()
 {
     for (const auto shape : {LIBERA_SHAPE_PLANE, LIBERA_SHAPE_BOX, LIBERA_SHAPE_SPHERE, LIBERA_SHAPE_CYLINDER, LIBERA_SHAPE_TORUS})
@@ -445,7 +522,7 @@ int main()
 #if defined(_WIN32)
     _set_error_mode(_OUT_TO_STDERR);
 #endif
-    procedural_tests::shapesAndModifiers(); procedural_tests::animationAndIsolation();
+    procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndBounds(); procedural_tests::pixels();
     procedural_tests::particlePixels();
     procedural_tests::sceneFades();

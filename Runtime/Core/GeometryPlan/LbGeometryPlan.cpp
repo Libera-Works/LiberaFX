@@ -211,10 +211,10 @@ static void allocateInstance(InstanceData& data)
 {
     const auto& plan = *data.plan;
     const auto& layout = plan.layout;
-    data.steps = plan.steps;
-    data.values = plan.values;
     if (layout.counts.changing != 0)
     {
+        data.steps = plan.steps;
+        data.values = plan.values;
         data.buffers.resize(layout.nodes.size());
         data.changes.resize(layout.nodes.size());
         allocateScratch(layout, data.scratch);
@@ -276,35 +276,21 @@ static auto movesAnimatedNumbers(const Step& planned, const Step& now) -> bool
     return std::memcmp(&expected, &planned, sizeof(planned)) == 0;
 }
 
-// The pivot of a fixed shape may move while no modifier turns around it, as in a procedural model.
-static auto movesFreePivot(const Layout& layout, std::uint32_t index, const Step& planned, const Step& now) -> bool
-{
-    auto expected = now;
-    expected.shape.pivotMode = planned.shape.pivotMode;
-    expected.shape.pivotVertex = planned.shape.pivotVertex;
-    std::copy_n(planned.shape.pivot, 3, expected.shape.pivot);
-    return planned.operation == Operation::Shape && std::memcmp(&expected, &planned, sizeof(planned)) == 0 &&
-        std::none_of(layout.nodes.begin(), layout.nodes.end(), [&](const Node& node)
-        {
-            return node.used && node.readsPivot && layout.nodes[node.pivotShape].step == index;
-        });
-}
-
 // `dirty` = one bit for each used step with other numbers than in the last evaluate, or that time moves.
 static auto findDirtySteps(const InstanceData& data, const Step* steps, double time, std::uint64_t& dirty,
     Failure& failure) -> Result
 {
     const auto& plan = *data.plan;
+    const auto& last = data.steps.empty() ? plan.steps : data.steps;
     for (auto i = 0u; i < plan.steps.size(); ++i)
     {
-        const auto differs = std::memcmp(&data.steps[i], &steps[i], sizeof(Step)) != 0;
+        const auto differs = std::memcmp(&last[i], &steps[i], sizeof(Step)) != 0;
         if (differs && !validParameters(steps[i]))
         {
             failure = {Problem::Parameters, i};
             return Result::InvalidArgument;
         }
-        if (differs && !movesAnimatedNumbers(plan.steps[i], steps[i]) &&
-            !movesFreePivot(plan.layout, i, plan.steps[i], steps[i]))
+        if (differs && !movesAnimatedNumbers(plan.steps[i], steps[i]))
         {
             failure = {Problem::NotAnimated, i};
             return Result::InvalidArgument;
@@ -376,13 +362,13 @@ static auto evaluateSteps(InstanceData& data, const Step* steps, double time, st
     const auto& result = layout.nodes[layout.result];
     data.statistics.lastSteps = 0;
     auto published = std::uint32_t{};
-    if (dirty != 0 || data.rebuild)
+    if ((dirty != 0 && layout.counts.changing != 0) || data.rebuild)
     {
         auto status = runChanging(data, steps, time, dirty, failure);
         auto pivot = model::Vec3{};
         if (status == Result::Ok)
         {
-            // From the shape's numbers of now: a fixed shape is not run, yet its pivot may move.
+            // From the shape's numbers of now.
             const auto shapeStep = layout.nodes[result.pivotShape].step;
             status = shapePivot(steps[shapeStep].shape, data.plan->meshes[result.pivotShape],
                 data.values[result.pivotShape].bounds, pivot);
@@ -486,7 +472,12 @@ Result Instance::evaluate(const Step* steps, std::uint32_t count, double time, s
 {
     return guarded(failure, [&](Failure& found)
     {
-        if (!data_ || steps == nullptr || count != data_->steps.size() || !std::isfinite(time) || std::abs(time) > 1.e9)
+        if (data_ && steps == nullptr && count == 0)
+        {
+            steps = data_->plan->steps.data();
+            count = static_cast<std::uint32_t>(data_->plan->steps.size());
+        }
+        if (!data_ || steps == nullptr || count != data_->plan->steps.size() || !std::isfinite(time) || std::abs(time) > 1.e9)
         {
             found = {Problem::Parameters, 0};
             return Result::InvalidArgument;

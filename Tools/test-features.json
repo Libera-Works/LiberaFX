@@ -3956,7 +3956,7 @@
       "id": "geometry-plan",
       "title": "Geometry Plan",
       "group": "render",
-      "summary": "Meshes from a graph of shapes, modifiers, Merge and groups (#192): a Core library no engine calls yet.",
+      "summary": "Meshes from a graph of shapes, modifiers, Merge and groups (#192): what every procedural model is in a package.",
       "paths": [
         "Runtime/tests/cmake/geometry-plan.cmake",
         "Runtime/Core/GeometryPlan/**",
@@ -3964,12 +3964,15 @@
         "Runtime/tests/GeometryPlanTests.cpp",
         "Runtime/tests/GeometryPlanPacketTests.cpp",
         "Runtime/tests/GeometryPlanPacketFixture.h",
+        "Runtime/tests/ModelPacket.h",
+        "Runtime/Core/ProceduralModel/ProceduralModel*",
+        "Runtime/include/liberafx/LbProceduralModel.h",
         "Converter/Cpu/GeometryPlanWriter.cs",
         "Tests/GeometryPlanWriterTests.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGeometryPlan*.cpp",
         "docs/design/geometry-plan.md"
       ],
-      "dependsOn": ["point-sets", "procedural-resources"],
+      "dependsOn": ["runtime-host"],
       "tests": {
         "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests"],
         "dotnet": ["--geometry-plan-writer"]
@@ -4033,7 +4036,7 @@
         "Assets/Nodes/Procedural*.json",
         "Assets/Nodes/Image*.json"
       ],
-      "dependsOn": ["runtime-host", "shader-sdk", "engine-resources"],
+      "dependsOn": ["geometry-plan", "runtime-host", "shader-sdk", "engine-resources"],
       "ui": ["--procedural-local-preview", "--procedural-resources"],
       "tests": {
         "dotnet": ["--procedural-resources", "--procedural-local-preview", "--procedural-program-bytes", "--procedural-graphs"],

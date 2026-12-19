@@ -558,12 +558,14 @@ static void shapeAndValuesCountApart()
 static void pivots()
 {
     auto steps = Steps{shape(LIBERA_SHAPE_CONE), modifier(LIBERA_MOD_WAVE, 0)};
+    steps[0].shape.flags |= LIBERA_PROCEDURAL_ANIMATED_BASE;
     auto instance = create(steps);
     const auto revision = instance.view().vertexRevision;
     steps[0].shape.pivotMode = LIBERA_PIVOT_CUSTOM;
     steps[0].shape.pivot[0] = 3;
     LIBERAFX_CHECK(evaluate(instance, steps) == LIBERA_PROCEDURAL_CHANGED_PIVOT);
     LIBERAFX_CHECK(instance.view().pivot[0] == 3 && instance.view().vertexRevision == revision);
+    steps[0].shape.flags &= ~static_cast<std::uint32_t>(LIBERA_PROCEDURAL_ANIMATED_BASE);
     auto turning = Steps{shape(LIBERA_SHAPE_CONE), modifier(LIBERA_MOD_TWIST, 0)};
     auto fixed = create(turning);
     turning[0].shape.pivotMode = LIBERA_PIVOT_TIP;
@@ -571,6 +573,38 @@ static void pivots()
     auto failure = Failure{};
     LIBERAFX_CHECK(fixed.evaluate(turning.data(), 2, 0, changed, &failure) == Result::InvalidArgument);
     LIBERAFX_CHECK(failure.problem == Problem::NotAnimated && failure.step == 0);
+}
+
+// Without steps an instance uses the plan's own numbers, and a plan that stays fixed costs its instances no steps.
+static void thePlansOwnNumbers()
+{
+    auto steps = Steps{shape(LIBERA_SHAPE_CYLINDER), modifier(LIBERA_MOD_TWIST, 0), modifier(LIBERA_MOD_TAPER, 1)};
+    auto fixed = create(steps);
+    LIBERAFX_CHECK(fixed.statistics().instanceBytes < sizeof(Step) * 2 + 1024);
+    const auto* shown = fixed.view().vertices;
+    auto changed = std::uint32_t{9};
+    for (const auto time : {0.0, 1.0, 2.5})
+    {
+        LIBERAFX_CHECK(fixed.evaluate(nullptr, 0, time, changed) == Result::Ok && changed == 0);
+        LIBERAFX_CHECK(evaluate(fixed, steps, time) == 0 && fixed.view().vertices == shown);
+    }
+    LIBERAFX_CHECK(fixed.evaluate(nullptr, 3, 0, changed) == Result::InvalidArgument);
+    steps[1].modifier.values[0] += 1;
+    auto failure = Failure{};
+    LIBERAFX_CHECK(fixed.evaluate(steps.data(), count(steps), 0, changed, &failure) == Result::InvalidArgument);
+    LIBERAFX_CHECK(failure.problem == Problem::NotAnimated && failure.step == 1);
+    steps.push_back(modifier(LIBERA_MOD_WAVE, 2));
+    steps[3].modifier.values[3] = 1;
+    auto moving = create(steps), same1 = create(steps);
+    LIBERAFX_CHECK(moving.evaluate(nullptr, 0, .5, changed) == Result::Ok && changed != 0);
+    evaluate(same1, steps, .5);
+    same(moving.view(), same1.view());
+    // A live group that a fixed one replaces: its numbers may change, and nothing does.
+    auto replaced = Steps{shape(LIBERA_SHAPE_BOX), boxGroup(0, 0, GroupDomain::Point, 0, 100), boxGroup(1, 0, GroupDomain::Point, 0, 100)};
+    replaced[1].rule.animated = 1;
+    auto still = create(replaced);
+    replaced[1].rule.minimum[1] = -.4f;
+    LIBERAFX_CHECK(evaluate(still, replaced) == 0);
 }
 
 static void failuresKeepTheView()
@@ -715,6 +749,7 @@ int main()
     onlyChangedStepsRun();
     shapeAndValuesCountApart();
     pivots();
+    thePlansOwnNumbers();
     failuresKeepTheView();
     refusals();
     samePlanIsShared();

@@ -4,12 +4,14 @@ A geometry plan builds a mesh from a graph: shapes and modifiers as steps, branc
 [issue #192](https://github.com/Libera-Works/LiberaFX/issues/192). This page is for people who work on Core or on the
 converter.
 
-**State.** The Core part exists as its own library, `liberafx_geometry_plan`, with its tests
-(`liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`). The converter's writer and Core's reader of the
-packet exist too, but no package holds one yet and no engine calls the library, so nothing changes for a user. The Unreal module compiles the files already, because it compiles every Core file.
+**State.** Every procedural model in a package is a geometry plan: a Procedural Model node becomes a Shape step and one
+Modifier step for each modifier. Merge, Group and Keep are in Core and in the packet, but no node writes them yet. Tests:
+`liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`.
 
 Files: `Runtime/include/liberafx/LbGeometryPlan.h`, `Runtime/Core/GeometryPlan/`, `Runtime/tests/GeometryPlan*`,
-`Converter/Cpu/GeometryPlanWriter.cs`, `Tests/GeometryPlanWriterTests.cs`.
+`Converter/Cpu/GeometryPlanWriter.cs`, `Tests/GeometryPlanWriterTests.cs`. Callers: `LbProceduralAdapter.h` (procedural
+resources, the same code in every engine), `LbCpuParticlePointSets.cpp` (a model as a Point Set) and
+`ProceduralMeshPreview.cs` (the editor's preview, through `libera_geometry_plan_*`).
 
 ## Steps
 
@@ -73,10 +75,20 @@ The writer's test must write exactly that packet, and the reader's test must rea
 `readPacket` treats a packet as untrusted. It reads and checks everything once without taking memory: the size, the number
 of steps, the inputs, the groups, and every number. Then it fills the list of steps and predicts the plan.
 
+A `ProceduralModel` in the render configuration has the packet as its `definition`. Its `inputs` are only the connected
+ones. Each names the `step` it belongs to (a modifier marked as animated) and the `block` of four numbers it writes. The
+Point Set table has the packet after a length.
+
+**A package from before this packet** holds its models as `PFX1` with kind 0. Core does not read them: reading the package
+gives `UnsupportedBinary`, and for a drawn model the message "this procedural model is from an older converter: export the
+effect again". `PFX1` stays the format of procedural textures and materials.
+
 ## What runs when
 
 A step is **changing** when its own numbers are marked as animated, when time moves it (Wave and Noise with a speed), or
-when it reads something that changes. Everything else is built once, when the plan is created, and instances share it. A plan with the same steps as one in use is that plan.
+when it reads something that changes. Everything else is
+built once, when the plan is created, and instances share it. A plan with the same steps as one in use is that plan. An
+instance of a plan without changing steps keeps no copy of the steps.
 
 - `Instance::evaluate` works out the steps whose numbers changed, and those that read what they change. A Bend that moved
   does not run the branch beside it.
@@ -109,8 +121,6 @@ The limits hold for every step, not only for the result. `predict` gives upper b
 
 ## What comes next
 
-The procedural resources and the Point Set table change from the old packet to this one, all callers in one step. The
-engines get the result as the `LiberaProceduralModelView` they read today. The library's files then move into
-`liberafx_runtime`.
+The nodes that write Merge, Group and Keep.
 
 UV1 and colour have no column yet, because no step writes them: UV1 repeats UV0 and the colour is white, as in every shape.

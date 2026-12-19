@@ -151,8 +151,8 @@ name is malformed JSON.
    import, resource keys, fluid prewarm and the GPU effect asset (`readGpuProgram`) take `readGpuPayload`'s programs;
    Unreal only resolves assets, checks material parameters and picks engine materials. Procedural resources moved into
    `describeRender` 2026-12-11 (`Core/LbDrawDescriptionProcedural.cpp`, `RenderDescription::procedural`): Core
-   decodes each definition (PFX1), checks its inputs (ids 1..128 bytes and unique, one input per modifier or pixel
-   operation block, finite defaults within 1e6, canonical source ids), material texture slots (Procedural Texture
+   decodes each definition (a model as an LFGP packet, see [geometry-plan.md](geometry-plan.md); a texture or material as
+   PFX1), checks its inputs (ids 1..128 bytes and unique, three per pixel operation, for a model only the connected ones, finite defaults within 1e6, canonical source ids), material texture slots (Procedural Texture
    producers in the same configuration) and every draw reference (`proceduralModel` only on Model renderers, each
    naming a resource of its kind), and computes the constant identity and retained bytes (64 MiB per configuration,
    else InsufficientWork; `proceduralVersion` above 1 is UnsupportedBinary). The `proceduralModel` scene node the

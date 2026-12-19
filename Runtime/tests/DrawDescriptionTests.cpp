@@ -1,5 +1,6 @@
 // #139 draw descriptions (liberafx/LbDrawDescription.h): the unified rules on crafted render configurations, and
 // (with a fixture directory) every render configuration of every compiled package there.
+#include "ModelPacket.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "../Core/LbDrawDescriptionDetail.h"
@@ -323,6 +324,20 @@ auto pixelResource(const std::string& nodeId, std::uint32_t kind, const std::str
         textures + "]}";
 }
 
+// A model: a box with a Twist whose first block is connected (or with a fixed one), or the given definition.
+auto modelResource(const std::string& nodeId, const std::string& input, const std::vector<std::uint8_t>& definition) -> std::string
+{
+    return "{\"nodeId\":\"" + nodeId + "\",\"kind\":\"ProceduralModel\",\"definition\":\"" + base64(definition) +
+        "\",\"inputs\":[" + input + "],\"textures\":[]}";
+}
+
+auto modelInput(const std::string& where, const std::string& id = "stage_0", const std::string& source = "\"" + std::string(id1) + "\"")
+    -> std::string
+{
+    return "{\"id\":\"" + id + "\"," + where + ",\"width\":1,\"sourceNodeId\":" + source +
+        ",\"sourceComponent\":0,\"defaults\":[20]}";
+}
+
 // config("") with the ribbon naming a procedural texture and/or material and the given resources.
 auto proceduralConfig(const std::string& resources, const std::string& ribbonFields = "",
     const std::string& version = ",\"proceduralVersion\":1") -> std::string
@@ -332,6 +347,42 @@ auto proceduralConfig(const std::string& resources, const std::string& ribbonFie
     json.replace(json.find(field), field.size(), field + ribbonFields);
     json.pop_back();
     return json + version + ",\"proceduralResources\":[" + resources + "]}";
+}
+
+void proceduralModels()
+{
+    const auto node = std::string("22222222-2222-2222-2222-222222222222");
+    auto twist = LiberaProceduralModelModifier{};
+    twist.kind = LIBERA_MOD_TWIST; twist.axis = 1; twist.flags = LIBERA_MOD_ENABLED; twist.count = 1; twist.values[0] = 20;
+    const auto box = model_packet::simpleShape(LIBERA_SHAPE_BOX);
+    const auto fixed = model_packet::write(box, {twist});
+    twist.flags |= LIBERA_MOD_ANIMATED;
+    const auto live = model_packet::write(box, {twist});
+    auto description = RenderDescription{};
+    require(describe(proceduralConfig(modelResource(node, "", fixed)), description) == Result::Ok);
+    require(description.procedural[0].kind == ProceduralKind::Model && !description.procedural[0].identity.empty() &&
+        description.procedural[0].definition.steps.size() == 2 && description.proceduralBytes > 0 &&
+        description.proceduralBytes == description.procedural[0].definition.counts.retainedBytes);
+    const auto where = std::string("\"step\":1,\"block\":0");
+    require(describe(proceduralConfig(modelResource(node, modelInput(where), live)), description) == Result::Ok);
+    const auto& made = description.procedural[0];
+    require(made.identity.empty() && made.definition.targets.size() == 1 && made.definition.targets[0].step == 1 &&
+        made.definition.targets[0].block == 0 && made.definition.inputs[0].connected);
+    rejects(proceduralConfig(modelResource(node, modelInput(where), fixed)));                        // not marked as animated
+    rejects(proceduralConfig(modelResource(node, modelInput("\"step\":0,\"block\":0"), live)));      // the shape
+    rejects(proceduralConfig(modelResource(node, modelInput("\"step\":2,\"block\":0"), live)));      // no such step
+    rejects(proceduralConfig(modelResource(node, modelInput("\"step\":1,\"block\":4"), live)));      // no such block
+    rejects(proceduralConfig(modelResource(node, modelInput("\"block\":0"), live)));
+    rejects(proceduralConfig(modelResource(node, modelInput(where, "stage_0", "null"), live)));      // not connected
+    rejects(proceduralConfig(modelResource(node, modelInput(where) + "," + modelInput(where, "stage_1"), live)));
+    auto cut = live;
+    cut.pop_back();
+    rejects(proceduralConfig(modelResource(node, "", cut)));
+    // An effect exported before #192 says what to do instead of showing nothing.
+    auto error = DescribeError{};
+    require(describe(proceduralConfig(modelResource(node, "", model_packet::old())), description, &error) == Result::UnsupportedBinary);
+    require(error.message.find("older converter: export the effect again") != std::string::npos);
+    std::puts("procedural models: ok");
 }
 
 void procedural()
@@ -543,6 +594,7 @@ int main(int argc, char** argv)
     materialParameterBlocks();
     materialPin();
     procedural();
+    proceduralModels();
     decalRules();
     softParticleRules();
     viewDependenceRules();

@@ -11,7 +11,7 @@
 
 namespace liberafx::cpu_particle_detail {
 namespace cpu_particle_point_sets_detail {
-constexpr std::uint32_t kMaxPointSets = 64, kMaxDefinitionBytes = 4096;
+constexpr std::uint32_t kMaxPointSets = 64;
 
 auto readU32(const std::uint8_t*& cursor, std::size_t& left, std::uint32_t& value) noexcept -> bool {
     if (left < 4) return false;
@@ -441,24 +441,26 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             return Result::Ok;
         }
         auto length = std::uint32_t{};
-        if (!readU32(at, rest, length) || length == 0 || length > kMaxDefinitionBytes || length > rest)
+        if (!readU32(at, rest, length) || length == 0 || length > geometry_plan::kLbMaxGeometryPacketBytes || length > rest)
             return Result::InvalidBinary;
         auto source = std::make_unique<PointSetSource>();
         const auto* entry = at;
-        source->bytes.assign(at, at + length);
+        auto definition = procedural_adapter::Definition{};
+        // A model of an older converter gives UnsupportedBinary: its effect has to be exported again.
+        const auto status = static_cast<Result>(procedural_adapter::decode(at, length, definition));
+        if (status == Result::UnsupportedBinary) return status;
+        if (status != Result::Ok || definition.kind != 0) return Result::InvalidBinary;
         at += length;
         rest -= length;
-        auto status = procedural_adapter::decode(source->bytes.data(), source->bytes.size(), source->definition);
-        if (status != LIBERA_OK || source->definition.kind != 0) return Result::InvalidBinary;
-        status = libera_procedural_model_create(&source->definition.model, source->definition.modifiers.data(),
-            static_cast<std::uint32_t>(source->definition.modifiers.size()), &source->model);
-        if (status != LIBERA_OK) return static_cast<Result>(status);
+        auto plan = geometry_plan::Plan{};
+        if (const auto built = geometry_plan::Plan::create(definition.steps.data(),
+                static_cast<std::uint32_t>(definition.steps.size()), {}, plan); built != Result::Ok) return built;
+        if (const auto created = geometry_plan::Instance::create(plan, source->model); created != Result::Ok) return created;
         const auto* bodyEnd = at;
         const auto* suffixStart = suffix;
         if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
         // The body and the suffix are contiguous in the table; a library source's body is the library payload.
-        if ((source->definition.model.flags & (LIBERA_PROCEDURAL_ANIMATED | LIBERA_PROCEDURAL_ANIMATED_BASE)) == 0 &&
-            !source->engineTextures) {
+        if (definition.counts.changing == 0 && !source->engineTextures) {
             source->sharedKey.assign(reinterpret_cast<const char*>(entry), static_cast<std::size_t>(bodyEnd - entry));
             source->sharedKey.append(reinterpret_cast<const char*>(suffixStart), static_cast<std::size_t>(suffix - suffixStart));
         }
@@ -545,12 +547,8 @@ auto PointSetLibrary::refresh(double time) -> Result {
     for (auto& source : sources) {
         if (source->particles || source->topology || source->engineMesh || source->curve || source->frozen || source->gpuSource) continue;
         auto changed = std::uint32_t{};
-        auto status = libera_procedural_model_evaluate(source->model, &source->definition.model,
-            source->definition.modifiers.data(), static_cast<std::uint32_t>(source->definition.modifiers.size()), time, &changed);
-        if (status != LIBERA_OK) return static_cast<Result>(status);
-        auto view = LiberaProceduralModelView{};
-        status = libera_procedural_model_view(source->model, &view);
-        if (status != LIBERA_OK) return static_cast<Result>(status);
+        if (const auto status = source->model.evaluate(nullptr, 0, time, changed); status != Result::Ok) return status;
+        const auto view = source->model.view();
         if (source->set && view.vertexRevision == source->vertexRevision && view.indexRevision == source->indexRevision &&
             std::equal(source->pivot.begin(), source->pivot.end(), view.pivot))
             continue;

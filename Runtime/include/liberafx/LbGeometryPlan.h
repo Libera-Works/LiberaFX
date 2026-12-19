@@ -147,7 +147,8 @@ public:
 
     // Takes all the memory evaluate needs. On an error `instance` is unchanged.
     static Result create(const Plan& plan, Instance& instance) noexcept;
-    // `steps` are the plan's, with new numbers in steps marked animated. Works out only the steps whose numbers changed
+    // `steps` are the plan's, with new numbers in steps marked animated; null with count 0 for the plan's own numbers.
+    // Works out only the steps whose numbers changed
     // and those that read what they change. `changed` takes LIBERA_PROCEDURAL_CHANGED_* and kLbGeometryChangedGroups.
     // On an error the view stays.
     Result evaluate(const Step* steps, std::uint32_t count, double time, std::uint32_t& changed,

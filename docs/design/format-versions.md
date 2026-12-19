@@ -45,6 +45,7 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 Some sub-tables and side formats carry their own version 1:
 
 - inside the bytecode: `LFEB`, `LFLE`, `LFTY`
+- procedural resources: `LFGP` (a model, [geometry-plan.md](geometry-plan.md)), `PFX1` (a texture or material)
 - other blocks and settings: `LFPA`, `LFTP`, `LFRG`, Fluid 2D and Fluid 3D settings, sprite animation data, shader module manifests
 
 All of these follow the same rule.

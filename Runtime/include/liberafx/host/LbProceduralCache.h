@@ -6,35 +6,23 @@
 namespace liberafx::procedural_adapter {
 using Identity = std::vector<std::uint8_t>;
 
-// Writes an unwired resource's constant inputs into its modifiers or operations, as Resource::update does each frame. False
-// when an input is wired (its value is the effect's own) or the definition is not valid.
-inline auto foldConstants(const Definition& definition, std::vector<LiberaProceduralModelModifier>& modifiers,
-    std::vector<LiberaProceduralPixelOperation>& operations) -> bool
+// Writes the constant inputs of an unwired texture or material into its operations, as Resource::update does each frame.
+// False when an input is wired (its value is the effect's own) or the definition is not valid.
+inline auto foldConstants(const Definition& definition, std::vector<LiberaProceduralPixelOperation>& operations) -> bool
 {
-    for (const auto& input : definition.inputs)
-    {
-        if (input.connected)
-        {
-            return false;
-        }
-    }
-    const auto blocks = definition.kind == 0 ? 4u : 3u;
-    const auto stages = definition.kind == 0 ? modifiers.size() : operations.size();
-    if (definition.inputs.size() != stages * blocks)
+    if (definition.inputs.size() != operations.size() * 3)
     {
         return false;
     }
     for (auto i = std::size_t{}; i < definition.inputs.size(); ++i)
     {
-        // As Resource::update: an input of width 1-3 fills the first floats of its block, the rest are 0.
-        auto* values = definition.kind == 0 ? modifiers[i / blocks].values + i % blocks * 4 :
-            operations[i / blocks].values + i % blocks * 4;
+        // An input of width 1-3 fills the first floats of its block, the rest are 0.
         float read4[4]{};
-        if (read(definition.inputs[i], {}, read4) != LIBERA_OK)
+        if (definition.inputs[i].connected || read(definition.inputs[i], {}, read4) != LIBERA_OK)
         {
             return false;
         }
-        std::memcpy(values, read4, sizeof(read4));
+        std::memcpy(operations[i / 3].values + i % 3 * 4, read4, sizeof(read4));
     }
     return true;
 }
@@ -43,9 +31,8 @@ inline auto foldConstants(const Definition& definition, std::vector<LiberaProced
 // of the template and every frame, also when the program reads the local time (the draw passes that). Empty otherwise.
 inline auto constantProgram(const Definition& definition) -> std::vector<LiberaProceduralPixelOperation>
 {
-    auto modifiers = definition.modifiers;
     auto operations = definition.operations;
-    if (definition.kind != 2 || !foldConstants(definition, modifiers, operations)) return {};
+    if (definition.kind != 2 || !foldConstants(definition, operations)) return {};
     return operations;
 }
 
@@ -53,35 +40,6 @@ inline auto constantProgram(const Definition& definition) -> std::vector<LiberaP
 // checked against the complete bytes, so a hash collision never aliases output.
 inline auto staticIdentity(const Definition& definition) -> Identity
 {
-    auto modifiers = definition.modifiers;
-    auto operations = definition.operations;
-    if (!foldConstants(definition, modifiers, operations))
-    {
-        return {};
-    }
-    if (definition.kind == 0)
-    {
-        if ((definition.model.flags & (4u | 8u)) != 0)
-        {
-            return {};
-        }
-        for (const auto& modifier : modifiers)
-        {
-            if ((modifier.flags & 16u) != 0 ||
-                ((modifier.kind == 3 || modifier.kind == 5) && modifier.values[3] != 0))
-            {
-                return {};
-            }
-        }
-    }
-    else
-    {
-        auto time = std::uint32_t{};
-        if (libera_procedural_pixel_validate(&definition.pixel, operations.data(), operations.size(), &time) != LIBERA_OK || time != 0)
-        {
-            return {};
-        }
-    }
     auto key = Identity{};
     const auto append = [&](const void* data, std::size_t size)
     {
@@ -89,21 +47,33 @@ inline auto staticIdentity(const Definition& definition) -> Identity
         key.insert(key.end(), bytes, bytes + size);
     };
     append(&definition.kind, sizeof(definition.kind));
+    if (definition.kind == 0)
+    {
+        if (!definition.inputs.empty() || definition.counts.changing != 0) // a model has only its connected inputs
+        {
+            return {};
+        }
+        append(definition.steps.data(), definition.steps.size() * sizeof(definition.steps[0]));
+        return key;
+    }
+    auto operations = definition.operations;
+    if (!foldConstants(definition, operations))
+    {
+        return {};
+    }
+    auto time = std::uint32_t{};
+    if (libera_procedural_pixel_validate(&definition.pixel, operations.data(),
+            static_cast<std::uint32_t>(operations.size()), &time) != LIBERA_OK || time != 0)
+    {
+        return {};
+    }
     append(&definition.resolution, sizeof(definition.resolution));
     append(&definition.blend, sizeof(definition.blend));
     append(&definition.doubleSided, sizeof(definition.doubleSided));
     append(&definition.emission, sizeof(definition.emission));
     append(&definition.textureMask, sizeof(definition.textureMask));
-    if (definition.kind == 0)
-    {
-        append(&definition.model, sizeof(definition.model));
-        if (!modifiers.empty()) append(modifiers.data(), modifiers.size() * sizeof(modifiers[0]));
-    }
-    else
-    {
-        append(&definition.pixel, sizeof(definition.pixel));
-        append(operations.data(), operations.size() * sizeof(operations[0]));
-    }
+    append(&definition.pixel, sizeof(definition.pixel));
+    append(operations.data(), operations.size() * sizeof(operations[0]));
     return key;
 }
 

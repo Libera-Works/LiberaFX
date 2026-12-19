@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Converter.Cpu;
 
 // The Attribute Graph's Point Sets (docs/design/point-sets-attributes.md), by name. Each
-// is a source definition the runtime evaluates into a Point Set: a Procedural Model (its PFX1
+// is a source definition the runtime evaluates into a Point Set: a Procedural Model (its LFGP
 // definition) or the live particles of a CPU particle system of the same scope (by name).
 // Tags (node tags on its Point Set Output) publish its points into the World Field like a tagged particle system.
 public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, string? ParticleSystem = null)

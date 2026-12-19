@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/LbGeometryPlan.h"
 #include "liberafx/LbProceduralPixel.h"
 #include "liberafx/host/LbRibbonAdapter.h"
 #include <cstring>
@@ -8,83 +9,78 @@ namespace liberafx::procedural_adapter {
 
 using Input = ribbon_adapter::Input;
 using Read = ribbon_adapter::Read;
+// Where a connected input of a model writes its four numbers: step = a Modifier step, block = 0..3 of its sixteen values.
+struct ModelTarget
+{
+    std::uint32_t step = 0, block = 0;
+};
 struct Definition
 {
     std::uint32_t kind = 0, resolution = 256, blend = 0;
     bool doubleSided = true;
     float emission = 1;
     std::uint32_t textureMask = 0;
-    LiberaProceduralModelDescriptor model{};
-    std::vector<LiberaProceduralModelModifier> modifiers;
+    // A model: its steps, and only the inputs that are connected, each with its target.
+    std::vector<geometry_plan::Step> steps;
+    geometry_plan::Counts counts;
+    std::vector<ModelTarget> targets;
+    // A texture or material: three inputs for each operation.
     LiberaProceduralPixelProgram pixel{};
     std::vector<LiberaProceduralPixelOperation> operations;
     std::vector<Input> inputs;
 };
 
-// PFX1 is deliberately bounded and endian-explicit. It is not a memory dump of
-// engine objects. C ABI structures contain only uint32 and IEEE float32 fields.
+// A model is an LFGP packet (LbGeometryPlan.h), a texture or material a PFX1 block. Both are bounded and endian-explicit,
+// not memory dumps of engine objects.
+// LIBERA_UNSUPPORTED_BINARY: a model as PFX1, which older converters wrote. Its effect has to be exported again.
 inline auto decode(const std::uint8_t* bytes, std::size_t count, Definition& output) -> LiberaResult
 {
     const auto endian = std::uint32_t{1};
-    if (!bytes || count < 48 || count > 4096 || *reinterpret_cast<const std::uint8_t*>(&endian) != 1)
+    if (!bytes || count < 48 || *reinterpret_cast<const std::uint8_t*>(&endian) != 1)
     {
         return LIBERA_INVALID_ARGUMENT;
     }
     std::uint32_t header[8]{};
     std::memcpy(header, bytes, sizeof(header));
+    if (header[0] == geometry_plan::kLbGeometryPacketMagic)
+    {
+        auto model = Definition{};
+        const auto result = geometry_plan::readPacket(bytes, count, model.steps, model.counts);
+        if (result == Result::Ok)
+        {
+            output = std::move(model);
+        }
+        return static_cast<LiberaResult>(result);
+    }
     auto emission = 0.0f;
     std::memcpy(&emission, bytes + 24, sizeof(emission));
-    if (header[0] != 0x31584650u || header[1] != 1 || header[2] > 2 || header[3] < 16 ||
+    if (count > 4096 || header[0] != 0x31584650u || header[1] != 1 || header[2] > 2 || header[3] < 16 ||
         header[3] > 1024 || (header[3] & (header[3] - 1)) != 0 || header[4] > 1 || header[5] > 1 ||
         !std::isfinite(emission) || emission < 0 || emission > 64 || header[7] != 0)
     {
         return LIBERA_INVALID_ARGUMENT;
     }
+    if (header[2] == 0)
+    {
+        return LIBERA_UNSUPPORTED_BINARY;
+    }
     auto candidate = Definition{};
     candidate.kind = header[2]; candidate.resolution = header[3]; candidate.blend = header[4];
     candidate.doubleSided = header[5] != 0; candidate.emission = emission;
-    if (candidate.kind == 0)
+    std::memcpy(&candidate.pixel, bytes + 32, sizeof(candidate.pixel));
+    const auto size = candidate.pixel.operationCount;
+    if (size == 0 || size > LIBERA_PIXEL_MAX_OPERATIONS || count != 48 + size * sizeof(LiberaProceduralPixelOperation) ||
+        candidate.pixel.domain != (candidate.kind == 2 ? LIBERA_PIXEL_DOMAIN_MATERIAL : LIBERA_PIXEL_DOMAIN_TEXTURE))
     {
-        if (count < 116)
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        std::memcpy(&candidate.model, bytes + 32, sizeof(candidate.model));
-        auto size = std::uint32_t{};
-        std::memcpy(&size, bytes + 112, sizeof(size));
-        if (size > LIBERA_PROCEDURAL_MAX_MODIFIERS || count != 116 + size * sizeof(LiberaProceduralModelModifier))
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        candidate.modifiers.resize(size);
-        if (size != 0)
-        {
-            std::memcpy(candidate.modifiers.data(), bytes + 116, size * sizeof(LiberaProceduralModelModifier));
-        }
-        auto counts = LiberaProceduralModelCounts{};
-        const auto result = libera_procedural_model_predict(&candidate.model, candidate.modifiers.data(), size, &counts);
-        if (result != LIBERA_OK)
-        {
-            return result;
-        }
+        return LIBERA_INVALID_ARGUMENT;
     }
-    else
+    candidate.operations.resize(size);
+    std::memcpy(candidate.operations.data(), bytes + 48, size * sizeof(LiberaProceduralPixelOperation));
+    auto usesTime = std::uint32_t{};
+    const auto result = libera_procedural_pixel_validate(&candidate.pixel, candidate.operations.data(), size, &usesTime);
+    if (result != LIBERA_OK)
     {
-        std::memcpy(&candidate.pixel, bytes + 32, sizeof(candidate.pixel));
-        const auto size = candidate.pixel.operationCount;
-        if (size == 0 || size > LIBERA_PIXEL_MAX_OPERATIONS || count != 48 + size * sizeof(LiberaProceduralPixelOperation) ||
-            candidate.pixel.domain != (candidate.kind == 2 ? LIBERA_PIXEL_DOMAIN_MATERIAL : LIBERA_PIXEL_DOMAIN_TEXTURE))
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        candidate.operations.resize(size);
-        std::memcpy(candidate.operations.data(), bytes + 48, size * sizeof(LiberaProceduralPixelOperation));
-        auto usesTime = std::uint32_t{};
-        const auto result = libera_procedural_pixel_validate(&candidate.pixel, candidate.operations.data(), size, &usesTime);
-        if (result != LIBERA_OK)
-        {
-            return result;
-        }
+        return result;
     }
     output = std::move(candidate);
     return LIBERA_OK;
@@ -125,26 +121,18 @@ inline auto read(const Input& input, const Read& source, float* output) -> Liber
 class Resource final
 {
 public:
-    explicit Resource(const Definition& definition) : definition_(definition), modifiers_(definition.modifiers),
-        operations_(definition.operations) {}
+    explicit Resource(const Definition& definition) : definition_(definition), operations_(definition.operations) {}
     Resource(const Resource&) = delete;
     auto operator=(const Resource&) -> Resource& = delete;
-    ~Resource()
-    {
-        libera_procedural_model_release(model_);
-    }
     auto initialize() -> LiberaResult
     {
-        const auto blocks = definition_.kind == 0 ? 4u : 3u;
-        const auto stages = definition_.kind == 0 ? modifiers_.size() : operations_.size();
-        if (definition_.inputs.size() != stages * blocks)
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
         if (definition_.kind == 0)
         {
-            return libera_procedural_model_create(&definition_.model, modifiers_.data(),
-                static_cast<std::uint32_t>(modifiers_.size()), &model_);
+            return initializeModel();
+        }
+        if (definition_.inputs.size() != operations_.size() * 3)
+        {
+            return LIBERA_INVALID_ARGUMENT;
         }
         const auto result = libera_procedural_pixel_validate(&definition_.pixel, operations_.data(),
             static_cast<std::uint32_t>(operations_.size()), &usesTime_);
@@ -158,7 +146,6 @@ public:
         {
             return LIBERA_INVALID_ARGUMENT;
         }
-        const auto blocks = definition_.kind == 0 ? 4u : 3u;
         auto valuesChanged = false;
         for (auto i = std::size_t{}; i < definition_.inputs.size(); ++i)
         {
@@ -168,8 +155,7 @@ public:
             {
                 return result;
             }
-            auto* target = definition_.kind == 0 ? modifiers_[i / blocks].values + (i % blocks) * 4 :
-                operations_[i / blocks].values + (i % blocks) * 4;
+            auto* target = inputValues(i);
             if (std::memcmp(target, values.data(), sizeof(values)) != 0)
             {
                 std::memcpy(target, values.data(), sizeof(values));
@@ -179,14 +165,14 @@ public:
         if (definition_.kind == 0)
         {
             auto changed = std::uint32_t{};
-            const auto result = libera_procedural_model_evaluate(model_, &definition_.model, modifiers_.data(),
-                static_cast<std::uint32_t>(modifiers_.size()), time, &changed);
+            const auto result = model_.evaluate(definition_.steps.empty() ? nullptr : definition_.steps.data(),
+                static_cast<std::uint32_t>(definition_.steps.size()), time, changed);
             dirty = changed != 0 || first_;
-            if (result == LIBERA_OK)
+            if (result == Result::Ok)
             {
                 first_ = false;
             }
-            return result;
+            return static_cast<LiberaResult>(result);
         }
         if (valuesChanged || !pixelValid_)
         {
@@ -205,13 +191,50 @@ public:
     }
     auto view(LiberaProceduralModelView& output) const -> LiberaResult
     {
-        return libera_procedural_model_view(model_, &output);
+        output = model_.view();
+        return output.vertices != nullptr ? LIBERA_OK : LIBERA_INVALID_HANDLE;
     }
     auto operations() const -> const std::vector<LiberaProceduralPixelOperation>& { return operations_; }
+    // Without the steps of a model that has no inputs: its plan holds them.
     auto definition() const -> const Definition& { return definition_; }
     // A pixel program that reads the local time (known from initialize on).
     auto usesTime() const -> bool { return usesTime_ != 0; }
 private:
+    auto initializeModel() -> LiberaResult
+    {
+        if (definition_.inputs.size() != definition_.targets.size())
+        {
+            return LIBERA_INVALID_ARGUMENT;
+        }
+        for (const auto& target : definition_.targets)
+        {
+            if (target.step >= definition_.steps.size() || target.block > 3)
+            {
+                return LIBERA_INVALID_ARGUMENT;
+            }
+        }
+        auto plan = geometry_plan::Plan{};
+        auto result = geometry_plan::Plan::create(definition_.steps.data(),
+            static_cast<std::uint32_t>(definition_.steps.size()), {}, plan);
+        if (result == Result::Ok)
+        {
+            result = geometry_plan::Instance::create(plan, model_);
+        }
+        if (result == Result::Ok && definition_.inputs.empty())
+        {
+            definition_.steps = {};
+        }
+        return static_cast<LiberaResult>(result);
+    }
+    auto inputValues(std::size_t index) -> float*
+    {
+        if (definition_.kind != 0)
+        {
+            return operations_[index / 3].values + index % 3 * 4;
+        }
+        const auto& target = definition_.targets[index];
+        return definition_.steps[target.step].modifier.values + target.block * 4;
+    }
     auto validTextureSlots() const -> bool
     {
         for (const auto& op : operations_)
@@ -225,9 +248,8 @@ private:
         return true;
     }
     Definition definition_;
-    std::vector<LiberaProceduralModelModifier> modifiers_;
     std::vector<LiberaProceduralPixelOperation> operations_;
-    LiberaProceduralModelInstance* model_ = nullptr;
+    geometry_plan::Instance model_;
     std::uint32_t usesTime_ = 0;
     bool first_ = true;
     bool pixelValid_ = true;

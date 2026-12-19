@@ -345,7 +345,7 @@ static void planMemory(Layout& layout)
         }
     }
     // The pivot of the result may move alone, which reads the shape's points again.
-    nodes[nodes[layout.result].pivotShape].keepsMesh = true;
+    nodes[nodes[layout.result].pivotShape].keepsMesh |= nodes[layout.result].changes();
     for (auto i = static_cast<std::uint32_t>(nodes.size()); i-- > 0;)
     {
         if (nodes[i].keepsMesh && nodes[i].mapping == Mapping::Same)

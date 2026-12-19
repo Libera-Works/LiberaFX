@@ -526,7 +526,6 @@ struct PointSetSource final {
     PointSetSource& operator=(const PointSetSource&) = delete;
     ~PointSetSource()
     {
-        if (model) libera_procedural_model_release(model);
         if (topology) libera_ribbon_topology_destroy(topology);
     }
     // Particle Points: the live particles of this CPU system, captured after every advance.
@@ -600,15 +599,13 @@ struct PointSetSource final {
         return Result::Ok;
     }
     std::vector<LiberaProceduralModelVertex> captured;
-    std::vector<std::uint8_t> bytes;
     // #153: set when the built set is the same in every host (not animated, no Engine Texture): the source's table
     // bytes, the key prepared hosts share the set under (cpu_particle_point_sets_detail::findSharedSet).
     std::string sharedKey;
     // #215: the library payload (package library block or a registered library file) this source was read from; kept
     // so the content outlives an unregister while the world runs.
     std::shared_ptr<const std::vector<std::uint8_t>> library;
-    procedural_adapter::Definition definition;
-    LiberaProceduralModelInstance* model = nullptr;
+    geometry_plan::Instance model;
     std::uint64_t vertexRevision = 0, indexRevision = 0;
     std::array<float, 3> pivot{};
     // Replaced only after a complete geometry revision has been validated.

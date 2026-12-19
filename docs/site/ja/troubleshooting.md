@@ -77,6 +77,10 @@ GPU のノードパック `libera.nodes.gpu` がエンジンのシェーダー�
 パッケージとプラグインのバージョンが違います。プラグインと同じバージョンのエディターかコンバーターで、
 エフェクトを書き出し直してください。
 
+「this procedural model is from an older converter」というメッセージが出たときは、パッケージが古いバージョンの LIBERA FX で
+書き出されています。Procedural Model から粒子を出すエフェクトが再生されず、`UnsupportedBinary` と表示されるときも同じです。
+`.lfxproj` を開いて書き出し直すか、コマンドラインのコンバーターでプロジェクトのフォルダーを変換し直してください。
+
 [リリースノート](release-notes.md)・[一括変換](batch-conversion.md)で対応条件を確認できます。
 
 ## 接続できない、素材の一覧が空になる

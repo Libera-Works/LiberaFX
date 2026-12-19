@@ -102,20 +102,17 @@ internal static class ProceduralProgramBindings
     private static object[] ResourceInputs(GraphNodeSnapshot node, string kind, ProceduralRecipe recipe,
         GraphNodeDefinition effective, IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes, ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
-        var active = Inputs(node, effective, nodes, incoming)
-            .ToDictionary(item => (string)item.GetType().GetProperty("id")!.GetValue(item)!, StringComparer.Ordinal);
+        var active = Inputs(node, effective, nodes, incoming).ToDictionary(item => item.Id, StringComparer.Ordinal);
         var result = new List<object>();
         if (kind == "ProceduralModel")
         {
-            foreach (var modifier in recipe.Modifiers)
+            // Only what is connected: the packet holds every other number. Step 0 is the shape, so modifier n is step n + 1.
+            for (var index = 0; index < recipe.Modifiers.Length; index++)
             {
                 for (var block = 0; block < 4; block++)
                 {
-                    var id = ProceduralResourceSchema.Port(modifier.Id, block);
-                    if (active.TryGetValue(id, out var existing))
-                        result.Add(existing);
-                    else
-                        result.Add(DummyInput(id, modifier.Values, block));
+                    if (active.GetValueOrDefault(ProceduralResourceSchema.Port(recipe.Modifiers[index].Id, block)) is { SourceNodeId: not null } input)
+                        result.Add(new { input.Id, Step = index + 1, Block = block, input.Width, input.SourceNodeId, input.SourceComponent, input.Defaults });
                 }
             }
         }
@@ -145,10 +142,12 @@ internal static class ProceduralProgramBindings
         return new { id, width = 4, sourceNodeId = (Guid?)null, sourceComponent = 0, defaults, materialParameter = (object?)null };
     }
 
-    internal static object[] Inputs(GraphNodeSnapshot node, GraphNodeDefinition definition,
+    internal sealed record Input(string Id, int Width, Guid? SourceNodeId, int SourceComponent, double[] Defaults, object? MaterialParameter);
+
+    internal static Input[] Inputs(GraphNodeSnapshot node, GraphNodeDefinition definition,
         IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes, ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
-        var inputs = new List<object>();
+        var inputs = new List<Input>();
         foreach (var port in definition.InputPorts ?? [])
         {
             var width = port.PortType switch { "Float" => 1, "FloatX2" => 2, "FloatX3" => 3, "FloatX4" or "Color" => 4, _ => 0 };
@@ -177,7 +176,7 @@ internal static class ProceduralProgramBindings
                     if (sourceComponent < 0) throw new InvalidDataException("Invalid procedural source component.");
                 }
             }
-            inputs.Add(new { id = port.Id, width, sourceNodeId, sourceComponent, defaults, materialParameter = (object?)null });
+            inputs.Add(new(port.Id, width, sourceNodeId, sourceComponent, defaults, null));
         }
         return inputs.ToArray();
     }

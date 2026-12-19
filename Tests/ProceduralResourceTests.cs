@@ -182,7 +182,10 @@ internal static class ProceduralResourceTests
             foreach (var resource in resources.EnumerateArray())
             {
                 var bytes = Convert.FromBase64String(resource.GetProperty("definition").GetString()!);
-                Require(BinaryPrimitives.ReadUInt32LittleEndian(bytes) == 0x31584650, "Native definitions need the PFX1 header.");
+                var isModel = resource.GetProperty("kind").GetString() == "ProceduralModel";
+                Require(BinaryPrimitives.ReadUInt32LittleEndian(bytes) == (isModel ? GeometryPlanWriter.Magic : 0x31584650u),
+                    "A model is an LFGP packet, a texture or material a PFX1 block.");
+                Require(!isModel || resource.GetProperty("inputs").GetArrayLength() == 0, "A model lists its connected inputs only.");
             }
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(sample);
             var model = graph.Nodes.Single(n => ProceduralResourceSchema.Name(n.Definition.Kind) == "ProceduralModel");
@@ -294,9 +297,12 @@ internal static class ProceduralResourceTests
         using var compiledRender = JsonDocument.Parse(compiled.RootRenderConfiguration);
         var modelRes = compiledRender.RootElement.GetProperty("proceduralResources").EnumerateArray()
             .Single(r => r.GetProperty("kind").GetString() == "ProceduralModel");
-        Require(modelRes.GetProperty("inputs").GetArrayLength() == 4, "Scalar procedural inputs must lower into 4-component blocks.");
-        Require(modelRes.GetProperty("inputs")[0].GetProperty("sourceNodeId").GetGuid() != Guid.Empty,
+        Require(modelRes.GetProperty("inputs").GetArrayLength() == 1, "Scalar procedural inputs must lower into one 4-component block.");
+        var block = modelRes.GetProperty("inputs")[0];
+        Require(block.GetProperty("sourceNodeId").GetGuid() != Guid.Empty && block.GetProperty("width").GetInt32() == 4,
             "Connected scalar procedural inputs must lower to a valid vector4 compose source.");
+        Require(block.GetProperty("step").GetInt32() == 1 && block.GetProperty("block").GetInt32() == 0,
+            "A connected input names the modifier's step and the block it writes.");
     }
     // #192: the Slash with modifiers that stay fixed (only its texture moves), or with a Twist that follows the effect's age.
     private static GraphSnapshot Reshaped(GraphSnapshot snapshot, bool connected)

@@ -1,3 +1,5 @@
+#include "../Core/CpuParticles/LbCpuParticlesInternal.h"
+#include "ModelPacket.h"
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
 #include <array>
@@ -19,9 +21,51 @@ auto view(const std::vector<LiberaProceduralModelVertex>& vertices, const std::v
     result.indexCount = static_cast<std::uint32_t>(indices.size());
     return result;
 }
+
+// #192: a table with one Point Set of a Procedural Model.
+auto modelTable(const std::vector<std::uint8_t>& definition) {
+    auto table = std::vector<std::uint8_t>{'L', 'F', 'P', 'S'};
+    const auto u32 = [&](std::uint32_t value) {
+        for (auto shift = 0u; shift < 32; shift += 8) table.push_back(static_cast<std::uint8_t>(value >> shift));
+    };
+    u32(1);
+    table.push_back(0); // flags
+    table.push_back(0); // a Procedural Model
+    u32(static_cast<std::uint32_t>(definition.size()));
+    table.insert(table.end(), definition.begin(), definition.end());
+    u32(0);             // tags
+    table.push_back(0); // not weighted
+    u32(0);             // no rule
+    table.push_back(0); // not sorted
+    table.push_back(0); // not constrained
+    return table;
+}
+
+void models() {
+    auto wave = LiberaProceduralModelModifier{};
+    wave.kind = LIBERA_MOD_WAVE; wave.axis = 1; wave.flags = LIBERA_MOD_ENABLED; wave.count = 1;
+    wave.values[0] = .1f; wave.values[1] = 2;
+    const auto sphere = model_packet::simpleShape(LIBERA_SHAPE_SPHERE);
+    auto fixed = cpu_particle_detail::PointSetLibrary{}, moving = cpu_particle_detail::PointSetLibrary{};
+    LIBERAFX_CHECK(fixed.load(modelTable(model_packet::write(sphere, {wave}))) == Result::Ok);
+    wave.values[3] = 1;
+    LIBERAFX_CHECK(moving.load(modelTable(model_packet::write(sphere, {wave}))) == Result::Ok);
+    const auto still = fixed.sources[0]->set, first = moving.sources[0]->set;
+    LIBERAFX_CHECK(still->count(Domain::Point) == 9 * 5 && !fixed.sources[0]->sharedKey.empty());
+    LIBERAFX_CHECK(first->count(Domain::Point) == 9 * 5 && moving.sources[0]->sharedKey.empty());
+    LIBERAFX_CHECK(fixed.refresh(.5) == Result::Ok && moving.refresh(.5) == Result::Ok);
+    LIBERAFX_CHECK(fixed.sources[0]->set == still && moving.sources[0]->set != first);
+    // A model of an older converter is refused by name of the reason, not as a broken file.
+    auto old = cpu_particle_detail::PointSetLibrary{}, broken = cpu_particle_detail::PointSetLibrary{};
+    LIBERAFX_CHECK(old.load(modelTable(model_packet::old())) == Result::UnsupportedBinary);
+    auto cut = model_packet::write(sphere);
+    cut.pop_back();
+    LIBERAFX_CHECK(broken.load(modelTable(cut)) == Result::InvalidBinary);
+}
 }
 
 int main() {
+    models();
     // Two disconnected faces with a 1:4 area ratio, after one degenerate face.
     auto vertices = std::vector<LiberaProceduralModelVertex>(6);
     for (auto& vertex : vertices) { vertex.color[3] = 1; vertex.normal[1] = 0; }

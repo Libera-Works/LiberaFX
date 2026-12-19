@@ -134,6 +134,7 @@ target_compile_definitions(liberafx_runtime PUBLIC LIBERA_RIBBON_STATIC=1)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Core/CpuParticles/CpuParticles.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/Core/RenderGraph/RenderGraph.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/Core/ProceduralModel/ProceduralModel.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/Core/GeometryPlan/GeometryPlan.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/Core/QuaternionRandom/QuaternionRandomNodes.cmake")
 target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Core/Noise/LbNoiseNodes.cpp)
 target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Core/Collision/LbCollideNodes.cpp)
@@ -161,7 +162,8 @@ option(LIBERAFX_BUILD_INTEROP "Build the native C ABI plugin" ON)
 # Without the DLL (engine builds such as Godot) they are plain static code, and nothing extra is exported.
 set(LIBERAFX_EXPORTED_C_SOURCES
     Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCompute.cpp Core/LbRibbonTopologyCustom.cpp
-    Core/ProceduralModel/LbProceduralModel.cpp Core/ProceduralModel/LbProceduralPixel.cpp)
+    Core/ProceduralModel/LbProceduralModel.cpp Core/ProceduralModel/LbProceduralPixel.cpp
+    Core/GeometryPlan/GeometryPlanPreview.cpp)
 if(LIBERAFX_BUILD_INTEROP)
     add_library(liberafx_exported_c OBJECT ${LIBERAFX_EXPORTED_C_SOURCES})
     # The runtime's own settings (generator expressions, so later additions such as LIBERAFX_MATH_FORCE_SCALAR count).
@@ -229,8 +231,6 @@ if(LIBERAFX_BUILD_INTEROP)
     set_target_properties(liberafx_runtime liberafx_native PROPERTIES
         CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 endif()
-
-include("${CMAKE_CURRENT_SOURCE_DIR}/Core/GeometryPlan/GeometryPlan.cmake")
 
 option(LIBERAFX_BUILD_TESTS "Build runtime tests" OFF)
 option(LIBERAFX_BUILD_BENCHMARKS "Build runtime backend microbenchmarks" OFF)

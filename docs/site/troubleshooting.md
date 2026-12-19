@@ -81,6 +81,11 @@ If the message says that GPU node pack `libera.nodes.gpu` does not match the eng
 shaders, the package and the plugin come from different versions. Export the effect
 again with the editor or converter of the plugin's version.
 
+If the message says that a procedural model is from an older converter, the package was
+exported with an older version of LIBERA FX. The same is true when an effect that emits from
+a Procedural Model does not start and reports `UnsupportedBinary`. Open the `.lfxproj` and
+export it again, or convert the project folder again with the command line converter.
+
 See [release notes](release-notes.md) and [batch conversion](batch-conversion.md).
 
 ## An engine cannot connect, or its resource list is empty

@@ -56,9 +56,27 @@ auto wholeIn(const json::Value& value, double low, double high, std::uint32_t& o
     return true;
 }
 
-auto inputs(Reader& reader, const json::Value& list, const std::string& where,
-    std::vector<procedural_adapter::Input>& out) -> bool
+// A model lists its connected inputs only: the Modifier step (marked as animated) and the block of four numbers each writes.
+auto modelTarget(Reader& reader, const json::Value& item, const std::string& path, procedural_adapter::Definition& definition) -> bool
 {
+    auto target = procedural_adapter::ModelTarget{};
+    if (!wholeIn(item["step"], 0, static_cast<double>(definition.steps.size()) - 1, target.step) ||
+        !wholeIn(item["block"], 0, 3, target.block))
+        return reader.fail(path, "needs a step of the model and a block 0..3");
+    const auto& step = definition.steps[target.step];
+    if (step.operation != geometry_plan::Operation::Modifier || (step.modifier.flags & LIBERA_MOD_ANIMATED) == 0)
+        return reader.fail(path + ".step", "not a modifier marked as animated");
+    for (const auto& previous : definition.targets)
+        if (previous.step == target.step && previous.block == target.block)
+            return reader.fail(path, "two inputs write the same block");
+    if (!definition.inputs.back().connected) return reader.fail(path + ".sourceNodeId", "a model lists connected inputs only");
+    definition.targets.push_back(target);
+    return true;
+}
+
+auto inputs(Reader& reader, const json::Value& list, const std::string& where, procedural_adapter::Definition& definition) -> bool
+{
+    auto& out = definition.inputs;
     if (!list.isArray() || list.size() > kLbMaxProceduralInputs)
         return reader.fail(where, "expected at most 128 inputs");
     for (auto index = std::size_t{}; index < list.size(); ++index)
@@ -88,6 +106,7 @@ auto inputs(Reader& reader, const json::Value& list, const std::string& where,
         for (const auto& previous : out)
             if (previous.id == input.id) return reader.fail(path, "two inputs have the same id");
         out.push_back(std::move(input));
+        if (definition.kind == 0 && !modelTarget(reader, item, path, definition)) return false;
     }
     return true;
 }
@@ -104,19 +123,20 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
     if (!canonicalId(item["nodeId"], out.nodeId)) return reader.fail(where + ".nodeId", "bad node id");
     const auto& encoded = item["definition"];
     if (!encoded.isString() || encoded.string().size() > kLbMaxProceduralDefinitionChars)
-        return reader.fail(where + ".definition", "expected base64 of at most 5500 characters");
+        return reader.fail(where + ".definition", "expected base64 of at most 16384 characters");
     auto bytes = std::vector<std::uint8_t>{};
-    if (!reader.decodeBase64(encoded.string(), bytes) ||
-        procedural_adapter::decode(bytes.data(), bytes.size(), out.definition) != LIBERA_OK)
-        return reader.fail(where + ".definition", "not a valid procedural definition");
+    const auto decoded = reader.decodeBase64(encoded.string(), bytes)
+        ? procedural_adapter::decode(bytes.data(), bytes.size(), out.definition) : LIBERA_INVALID_BINARY;
+    if (decoded == LIBERA_UNSUPPORTED_BINARY)
+        return reader.fail(where + ".definition", "this procedural model is from an older converter: export the effect again",
+            Result::UnsupportedBinary);
+    if (decoded != LIBERA_OK) return reader.fail(where + ".definition", "not a valid procedural definition");
     auto& definition = out.definition;
     out.kind = static_cast<ProceduralKind>(definition.kind);
     if (item["kind"].string() != kindName(out.kind)) return reader.fail(where + ".kind", "does not match the definition");
-    if (!inputs(reader, item["inputs"], where + ".inputs", definition.inputs)) return false;
-    const auto blocks = out.kind == ProceduralKind::Model ? 4u : 3u;
-    const auto stages = out.kind == ProceduralKind::Model ? definition.modifiers.size() : definition.operations.size();
-    if (definition.inputs.size() != stages * blocks)
-        return reader.fail(where + ".inputs", "one input per stage block (4 per modifier, 3 per pixel operation)");
+    if (!inputs(reader, item["inputs"], where + ".inputs", definition)) return false;
+    if (out.kind != ProceduralKind::Model && definition.inputs.size() != definition.operations.size() * 3)
+        return reader.fail(where + ".inputs", "three inputs per pixel operation");
     const auto& textures = item["textures"];
     if (!textures.isArray() || textures.size() > 4) return reader.fail(where + ".textures", "expected at most 4 slots");
     for (const auto& texture : textures.items())
@@ -129,18 +149,8 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
         out.textures[slot] = producer;
         definition.textureMask |= 1u << slot;
     }
-    if (out.kind == ProceduralKind::Model)
-    {
-        auto counts = LiberaProceduralModelCounts{};
-        if (libera_procedural_model_predict(&definition.model, definition.modifiers.data(),
-                static_cast<std::uint32_t>(definition.modifiers.size()), &counts) != LIBERA_OK)
-            return reader.fail(where + ".definition", "the model cannot be built");
-        out.retainedBytes = counts.retainedBytes;
-    }
-    else
-    {
-        out.retainedBytes = static_cast<std::uint64_t>(definition.resolution) * definition.resolution * 8 + 16384;
-    }
+    out.retainedBytes = out.kind == ProceduralKind::Model ? definition.counts.retainedBytes
+        : static_cast<std::uint64_t>(definition.resolution) * definition.resolution * 8 + 16384;
     out.identity = procedural_adapter::staticIdentity(definition);
     return true;
 }

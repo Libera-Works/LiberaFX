@@ -164,6 +164,17 @@ LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_c
 LIBERA_PROCEDURAL_API void LIBERA_INTEROP_CALL libera_procedural_model_release(
     LiberaProceduralModelInstance* instance);
 
+/* #192: a model from its LFGP packet (docs/design/geometry-plan.md), for hosts without C++. C++ code uses
+   liberafx/LbGeometryPlan.h. The view is valid until the next evaluate or release. One thread at a time. */
+typedef struct LiberaGeometryPlanInstance LiberaGeometryPlanInstance;
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_create(
+    const uint8_t* packet, uint32_t size, LiberaGeometryPlanInstance** instance);
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_evaluate(
+    LiberaGeometryPlanInstance* instance, double time, uint32_t* changed);
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_view(
+    const LiberaGeometryPlanInstance* instance, LiberaProceduralModelView* view);
+LIBERA_PROCEDURAL_API void LIBERA_INTEROP_CALL libera_geometry_plan_release(LiberaGeometryPlanInstance* instance);
+
 #ifdef __cplusplus
 }
 static_assert(sizeof(LiberaProceduralModelDescriptor) == 80, "Procedural model descriptor ABI");
