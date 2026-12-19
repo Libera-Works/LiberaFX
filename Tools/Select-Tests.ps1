@@ -239,6 +239,19 @@ function Resolve-UiTests([string] $Path) {
 
 if ($Check) {
     if (-not $graph) { Write-Host "Feature graph not found: $FeaturesPath" -ForegroundColor Red; exit 1 }
+    # An engine test in no feature never runs and nobody notices (#305): a feature lists it, or "unassigned" says why not.
+    $unlisted = @(foreach ($source in @(
+                @{ Kind = 'godot'; Path = 'Runtime/Integrations/Godot/Tests/smokes.json'; Key = 'smokes' }
+                @{ Kind = 'unity'; Path = 'Runtime/Integrations/Unity/Editor/Tests/verifications.json'; Key = 'verifications' })) {
+            $kind = $source.Kind
+            $listed = @($graph.features | ForEach-Object { $_.tests.$kind }) + @($graph.unassigned | Where-Object { $_.kind -eq $kind } | ForEach-Object { $_.name })
+            $entries = (Get-Content -LiteralPath (Join-Path $repository $source.Path) -Raw | ConvertFrom-Json).($source.Key)
+            $entries.PSObject.Properties.Name | Where-Object { $listed -notcontains $_ } | ForEach-Object { "$kind $_" }
+        })
+    if ($unlisted.Count) {
+        Write-Host "FAIL: $($unlisted.Count) engine test(s) in no feature of Tools/test-features.json and not under unassigned: $($unlisted -join ', ')" -ForegroundColor Red
+        exit 1
+    }
     $tracked = @(Invoke-Git @("ls-files") | ForEach-Object { $_ } | Where-Object { $_ })
     $orphans = @($tracked | Where-Object {
         (Test-Required $_) -and -not (Test-Everything $_) -and -not (Test-AnyGlob $sharedStyleGlobs $_) -and

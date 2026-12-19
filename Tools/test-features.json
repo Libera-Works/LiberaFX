@@ -13,7 +13,7 @@
     "translations: Assets/Translations/<Prefix>.<lang>.json -> owning feature (uses that feature's ui tests; a feature without ui tests falls back to its dotnet smoke tests).",
     "sharedStyles: styles every view uses (EditorChrome.axaml, App.axaml); a change runs only these few representative UI suites.",
     "ownership: required = areas where every tracked file must belong to a feature (checked by Select-Tests.ps1 -Check; an unowned file there is warned by name); everything = files that deliberately run every test (shared test harness); they are exempt from the check.",
-    "unassigned: switches/tests that are not part of any feature's suite (fixture writers, engine-bound runners, child processes, manual captures).",
+    "unassigned: switches/tests that are not part of any feature's suite (fixture writers, engine-bound runners, child processes, manual captures and measurements). Select-Tests.ps1 -Check fails when an entry of smokes.json or verifications.json is in neither a feature nor this list.",
     "Node definitions (Assets/Nodes/*.json) are assigned to the feature that owns the node; generic math nodes belong to builtin-nodes."
   ],
   "schemaVersion": 2,
@@ -5308,14 +5308,16 @@
     {"kind": "dotnet", "name": "--unity-mapped-package", "reason": "engine-bound (needs a running engine or engine executable)"},
     {"kind": "dotnet", "name": "--unreal-peer-mcp", "reason": "engine-bound (needs a running engine or engine executable)"},
     {"kind": "dotnet", "name": "--viewer-discovery-engine", "reason": "engine-bound (needs a running engine or engine executable)"},
-    {"kind": "dotnet", "name": "--viewer-discovery", "reason": "excluded from the automated .NET run (live viewer discovery pipes)"},
+    {"kind": "dotnet", "name": "--viewer-discovery", "reason": "run by a full .NET pass only (live viewer discovery pipes)"},
     {"kind": "dotnet", "name": "--inspector-plugins-reload", "reason": "child process spawned by --inspector-plugins"},
     {"kind": "dotnet", "name": "--inspector-plugins-tampered-check", "reason": "child process spawned by --inspector-plugins"},
     {"kind": "dotnet", "name": "--inspector-plugins-disabled-check", "reason": "child process spawned by --inspector-plugins"},
     {"kind": "dotnet", "name": "--inspector-plugins-missing-check", "reason": "child process spawned by --inspector-plugins"},
-    {"kind": "dotnet", "name": "--crash-report-extension", "reason": "needs an external crash provider directory"},
+    {"kind": "dotnet", "name": "--crash-report-extension", "reason": "run by a full .NET pass only (run-dotnet-suites.sh builds the crash provider it needs)"},
     {"kind": "dotnet", "name": "--editor-appearance-audit", "reason": "manual screenshot review capture"},
-    {"kind": "dotnet", "name": "--field-ui-review", "reason": "manual screenshot review capture"},
-    {"kind": "dotnet", "name": "--matrix-ui-review", "reason": "manual screenshot review capture"}
+    {"kind": "dotnet", "name": "--field-ui-review", "reason": "run by a full .NET pass only (screenshot review capture)"},
+    {"kind": "dotnet", "name": "--matrix-ui-review", "reason": "run by a full .NET pass only (screenshot review capture)"},
+    {"kind": "godot", "name": "draw_batching_timing_smoke", "reason": "manual measurement, under the measure lock"},
+    {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing", "reason": "manual measurement, under the measure lock"}
   ]
 }

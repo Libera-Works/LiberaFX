@@ -38,7 +38,7 @@ $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Godo
 $all = @($manifest.smokes.PSObject.Properties.Name)
 # pwsh -File passes "a,b" as one string, so split on commas too.
 $wanted = @($Smokes | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-if (-not $wanted.Count -or $wanted -contains 'all') { $wanted = $all }
+if (-not $wanted.Count -or $wanted -contains 'all') { $wanted = @($all | Where-Object { -not $manifest.smokes.$_.manual }) }  # manual measurements run by name only
 $unknown = @($wanted | Where-Object { $all -notcontains $_ })
 if ($unknown.Count) { throw "Not in smokes.json: $($unknown -join ', ')" }
 $rendererFilter = @($Renderers | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })

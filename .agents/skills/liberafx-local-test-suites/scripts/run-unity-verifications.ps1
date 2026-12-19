@@ -46,7 +46,7 @@ $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Unit
 $all = @($manifest.verifications.PSObject.Properties.Name)
 # pwsh -File passes "a,b" as one string, so split on commas too.
 $wanted = @($Methods | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-if (-not $wanted.Count -or $wanted -contains 'all') { $wanted = $all }
+if (-not $wanted.Count -or $wanted -contains 'all') { $wanted = @($all | Where-Object { -not $manifest.verifications.$_.manual }) }  # manual measurements run by name only
 $unknown = @($wanted | Where-Object { $all -notcontains $_ })
 if ($unknown.Count) { throw "Not in verifications.json: $($unknown -join ', ')" }
 # An entry with "after" is a second step in the project of the entry it names: that entry runs too, right before it.

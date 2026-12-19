@@ -6,6 +6,7 @@
     "Every entry also needs the extension staged at res://liberafx.gdextension (with its bin folder) unless its $comment says otherwise; the addon sources live in Runtime/Integrations/Godot.",
     "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}, {godot} (the Godot executable), {dll} (the staged GDExtension).",
     "d3d12: renderers the smoke also runs with on Direct3D 12 (--rendering-driver d3d12, the default of new Windows projects since Godot 4.6; every other run uses the test project's driver, Vulkan). SKIP {gpu:d3d12} where Godot cannot use it.",
+    "manual: a measurement; -Smokes all leaves it out, run it by name under the measure lock (liberafx-local-test-suites skill, Manual timings). Tools/test-features.json lists it under unassigned.",
     "driver: the smoke is started by the editor test binary (CommentImageSmokeTests.exe <driver...>), which plays the editor's side and launches Godot itself; renderers, window and args do not apply."
   ],
   "schemaVersion": 1,
@@ -925,7 +926,7 @@
       "realTime": true,
       "args": [],
       "timeoutSeconds": 1800,
-      "$comment": "#278 the GPU children pool scope: 1 / 16 / 100 / 500 players of one package x 1 / 4 / 16 children, unbatched, A (pools per player) and B (prototype: pools across players); 16 x 4 equal bytes in all three. LIBERAFX_POOL_SCOPE_TIMINGS=0 runs the equality only. Timings only under the measure lock."
+      "$comment": "#278 the GPU children pool scope: 1 / 16 / 100 / 500 players of one package x 1 / 4 / 16 children, unbatched and pooled across players. By default only the checks: 16 x 4 children hold equal bytes both ways, and the emptied pool goes after its hold. LIBERAFX_POOL_SCOPE_TIMINGS=1 adds the timings (only under the measure lock); LIBERAFX_POOL_SCOPE_FILE limits them to one package."
     },
     "lod_renderers_smoke": {
       "files": [
@@ -1603,6 +1604,7 @@
       "testHooks": true
     },
     "draw_batching_timing_smoke": {
+      "manual": true,
       "$comment": "#265 timing: 1, 100 and 500 fountain players (about 1 and 1,000 live particles each) stepped together, draw batching off vs on alternating, wall-clock ms per frame and advance_together ms (timings only under the measure lock); checks that every case batches.",
       "files": [
         {

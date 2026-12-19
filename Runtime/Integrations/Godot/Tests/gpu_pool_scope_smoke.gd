@@ -7,7 +7,7 @@ extends SceneTree
 # - pooled: every batchable system lives in the pool of its program content, and one world scope a frame (what the shared
 #   effect world opens, here _test_begin/_end_gpu_world_batch) steps each pool chunk once per kernel across the players.
 # Per frame: compute lists, simulation dispatches, uploads, the shared pools' bytes and slots, and the wall-clock ms (only
-# from a run under the measure lock). Correctness: 16 players x 4 children hold the same particle bytes both ways. Hold: a
+# with LIBERAFX_POOL_SCOPE_TIMINGS=1, from a run under the measure lock). Correctness: 16 players x 4 children hold the same particle bytes both ways. Hold: a
 # player made and freed every frame for 2 s creates no pool chunk after the first frame, and the emptied chunk goes after
 # the 2 s hold.
 const FRAMES := 60
@@ -45,7 +45,7 @@ func run() -> void:
 	profile.close()
 	await equality()
 	await hold()
-	if OS.get_environment("LIBERAFX_POOL_SCOPE_TIMINGS") != "0":
+	if OS.get_environment("LIBERAFX_POOL_SCOPE_TIMINGS") == "1":
 		for item in [["gpu-children.lfxp", 1], ["gpu-children.lfxp", 16], ["gpu-children-small.lfxp", 1],
 				["gpu-children-small.lfxp", 16], ["gpu-children-small.lfxp", 100], ["gpu-children-small.lfxp", 500],
 				["gpu-children-sparse.lfxp", 1]]:

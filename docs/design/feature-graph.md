@@ -2043,12 +2043,14 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--unity-mapped-package` | engine-bound (needs a running engine or engine executable) |
 | dotnet | `--unreal-peer-mcp` | engine-bound (needs a running engine or engine executable) |
 | dotnet | `--viewer-discovery-engine` | engine-bound (needs a running engine or engine executable) |
-| dotnet | `--viewer-discovery` | excluded from the automated .NET run (live viewer discovery pipes) |
+| dotnet | `--viewer-discovery` | run by a full .NET pass only (live viewer discovery pipes) |
 | dotnet | `--inspector-plugins-reload` | child process spawned by --inspector-plugins |
 | dotnet | `--inspector-plugins-tampered-check` | child process spawned by --inspector-plugins |
 | dotnet | `--inspector-plugins-disabled-check` | child process spawned by --inspector-plugins |
 | dotnet | `--inspector-plugins-missing-check` | child process spawned by --inspector-plugins |
-| dotnet | `--crash-report-extension` | needs an external crash provider directory |
+| dotnet | `--crash-report-extension` | run by a full .NET pass only (run-dotnet-suites.sh builds the crash provider it needs) |
 | dotnet | `--editor-appearance-audit` | manual screenshot review capture |
-| dotnet | `--field-ui-review` | manual screenshot review capture |
-| dotnet | `--matrix-ui-review` | manual screenshot review capture |
+| dotnet | `--field-ui-review` | run by a full .NET pass only (screenshot review capture) |
+| dotnet | `--matrix-ui-review` | run by a full .NET pass only (screenshot review capture) |
+| godot | `draw_batching_timing_smoke` | manual measurement, under the measure lock |
+| unity | `LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing` | manual measurement, under the measure lock |

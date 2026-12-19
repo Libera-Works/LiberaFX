@@ -234,6 +234,18 @@ if (@($godotOnly.Suites | Where-Object { $_ -in 'unreal-5.8', 'unity-7' }).Count
     $failures.Add("A Godot-only change with -AllEngineVersions selects [$($godotOnly.Suites -join ', ')]; expected no other engine version (Godot has one, 4.8).")
 }
 
+# #305: -Check fails when an entry of smokes.json / verifications.json is in no feature and not under "unassigned".
+$unlistedFeatures = Join-Path ([IO.Path]::GetTempPath()) "liberafx-unlisted-$PID.json"
+try {
+    $graphText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'test-features.json') -Raw
+    [IO.File]::WriteAllText($unlistedFeatures, $graphText.Replace('"name": "draw_batching_timing_smoke"', '"name": "renamed_smoke"'))
+    $output = & (Get-Process -Id $PID).Path -NoProfile -File $select -Check -FeaturesPath $unlistedFeatures *>&1 | Out-String
+    if ($LASTEXITCODE -ne 1 -or -not $output.Contains('godot draw_batching_timing_smoke')) {
+        $failures.Add("Select-Tests -Check does not report a Godot smoke that no feature lists (exit $LASTEXITCODE).`n$output")
+    }
+}
+finally { Remove-Item -LiteralPath $unlistedFeatures -ErrorAction SilentlyContinue }
+
 if ($failures.Count) {
     $failures | ForEach-Object { Write-Host "FAIL: $_" }
     exit 1
