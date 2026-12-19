@@ -61,10 +61,12 @@ def commands_and_failures(folder: Path) -> None:
         except BuildFailed as error:
             return str(error)
     kept, engine_run.start = engine_run.start, start
+    longest, unreal_ship_build.LONGEST_BELOW = unreal_ship_build.LONGEST_BELOW, 0   # the folder for temporary files can be deep itself
     try:
         write(folder / 'UE', {'Engine/Build/Build.version': '{"MajorVersion": 5, "MinorVersion": 9}'})
         engine, output = Engine.at(folder / 'UE'), folder / 'w'
-        check(build() == '', 'A build that passes fails.')
+        said = build()
+        check(said == '', f'A build that passes fails: {said}')
         text = ' '.join(commands[-1])
         for target in ('UnrealEditor {} Development', 'UnrealGame {} Development', 'UnrealGame {} Shipping'):
             check(f'-Target={target.format(unreal_ship_build.platform())} -Project=' in text, f'{target} is not built: {text}')
@@ -81,6 +83,7 @@ def commands_and_failures(folder: Path) -> None:
         programs['stage'] = ''
         check(build(unreal_ship_build.build_clean) == '' and not (output / 'c5.9').exists(), 'The clean build fails or leaves its folder.')
         check('-DryRun' not in commands[0] and '-UnrealEngineRoot' in commands[0], f'The clean build is called as {commands[0]}.')
+        unreal_ship_build.LONGEST_BELOW = longest
         if sys.platform == 'win32':
             said = build(place=folder / ('long' * 20))
             check('too long' in said and not commands, f'A path that is too long says: {said}')
@@ -90,7 +93,7 @@ def commands_and_failures(folder: Path) -> None:
         except BuildFailed:
             pass
     finally:
-        engine_run.start = kept
+        engine_run.start, unreal_ship_build.LONGEST_BELOW = kept, longest
 
 
 # A run that is cancelled during its build. The build is a child with a child of its own; their ids go to a file.
