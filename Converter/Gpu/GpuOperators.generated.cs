@@ -229,7 +229,7 @@ public static partial class GpuOperationRegistry
         Op(GpuOp.FieldInside, "libera.nodes.gpu/FieldInside", "Field Inside", "fieldInside", 1, 1, TypePolicy.FieldSample,
             [In("position", GpuType.Float3, 0)], [new("result", GpuType.Bool)]),
         Op(GpuOp.WorldField, "libera.nodes.gpu/WorldField", "World Field", "worldField", 1, 1, TypePolicy.WorldField,
-            [In("in0", GpuType.Float, 0)], []),
+            [In("in0", GpuType.Float3, 0)], []),
         Op(GpuOp.SceneDepth, "libera.nodes.gpu/SceneDepth", "Scene Depth", "sceneDepth", 1, 1, TypePolicy.SceneDepth,
             [In("position", GpuType.Float3, 0)], []),
         Op(GpuOp.SceneCollide, "libera.nodes.gpu/SceneCollide", "Collide", "collide", 3, 3, TypePolicy.SceneCollide,

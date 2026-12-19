@@ -51,6 +51,14 @@ internal static partial class Program
                 Check(GpuOperationRegistry.Operations[GpuOp.DecomposeTransform].Outputs.Select(output => output.Id)
                     .SequenceEqual(GpuOperationRegistry.DecomposeOutputs) && GpuOperationRegistry.Built, "The first operator builds them");
             });
+            Run("every operator accepts its own unconnected inputs (#322)", () =>
+            {
+                foreach (var (op, descriptor) in GpuOperationRegistry.Operations)
+                    if (descriptor.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform))
+                        Check(Enum.GetValues<GpuType>().Where(type => type != GpuType.Quaternion).Any(type => GpuOperationRegistry.TypesMatch(op, type,
+                            GpuOperationRegistry.GetDefaultInputs(op, type).Take(descriptor.MinInputs).Select(input => input.DefaultType).ToArray())),
+                            $"{op} refuses the types of its unconnected inputs.");
+            });
             Run("particle and uniform ABI", () =>
             {
                 Check(Marshal.SizeOf<LiberaGpuParticle>() == 80, "Particle stride");

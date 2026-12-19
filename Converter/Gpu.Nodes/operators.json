@@ -198,7 +198,7 @@
     },
     {
       "id": "WorldField", "displayName": "World Field", "dslName": "worldField", "typePolicy": "WorldField",
-      "inputs": [{ "id": "in0", "type": "Float" }],
+      "inputs": [{ "id": "in0", "type": "Float3" }],
       "comment": "World Field (#82 W6-1): a Field of the effect's Field Graph (Resource = Field name, ComponentIndex = output selector, as the CPU World Field) at a simulation-space position. Outputs: GpuWorldFields."
     },
     {
