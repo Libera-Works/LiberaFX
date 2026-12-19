@@ -29,5 +29,14 @@ namespace LiberaTestFrame
         });
         FlushRenderingCommands();
     }
+
+    // #299: End, and the GPU has finished the frame too. For a test that plays a fixed number of frames and then asks what was
+    // read back: 40 frames take 50 ms, another engine's work on the same GPU can hold ours up for longer, and the runtime
+    // rightly never waits for a readback, so nothing had arrived.
+    inline void EndAndWaitForGpu()
+    {
+        ENQUEUE_RENDER_COMMAND(LiberaTestFrameGpu)([](FRHICommandListImmediate& commands) { commands.SubmitAndBlockUntilGPUIdle(); });
+        End();
+    }
 }
 #endif

@@ -71,7 +71,7 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
         {
             component->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 30.f);
-            LiberaTestFrame::End();
+            LiberaTestFrame::EndAndWaitForGpu();
         }
         auto objects = TArray<UObject*>{};
         GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);

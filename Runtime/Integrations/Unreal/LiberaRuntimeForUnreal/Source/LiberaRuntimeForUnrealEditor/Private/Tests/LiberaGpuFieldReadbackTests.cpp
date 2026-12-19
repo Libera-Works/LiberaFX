@@ -161,7 +161,7 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
         }
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         // Let queued GPU work finish as it would over real frames (the readback is polled, never awaited).
-        LiberaTestFrame::End();
+        LiberaTestFrame::EndAndWaitForGpu();
         if (ki(value) && value.W >= 1) seenAt = step;
     }
     for (auto *effect : effects)
