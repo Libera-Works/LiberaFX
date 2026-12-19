@@ -1,6 +1,6 @@
 # Procedural nodes: one graph for textures, materials and, later, geometry (#114, #192)
 
-Status: plan, 2026-12-20. Stage 1 and a first version of stage 2 are built on branches and not landed. Questions for the user are in section 8 (P1 to P7).
+Status: plan, 2026-12-20. Stages 1 and 2 are built. Section 8 has the questions for the user; P1 to P4 are answered.
 Builds on [procedural resources](../procedural-resources.md), [node availability](node-availability.md),
 [shared contracts](shared-contracts.md) (one operation table, node packs) and
 [Point Sets & Attributes](point-sets-attributes.md).
@@ -357,10 +357,13 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | #315 (scripts to Python) | `Tools/`, test lists | New scripts are Python; small conflicts in lists |
 | #300 (material parameters) | Engine material files | Stage 4 waits until it lands |
 
-#### Stage 2 as built (first version, not landed)
+#### Stage 2 as built
 
-Each open answer is in one place: P1 in `ProceduralResourceSchema.IsOuterPin` (today's pins), P2 in the node JSON
-(`"calculation": true`), P3 in `CardGraph.OpensAsNodes`.
+Each answer is in one place: P1 in `ProceduralResourceSchema.IsOuterPin`, P2 in the node JSON (`"calculation": true`), P3
+in `CardGraph.OpensAsNodes`.
+
+- **Expose as pin** is the same pin button in both displays, right of a value in the Inspector. Hiding a pin removes its
+  wire in the same undo step. Exposed inputs have no input nodes of their own: the value's own row shows the pin.
 
 - **Where a chip stands.** Connected calculations become one chip only if the same number of cards comes before them.
   Without this rule a chip could need a card that needs the chip. So a calculation before a card and one after it are two
@@ -406,6 +409,8 @@ commas). The script exposes the values that have a wire. Procedural Models keep 
 
 Why: one rule that anybody can guess. The cost: some stacks of today show fewer cards and need one click more.
 
+**Answered on 2026-12-20: (a).** Maths is a small chip in the stack; detailed editing is mostly done in Nodes.
+
 **P3. Which display opens for a new Texture or Material?**
 
 | | Option |
@@ -414,6 +419,8 @@ Why: one rule that anybody can guess. The cost: some stacks of today show fewer 
 | (b) | Nodes |
 
 Why: most effects need six steps or fewer, and a stack is quicker for that.
+
+**Answered on 2026-12-20: (a).**
 
 **P4. The 25 frozen past assets with changed procedural nodes (18 of them with textures or materials): may the script
 convert them once?**

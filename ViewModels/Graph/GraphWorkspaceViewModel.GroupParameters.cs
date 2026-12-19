@@ -16,7 +16,7 @@ public sealed partial class GraphWorkspaceViewModel
 {
     public bool CanPublishGroupParameter(GraphNodeViewModel node, string parameterId)
     {
-        if (_graphPath.Count == 0 || !Nodes.Contains(node))
+        if (_graphPath.Count == 0 || !Nodes.Contains(node) || IsCardGraph) // a card graph exposes pins instead (CanExposePin)
         {
             return false;
         }

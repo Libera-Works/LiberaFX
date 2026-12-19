@@ -114,6 +114,17 @@ public sealed class ParameterEditorHost : ContentControl
         publish.Bind(IsVisibleProperty, new Binding(nameof(parameter.ShowPublish)));
         publish.Bind(ToolTip.TipProperty, new Binding(nameof(parameter.PublishHint)));
         publish.Bind(AutomationProperties.NameProperty, new Binding(nameof(parameter.PublishHint)));
+        // #114: the pin of an exposed value is drawn in the selection colour, as in the stack.
+        publish.Bind(ForegroundProperty, new MultiBinding
+        {
+            Bindings =
+            {
+                new Binding(nameof(parameter.IsPinExposed)), publish.GetResourceObservable("EffectSelectionBorderBrush").ToBinding(),
+                publish.GetResourceObservable("EffectMutedForegroundBrush").ToBinding()
+            },
+            Converter = new Avalonia.Data.Converters.FuncMultiValueConverter<object?, object?>(values =>
+                values.ToArray() is [bool exposed, var on, var off] ? exposed ? on : off : null)
+        });
         var browseResource = CreateActionButton("BrowseResourceParameterButton", EditorIcon.Open);
         browseResource.Bind(IsVisibleProperty, new Binding(nameof(parameter.IsResourceParameter)));
         browseResource.Bind(IsEnabledProperty, new Binding(nameof(parameter.CanEditValue)));

@@ -331,6 +331,19 @@ public static class ProceduralPixelGraph
         .Where(index => ProceduralResourceSchema.CanExpose(kind, index))
         .Select(index => (ParameterId(ProceduralResourceSchema.PixelParameterName((int)kind, index)!), 1u << index));
 
+    private static string[] Exposed(IReadOnlyList<NodeParameterSnapshot>? parameters) =>
+        parameters?.FirstOrDefault(item => item.Id == ExposedParameter)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString()!.Split(',') : [];
+
+    public static bool CanExpose(GraphNodeKind kind, string parameterId) =>
+        Operator(kind) is { } operation && Exposable(operation).Any(value => value.Id == parameterId);
+
+    public static bool IsExposed(IReadOnlyList<NodeParameterSnapshot>? parameters, string parameterId) => Exposed(parameters).Contains(parameterId);
+
+    /// <summary>The value of <see cref="ExposedParameter"/> with one value exposed or not.</summary>
+    public static JsonElement WithExposed(GraphNodeKind kind, IReadOnlyList<NodeParameterSnapshot>? parameters, string parameterId, bool exposed) =>
+        JsonSerializer.SerializeToElement(string.Join(',', Exposable(Operator(kind)!.Value).Select(value => value.Id)
+            .Where(id => id == parameterId ? exposed : IsExposed(parameters, id))));
+
     private static ProceduralPixelOperation Operation(GraphNodeSnapshot node, GraphNodeDefinition definition, uint kind)
     {
         var values = new float[12];
@@ -341,7 +354,7 @@ public static class ProceduralPixelGraph
             for (var block = 0; block < ParticleParamBlocks.Length; block++)
                 Read(node.Parameters, definition, ParticleParamBlocks[block]).EnumerateArray().Select(value => value.GetSingle())
                     .ToArray().CopyTo(values, block * 4);
-        var exposed = (Read(node.Parameters, definition, ExposedParameter).GetString() ?? "").Split(',');
+        var exposed = Exposed(node.Parameters);
         return new()
         {
             Exposed = Exposable(kind).Where(value => exposed.Contains(value.Id)).Aggregate(0u, (bits, value) => bits | value.Bit),

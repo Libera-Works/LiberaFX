@@ -93,6 +93,18 @@ public sealed partial class GraphWorkspaceViewModel
         _document.FrameSelectionRequested?.Invoke(_document, EventArgs.Empty);
     }
 
+    /// <summary>Whether this value of an image node on the canvas can be a pin of the Texture or Material.</summary>
+    public bool CanExposePin(GraphNodeViewModel node, string parameterId) => IsCardGraph && !IsReadOnly && !node.IsLocked && Nodes.Contains(node) &&
+        ProceduralPixelGraph.CanExpose(node.BaseDefinition.Kind, parameterId);
+
+    /// <summary>Makes a value a pin of the Texture or Material, or takes the pin and its wire away.</summary>
+    public void SetPinExposed(GraphNodeViewModel node, string parameterId, bool exposed)
+    {
+        if (!CanExposePin(node, parameterId)) throw new InvalidOperationException("This value cannot be a pin.");
+        SetParameter(node, ProceduralPixelGraph.ExposedParameter,
+            ProceduralPixelGraph.WithExposed(node.BaseDefinition.Kind, node.Parameters, parameterId, exposed));
+    }
+
     // An edit on the canvas of a card graph can take pins away from its owner: the wires to them go in the same step, as
     // they do for an edit in the stack.
     private GraphSnapshot DropLostPins(GraphSnapshot document)

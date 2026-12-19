@@ -72,7 +72,10 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public IRelayCommand ToggleLockCommand { get; }
     public IRelayCommand ResetCommand { get; }
     public IRelayCommand PublishCommand { get; }
-    public bool ShowPublish => !IsMaterialSlot && _exposed is null && _graph.CanPublishGroupParameter(_node, Id);
+    public bool ShowPublish => !IsMaterialSlot && _exposed is null && (_graph.CanPublishGroupParameter(_node, Id) || ExposesPin);
+    private bool ExposesPin => _exposed is null && _graph.CanExposePin(_node, Id);
+    /// <summary>#114: the value of an image node is a pin of its Texture or Material.</summary>
+    public bool IsPinExposed => ExposesPin && ProceduralPixelGraph.IsExposed(_node.Parameters, Id);
     public string DisconnectHint => LocalizationService.Shared.Get("Panels.DisconnectParameter", Name);
     public string ConnectionHint => LocalizationService.Shared.Get(
         HasConnection ? "Panels.DisconnectParameter" : "Panels.ParameterNotConnected", Name);
@@ -80,7 +83,8 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         IsNodeLocked ? "Panels.ParameterLockedByNode" :
         IsParameterLocked ? "Panels.UnlockParameter" : "Panels.LockParameter", Name);
     public string ResetHint => LocalizationService.Shared.Get("Panels.ResetParameter", Name);
-    public string PublishHint => LocalizationService.Shared.Get("Panels.PublishGroupParameter", Name);
+    public string PublishHint => ExposesPin ? LocalizationService.Shared.Get(IsPinExposed ? "Procedural.HidePinHelp" : "Procedural.ExposePinHelp")
+        : LocalizationService.Shared.Get("Panels.PublishGroupParameter", Name);
     public string BrowseResourceHint => LocalizationService.Shared.Get("Resources.BrowseParameter");
     public string RevealResourceHint => LocalizationService.Shared.Get("Resources.RevealParameter");
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
@@ -234,7 +238,12 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         PublishCommand = new RelayCommand(() =>
         {
             if (_hasInspectorTargetGuard && !IsCurrentInspectorTarget()) return;
-            try { _graph.PublishGroupParameter(_node, Id); }
+            try
+            {
+                if (ExposesPin) _graph.SetPinExposed(_node, Id, !IsPinExposed);
+                else _graph.PublishGroupParameter(_node, Id);
+                Refresh();
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
                                        InvalidOperationException or ArgumentException)
             { Reject(MessageLocalization.Error(ex.Message)); }
@@ -379,6 +388,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         OnPropertyChanged(nameof(ResetHint));
         OnPropertyChanged(nameof(PublishHint));
         OnPropertyChanged(nameof(ShowPublish));
+        OnPropertyChanged(nameof(IsPinExposed));
         RefreshEngineAssets();
         DisconnectCommand.NotifyCanExecuteChanged();
         ToggleLockCommand.NotifyCanExecuteChanged();

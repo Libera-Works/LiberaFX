@@ -134,7 +134,6 @@ internal static class CardGraphTests
         graph.ApplyProceduralRecipe(graph.GetNode(id), Branched());
         var ring = ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single(node => node.Id == id)).Operations[2].Id;
         var pin = ProceduralResourceSchema.ScalarPort(ring, 2);
-        Require(graph.TryConnectNodes(graph.GetNode(value), graph.GetNode(id), out var problem, targetPortId: pin), problem ?? "The pin must take a wire.");
         var view = new GraphEditorView { DataContext = graph };
         var window = new Window { Content = view, Width = 1300, Height = 900 };
         window.Show();
@@ -143,6 +142,17 @@ internal static class CardGraphTests
             graph.OpenProceduralEditor(graph.GetNode(id));
             Pump(window, () => graph.IsCardStackOpen);
             Button[] Chips() => view.GetVisualDescendants().OfType<Button>().Where(button => button.Name == "CalculationChip").ToArray();
+            // "Expose as pin" beside a value of the selected card: only then the node has the pin.
+            var editor = view.GetVisualDescendants().OfType<LiberaFx.Views.Procedural.ProceduralWorkspaceView>().Single(item => item.IsVisible);
+            editor.SelectStage(ring);
+            Button[] Pins() => view.GetVisualDescendants().OfType<Button>().Where(button => button.Name == "ExposePin").ToArray();
+            Pump(window, () => Pins().Length == 5);
+            bool HasPin() => graph.GetNode(id).Definition.InputPorts!.Any(port => port.Id == pin);
+            Require(Pins().Length == 5 && !HasPin(), "Each value of a ring can be exposed; none is at first.");
+            Pins()[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(window, HasPin);
+            Require(HasPin(), "Expose as pin must give the node the pin.");
+            Require(graph.TryConnectNodes(graph.GetNode(value), graph.GetNode(id), out var problem, targetPortId: pin), problem ?? "The pin must take a wire.");
             Require(graph is { IsCardStackOpen: true, HasCardDisplays: true, IsCardGraph: false } && Chips().Length == 1, "The stack must show its three calculations as one chip.");
             Chips()[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Pump(window, () => graph.IsCardGraph);
@@ -157,6 +167,17 @@ internal static class CardGraphTests
             graph.SetParameter(radial, "scale", System.Text.Json.JsonSerializer.SerializeToElement(.2f));
             Pump(window, () => !ReferenceEquals(multiply.Picture, changed));
             Require(!ReferenceEquals(multiply.Picture, changed) && ReferenceEquals(graph.GetNode(ring).Picture, unchanged), "An edit must redraw what it changes, and only that.");
+            // The same button in the Inspector of Nodes: hiding a pin takes its wire, one undo brings both back.
+            var softness = graph.GetNode(ring).Definition.Parameters.Single(parameter => parameter.Id == "softness");
+            var row = new NodeParameterEditorViewModel(graph, graph.GetNode(ring), softness);
+            Require(row is { ShowPublish: true, IsPinExposed: false }, "A value of an image node can be exposed in Nodes.");
+            row.PublishCommand.Execute(null);
+            Require(row.IsPinExposed && Read().Exposed == 0b10100, "Expose as pin must keep the pins that are there.");
+            graph.SetPinExposed(graph.GetNode(ring), "radius", false);
+            Require(Read().Exposed == 0b10000 && graph.CreateSnapshot().Connections.Count == 0, "Hiding a pin must take its wire away.");
+            Require(graph.History.Undo() && graph.CreateSnapshot().Connections.Count == 1 && Read().Exposed == 0b10100, "Undo must bring the pin and its wire back.");
+            ProceduralPixelOperation Read() => ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single(node => node.Id == id))
+                .Operations.Single(op => op.Id == ring);
             // Removing the stage an outside wire goes to removes the wire; one undo brings both back.
             graph.DeleteNode(graph.GetNode(ring));
             var snapshot = graph.CreateSnapshot();

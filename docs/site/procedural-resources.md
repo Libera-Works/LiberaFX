@@ -79,6 +79,9 @@ In the stack:
 * A step marked **unused** does not reach the result. It stands below **Result**.
 * Below a name, `#3` means that the step reads step 3.
 
+In both displays, **Expose as pin** right of a value in the Inspector gives the
+texture or material a pin for that value in the parent graph.
+
 In Nodes, the Inspector shows the resolution, the blend settings and the preview of
 the result while no node is selected.
 
