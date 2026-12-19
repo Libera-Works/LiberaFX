@@ -138,11 +138,11 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(LiberaEffectWorldHandle 
             for (auto index = 0u; index < count; ++index)
             {
                 // The hosts belong to the game thread (owner.hosts), also while a task that claimed the world advances.
-                const auto found = spawnableHosts.find(frames[index].host);
-                if (found == spawnableHosts.end()) return LIBERA_INVALID_HANDLE;
-                if (found->second.ownerThread != owner.hosts) return LIBERA_BUSY;
-                auto *host = found->second.get();
-                auto &wrapper = found->second;
+                const auto hostEntry = spawnableHosts.find(frames[index].host);
+                if (hostEntry == spawnableHosts.end()) return LIBERA_INVALID_HANDLE;
+                if (hostEntry->second.ownerThread != owner.hosts) return LIBERA_BUSY;
+                auto *host = hostEntry->second.get();
+                auto &wrapper = hostEntry->second;
 #if defined(_WIN32)
                 if (wrapper.debug)
                 {

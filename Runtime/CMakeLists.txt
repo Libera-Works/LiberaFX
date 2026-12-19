@@ -144,6 +144,13 @@ target_include_directories(liberafx_runtime PUBLIC include)
 target_compile_features(liberafx_runtime PUBLIC cxx_std_${LIBERAFX_CXX_STANDARD})
 target_link_libraries(liberafx_runtime PUBLIC Threads::Threads)
 set_target_properties(liberafx_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Unreal builds these sources with a name that hides another one as an error: a local (C4456), a parameter (C4457),
+# a class member (C4458) or a global (C4459). The native build does the same, so native-ctest finds it first.
+set(LIBERAFX_HIDDEN_NAME_ERRORS "")
+if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    set(LIBERAFX_HIDDEN_NAME_ERRORS /we4456 /we4457 /we4458 /we4459)
+endif()
+target_compile_options(liberafx_runtime PRIVATE ${LIBERAFX_HIDDEN_NAME_ERRORS})
 
 option(LIBERAFX_BUILD_INTEROP "Build the native C ABI plugin" ON)
 
@@ -185,6 +192,7 @@ if(LIBERAFX_BUILD_INTEROP)
         Core/LbInteropThreads.cpp
         Core/LbInteropCoordinates.cpp
         Core/LbInteropSession.cpp)
+    target_compile_options(liberafx_native PRIVATE ${LIBERAFX_HIDDEN_NAME_ERRORS})
     target_sources(liberafx_native PRIVATE Core/CpuParticles/LbInteropCpuParticles.cpp Core/LbInteropPointSetCurve.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropMetaball.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropRuntimeProfile.cpp)
