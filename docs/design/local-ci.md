@@ -180,3 +180,7 @@ own engine copies today.
 `Tools/Test-LocalCi.ps1` (suite `local-ci`) runs the logic against throw-away repositories with a stand-in for `Select-Tests`, without
 engines, in about a minute. `-Mutations` breaks the logic at one place at a time and checks that the matching scenario notices; run it
 after changing the CI.
+
+Measured with one real Godot smoke (2026-12-19, busy machine): the first run 13 min without lock waits, because it builds everything and
+regenerates the fixtures; the second, with warm builds, 2 min 46 s, of which the fixtures take 2 min 11 s. A test that needs compiler
+fixtures regenerates them every time, also in a try run.

@@ -171,7 +171,7 @@ function Copy-CiLogs($Ci, [string] $StepDir, [datetime] $Since) {
         }
     }
     $captures = Join-Path $work 'captures'
-    if ((Test-Path -LiteralPath $captures) -and (Get-Item -LiteralPath $captures).LastWriteTime -ge $Since) { Copy-Item -LiteralPath $captures -Destination (Join-Path $StepDir 'captures') -Recurse }
+    if ((Test-Path -LiteralPath $captures) -and (Get-Item -LiteralPath $captures).LastWriteTime -ge $Since -and [IO.Directory]::GetFiles($captures, '*', 'AllDirectories').Count) { Copy-Item -LiteralPath $captures -Destination (Join-Path $StepDir 'captures') -Recurse }
 }
 
 # What Select-Tests picks for <base>..<head>: test names, and why (for the guess). Run from the CI's worktree.
