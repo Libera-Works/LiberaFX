@@ -55,6 +55,9 @@
     <Compile Include="..\..\Models\Graph\MaterialParameters.cs" Link="Models\MaterialParameters.cs" />
     <Compile Include="..\..\Models\Graph\MaterialParameterPins.cs" Link="Models\MaterialParameterPins.cs" />
     <Compile Include="..\..\Services\Materials\MaterialParameterFiles.cs" Link="Services\MaterialParameterFiles.cs" />
+    <Compile Include="..\..\Services\Materials\MaterialParameterFiles.Unreal.cs" Link="Services\MaterialParameterFiles.Unreal.cs" />
+    <Compile Include="..\..\Services\Materials\MaterialParameterFiles.Unity.cs" Link="Services\MaterialParameterFiles.Unity.cs" />
+    <Compile Include="..\..\Services\Materials\MaterialParameterFiles.Godot.cs" Link="Services\MaterialParameterFiles.Godot.cs" />
     <Compile Include="..\..\Services\Settings\ProjectSettingsFile.cs" Link="Services\ProjectSettingsFile.cs" />
     <Compile Include="..\..\Models\Graph\DrawOrder.cs" Link="Models\DrawOrder.cs" />
     <Compile Include="..\..\Models\Graph\QualityLevels.cs" Link="Models\QualityLevels.cs" />

@@ -1,3 +1,4 @@
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Materials;
 using LiberaFx.Services.Settings;
 
@@ -20,20 +21,21 @@ internal static class ParametersCommand
     private static int Write(IReadOnlyList<string> args)
     {
         string? project = null, plugin = null, directory = null;
-        var verify = false;
+        bool verify = false, own = false;
         for (var index = 0; index < args.Count; index++)
         {
             var value = index + 1 < args.Count && !args[index + 1].StartsWith("--", StringComparison.Ordinal) ? args[index + 1] : null;
             switch (args[index])
             {
                 case "--verify": verify = true; break;
+                case "--libera": own = true; break; // LIBERA FX's own list: the files the plugins ship
                 case "--project" when value is not null && project is null: project = Path.GetFullPath(value); index++; break;
                 case "--plugin" when value is not null && plugin is null: plugin = value; index++; break;
                 case "--outdir" when value is not null && directory is null: directory = Path.GetFullPath(value); index++; break;
                 default: return Wrong($"Unknown, repeated or incomplete option '{args[index]}'.");
             }
         }
-        if (project is null || plugin is null || directory is null) return Wrong("--project, --plugin and --outdir are required.");
+        if ((project is null) != own || plugin is null || directory is null) return Wrong("--project (or --libera), --plugin and --outdir are required.");
         MaterialParameterEngine engine;
         switch (plugin)
         {
@@ -43,8 +45,8 @@ internal static class ParametersCommand
             default: return Wrong($"Unknown plugin '{plugin}': use unreal, unity or godot.");
         }
         // A missing file would read as empty settings; here it is a wrong path.
-        if (!File.Exists(project)) throw new FileNotFoundException($"The project settings file {project} does not exist.");
-        var list = ProjectSettingsFile.Load(project).EffectiveMaterialParameters;
+        if (!own && !File.Exists(project)) throw new FileNotFoundException($"The project settings file {project} does not exist.");
+        var list = own ? LiberaMaterialParameters.List : ProjectSettingsFile.Load(project!).EffectiveMaterialParameters;
         if (list.Parameters.Count == 0)
         {
             Console.WriteLine($"{project} has no material parameters; nothing to write.");

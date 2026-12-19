@@ -4029,6 +4029,30 @@
       }
     },
     {
+      "id": "material-parameters",
+      "title": "Material Parameters",
+      "group": "render",
+      "summary": "#300: a Sprite or Model Renderer's Render Output passes LIBERA FX's and the project's named material parameters with each instance (channels 16 and up), on the CPU and GPU paths, so engine materials read them and draws still merge. Shader files, the Libera Parameter nodes and the gpu-instance-parameters kernel.",
+      "paths": [
+        "Models/Graph/MaterialParameterPins.cs",
+        "Models/Graph/MaterialParameters.cs",
+        "Runtime/Shared/MaterialParameters/**",
+        "Runtime/Shared/Shaders/GpuInstanceParameters/**",
+        "Runtime/Core/LbMaterialParameters.cpp",
+        "Runtime/Core/LbInteropMaterialParameters.h",
+        "Services/Materials/MaterialParameterFiles*.cs",
+        "Tests/MaterialParameterFixtures.cs"
+      ],
+      "dependsOn": ["render-graph", "project-settings"],
+      "tests": {
+        "dotnet": ["--material-parameters", "--project-settings"],
+        "ctest": ["liberafx_draw_description_tests"]
+      },
+      "smoke": {
+        "dotnet": ["--material-parameters"]
+      }
+    },
+    {
       "id": "project-settings",
       "title": "Project Settings File",
       "group": "authoring",
@@ -4037,7 +4061,7 @@
         "Services/Settings/ProjectSettingsFile.cs",
         "Models/Graph/ProjectOwner.cs",
         "Models/Graph/MaterialParameters.cs",
-        "Services/Materials/MaterialParameterFiles.cs",
+        "Services/Materials/MaterialParameterFiles*.cs",
         "Services/Mcp/MaterialParameterMcpTools.cs",
         "Tools/Converter/ParametersCommand.cs",
         "Tests/MaterialParameterTests.cs",

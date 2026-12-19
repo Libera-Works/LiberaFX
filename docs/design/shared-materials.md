@@ -140,8 +140,9 @@ This is the last Godot stage; until then such draws share the shader, not the ma
 
 - **Numbering**: a parameter's position in the list is its number (channels 32 + 4n to 35 + 4n). Append only. Removing
   one leaves a retired entry, so its channels are never given to another name. Renaming is remove + add.
-- Graphs and packages store the **full name**. The engine's list gives the number; a package naming a parameter the
-  engine's list lacks is refused with the name.
+- Graphs store the **full name**; packages store it with its channel (§4.1). In an engine's editor the project's shader file
+  (§5) must have the name at that channel, else the package is refused with the name. A game build has no shader files to
+  read, so there the package's channel is used: numbers never change (append only).
 - **`owner`** is the project's one name, at the top level of the file, because node packs (#294, `<owner>.nodes.<area>`) use
   it too. Lower-case letters, digits and single `_`; `libera` is refused. It may change until something uses it
   (`ProjectSettings.OwnerUsers`: a material parameter today, a pack later) and stays after that. `ProjectOwner` holds the
@@ -149,6 +150,32 @@ This is the last Godot stage; until then such draws share the shader, not the ma
 - Two people appending to a shared file at once is a merge conflict in the file, not a silent renumbering.
 - **At most 32 project parameters** (channels 32-159; user, 2026-12-18). A 33rd is refused with an error that names the
   limit. A draw allocates channels up to the highest one it uses.
+
+### 4.1 From the Render Graph to an instance
+
+- The **Render Output** of a Sprite or Model Renderer (CPU, GPU and Direct Draw) has the parameter `materialParameters`: the
+  full names it passes, comma-separated. Each is a Float4 pin; unconnected, it is the parameter's default. At most 10 per
+  renderer: an output row has 64 floats, 19 of them a model's placement and colour.
+- LIBERA's list (`libera.params.json`) is `Color` 0, `FlipbookCurrent` 4, `FlipbookNext` 8, `FlipbookTime` 12 and
+  `ParticleTime` 16 (age, age / lifetime, lifetime, random). A sprite always has all of them; a model has `Color`, and
+  `ParticleTime` when its Render Output names it (unconnected = the particle's values). Channels 20-31 are internal.
+- Package: `materialParameters` of a `cpuParticles[]` draw or a `rendererBindings[]` renderer: `{ name, channel, default,
+  offset }`, offset = the first float in the output row (the same for the CPU and GPU programs). Without offset every
+  instance holds the default: the project's lower-numbered parameters, so a material that reads one this draw does not pass
+  gets its default and not zeros.
+- Core reads it into `draw::MaterialParameters` (`Draw` and `gpu_payload::Renderer`): contiguous blocks of four channels from
+  `firstChannel`. CPU rows: `MaterialParameters::write`. GPU: the kernel `gpu-instance-parameters` after the instance kernel,
+  the same instance order. C ABI: `LIBERA_DRAW_LIST_MATERIAL_PARAMETERS`, `LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS`.
+- A draw without parameters has no blocks: no dispatch, no buffer, no channel more than before.
+- Effects of one template merge as before: the blocks are the same for all, only the values differ. A merge key must include
+  the blocks (a template with other parameters has other channels).
+
+| Renderer | Parameters | Why not |
+|---|---|---|
+| Sprite, Model (CPU, GPU, Direct Draw) | yes | |
+| Metaball | no | one surface fuses many particles |
+| Ribbon | no | one mesh per strip, no instances |
+| Decal | no | the engines' decals take no values per instance (Unity: a material per colour, §3.3) |
 
 ## 5. Helper files
 
