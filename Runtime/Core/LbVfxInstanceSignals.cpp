@@ -588,10 +588,25 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
   for (auto index = 0u; index < nodeCount; ++index) {
     dirty[index] = dirtyBytes[index] != 0;
   }
-  // A source operand depends on a dirty node when it reads one of that node's values.
-  auto readsDirty = [&](std::uint32_t operand) noexcept {
+  auto shared = (program_->flags_ & 1u) != 0;
+  // A source operand depends on a dirty node when it reads one of that node's values. With recycled words (liveness
+  // sharing) several nodes' values take the same words in turn: the last one before the reader counts.
+  auto readsDirty = [&](std::uint32_t operand, std::uint32_t reader) noexcept {
     if (operand == kLbNoInput || (operand & kLbConstantBit) != 0) {
       return false;
+    }
+    if (shared) {
+      auto owner = kLbNoInput;
+      for (auto record = 0u; record < program_->valueRecordCount_; ++record) {
+        auto value = readValue(program_->bytes_, program_->valuesOffset_, record);
+        if ((value.offset & kLbConstantBit) == 0 && operand >= value.offset &&
+            operand < value.offset + vmTypeWords(value.type) && value.node < reader &&
+            (owner == kLbNoInput || value.node > owner) &&
+            readNode(program_->bytes_, program_->nodeMapOffset_, value.node).kind != NodeKind::Alias) {
+          owner = value.node;
+        }
+      }
+      return owner != kLbNoInput && dirty[owner];
     }
     for (auto record = 0u; record < program_->valueRecordCount_; ++record) {
       auto value = readValue(program_->bytes_, program_->valuesOffset_, record);
@@ -602,7 +617,6 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
     }
     return false;
   };
-  auto shared = (program_->flags_ & 1u) != 0;
   for (auto index = 0u; index < program_->nodeCount_; ++index) {
     auto current = readNode(program_->bytes_, program_->nodeMapOffset_, index);
     if (dirty[index] || current.kind == NodeKind::CustomSignal || current.kind == NodeKind::Alias) {
@@ -619,7 +633,7 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
     case NodeKind::CustomParameter:
     case NodeKind::Logical:
       for (auto input = 3u; input < header.operandCount; ++input) {
-        depends = depends || readsDirty(operand(input));
+        depends = depends || readsDirty(operand(input), index);
       }
       if (depends && current.kind == NodeKind::Logical) {
         auto type = readType(program_->bytes_, program_->typesOffset_, operand(1));
@@ -655,19 +669,27 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
     case NodeKind::Operation:
     case NodeKind::EnumValue:
       for (auto input = 1u; input < header.operandCount; ++input) {
-        depends = depends || readsDirty(operand(input));
+        depends = depends || readsDirty(operand(input), index);
       }
-      // Recycled words (liveness sharing) are only safe to re-read when every pure value is recomputed in order.
-      depends = depends || shared;
       break;
     case NodeKind::Curve:
-      depends = readsDirty(operand(1)) || shared;
+      depends = readsDirty(operand(1), index);
       break;
     default:
       break;
     }
     if (depends) {
       dirty[index] = true;
+    }
+  }
+  if (shared) {
+    // Recycled words are only safe to re-read when every pure value is recomputed in order. Those that do not depend on
+    // the Signal keep their value, so what reads them is not dirty and the check above does not count them.
+    for (auto index = 0u; index < nodeCount; ++index) {
+      const auto current = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+      dirty[index] = dirty[index] || ((current.kind == NodeKind::Operation || current.kind == NodeKind::EnumValue ||
+                                       current.kind == NodeKind::Curve) &&
+                                      (current.guard == kLbNoInput || isBranchActive(current.guard)));
     }
   }
   for (auto index = 0u; index < program_->nodeCount_; ++index) {

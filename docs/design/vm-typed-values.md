@@ -695,8 +695,12 @@ Signals, branches and phases keep their current semantics but use the same opera
 - The compiler assigns each value a word offset. Alignment:
   - Float3, Float4, Quaternion and all matrices start on 4-word (16-byte) boundaries.
   - Float2 starts on 2 words; Float and Int32 on 1.
-- Distribution builds reuse dead values' space (linear-scan liveness).
-- Live and debug builds (`VfxCompileOptions.LiveTransfer`) keep one slot per value so every value can be inspected.
+- The default compile reuses dead values' space (linear-scan liveness) in CPU particle stages without bound inputs: every
+  export, and the preview unless "Include Preview Debug Draw" is on.
+  After a Signal changes a Logical node's number, such a program computes all its operations again (their words were
+  reused), but only a node that depends on the number counts as changed: a Compare or a custom node that reads something
+  else is not refused, also when its value sits in a reused word.
+- With that option (`VfxCompileOptions.LiveTransfer`) every stage keeps one slot per value so every value can be inspected.
 
 ### Opcode × type specialisation
 

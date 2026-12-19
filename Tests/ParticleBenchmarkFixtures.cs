@@ -126,6 +126,16 @@ internal static class ParticleBenchmarkFixtures
                     File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                             CompareVariant(mode == "late-error" ? graph : shortLived, mode), options: referenceOptions)));
+                // #151: And, Or, Signal to Number and Quality Branch. The first two also from the default compile.
+                foreach (var mode in new[] { "gates", "numbers", "late-error" })
+                {
+                    var logical = LogicalVariant(mode == "late-error" ? graph : shortLived, mode);
+                    File.WriteAllBytes(Path.Combine(directory, "CpuLogical-" + mode + ".lfxp"),
+                        SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(logical, options: referenceOptions)));
+                    if (mode != "late-error")
+                        File.WriteAllBytes(Path.Combine(directory, "CpuLogical-aot-" + mode + ".lfxp"),
+                            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(logical)));
+                }
                 // #270: steps every particle shares: constants, the effect's time and the host's quality tier.
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-shared.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(SharedVariant(shortLived), options: referenceOptions)));
@@ -325,6 +335,143 @@ internal static class ParticleBenchmarkFixtures
         system = system with { ChildGraph = system.ChildGraph! with
             { Nodes = system.ChildGraph.Nodes.Select(TransformStage).ToArray() } };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
+    }
+
+    // #151: the Logical nodes whose state changes while Signals run. "gates": And in both modes with a Reset, Or and
+    // Quality Branch, sent to by Compare nodes and by the stage's own flow, nodes that several Signals reach in one step,
+    // gates behind gates; Spawn has an And too. "numbers": the number outputs, read after and before a Signal of the same
+    // step, with calculations behind them, and the kept latch and count. "late-error": a division fails only once the count
+    // of particle 40 is 3, so the replay of its block must know the count.
+    private static GraphSnapshot LogicalVariant(GraphSnapshot graph, string mode)
+    {
+        GraphNodeSnapshot Transform(GraphNodeSnapshot stage)
+        {
+            if (CpuParticleSchema.IsContainer(stage.Kind))
+                return stage with { ChildGraph = stage.ChildGraph! with { Nodes = stage.ChildGraph.Nodes.Select(Transform).ToArray() } };
+            var stageName = CpuParticleSchema.Name(stage.Kind);
+            if (stageName != "CpuParticleUpdate" && (stageName != "CpuParticleSpawn" || mode != "gates")) return stage;
+            var nodes = stage.ChildGraph!.Nodes.ToList();
+            var edges = stage.ChildGraph.Connections.ToList();
+            GraphNodeSnapshot Add(string kind, params (string Id, string Type, object Value)[] parameters)
+            {
+                var definition = GraphNodeDefinition.All.Single(item => item.TypeName == kind);
+                var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0,
+                    definition.PortType, definition.PortCategory, Parameters: parameters.Select(parameter =>
+                        new NodeParameterSnapshot(parameter.Id, parameter.Type, JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
+                nodes.Add(node); return node;
+            }
+            GraphNodeSnapshot Enum(string kind, Guid type, int value) => Add(kind, ("mode", $"enum:{type:D}", value));
+            GraphNodeSnapshot And(int value) => Enum(GraphLogicalSchema.SignalAndKind, GraphLogicalSchema.SignalAndModeTypeId, value);
+            GraphNodeSnapshot Number(int value) => Enum(GraphLogicalSchema.SignalToNumberKind, GraphLogicalSchema.SignalToNumberModeTypeId, value);
+            void Wire(GraphNodeSnapshot source, GraphNodeSnapshot target, string input, string? output = null) =>
+                edges.Add(new(source.Id, target.Id, input, output ?? GraphNodeDefinition.All.Single(item => item.Kind == source.Kind).OutputPorts?.FirstOrDefault()?.Id));
+            GraphNodeSnapshot Compare(GraphNodeSnapshot source, int operation, int level, double limit)
+            {
+                var compare = Add(GraphLogicalSchema.CompareKind, ("operation", "enum:" + GraphLogicalSchema.CompareOperatorTypeId.ToString("D"), operation),
+                    ("mode", "enum:" + GraphLogicalSchema.CompareModeTypeId.ToString("D"), level));
+                Wire(source, compare, "a"); Wire(Add("Float", ("value", "float", limit)), compare, "b"); return compare;
+            }
+            void Event(GraphNodeSnapshot compare, GraphNodeSnapshot target, string input = "signal") => Wire(compare, target, input, GraphLogicalSchema.EventOutput);
+            void Then(GraphNodeSnapshot source, GraphNodeSnapshot target, string input = "signal") => Wire(source, target, input, "then");
+            void Send(GraphNodeSnapshot gate, GraphNodeSnapshot target, string input = "signal") => Wire(gate, target, input, GraphLogicalSchema.SignalOutput);
+            GraphNodeSnapshot Velocity(double x, double y, double z) => Add("CpuParticleSetVelocity", ("value", "vector3", new[] { x, y, z }));
+            GraphNodeSnapshot Size(double x, double y) => Add("CpuParticleSetSize", ("value", "vector2", new[] { x, y }));
+            var last = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+            var id = Add("CpuParticleId");
+            var age = Add("CpuParticleAge");
+            if (stageName == "CpuParticleSpawn")
+            {
+                var chosen = And(0);
+                Event(Compare(id, 4, 1, 20), chosen, "a"); Then(last, chosen, "b");
+                Send(chosen, Size(.4, .7));
+            }
+            else if (mode == "gates")
+            {
+                var early = Compare(age, 5, 0, .1);
+                var late = Compare(age, 5, 0, .3);
+                var young = Compare(age, 1, 1, .2);
+                var high = Compare(id, 4, 0, 60);
+                // The same step: a from a Compare, b from the stage's flow.
+                var both = And(0);
+                Event(young, both, "a"); Then(last, both, "b");
+                var kick = Velocity(1, 2, -.5); Send(both, kick);
+                // Two steps. The Reset between them lets only the particles above 60 through (theirs meet before it); the
+                // life shows who was.
+                var kept = And(1);
+                Event(early, kept, "a"); Event(late, kept, "b"); Event(Compare(age, 5, 0, .2), kept, "reset");
+                Event(high, kept, "b");
+                Send(kept, Add("CpuParticleSetLife", ("value", "float", .75)));
+                // A Reset between both inputs of one step: never through.
+                var never = And(1);
+                Event(late, never, "b"); Event(late, never, "reset"); Event(late, never, "a");
+                Send(never, Add("CpuParticleSetLife", ("value", "float", .5)));
+                // a, forgotten in the same step and sent again by the stage's flow.
+                var again = And(1);
+                Event(early, again, "a"); Event(early, again, "reset"); Event(late, again, "b"); Then(kick, again, "a");
+                var small = Size(.5, .25); Send(again, small);
+                // Or of gates and Compares: once per step, however many arrive.
+                var any = Add(GraphLogicalSchema.SignalOrKind);
+                Send(both, any, "a"); Send(kept, any, "b"); Event(late, any, "a"); Then(small, any, "b");
+                var tier = Add("QualityBranch"); Send(any, tier);
+                Wire(tier, Velocity(0, 4, 0), "signal", "whenTrue");
+                var low = Size(.125, 2); Wire(tier, low, "signal", "whenFalse");
+                // The size again from what the particle has now, for each Signal that comes through.
+                var grown = Add("MultiplyVector2", ("b", "vector2", new[] { 1.01, .99 })); Wire(Add("CpuParticleSize"), grown, "a");
+                var write = Add("CpuParticleSetSize"); Wire(grown, write, "value"); Then(low, write); Then(last, write);
+            }
+            else if (mode == "numbers")
+            {
+                var early = Compare(age, 5, 0, .1);
+                var late = Compare(age, 5, 0, .3);
+                var pulse = Number(0); Event(early, pulse); Then(last, pulse);
+                var latch = Number(1); Event(early, latch); Event(late, latch, "reset");
+                var count = Number(2); Then(last, count); Event(early, count); Event(late, count); Event(late, count, "reset");
+                var any = Add(GraphLogicalSchema.SignalOrKind); Event(late, any, "a"); Then(last, any, "b"); Event(early, any, "reset");
+                var tier = Add("QualityBranch"); Event(early, tier);
+                GraphNodeSnapshot Scaled(GraphNodeSnapshot source, string output, double scale)
+                {
+                    var value = Add("Multiply", ("b", "float", scale)); Wire(source, value, "a", output); return value;
+                }
+                var steps = Scaled(count, "value", .001);
+                var sine = Add("Sin"); Wire(steps, sine, "a");
+                var sum = Add("Add"); Wire(sine, sum, "a"); Wire(Scaled(latch, "value", .3), sum, "b");
+                var total = Add("Add"); Wire(sum, total, "a"); Wire(Scaled(tier, "condition", .07), total, "b");
+                var velocity = Add("ComposeVector3"); Wire(total, velocity, "x"); Wire(steps, velocity, "y"); Wire(Scaled(pulse, "value", .5), velocity, "z");
+                // Before the count of this step (a Compare's Signal), then after it.
+                var before = Add("CpuParticleSetVelocity"); Wire(velocity, before, "value"); Event(early, before);
+                var after = Add("CpuParticleSetVelocity"); Wire(velocity, after, "value"); Then(last, after);
+                var size = Add("ComposeVector2"); Wire(Scaled(any, "pulse", .25), size, "x"); Wire(total, size, "y");
+                var write = Add("CpuParticleSetSize"); Wire(size, write, "value"); Then(after, write);
+                var mark = Size(3, 3); Then(last, mark); Then(mark, count); // a second Signal of the step: only Set Life reads it
+                var life = Add("CpuParticleLife");
+                var shorter = Add("Subtract"); Wire(life, shorter, "a"); Wire(Scaled(count, "value", .00001), shorter, "b");
+                var setLife = Add("CpuParticleSetLife"); Wire(shorter, setLife, "value"); Then(write, setLife);
+            }
+            else
+            {
+                var count = Number(2); Then(last, count);
+                // 1 / ((count - 3)² + |id - 40|)
+                var fromThree = Add("Subtract", ("b", "float", 3d)); Wire(count, fromThree, "a");
+                var square = Add("Multiply"); Wire(fromThree, square, "a"); Wire(fromThree, square, "b");
+                var fromForty = Add("Subtract", ("b", "float", 40d)); Wire(id, fromForty, "a");
+                var distance = Add("Abs"); Wire(fromForty, distance, "a");
+                var denominator = Add("Add"); Wire(square, denominator, "a"); Wire(distance, denominator, "b");
+                var division = Add("Divide", ("a", "float", 1d)); Wire(denominator, division, "b");
+                var size = Add("ComposeVector2"); Wire(division, size, "x"); Wire(count, size, "y");
+                var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value"); Then(last, setSize);
+            }
+            // A Signal output has one destination: a Sequence for those that were given several.
+            foreach (var several in edges.GroupBy(edge => (edge.SourceNodeId, edge.SourcePortId)).Where(group => group.Count() > 1 &&
+                (group.Key.SourcePortId is "then" or GraphLogicalSchema.EventOutput or GraphLogicalSchema.SignalOutput)).ToArray())
+            {
+                var sequence = Add("Sequence", (SequenceSchema.OutputCountParameter, "int", several.Count()));
+                foreach (var edge in several) edges.Remove(edge);
+                edges.Add(new(several.Key.SourceNodeId, sequence.Id, "signal", several.Key.SourcePortId));
+                edges.AddRange(several.Select((edge, index) => edge with { SourceNodeId = sequence.Id, SourcePortId = SequenceSchema.OutputId(index) }));
+            }
+            return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
+        }
+        return graph with { Nodes = graph.Nodes.Select(Transform).ToArray() };
     }
 
     // #270: both stages set the size from sin(0.7) (never changes), the quality tier (may change every step) and the

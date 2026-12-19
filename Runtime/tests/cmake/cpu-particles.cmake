@@ -18,6 +18,9 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         "${batch}/CpuBirth-neighbor.lfxp" --spawn-fallback "${batch}/CpuBirth-unsupported.lfxp" --divide-zero "${batch}/CpuBatch-divide-zero.lfxp"
         --mixed-error "${batch}/CpuBatch-error-order.lfxp" --late-error "${batch}/CpuBatch-late-error.lfxp"
         "${batch}/CpuCompare-signals.lfxp" "${batch}/CpuCompare-move.lfxp" --compare-error "${batch}/CpuCompare-late-error.lfxp"
+        --any "${batch}/CpuLogical-gates.lfxp" --any "${batch}/CpuLogical-numbers.lfxp"
+        --optimized "${batch}/CpuLogical-gates.lfxp" "${batch}/CpuLogical-aot-gates.lfxp"
+        --optimized "${batch}/CpuLogical-numbers.lfxp" "${batch}/CpuLogical-aot-numbers.lfxp"
         "${batch}/CpuEventRainSplash.lfxp" "${batch}/CpuEvents-dense.lfxp" "${batch}/CpuBatch-shared.lfxp" "${batch}/CpuBranch-signals.lfxp"
         "${batch}/CpuConstraintCloth.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/constraint/constraint-rope.lfxp" --any "${batch}/CpuCollideRain.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp")
 else()

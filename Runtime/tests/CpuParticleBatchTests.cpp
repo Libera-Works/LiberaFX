@@ -224,6 +224,14 @@ int runAll(int argc, char** argv)
                 const auto* optimized=argv[++index];
                 liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,1,original);
                 liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,1,original,false);
+            } else if (mode == "--optimized") {
+                // The default compile (exports and the preview) against one without the optimizer, on both paths.
+                if (index+2 >= argc-1) throw std::runtime_error("Supply original and optimized packages.");
+                const auto* original=argv[++index];
+                const auto* optimized=argv[++index];
+                for (const auto automatic : {true, false})
+                    liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,-1,
+                        original,automatic,true);
             } else if (mode == "--fused" || mode == "--unfused") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the lifetime-color fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,false,liberafx::Result::DivideByZero,1,true,
