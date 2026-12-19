@@ -45,6 +45,8 @@ if(LIBERAFX_UNITY_CHECK)
         target_compile_definitions(${_lfxTarget} PRIVATE
             LIBERA_RUNTIME_CORE_API= LIBERA_RIBBON_API= LIBERA_PROCEDURAL_API=)
         target_compile_features(${_lfxTarget} PRIVATE cxx_std_20)
+        # All of Core in one object file has more sections than MSVC's normal format holds; Unreal passes this too.
+        target_compile_options(${_lfxTarget} PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
         set_target_properties(${_lfxTarget} PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 0)
     endforeach()
 endif()

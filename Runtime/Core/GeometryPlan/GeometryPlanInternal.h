@@ -1,0 +1,151 @@
+#pragma once
+
+#include "liberafx/LbGeometryPlan.h"
+#include "../ProceduralModel/ProceduralModelKernels.h"
+
+namespace liberafx::geometry_plan {
+
+namespace model = liberafx::procedural_model;
+
+// How the points and triangles of a step that changes their count come from its input.
+enum class Mapping : std::uint32_t {
+    Same,   // the input's mesh, shared
+    Copies, // Array, Mirror beside the original: i modulo the input's count
+    Split,  // Subdivide: the input's points, then one a edge; four triangles a triangle
+    Shell,  // Solidify: two copies, then four points and two triangles a boundary edge
+    Listed, // Keep: Mesh::points and Mesh::triangles
+    Joined, // Merge: the inputs after one another
+    Source, // Shape
+};
+
+// One thing to run. A step is one node, except Subdivide (one a level) and steps that do nothing (none).
+struct Node {
+    std::uint32_t step = 0, inputCount = 0;
+    std::array<std::uint32_t, kLbMaxGeometryInputs> inputs{}; // nodes
+    Mapping mapping = Mapping::Same;
+    model::MeshCounts counts;
+    // One bit a group: those the mesh has, those on triangles, those this node writes and those that change.
+    std::uint32_t groups = 0, triangleGroups = 0, writesGroups = 0, changingGroups = 0;
+    bool writesPositions = false, writesFlips = false;
+    bool changesPositions = false, changesFlips = false, changesPivot = false; // while playing
+    bool readsPivot = false, readsNormals = false;
+    std::uint32_t pivotShape = 0; // the node the pivot comes from
+    bool used = false;            // the result needs it
+    bool keepsValues = false, keepsMesh = false; // kept after the plan is built
+    auto changes() const -> bool { return changesPositions || changesFlips || changesPivot || changingGroups != 0; }
+};
+
+struct Layout {
+    std::vector<Node> nodes;
+    std::uint32_t result = 0;
+    std::uint32_t maximumVertices = 0, maximumTriangles = 0;
+    std::uint64_t steps = 0; // bit a step the result needs
+    bool tangents = false;
+    Counts counts;
+};
+
+using Uv = std::array<float, 2>;
+
+// What does not change while playing. UV1 repeats UV0 and the colour is white in every shape, so neither has a column
+// until an operation writes one.
+struct Mesh {
+    std::shared_ptr<const model::Topology> topology;
+    std::shared_ptr<const std::vector<Uv>> uvs;
+    model::Stage stage;                           // Split and Shell: the edges
+    std::vector<std::uint32_t> points, triangles; // Listed
+    std::vector<model::SourceSample> samples;     // Source
+};
+
+// What can change. Columns belong to the node that wrote them last; the others point at them.
+struct Values {
+    const model::Vec3* positions = nullptr;
+    const std::uint8_t* flips = nullptr; // 1 a triangle wound the other way than the topology has it; null: none
+    std::array<const std::uint8_t*, kLbMaxGeometryGroups> groups{};
+    model::Bounds bounds;
+    model::Vec3 pivot;
+};
+
+struct Buffers {
+    std::vector<model::Vec3> positions;
+    std::vector<std::uint8_t> flips;
+    std::array<std::vector<std::uint8_t>, kLbMaxGeometryGroups> groups;
+};
+
+struct Changes {
+    bool positions = false, flips = false, pivot = false;
+    std::uint32_t groups = 0;
+    bool ran = false; // the node worked something out itself
+};
+
+struct Scratch {
+    model::EvaluationWork sums;
+    std::vector<model::Vec3> normals;
+    std::vector<std::uint8_t> points, elements, welds;
+};
+
+// The result as the engines read it.
+struct Published {
+    std::vector<LiberaProceduralModelVertex> vertices;
+    std::vector<std::uint32_t> indices;
+    model::Bounds bounds;
+    model::Vec3 pivot;
+};
+
+struct PlanData {
+    Layout layout;
+    std::vector<Step> steps;
+    std::vector<Mesh> meshes; // a node
+    std::vector<Buffers> buffers;
+    std::vector<Values> values; // at time 0
+    Published initial;
+    std::uint64_t id = 0, bytes = 0;
+};
+
+struct InstanceData {
+    std::shared_ptr<const PlanData> plan;
+    std::vector<Step> steps; // of the last evaluate
+    double time = 0;
+    std::vector<Buffers> buffers;
+    std::vector<Values> values;
+    std::vector<Changes> changes;
+    Scratch scratch;
+    Published published;
+    std::array<std::vector<std::uint8_t>, kLbMaxGeometryGroups> groups;
+    std::uint32_t ownGroups = 0;
+    bool ownGeometry = false;
+    bool rebuild = false; // an evaluate failed halfway
+    std::uint64_t vertexRevision = 1, indexRevision = 1;
+    Statistics statistics;
+};
+
+auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits, Layout& layout, Failure& failure) -> Result;
+auto validParameters(const Step& step) -> bool;
+// The step moves by itself as time goes on.
+auto readsTime(const Step& step) -> bool;
+
+auto buildMesh(const PlanData& plan, std::uint32_t node, const Step& step, Scratch& scratch, Mesh& mesh) -> Result;
+
+struct Run {
+    const PlanData& plan;
+    const Step& step;
+    const Step* previous; // the numbers the columns hold now; null: work everything out
+    double time;
+    bool dirty;    // the step's own numbers changed, or time moved it
+    bool building; // the plan itself: fixed columns too
+    const Values* values;
+    const Changes* changes;
+    Scratch& scratch;
+};
+auto runNode(const Run& run, std::uint32_t node, Buffers& own, Values& out, Changes& changed) -> Result;
+
+auto shapePivot(const LiberaProceduralModelDescriptor& shape, const Mesh& mesh, const model::Bounds& bounds,
+    model::Vec3& pivot) -> Result;
+
+void allocateScratch(const Layout& layout, Scratch& scratch);
+void publishFixed(const Mesh& mesh, Published& out); // UVs and colour
+void publish(const Layout& layout, const Mesh& mesh, const Values& values, bool indices, Scratch& scratch, Published& out);
+
+// Bit s of `mask` for s = 0..15.
+inline auto has(std::uint32_t mask, std::uint32_t group) -> bool { return (mask >> group & 1u) != 0; }
+
+}

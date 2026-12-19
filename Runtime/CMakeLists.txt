@@ -230,6 +230,8 @@ if(LIBERAFX_BUILD_INTEROP)
         CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 endif()
 
+include("${CMAKE_CURRENT_SOURCE_DIR}/Core/GeometryPlan/GeometryPlan.cmake")
+
 option(LIBERAFX_BUILD_TESTS "Build runtime tests" OFF)
 option(LIBERAFX_BUILD_BENCHMARKS "Build runtime backend microbenchmarks" OFF)
 option(LIBERAFX_MATH_FORCE_SCALAR "Disable native SIMD math" OFF)

@@ -3945,6 +3945,27 @@
       }
     },
     {
+      "id": "geometry-plan",
+      "title": "Geometry Plan",
+      "group": "render",
+      "summary": "Meshes from a graph of shapes, modifiers, Merge and groups (#192): a Core library no engine calls yet.",
+      "paths": [
+        "Runtime/tests/cmake/geometry-plan.cmake",
+        "Runtime/Core/GeometryPlan/**",
+        "Runtime/include/liberafx/LbGeometryPlan.h",
+        "Runtime/tests/GeometryPlanTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGeometryPlan*.cpp",
+        "docs/design/geometry-plan.md"
+      ],
+      "dependsOn": ["point-sets", "procedural-resources"],
+      "tests": {
+        "ctest": ["liberafx_geometry_plan_tests"]
+      },
+      "smoke": {
+        "ctest": ["liberafx_geometry_plan_tests"]
+      }
+    },
+    {
       "id": "procedural-resources",
       "title": "Procedural Resources",
       "group": "render",

@@ -1,0 +1,623 @@
+#include "GeometryPlanInternal.h"
+#include "liberafx/math/LbDeterministicMath.h"
+
+namespace liberafx::geometry_plan {
+
+struct NodeRun {
+    const Run& run;
+    const Node& node;
+    const Mesh& mesh;  // its own
+    const Mesh& input; // of input 0
+    const Values& in;  // of input 0
+    Changes moved;     // by any input; the pivot by input 0
+    auto group() const -> std::uint32_t { return static_cast<std::uint32_t>(run.step.group); }
+    auto groupMoved() const -> bool { return run.step.group >= 0 && has(moved.groups, group()); }
+};
+
+static auto triangleCount(const Mesh& mesh) -> std::uint32_t
+{
+    return static_cast<std::uint32_t>(mesh.topology->triangleParity.size());
+}
+
+// What rebuildNormalsOf reads and writes.
+struct Columns {
+    const model::Vec3* positions;
+    const Uv* uvs;
+    model::Vec3* normals;
+    auto positionOf(std::uint32_t i) const -> model::Vec3 { return positions[i]; }
+    auto uOf(std::uint32_t i) const -> float { return uvs[i][0]; }
+    auto vOf(std::uint32_t i) const -> float { return uvs[i][1]; }
+    void store(std::uint32_t i, model::Vec3 n, model::Vec3, float) { normals[i] = n; }
+};
+
+// scratch.normals = the smooth normals of the input.
+static void inputNormals(const NodeRun& n)
+{
+    const auto* flips = n.in.flips;
+    model::rebuildNormalsOf(*n.input.topology, n.run.scratch.sums, false,
+        Columns{n.in.positions, n.input.uvs->data(), n.run.scratch.normals.data()},
+        [=](std::size_t triangle) { return flips != nullptr && flips[triangle] != 0; });
+}
+
+// scratch.points = the input's points a modifier moves; null: all of them. A point that shares its place with a
+// selected one goes along, or a deformation would open the seam.
+static auto selectPoints(const NodeRun& n) -> const std::uint8_t*
+{
+    if (n.run.step.group < 0)
+    {
+        return nullptr;
+    }
+    const auto& topology = *n.input.topology;
+    const auto* group = n.in.groups[n.group()];
+    auto& points = n.run.scratch.points;
+    auto& welds = n.run.scratch.welds;
+    if (has(n.node.triangleGroups, n.group()))
+    {
+        std::fill_n(welds.begin(), topology.weldCount, std::uint8_t{});
+        for (auto i = std::size_t{}; i < topology.indices.size(); ++i)
+        {
+            welds[topology.welds[topology.indices[i]]] |= group[i / 3];
+        }
+        for (auto i = 0u; i < topology.vertexCount; ++i)
+        {
+            points[i] = welds[topology.welds[i]];
+        }
+    }
+    else
+    {
+        std::copy_n(group, topology.vertexCount, points.begin());
+    }
+    const auto invert = static_cast<std::uint8_t>(n.run.step.invertGroup);
+    for (auto i = 0u; invert != 0 && i < topology.vertexCount; ++i)
+    {
+        points[i] ^= invert;
+    }
+    return points.data();
+}
+
+static auto boundsOf(const model::Vec3* positions, std::uint32_t count, model::Bounds& bounds) -> Result
+{
+    bounds = {};
+    for (auto i = 0u; i < count; ++i)
+    {
+        if (!model::finite(positions[i]))
+        {
+            return Result::NonFinite;
+        }
+        bounds.add(positions[i]);
+    }
+    return Result::Ok;
+}
+
+static void runCopies(const NodeRun& n, model::Vec3 center, std::vector<model::Vec3>& out)
+{
+    const auto& m = n.run.step.modifier;
+    const auto inputCount = n.input.topology->vertexCount;
+    if (m.kind == LIBERA_MOD_MIRROR)
+    {
+        for (auto i = 0u; i < inputCount; ++i)
+        {
+            out[i] = n.in.positions[i];
+            out[i + inputCount] = model::deform(m, n.in.positions[i], {}, 0, n.in.bounds, center, n.run.time);
+        }
+        return;
+    }
+    for (auto copy = 0u; copy < m.count; ++copy)
+    {
+        const auto matrix = model::copyTransform(m, copy, center);
+        for (auto i = 0u; i < inputCount; ++i)
+        {
+            out[copy * inputCount + i] = matrix.apply(n.in.positions[i]);
+        }
+    }
+}
+
+// Inflate and Solidify: along the shared displacement of each weld.
+static void runSurface(const NodeRun& n, const std::uint8_t* selected, std::vector<model::Vec3>& out)
+{
+    const auto& m = n.run.step.modifier;
+    const auto& topology = *n.input.topology;
+    const auto* positions = n.in.positions;
+    auto& sums = n.run.scratch.sums;
+    const auto& normals = n.run.scratch.normals;
+    inputNormals(n);
+    model::weldDisplacements(topology, sums, [&](std::uint32_t i) { return normals[i]; });
+    const auto inputCount = topology.vertexCount;
+    if (m.kind == LIBERA_MOD_INFLATE)
+    {
+        for (auto i = 0u; i < inputCount; ++i)
+        {
+            out[i] = selected == nullptr || selected[i] != 0 ?
+                positions[i] + sums.normalSums[topology.welds[i]] * m.values[0] : positions[i];
+        }
+        return;
+    }
+    const auto outer = model::solidifyDistance(m, true), inner = model::solidifyDistance(m, false);
+    for (auto i = 0u; i < inputCount; ++i)
+    {
+        const auto displacement = sums.normalSums[topology.welds[i]];
+        out[i] = positions[i] + displacement * outer;
+        out[i + inputCount] = positions[i] + displacement * inner;
+    }
+    auto side = out.begin() + inputCount * 2;
+    for (const auto& edge : n.mesh.stage.edges)
+    {
+        for (const auto corner : {edge[0], edge[0] + inputCount, edge[1] + inputCount, edge[1]})
+        {
+            *side++ = out[corner];
+        }
+    }
+}
+
+static void runModifier(const NodeRun& n, std::vector<model::Vec3>& out)
+{
+    const auto& m = n.run.step.modifier;
+    const auto* positions = n.in.positions;
+    const auto inputCount = n.input.topology->vertexCount;
+    const auto center = (m.flags & LIBERA_MOD_CUSTOM_PIVOT) != 0 ?
+        model::Vec3{m.values[12], m.values[13], m.values[14]} : n.in.pivot;
+    if (m.kind == LIBERA_MOD_SUBDIVIDE)
+    {
+        std::copy_n(positions, inputCount, out.begin());
+        auto middle = out.begin() + inputCount;
+        for (const auto& edge : n.mesh.stage.edges)
+        {
+            *middle++ = (positions[edge[0]] + positions[edge[1]]) * .5f;
+        }
+        return;
+    }
+    if (m.kind == LIBERA_MOD_ARRAY || n.node.mapping == Mapping::Copies)
+    {
+        runCopies(n, center, out);
+        return;
+    }
+    const auto* selected = selectPoints(n);
+    if (n.node.readsNormals)
+    {
+        runSurface(n, selected, out);
+        return;
+    }
+    auto bounds = n.in.bounds;
+    if (selected != nullptr)
+    {
+        // A group is deformed over its own length, as if it were a mesh of its own.
+        bounds = {};
+        for (auto i = 0u; i < inputCount; ++i)
+        {
+            if (selected[i] != 0)
+            {
+                bounds.add(positions[i]);
+            }
+        }
+    }
+    const auto& uvs = *n.input.uvs;
+    for (auto i = 0u; i < inputCount; ++i)
+    {
+        out[i] = selected == nullptr || selected[i] != 0 ?
+            model::deform(m, positions[i], {}, uvs[i][0], bounds, center, n.run.time) : positions[i];
+    }
+}
+
+static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)
+{
+    switch (n.node.mapping)
+    {
+    case Mapping::Source:
+        for (auto i = std::size_t{}; i < out.size(); ++i)
+        {
+            out[i] = model::basePosition(n.run.step.shape, n.mesh.samples[i]);
+        }
+        break;
+    case Mapping::Listed:
+        for (auto i = std::size_t{}; i < out.size(); ++i)
+        {
+            out[i] = n.in.positions[n.mesh.points[i]];
+        }
+        break;
+    case Mapping::Joined:
+    {
+        auto next = out.begin();
+        for (auto i = 0u; i < n.node.inputCount; ++i)
+        {
+            const auto input = n.node.inputs[i];
+            next = std::copy_n(n.run.values[input].positions, n.run.plan.meshes[input].topology->vertexCount, next);
+        }
+        break;
+    }
+    default: runModifier(n, out); break;
+    }
+}
+
+// The input triangle that output triangle t came from, for every mapping with one input.
+static auto sourceTriangle(const NodeRun& n, std::uint32_t t) -> std::uint32_t
+{
+    const auto inputCount = triangleCount(n.input);
+    switch (n.node.mapping)
+    {
+    case Mapping::Copies: return t % inputCount;
+    case Mapping::Split: return t / 4;
+    case Mapping::Shell: return t < inputCount * 2 ? t % inputCount : n.mesh.stage.edgeTriangles[(t - inputCount * 2) / 2];
+    case Mapping::Listed: return n.mesh.triangles[t];
+    default: return t;
+    }
+}
+
+// The input point of output point i, twice; a point in the middle of an edge has the two ends.
+static auto sourcePoints(const NodeRun& n, std::uint32_t i) -> std::array<std::uint32_t, 2>
+{
+    const auto& edges = n.mesh.stage.edges;
+    const auto inputCount = n.input.topology->vertexCount;
+    if (n.node.mapping == Mapping::Listed)
+    {
+        return {n.mesh.points[i], n.mesh.points[i]};
+    }
+    if (n.node.mapping == Mapping::Split && i >= inputCount)
+    {
+        return edges[i - inputCount];
+    }
+    if (n.node.mapping == Mapping::Shell && i >= inputCount * 2)
+    {
+        const auto corner = i - inputCount * 2;
+        const auto point = edges[corner / 4][corner % 4 < 2 ? 0 : 1];
+        return {point, point};
+    }
+    return {i % inputCount, i % inputCount};
+}
+
+// Writes a column of 0 and 1 and says whether it differs from `before` (null: all 0; may be the same memory).
+template<typename Value>
+static auto writeColumn(std::vector<std::uint8_t>& out, const std::uint8_t* before, Value value) -> bool
+{
+    auto changed = false;
+    for (auto i = 0u; i < out.size(); ++i)
+    {
+        const auto next = static_cast<std::uint8_t>(value(i) ? 1 : 0);
+        changed |= next != (before != nullptr ? before[i] : 0);
+        out[i] = next;
+    }
+    return changed;
+}
+
+// The columns of a Merge's inputs after one another; an input without the column counts as 0.
+template<typename ColumnOf>
+static auto joinColumns(const NodeRun& n, bool onTriangles, std::vector<std::uint8_t>& out, const std::uint8_t* before,
+    ColumnOf columnOf) -> bool
+{
+    auto input = 0u, start = 0u;
+    const auto sizeOf = [&](std::uint32_t i)
+    {
+        const auto& mesh = n.run.plan.meshes[n.node.inputs[i]];
+        return onTriangles ? triangleCount(mesh) : mesh.topology->vertexCount;
+    };
+    return writeColumn(out, before, [&](std::uint32_t i)
+    {
+        while (i - start >= sizeOf(input))
+        {
+            start += sizeOf(input++);
+        }
+        const std::uint8_t* column = columnOf(n.run.values[n.node.inputs[input]]);
+        return column != nullptr && column[i - start] != 0;
+    });
+}
+
+static auto runFlips(const NodeRun& n, std::vector<std::uint8_t>& out, const std::uint8_t* before) -> bool
+{
+    if (n.node.mapping == Mapping::Joined)
+    {
+        return joinColumns(n, true, out, before, [](const Values& values) { return values.flips; });
+    }
+    const auto* flips = n.in.flips;
+    const auto& m = n.run.step.modifier;
+    const auto isModifier = n.run.step.operation == Operation::Modifier;
+    const auto negative = m.values[6] * m.values[7] * m.values[8] < 0;
+    const auto turns = isModifier && n.node.mapping == Mapping::Same && (m.kind == LIBERA_MOD_MIRROR || negative);
+    const auto turnsCopies = isModifier && m.kind == LIBERA_MOD_ARRAY && negative;
+    const auto* selected = turns ? selectPoints(n) : nullptr;
+    const auto* corners = n.input.topology->indices.data();
+    const auto inputCount = triangleCount(n.input);
+    return writeColumn(out, before, [&](std::uint32_t t)
+    {
+        const auto turned = (turns && (selected == nullptr ||
+            (selected[corners[t * 3]] & selected[corners[t * 3 + 1]] & selected[corners[t * 3 + 2]]) != 0)) ||
+            (turnsCopies && (t / inputCount & 1u) != 0);
+        return (flips != nullptr && flips[sourceTriangle(n, t)] != 0) != turned;
+    });
+}
+
+// A group the mesh had already, on a mesh with other points. A new point between two others is in the group with both.
+static auto carryGroup(const NodeRun& n, std::uint32_t group, std::vector<std::uint8_t>& out, const std::uint8_t* before) -> bool
+{
+    const auto onTriangles = has(n.node.triangleGroups, group);
+    if (n.node.mapping == Mapping::Joined)
+    {
+        return joinColumns(n, onTriangles, out, before, [=](const Values& values) { return values.groups[group]; });
+    }
+    const auto* held = n.in.groups[group];
+    if (onTriangles)
+    {
+        return writeColumn(out, before, [&](std::uint32_t t) { return held[sourceTriangle(n, t)] != 0; });
+    }
+    return writeColumn(out, before, [&](std::uint32_t i)
+    {
+        const auto source = sourcePoints(n, i);
+        return (held[source[0]] & held[source[1]]) != 0;
+    });
+}
+
+static auto inside(const float* value, const GroupRule& rule, std::uint32_t axes) -> bool
+{
+    auto result = true;
+    for (auto axis = 0u; axis < axes; ++axis)
+    {
+        result = result && value[axis] >= rule.minimum[axis] && value[axis] <= rule.maximum[axis];
+    }
+    return result;
+}
+
+// scratch.elements = 1 for each element the rule's test takes.
+static void testElements(const NodeRun& n, std::uint32_t count)
+{
+    const auto& rule = n.run.step.rule;
+    const auto& topology = *n.input.topology;
+    const auto& uvs = *n.input.uvs;
+    auto& scratch = n.run.scratch;
+    const auto* positions = n.in.positions;
+    const auto* flips = n.in.flips;
+    const auto onTriangles = rule.domain == GroupDomain::Triangle;
+    const auto direction = model::normalized({rule.direction[0], rule.direction[1], rule.direction[2]});
+    const auto cosine = math::deterministic::cos(rule.angleDegrees * model::kLbDegrees);
+    const auto third = 1.0f / 3.0f;
+    if (n.node.readsNormals)
+    {
+        inputNormals(n);
+    }
+    const auto passes = [&](std::uint32_t i)
+    {
+        const auto* corners = onTriangles ? topology.indices.data() + i * 3 : nullptr;
+        switch (rule.test)
+        {
+        case GroupTest::Every: return i >= rule.first && (i - rule.first) % rule.every < rule.run;
+        case GroupTest::Uv:
+        {
+            const auto uv = !onTriangles ? uvs[i] :
+                Uv{(uvs[corners[0]][0] + uvs[corners[1]][0] + uvs[corners[2]][0]) * third,
+                    (uvs[corners[0]][1] + uvs[corners[1]][1] + uvs[corners[2]][1]) * third};
+            return inside(uv.data(), rule, 2);
+        }
+        case GroupTest::Box:
+        {
+            const auto p = !onTriangles ? positions[i] :
+                (positions[corners[0]] + positions[corners[1]] + positions[corners[2]]) * third;
+            const float value[3]{p.x, p.y, p.z};
+            return inside(value, rule, 3);
+        }
+        default: break;
+        }
+        if (!onTriangles)
+        {
+            return model::dot(scratch.normals[i], direction) >= cosine;
+        }
+        const auto face = model::cross(positions[corners[1]] - positions[corners[0]],
+            positions[corners[2]] - positions[corners[0]]);
+        const auto sign = flips != nullptr && flips[i] != 0 ? -1.0f : 1.0f;
+        return model::dot(model::normalized(face * sign), direction) >= cosine;
+    };
+    for (auto i = 0u; i < count; ++i)
+    {
+        scratch.elements[i] = passes(i) ? 1 : 0;
+    }
+}
+
+static auto runGroup(const NodeRun& n, std::vector<std::uint8_t>& out, const std::uint8_t* before) -> bool
+{
+    const auto& rule = n.run.step.rule;
+    const auto& topology = *n.input.topology;
+    auto& elements = n.run.scratch.elements;
+    auto& welds = n.run.scratch.welds;
+    testElements(n, static_cast<std::uint32_t>(out.size()));
+    if (rule.domain == GroupDomain::Point)
+    {
+        // The corners a UV or hard-edge seam splits belong to one point, so they are in the group together.
+        std::fill_n(welds.begin(), topology.weldCount, std::uint8_t{});
+        for (auto i = 0u; i < topology.vertexCount; ++i)
+        {
+            welds[topology.welds[i]] |= elements[i];
+        }
+        for (auto i = 0u; i < topology.vertexCount; ++i)
+        {
+            elements[i] = welds[topology.welds[i]];
+        }
+    }
+    const auto* held = n.in.groups[n.group()];
+    return writeColumn(out, before, [&](std::uint32_t i)
+    {
+        const auto passed = (elements[i] != 0) != (rule.invert != 0);
+        switch (rule.combine)
+        {
+        case GroupCombine::Union: return passed || (held != nullptr && held[i] != 0);
+        case GroupCombine::Intersect: return passed && held != nullptr && held[i] != 0;
+        case GroupCombine::Subtract: return !passed && held != nullptr && held[i] != 0;
+        default: return passed;
+        }
+    });
+}
+
+static void runGroups(const NodeRun& n, Buffers& own, Values& out, Changes& changed)
+{
+    const auto& run = n.run;
+    const auto makes = run.step.operation == Operation::Group;
+    const auto& rule = run.step.rule;
+    const auto testMoved = makes && (run.dirty ||
+        (n.moved.positions && (rule.test == GroupTest::Box || rule.test == GroupTest::Normal)) ||
+        (n.moved.flips && rule.test == GroupTest::Normal));
+    for (auto group = 0u; group < kLbMaxGeometryGroups; ++group)
+    {
+        const auto bit = 1u << group;
+        if (!has(n.node.writesGroups, group))
+        {
+            out.groups[group] = n.in.groups[group];
+            changed.groups |= n.moved.groups & bit;
+            continue;
+        }
+        if ((!run.building && !has(n.node.changingGroups, group)) ||
+            (run.previous != nullptr && !testMoved && !has(n.moved.groups, group)))
+        {
+            continue;
+        }
+        auto& column = own.groups[group];
+        column.resize(has(n.node.triangleGroups, group) ? triangleCount(n.mesh) : n.mesh.topology->vertexCount);
+        const auto* before = out.groups[group];
+        changed.groups |= (makes ? runGroup(n, column, before) : carryGroup(n, group, column, before)) ? bit : 0u;
+        changed.ran = true;
+        out.groups[group] = column.data();
+    }
+}
+
+auto shapePivot(const LiberaProceduralModelDescriptor& shape, const Mesh& mesh, const model::Bounds& bounds,
+    model::Vec3& pivot) -> Result
+{
+    const auto present = shape.pivotVertex < mesh.samples.size();
+    const auto chosen = present ? model::basePosition(shape, mesh.samples[shape.pivotVertex]) : model::Vec3{};
+    const auto status = model::resolvePivot(shape, present ? &chosen : nullptr, bounds, pivot);
+    return status == LIBERA_OK ? Result::Ok : status == LIBERA_NON_FINITE ? Result::NonFinite : Result::InvalidArgument;
+}
+
+static auto positionsMove(const NodeRun& n) -> bool
+{
+    const auto& run = n.run;
+    if (!run.building && !n.node.changesPositions)
+    {
+        return false;
+    }
+    if (n.node.mapping == Mapping::Source)
+    {
+        return run.previous == nullptr || (run.dirty && !model::sameBaseValues(run.previous->shape, run.step.shape));
+    }
+    return run.previous == nullptr || run.dirty || n.moved.positions || n.groupMoved() ||
+        (n.node.readsPivot && n.moved.pivot) || (n.node.readsNormals && n.moved.flips);
+}
+
+auto runNode(const Run& run, std::uint32_t index, Buffers& own, Values& out, Changes& changed) -> Result
+{
+    const auto& node = run.plan.layout.nodes[index];
+    const auto isShape = node.mapping == Mapping::Source;
+    const auto first = isShape ? index : node.inputs[0];
+    auto n = NodeRun{run, node, run.plan.meshes[index], run.plan.meshes[first], run.values[first], {}};
+    for (auto i = 0u; i < node.inputCount; ++i)
+    {
+        const auto& input = run.changes[node.inputs[i]];
+        n.moved.positions |= input.positions;
+        n.moved.flips |= input.flips;
+        n.moved.groups |= input.groups;
+    }
+    n.moved.pivot = !isShape && run.changes[first].pivot;
+    changed = {};
+    if (!node.writesPositions)
+    {
+        out.positions = n.in.positions;
+        out.bounds = n.in.bounds;
+        changed.positions = n.moved.positions;
+    }
+    else if (positionsMove(n))
+    {
+        const auto count = n.mesh.topology->vertexCount;
+        own.positions.resize(count);
+        runPositions(n, own.positions);
+        const auto status = boundsOf(own.positions.data(), count, out.bounds);
+        if (status != Result::Ok)
+        {
+            return status;
+        }
+        out.positions = own.positions.data();
+        changed.positions = changed.ran = true;
+    }
+    if (isShape)
+    {
+        const auto before = out.pivot;
+        const auto status = run.previous == nullptr || run.dirty ?
+            shapePivot(run.step.shape, n.mesh, out.bounds, out.pivot) : Result::Ok;
+        changed.pivot = std::memcmp(&before, &out.pivot, sizeof(before)) != 0;
+        return status;
+    }
+    out.pivot = n.in.pivot;
+    changed.pivot = n.moved.pivot;
+    if (!node.writesFlips)
+    {
+        out.flips = n.in.flips;
+        changed.flips = n.moved.flips;
+    }
+    else if ((run.building || node.changesFlips) &&
+        (run.previous == nullptr || run.dirty || n.moved.flips || n.groupMoved()))
+    {
+        own.flips.resize(triangleCount(n.mesh));
+        changed.flips = runFlips(n, own.flips, out.flips);
+        changed.ran = true;
+        const auto any = std::find(own.flips.begin(), own.flips.end(), std::uint8_t{1}) != own.flips.end();
+        out.flips = any ? own.flips.data() : nullptr;
+    }
+    runGroups(n, own, out, changed);
+    return Result::Ok;
+}
+
+void allocateScratch(const Layout& layout, Scratch& scratch)
+{
+    const auto vertices = layout.maximumVertices;
+    scratch.sums.normalSums.resize(vertices);
+    scratch.sums.tangentSums.resize(vertices);
+    scratch.sums.bitangentSums.resize(vertices);
+    scratch.normals.resize(vertices);
+    scratch.points.resize(vertices);
+    scratch.welds.resize(vertices);
+    scratch.elements.resize(std::max(vertices, layout.maximumTriangles));
+}
+
+void publishFixed(const Mesh& mesh, Published& out)
+{
+    out.vertices.resize(mesh.topology->vertexCount);
+    out.indices.resize(mesh.topology->indices.size());
+    for (auto i = std::size_t{}; i < out.vertices.size(); ++i)
+    {
+        auto& vertex = out.vertices[i];
+        vertex = {};
+        std::copy_n((*mesh.uvs)[i].data(), 2, vertex.uv);
+        std::copy_n((*mesh.uvs)[i].data(), 2, vertex.uv2);
+        std::fill_n(vertex.color, 4, 1.0f);
+    }
+}
+
+struct VertexColumns {
+    Columns columns;
+    LiberaProceduralModelVertex* vertices;
+    auto positionOf(std::uint32_t i) const -> model::Vec3 { return columns.positionOf(i); }
+    auto uOf(std::uint32_t i) const -> float { return columns.uOf(i); }
+    auto vOf(std::uint32_t i) const -> float { return columns.vOf(i); }
+    void store(std::uint32_t i, model::Vec3 n, model::Vec3 tangent, float sign)
+    {
+        model::setPosition(vertices[i], columns.positions[i]);
+        model::storeFrame(vertices[i], n, tangent, sign);
+    }
+};
+
+void publish(const Layout& layout, const Mesh& mesh, const Values& values, bool indices, Scratch& scratch, Published& out)
+{
+    const auto& topology = *mesh.topology;
+    const auto* flips = values.flips;
+    const auto reversed = [=](std::size_t triangle) { return flips != nullptr && flips[triangle] != 0; };
+    model::rebuildNormalsOf(topology, scratch.sums, layout.tangents,
+        VertexColumns{{values.positions, mesh.uvs->data(), nullptr}, out.vertices.data()}, reversed);
+    for (auto triangle = std::size_t{}; indices && triangle < topology.triangleParity.size(); ++triangle)
+    {
+        const auto* corners = topology.indices.data() + triangle * 3;
+        const auto reverse = reversed(triangle);
+        out.indices[triangle * 3] = corners[0];
+        out.indices[triangle * 3 + 1] = corners[reverse ? 2 : 1];
+        out.indices[triangle * 3 + 2] = corners[reverse ? 1 : 2];
+    }
+    out.bounds = values.bounds;
+    if (topology.vertexCount == 0)
+    {
+        out.bounds = {values.pivot, values.pivot};
+    }
+}
+
+}

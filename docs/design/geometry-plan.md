@@ -1,0 +1,94 @@
+# Geometry plan
+
+A geometry plan builds a mesh from a graph: shapes and modifiers as steps, branches, Merge, and groups. It is step G2 of
+[issue #192](https://github.com/Libera-Works/LiberaFX/issues/192). This page is for people who work on Core or on the
+converter.
+
+**State.** The Core part exists as its own library, `liberafx_geometry_plan`, with its tests
+(`liberafx_geometry_plan_tests`). No converter writes plans yet and no engine calls the library, so nothing changes for a
+user. The Unreal module compiles the files already, because it compiles every Core file.
+
+Files: `Runtime/include/liberafx/LbGeometryPlan.h`, `Runtime/Core/GeometryPlan/`, `Runtime/tests/GeometryPlanTests.cpp`.
+
+## Steps
+
+A plan is a list of up to 64 steps. An input of a step is the number of an earlier step. The last step is the result.
+
+| Step | Inputs | What it does |
+| --- | --- | --- |
+| Shape | 0 | One of the 24 procedural shapes, with the same descriptor as a procedural model |
+| Modifier | 1 | One of the 13 modifiers, with the same record as a procedural model, on the whole mesh or on one group |
+| Merge | 1 to 8 | The inputs after one another. Nothing is welded between them. The pivot is the first input's |
+| Group | 1 | Writes one group by a rule |
+| Keep | 1 | Keeps the triangles of a group and the points they use. `invertGroup` keeps the other triangles |
+
+A chain of one shape and its modifiers gives the same bits as `libera_procedural_model_create` and `_evaluate`: positions,
+normals, tangents, UVs, indices, bounds and pivot. Both call the same arithmetic
+(`Runtime/Core/ProceduralModel/ProceduralModelKernels.h`).
+
+## Groups
+
+A group is a column of 0 and 1 on the points or on the triangles. A plan has up to 16, by number; the converter gives each
+name its number.
+
+A rule tests each element:
+
+| Test | An element passes when |
+| --- | --- |
+| Box | its position is inside the box (a triangle: its centre) |
+| Normal | its normal is within an angle of a direction |
+| Uv | its UV0 is inside a range (a triangle: its centre) |
+| Every | it is one of `run` out of every `every` elements, from element `first` on |
+
+The result replaces what the group holds, or is joined to it, cut with it or taken from it.
+
+- **Seams stay closed.** A point that a UV seam or a hard edge splits has several vertices. They are in a group together.
+- A modifier on a group of triangles moves the points those triangles use.
+- A group is deformed over its own length. Twist on the upper half of a cylinder turns from one end of that half to the
+  other.
+- A new point in the middle of an edge (Subdivide) is in a group when both ends are. In a Merge, an input without the group
+  is outside it.
+- Modifiers that add points (Array, Subdivide, Solidify, Mirror beside the original) take no group. Keep the part, modify
+  it, keep the rest, and Merge. This way there is one rule for what happens at the border of the group.
+
+## What runs when
+
+A step is **changing** when its own numbers are marked as animated, when time moves it (Wave and Noise with a speed), or
+when it reads something that changes. Everything else is built once, when the plan is created, and instances share it.
+
+- `Instance::evaluate` works out the steps whose numbers changed, and those that read what they change. A Bend that moved
+  does not run the branch beside it.
+- A step reads only what it needs. A group by UV does not follow a Bend; a group by box does.
+- Columns are shared. A step that does not write a column points at the column of the step before it. The index list,
+  welds and UVs never change while playing, so an instance does not copy them.
+- **Values and shape count apart.** `vertexRevision` grows when points move. `indexRevision` grows when triangles turn
+  round, which happens when a scale changes its sign.
+- All memory is taken when the instance is created. `evaluate` takes none, not even the first time.
+- When a step fails (a point is not finite), the view keeps the last good mesh. The next `evaluate` works out every
+  changing step again.
+
+Each changing step keeps its own result. This costs 12 bytes a point for each changing step, and it is what makes it
+possible to run only the steps after the one that changed.
+
+The number of points of a step is fixed when the plan is created. A Keep on a group that changes while playing is refused
+(`ChangingPointCount`).
+
+## Limits
+
+| What | Limit |
+| --- | --- |
+| Steps, inputs of a Merge, groups | 64, 8, 16 |
+| Mesh that stays fixed | 65,536 vertices, 131,072 triangles |
+| Mesh that changes while playing | 16,384 vertices, 32,768 triangles |
+| Memory of a plan with one instance | 32 MB |
+
+The limits hold for every step, not only for the result. `predict` gives upper bounds without building anything, and
+`Failure` names the step and the reason.
+
+## What comes next
+
+The converter needs to write the steps in order, number the groups, and mark what is animated. The engines get the result
+as the `LiberaProceduralModelView` they read today. When the first caller exists, the library's files move into
+`liberafx_runtime`.
+
+UV1 and colour have no column yet, because no step writes them: UV1 repeats UV0 and the colour is white, as in every shape.

@@ -1,0 +1,151 @@
+#pragma once
+
+#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LbRuntimeResult.h"
+#include <cstdint>
+#include <memory>
+#include <type_traits>
+
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
+
+// #192 geometry plan: today's shapes and modifiers as steps of one graph with branches, Merge and groups. A plan is
+// built once and may be shared; an instance holds what moves. docs/design/geometry-plan.md has the rules.
+//
+// Units are metres in the effect's local space. Same steps, same inputs: same bits on every engine.
+namespace liberafx::geometry_plan {
+
+inline constexpr std::uint32_t kLbMaxGeometrySteps = 64; // one bit each in Statistics::lastSteps
+inline constexpr std::uint32_t kLbMaxGeometryInputs = 8;
+inline constexpr std::uint32_t kLbMaxGeometryGroups = 16;
+inline constexpr std::int32_t kLbNoGeometryGroup = -1;
+inline constexpr std::uint32_t kLbGeometryChangedGroups = 16; // beside LIBERA_PROCEDURAL_CHANGED_*
+
+enum class Operation : std::uint32_t {
+    Shape,    // no input: Step::shape
+    Modifier, // Step::modifier on one input, on the whole mesh or on the points `group` touches
+    Merge,    // 1 to 8 inputs after one another; nothing is welded between them
+    Group,    // writes the group `group` by Step::rule
+    Keep,     // keeps the triangles of `group`, and the points they use
+};
+
+enum class GroupDomain : std::uint32_t { Point, Triangle };
+enum class GroupTest : std::uint32_t {
+    Box,    // position inside minimum..maximum (a triangle: its centre)
+    Normal, // normal within angleDegrees of direction
+    Uv,     // UV0 inside minimum[0..1]..maximum[0..1] (a triangle: its centre)
+    Every,  // `run` out of every `every` elements, counted from element `first`
+};
+enum class GroupCombine : std::uint32_t { Replace, Union, Intersect, Subtract }; // with what the group holds already
+
+struct GroupRule {
+    GroupDomain domain = GroupDomain::Point;
+    GroupTest test = GroupTest::Box;
+    GroupCombine combine = GroupCombine::Replace;
+    std::uint32_t invert = 0;   // 0 or 1: turns the test round, before combine
+    std::uint32_t animated = 0; // 0 or 1: the numbers below may change while playing
+    float minimum[3]{}, maximum[3]{};
+    float direction[3]{0, 1, 0};
+    float angleDegrees = 45;
+    std::uint32_t first = 0, every = 1, run = 1;
+};
+
+// The steps are in order: an input is the index of an earlier step, and the last step is the result. Steps the result
+// does not need are checked but never run. Members an operation does not use stay at their defaults.
+struct Step {
+    Operation operation = Operation::Shape;
+    std::uint32_t inputCount = 0;
+    std::uint32_t inputs[kLbMaxGeometryInputs]{};
+    std::int32_t group = kLbNoGeometryGroup; // 0 to 15; the converter gives each group name a number
+    std::uint32_t invertGroup = 0;           // Modifier and Keep: 1 takes everything the group leaves out
+    // LIBERA_PROCEDURAL_ANIMATED_BASE marks numbers that may change; ANIMATED is worked out from the steps.
+    LiberaProceduralModelDescriptor shape{};
+    LiberaProceduralModelModifier modifier{};
+    GroupRule rule{};
+};
+static_assert(std::is_trivially_copyable<Step>::value, "steps are compared and copied as bytes");
+
+enum class Problem : std::uint32_t {
+    None,
+    Order,             // no steps, too many, or an input that is not an earlier step
+    Parameters,        // a value outside its range, or a member the operation does not use
+    Group,             // no such group, or merged groups of different domains
+    GroupOnPointCount, // a modifier that adds points takes no group: Keep, modify, then Merge
+    ChangingPointCount, // Keep on a group that changes while playing
+    Limit,             // vertices, triangles or memory
+    NotFinite,
+    NotAnimated,       // evaluate: a value changed that its step does not mark as animated
+};
+struct Failure {
+    Problem problem = Problem::None;
+    std::uint32_t step = 0;
+};
+
+struct Counts {
+    std::uint32_t vertices = 0, indices = 0; // of the result
+    std::uint64_t retainedBytes = 0;         // of a plan with one instance
+    std::uint32_t changing = 0;              // 1: the result can change while playing, so the lower limits apply
+};
+
+// Optional tighter limits (0: the common ones).
+struct Limits {
+    std::uint32_t maxVertices = 0, maxTriangles = 0;
+};
+
+// Upper bounds of what create would build, without building it.
+LIBERA_RUNTIME_CORE_API Result predict(const Step* steps, std::uint32_t count, const Limits& limits, Counts& counts,
+    Failure* failure = nullptr) noexcept;
+
+struct PlanData;
+struct InstanceData;
+class Instance; // before the friend below, which could mean a class of this name in liberafx
+
+class LIBERA_RUNTIME_CORE_API Plan final {
+public:
+    // Builds every mesh that stays fixed, and the result at time 0. On an error `plan` is unchanged.
+    static Result create(const Step* steps, std::uint32_t count, const Limits& limits, Plan& plan,
+        Failure* failure = nullptr) noexcept;
+    explicit operator bool() const noexcept { return data_ != nullptr; }
+
+private:
+    friend class Instance;
+    std::shared_ptr<const PlanData> data_;
+};
+
+struct Group {
+    const std::uint8_t* values = nullptr; // 0 or 1 an element; null when the result has no such group
+    std::uint32_t count = 0;
+    GroupDomain domain = GroupDomain::Point;
+};
+
+struct Statistics {
+    std::uint64_t planBytes = 0, instanceBytes = 0;
+    std::uint64_t evaluations = 0, skipped = 0;
+    std::uint64_t lastSteps = 0; // bit i: the last evaluate worked out something of step i again
+};
+
+class LIBERA_RUNTIME_CORE_API Instance final {
+public:
+    Instance() noexcept;
+    ~Instance();
+    Instance(Instance&&) noexcept;
+    Instance& operator=(Instance&&) noexcept;
+
+    // Takes all the memory evaluate needs. On an error `instance` is unchanged.
+    static Result create(const Plan& plan, Instance& instance) noexcept;
+    // `steps` are the plan's, with new numbers in steps marked animated. Works out only the steps whose numbers changed
+    // and those that read what they change. `changed` takes LIBERA_PROCEDURAL_CHANGED_* and kLbGeometryChangedGroups.
+    // On an error the view stays.
+    Result evaluate(const Step* steps, std::uint32_t count, double time, std::uint32_t& changed,
+        Failure* failure = nullptr) noexcept;
+    // Valid until the next evaluate that changes something. vertexRevision counts values, indexRevision the shape.
+    LiberaProceduralModelView view() const noexcept;
+    Group group(std::uint32_t number) const noexcept;
+    Statistics statistics() const noexcept;
+
+private:
+    std::unique_ptr<InstanceData> data_;
+};
+
+}
