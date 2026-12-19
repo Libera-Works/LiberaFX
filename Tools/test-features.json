@@ -82,6 +82,7 @@
       "Runtime/Integrations/Godot/Tests/liberafx_test_capture.gd",
       "Runtime/Integrations/Unity/Editor/Tests/LiberaTestCapture.cs",
       "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestCapture.h",
+      "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestFrame.h",
       "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestSkip.h",
       "Runtime/Integrations/Godot/USAGE.txt",
       "Runtime/Integrations/Godot/build_profile.json",
