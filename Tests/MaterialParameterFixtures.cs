@@ -92,7 +92,7 @@ internal static class MaterialParameterFixtures
         return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
     }
 
-    // Glow from the particle's place in the world.
+    // Glow from the particle's place in its effect (positions in a Render Graph are the effect's own).
     private static GraphNodeSnapshot Parameterized(GraphNodeSnapshot renderer, string names)
     {
         if (names.Length == 0) return renderer;

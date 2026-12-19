@@ -15,7 +15,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #300 stage 6 (docs/design/shared-materials.md §4.1, §5): material parameters reach the materials of CPU and GPU
     /// sprites and models, on the GPU chain and on the CPU path. Four effects of one template at different places share one
-    /// material: each drawn pixel must show its own particle's values (Glow from the particle's place, Rim not passed, Heat
+    /// material, each a quarter second younger than the one before: each drawn pixel must show its own particle's values (Glow from
+    /// the particle's height in its effect, Rim not passed, Heat
     /// not in the effect at all, libera.params/ParticleTime and Color), through text shaders (LIBERA_PARAMETER) and, under
     /// URP, the generated sub graph with its pick list. Also: one shared copy of the material, CPU sprites still in one
     /// batch, an effect without parameters shows defaults, and names the project's file lacks are refused. The project's
@@ -32,6 +33,7 @@ namespace LiberaFx.Unity.Editor
         private const string MaterialIdentity = "/Game/LiberaTests/M_Parameters", CubeIdentity = "/Engine/BasicShapes/Cube.Cube";
         private const string UrpNote = Key + ".Urp";
         private const int Size = 512; // 8 world units: 64 pixels each
+        private const int Younger = 15, CheckFrame = 210; // frames between two effects' starts, and until the check
         private static readonly int ModeId = Shader.PropertyToID("_LiberaCheckMode");
         private static readonly float[] places = { -3, -1, 1, 3 };
         private static readonly List<string> failures = new List<string>();
@@ -41,6 +43,7 @@ namespace LiberaFx.Unity.Editor
         private static RenderTexture target;
         private static string report = "";
         private static int step, frame, baseMaterials;
+        private static Func<int, LiberaFxSpawnableComponent> start;
         private static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "material-parameter-verification.txt");
         private static string Fixtures => Environment.GetEnvironmentVariable("LIBERAFX_MATERIAL_PARAMETER_FIXTURES");
 
@@ -309,21 +312,23 @@ ENDCG } } }
             owned.Clear();
         }
 
-        // Each case: 165 frames of play (2.75 s: three particles, 0.75, 1.75 and 2.75 m over each owner), the checks, the
-        // effects destroyed, and three frames later the shared material must be gone too.
+        // Each case: the effects start Younger frames apart and play to CheckFrame (2.75 s for the last: particles come every
+        // second and rise one metre a second), the checks, the effects destroyed, and three frames later the shared material
+        // must be gone too.
         private static void Step()
         {
             try
             {
-                if (step >= 0 && frame < 169)
+                if (step >= 0 && frame < CheckFrame + 4)
                 {
                     ++frame;
-                    if (frame == 166)
+                    if (frame % Younger == 0 && frame / Younger < places.Length) start(frame / Younger);
+                    if (frame == CheckFrame + 1)
                     {
                         Verify(cases[step]);
                         Clear();
                     }
-                    if (frame == 169)
+                    if (frame == CheckFrame + 4)
                         Check(LiberaFxSharedMaterials.Count == baseMaterials, cases[step].name + ": the shared material goes with its last effect (" +
                             LiberaFxSharedMaterials.Count + " of " + baseMaterials + ")");
                     return;
@@ -353,7 +358,8 @@ ENDCG } } }
             owned.Add(material);
             Check(LiberaFxMaterialParameters.Reads(material), item.name + ": the material is seen to read parameters");
             var bindings = Bindings(item.package, Cube(item.secondUv), material);
-            foreach (var place in places) Play(item.package, bindings, new Vector3(place, 0, 0));
+            start = index => Play(item.package, bindings, new Vector3(places[index], 0, 0));
+            start(0);
         }
 
         private static void Verify(Case item)
@@ -382,7 +388,7 @@ ENDCG } } }
             if (item.pick != null)
             {
                 Pixels(item, 0, (at, color) => item.shader == "Gone" ? Near(color, 1, 0, 1)
-                    : item.shader == "Time" ? Math.Abs(color.r - at.y) < .55f && Math.Abs(color.g - color.r / 4) < .01f && Math.Abs(color.b - 4) < .01f
+                    : item.shader == "Time" ? Height(at, color.r) && Math.Abs(color.g - color.r / 4) < .01f && Math.Abs(color.b - 4) < .01f
                     : Glow(at, color) && Math.Abs(color.b) < .01f);
                 return;
             }
@@ -398,12 +404,20 @@ ENDCG } } }
             Pixels(item, 1, ParticleTime);
         }
 
-        // A pixel shows the particle whose body it is on: at most half a cube (and the capture's step) from its centre.
-        private static bool Glow(Vector2 at, Color color) =>
-            Math.Abs(color.r - .5f - places.OrderBy(place => Math.Abs(place - at.x)).First() / 8) < .005f && Math.Abs(color.g * 8 - at.y) < .55f;
+        // The height (and the age) of a particle whose body covers the pixel: at most half a cube from its centre, and in step
+        // with its own effect's start, so another effect's value, a quarter off, is wrong.
+        private static bool Height(Vector2 at, float shown)
+        {
+            var index = Mathf.Clamp(Mathf.RoundToInt((at.x + 3) / 2), 0, places.Length - 1);
+            var played = (CheckFrame + 1.5f - index * Younger) / 60; // the GPU's clock is one frame ahead of the CPU's
+            return Math.Abs(shown - at.y) < .55f && Math.Abs(Mathf.DeltaAngle(0, (played - shown) * 360)) < .06f * 360;
+        }
+
+        // The particles rise straight up: Glow.x is 0.5 in every effect (positions are the effect's own, not the world's).
+        private static bool Glow(Vector2 at, Color color) => Math.Abs(color.r - .5f) < .005f && Height(at, color.g * 8);
 
         private static bool ParticleTime(Vector2 at, Color color) =>
-            Math.Abs(color.r * 8 - at.y) < .55f && Math.Abs(color.g - color.r * 2) < .01f && Math.Abs(color.b - .5f) < .005f;
+            Height(at, color.r * 8) && Math.Abs(color.g - color.r * 2) < .01f && Math.Abs(color.b - .5f) < .005f;
 
         private static bool Near(Color color, float r, float g, float b) =>
             Math.Abs(color.r - r) < .005f && Math.Abs(color.g - g) < .005f && Math.Abs(color.b - b) < .005f;
@@ -440,7 +454,7 @@ ENDCG } } }
             Check(lit > 4 * 2 * 100 && columns.Count >= 4, item.name + ", mode " + mode + ": the four effects draw (" + lit + " pixels, " + columns.Count + " columns)");
             Check(wrong == 0, item.name + ", mode " + mode + ": " + wrong + " of " + lit + " pixels show other values, the first " + first);
             if (!item.plain && (mode == 0 && item.shader != "Gone" || mode == 1))
-                Check(values.Count >= (item.shader == "Time" || mode == 1 ? 3 : 8), item.name + ", mode " + mode + ": particles show their own values (" + values.Count + ")");
+                Check(values.Count >= 8, item.name + ", mode " + mode + ": particles show their own values (" + values.Count + ")");
         }
 
         private static void Require(bool condition, string message)
