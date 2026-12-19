@@ -16,9 +16,9 @@ namespace LiberaFx.Unity.Editor
     /// runs it once per project before the verifications, with its own long time limit. A new project's Library has no
     /// compiled shader variants, and the Editor compiles them when a kernel is first dispatched or a pass first drawn, so
     /// without this step the first verification that touches the Fluid kernels or the sprite shader (minutes of FXC each)
-    /// spends its own time limit compiling. This compiles every kernel of every package compute shader, on a clone and on
-    /// the asset (one at a time: ComputeShader.IsSupported compiles a missing kernel synchronously; the runtime dispatches
-    /// clones, whose kernels are compiled and cached apart from the asset's, #253), then compiles every pass of every package shader
+    /// spends its own time limit compiling. This compiles every kernel of every package compute shader (one at a time:
+    /// ComputeShader.IsSupported compiles a missing kernel synchronously; the runtime's copies take the asset's kernels over,
+    /// LiberaComputeClone), then compiles every pass of every package shader
     /// for each combination of its local keywords and each instancing mode (none, INSTANCING_ON, PROCEDURAL_INSTANCING_ON
     /// for the indirect and procedural draws), plus the default variant of the shaders the package finds by name,
     /// and exits cleanly. The passes compile synchronously at their request and count as done when it returns: in
@@ -189,34 +189,28 @@ namespace LiberaFx.Unity.Editor
             var names = KernelPragma.Matches(File.ReadAllText(path)).Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
             var keywords = source.keywordSpace.keywords;
             var warmed = 0;
-            // #253: a clone first, then the asset itself. The runtime dispatches clones (Object.Instantiate of the Resources
-            // shader, "LiberaGpuParticle(Clone)"), and a clone does not use the kernels compiled for the imported asset: the
-            // first clone in a project compiled Simulate again (427 s in a new copy) inside the first GPU verification. The
-            // clone comes first because a clone made after the asset's kernels are loaded copies them in memory (0.0 s) and
-            // leaves nothing in the shader cache for the next Editor process, as the runtime's clone is made from a fresh load.
-            foreach (var clone in new[] { true, false })
+            // The asset's own kernels: the runtime loads them before it makes a copy (LiberaComputeClone), and a player build
+            // reads the same cache. #253 compiled a clone's too, which Unity caches apart: Simulate took its minutes twice.
+            foreach (var combination in Combinations(keywords.Length))
             {
-                foreach (var combination in Combinations(keywords.Length))
+                var shader = keywords.Length == 0 ? source : UnityEngine.Object.Instantiate(source);
+                try
                 {
-                    var shader = keywords.Length == 0 && !clone ? source : UnityEngine.Object.Instantiate(source);
-                    try
+                    for (var i = 0; i < keywords.Length; i++) shader.SetKeyword(keywords[i], (combination & (1 << i)) != 0);
+                    foreach (var name in names)
                     {
-                        for (var i = 0; i < keywords.Length; i++) shader.SetKeyword(keywords[i], (combination & (1 << i)) != 0);
-                        foreach (var name in names)
-                        {
-                            if (!shader.HasKernel(name)) { Debug.Log(Tag + "skip " + path + " " + name + " (not a kernel on this platform)"); continue; }
-                            var watch = Stopwatch.StartNew();
-                            var index = shader.FindKernel(name);
-                            // IsSupported needs the compiled kernel, so it compiles the variant (synchronously) when it is missing.
-                            var supported = shader.IsSupported(index);
-                            shader.GetKernelThreadGroupSizes(index, out _, out _, out _);
-                            Debug.Log(Tag + "compute " + path + " " + name + (clone ? " clone" : "") +
-                                (keywords.Length == 0 ? "" : " keywords " + combination) + (supported ? "" : " (unsupported)") + " " + Seconds(watch));
-                            warmed++;
-                        }
+                        if (!shader.HasKernel(name)) { Debug.Log(Tag + "skip " + path + " " + name + " (not a kernel on this platform)"); continue; }
+                        var watch = Stopwatch.StartNew();
+                        var index = shader.FindKernel(name);
+                        // IsSupported needs the compiled kernel, so it compiles the variant (synchronously) when it is missing.
+                        var supported = shader.IsSupported(index);
+                        shader.GetKernelThreadGroupSizes(index, out _, out _, out _);
+                        Debug.Log(Tag + "compute " + path + " " + name +
+                            (keywords.Length == 0 ? "" : " keywords " + combination) + (supported ? "" : " (unsupported)") + " " + Seconds(watch));
+                        warmed++;
                     }
-                    finally { if (shader != source) UnityEngine.Object.DestroyImmediate(shader); }
                 }
+                finally { if (shader != source) UnityEngine.Object.DestroyImmediate(shader); }
             }
             return warmed;
         }

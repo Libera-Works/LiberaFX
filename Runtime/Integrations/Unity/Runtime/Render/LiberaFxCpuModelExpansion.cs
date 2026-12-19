@@ -181,7 +181,7 @@ namespace LiberaFx.Unity
                 var asset = Resources.Load<ComputeShader>("LiberaCpuModelExpand");
                 if (asset == null || !asset.HasKernel("Vertices") || !asset.HasKernel("Indices"))
                     throw new InvalidOperationException("The shader LiberaCpuModelExpand is missing from Resources.");
-                shader = UnityEngine.Object.Instantiate(asset);
+                shader = LiberaComputeClone.Of(asset);
                 verticesKernel = shader.FindKernel("Vertices");
                 indicesKernel = shader.FindKernel("Indices");
                 source = new ComputeBuffer(sourceData.Length, 16);

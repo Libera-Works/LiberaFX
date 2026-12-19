@@ -53,8 +53,8 @@ namespace LiberaFx.Unity
                 var glueSource = Resources.Load<ComputeShader>("LiberaGpuMetaballMesh");
                 if (source == null || !source.HasKernel("Expand") || glueSource == null || !glueSource.HasKernel("CopyVertices"))
                     throw new InvalidOperationException("The GPU ribbon surface shaders are missing from Resources.");
-                expand = UnityEngine.Object.Instantiate(source);
-                glue = UnityEngine.Object.Instantiate(glueSource);
+                expand = LiberaComputeClone.Of(source);
+                glue = LiberaComputeClone.Of(glueSource);
                 expandKernel = expand.FindKernel("Expand");
                 copyVertices = glue.FindKernel("CopyVertices");
                 writeArgs = glue.FindKernel("WriteArgs");

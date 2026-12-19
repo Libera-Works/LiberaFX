@@ -37,7 +37,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 input = new ComputeBuffer(count, 16); dye = new ComputeBuffer(count, 16); output = new ComputeBuffer(count, 16);
                 input.SetData(source); dye.SetData(new Vector4[count]);
-                compute = UnityEngine.Object.Instantiate(LiberaFluid2DInstance.ValidateAssets());
+                compute = LiberaComputeClone.Of(LiberaFluid2DInstance.ValidateAssets());
                 var kernel = compute.FindKernel("ApplyForces");
                 compute.SetBuffer(kernel, "_Read0", input);
                 compute.SetBuffer(kernel, "_Read1", dye);

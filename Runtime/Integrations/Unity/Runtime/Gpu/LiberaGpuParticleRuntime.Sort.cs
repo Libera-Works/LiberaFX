@@ -54,7 +54,7 @@ namespace LiberaFx.Unity
             var source = Resources.Load<ComputeShader>("LiberaGpuParticleSort");
             if (source == null || !source.HasKernel("Keys") || !source.HasKernel("Step") || !source.HasKernel("Scatter"))
                 throw new InvalidOperationException("The GPU particle sort shader is missing from Resources.");
-            sortKernel = Instantiate(source);
+            sortKernel = LiberaComputeClone.Of(source);
         }
 
         internal static int SortBlocks(int capacity) => (capacity + 255) / 256;
@@ -164,7 +164,7 @@ namespace LiberaFx.Unity
         {
             var source = Resources.Load<ComputeShader>("LiberaGpuParticleSort");
             if (source == null) throw new InvalidOperationException("The GPU particle sort shader is missing from Resources.");
-            var kernel = Instantiate(source);
+            var kernel = LiberaComputeClone.Of(source);
             var size = TableSize(capacity);
             var particleBuffer = new ComputeBuffer(capacity, LiberaGpuLayout.ParticleStride);
             var outputBuffer = new ComputeBuffer(Math.Max(1, outputs.Length), 4);

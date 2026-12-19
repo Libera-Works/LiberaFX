@@ -95,7 +95,7 @@ namespace LiberaFx.Unity
                     var source = Resources.Load<ComputeShader>("LiberaGpuSpriteInstances");
                     if (source == null || !source.HasKernel("Instances"))
                         throw new InvalidOperationException("The GPU sprite instance shader is missing from Resources.");
-                    nextKernel = Instantiate(source);
+                    nextKernel = LiberaComputeClone.Of(source);
                     nextInstances = new ComputeBuffer(instanceCount * 4, 16);
                     nextInstances.SetData(new Vector4[instanceCount * 4]);
                     nextCustom = new ComputeBuffer(instanceCount * 4, 16);

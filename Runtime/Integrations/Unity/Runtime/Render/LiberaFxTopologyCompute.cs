@@ -122,7 +122,7 @@ namespace LiberaFx.Unity
 
         LiberaFxTopologyCompute(ComputeShader source)
         {
-            shader = UnityEngine.Object.Instantiate(source);
+            shader = LiberaComputeClone.Of(source);
             shader.hideFlags = HideFlags.HideAndDontSave;
             var names = new[] { "Trail", "Neighbors", "Seed", "Relax", "Build" };
             for (var kernel = 0; kernel < 5; ++kernel) kernels[kernel] = shader.FindKernel(names[kernel]);

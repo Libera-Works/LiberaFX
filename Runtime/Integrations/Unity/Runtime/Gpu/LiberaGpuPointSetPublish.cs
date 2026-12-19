@@ -61,8 +61,8 @@ namespace LiberaFx.Unity
             var installSource = Resources.Load<ComputeShader>("LiberaGpuPointSetInstall");
             if (!publishSource || !installSource)
                 throw new InvalidOperationException("The GPU Point Set shaders (LiberaGpuPointSet*) are unavailable.");
-            publish = UnityEngine.Object.Instantiate(publishSource);
-            install = UnityEngine.Object.Instantiate(installSource);
+            publish = LiberaComputeClone.Of(publishSource);
+            install = LiberaComputeClone.Of(installSource);
             countKernel = publish.FindKernel("Count");
             scanKernel = publish.FindKernel("Scan");
             writeKernel = publish.FindKernel("Write");

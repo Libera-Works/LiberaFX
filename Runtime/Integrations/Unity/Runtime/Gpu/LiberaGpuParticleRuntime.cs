@@ -207,8 +207,8 @@ namespace LiberaFx.Unity
             LiberaGpuPool.Slot poolSlot = null;
             try
             {
-                nextSimulate = Instantiate(simulateSource);
-                nextRender = Instantiate(renderSource);
+                nextSimulate = LiberaComputeClone.Of(simulateSource);
+                nextRender = LiberaComputeClone.Of(renderSource);
                 // #278: a batchable program lives in a slot of the shared pool of its content, else in buffers of its own.
                 var registerCount = Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]));
                 poolSlot = LiberaGpuPool.Allocate(next, registerCount);

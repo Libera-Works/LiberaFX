@@ -148,7 +148,7 @@ namespace LiberaFx.Unity
             var shader = Shader.Find("Hidden/LiberaFx/GpuTopologyDraw");
             if (!source || !shader || !shader.isSupported)
                 throw new InvalidOperationException("The GPU topology shaders (LiberaGpuTopology, Hidden/LiberaFx/GpuTopologyDraw) are unavailable.");
-            build = UnityEngine.Object.Instantiate(source);
+            build = LiberaComputeClone.Of(source);
             trailKernel = build.FindKernel("Trail");
             neighborsKernel = build.FindKernel("Neighbors");
             seedKernel = build.FindKernel("Seed");
@@ -159,7 +159,7 @@ namespace LiberaFx.Unity
             {
                 var custom = Resources.Load<ComputeShader>("LiberaGpuTopologyCustom");
                 if (!custom) throw new InvalidOperationException("The GPU Custom Topology shader (LiberaGpuTopologyCustom) is unavailable.");
-                customShader = UnityEngine.Object.Instantiate(custom);
+                customShader = LiberaComputeClone.Of(custom);
                 rankKernel = customShader.FindKernel("Rank");
                 evaluateKernel = customShader.FindKernel("Evaluate");
                 customBuildKernel = customShader.FindKernel("Build");

@@ -394,7 +394,7 @@ namespace LiberaFx.Unity
                 var source = Resources.Load<ComputeShader>("LiberaGpuParticle");
                 if (source == null || !source.HasKernel("Simulate"))
                     throw new InvalidOperationException("The shared GPU interpreter shader is missing from Resources.");
-                pool.simulate = UnityEngine.Object.Instantiate(source);
+                pool.simulate = LiberaComputeClone.Of(source);
                 pool.kernel = pool.simulate.FindKernel("Simulate");
                 pool.instructions = new ComputeBuffer[2];
                 for (var stage = 0; stage < 2; ++stage)

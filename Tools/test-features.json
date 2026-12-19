@@ -333,6 +333,7 @@
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuRecordedReceipt.*",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaShaders.manifest.json",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaParticleReceipt.compute",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaComputeClone.cs",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuRecordedReceipt.cs",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuInterpreterProbe.cs",
         "Tests/ShaderSdkTests.cs",

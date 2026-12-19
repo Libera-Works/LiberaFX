@@ -82,7 +82,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("The GPU constraint shader (Resources/LiberaGpuConstraint.compute) is missing.");
             try
             {
-                shader = UnityEngine.Object.Instantiate(source);
+                shader = LiberaComputeClone.Of(source);
                 begin = shader.FindKernel("Begin");
                 solve = shader.FindKernel("Solve");
                 finish = shader.FindKernel("Finish");

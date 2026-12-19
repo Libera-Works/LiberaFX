@@ -56,7 +56,7 @@ namespace LiberaFx.Unity
             this.payload = payload;
             dims = new[] { (uint)payload.dims[0], (uint)payload.dims[1], (uint)payload.dims[2] };
             words = payload.CellCount * WordsPerCell;
-            gather = UnityEngine.Object.Instantiate(shader);
+            gather = LiberaComputeClone.Of(shader);
             clearKernel = gather.FindKernel("Clear");
             gatherKernel = gather.FindKernel("Gather");
             SetGridFromSimulation(Matrix4x4.identity);

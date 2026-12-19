@@ -124,7 +124,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("The GPU model instance shader is missing from Resources.");
             ReleaseModel();
             var subMeshes = Math.Min(model.mesh.subMeshCount, model.materials.Length);
-            modelKernel = Instantiate(source);
+            modelKernel = LiberaComputeClone.Of(source);
             modelKernelIndex = modelKernel.FindKernel("Instances");
             modelInstances = new ComputeBuffer(program.capacity * 4, 16);
             modelInstances.SetData(new Vector4[program.capacity * 4]);

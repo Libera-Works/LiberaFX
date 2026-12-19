@@ -213,7 +213,7 @@ namespace LiberaFx.Unity
             var source = Resources.Load<ComputeShader>(name);
             if (source == null || !source.HasKernel(kernel))
                 throw new InvalidOperationException("The shader " + name + " is missing from Resources.");
-            return UnityEngine.Object.Instantiate(source);
+            return LiberaComputeClone.Of(source);
         }
 
         // Grows every buffer (powers of two) to hold count particles.

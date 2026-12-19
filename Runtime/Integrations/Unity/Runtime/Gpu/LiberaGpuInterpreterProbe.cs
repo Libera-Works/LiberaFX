@@ -21,7 +21,7 @@ namespace LiberaFx.Unity
             if (source == null || !source.HasKernel("Simulate")) throw new InvalidOperationException("The shared interpreter is missing.");
             var registerCount = BitConverter.ToUInt32(packet, 16);
             var customStride = BitConverter.ToUInt32(packet, 52);
-            var compute = UnityEngine.Object.Instantiate(source);
+            var compute = LiberaComputeClone.Of(source);
             var words = new uint[packet.Length / 4];
             Buffer.BlockCopy(packet, 0, words, 0, packet.Length);
             ComputeBuffer particleBuffer = null, custom = null, registers = null, instructions = null,

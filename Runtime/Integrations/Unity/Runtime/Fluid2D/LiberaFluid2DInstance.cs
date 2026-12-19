@@ -102,7 +102,7 @@ namespace LiberaFx.Unity
                 var bytes = (long)settings.width * settings.height * 144;
                 memoryCounter?.ReserveFluid(bytes);
                 reservedBytes = memoryCounter == null ? 0 : bytes;
-                compute = UnityEngine.Object.Instantiate(ValidateAssets());
+                compute = LiberaComputeClone.Of(ValidateAssets());
                 compute.hideFlags = HideFlags.DontSave;
                 for (var i = 0; i < Names.Length; i++) kernels[i] = compute.FindKernel(Names[i]);
                 worldFieldStandIn = new ComputeBuffer(1, 4);

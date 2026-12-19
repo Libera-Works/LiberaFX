@@ -133,9 +133,9 @@ namespace LiberaFx.Unity
             var copier = Resources.Load<ComputeShader>("LiberaParticlePayloadCopy");
             if (copier == null || !copier.HasKernel("CopyParticles"))
                 throw new InvalidOperationException("The particle copy shader (Resources/LiberaParticlePayloadCopy.compute) is missing.");
-            blendShader = UnityEngine.Object.Instantiate(source);
+            blendShader = LiberaComputeClone.Of(source);
             blendKernel = blendShader.FindKernel("Blend");
-            copyShader = UnityEngine.Object.Instantiate(copier);
+            copyShader = LiberaComputeClone.Of(copier);
             copyKernel = copyShader.FindKernel("CopyParticles");
             copyWordsKernel = copyShader.FindKernel("CopyWords");
             blendPrevious = new ComputeBuffer(program.capacity, LiberaGpuLayout.ParticleStride);

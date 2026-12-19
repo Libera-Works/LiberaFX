@@ -39,7 +39,7 @@ namespace LiberaFx.Unity
             var source = Resources.Load<ComputeShader>("LiberaGpuTopologyRender");
             if (!source || !source.HasKernel("Evaluate") || !source.HasKernel("Frame"))
                 throw new InvalidOperationException("The GPU ribbon Render Graph shader (LiberaGpuTopologyRender) is unavailable.");
-            shader = UnityEngine.Object.Instantiate(source);
+            shader = LiberaComputeClone.Of(source);
             evaluateKernel = shader.FindKernel("Evaluate");
             frameKernel = shader.FindKernel("Frame");
         }

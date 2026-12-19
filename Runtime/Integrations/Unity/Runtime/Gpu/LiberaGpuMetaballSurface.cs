@@ -62,8 +62,8 @@ namespace LiberaFx.Unity
                 var glueSource = Resources.Load<ComputeShader>("LiberaGpuMetaballMesh");
                 if (source == null || !source.HasKernel("March") || glueSource == null || !glueSource.HasKernel("CopyVertices"))
                     throw new InvalidOperationException("The GPU metaball shaders are missing from Resources.");
-                kernels = UnityEngine.Object.Instantiate(source);
-                glue = UnityEngine.Object.Instantiate(glueSource);
+                kernels = LiberaComputeClone.Of(source);
+                glue = LiberaComputeClone.Of(glueSource);
                 clear = kernels.FindKernel("Clear");
                 reduceBounds = kernels.FindKernel("ReduceBounds");
                 finalizeBounds = kernels.FindKernel("FinalizeBounds");

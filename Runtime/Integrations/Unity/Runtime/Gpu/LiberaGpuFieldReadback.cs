@@ -49,7 +49,7 @@ namespace LiberaFx.Unity
             if (!reduction) return;
             var shader = Resources.Load<ComputeShader>("LiberaGpuFieldReduce");
             if (!shader) throw new InvalidOperationException("The GPU Field reduction shader (LiberaGpuFieldReduce) is unavailable.");
-            reduce = UnityEngine.Object.Instantiate(shader);
+            reduce = LiberaComputeClone.Of(shader);
             kernel = reduce.FindKernel("Reduce");
         }
 

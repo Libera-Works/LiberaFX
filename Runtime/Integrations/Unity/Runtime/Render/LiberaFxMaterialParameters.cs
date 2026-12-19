@@ -190,7 +190,7 @@ namespace LiberaFx.Unity
                 var source = Resources.Load<ComputeShader>("LiberaGpuInstanceParameters");
                 if (source == null || !source.HasKernel("Write"))
                     throw new InvalidOperationException("The shader LiberaGpuInstanceParameters is missing from Resources.");
-                shader = UnityEngine.Object.Instantiate(source);
+                shader = LiberaComputeClone.Of(source);
                 kernel = shader.FindKernel("Write");
                 // uint4[9]: four offsets each, 0xffffffff for a constant.
                 var packed = new int[36];

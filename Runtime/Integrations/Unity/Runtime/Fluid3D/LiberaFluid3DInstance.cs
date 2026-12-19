@@ -96,7 +96,7 @@ namespace LiberaFx.Unity
                 var bytes = (long)cells * 16 * (LiberaFluid3DSettings.FieldCount + 1);
                 memoryCounter?.ReserveFluid(bytes);
                 reservedBytes = memoryCounter == null ? 0 : bytes;
-                compute = UnityEngine.Object.Instantiate(ValidateAssets());
+                compute = LiberaComputeClone.Of(ValidateAssets());
                 compute.hideFlags = HideFlags.DontSave;
                 for (var index = 0; index < kernels.Length; index++) kernels[index] = compute.FindKernel(LiberaFluid3DSettings.Kernels[index]);
                 // #123: the grids come from the fluid pool (reused or prewarmed); Start zeroes them.
