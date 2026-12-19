@@ -8,6 +8,7 @@
 #include "SceneTypes.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/LbProceduralPixel.h"
+#include "LiberaCompiledMaterialRefresh.h"
 #include "LiberaDrawPlacement.h"
 // Complete type: the primitives own a TUniquePtr<FLiberaRenderTargetHandle>, and their implicit constructors need its
 // destructor in every translation unit that builds one (unity builds group files differently).
@@ -133,6 +134,7 @@ private:
     TStrongObjectPtr<UObject> OwnerObject;
     TStrongObjectPtr<UStaticMesh> MeshObject;
     TArray<TStrongObjectPtr<UMaterialInterface>> MaterialObjects;
+    FLiberaCompiledMaterialRefresh MaterialRefresh; // #308
     // #132: the slot entry under a Render Texture target (LiberaNativeRenderTargets.h).
     TUniquePtr<FLiberaRenderTargetHandle> SlotHandle;
     bool bAdded = false;

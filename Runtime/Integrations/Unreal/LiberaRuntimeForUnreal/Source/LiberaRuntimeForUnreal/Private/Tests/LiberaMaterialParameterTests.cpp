@@ -392,14 +392,6 @@ bool FLiberaMaterialParameterPixelTest::RunTest(const FString&)
         TestEqual(*FString::Printf(TEXT("The %s material compiles"), kLbShown[index]),
             FString::Join(materials[index]->GetMaterialResource(GMaxRHIShaderPlatform)->GetCompileErrors(), TEXT("\n")), FString());
     if (HasAnyErrors()) return false;
-    // Compile each material's drawing shaders first: a primitive drawn before that keeps the default material.
-    for (auto index = 0; index < materials.Num(); ++index)
-    {
-        auto compiling = FShown{};
-        if (!Show(*this, FPaths::Combine(directory, TEXT("parameters-cpu-sprite.lfxp")), materials[index].Get(),
-                *(FString(kLbShown[index]) + TEXT(" compiling")), compiling)) return false;
-    }
-
     // Custom data floats per instance: without parameters as before #300, with them up to Rim (channels 40-43).
     struct FCase { const TCHAR* Renderer; const TCHAR* Cvar; int32 Plain; bool bGpu = true; };
     const FCase cases[]{{TEXT("cpu-sprite"), nullptr, 24}, {TEXT("cpu-sprite"), TEXT("libera.Render.BatchDraws"), 24},

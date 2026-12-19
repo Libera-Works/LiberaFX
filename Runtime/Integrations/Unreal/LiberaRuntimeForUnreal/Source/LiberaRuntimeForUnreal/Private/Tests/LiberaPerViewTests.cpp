@@ -214,13 +214,6 @@ bool FLiberaPerViewTest::RunTest(const FString&)
             if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), *name, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
                 return false;
             FSeen first[2], swapped[2], paused[2];
-            if (item.bWired)
-            {
-                // Compile the new material's shaders first: a primitive drawn before that keeps the default material.
-                look(4, name + TEXT("-compiling"), first);
-                effect->Stop();
-                if (!TestEqual(*FString::Printf(TEXT("Play %s again"), *name), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
-            }
             look(item.Frames, name, first);
             if (item.bWired)
                 TestEqual(*(name + TEXT(": two views, one material")), LiberaOwnMaterials::Count(*effect), 1);

@@ -97,7 +97,8 @@ public:
         if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) GShaderCompilingManager->FinishAllCompilation();
         if (Frame == 4)
         {
-            // A primitive first drawn while its material still compiled keeps the default material: play again.
+            // Builds from before #308, which this file is also copied to: a primitive first drawn while its material
+            // still compiled keeps the default material. Play again.
             for (auto* effect : Effects)
             {
                 effect->Stop();

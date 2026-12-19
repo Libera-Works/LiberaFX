@@ -3270,6 +3270,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRenderPrimitives.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRenderPrimitivesShared.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRibbonPrimitive.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCompiledMaterialRefresh.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDraws.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderSpawn.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderState*",
@@ -3300,6 +3301,7 @@
         "Runtime/tests/RenderQueueTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderPrimitiveTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTest*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaCompilingMaterialTests.cpp",
         "Runtime/Integrations/Godot/Tests/real_graphics_render_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFxRenderSubmissionVerification.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFxSpawnableRenderVerification.cs",
@@ -3315,6 +3317,7 @@
           "Libera.Runtime.Rendering.NativePrimitiveContracts",
           "Libera.Runtime.Rendering.OpaqueBatchCompatibility",
           "Libera.Runtime.Rendering.RealRhiAcceptance",
+          "Libera.Render.CompilingMaterial",
           "Libera.Runtime.Spawnable.GeneratedDrawFramebuffer"
         ],
         "godot": ["real_graphics_render_smoke"],

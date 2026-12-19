@@ -185,6 +185,7 @@ struct FLiberaNativeInstancedMeshPrimitive::FImpl
     FBoxSphereBounds MeshBounds;
     // #132: the slot entry of a primitive under a Render Texture target (removed before the primitive).
     TUniquePtr<FLiberaRenderTargetHandle> SlotHandle;
+    FLiberaCompiledMaterialRefresh MaterialRefresh; // #308
     bool bAdded = false;
     bool bRemovalPending = false;
 };
@@ -339,6 +340,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     impl.SceneData.SceneProxy = instancedProxy;
     impl.Scene->AddPrimitive(&impl.SceneDesc);
     impl.bAdded = true;
+    impl.MaterialRefresh.Start(*instancedProxy, proxyDesc);
     impl.SlotHandle = LiberaNativeRenderTargets::RegisterStatic(world, Placement, impl.SceneData.SceneProxy);
     LiveInstanceCount = worldTransforms.Num();
     SubmittedBytes = uint64(LiveInstanceCount) *
@@ -532,6 +534,7 @@ void FLiberaNativeInstancedMeshPrimitive::Remove()
     if (Impl && Impl->bAdded && Impl->Scene)
     {
         Impl->SlotHandle.Reset();
+        Impl->MaterialRefresh.Stop();
         Impl->Scene->RemovePrimitive(&Impl->SceneDesc);
         Impl->Scene->ReleasePrimitive(&Impl->SceneDesc);
         Impl->bAdded = false;
@@ -609,6 +612,7 @@ bool FLiberaNativeMeshPrimitive::Create(ULiberaSpawnableComponent& owner, UStati
     SceneData.SceneProxy = meshProxy;
     Scene->AddPrimitive(&SceneDesc);
     bAdded = true;
+    MaterialRefresh.Start(*meshProxy, proxyDesc);
     SlotHandle = LiberaNativeRenderTargets::RegisterStatic(world, Placement, SceneData.SceneProxy);
     return true;
 }
@@ -672,6 +676,7 @@ void FLiberaNativeMeshPrimitive::Remove()
     if (bAdded && Scene)
     {
         SlotHandle.Reset();
+        MaterialRefresh.Stop();
         Scene->RemovePrimitive(&SceneDesc);
         Scene->ReleasePrimitive(&SceneDesc);
         bAdded = false;
