@@ -9,6 +9,7 @@
 // are the same bytes batched and unbatched.
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -96,6 +97,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                 times.Game += ticked - start;
                 times.Render += recorded - ticked;
                 times.Gpu += done - recorded;
+                LiberaTestFrame::End(); // not in the times
             }
             const auto after = LiberaGpuReadDispatchCounts();
             times.Counts = {after.Graphs - before.Graphs, after.Passes - before.Passes, after.Uploads - before.Uploads};
@@ -197,7 +199,7 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
                 effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
                 effect->UpdateOwnerPresentation();
-                FlushRenderingCommands();
+                LiberaTestFrame::End();
             }
         };
         for (auto child = 0; child < 16;)
@@ -309,7 +311,7 @@ bool FLiberaGpuChildrenReleaseTest::RunTest(const FString&)
         for (auto* effect : effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         for (auto* effect : effects) effect->UpdateOwnerPresentation();
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
     }
     const auto playing = LiberaGpuReadDispatchCounts().LiveParticleResources;
     TestEqual(TEXT("8 effects x 4 children hold their GPU particle resources while they play"), playing, before + 32);

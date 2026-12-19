@@ -9,6 +9,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
+#include "LiberaTestFrame.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -144,8 +145,9 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 });
                 FlushRenderingCommands();
                 if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) GShaderCompilingManager->FinishAllCompilation();
-                if (frame < kLbWarmFrames) continue;
                 const auto end = FPlatformTime::Seconds();
+                LiberaTestFrame::End(); // not in the times
+                if (frame < kLbWarmFrames) continue;
                 times.Add((end - start) * 1000);
                 update.Add((updated - start) * 1000);
                 capture.Add((captured - updated) * 1000);

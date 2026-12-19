@@ -2,6 +2,7 @@
 
 What differs per system is in the functions _windows_*, _linux_* and _mac_*."""
 import ctypes
+import dataclasses
 import datetime
 import os
 import signal
@@ -43,6 +44,24 @@ def names() -> dict[int, str]:
 def cpu_seconds(pid: int) -> float:
     """The processor time the process has used so far, 0 when it is gone."""
     return _windows_cpu(pid) if WINDOWS else _mac_cpu(pid) if MAC else _linux_cpu(pid)
+
+
+@dataclasses.dataclass
+class MachineMemory:
+    """In bytes. Commit is what the system can promise to programs: RAM and page file (swap)."""
+    ram: int
+    free_ram: int
+    commit: int
+    free_commit: int
+
+
+def machine_memory() -> MachineMemory:
+    return _windows_machine_memory() if WINDOWS else _mac_machine_memory() if MAC else _linux_machine_memory()
+
+
+def memory(pid: int) -> int:
+    """The bytes the process holds for itself (RAM and page file), 0 when it is gone. macOS: the part in RAM."""
+    return _windows_memory(pid) if WINDOWS else _mac_memory(pid) if MAC else _linux_memory(pid)
 
 
 def tree(root: int) -> list[int]:
@@ -148,6 +167,43 @@ def _windows_cpu(pid: int) -> float:
         api.CloseHandle(handle)
 
 
+def _windows_memory(pid: int) -> int:
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):   # PROCESS_MEMORY_COUNTERS_EX
+        _fields_ = [('size', wintypes.DWORD), ('faults', wintypes.DWORD),
+                    *((name, ctypes.c_size_t) for name in ('peak_set', 'set', 'peak_paged', 'paged', 'peak_nonpaged', 'nonpaged',
+                                                           'pagefile', 'peak_pagefile', 'private'))]
+    if _windows_start(pid) is None:   # an ended process somebody still holds a handle of
+        return 0
+    api = _kernel32()
+    api.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+    handle = api.OpenProcess(0x1000, False, pid)   # query limited information
+    if not handle:
+        return 0
+    try:
+        counters = Counters(size=ctypes.sizeof(Counters))
+        return counters.private if api.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.size) else 0
+    finally:
+        api.CloseHandle(handle)
+
+
+def _windows_machine_memory() -> MachineMemory:
+    from ctypes import wintypes
+
+    class Performance(ctypes.Structure):   # PERFORMANCE_INFORMATION, counted in pages
+        _fields_ = [('size', wintypes.DWORD),
+                    *((name, ctypes.c_size_t) for name in ('commit', 'commit_limit', 'commit_peak', 'ram', 'free_ram', 'cache', 'kernel',
+                                                           'kernel_paged', 'kernel_nonpaged', 'page')),
+                    ('handles', wintypes.DWORD), ('processes', wintypes.DWORD), ('threads', wintypes.DWORD)]
+    api = _kernel32()
+    api.K32GetPerformanceInfo.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+    now = Performance(size=ctypes.sizeof(Performance))
+    if not api.K32GetPerformanceInfo(ctypes.byref(now), now.size):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return MachineMemory(now.ram * now.page, now.free_ram * now.page, now.commit_limit * now.page, (now.commit_limit - now.commit) * now.page)
+
+
 def _windows_list() -> dict[int, tuple[int, str]]:
     from ctypes import wintypes
 
@@ -196,6 +252,26 @@ def _linux_cpu(pid: int) -> float:
         return 0.0
 
 
+def _linux_sizes(path: str) -> dict[str, int]:
+    """The "Name:  123 kB" lines of a /proc file, in bytes."""
+    fields = (line.split() for line in Path(path).read_text(errors='replace').splitlines())
+    return {row[0].rstrip(':'): int(row[1]) * 1024 for row in fields if len(row) == 3 and row[2] == 'kB'}
+
+
+def _linux_memory(pid: int) -> int:
+    try:
+        sizes = _linux_sizes(f'/proc/{pid}/status')
+    except OSError:
+        return 0
+    return sizes.get('RssAnon', 0) + sizes.get('VmSwap', 0)
+
+
+def _linux_machine_memory() -> MachineMemory:
+    sizes = _linux_sizes('/proc/meminfo')
+    ram, free = sizes['MemTotal'], sizes['MemAvailable']
+    return MachineMemory(ram, free, ram + sizes.get('SwapTotal', 0), free + sizes.get('SwapFree', 0))
+
+
 def _linux_list() -> dict[int, tuple[int, str]]:
     found = {}
     for folder in Path('/proc').iterdir():
@@ -223,6 +299,20 @@ def _mac_start(pid: int) -> float | None:
 def _mac_cpu(pid: int) -> float:
     text = _mac_ps('-o', 'time=', '-p', str(pid)).strip()   # [hours:]minutes:seconds
     return sum(float(part) * 60 ** place for place, part in enumerate(reversed(text.split(':')))) if text else 0.0
+
+
+def _mac_memory(pid: int) -> int:
+    return int(_mac_ps('-o', 'rss=', '-p', str(pid)).strip() or 0) * 1024
+
+
+def _mac_machine_memory() -> MachineMemory:
+    """macOS makes its swap files as it needs them, so only the RAM tells: the commit numbers repeat it."""
+    ram = int(subprocess.run(['/usr/sbin/sysctl', '-n', 'hw.memsize'], capture_output=True, text=True).stdout)
+    lines = subprocess.run(['/usr/bin/vm_stat'], capture_output=True, text=True).stdout.splitlines()
+    page = next(int(word) for word in lines[0].split() if word.isdigit())
+    pages = {name: int(count.strip(' .')) for name, _, count in (line.partition(':') for line in lines[1:]) if count.strip(' .').isdigit()}
+    free = page * sum(pages.get(name, 0) for name in ('Pages free', 'Pages inactive', 'Pages speculative', 'Pages purgeable'))
+    return MachineMemory(ram, free, ram, free)
 
 
 def _mac_list() -> dict[int, tuple[int, str]]:

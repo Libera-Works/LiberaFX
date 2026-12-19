@@ -14,6 +14,7 @@
 #include "HAL/PlatformTime.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
+#include "LiberaTestFrame.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -115,7 +116,7 @@ struct FLbPoolScopeScene
                                 FVector(child % 8 * 200.0, child / 8 * 200.0, 0)), ELiberaRuntimeResult::Ok))
                         return false;
             Frame();
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         return true;
     }
@@ -187,7 +188,7 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
                 for (auto frame = 0; frame < 130; ++frame) // past the 2 s particle life: the steady state
                 {
                     scene.Frame();
-                    FlushRenderingCommands();
+                    LiberaTestFrame::End();
                 }
                 constexpr auto Frames = 60;
                 auto game = 0.0, render = 0.0, gpu = 0.0;
@@ -205,6 +206,7 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
                     game += ticked - start;
                     render += recorded - ticked;
                     gpu += done - recorded;
+                    LiberaTestFrame::End(); // not in the times
                 }
                 const auto after = LiberaGpuReadDispatchCounts();
                 uint64 pools = 0, slots = 0, used = 0, poolBytes = 0, usedBytes = 0;
@@ -250,7 +252,7 @@ bool FLiberaGpuPoolScopeReleaseTest::RunTest(const FString&)
     for (auto frame = 0; frame < 10; ++frame)
     {
         scene.Frame();
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
     }
     const auto playing = LiberaGpuReadDispatchCounts().LiveParticleResources;
     TestTrue(TEXT("The effects hold GPU particle resources while they play"), playing >= before + 32);
@@ -325,7 +327,7 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
         for (auto frame = 0; frame < 90; ++frame)
         {
             scene.Frame();
-            FlushRenderingCommands();
+            LiberaTestFrame::End();
         }
         passes = LiberaGpuReadDispatchCounts().Passes - before.Passes;
         AddInfo(FString::Printf(TEXT("%s: %.2f s, %llu pool buffers made during the run"), PoolModeName(mode),
@@ -484,7 +486,7 @@ bool FLiberaGpuPoolScopeHoldTest::RunTest(const FString&)
         if (!TestEqual(TEXT("Play"), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
         effect->FireGameSignalAtLocation(TEXT("Child"), effect->GetOwner()->GetActorLocation());
         scene.Frame();
-        FlushRenderingCommands();
+        LiberaTestFrame::End();
         effect->Stop();
         FlushRenderingCommands();
         if (frames++ == 0) allocationsAfterFirst = ULiberaGpuEffectRuntime::ReadGpuPoolAllocations();

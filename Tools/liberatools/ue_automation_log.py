@@ -6,6 +6,7 @@ of them failed. Counting "Result={Success}" lines alone passed a run whose edito
 passed, the sixth asserted and the rest never ran). #280: the loud skips (test_skips.py) are listed; the runner reports them."""
 import dataclasses
 import re
+from pathlib import Path
 
 from .test_skips import Skip, find_skips
 
@@ -26,6 +27,28 @@ class Outcome:
     crash_test: str                # the test that was running then
     problems: list[str]
     skipped: list[Skip]
+
+
+class RunningTest:
+    """Follows the log of an editor that still runs: each call reads what is new and returns the test that started last."""
+
+    def __init__(self, log: Path):
+        self.log, self.place, self.rest, self.test = log, 0, '', ''
+
+    def __call__(self) -> str:
+        try:
+            with open(self.log, 'rb') as file:
+                file.seek(self.place)
+                new = file.read()
+        except OSError:   # not there yet
+            return self.test
+        self.place += len(new)
+        lines = (self.rest + new.decode('utf-8', errors='replace')).split('\n')
+        self.rest = lines.pop()
+        for line in lines:
+            if match := _STARTED.search(line):
+                self.test = match[1]
+        return self.test
 
 
 def read_automation_log(lines: list[str], editor_exit_code: int = 0) -> Outcome:

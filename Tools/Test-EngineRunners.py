@@ -10,13 +10,15 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from unittest import mock
 
-from liberatools import engine_run, files, paths, processes, unity_project
+from liberatools import engine_run, files, memory_watch, paths, processes, unity_project
 
 SCRIPTS = paths.REPOSITORY / '.agents/skills/liberafx-local-test-suites/scripts'
 TEST_PROGRAM = processes.program_name('CommentImageSmokeTests')
+GB = 1024 ** 3
 failures: list[str] = []
 real_start = engine_run.start
 
@@ -330,6 +332,20 @@ def unreal(root: Path) -> None:
     bench.play([{'when': '.', 'out': unreal_log({'Libera.A': 'Success'})}])
     code, text = bench.run(*arguments, '--filter', 'Libera.A')
     check(code == 0, f'Unreal: one good test passes: {text}')
+    # The editor is watched: the peak and its test are printed, and it is stopped before the machine is out of memory.
+    started = unreal_log({'Libera.A': 'Success'}) + ['L: Test Started. Name={n} Path={Libera.Big}', '']
+    bench.play([{'when': '.', 'sleep': 2.5, 'out': started}])
+    code, text = bench.run(*arguments, '--filter', 'Libera.A')
+    check(re.search(r"Memory: the editor's peak was \d+\.\d GB in Libera\.Big", text) is not None and 'nearly out of memory' not in text,
+          f'Unreal: the peak is printed with its test: {text}')
+    check('Libera.Big' in (output / 'ue.memory.csv').read_text(encoding='utf-8'), 'Unreal: the memory curve is written')
+    bench.play([{'when': '.', 'sleep': 60, 'out': started}])
+    low = processes.MachineMemory(96 * GB, 40 * GB, 110 * GB, 13 * GB)
+    begun = time.monotonic()
+    with mock.patch.object(processes, 'machine_memory', lambda: low), mock.patch.object(processes, 'memory', lambda pid: 54 * GB):
+        code, text = bench.run(*arguments, '--filter', 'Libera.A')
+    check(code == 1 and 'FAIL: the editor was stopped because the machine was nearly out of memory (40.0 GB of RAM and 13.0 GB of commit free): '
+          'the process held 54.0 GB in Libera.Big' in text and time.monotonic() - begun < 30, f'Unreal: an editor that uses up the memory is stopped: {text}')
     bench.play([{'when': '.', 'silent': True}])
     code, text = bench.run(*arguments, '--filter', 'Libera.A')
     check(code == 1 and 'never started its tests' in text, f'Unreal: an editor that writes no log is not judged by the last one: {text}')
@@ -417,10 +433,21 @@ def fixture_writers(root: Path) -> None:
     check(len(bench.calls()) == len(list((output / '_logs').iterdir())) > 60, 'Fixtures: a log per step')
 
 
+def memory_numbers(root: Path) -> None:
+    machine, block = processes.machine_memory(), bytearray(os.urandom(1) * (64 * 1024 * 1024))
+    check(0 < machine.free_ram <= machine.ram and 0 < machine.free_commit <= machine.commit, f'Memory: the numbers of the machine are {machine}')
+    own = processes.memory(os.getpid())
+    check(len(block) <= own < machine.ram, f'Memory: this process holds {own} bytes, at least {len(block)} expected')
+    gone = subprocess.Popen([sys.executable, '-c', ''])
+    gone.wait()
+    check(processes.memory(gone.pid) == 0, 'Memory: a process that is gone holds nothing')
+    check(memory_watch.low_limit(96 * GB, 6, 16) == 6 * GB and memory_watch.low_limit(16 * GB, 6, 16) == GB, 'Memory: a small machine has a lower limit')
+
+
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-runners-', dir=paths.scratch_root()))
     try:
-        for case in (godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers):
+        for case in (memory_numbers, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers):
             (root / case.__name__).mkdir()
             case(root / case.__name__)
     finally:

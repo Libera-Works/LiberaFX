@@ -8,14 +8,16 @@ The default filter "StartsWith:Libera" (Unreal appends the dot) is every product
 case-insensitive substring match, so a bare "Libera" also picked up the manual LiberaComparison.* benchmarks (when that
 plugin is junctioned in) and unrelated engine tests whose names contain "deliberate".
 Exit code 0 only when the log shows every matched test completed, none failed and the editor did not crash
-(Tools/liberatools/ue_automation_log.py), so Select-Tests and batch runs cannot pass a crashed run."""
+(Tools/liberatools/ue_automation_log.py), so Select-Tests and batch runs cannot pass a crashed run.
+The editor's memory is watched (Tools/liberatools/memory_watch.py): the peak and its test are printed, the curve is in
+<log name>.memory.csv, and a run that brings the machine close to the end of its memory is stopped and fails."""
 import argparse
 import dataclasses
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import crash_dialogs, engine_lock, engine_run, files, processes, test_captures, test_skips, ue_automation_log
+from liberatools import crash_dialogs, engine_lock, engine_run, files, memory_watch, processes, test_captures, test_skips, ue_automation_log
 from liberatools.engine_run import Exit
 
 DEFAULT_ENGINE = 'C:/Program Files/Epic Games/UE_5.9' if processes.WINDOWS else None
@@ -104,6 +106,7 @@ class Run:
     log: Path
     ended: Exit
     outcome: ue_automation_log.Outcome
+    memory: memory_watch.MemoryWatch
 
 
 def editor_arguments(options: argparse.Namespace) -> list[str]:
@@ -140,9 +143,11 @@ def run_editor(options: argparse.Namespace, tests: str, log: Path, more: list[st
     # test; Benchmark tests never capture).
     captures = engine_run.capture_variable(test_captures.open_capture(options.capture_name))
     log.unlink(missing_ok=True)   # an editor that cannot start must not be judged by the log of an earlier run
-    ended = engine_run.wait(engine_run.start(command, env=engine_run.environment(captures)), 0)
+    editor = engine_run.start(command, env=engine_run.environment(captures))
+    memory = memory_watch.MemoryWatch(editor.pid, ue_automation_log.RunningTest(log), log.with_suffix('.memory.csv'))
+    ended = engine_run.wait(editor, 0, memory)
     lines = test_skips.read_log(log) if log.is_file() else []
-    return Run(log, ended, ue_automation_log.read_automation_log(lines, ended.code))
+    return Run(log, ended, ue_automation_log.read_automation_log(lines, ended.code), memory)
 
 
 def two_step_runs(options: argparse.Namespace, first: Run) -> list[Run]:
@@ -175,6 +180,7 @@ def report(run: Run, main_run: bool) -> list[str]:
     """Prints what the run did and returns what is wrong with it."""
     outcome = run.outcome
     print(f"Success: {outcome.passed} of {outcome.requested if outcome.requested >= 0 else '?'} ({run.log.name})")
+    print(f"Memory: the editor's peak was {run.memory.summary()} (all of it: {run.memory.curve})")
     for line in test_skips.read_log(run.log) if run.log.is_file() else []:
         if 'Result={Fail}' in line:
             print(line)
@@ -190,6 +196,8 @@ def report(run: Run, main_run: bool) -> list[str]:
     crash = crash_dialogs.crash_note(run.ended.code)
     if problems and crash:
         problems.insert(0, f'the editor {crash}')
+    if run.ended.why:
+        problems.insert(0, f'the editor was {run.ended.why}')
     return [f'{problem} (log: {run.log})' for problem in problems]
 
 
