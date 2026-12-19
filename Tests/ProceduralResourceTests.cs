@@ -298,14 +298,67 @@ internal static class ProceduralResourceTests
         Require(modelRes.GetProperty("inputs")[0].GetProperty("sourceNodeId").GetGuid() != Guid.Empty,
             "Connected scalar procedural inputs must lower to a valid vector4 compose source.");
     }
+    // #192: the Slash with modifiers that stay fixed (only its texture moves), or with a Twist that follows the effect's age.
+    private static GraphSnapshot Reshaped(GraphSnapshot snapshot, bool connected)
+    {
+        static ProceduralModifier Modifier(int kind, int axis, uint count, params float[] values)
+        {
+            var packed = new float[16]; values.CopyTo(packed, 0);
+            return new() { Kind = kind, Axis = axis, Count = count, Values = packed };
+        }
+        static GraphNodeSnapshot Node(string type)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == type);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 800, definition.PortType, definition.PortCategory);
+        }
+        var model = snapshot.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralModel");
+        var twist = Modifier(0, 0, 1, 80);
+        var recipe = new ProceduralRecipe { Shape = 1, SegmentsU = 32, SegmentsV = 8, Size = [2, 1, 1], PivotMode = 5,
+            Modifiers = [twist, Modifier(3, 2, 1, .1f, 3, .25f), Modifier(12, 1, 1, .05f), Modifier(10, 1, 3, 0, .5f, 0, 0, 20, 0, .9f, .9f, .9f)] };
+        var reshaped = model with { Parameters = [new("proceduralState", "proceduralState",
+            JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
+        snapshot = snapshot with { Nodes = snapshot.Nodes.Select(n => n.Id == model.Id ? reshaped : n).ToArray() };
+        if (!connected) return snapshot;
+        var age = Node("EffectAge"); var speed = Node("Multiply");
+        speed = speed with { Parameters = [new("b", "float", JsonSerializer.SerializeToElement(200f))] };
+        return snapshot with { Nodes = [.. snapshot.Nodes, age, speed], Connections = [.. snapshot.Connections,
+            new(age.Id, speed.Id, "a", "value"), new(speed.Id, model.Id, ProceduralResourceSchema.ScalarPort(twist.Id, 0))] };
+    }
+    // #192: particles on a Point Set made from a Procedural Model, each drawn as another Procedural Model.
+    private static GraphSnapshot PointModels()
+    {
+        var snapshot = ParticleSamples.Create("CpuMeshSurface");
+        var particles = snapshot.Nodes.Single(n => CpuParticleSchema.IsContainer(n.Kind));
+        var child = particles.ChildGraph!;
+        var sprite = child.Nodes.Single(n => CpuParticleSchema.IsRenderer(n.Kind));
+        var modelChild = DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin);
+        child = child with
+        {
+            Nodes = [.. child.Nodes.Where(n => n.Id != sprite.Id && !CpuParticleSchema.IsRendererInput(n.Kind)), .. modelChild.Nodes],
+            Connections = [.. child.Connections.Where(edge => edge.TargetNodeId != sprite.Id), .. modelChild.Connections]
+        };
+        var definition = GraphNodeDefinition.All.Single(d => d.TypeName == "ProceduralModel");
+        var model = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Cone", 0, 400, definition.PortType, definition.PortCategory, Parameters:
+            [new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(
+                new ProceduralRecipe { Shape = 9, SegmentsU = 6, SegmentsV = 1, Size = [1, 2, 1] })))]);
+        var material = snapshot.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralMaterial");
+        return snapshot with
+        {
+            Nodes = [.. snapshot.Nodes.Select(n => n.Id == particles.Id ? particles with { ChildGraph = child } : n), model],
+            Connections = [.. snapshot.Connections.Where(edge => edge.SourceNodeId != material.Id),
+                new(model.Id, particles.Id, modelPin, "value"), new(material.Id, particles.Id, materialPin, "value")]
+        };
+    }
     public static void WriteFixtures(string directory)
     {
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use a new isolated absolute fixture directory.");
         Directory.CreateDirectory(directory);
-        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly" })
+        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels" })
         {
-            var snapshot = ProceduralSamples.Create(name == "ModelOnly" ? "Slash" : name);
+            var snapshot = name == "PointModels" ? PointModels() :
+                ProceduralSamples.Create(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
+            if (name is "FixedModel" or "ConnectedModel") snapshot = Reshaped(snapshot, connected: name == "ConnectedModel");
             if (name == "ModelOnly")
             {
                 var model = snapshot.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralModel");

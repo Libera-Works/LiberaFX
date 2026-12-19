@@ -853,7 +853,10 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     auto capture = CreateCapture(*world, FVector(0, 0, 80), 600);
     const auto cameraPosition = FVector(400, -500, 350);
     capture.Actor->SetActorLocationAndRotation(cameraPosition, (FVector(0, 0, 80) - cameraPosition).Rotation());
-    for (const auto* sample : {TEXT("ModelOnly"), TEXT("Slash"), TEXT("Shockwave"), TEXT("Beam")})
+    // #192: FixedModel and ConnectedModel are a fixed and a connected model; PointModels is particles on a model's points
+    // drawn as models.
+    for (const auto* sample : {TEXT("ModelOnly"), TEXT("Slash"), TEXT("Shockwave"), TEXT("Beam"), TEXT("FixedModel"),
+             TEXT("ConnectedModel"), TEXT("PointModels")})
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Compiler-produced procedural package loads"), FFileHelper::LoadFileToArray(bytes,
@@ -895,6 +898,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             return false;
         }
         SavePixels(output, *(FString(sample) + TEXT("-first.png")), first);
+        LiberaTestCapture::Save(sample, capture.Target, first);
         if (!TestTrue(FString(sample) + TEXT(" renders generated pixels"), HasAnyBrightPixels(first)))
         {
             return false;
@@ -903,6 +907,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         auto second = TArray<FColor>{}; CapturePixels(*world, capture, second);
         TestTrue(FString(sample) + TEXT(" updates correctly"), FString(sample) == TEXT("ModelOnly") ? first == second : first != second);
         SavePixels(output, *(FString(sample) + TEXT("-animated.png")), second);
+        LiberaTestCapture::Save(sample, capture.Target, second);
         component->Stop();
         auto stopped = TArray<FColor>{}; CapturePixels(*world, capture, stopped);
         TestFalse(TEXT("Stopping removes procedural draw pixels"), HasAnyBrightPixels(stopped));

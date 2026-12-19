@@ -9,10 +9,10 @@ func require(condition: bool, message: String) -> bool:
 		quit(1)
 	return condition
 
-func capture(viewport: SubViewport) -> Image:
+func capture(viewport: SubViewport, name := "viewport") -> Image:
 	await process_frame
 	await RenderingServer.frame_post_draw
-	return load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport")
+	return load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), name)
 
 func colored(image: Image) -> int:
 	var count := 0
@@ -46,7 +46,8 @@ func run() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 5.0
 	camera.current = true
-	for sample in ["Slash", "Shockwave", "Beam"]:
+	# #192: a fixed and a connected model, and particles on a model's points drawn as models.
+	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels"]:
 		var owner := Node3D.new()
 		viewport.add_child(owner)
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
@@ -56,13 +57,13 @@ func run() -> void:
 		player.set_process(false)
 		if not require(player.advance(0.1) == 0, "Cannot advance " + sample):
 			return
-		var first: Image = await capture(viewport)
+		var first: Image = await capture(viewport, sample)
 		if not require(colored(first) > 20, sample + " produced no visible pixels"):
 			return
 		first.save_png(output + "/" + sample + "-first.png")
 		if not require(player.advance(0.5) == 0, "Cannot animate " + sample):
 			return
-		var second: Image = await capture(viewport)
+		var second: Image = await capture(viewport, sample)
 		if not require(first.get_data() != second.get_data(), sample + " did not animate"):
 			return
 		second.save_png(output + "/" + sample + "-animated.png")

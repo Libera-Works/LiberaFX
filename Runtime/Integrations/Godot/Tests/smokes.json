@@ -2547,6 +2547,18 @@
         {
           "from": "procedural/Beam.lfxp",
           "to": "Beam.lfxp"
+        },
+        {
+          "from": "procedural/FixedModel.lfxp",
+          "to": "FixedModel.lfxp"
+        },
+        {
+          "from": "procedural/ConnectedModel.lfxp",
+          "to": "ConnectedModel.lfxp"
+        },
+        {
+          "from": "procedural/PointModels.lfxp",
+          "to": "PointModels.lfxp"
         }
       ],
       "repoFiles": [],

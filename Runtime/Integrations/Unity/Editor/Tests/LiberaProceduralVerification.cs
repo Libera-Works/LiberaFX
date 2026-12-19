@@ -10,6 +10,8 @@ namespace LiberaFx.Unity.Editor
 {
     public static class LiberaProceduralVerification
     {
+        // #192: a fixed and a connected model, and particles on a model's points drawn as models.
+        private static readonly string[] Samples = { "Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels" };
         private static void Require(bool condition, string message)
         {
             if (!condition) throw new InvalidOperationException(message);
@@ -32,7 +34,7 @@ namespace LiberaFx.Unity.Editor
                 Require(shader && !ShaderUtil.ShaderHasError(shader), "Procedural draw shader failed.");
                 LiberaFxProceduralCacheVerification.Run();
                 Directory.CreateDirectory("Assets/ProceduralFixtures");
-                foreach (var name in new[] { "Slash", "Shockwave", "Beam" })
+                foreach (var name in Samples)
                     File.Copy(Path.Combine(fixtures, name + ".lfxp"), "Assets/ProceduralFixtures/" + name + ".lfxp", true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 cameraObject = new GameObject("Procedural verification camera") { tag = "MainCamera" };
@@ -42,7 +44,7 @@ namespace LiberaFx.Unity.Editor
                 camera.cullingMask = 1 << 8; camera.nearClipPlane = .01f; camera.farClipPlane = 100;
                 target = new RenderTexture(320, 240, 24, RenderTextureFormat.ARGB32); target.Create(); camera.targetTexture = target;
                 image = new Texture2D(320, 240, TextureFormat.RGBA32, false);
-                foreach (var name in new[] { "Slash", "Shockwave", "Beam" })
+                foreach (var name in Samples)
                 {
                     var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
                     Require(package, "Package importer did not produce a compiled asset.");
@@ -56,11 +58,13 @@ namespace LiberaFx.Unity.Editor
                     var first = Capture(camera, target, image);
                     Require(first.Count(c => c.r > 2 || c.g > 2 || c.b > 2) > 20, name + " produced no visible pixels.");
                     File.WriteAllBytes(Path.Combine(output, name + "-first.png"), image.EncodeToPNG());
+                    LiberaTestCapture.Save(image, name);
                     Require(player.AdvancePreview(.6) == NativeResult.Ok, "Animation: " + player.LastError);
                     await NextFrame();
                     var second = Capture(camera, target, image);
                     Require(first.Where((c, i) => !c.Equals(second[i])).Any(), name + " did not animate.");
                     File.WriteAllBytes(Path.Combine(output, name + "-animated.png"), image.EncodeToPNG());
+                    LiberaTestCapture.Save(image, name);
                     Require(player.Stop() == NativeResult.Ok, "Stop failed."); await NextFrame();
                     Require(Capture(camera, target, image).All(c => c.r <= 2 && c.g <= 2 && c.b <= 2), "Stopped producer left visible draw pixels.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;
