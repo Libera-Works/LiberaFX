@@ -4,6 +4,8 @@
 // material). The plain cases also run on a build from before #300's parameters (copy this file there): they must cost the same.
 // Reports only: one untimed process first (a fresh build is slow), then a quiet machine (the measure lock) and a real RHI.
 //   -LiberaMaterialParameterFixtures=<regen output>/material-parameters
+//   -LiberaMaterialParameterPlain  only the plain cases. Use it on both builds of such a comparison: the older one skips the
+//                                  parameter cases, and what a process has drawn before changes the time of the next case.
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -239,7 +241,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialParameterBenchmark, "Libera.Runt
 bool FLiberaMaterialParameterBenchmark::RunTest(const FString&)
 {
     using namespace LiberaMaterialParameterBenchmark;
-    if (Ready()) return Start(*this, kLbCases, kLbWarm, kLbFrames, true);
+    auto cases = kLbCases;
+    if (FParse::Param(FCommandLine::Get(), TEXT("LiberaMaterialParameterPlain")))
+        cases.RemoveAll([](const FCase& item) { return item.bParameters; });
+    if (Ready()) return Start(*this, cases, kLbWarm, kLbFrames, true);
     AddWarning(TEXT("Needs a real RHI and -LiberaMaterialParameterFixtures=<dir>."));
     return true;
 }
