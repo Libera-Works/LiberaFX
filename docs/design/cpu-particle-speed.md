@@ -877,6 +877,40 @@ It is one value for the step, so on the batch path the two nodes are steps that 
 An Enum Select that Current Phase drives still keeps its stage on the interpreter: its branch can change from step to step,
 and the plan holds one set of branches. `CpuPhase` plays the three phases at the root and in a Spawnable instance.
 
-Still on the interpreter: the other Logical nodes (their state also changes while Signals run), an Enum Select that Current
+### And, Or, Signal to Number, Quality Branch
+
+A Compare node changes only when the values are computed. These four change while the Signals run: what an arriving Signal
+does depends on what arrived before it, in the same step or (for some) in earlier ones, and each has a number output that
+commands later in the same step read with its new value.
+
+| Node | On a Signal | Kept between steps |
+| --- | --- | --- |
+| Signal AND | remembers the input; with both in, sends once per step, number 1. Reset forgets the inputs, number 0 | the inputs in *Accumulate* mode; nothing in *Same update* |
+| Signal OR | sends for the first Signal of a step, number 1. Reset: number 0 | nothing |
+| Signal to Number | Pulse: 1. Latch: 1 until Reset. Counter: + 1. Sends nothing | the latch, the count (exact to 2^53) |
+| Quality Branch | sends *true* or *false* by the host's quality, number 1 or 0 | the last number |
+
+What makes blocks possible: which Signals a particle sends and what the nodes then do depends only on the block's values and
+on the stored state, never on what a command writes. So it is worked out with the values, before any command runs.
+
+- **Arrivals.** The plan already unrolls the Signal flow into one list in the interpreter's order, with one entry per
+  arrival and a mask of the particles that send it. A Signal that reaches one of these nodes becomes a value step: from the
+  mask of the arrival and the node's working columns it makes the masks of what the node sends. The commands behind it carry
+  that mask. A particle's own order is the list without the entries it is not in, as with Compare.
+- **The number.** The interpreter computes everything that depends on it again after each arrival. The plan does the
+  same ahead of time: an arrival makes a new number column, the steps that depend on it are added once more with new
+  columns, and the commands behind the arrival read those. All of them are kept, also when nothing reads the result, since
+  one could fail. For a particle the Signal did not reach the new columns hold the old values.
+- **State** lives in a column per node (`ParticleStorage::logical`, doubles for the counter), cleared at birth, written
+  when the block's values held, and loaded into and read back from the stage's shared VM by `System::run`, so the ordered
+  replay and the steps that receive events agree with it. A Spawn stage runs once, from nothing.
+
+**What stays a fallback** (`Logical`): Loop Clock (it samples a clock with its own errors, and its state is large), Signal
+Capture (the value travels with the Signal, so one arrival's later commands read another value than the next one's), the
+Temporal nodes (they keep whole values from earlier steps). Also a step that depends on such a number and that the
+interpreter would not compute again (it reports an error there), and a flow past the limits of 256 arrivals, 256 commands,
+4,096 columns or the program's Signal queue. An entry flow with such masks runs its commands particle by particle.
+
+Still on the interpreter: the Logical nodes named above, an Enum Select that Current
 Phase drives, Branch Time, Game I/O outputs, stateful custom nodes. The order of work is in
 [vm-speed.md](vm-speed.md), "What is left".
