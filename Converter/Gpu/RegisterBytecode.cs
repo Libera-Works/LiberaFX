@@ -106,11 +106,9 @@ public sealed class CompiledRegisterKernel
         var ordered = GpuCompiler.Topological(lookup);
         var nextReg = (uint)ordered.Count;
         var registers = ordered.Select((n, i) => (n.Id, Register: (uint)i)).ToDictionary(x => x.Id, x => x.Register, StringComparer.Ordinal);
-        var resourceIndices = resources.Select((resource, index) => (resource.Id, Index: (uint)index))
-            .ToDictionary(x => x.Id, x => x.Index, StringComparer.Ordinal);
+        var encoding = new GpuEncoding(resources, worldFields, pointSets);
         var instructions = new List<GpuInstruction>();
         var mappings = new List<InstructionMapping>();
-        var curveTables = new List<GpuCurveTable>();
         foreach (var n in ordered)
         {
             if (n.Op == GpuOp.Reroute)
@@ -119,22 +117,12 @@ public sealed class CompiledRegisterKernel
                 continue;
             }
             uint Ref(int i) => i < n.Inputs.Count ? registers[n.Inputs[i]] : MissingRegister;
-            if (n.Op == GpuOp.FCurve)
+            if (GpuInstructionHandlers.Of(n.Op) is { } handler)
             {
-                // #270: one table lookup (docs/design/vm-speed.md, "F-Curve tables"); Aux is the kernel's table index
-                // until the packet encoder places the words in the constant pool.
-                var (samples, bits) = GpuCurveTable.Resolution;
-                var table = n.CurveTable ?? (n.Curve ?? GpuCurveData.DefaultLinear()).Table(samples, bits);
-                var index = curveTables.FindIndex(existing => existing.SameAs(table));
-                if (index < 0)
-                {
-                    index = curveTables.Count;
-                    curveTables.Add(table);
-                }
+                var words = handler.Encode(n, encoding);
                 mappings.Add(new(instructions.Count, n.Id, "out", n.SourceSpan));
-                instructions.Add(new(GpuInstructionOpcode.CurveLut, registers[n.Id], Ref(0), MissingRegister, MissingRegister,
-                    MissingRegister, GpuType.Float, (uint)index, new(table.TimeMin, table.StepsPerSecond, table.Unit, table.Bias),
-                    (uint)table.Samples | (uint)table.Bits << 16 | (table.Steps ? 1u << 24 : 0u)));
+                instructions.Add(new(words.Opcode ?? (GpuInstructionOpcode)(uint)n.Op, registers[n.Id], Ref(0), Ref(1), Ref(2), words.D ?? Ref(3),
+                    words.Type ?? n.Type, words.Aux, words.Immediate, words.Integer));
                 continue;
             }
             uint AttributeSlot(string name) =>
@@ -169,53 +157,18 @@ public sealed class CompiledRegisterKernel
                     // Custom Topology inputs (index, count, nearest point, ...), computed per point by the topology kernel.
                     _ when k.Stage == KernelStage.Render && GpuRenderKernel.TopologyInput(n.Uniform) is { } topologyInput => 32u + topologyInput,
                     _ => throw new InvalidOperationException() },
-                GpuOp.Component or GpuOp.DecomposeTransform => (uint)n.ComponentIndex!.Value,
-                GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside => resourceIndices[n.Resource!],
-                GpuOp.WorldField => (uint)GpuWorldFields.Index(worldFields, n.Resource!),
-                GpuOp.SceneDepth or GpuOp.SceneCollide => resourceIndices[GpuSceneDepth.SlotId],
-                GpuOp.PointSetSample or GpuOp.PointSetCount => (uint)GpuPointSets.Index(pointSets, n.Resource!),
+                GpuOp.Component => (uint)n.ComponentIndex!.Value,
                 _ => 0
             };
             var floats = new float[4]; uint integer = 0;
-            uint d = Ref(3);
             if (n.Op == GpuOp.Constant)
             {
                 if (GpuOperationRegistry.Float(n.Type))
                     for (int i = 0; i < n.Value.Count; i++) floats[i] = (float)n.Value[i];
                 else integer = n.Type == GpuType.Int ? unchecked((uint)(int)n.Value[0]) : (uint)n.Value[0];
             }
-            else if (n.Op == GpuOp.SampleFlowMap && n.Type == GpuType.Float3)
-            {
-                var settings = resources[(int)aux].FlowMap!;
-                floats[0] = (float)settings.WorldMinimumU;
-                floats[1] = (float)settings.WorldMinimumV;
-                floats[2] = (float)(settings.WorldMaximumU - settings.WorldMinimumU);
-                floats[3] = (float)(settings.WorldMaximumV - settings.WorldMinimumV);
-                d = (uint)settings.AxisU | (uint)settings.AxisV << 2;
-            }
-            if (n.Op == GpuOp.SampleFlowMap)
-                integer = (uint)resources[(int)aux].FlowMap!.Encoding;
-            if (n.Op == GpuOp.WorldField) integer = (uint)n.ComponentIndex!.Value;
-            // An unbound user attribute (#107) gets a column no set has, so it reads zeros.
-            if (GpuPointSets.IsPointSetOp(n.Op)) integer = n.ComponentIndex is { } component ? (uint)component : 0xffffu;
-            // #101: the built-in Bone Indices / Bone Weights reads are runtime columns 24 / 25 (after the user columns).
-            if (n.Op == GpuOp.PointSetRead && n.Resource is null && n.ComponentIndex is { } bone && GpuPointSets.IsBoneAttribute(bone))
-                integer = (uint)GpuPointSets.RuntimeColumn(bone);
-            if (n.Op == GpuOp.PointSetSample) floats[0] = n.Value.Count > 0 ? (float)n.Value[0] : 0f;
-            if (n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide)
-            {
-                integer = (uint)n.ComponentIndex!.Value;
-                floats[0] = (float)(n.Value.Count == 1 ? n.Value[0] : GpuSceneDepth.DefaultThickness);
-            }
-            if (n.Op is GpuOp.SampleField or GpuOp.FieldInside)
-            {
-                var field = resources[(int)aux].Field!;
-                integer = FieldEncoding(field);
-                var fallback = field.DefaultValue ?? [];
-                for (int i = 0; i < fallback.Length && i < 4; i++) floats[i] = (float)fallback[i];
-            }
             mappings.Add(new(instructions.Count, n.Id, "out", n.SourceSpan));
-            instructions.Add(new((GpuInstructionOpcode)(uint)n.Op, registers[n.Id], Ref(0), Ref(1), Ref(2), d, n.Type, aux, new(floats[0], floats[1], floats[2], floats[3]), integer));
+            instructions.Add(new((GpuInstructionOpcode)(uint)n.Op, registers[n.Id], Ref(0), Ref(1), Ref(2), Ref(3), n.Type, aux, new(floats[0], floats[1], floats[2], floats[3]), integer));
         }
         foreach (var w in k.Writes)
         {
@@ -231,7 +184,7 @@ public sealed class CompiledRegisterKernel
         var (compact, compactMappings, registerCount) = Compact(instructions, mappings);
         RegisterCount = registerCount;
         Instructions = Array.AsReadOnly(compact); Mappings = Array.AsReadOnly(compactMappings);
-        CurveTables = curveTables.AsReadOnly();
+        CurveTables = encoding.CurveTables.AsReadOnly();
         Encoded = new GpuEncodedKernel(Instructions, CurveTables);
     }
 

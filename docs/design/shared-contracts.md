@@ -443,11 +443,13 @@ The CPU side stays on the custom node ABI.
   to #322), `cpu` (stays the link in `Operations.json`), and the selectable outputs of World Field, Scene Depth, Collide and Point Set
   Read, which stay in `GpuWorldFields`, `GpuSceneDepth`, `GpuCollideLowering` and `GpuPointSets` until their handlers move.
 
-**Handlers of the built-in operators (#321):** converter-internal classes, one per group of operators.
+**Handlers of the built-in operators (#321, #322):** converter-internal classes, one per group of operators.
 
 - A **lowering handler** (`GpuLowering.cs`) replaces the nodes of its operators in one kernel: Decompose, Transform Point and Direction;
   Goal; Collide Shape; Scalability. Its stage and id prefix stand in the table `GpuLowering.BuiltIn`. The converter's own
   steps (matrix rows, emitter shapes, Home and Source Color, constraints, Orientation) run between the stages (`GpuCompiler.Lower`).
+- An **instruction handler** (`GpuInstructionHandlers.cs`) fills the extra words of one instruction: F-Curve, Decompose, Flow Map,
+  Fields, World Field, Scene Depth and Collide, Point Sets. An operator without one has none.
 - Generated node ids decide the order of instructions. A changed prefix or a changed order of calls in a handler changes converted files.
 - Still in `GpuCompiler.Validate`: the checks of these operators. Still in the converter: the Emitter Box, Sphere and Circle operators.
 
