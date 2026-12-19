@@ -12,19 +12,6 @@ public static class GpuRenderKernel
     public const int MaximumOutputFloats = 64;
     public const int MaximumNodes = 4096;
 
-    private static readonly HashSet<GpuOp> Allowed =
-    [
-        GpuOp.Constant, GpuOp.ReadAttribute, GpuOp.ReadUniform, GpuOp.Add, GpuOp.Sub, GpuOp.Mul, GpuOp.Div,
-        GpuOp.Sin, GpuOp.Cos, GpuOp.Clamp, GpuOp.Min, GpuOp.Max, GpuOp.Normalize, GpuOp.Length,
-        GpuOp.Compose, GpuOp.Select, GpuOp.Component, GpuOp.Abs, GpuOp.Floor, GpuOp.Ceil, GpuOp.Round,
-        GpuOp.Frac, GpuOp.Mod, GpuOp.Sign, GpuOp.Pow, GpuOp.Sqrt, GpuOp.Exp, GpuOp.Log, GpuOp.Lerp,
-        GpuOp.Smoothstep, GpuOp.Dot, GpuOp.Cross, GpuOp.Distance, GpuOp.Saturate, GpuOp.GreaterThan, GpuOp.LessThan, GpuOp.Ease,
-        GpuOp.DecomposeTransform, // #182 opcode 66, the row form of Decompose Transform
-        GpuOp.FSin, GpuOp.FCos, GpuOp.FTan, GpuOp.FExp, GpuOp.FLog, GpuOp.FAtan2, GpuOp.FPow, // #144
-        GpuOp.FCurve, // #270: a CPU sprite's F-Curve table (CurveLut)
-        GpuOp.Random // Render Particle Seed (#213)
-    ];
-
     private static readonly HashSet<string> Uniforms =
     [
         "time", "sizeScale", "viewRow0", "viewRow1", "viewRow2", "viewRow3", "drawRow0", "drawRow1", "drawRow2", "drawRow3",
@@ -145,7 +132,7 @@ public static class GpuRenderKernel
             if (topology && node.Op == GpuOp.ReadUniform && GpuFinishUniforms.Is(node.Uniform))
                 Add("Finish State is not available in a GPU Custom Topology.", node.Id);
             if (!ids.Add(node.Id)) Add("Duplicate render operation.", node.Id);
-            if (!Allowed.Contains(node.Op)) Add($"'{node.Op}' is not available in a GPU Render Graph.", node.Id);
+            if (!GpuOperationRegistry.InRenderGraph(node.Op)) Add($"'{node.Op}' is not available in a GPU Render Graph.", node.Id);
             if (node.Op == GpuOp.ReadUniform && (node.Uniform is null || !Uniforms.Contains(node.Uniform) && TopologyInput(node.Uniform) is null &&
                     !(ribbon && node.Uniform == RibbonTangentUniform)))
                 Add($"Uniform '{node.Uniform}' is not available in a GPU Render Graph.", node.Id);

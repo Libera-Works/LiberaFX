@@ -1,37 +1,37 @@
 {
   "schemaVersion": 1,
-  "comment": "The GPU operators of the pack libera.nodes.gpu (#318, docs/design/shared-contracts.md 8.2): what a graph node of each has. Tools/Write-VmOperations.py writes Converter/Gpu/GpuOperators.generated.cs from it and checks it against Assets/Vm/Operations.json, which holds the numbers and the links to CPU operations. The order here is the order of the editor's palette. Left out = the default: displayName = the id, dslName = the id in lower case, minInputs and maxInputs = the number of inputs, an input's default = 0 (Matrix: identity; one number fills every component), outputs = one value whose type follows from the inputs by the typePolicy (TypePolicy in GpuOperationRegistry.cs).",
+  "comment": "The GPU operators of the pack libera.nodes.gpu (#318, docs/design/shared-contracts.md 8.2): what a graph node of each has. Tools/Write-VmOperations.py writes Converter/Gpu/GpuOperators.generated.cs from it and checks it against Assets/Vm/Operations.json, which holds the numbers and the links to CPU operations. The order here is the order of the editor's palette. Left out = the default: displayName = the id, dslName = the id in lower case, minInputs and maxInputs = the number of inputs, an input's default = 0 (Matrix: identity; one number fills every component), renderGraph = false (a GPU Render Graph may not use it), outputs = one value whose type follows from the inputs by the typePolicy (TypePolicy in GpuOperationRegistry.cs).",
   "operators": [
-    { "id": "Constant", "typePolicy": "Literal", "inputs": [] },
-    { "id": "ReadAttribute", "typePolicy": "Attribute", "inputs": [] },
-    { "id": "ReadUniform", "typePolicy": "Uniform", "inputs": [] },
-    { "id": "Add", "typePolicy": "ArithmeticBroadcast", "renderNodes": ["Add", "AddVector2", "AddVector3", "AddVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
-    { "id": "Sub", "typePolicy": "ArithmeticBroadcast", "renderNodes": ["Subtract", "SubtractVector2", "SubtractVector3", "SubtractVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
-    { "id": "Mul", "typePolicy": "ArithmeticBroadcast", "renderNodes": ["Multiply", "MultiplyVector2", "MultiplyVector3", "MultiplyVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
-    { "id": "Div", "typePolicy": "ArithmeticBroadcast", "renderNodes": ["Divide", "DivideVector2", "DivideVector3", "DivideVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
-    { "id": "Min", "typePolicy": "ArithmeticBroadcast", "renderNodes": ["Min", "MinVector2", "MinVector3", "MinVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
-    { "id": "Max", "typePolicy": "ArithmeticBroadcast", "renderNodes": ["Max", "MaxVector2", "MaxVector3", "MaxVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Constant", "typePolicy": "Literal", "renderGraph": true, "inputs": [] },
+    { "id": "ReadAttribute", "typePolicy": "Attribute", "renderGraph": true, "inputs": [] },
+    { "id": "ReadUniform", "typePolicy": "Uniform", "renderGraph": true, "inputs": [] },
+    { "id": "Add", "typePolicy": "ArithmeticBroadcast", "renderGraph": true, "renderNodes": ["Add", "AddVector2", "AddVector3", "AddVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Sub", "typePolicy": "ArithmeticBroadcast", "renderGraph": true, "renderNodes": ["Subtract", "SubtractVector2", "SubtractVector3", "SubtractVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Mul", "typePolicy": "ArithmeticBroadcast", "renderGraph": true, "renderNodes": ["Multiply", "MultiplyVector2", "MultiplyVector3", "MultiplyVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Div", "typePolicy": "ArithmeticBroadcast", "renderGraph": true, "renderNodes": ["Divide", "DivideVector2", "DivideVector3", "DivideVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Min", "typePolicy": "ArithmeticBroadcast", "renderGraph": true, "renderNodes": ["Min", "MinVector2", "MinVector3", "MinVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Max", "typePolicy": "ArithmeticBroadcast", "renderGraph": true, "renderNodes": ["Max", "MaxVector2", "MaxVector3", "MaxVector4"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
     {
-      "id": "Clamp", "typePolicy": "ArithmeticBroadcast",
+      "id": "Clamp", "typePolicy": "ArithmeticBroadcast", "renderGraph": true,
       "renderNodes": ["Clamp"],
       "inputs": [{ "id": "value", "type": "Float" }, { "id": "minimum", "type": "Float" }, { "id": "maximum", "type": "Float", "default": 1 }]
     },
-    { "id": "Sin", "typePolicy": "FloatUnary", "renderNodes": ["Sin"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Cos", "typePolicy": "FloatUnary", "renderNodes": ["Cos"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Normalize", "typePolicy": "VectorUnary", "renderNodes": ["NormalizeVector2", "NormalizeVector3", "NormalizeVector4"], "inputs": [{ "id": "value", "type": "Float3" }] },
-    { "id": "Length", "typePolicy": "Length", "renderNodes": ["LengthVector2", "LengthVector3", "LengthVector4"], "inputs": [{ "id": "value", "type": "Float3" }], "outputs": [{ "id": "result", "type": "Float" }] },
+    { "id": "Sin", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Sin"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Cos", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Cos"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Normalize", "typePolicy": "VectorUnary", "renderGraph": true, "renderNodes": ["NormalizeVector2", "NormalizeVector3", "NormalizeVector4"], "inputs": [{ "id": "value", "type": "Float3" }] },
+    { "id": "Length", "typePolicy": "Length", "renderGraph": true, "renderNodes": ["LengthVector2", "LengthVector3", "LengthVector4"], "inputs": [{ "id": "value", "type": "Float3" }], "outputs": [{ "id": "result", "type": "Float" }] },
     {
-      "id": "Compose", "typePolicy": "Compose",
+      "id": "Compose", "typePolicy": "Compose", "renderGraph": true,
       "renderNodes": ["ComposeVector4"],
       "inputs": [{ "id": "x", "type": "Float" }, { "id": "y", "type": "Float" }, { "id": "z", "type": "Float" }, { "id": "w", "type": "Float" }],
       "minInputs": 2
     },
     {
-      "id": "Select", "typePolicy": "Select",
+      "id": "Select", "typePolicy": "Select", "renderGraph": true,
       "inputs": [{ "id": "condition", "type": "Bool" }, { "id": "trueValue", "type": "Float" }, { "id": "falseValue", "type": "Float" }]
     },
     {
-      "id": "Random", "typePolicy": "Random",
+      "id": "Random", "typePolicy": "Random", "renderGraph": true,
       "inputs": [
         { "id": "seed", "type": "UInt" },
         { "id": "sampleIndex", "type": "UInt", "optional": true },
@@ -41,28 +41,28 @@
       "outputs": [{ "id": "result", "type": "Float" }]
     },
     {
-      "id": "Component", "typePolicy": "Component",
+      "id": "Component", "typePolicy": "Component", "renderGraph": true,
       "inputs": [{ "id": "value", "type": "Float3" }],
       "outputs": [{ "id": "result", "type": "Float" }]
     },
-    { "id": "Abs", "typePolicy": "NumericUnary", "renderNodes": ["Abs", "AbsVector2", "AbsVector3", "AbsVector4"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Floor", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Ceil", "typePolicy": "FloatUnary", "renderNodes": ["Ceil"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Round", "typePolicy": "FloatUnary", "renderNodes": ["Round"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Frac", "typePolicy": "FloatUnary", "renderNodes": ["Fraction"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Mod", "typePolicy": "ArithmeticBroadcast", "renderNodes": ["Modulo"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
-    { "id": "Sign", "typePolicy": "NumericUnary", "renderNodes": ["Sign"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Pow", "typePolicy": "FloatBroadcast", "renderNodes": ["Pow"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
-    { "id": "Sqrt", "typePolicy": "FloatUnary", "renderNodes": ["Sqrt"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Exp", "typePolicy": "FloatUnary", "renderNodes": ["Exp"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "Log", "typePolicy": "FloatUnary", "renderNodes": ["Log"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Abs", "typePolicy": "NumericUnary", "renderGraph": true, "renderNodes": ["Abs", "AbsVector2", "AbsVector3", "AbsVector4"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Floor", "typePolicy": "FloatUnary", "renderGraph": true, "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Ceil", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Ceil"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Round", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Round"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Frac", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Fraction"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Mod", "typePolicy": "ArithmeticBroadcast", "renderGraph": true, "renderNodes": ["Modulo"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Sign", "typePolicy": "NumericUnary", "renderGraph": true, "renderNodes": ["Sign"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Pow", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["Pow"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Sqrt", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Sqrt"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Exp", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Exp"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Log", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Log"], "inputs": [{ "id": "value", "type": "Float" }] },
     {
-      "id": "Lerp", "typePolicy": "FloatBroadcast",
+      "id": "Lerp", "typePolicy": "FloatBroadcast", "renderGraph": true,
       "renderNodes": ["Lerp", "LerpVector2", "LerpVector3", "LerpVector4"],
       "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }, { "id": "amount", "type": "Float", "default": 0.5 }]
     },
     {
-      "id": "Smoothstep", "typePolicy": "FloatBroadcast",
+      "id": "Smoothstep", "typePolicy": "FloatBroadcast", "renderGraph": true,
       "renderNodes": [{ "node": "Smoothstep", "inputs": ["b", "c", "a"] }],
       "inputs": [
         { "id": "edge0", "type": "Float" },
@@ -79,23 +79,23 @@
       ]
     },
     {
-      "id": "Dot", "typePolicy": "Dot",
+      "id": "Dot", "typePolicy": "Dot", "renderGraph": true,
       "renderNodes": ["DotVector2", "DotVector3", "DotVector4"],
       "inputs": [{ "id": "a", "type": "Float3" }, { "id": "b", "type": "Float3" }],
       "outputs": [{ "id": "result", "type": "Float" }]
     },
     {
-      "id": "Cross", "typePolicy": "Cross",
+      "id": "Cross", "typePolicy": "Cross", "renderGraph": true,
       "renderNodes": ["CrossVector3"],
       "inputs": [{ "id": "a", "type": "Float3" }, { "id": "b", "type": "Float3" }],
       "outputs": [{ "id": "result", "type": "Float3" }]
     },
     {
-      "id": "Distance", "typePolicy": "Distance",
+      "id": "Distance", "typePolicy": "Distance", "renderGraph": true,
       "inputs": [{ "id": "a", "type": "Float3" }, { "id": "b", "type": "Float3" }],
       "outputs": [{ "id": "result", "type": "Float" }]
     },
-    { "id": "Saturate", "typePolicy": "FloatUnary", "renderNodes": ["Saturate"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Saturate", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Saturate"], "inputs": [{ "id": "value", "type": "Float" }] },
     {
       "id": "GradientNoise3D", "displayName": "Gradient Noise 3D", "typePolicy": "GradientNoise",
       "inputs": [{ "id": "position", "type": "Float3" }, { "id": "seed", "type": "UInt", "optional": true }],
@@ -136,17 +136,17 @@
       "inputs": [{ "id": "coordinates", "type": "Float2" }]
     },
     {
-      "id": "GreaterThan", "typePolicy": "ScalarComparison",
+      "id": "GreaterThan", "typePolicy": "ScalarComparison", "renderGraph": true,
       "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }],
       "outputs": [{ "id": "result", "type": "Bool" }]
     },
     {
-      "id": "LessThan", "typePolicy": "ScalarComparison",
+      "id": "LessThan", "typePolicy": "ScalarComparison", "renderGraph": true,
       "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }],
       "outputs": [{ "id": "result", "type": "Bool" }]
     },
     {
-      "id": "FCurve", "displayName": "F-Curve", "typePolicy": "FloatBroadcast",
+      "id": "FCurve", "displayName": "F-Curve", "typePolicy": "FloatBroadcast", "renderGraph": true,
       "inputs": [{ "id": "time", "type": "Float" }],
       "comment": "One CurveLut instruction (#270) reading the node's table (GpuNode.CurveTable, or Curve baked)."
     },
@@ -157,19 +157,19 @@
       "inputs": [{ "id": "id", "type": "Float" }],
       "outputs": [{ "id": "result", "type": "Bool" }]
     },
-    { "id": "Ease", "typePolicy": "FloatBroadcast", "inputs": [{ "id": "t", "type": "Float" }, { "id": "type", "type": "Float" }] },
+    { "id": "Ease", "typePolicy": "FloatBroadcast", "renderGraph": true, "inputs": [{ "id": "t", "type": "Float" }, { "id": "type", "type": "Float" }] },
     {
-      "id": "FSin", "typePolicy": "FloatUnary",
+      "id": "FSin", "typePolicy": "FloatUnary", "renderGraph": true,
       "renderNodes": ["FSin"],
       "inputs": [{ "id": "value", "type": "Float" }],
       "comment": "#144 Fast math (FSin to FPow; LiberaMath.lsl LiberaMathF*, Core LbFastMath): less accurate, faster, deterministic. Float lanes; a nonfinite input or result gives zero, as Exp, Log and Pow."
     },
-    { "id": "FCos", "typePolicy": "FloatUnary", "renderNodes": ["FCos"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "FTan", "typePolicy": "FloatUnary", "renderNodes": ["FTan"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "FExp", "typePolicy": "FloatUnary", "renderNodes": ["FExp"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "FLog", "typePolicy": "FloatUnary", "renderNodes": ["FLog"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "FAtan2", "typePolicy": "FloatBroadcast", "renderNodes": ["FAtan2"], "inputs": [{ "id": "y", "type": "Float" }, { "id": "x", "type": "Float", "default": 1 }] },
-    { "id": "FPow", "typePolicy": "FloatBroadcast", "renderNodes": ["FPow"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "FCos", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["FCos"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FTan", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["FTan"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FExp", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["FExp"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FLog", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["FLog"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FAtan2", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["FAtan2"], "inputs": [{ "id": "y", "type": "Float" }, { "id": "x", "type": "Float", "default": 1 }] },
+    { "id": "FPow", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["FPow"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
     {
       "id": "EmitterBox", "displayName": "Emitter Box", "typePolicy": "EmitterShape",
       "inputs": [{ "id": "halfExtents", "type": "Float3", "default": 1 }],
@@ -302,7 +302,7 @@
       "comment": "#167: settings = radius, bounce, friction; Value = [shape (0 plane, 1 sphere, 2 box), inside (0 or 1)]; ComponentIndex 0 position, 1 velocity, 2 hit (Float). Lowered to existing math before packets (GpuCollideLowering)."
     },
     {
-      "id": "DecomposeTransform", "displayName": "Decompose Transform", "dslName": "decompose", "typePolicy": "Decompose",
+      "id": "DecomposeTransform", "displayName": "Decompose Transform", "dslName": "decompose", "typePolicy": "Decompose", "renderGraph": true,
       "inputs": [{ "id": "matrix", "type": "Matrix" }],
       "maxInputs": 4,
       "outputs": [{ "id": "position", "type": "Float3" }, { "id": "rotation", "type": "Float3" }, { "id": "scale", "type": "Float3" }, { "id": "valid", "type": "Float" }, { "id": "quaternion", "type": "Float4" }],

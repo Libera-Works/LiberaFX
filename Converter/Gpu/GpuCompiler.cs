@@ -337,7 +337,7 @@ public static class GpuCompiler
                     Add("UndefinedNode", "Undefined input reference.", n.Id, $"in{i}");
                 else input.Add(referenced.Type);
             }
-            var checks = GpuOperatorChecks.Of(n.Op);
+            var checks = GpuNodePacks.Table.Checks(n.Op);
             var payload = n.Op switch
             {
                 GpuOp.Constant => new GpuNodePayload(Values: -1),

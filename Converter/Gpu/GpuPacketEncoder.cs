@@ -86,8 +86,6 @@ public sealed class GpuEncodedKernel
                 var immediate = instruction.FloatImmediate;
                 d = Operand(Pool([BitConverter.SingleToUInt32Bits(immediate.X), BitConverter.SingleToUInt32Bits(immediate.Y),
                     BitConverter.SingleToUInt32Bits(immediate.Z), BitConverter.SingleToUInt32Bits(immediate.W)]), GpuType.Float4, true);
-                // A Flow Map's Float3 position keeps its axes (u | v << 2) in integer bits 16-19.
-                if (instruction.Opcode == GpuInstructionOpcode.SampleFlowMap) integer |= instruction.D << 16;
             }
             else d = Ref(instruction.D);
             // Free the words of operands read for the last time: the result may take them.

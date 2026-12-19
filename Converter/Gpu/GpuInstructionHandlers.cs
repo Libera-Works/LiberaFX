@@ -3,10 +3,9 @@ using System.Numerics;
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>The words of one instruction that do not follow from its node's wires and type.</summary>
-/// <param name="D">Operand d when it holds a setting and not a register.</param>
 /// <param name="Type">Another type than the node's.</param>
 /// <param name="Opcode">Another instruction than the operator's own number.</param>
-internal readonly record struct GpuInstructionWords(uint Aux = 0, uint Integer = 0, Vector4 Immediate = default, uint? D = null,
+internal readonly record struct GpuInstructionWords(uint Aux = 0, uint Integer = 0, Vector4 Immediate = default,
     GpuInstructionOpcode? Opcode = null, GpuType? Type = null);
 
 /// <summary>#321, #322: fills the extra words of an operator's instruction. A handler keeps nothing between calls.</summary>
@@ -42,27 +41,15 @@ internal sealed class GpuEncoding(IReadOnlyList<ResourceDeclaration> resources, 
 /// <summary>The instruction handlers of the built-in GPU operators. An operator without one has no extra words.</summary>
 internal static class GpuInstructionHandlers
 {
-    private static readonly Dictionary<GpuOp, IGpuInstructionHandler> BuiltIn = Create();
-
-    public static IGpuInstructionHandler? Of(GpuOp op) => BuiltIn.GetValueOrDefault(op);
-
-    internal static IReadOnlyDictionary<GpuOp, IGpuInstructionHandler> All => BuiltIn;
-
-    private static Dictionary<GpuOp, IGpuInstructionHandler> Create()
+    public static void Register(IGpuPackRegistry registry)
     {
-        var handlers = new Dictionary<GpuOp, IGpuInstructionHandler>();
-        void Add(IGpuInstructionHandler handler, params ReadOnlySpan<GpuOp> operators)
-        {
-            foreach (var op in operators) handlers.Add(op, handler);
-        }
-        Add(new FCurve(), GpuOp.FCurve);
-        Add(new Decompose(), GpuOp.DecomposeTransform);
-        Add(new FlowMap(), GpuOp.SampleFlowMap);
-        Add(new Field(), GpuOp.SampleField, GpuOp.FieldInside);
-        Add(new WorldField(), GpuOp.WorldField);
-        Add(new SceneDepth(), GpuOp.SceneDepth, GpuOp.SceneCollide);
-        Add(new PointSet(), GpuOp.PointSetSample, GpuOp.PointSetRead, GpuOp.PointSetCount);
-        return handlers;
+        registry.Encode(new FCurve(), GpuOp.FCurve);
+        registry.Encode(new Decompose(), GpuOp.DecomposeTransform);
+        registry.Encode(new FlowMap(), GpuOp.SampleFlowMap);
+        registry.Encode(new Field(), GpuOp.SampleField, GpuOp.FieldInside);
+        registry.Encode(new WorldField(), GpuOp.WorldField);
+        registry.Encode(new SceneDepth(), GpuOp.SceneDepth, GpuOp.SceneCollide);
+        registry.Encode(new PointSet(), GpuOp.PointSetSample, GpuOp.PointSetRead, GpuOp.PointSetCount);
     }
 
     /// <summary>#270: one table lookup (docs/design/vm-speed.md, "F-Curve tables").</summary>
@@ -118,14 +105,12 @@ internal static class GpuInstructionHandlers
         {
             var slot = encoding.ResourceSlot(node.Resource!);
             var settings = encoding.Resource(slot).FlowMap!;
-            var words = new GpuInstructionWords(slot, (uint)settings.Encoding);
-            // A Float3 position is projected on two axes of the world rectangle.
-            return node.Type != GpuType.Float3 ? words : words with
-            {
-                Immediate = new((float)settings.WorldMinimumU, (float)settings.WorldMinimumV,
-                    (float)(settings.WorldMaximumU - settings.WorldMinimumU), (float)(settings.WorldMaximumV - settings.WorldMinimumV)),
-                D = (uint)settings.AxisU | (uint)settings.AxisV << 2
-            };
+            var encoded = (uint)settings.Encoding;
+            if (node.Type != GpuType.Float3) return new(slot, encoded);
+            // A Float3 position is projected on two axes (u | v << 2, integer bits 16-19) of the world rectangle.
+            return new(slot, encoded | (uint)settings.AxisU << 16 | (uint)settings.AxisV << 18,
+                new((float)settings.WorldMinimumU, (float)settings.WorldMinimumV,
+                    (float)(settings.WorldMaximumU - settings.WorldMinimumU), (float)(settings.WorldMaximumV - settings.WorldMinimumV)));
         }
 
         public GpuNodePayload Payload(GpuOp op) => new(Resource: true);

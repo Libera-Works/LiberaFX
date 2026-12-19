@@ -20,23 +20,3 @@ internal sealed record GpuNodeCheck(KernelStage Stage, IReadOnlyDictionary<strin
 {
     public void Error(GpuNode node, string code, string message, string? pin = null) => Report(code, message, node.Id, pin);
 }
-
-/// <summary>The checks of the built-in operators, from their handlers.</summary>
-internal static class GpuOperatorChecks
-{
-    private static readonly Dictionary<GpuOp, IGpuOperatorChecks> BuiltIn = Create();
-
-    public static IGpuOperatorChecks? Of(GpuOp op) => BuiltIn.GetValueOrDefault(op);
-
-    private static Dictionary<GpuOp, IGpuOperatorChecks> Create()
-    {
-        var checks = new Dictionary<GpuOp, IGpuOperatorChecks>();
-        // Add: two handlers of one operator cannot both check it.
-        foreach (var registration in GpuLowering.BuiltIn)
-            if (registration.Handler is IGpuOperatorChecks lowering)
-                foreach (var op in registration.Operators) checks.Add(op, lowering);
-        foreach (var (op, handler) in GpuInstructionHandlers.All)
-            if (handler is IGpuOperatorChecks instruction) checks.Add(op, instruction);
-        return checks;
-    }
-}

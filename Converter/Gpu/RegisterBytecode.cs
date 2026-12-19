@@ -117,11 +117,11 @@ public sealed class CompiledRegisterKernel
                 continue;
             }
             uint Ref(int i) => i < n.Inputs.Count ? registers[n.Inputs[i]] : MissingRegister;
-            if (GpuInstructionHandlers.Of(n.Op) is { } handler)
+            if (GpuNodePacks.Table.Instruction(n.Op) is { } handler)
             {
                 var words = handler.Encode(n, encoding);
                 mappings.Add(new(instructions.Count, n.Id, "out", n.SourceSpan));
-                instructions.Add(new(words.Opcode ?? (GpuInstructionOpcode)(uint)n.Op, registers[n.Id], Ref(0), Ref(1), Ref(2), words.D ?? Ref(3),
+                instructions.Add(new(words.Opcode ?? (GpuInstructionOpcode)(uint)n.Op, registers[n.Id], Ref(0), Ref(1), Ref(2), Ref(3),
                     words.Type ?? n.Type, words.Aux, words.Immediate, words.Integer));
                 continue;
             }
@@ -211,10 +211,8 @@ public sealed class CompiledRegisterKernel
         for (var i = 0; i < instructions.Count; i++)
         {
             var source = instructions[i];
-            // Sample Flow Map with a Float3 result keeps its axis selection in D, not a register.
-            var dIsImmediate = source.Opcode == (GpuInstructionOpcode)(uint)GpuOp.SampleFlowMap && source.Type == GpuType.Float3;
             var operands = new GpuInstruction(source.Opcode, 0, Rename(source.A), Rename(source.B), Rename(source.C),
-                dIsImmediate ? source.D : Rename(source.D), source.Type, source.Aux, source.FloatImmediate, source.Integer0);
+                Rename(source.D), source.Type, source.Aux, source.FloatImmediate, source.Integer0);
             if (source.Destination == MissingRegister)
             {
                 keptMappings.Add(mappings[i] with { Instruction = kept.Count });

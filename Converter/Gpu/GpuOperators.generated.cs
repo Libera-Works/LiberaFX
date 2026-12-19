@@ -263,6 +263,56 @@ public static partial class GpuOperationRegistry
     ];
     private static GpuOutputDescriptor[] DecomposeTransformOutputs() => [new("position", GpuType.Float3), new("rotation", GpuType.Float3), new("scale", GpuType.Float3), new("valid", GpuType.Float), new("quaternion", GpuType.Float4)];
 
+    /// <summary>Whether a GPU Render Graph may use the operator. Without the descriptors: every sprite asks.</summary>
+    public static bool InRenderGraph(GpuOp op) => op is
+        GpuOp.Constant or
+        GpuOp.ReadAttribute or
+        GpuOp.ReadUniform or
+        GpuOp.Add or
+        GpuOp.Sub or
+        GpuOp.Mul or
+        GpuOp.Div or
+        GpuOp.Sin or
+        GpuOp.Cos or
+        GpuOp.Clamp or
+        GpuOp.Min or
+        GpuOp.Max or
+        GpuOp.Normalize or
+        GpuOp.Length or
+        GpuOp.Compose or
+        GpuOp.Select or
+        GpuOp.Random or
+        GpuOp.Component or
+        GpuOp.Abs or
+        GpuOp.Floor or
+        GpuOp.Ceil or
+        GpuOp.Round or
+        GpuOp.Frac or
+        GpuOp.Mod or
+        GpuOp.Sign or
+        GpuOp.Pow or
+        GpuOp.Sqrt or
+        GpuOp.Exp or
+        GpuOp.Log or
+        GpuOp.Lerp or
+        GpuOp.Smoothstep or
+        GpuOp.Dot or
+        GpuOp.Cross or
+        GpuOp.Distance or
+        GpuOp.Saturate or
+        GpuOp.GreaterThan or
+        GpuOp.LessThan or
+        GpuOp.FCurve or
+        GpuOp.Ease or
+        GpuOp.DecomposeTransform or
+        GpuOp.FSin or
+        GpuOp.FCos or
+        GpuOp.FTan or
+        GpuOp.FExp or
+        GpuOp.FLog or
+        GpuOp.FAtan2 or
+        GpuOp.FPow;
+
     /// <summary>The nodes of a GPU Render Graph that are one operator: kind, operator, the input ports it takes.</summary>
     public static (string Node, GpuOp Op, string[] Inputs)[] RenderNodes() =>
     [

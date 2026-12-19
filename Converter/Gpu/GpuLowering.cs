@@ -30,6 +30,9 @@ internal sealed class GpuKernelBuilder
     private Dictionary<string, string[]>? _matrixRows;
     private Dictionary<string, string>? _replacements;
     private int _next;
+    /// <summary>The ids of <see cref="Nodes"/>.</summary>
+    private readonly HashSet<string> _present;
+    private readonly int _kept;
     public List<GpuNode> Nodes { get; }
 
     /// <param name="prefix">Starts each generated id. Instructions are ordered by node id, so the prefix and the order of
@@ -40,6 +43,8 @@ internal sealed class GpuKernelBuilder
         _kernel = kernel;
         _used = kernel.Nodes.Select(node => node.Id).Concat(kernel.Writes.Select(write => write.Id)).ToHashSet(StringComparer.Ordinal);
         Nodes = (nodes ?? kernel.Nodes).ToList();
+        _present = Nodes.Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        _kept = Nodes.Count;
     }
 
     public string Id()
@@ -52,6 +57,7 @@ internal sealed class GpuKernelBuilder
 
     public string Add(GpuNode node)
     {
+        if (!_present.Add(node.Id)) throw Mistake(node, "adds a second node with this id");
         Nodes.Add(node);
         return node.Id;
     }
@@ -59,9 +65,14 @@ internal sealed class GpuKernelBuilder
     /// <summary>Another node takes a replaced node's place under its own id: every reader of the old id reads the new one.</summary>
     public void Replace(string id, string by) => (_replacements ??= new(StringComparer.Ordinal)).Add(id, by);
 
-    /// <summary>The kernel with what the handler made.</summary>
-    public KernelGraph Build()
+    /// <summary>The kernel with what the handler made. Refuses a wire to nothing, and a replaced node that nothing stands for.</summary>
+    public KernelGraph Build(IReadOnlyList<GpuNode>? replaced = null)
     {
+        for (var i = _kept; i < Nodes.Count; i++)
+            foreach (var input in Nodes[i].Inputs)
+                if (!Stands(input)) throw Mistake(Nodes[i], $"wires an input to '{input}', which is not a node of the kernel");
+        foreach (var node in replaced ?? [])
+            if (!Stands(node.Id)) throw Mistake(node, "leaves it without a replacement");
         if (_replacements is not { } by) return _kernel with { Nodes = Nodes };
         return _kernel with
         {
@@ -70,6 +81,13 @@ internal sealed class GpuKernelBuilder
             Writes = _kernel.Writes.Select(write => by.TryGetValue(write.Value, out var value) ? write with { Value = value } : write).ToList()
         };
     }
+
+    private bool Stands(string id) =>
+        _present.Contains(id) || _replacements is { } by && by.TryGetValue(id, out var other) && _present.Contains(other);
+
+    /// <summary>A handler's own mistake, not the author's: names the operator, so that its pack can be found.</summary>
+    private GpuValidationException Mistake(GpuNode node, string what) =>
+        new([new("Lowering", $"The lowering that starts its ids with '{_prefix}' {what} ({node.Op}).", _kernel.Id, node.Id)]);
 
     /// <summary>Adds a node. The last one of a replaced node takes over its id, so its readers need no rewiring.</summary>
     public string Add(GpuOp op, GpuType type, string[] inputs, string? id = null, int? component = null) =>
@@ -119,29 +137,14 @@ internal sealed class GpuKernelBuilder
 }
 
 /// <summary>
-/// #321: the lowering handlers of the built-in GPU operators, and the one place that runs them. Within a stage the
-/// handlers run in the order of <see cref="BuiltIn"/>.
+/// #321: the one place that runs the lowering handlers. Within a stage they run in the order the packs registered them
+/// (<see cref="GpuNodePacks"/>).
 /// </summary>
 internal static class GpuLowering
 {
-    internal sealed record Registration(GpuLoweringStage Stage, string IdPrefix, IGpuLoweringHandler Handler, params GpuOp[] Operators);
-
-    internal static IReadOnlyList<Registration> BuiltIn { get; } =
-    [
-        new(GpuLoweringStage.Early, "__gpuMatrix_", new GpuMatrixLowering.Handler(),
-            GpuOp.DecomposeTransform, GpuOp.TransformPoint, GpuOp.TransformDirection),
-        new(GpuLoweringStage.Early, "__gpuShapeNode_", new GpuEmitterShapeLowering.Handler(),
-            GpuOp.EmitterBox, GpuOp.EmitterSphere, GpuOp.EmitterCircle),
-        // Operators whose nodes share generated ids or values are one registration.
-        new(GpuLoweringStage.Normal, GpuGoalLowering.IdPrefix, new GpuGoalLowering.Handler(),
-            GpuOp.Spring, GpuOp.Arrive, GpuOp.ArriveProgress, GpuOp.ArriveColor),
-        new(GpuLoweringStage.Normal, "__gpuCollide_", new GpuCollideLowering.Handler(), GpuOp.CollideShape),
-        new(GpuLoweringStage.Late, "__gpuScalability_", new GpuScalabilityLowering.Handler(), GpuOp.Scalability)
-    ];
-
     public static GpuProgram Run(GpuProgram program, GpuLoweringStage stage)
     {
-        foreach (var registration in BuiltIn)
+        foreach (var registration in GpuNodePacks.Table.Lowerings)
             if (registration.Stage == stage)
                 program = Run(program, registration);
         return program;
@@ -151,17 +154,17 @@ internal static class GpuLowering
     public static GpuProgram Run(GpuProgram program, GpuOp op) => Run(program, Of(op));
     public static KernelGraph Run(KernelGraph kernel, GpuOp op) => Run(kernel, Of(op));
 
-    private static Registration Of(GpuOp op) => BuiltIn.First(registration => registration.Operators.Contains(op));
+    private static GpuLoweringRegistration Of(GpuOp op) => GpuNodePacks.Table.Lowerings.First(registration => registration.Operators.Contains(op));
 
-    private static GpuProgram Run(GpuProgram program, Registration registration) =>
+    private static GpuProgram Run(GpuProgram program, GpuLoweringRegistration registration) =>
         program.Kernels.Any(kernel => Uses(kernel, registration))
             ? program with { Kernels = program.Kernels.Select(kernel => Run(kernel, registration)).ToList() }
             : program;
 
-    private static bool Uses(KernelGraph kernel, Registration registration) =>
+    private static bool Uses(KernelGraph kernel, GpuLoweringRegistration registration) =>
         kernel.Nodes.Any(node => registration.Operators.Contains(node.Op));
 
-    private static KernelGraph Run(KernelGraph kernel, Registration registration)
+    internal static KernelGraph Run(KernelGraph kernel, GpuLoweringRegistration registration)
     {
         if (!Uses(kernel, registration)) return kernel;
         // Unconnected inputs become their inline constants first, as the register compiler would.
@@ -170,6 +173,6 @@ internal static class GpuLowering
         var replaced = kernel.Nodes.Where(node => registration.Operators.Contains(node.Op)).ToArray();
         var builder = new GpuKernelBuilder(kernel, registration.IdPrefix, kernel.Nodes.Where(node => !registration.Operators.Contains(node.Op)));
         registration.Handler.Lower(builder, replaced);
-        return builder.Build();
+        return builder.Build(replaced);
     }
 }

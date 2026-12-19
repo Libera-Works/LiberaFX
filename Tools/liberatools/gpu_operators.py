@@ -11,7 +11,7 @@ TYPES = {"Float": 1, "Int": 1, "UInt": 1, "Bool": 1, "Float2": 2, "Float3": 3, "
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 INSTRUCTION_OPERANDS = 4  # a, b, c, d of an LGPK instruction
-OPERATOR_KEYS = {"id", "displayName", "dslName", "typePolicy", "inputs", "minInputs", "maxInputs", "outputs", "renderNodes", "comment"}
+OPERATOR_KEYS = {"id", "displayName", "dslName", "typePolicy", "inputs", "minInputs", "maxInputs", "outputs", "renderGraph", "renderNodes", "comment"}
 INPUT_KEYS = {"id", "type", "default", "optional", "min", "max"}
 
 
@@ -93,10 +93,13 @@ def read_operator(entry) -> dict:
             f"{where}: minInputs {low} and maxInputs {high} do not fit {len(inputs)} inputs")
     for name in ("displayName", "dslName", "comment"):
         require(isinstance(entry.get(name, "-"), str) and entry.get(name, "-"), f"{where}: {name} is a text")
+    render_graph = entry.get("renderGraph", False)
+    require(isinstance(render_graph, bool), f"{where}: renderGraph is true or false")
+    require(render_graph or not entry.get("renderNodes"), f"{where}: renderNodes need renderGraph")
     return {"id": entry["id"], "displayName": entry.get("displayName", entry["id"]),
             "dslName": entry.get("dslName", entry["id"].lower()), "typePolicy": entry["typePolicy"], "inputs": inputs,
             "minInputs": low, "maxInputs": high, "outputs": read_list(entry, "outputs", read_output, where),
-            "renderNodes": read_list(entry, "renderNodes", read_render_node, where),
+            "renderGraph": render_graph, "renderNodes": read_list(entry, "renderNodes", read_render_node, where),
             "comment": entry.get("comment", "")}
 
 
@@ -208,6 +211,10 @@ def render_csharp(gpu: dict, pack: dict, pack_id: str, definitions: dict[str, di
         if len(item["outputs"]) > 1:
             lines.append(f'    private static GpuOutputDescriptor[] {item["id"]}Outputs() => [{render_outputs(item)}];')
     lines += ["",
+              "    /// <summary>Whether a GPU Render Graph may use the operator. Without the descriptors: every sprite asks.</summary>",
+              "    public static bool InRenderGraph(GpuOp op) => op is",
+              " or\n".join(f"        GpuOp.{item['id']}" for item in sorted(found, key=lambda item: item["op"]) if item["renderGraph"]) + ";",
+              "",
               "    /// <summary>The nodes of a GPU Render Graph that are one operator: kind, operator, the input ports it takes.</summary>",
               "    public static (string Node, GpuOp Op, string[] Inputs)[] RenderNodes() =>",
               "    ["]

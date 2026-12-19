@@ -157,7 +157,7 @@ internal static partial class Program
             var instruction = compiled.RegisterKernels.Single().Instructions.Single(i =>
                 i.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.SampleFlowMap);
             Check(instruction.Type == LiberaFx.Converter.Gpu.GpuType.Float3 && instruction.Aux == 0 &&
-                instruction.D == 1 && instruction.FloatImmediate == new Vector4(-10, -20, 40, 40),
+                instruction.Integer0 >> 16 == 1 && instruction.D == uint.MaxValue && instruction.FloatImmediate == new Vector4(-10, -20, 40, 40),
                 "World sampling packs the typed resource index, axis pair and bounds");
             using var metadataDocument = JsonDocument.Parse(compiled.ExportMetadataJson());
             var metadata = metadataDocument.RootElement;
