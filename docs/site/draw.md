@@ -38,7 +38,7 @@ Add a card with **+ Add Renderer** on the particle's Flow or the Direct Draw. On
 
 ### Sprite
 
-A quad per particle (or one quad for a Direct Draw), drawn with the material on its Material pin. With no material, it draws a built-in soft dot. Set **Blend mode** (Alpha or Additive), **Draw scale** and **Frame blending** in the Inspector. With no material connected, **Soft distance** and **Camera fade** soften the sprite where it meets the scene or nears the camera ([soft particles](procedural-resources.md#soft-particles)).
+A quad per particle (or one quad for a Direct Draw), drawn with the material on its Material pin. With no material, it draws a plain square in the particle's colour. Set **Blend mode** (Alpha or Additive), **Draw scale** and **Frame blending** in the Inspector. With no material connected, **Soft distance** and **Camera fade** soften the sprite where it meets the scene or nears the camera ([soft particles](procedural-resources.md#soft-particles)).
 
 To play a flipbook or an animation made in the Sprite editor, see [Sprite Animation](sprite-animation.md). The material plays it.
 
@@ -65,7 +65,7 @@ Every card takes its material (and a Model card its model) through pins named af
 * A card has no texture pin or texture setting: a texture reaches it only through its material.
 * With a Procedural Material on a particle's card, the card's Inspector shows **Particle values → Material**, which feeds particle attributes to the material's **ParticleParam** inputs (not on Metaball cards).
 
-A card with nothing on its Material pin draws the engine's built-in look: a soft dot, the model's own materials, a vertex-colour surface, the default decal, or a white ribbon.
+A card with nothing on its Material pin draws the engine's built-in look: a plain square, the model's own materials, a vertex-colour surface, the default decal, or a white ribbon.
 
 ## Place each item: Render Graph
 

@@ -59,7 +59,7 @@ The decal covers every surface inside the box. Make the box only as deep as need
 
 The Material pin takes an **Engine Material** made for the engine's decals: a Deferred Decal material in Unreal Engine, a material with a URP Decal shader (for example **Shader Graphs/Decal**) in Unity, or a StandardMaterial3D whose albedo, normal and emission textures the Godot decal uses. A **Procedural Material** cannot draw a decal; the compiler rejects it, and particle material links too.
 
-Without a material, Unreal Engine uses LIBERA FX's default decal material (the decal box filled with the Color, its alpha fading it), Godot a soft white disc, and Unity a material with URP's **Shader Graphs/Decal** shader (when the build includes it; otherwise it draws nothing and logs a warning).
+Without a material, Unreal Engine and Godot fill the whole decal box with the Color (its alpha fades it), and Unity uses a material with URP's **Shader Graphs/Decal** shader (when the build includes it; otherwise it draws nothing and logs a warning).
 
 A decal draws into the scene only, not into a [Render Texture target](render-targets.md).
 

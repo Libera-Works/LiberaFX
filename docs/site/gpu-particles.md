@@ -223,10 +223,10 @@ Each renderer card in a GPU Particle has its own **Material** pin on the GPU Par
 
 | Card | Nothing on Material | Engine Material | Procedural Material |
 |---|---|---|---|
-| **GPU Sprite Renderer** | A built-in soft dot (Alpha or Additive) | Draws each quad with it; it can read the flipbook and Render Graph colour ([Engine materials](engine-integration.md#engine-materials)) | Draws each quad with it |
+| **GPU Sprite Renderer** | A plain square in the particle's colour (Alpha or Additive) | Draws each quad with it; it can read the flipbook and Render Graph colour ([Engine materials](engine-integration.md#engine-materials)) | Draws each quad with it |
 | **GPU Model Renderer** | The model's own materials (Engine Model), or white (Procedural Model) | Replaces an **Engine Model**'s own materials | Colours a **Procedural Model** |
 | **GPU Metaball Renderer** | The built-in lit vertex-colour surface | Draws the surface with it (in Godot through `libera_metaball.gdshaderinc`) | Draws the surface with it |
-| **GPU Decal Renderer** | The engine's default decal (Godot: a soft white disc) | Projects it (a material made for the engine's decals) | Not allowed |
+| **GPU Decal Renderer** | The whole decal box in the particle's colour | Projects it (a material made for the engine's decals) | Not allowed |
 | **GPU Ribbon Renderer** | The built-in white strip, times point colour and Tint | Turns the strips into a camera-facing surface each frame and draws it with the material (exactly one material) | Puts its texture on the strip |
 
 A GPU Model Renderer pairs models and materials of the same kind: an Engine Model with an Engine Material (or none), a Procedural Model with a Procedural Material (or none). An Engine Model with a Procedural Material, or a Procedural Model with an Engine Material, stops the build with a message. See [Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles) for the GPU ribbon details.

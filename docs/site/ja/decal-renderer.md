@@ -59,7 +59,7 @@ Render Graph（[Decal の契約](render-graph.md#decal-contract)）が、パー�
 
 Material ピンには、エンジンのデカール用に作った **Engine Material** をつなぎます。Unreal Engine は Deferred Decal のマテリアル、Unity は URP の Decal シェーダー（たとえば **Shader Graphs/Decal**）のマテリアル、Godot は StandardMaterial3D です（Godot のデカールはその albedo・normal・emission のテクスチャを使います）。**Procedural Material** ではデカールを描けません。コンパイラーが拒否します。パーティクルのマテリアルリンクも同じです。
 
-マテリアルがないとき、Unreal Engine は LIBERA FX の既定のデカールのマテリアル（デカールの箱を Color で塗り、そのアルファで薄くします）、Godot はやわらかい白い円を描きます。Unity は URP の **Shader Graphs/Decal** シェーダーのマテリアルを使います（ビルドに入っていないときは何も描かず、警告を出します）。
+マテリアルがないとき、Unreal Engine と Godot はデカールの箱全体を Color で塗り、そのアルファで薄くします。Unity は URP の **Shader Graphs/Decal** シェーダーのマテリアルを使います（ビルドに入っていないときは何も描かず、警告を出します）。
 
 デカールはシーンにだけ描きます。[Render Texture のターゲット](render-targets.md)には描けません。
 

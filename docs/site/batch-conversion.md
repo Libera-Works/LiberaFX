@@ -175,8 +175,9 @@ write is left as it is, and the command fails.
 
 The list only grows: a parameter's place is its number, so a parameter is
 retired instead of deleted, and its channels are not used again.
-The engine plugins do not pass values to these channels yet; the files only
-reserve the names and numbers.
+Sprite and Model Renderers pass a value for each particle to these channels.
+[Material Parameters](material-parameters.md) shows how to name a parameter,
+pass it from an effect and read it in each engine.
 
 ## Resource Identity manifest: not a playable asset
 
