@@ -17,6 +17,8 @@ namespace LiberaFx.Tests;
 //                                              world y / 8, 0, 0.75) and studio.params/Rim unconnected (its default). The
 //                                              models ask for libera.params/ParticleTime too; a sprite always has it.
 //   plain-{cpu,gpu}-{sprite,model}.lfxp        the same effects without material parameters (the cost of not using them)
+//   glow-{cpu,gpu}-model.lfxp                  models that pass studio.params/Glow alone: their first channel is 32, so every
+//                                              one of LIBERA FX's own parameters must show its default
 //   metaball.lfxp                              a GPU metaball with an Engine Material: a renderer that cannot pass parameters
 //   project.lfxsettings                        the project's list: Heat 32 (nothing passes it: an instance holds its default
 //                                              (0.25, 0.5, 0.75, 1)), Glow 36, Rim 40 with the default (0.5, 1, 0, 1)
@@ -57,6 +59,9 @@ internal static class MaterialParameterFixtures
             File.WriteAllBytes(Path.Combine(directory, $"parameters-{renderer}.lfxp"), SpawnableGroupPackageBinary.Serialize(Package(renderer, true)));
             File.WriteAllBytes(Path.Combine(directory, $"plain-{renderer}.lfxp"), SpawnableGroupPackageBinary.Serialize(Package(renderer, false)));
         }
+        foreach (var renderer in new[] { "cpu-model", "gpu-model" })
+            File.WriteAllBytes(Path.Combine(directory, $"glow-{renderer}.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(With(Project, () => SpawnableGroupPackage.Compile(Graph(renderer, "studio.params/Glow")))));
         File.WriteAllBytes(Path.Combine(directory, "metaball.lfxp"), EffectBinary.Compile(MetaballRendererTests.GpuEngineMaterialSample()));
         Console.WriteLine($"Material parameter fixtures written to {directory}.");
     }
@@ -73,10 +78,12 @@ internal static class MaterialParameterFixtures
             : JsonDocument.Parse(Encoding.UTF8.GetString(package.RootRenderConfiguration)).RootElement.GetProperty("cpuParticles")[0];
     }
 
-    internal static GraphSnapshot Graph(string renderer, bool parameters)
+    internal static GraphSnapshot Graph(string renderer, bool parameters) => Graph(renderer, !parameters ? ""
+        : (renderer.EndsWith("model", StringComparison.Ordinal) ? "libera.params/ParticleTime, " : "") + "studio.params/Glow, studio.params/Rim");
+
+    private static GraphSnapshot Graph(string renderer, string names)
     {
         var model = renderer.EndsWith("model", StringComparison.Ordinal);
-        var names = !parameters ? "" : (model ? "libera.params/ParticleTime, " : "") + "studio.params/Glow, studio.params/Rim";
         var (system, materialPin, modelPin) = renderer.StartsWith("gpu", StringComparison.Ordinal) ? Gpu(model, names) : Cpu(model, names);
         var owner = Node("OwnerMatrix");
         var material = Node("EngineMaterial", Parameter("materialSchema", "string",

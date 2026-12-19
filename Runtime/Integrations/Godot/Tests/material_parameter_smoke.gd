@@ -35,6 +35,17 @@ void fragment() {
 }
 "
 
+# What only a sprite has: on a model every one shows its default, and these lanes are 1 there.
+const FLIPBOOK := "shader_type spatial;
+render_mode unshaded, cull_disabled;
+#include \"res://liberafx/params/studio.gdshaderinc\"
+varying flat vec3 shown;
+void vertex() {
+	shown = vec3(LIBERA_PARAMETER(libera_FlipbookCurrent).w, LIBERA_PARAMETER(libera_FlipbookNext).z, LIBERA_PARAMETER(libera_FlipbookTime).z);
+}
+void fragment() { ALBEDO = shown; }
+"
+
 var failures := 0
 var camera: Camera3D
 var compatibility := false
@@ -98,6 +109,12 @@ func run() -> void:
 		await shows(renderer, node_material, false, " (Libera Parameter node)")
 		await uses_nothing(renderer)
 		await unread(renderer)
+		if renderer.ends_with("model"):
+			await sheet_defaults(renderer, "")
+			if renderer == "cpu-model" and not compatibility:
+				hook("_test_set_cpu_sprites_on_gpu", false)
+				await sheet_defaults(renderer, " (CPU instances)")
+				hook("_test_set_cpu_sprites_on_gpu", true)
 	await not_an_effect(material)
 	await unknown_choice()
 	await refused(material)
@@ -216,6 +233,26 @@ func behind(what: String, players: Array) -> void:
 			value(image, what + ", the other camera: Rim", -PLACES[index], y + 0.05, Vector3(0.5, 1.0, 0.0))
 			value(image, what + ", the other camera: ParticleTime", -PLACES[index], y - 0.14, Vector3(y / 4.0, y / 4.0, 0.5))
 	viewport.queue_free()
+
+
+# A model without parameters, with the project's Glow alone (its first channel is 32) and with ParticleTime too.
+func sheet_defaults(renderer: String, how: String) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = FLIPBOOK
+	for package: String in ["plain-", "glow-", "parameters-"]:
+		var what := package + renderer + how + ": the sprite sheet parameters"
+		var players: Array = await start(package + renderer, material)
+		if players.is_empty():
+			continue
+		await step(players, 90)
+		var image := await picture((package + renderer + how + "_sheet").replace(" ", "_").replace("(", "").replace(")", ""))
+		for x: float in PLACES:
+			var found := column(image, x)
+			check(found.size() > 0, what + " are not zero")
+			for y: float in found:
+				value(image, what, x, y, Vector3.ONE)
+		await finish(players)
 
 
 # Every draw's texels came back.

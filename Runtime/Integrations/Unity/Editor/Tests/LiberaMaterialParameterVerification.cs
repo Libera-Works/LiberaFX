@@ -53,6 +53,7 @@ namespace LiberaFx.Unity.Editor
             internal bool gpuChain = true, secondUv;
             internal string route; // a CPU model's: "expanded" or "cpu"
             internal bool plain;   // no parameters: every value is its default
+            internal bool glowOnly; // a model that passes Glow alone: its first channel is 32
             internal string pick;  // the URP sub graph's entry
         }
 
@@ -65,6 +66,9 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "CPU model whose mesh uses the row's UV channel", package = "parameters-cpu-model", shader = "Mesh", secondUv = true, route = "cpu" },
             new Case { name = "GPU sprite", package = "parameters-gpu-sprite", shader = "Sprite" },
             new Case { name = "GPU model", package = "parameters-gpu-model", shader = "Instances" },
+            new Case { name = "CPU model with Glow only", package = "glow-cpu-model", shader = "Mesh", route = "expanded", glowOnly = true },
+            new Case { name = "CPU model with Glow only, CPU path", package = "glow-cpu-model", shader = "Mesh", gpuChain = false, route = "cpu", glowOnly = true },
+            new Case { name = "GPU model with Glow only", package = "glow-gpu-model", shader = "Instances", glowOnly = true },
             new Case { name = "CPU sprite without parameters", package = "plain-cpu-sprite", shader = "Sprite", plain = true },
             new Case { name = "CPU model without parameters", package = "plain-cpu-model", shader = "Mesh", route = "expanded", plain = true },
             new Case { name = "GPU sprite without parameters", package = "plain-gpu-sprite", shader = "Sprite", plain = true },
@@ -113,6 +117,7 @@ namespace LiberaFx.Unity.Editor
 
         // Mode 0: Glow.x, Glow.y, and Glow.w x Heat.y x Rim.y (0.375). Mode 1: ParticleTime as age / 8, age / life, life / 8.
         // Mode 2: Color as (opacity, red, 0.5). Mode 3: Heat.x, Rim.y, Heat.z.
+        // Mode 4: FlipbookCurrent.w, FlipbookNext.z, FlipbookTime.z, which only sprites have: 1 by default.
         private static string ShaderText(string name, string instances, string setup)
         {
             var root = AssetDatabase.FindAssets("LiberaGpuModel").Select(AssetDatabase.GUIDToAssetPath)
@@ -128,7 +133,8 @@ namespace LiberaFx.Unity.Editor
 float _LiberaCheckMode;
 struct appdata { float4 vertex : POSITION; float4 liberaRow : TEXCOORD6; UNITY_VERTEX_INPUT_INSTANCE_ID };
 struct v2f { float4 position : SV_POSITION; nointerpolation float4 glow : TEXCOORD0; nointerpolation float4 time : TEXCOORD1;
-    nointerpolation float4 color : TEXCOORD2; nointerpolation float4 heat : TEXCOORD3; nointerpolation float4 rim : TEXCOORD4; };
+    nointerpolation float4 color : TEXCOORD2; nointerpolation float4 heat : TEXCOORD3; nointerpolation float4 rim : TEXCOORD4;
+    nointerpolation float3 flipbook : TEXCOORD5; };
 v2f vert(appdata v)
 {
     UNITY_SETUP_INSTANCE_ID(v);
@@ -139,10 +145,13 @@ v2f vert(appdata v)
     o.rim = LIBERA_PARAMETER(studio, Rim, v.liberaRow);
     o.time = LIBERA_PARAMETER(libera, ParticleTime, v.liberaRow);
     o.color = LIBERA_PARAMETER(libera, Color, v.liberaRow);
+    o.flipbook = float3(LIBERA_PARAMETER(libera, FlipbookCurrent, v.liberaRow).w, LIBERA_PARAMETER(libera, FlipbookNext, v.liberaRow).z,
+        LIBERA_PARAMETER(libera, FlipbookTime, v.liberaRow).z);
     return o;
 }
 float4 frag(v2f i) : SV_Target
 {
+    if (_LiberaCheckMode > 3.5) return float4(i.flipbook, 1);
     if (_LiberaCheckMode > 2.5) return float4(i.heat.x, i.rim.y, i.heat.z, 1);
     if (_LiberaCheckMode > 1.5) return float4(i.color.a, i.color.r, 0.5, 1);
     if (_LiberaCheckMode > 0.5) return float4(i.time.x / 8, i.time.y, i.time.z / 8, 1);
@@ -395,13 +404,15 @@ ENDCG } } }
             // The default of every parameter, passed or not, where none is in the effect's list.
             Pixels(item, 3, (at, color) => Near(color, .25f, 1, .75f));
             Pixels(item, 2, (at, color) => Near(color, 1, 0, .5f));
+            if (!sprite) Pixels(item, 4, (at, color) => Near(color, 1, 1, 1));
             if (item.plain)
             {
                 Pixels(item, 1, (at, color) => sprite ? ParticleTime(at, color) : Near(color, 0, 0, 0));
                 return;
             }
             Pixels(item, 0, (at, color) => Glow(at, color) && Math.Abs(color.b - .375f) < .005f);
-            Pixels(item, 1, ParticleTime);
+            if (item.glowOnly) Pixels(item, 1, (at, color) => Near(color, 0, 0, 0));
+            else Pixels(item, 1, ParticleTime);
         }
 
         // The height (and the age) of a particle whose body covers the pixel: at most half a cube from its centre, and in step
@@ -453,7 +464,7 @@ ENDCG } } }
             report += item.name + ", mode " + mode + ": " + lit + " pixels, " + values.Count + " values, " + wrong + " wrong " + first + "\n";
             Check(lit > 4 * 2 * 100 && columns.Count >= 4, item.name + ", mode " + mode + ": the four effects draw (" + lit + " pixels, " + columns.Count + " columns)");
             Check(wrong == 0, item.name + ", mode " + mode + ": " + wrong + " of " + lit + " pixels show other values, the first " + first);
-            if (!item.plain && (mode == 0 && item.shader != "Gone" || mode == 1))
+            if (!item.plain && (mode == 0 && item.shader != "Gone" || mode == 1 && !item.glowOnly))
                 Check(values.Count >= 8, item.name + ", mode " + mode + ": particles show their own values (" + values.Count + ")");
         }
 

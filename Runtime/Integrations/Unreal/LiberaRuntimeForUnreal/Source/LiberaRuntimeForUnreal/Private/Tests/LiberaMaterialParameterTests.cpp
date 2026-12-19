@@ -6,6 +6,7 @@
 // The project's shader file is the fixtures' studio.ush, put into <Project>/LiberaFx/Shaders for the test.
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AssetCompilingManager.h"
+#include "Async/Async.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
@@ -38,6 +39,7 @@
 #include "Render/LiberaSharedMaterials.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
+#include "ShaderCore.h"
 #include "UObject/StrongObjectPtr.h"
 
 #if WITH_EDITOR
@@ -69,8 +71,8 @@ struct FProjectFile
 };
 
 // What a test material shows as its emissive colour.
-enum class EShow { Glow, Defaults, Heat, Time, GlowInVertexStage };
-const TCHAR* const kLbShown[]{TEXT("glow"), TEXT("defaults"), TEXT("heat"), TEXT("time"), TEXT("custom node")};
+enum class EShow { Glow, Defaults, Heat, Time, GlowInVertexStage, Flipbook };
+const TCHAR* const kLbShown[]{TEXT("glow"), TEXT("defaults"), TEXT("heat"), TEXT("time"), TEXT("custom node"), TEXT("flipbook defaults")};
 
 UMaterialExpressionLiberaParameter* AddNode(UMaterial* material, const TCHAR* name)
 {
@@ -125,6 +127,12 @@ UMaterial* Material(EShow show)
     {
         auto* time = AddNode(material, TEXT("libera.params/ParticleTime"));
         ShowScalars(material, time, 2, time, 2, time, 2);
+    }
+    else if (show == EShow::Flipbook)
+    {
+        // Only a sprite has them; on a model each is its default, and these lanes are 1 there.
+        ShowScalars(material, AddNode(material, TEXT("libera.params/FlipbookCurrent")), 4,
+            AddNode(material, TEXT("libera.params/FlipbookNext")), 3, AddNode(material, TEXT("libera.params/FlipbookTime")), 3);
     }
     else
     {
@@ -300,6 +308,7 @@ void CheckPixels(FAutomationTestBase& test, const FShown& shown, EShow show, dou
             tolerance = FVector(0.004, half / 8 + 0.02, 0.004);
             break;
         case EShow::Defaults: expected = FVector(0.5, 1, 0.75); break;
+        case EShow::Flipbook: expected = FVector(1, 1, 1); break;
         case EShow::Heat: expected = FVector(0.25, 0.5, 0.75); break;
         case EShow::Time:
             // Rises at 1 m/s and lives 4 s: age / lifetime is the height over the effect / 4.
@@ -377,6 +386,7 @@ bool FLiberaMaterialParameterPixelTest::RunTest(const FString&)
     constexpr EShow all[]{EShow::Glow, EShow::Defaults, EShow::Heat, EShow::Time, EShow::GlowInVertexStage};
     auto materials = TArray<TStrongObjectPtr<UMaterial>>{};
     for (const auto show : all) materials.Emplace(Material(show));
+    materials.Emplace(Material(EShow::Flipbook));
     if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
     for (auto index = 0; index < materials.Num(); ++index)
         TestEqual(*FString::Printf(TEXT("The %s material compiles"), kLbShown[index]),
@@ -394,7 +404,7 @@ bool FLiberaMaterialParameterPixelTest::RunTest(const FString&)
     struct FCase { const TCHAR* Renderer; const TCHAR* Cvar; int32 Plain; bool bGpu = true; };
     const FCase cases[]{{TEXT("cpu-sprite"), nullptr, 24}, {TEXT("cpu-sprite"), TEXT("libera.Render.BatchDraws"), 24},
         {TEXT("cpu-sprite"), TEXT("Libera.CpuSprites.Gpu"), 21, false},
-        {TEXT("cpu-model"), nullptr, 8}, {TEXT("cpu-model"), TEXT("Libera.CpuModels.Gpu"), 4, false},
+        {TEXT("cpu-model"), nullptr, 4}, {TEXT("cpu-model"), TEXT("Libera.CpuModels.Gpu"), 4, false},
         {TEXT("gpu-sprite"), nullptr, 20}, {TEXT("gpu-model"), nullptr, 4}};
     for (const auto& item : cases)
     {
@@ -424,6 +434,15 @@ bool FLiberaMaterialParameterPixelTest::RunTest(const FString&)
             TestEqual(*(name + TEXT(": as many batches as without parameters")), shown.Batches, plain.Batches);
             TestEqual(*(name + TEXT(": as many effects in them")), shown.Members, plain.Members);
         }
+        // A model's channels 4-15 are nobody's: whatever else it passes, the sprite sheet parameters show their defaults.
+        if (FString(item.Renderer).EndsWith(TEXT("model")))
+            for (const auto* package : {TEXT("plain-"), TEXT("glow-"), TEXT("parameters-")})
+            {
+                auto shown = FShown{};
+                const auto name = label + TEXT(", ") + package + kLbShown[int32(EShow::Flipbook)];
+                if (Show(*this, FPaths::Combine(directory, FString(package) + item.Renderer + TEXT(".lfxp")),
+                        materials[int32(EShow::Flipbook)].Get(), *name, shown)) CheckPixels(*this, shown, EShow::Flipbook, half, *name);
+            }
         if (label == TEXT("cpu-sprite"))
         {
             TestEqual(TEXT("The CPU sprites of four effects are one batch"), plain.Batches, 1);
@@ -454,6 +473,22 @@ bool FLiberaMaterialParameterNameTest::RunTest(const FString&)
     TestTrue(TEXT("Rim's default"), found.Default == FVector4f(0.5f, 1, 0, 1));
     TestEqual(TEXT("Rim's meaning"), found.Meaning, FString(TEXT("Rim light")));
     TestEqual(TEXT("Rim's lanes"), found.Lanes, FString(TEXT("x = width, y = power")));
+
+    // A change that another thread notices first still reaches the shaders: the engine's cached text goes at the next use on
+    // the game thread.
+    auto source = FString{};
+    TestTrue(TEXT("The project's file is a shader source"), LoadShaderSourceFile(TEXT("/LiberaProject/studio.ush"), GMaxRHIShaderPlatform, &source, nullptr));
+    TestFalse(TEXT("unchanged"), source.Contains(TEXT("// noticed")));
+    project.Write(project.Text + TEXT("// noticed\n"));
+    const auto noticed = Async(EAsyncExecution::Thread, []
+    {
+        auto other = LiberaMaterialParameterList::FParameter{};
+        return LiberaMaterialParameterList::Find(TEXT("studio.params/Rim"), other);
+    }).Get();
+    TestEqual(TEXT("Rim is found on another thread"), noticed, FString());
+    TestEqual(TEXT("and on this one"), LiberaMaterialParameterList::Find(TEXT("studio.params/Rim"), found), FString());
+    LoadShaderSourceFile(TEXT("/LiberaProject/studio.ush"), GMaxRHIShaderPlatform, &source, nullptr);
+    TestTrue(TEXT("Shaders get the changed file"), source.Contains(TEXT("// noticed")));
 
     // Compile errors that name the parameter.
     AddExpectedError(TEXT("Failed to compile Material"), EAutomationExpectedErrorFlags::Contains, 0);
