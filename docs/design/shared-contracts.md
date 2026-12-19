@@ -346,7 +346,8 @@ Issues (user, 2026-12-18):
 
 - **#294** (RC前, batch 11, after the rename): the format and engine contract only. That is `pack/op` names in graphs and
   packages, numbers 0..1023 for the built-ins and from 1024 for packs, and the instruction-table hash in packets.
-- **#293**: everything else, at the very end of RC前.
+- **#293**: everything else, split into the small issues #318 to #329, at least one in every batch (user, 2026-12-19; before that: at the
+  very end of RC前).
 
 The user's answers on §10:
 
@@ -499,7 +500,8 @@ as shaders built offline.
 | P4 | CPU twins: `cpu: "graph"` in Converter/Cpu, `cpu/` C++ through the custom node ABI, "GPU only" in the editor preview | yes |
 | P5 | A sample project pack, `docs/extension-sdk.txt`, a site page (EN and JA), MCP descriptions, operator skill | no |
 
-- Size: P1 and P2 are about 4–6 agent days; P3 and P4 together are about 4–6 more.
+- The order is the one of the small issues: the built-ins' data and lookups first (#318, #319), then the contract (#320).
+  #326 tries one project shader operator in one engine before the other two are planned.
 - P1 starts after the batch-10 rename, so the pack code is written once under `Converter/Gpu`. The built-in pack's
   assembly sits beside it (`Converter/Gpu.Nodes/`, assembly `Libera.Nodes.Gpu`).
 - Stage 1a (the instruction table from `Operations.json`) stays the built-in pack's numbering source. Stages 1b (the

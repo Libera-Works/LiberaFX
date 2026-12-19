@@ -1,6 +1,6 @@
 ---
 name: liberafx-design-decisions
-description: The product and design decisions made with the user for LIBERA FX, by area — drawing and Render Graph, runtime and speed, domains (Field, Topology, Point Sets, Attribute), authoring and formats, engines and samples. Read the matching reference before designing, implementing, reviewing or documenting a feature in that area, and record every new decision here the same day.
+description: The product and design decisions made with the user for LIBERA FX, by area — drawing and Render Graph, runtime and speed, domains (Field, Topology, Point Sets, Attribute, extensibility), authoring and formats, engines and samples. Read the matching reference before designing, implementing, reviewing or documenting a feature in that area, and record every new decision here the same day.
 ---
 
 # LIBERA FX design decisions
@@ -13,7 +13,7 @@ These are decisions the user made, not suggestions. A design, an implementation,
 |---|---|
 | Drawing: Render Graph, renderers, matrices, materials, per-view work, sort order, render targets | [references/drawing.md](references/drawing.md) |
 | Runtime and speed: VM, optimizations, determinism, threads, time steps, budget, quality and LOD, spawning | [references/runtime.md](references/runtime.md) |
-| Domains: Field, Topology, Point Sets, Attribute, Constraint, motion graphics | [references/domains.md](references/domains.md) |
+| Domains: Field, Topology, Point Sets, Attribute, Constraint, motion graphics, extensibility | [references/domains.md](references/domains.md) |
 | Authoring and formats: versions, nodes, editor, project settings, engine resources, Live Game, terms | [references/authoring.md](references/authoring.md) |
 | Engines, samples and documentation site | [references/engines-and-samples.md](references/engines-and-samples.md) |
 

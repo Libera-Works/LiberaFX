@@ -2,6 +2,10 @@
 
 The general rules for domains (one job each, connected only through explicit data, contract first) are in `liberafx-new-feature`. Call them **domains**, never "pillars" (2026-12-16).
 
+## Extensibility
+
+- **Extensibility is a domain of its own, although users do not see it** (user, 2026-12-19, #293): how a project adds its own nodes, operators and editor parts is weighed like Field or Topology, not as finishing work at the end. Every batch moves it on by at least one step. Why: the tool is meant to be extended by the projects that use it.
+
 ## Field
 
 - **No Field library files** (2026-12-06). System-provided category nodes (All Libera Particles / Draws / Ribbons / Fields / Fluids) merge every source loaded in the runtime, filtered by hierarchical tags on effects and nodes; no tag registry file. *Why:* effects placed anywhere should cooperate like actors (many actors feeding one central effect), without file and version management.
