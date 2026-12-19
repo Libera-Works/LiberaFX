@@ -3,9 +3,9 @@ namespace LiberaFx.Converter.Gpu;
 /// <summary>When a lowering handler runs; the converter's own steps stay between the stages (GpuCompiler.Lower).</summary>
 internal enum GpuLoweringStage
 {
-    /// <summary>First: the operators that take a Matrix (GpuMatrixLowering).</summary>
+    /// <summary>First: the operators that take a Matrix (GpuMatrixLowering), then the emitter shapes.</summary>
     Early,
-    /// <summary>After the emitter shapes, before constraints and the Orientation default.</summary>
+    /// <summary>After the Spawn shape, before constraints and the Orientation default.</summary>
     Normal,
     /// <summary>Last.</summary>
     Late
@@ -28,6 +28,7 @@ internal sealed class GpuKernelBuilder
     private readonly KernelGraph _kernel;
     private readonly HashSet<string> _used;
     private Dictionary<string, string[]>? _matrixRows;
+    private Dictionary<string, string>? _replacements;
     private int _next;
     public List<GpuNode> Nodes { get; }
 
@@ -53,6 +54,21 @@ internal sealed class GpuKernelBuilder
     {
         Nodes.Add(node);
         return node.Id;
+    }
+
+    /// <summary>Another node takes a replaced node's place under its own id: every reader of the old id reads the new one.</summary>
+    public void Replace(string id, string by) => (_replacements ??= new(StringComparer.Ordinal)).Add(id, by);
+
+    /// <summary>The kernel with what the handler made.</summary>
+    public KernelGraph Build()
+    {
+        if (_replacements is not { } by) return _kernel with { Nodes = Nodes };
+        return _kernel with
+        {
+            Nodes = Nodes.Select(node => node.Inputs.Any(by.ContainsKey)
+                ? node with { Inputs = node.Inputs.Select(id => by.GetValueOrDefault(id, id)).ToList() } : node).ToList(),
+            Writes = _kernel.Writes.Select(write => by.TryGetValue(write.Value, out var value) ? write with { Value = value } : write).ToList()
+        };
     }
 
     /// <summary>Adds a node. The last one of a replaced node takes over its id, so its readers need no rewiring.</summary>
@@ -108,12 +124,20 @@ internal sealed class GpuKernelBuilder
 /// </summary>
 internal static class GpuLowering
 {
-    internal sealed record Registration(GpuLoweringStage Stage, string IdPrefix, IGpuLoweringHandler Handler, params GpuOp[] Operators);
+    internal sealed record Registration(GpuLoweringStage Stage, string IdPrefix, IGpuLoweringHandler Handler, params GpuOp[] Operators)
+    {
+        /// <summary>Whether unconnected inputs become constants before the handler runs.</summary>
+        public bool FillInputs { get; init; } = true;
+    }
 
     internal static IReadOnlyList<Registration> BuiltIn { get; } =
     [
         new(GpuLoweringStage.Early, "__gpuMatrix_", new GpuMatrixLowering.Handler(),
             GpuOp.DecomposeTransform, GpuOp.TransformPoint, GpuOp.TransformDirection),
+        // Not filled: an unconnected size takes the default of the Component or Mul that reads it, as it always did.
+        // (In a kernel with a Matrix value the matrix step always filled every input.)
+        new(GpuLoweringStage.Early, "__gpuShapeNode_", new GpuEmitterShapeLowering.Handler(),
+            GpuOp.EmitterBox, GpuOp.EmitterSphere, GpuOp.EmitterCircle) { FillInputs = false },
         // Operators whose nodes share generated ids or values are one registration.
         new(GpuLoweringStage.Normal, GpuGoalLowering.IdPrefix, new GpuGoalLowering.Handler(),
             GpuOp.Spring, GpuOp.Arrive, GpuOp.ArriveProgress, GpuOp.ArriveColor),
@@ -127,14 +151,6 @@ internal static class GpuLowering
             if (registration.Stage == stage)
                 program = Run(program, registration);
         return program;
-    }
-
-    public static KernelGraph Run(KernelGraph kernel, GpuLoweringStage stage)
-    {
-        foreach (var registration in BuiltIn)
-            if (registration.Stage == stage)
-                kernel = Run(kernel, registration);
-        return kernel;
     }
 
     /// <summary>The handler of one operator (and of the operators registered with it) alone.</summary>
@@ -155,11 +171,12 @@ internal static class GpuLowering
     {
         if (!Uses(kernel, registration)) return kernel;
         // Unconnected inputs become their inline constants first, as the register compiler would.
-        if (kernel.Nodes.Any(node => node.Inputs.Count > 0 && registration.Operators.Contains(node.Op)))
+        if ((registration.FillInputs || kernel.Nodes.Any(node => node.Type == GpuType.Matrix)) &&
+            kernel.Nodes.Any(node => node.Inputs.Count > 0 && registration.Operators.Contains(node.Op)))
             kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
         var replaced = kernel.Nodes.Where(node => registration.Operators.Contains(node.Op)).ToArray();
         var builder = new GpuKernelBuilder(kernel, registration.IdPrefix, kernel.Nodes.Where(node => !registration.Operators.Contains(node.Op)));
         registration.Handler.Lower(builder, replaced);
-        return kernel with { Nodes = builder.Nodes };
+        return builder.Build();
     }
 }

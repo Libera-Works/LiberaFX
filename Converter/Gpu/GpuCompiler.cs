@@ -108,7 +108,8 @@ public static class GpuCompiler
     public static GpuProgram Lower(GpuProgram program)
     {
         // The steps of the converter itself stand here; those of single operators are handlers (GpuLowering).
-        program = GpuEmitterShapeLowering.Lower(GpuMatrixLowering.Lower(program));
+        program = GpuMatrixLowering.RemoveMatrices(GpuLowering.Run(program, GpuLoweringStage.Early));
+        program = GpuEmitterShapeLowering.LowerSpawnShape(program);
         program = GpuLowering.Run(GpuGoalLowering.Record(program), GpuLoweringStage.Normal);
         program = GpuOrientation.Lower(GpuConstraints.Lower(program));
         return GpuLowering.Run(program, GpuLoweringStage.Late);

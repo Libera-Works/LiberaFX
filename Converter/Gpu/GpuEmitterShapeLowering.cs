@@ -1,18 +1,17 @@
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
-/// Lowers authored Spawn emitter shapes to the existing typed math and Random operations.
+/// Emitter shapes as existing typed math and Random operations: the Spawn step's shape setting (a step of the converter) and the
+/// operators Emitter Box, Sphere and Circle (a lowering handler).
 /// The authoring JSON remains intact; generated nodes exist only in the compiled snapshot.
 /// </summary>
 internal static class GpuEmitterShapeLowering
 {
     private const double Tau = Math.PI * 2;
-    private delegate GpuNode AddNode(GpuOp op, GpuType type, params string[] inputs);
-    private delegate GpuNode ConstantNode(GpuType type, params double[] values);
 
-    public static GpuProgram Lower(GpuProgram program)
+    /// <summary>Moves the Spawn position into the Spawn step's shape, and into the emitter's frame when the program asks for it.</summary>
+    public static GpuProgram LowerSpawnShape(GpuProgram program)
     {
-        program = LowerShapeNodes(program);
         var spawn = program.Flow.SingleOrDefault(flow => flow.Kind == FlowKind.Spawn);
         if (spawn is null || !program.TransformEmitterShape && spawn.SpawnShape is not { Kind: not GpuSpawnShapeKind.Point }) return program;
         var shape = spawn.SpawnShape ?? new GpuSpawnShapeSettings();
@@ -20,236 +19,104 @@ internal static class GpuEmitterShapeLowering
         var kernelIndex = program.Kernels.FindIndex(kernel => kernel.Id == spawn.Kernel);
         if (kernelIndex < 0) return program;
         var kernel = program.Kernels[kernelIndex];
-        var nodes = kernel.Nodes.ToList();
         var writes = kernel.Writes.ToList();
-        var usedIds = nodes.Select(node => node.Id).Concat(writes.Select(write => write.Id))
-            .ToHashSet(StringComparer.Ordinal);
-        var nextId = 0;
-        string Id()
-        {
-            string value;
-            do value = $"__gpuShape_{nextId++}";
-            while (!usedIds.Add(value));
-            return value;
-        }
-        GpuNode Add(GpuOp op, GpuType type, params string[] inputs)
-        {
-            var node = new GpuNode { Id = Id(), Op = op, Type = type, Inputs = inputs.ToList() };
-            nodes.Add(node);
-            return node;
-        }
-        GpuNode Constant(GpuType type, params double[] values)
-        {
-            var node = new GpuNode { Id = Id(), Op = GpuOp.Constant, Type = type, Value = values.ToList() };
-            nodes.Add(node);
-            return node;
-        }
-        GpuNode Random(int index, GpuNode seed) => CreateRandom(index, seed, Add, Constant);
-
-        var seed = Add(GpuOp.ReadAttribute, GpuType.UInt);
-        nodes[^1] = nodes[^1] with { Attribute = "Seed" };
+        var b = new GpuKernelBuilder(kernel, "__gpuShape_");
+        var seed = Seed(b);
         var offset = shape.Kind switch
         {
-            GpuSpawnShapeKind.Point => Constant(GpuType.Float3, 0, 0, 0),
-            GpuSpawnShapeKind.Box => BoxOffset(shape, seed, Random, Add, Constant),
-            GpuSpawnShapeKind.Sphere => SphereOffset(shape, seed, Random, Add, Constant),
-            GpuSpawnShapeKind.Circle => CircleOffset(shape, seed, Random, Add, Constant),
+            GpuSpawnShapeKind.Point => b.Constant(GpuType.Float3, 0, 0, 0),
+            GpuSpawnShapeKind.Box => Box(b, [b.Constant(shape.HalfExtents[0]), b.Constant(shape.HalfExtents[1]), b.Constant(shape.HalfExtents[2])], seed),
+            GpuSpawnShapeKind.Sphere => Sphere(b, b.Constant(shape.Radius), seed),
+            GpuSpawnShapeKind.Circle => Circle(b, b.Constant(shape.Radius), seed),
             _ => throw new InvalidOperationException("Unsupported emitter shape.")
         };
         var positionWriteIndex = writes.FindIndex(write => write.Attribute == "Position");
-        var position = positionWriteIndex >= 0
-            ? writes[positionWriteIndex].Value
-            : Add(GpuOp.ReadUniform, GpuType.Float3).Id;
-        if (positionWriteIndex < 0)
-            nodes[^1] = nodes[^1] with { Uniform = "emitterPosition" };
-        var positioned = Add(GpuOp.Add, GpuType.Float3, position, offset.Id);
+        var position = positionWriteIndex >= 0 ? writes[positionWriteIndex].Value : b.Uniform("emitterPosition", GpuType.Float3);
+        var positioned = b.Vector(GpuOp.Add, position, offset);
         if (program.TransformEmitterShape)
         {
-            var components = new List<string>();
-            for (var i = 0; i < 3; i++)
-            {
-                var component = Add(GpuOp.Component, GpuType.Float, positioned.Id);
-                nodes[^1] = component with { ComponentIndex = i };
-                components.Add(component.Id);
-            }
-            components.Add(Constant(GpuType.Float, 1).Id);
-            var point = Add(GpuOp.Compose, GpuType.Float4, components.ToArray());
-            var transformed = new List<string>();
-            for (var i = 0; i < 3; i++)
-            {
-                var row = Add(GpuOp.ReadUniform, GpuType.Float4);
-                nodes[^1] = row with { Uniform = "emitterRow" + i };
-                transformed.Add(Add(GpuOp.Dot, GpuType.Float, row.Id, point.Id).Id);
-            }
-            positioned = Add(GpuOp.Compose, GpuType.Float3, transformed.ToArray());
+            var point = b.Add(GpuOp.Compose, GpuType.Float4,
+                [b.Component(positioned, 0), b.Component(positioned, 1), b.Component(positioned, 2), b.Constant(1)]);
+            string Row(int index) => b.Float(GpuOp.Dot, b.Uniform("emitterRow" + index, GpuType.Float4), point);
+            positioned = b.Vector(GpuOp.Compose, Row(0), Row(1), Row(2));
         }
         if (positionWriteIndex >= 0)
-            writes[positionWriteIndex] = writes[positionWriteIndex] with { Value = positioned.Id };
+            writes[positionWriteIndex] = writes[positionWriteIndex] with { Value = positioned };
         else
-            writes.Add(new AttributeWrite(Id(), "Position", positioned.Id));
+            writes.Add(new AttributeWrite(b.Id(), "Position", positioned));
 
         var kernels = program.Kernels.ToList();
-        kernels[kernelIndex] = kernel with { Nodes = nodes, Writes = writes };
+        kernels[kernelIndex] = kernel with { Nodes = b.Nodes, Writes = writes };
         return program with { Kernels = kernels };
     }
 
-    private static GpuProgram LowerShapeNodes(GpuProgram program)
+    internal sealed class Handler : IGpuLoweringHandler
     {
-        if (!program.Kernels.Any(k => k.Nodes.Any(n => n.Op is GpuOp.EmitterBox or GpuOp.EmitterSphere or GpuOp.EmitterCircle)))
-            return program;
-        var kernels = program.Kernels.ToList();
-        for (var k = 0; k < kernels.Count; k++)
+        public void Lower(GpuKernelBuilder kernel, IReadOnlyList<GpuNode> nodes)
         {
-            var kernel = kernels[k];
-            if (!kernel.Nodes.Any(n => n.Op is GpuOp.EmitterBox or GpuOp.EmitterSphere or GpuOp.EmitterCircle))
-                continue;
-            var nodes = kernel.Nodes.ToList();
-            var writes = kernel.Writes.ToList();
-            var usedIds = nodes.Select(n => n.Id).Concat(writes.Select(w => w.Id)).ToHashSet(StringComparer.Ordinal);
-            var nextId = 0;
-            string Id()
+            var seed = Seed(kernel);
+            foreach (var node in nodes)
             {
-                string value;
-                do value = $"__gpuShapeNode_{nextId++}";
-                while (!usedIds.Add(value));
-                return value;
-            }
-            GpuNode Add(GpuOp op, GpuType type, params string[] inputs)
-            {
-                var node = new GpuNode { Id = Id(), Op = op, Type = type, Inputs = inputs.ToList() };
-                nodes.Add(node);
-                return node;
-            }
-            GpuNode Constant(GpuType type, params double[] values)
-            {
-                var node = new GpuNode { Id = Id(), Op = GpuOp.Constant, Type = type, Value = values.ToList() };
-                nodes.Add(node);
-                return node;
-            }
-            GpuNode Random(int index, GpuNode seed) => CreateRandom(index, seed, Add, Constant);
-
-            var replacements = new Dictionary<string, string>(StringComparer.Ordinal);
-            var seedNode = new GpuNode { Id = Id(), Op = GpuOp.ReadAttribute, Type = GpuType.UInt, Attribute = "Seed" };
-            nodes.Add(seedNode);
-
-            foreach (var shapeNode in kernel.Nodes.Where(n => n.Op is GpuOp.EmitterBox or GpuOp.EmitterSphere or GpuOp.EmitterCircle))
-            {
-                var inputId = shapeNode.Inputs.Count > 0 ? shapeNode.Inputs[0] : "";
-                GpuNode offset;
-                if (shapeNode.Op == GpuOp.EmitterBox)
+                var size = node.Inputs.Count > 0 ? node.Inputs[0] : "";
+                // The result keeps its generated id: the authored id would give the instructions another order.
+                kernel.Replace(node.Id, node.Op switch
                 {
-                    var ext = new string[3];
-                    for (var axis = 0; axis < 3; axis++)
-                    {
-                        var comp = new GpuNode
-                        {
-                            Id = Id(), Op = GpuOp.Component, Type = GpuType.Float,
-                            Inputs = [inputId], ComponentIndex = axis
-                        };
-                        nodes.Add(comp);
-                        ext[axis] = comp.Id;
-                    }
-                    offset = BoxOffsetByIds(ext, seedNode, Random, Add, Constant);
-                }
-                else if (shapeNode.Op == GpuOp.EmitterSphere)
-                    offset = SphereOffsetById(inputId, seedNode, Random, Add, Constant);
-                else
-                    offset = CircleOffsetById(inputId, seedNode, Random, Add, Constant);
-
-                replacements[shapeNode.Id] = offset.Id;
-                nodes.RemoveAll(n => n.Id == shapeNode.Id);
+                    GpuOp.EmitterBox => Box(kernel, [kernel.Component(size, 0), kernel.Component(size, 1), kernel.Component(size, 2)], seed),
+                    GpuOp.EmitterSphere => Sphere(kernel, size, seed),
+                    _ => Circle(kernel, size, seed)
+                });
             }
-
-            for (var i = 0; i < nodes.Count; i++)
-            {
-                if (nodes[i].Inputs.Any(replacements.ContainsKey))
-                    nodes[i] = nodes[i] with { Inputs = nodes[i].Inputs.Select(id => replacements.GetValueOrDefault(id, id)).ToList() };
-            }
-            for (var i = 0; i < writes.Count; i++)
-            {
-                if (replacements.TryGetValue(writes[i].Value, out var newId))
-                    writes[i] = writes[i] with { Value = newId };
-            }
-            kernels[k] = kernel with { Nodes = nodes, Writes = writes };
         }
-        return program with { Kernels = kernels };
     }
+
+    private static string Seed(GpuKernelBuilder b) =>
+        b.Add(new GpuNode { Id = b.Id(), Op = GpuOp.ReadAttribute, Type = GpuType.UInt, Attribute = "Seed" });
 
     // #213: the particle's Seed with the reserved shape sample and the stream, as the CPU's emitter shapes.
-    private static GpuNode CreateRandom(int stream, GpuNode seed, AddNode add, ConstantNode constant) =>
-        add(GpuOp.Random, GpuType.Float, seed.Id, constant(GpuType.UInt, GpuRandom.ShapeSample).Id,
-            constant(GpuType.UInt, (uint)stream).Id);
-
-    private static GpuNode BoxOffset(GpuSpawnShapeSettings shape, GpuNode seed,
-        Func<int, GpuNode, GpuNode> random, AddNode add, ConstantNode constant) =>
-        BoxOffsetByIds(
-            [
-                constant(GpuType.Float, shape.HalfExtents[0]).Id,
-                constant(GpuType.Float, shape.HalfExtents[1]).Id,
-                constant(GpuType.Float, shape.HalfExtents[2]).Id
-            ],
-            seed, random, add, constant);
-
-    private static GpuNode BoxOffsetByIds(string[] halfExtentIds, GpuNode seed,
-        Func<int, GpuNode, GpuNode> random, AddNode add, ConstantNode constant)
+    private static string Random(GpuKernelBuilder b, string seed, int stream)
     {
-        var coordinates = new List<string>(3);
+        var sample = b.Constant(GpuType.UInt, GpuRandom.ShapeSample);
+        return b.Float(GpuOp.Random, seed, sample, b.Constant(GpuType.UInt, (uint)stream));
+    }
+
+    private static string Box(GpuKernelBuilder b, string[] halfExtents, string seed)
+    {
+        var coordinates = new string[3];
         for (var axis = 0; axis < 3; axis++)
         {
-            var unit = random(axis, seed);
-            var doubled = add(GpuOp.Mul, GpuType.Float, [unit.Id, constant(GpuType.Float, 2).Id]);
-            var centered = add(GpuOp.Sub, GpuType.Float, [doubled.Id, constant(GpuType.Float, 1).Id]);
-            var scaled = add(GpuOp.Mul, GpuType.Float, [centered.Id, halfExtentIds[axis]]);
-            coordinates.Add(scaled.Id);
+            var unit = Random(b, seed, axis);
+            var doubled = b.Float(GpuOp.Mul, unit, b.Constant(2));
+            var centered = b.Float(GpuOp.Sub, doubled, b.Constant(1));
+            coordinates[axis] = b.Float(GpuOp.Mul, centered, halfExtents[axis]);
         }
-        return add(GpuOp.Compose, GpuType.Float3, coordinates.ToArray());
+        return b.Vector(GpuOp.Compose, coordinates);
     }
 
-    private static GpuNode SphereOffset(GpuSpawnShapeSettings shape, GpuNode seed,
-        Func<int, GpuNode, GpuNode> random, AddNode add, ConstantNode constant) =>
-        SphereOffsetById(constant(GpuType.Float, shape.Radius).Id, seed, random, add, constant);
-
-    private static GpuNode SphereOffsetById(string radiusId, GpuNode seed,
-        Func<int, GpuNode, GpuNode> random, AddNode add, ConstantNode constant)
+    private static string Sphere(GpuKernelBuilder b, string size, string seed)
     {
         // The CPU's randomSpherePoint: z from stream 0, the angle from stream 1, the radius from stream 2.
-        var zSample = random(0, seed);
-        var angleSample = random(1, seed);
-        var radialSample = random(2, seed);
-        var third = constant(GpuType.Float, 1d / 3d);
-        var unitRadius = add(GpuOp.Pow, GpuType.Float, [radialSample.Id, third.Id]);
-        var radius = add(GpuOp.Mul, GpuType.Float, [unitRadius.Id, radiusId]);
-        var z = add(GpuOp.Sub, GpuType.Float,
-            [add(GpuOp.Mul, GpuType.Float, [constant(GpuType.Float, 2).Id, zSample.Id]).Id,
-                constant(GpuType.Float, 1).Id]);
-        var zSquared = add(GpuOp.Mul, GpuType.Float, [z.Id, z.Id]);
-        var radialSquared = add(GpuOp.Sub, GpuType.Float, [constant(GpuType.Float, 1).Id, zSquared.Id]);
-        var radial = add(GpuOp.Sqrt, GpuType.Float,
-            [add(GpuOp.Max, GpuType.Float, [radialSquared.Id, constant(GpuType.Float, 0).Id]).Id]);
-        var angle = add(GpuOp.Mul, GpuType.Float,
-            [angleSample.Id, constant(GpuType.Float, Tau).Id]);
-        var cosine = add(GpuOp.Cos, GpuType.Float, [angle.Id]);
-        var sine = add(GpuOp.Sin, GpuType.Float, [angle.Id]);
-        var x = add(GpuOp.Mul, GpuType.Float, [cosine.Id, radial.Id]);
-        var y = add(GpuOp.Mul, GpuType.Float, [sine.Id, radial.Id]);
-        var direction = add(GpuOp.Compose, GpuType.Float3, [x.Id, y.Id, z.Id]);
-        return add(GpuOp.Mul, GpuType.Float3, [direction.Id, radius.Id]);
+        var zSample = Random(b, seed, 0);
+        var angleSample = Random(b, seed, 1);
+        var radialSample = Random(b, seed, 2);
+        var unitRadius = b.Float(GpuOp.Pow, radialSample, b.Constant(1d / 3d));
+        var radius = b.Float(GpuOp.Mul, unitRadius, size);
+        var z = b.Float(GpuOp.Sub, b.Float(GpuOp.Mul, b.Constant(2), zSample), b.Constant(1));
+        var zSquared = b.Float(GpuOp.Mul, z, z);
+        var radialSquared = b.Float(GpuOp.Sub, b.Constant(1), zSquared);
+        var radial = b.Float(GpuOp.Sqrt, b.Float(GpuOp.Max, radialSquared, b.Constant(0)));
+        var angle = b.Float(GpuOp.Mul, angleSample, b.Constant(Tau));
+        var cosine = b.Float(GpuOp.Cos, angle);
+        var sine = b.Float(GpuOp.Sin, angle);
+        var x = b.Float(GpuOp.Mul, cosine, radial);
+        var y = b.Float(GpuOp.Mul, sine, radial);
+        return b.Vector(GpuOp.Mul, b.Vector(GpuOp.Compose, x, y, z), radius);
     }
 
-    private static GpuNode CircleOffset(GpuSpawnShapeSettings shape, GpuNode seed,
-        Func<int, GpuNode, GpuNode> random, AddNode add, ConstantNode constant) =>
-        CircleOffsetById(constant(GpuType.Float, shape.Radius).Id, seed, random, add, constant);
-
-    private static GpuNode CircleOffsetById(string radiusId, GpuNode seed,
-        Func<int, GpuNode, GpuNode> random, AddNode add, ConstantNode constant)
+    private static string Circle(GpuKernelBuilder b, string size, string seed)
     {
-        var angle = add(GpuOp.Mul, GpuType.Float,
-            [random(0, seed).Id, constant(GpuType.Float, Tau).Id]);
-        var x = add(GpuOp.Mul, GpuType.Float,
-            [add(GpuOp.Cos, GpuType.Float, [angle.Id]).Id, radiusId]);
-        var y = add(GpuOp.Mul, GpuType.Float,
-            [add(GpuOp.Sin, GpuType.Float, [angle.Id]).Id, radiusId]);
-        return add(GpuOp.Compose, GpuType.Float3,
-            [x.Id, y.Id, constant(GpuType.Float, 0).Id]);
+        var angle = b.Float(GpuOp.Mul, Random(b, seed, 0), b.Constant(Tau));
+        var x = b.Float(GpuOp.Mul, b.Float(GpuOp.Cos, angle), size);
+        var y = b.Float(GpuOp.Mul, b.Float(GpuOp.Sin, angle), size);
+        return b.Vector(GpuOp.Compose, x, y, b.Constant(0));
     }
 }

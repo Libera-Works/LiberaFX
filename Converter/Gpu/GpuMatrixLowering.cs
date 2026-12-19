@@ -16,23 +16,19 @@ namespace LiberaFx.Converter.Gpu;
 /// </summary>
 public static class GpuMatrixLowering
 {
-    public static bool UsesMatrix(KernelGraph kernel) =>
-        kernel.Nodes.Any(node => node.Type == GpuType.Matrix || node.Op is GpuOp.TransformPoint or GpuOp.TransformDirection ||
-            node.Op == GpuOp.DecomposeTransform && node.Inputs.Count == 1);
+    /// <summary>
+    /// After the handlers, which have taken the rows they need (<see cref="GpuKernelBuilder.MatrixRows"/>): no Matrix is left, and nothing
+    /// else may read one.
+    /// </summary>
+    internal static GpuProgram RemoveMatrices(GpuProgram program) =>
+        program.Kernels.Any(kernel => kernel.Nodes.Any(node => node.Type == GpuType.Matrix))
+            ? program with { Kernels = program.Kernels.Select(RemoveMatrices).ToList() }
+            : program;
 
-    public static GpuProgram Lower(GpuProgram program)
-    {
-        if (!program.Kernels.Any(UsesMatrix)) return program;
-        return program with { Kernels = program.Kernels.Select(LowerKernel).ToList() };
-    }
-
-    public static KernelGraph LowerKernel(KernelGraph kernel) =>
-        UsesMatrix(kernel) ? RemoveMatrices(GpuLowering.Run(kernel, GpuLoweringStage.Early)) : kernel;
-
-    /// <summary>The handlers have taken the rows they need (<see cref="GpuKernelBuilder.MatrixRows"/>); nothing else may read a Matrix.</summary>
     private static KernelGraph RemoveMatrices(KernelGraph kernel)
     {
         var matrices = kernel.Nodes.Where(node => node.Type == GpuType.Matrix).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        if (matrices.Count == 0) return kernel;
         var nodes = kernel.Nodes.Where(node => node.Type != GpuType.Matrix).ToList();
         if (nodes.Any(node => node.Inputs.Any(matrices.Contains)))
             throw new GpuValidationException([new("MatrixInput", "A Matrix value is read by an operation that does not take one.", kernel.Id)]);
