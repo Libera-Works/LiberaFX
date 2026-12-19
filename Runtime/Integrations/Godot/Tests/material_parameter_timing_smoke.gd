@@ -5,11 +5,11 @@ extends SceneTree
 # and with them (parameters-*: a ShaderMaterial that reads three). Wall-clock ms per frame, vsync off. The milliseconds
 # count only from a run under the measure lock; outside it the smoke checks only that every case plays. A build from before
 # the parameters (no parameters.gdshaderinc) times the plain cases alone.
+# Arguments after "--" narrow it: kinds=plain renderers=gpu-sprite,gpu-model gpu=10,100 seconds=3 frames=1500 rounds=3.
+# Comparing two builds: the same kinds in both, and at least one second of warm-up, because the GPU's clock rises slowly.
 const MATERIAL := "/Game/LiberaTests/M_Parameters"
 const CUBE := "/Engine/BasicShapes/Cube.Cube"
 const WARMUP := 240
-const FRAMES := 240
-const ROUNDS := 3
 const PLAIN := "shader_type spatial;
 render_mode unshaded, cull_disabled;
 void fragment() { ALBEDO = vec3(0.2, 0.4, 0.8); }
@@ -25,6 +25,7 @@ void fragment() { ALBEDO = shown; }
 "
 
 var failures := 0
+var options := {"kinds": "plain,parameters", "renderers": "cpu-sprite,cpu-model,gpu-sprite,gpu-model", "gpu": "10", "seconds": "0", "frames": "240", "rounds": "3"}
 
 
 func _initialize() -> void:
@@ -76,6 +77,30 @@ func measure(players: Array, frames: int) -> Vector2:
 	return Vector2(Time.get_ticks_usec() - start, advance) / 1000.0 / frames
 
 
+func time_case(kind: String, renderer: String, count: int) -> bool:
+	var players := make_players(kind + "-" + renderer, count)
+	if players.is_empty():
+		return false
+	var started := Time.get_ticks_msec()
+	await measure(players, WARMUP)
+	while Time.get_ticks_msec() - started < float(options.seconds) * 1000.0:
+		await measure(players, 60)
+	var rounds := PackedStringArray()
+	var sum := Vector2.ZERO
+	for round in int(options.rounds):
+		var result := await measure(players, int(options.frames))
+		sum += result / int(options.rounds)
+		rounds.append("%.3f" % result.x)
+	print("material_parameter_timing: %s-%s x %d: frame ms %.3f (rounds %s); advance_together ms %.3f" %
+		[kind, renderer, count, sum.x, " ".join(rounds), sum.y])
+	for player in players:
+		player.stop()
+		player.get_parent().queue_free()
+	for frame in 8:
+		await process_frame
+	return true
+
+
 func run() -> void:
 	const EXTENSION = "res://liberafx.gdextension"
 	if not GDExtensionManager.is_extension_loaded(EXTENSION):
@@ -83,35 +108,24 @@ func run() -> void:
 			push_error("FAIL: extension library not loaded")
 			quit(1)
 			return
+	for argument in OS.get_cmdline_user_args():
+		var pair := argument.split("=")
+		if check(pair.size() == 2 and options.has(pair[0]), "unknown argument " + argument):
+			options[pair[0]] = pair[1]
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.look_at_from_position(Vector3(0, 12, 18), Vector3(0, 0, -8))
 	camera.make_current()
-	var kinds := ["plain"]
-	if FileAccess.file_exists("res://addons/liberafx/shaders/params/parameters.gdshaderinc"):
-		kinds.append("parameters")
-	for renderer in ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"]:
-		var count := 10 if renderer.begins_with("gpu") else 200
-		for kind: String in kinds:
-			var players := make_players(kind + "-" + renderer, count)
-			if players.is_empty():
-				quit(1)
-				return
-			await measure(players, WARMUP)
-			var rounds := PackedStringArray()
-			var sum := Vector2.ZERO
-			for round in ROUNDS:
-				var result := await measure(players, FRAMES)
-				sum += result / ROUNDS
-				rounds.append("%.3f" % result.x)
-			print("material_parameter_timing: %s-%s x %d: frame ms %.3f (rounds %s); advance_together ms %.3f" %
-				[kind, renderer, count, sum.x, " ".join(rounds), sum.y])
-			for player in players:
-				player.stop()
-				player.get_parent().queue_free()
-			for frame in 8:
-				await process_frame
+	var kinds: PackedStringArray = options.kinds.split(",")
+	if not FileAccess.file_exists("res://addons/liberafx/shaders/params/parameters.gdshaderinc"):
+		kinds = PackedStringArray(["plain"])
+	for renderer: String in options.renderers.split(","):
+		for count: String in (options.gpu if renderer.begins_with("gpu") else "200").split(","):
+			for kind in kinds:
+				if not await time_case(kind, renderer, int(count)):
+					quit(1)
+					return
 	if failures == 0:
 		print("PASS: material parameter timing")
 	quit(0 if failures == 0 else 1)
