@@ -13,7 +13,7 @@ source of truth serves:
 - the placement check (`GraphWorkspaceViewModel.SpawnPlacementError`);
 - the compilers: `NodeAvailability.RequireUsable` at the start of the document compile, `RenderGraphSchema.RequireUsable`
   in every Render Graph lowering, the GPU Custom Topology check; the GPU Render Graph compiler's allow-list is now the
-  definitions (the switch in `GpuRenderGraph.cs` only translates);
+  definitions (the table in `GpuRenderGraph.Nodes.cs` and `renderNodes` in `operators.json` only translate);
 - the documentation: the "Usable in" line of every node in the node reference (`Tools/Generate-NodeReference.py`) and
   the generated GPU Render Graph list in `docs/site/render-graph.md` (`Tools/Write-NodeAvailability.py`).
 
