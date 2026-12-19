@@ -1,4 +1,5 @@
 #include "GeometryPlanInternal.h"
+#include <atomic>
 #include <mutex>
 #include <new>
 #include <unordered_map>
@@ -40,7 +41,7 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
         if (mesh.topology && plan.layout.nodes[i].mapping != Mapping::Same)
         {
             const auto& t = *mesh.topology;
-            bytes += (t.indices.size() + t.welds.size() + t.normalGroups.size() + t.triangleParity.size()) * 4 +
+            bytes += (t.indices.size() + t.welds.size() + t.normalGroups.size()) * 4 +
                 vectorBytes(*mesh.uvs) + vectorBytes(mesh.stage.edges) + vectorBytes(mesh.stage.edgeTriangles) +
                 vectorBytes(mesh.points) + vectorBytes(mesh.triangles) + mesh.samples.size() * sizeof(model::SourceSample);
         }
@@ -52,6 +53,9 @@ static auto failureOf(Result status, std::uint32_t step) -> Failure
 {
     return {status == Result::NonFinite ? Problem::NotFinite : Problem::Parameters, step};
 }
+
+// Engines find the meshes they made by a plan's id.
+static auto nextId = std::atomic<std::uint64_t>{1};
 
 static auto build(const Step* steps, std::uint32_t count, const Limits& limits, Failure& failure,
     std::shared_ptr<const PlanData>& result) -> Result
@@ -109,7 +113,7 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
             plan->meshes[i] = {};
         }
     }
-    plan->id = model::nextDefinitionId();
+    plan->id = nextId.fetch_add(1, std::memory_order_relaxed);
     plan->bytes = planBytes(*plan);
     result = std::move(plan);
     return Result::Ok;
@@ -229,7 +233,7 @@ static void allocateInstance(InstanceData& data)
             continue;
         }
         const auto& topology = *plan.meshes[i].topology;
-        const auto triangles = topology.triangleParity.size();
+        const auto triangles = topology.triangles();
         data.buffers[i].positions.resize(node.writesPositions && node.changesPositions ? topology.vertexCount : 0);
         data.buffers[i].flips.resize(node.writesFlips && node.changesFlips ? triangles : 0);
         for (auto group = 0u; group < kLbMaxGeometryGroups; ++group)
@@ -524,7 +528,7 @@ Group Instance::group(std::uint32_t number) const noexcept
         const auto& topology = *data_->plan->meshes[result].topology;
         const auto onTriangles = has(node.triangleGroups, number);
         out.values = has(data_->ownGroups, number) ? data_->groups[number].data() : data_->plan->values[result].groups[number];
-        out.count = static_cast<std::uint32_t>(onTriangles ? topology.triangleParity.size() : topology.vertexCount);
+        out.count = onTriangles ? topology.triangles() : topology.vertexCount;
         out.domain = onTriangles ? GroupDomain::Triangle : GroupDomain::Point;
     }
     return out;

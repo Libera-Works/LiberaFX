@@ -62,11 +62,9 @@ enum {
 
 #pragma pack(push, 8)
 /* Canonical local coordinates are Y-up. Angles in recipes are degrees.
-   Topology fields (shape, segment counts, flags, modifier kind/count/flags)
-   cannot change through evaluate: create a new definition for those edits.
-   ANIMATED_BASE and per-modifier ANIMATED mark continuous input owners.
-   Other recipe values are immutable until a new create. Pure draw-pivot
-   changes may be evaluated without rewriting unaffected geometry. */
+   Shape, segment counts, flags and a modifier's kind and count are fixed when
+   a plan is created. ANIMATED_BASE and a modifier's ANIMATED mark the numbers
+   that may change while playing (liberafx/LbGeometryPlan.h). */
 typedef struct LiberaProceduralModelDescriptor {
     uint32_t version, shape, segmentsU, segmentsV;
     float size[3];
@@ -94,11 +92,9 @@ typedef struct LiberaProceduralModelVertex {
     float position[3], normal[3], tangent[4], uv[2], uv2[2], color[4];
 } LiberaProceduralModelVertex;
 
-typedef struct LiberaProceduralModelCounts {
-    uint32_t vertices, indices;
-    uint64_t retainedBytes;
-} LiberaProceduralModelCounts;
-
+/* The arrays belong to the instance and are valid until its next evaluate or
+   release: copy them before giving them to asynchronous engine work. Positions
+   are in source coordinates; apply -pivot exactly once, in the draw transform. */
 typedef struct LiberaProceduralModelView {
     const LiberaProceduralModelVertex* vertices;
     const uint32_t* indices;
@@ -106,66 +102,10 @@ typedef struct LiberaProceduralModelView {
     uint64_t definitionId, vertexRevision, indexRevision;
     float boundsMin[3], boundsMax[3], pivot[3];
 } LiberaProceduralModelView;
-
-typedef struct LiberaProceduralModelStats {
-    uint64_t topologyBuilds, vertexEvaluations, skippedEvaluations;
-    uint64_t capacityGrowths, retainedBytes, sharedDefinitionBytes;
-    double lastEvaluationMicroseconds, maximumEvaluationMicroseconds;
-} LiberaProceduralModelStats;
 #pragma pack(pop)
 
-typedef struct LiberaProceduralModelInstance LiberaProceduralModelInstance;
-
-/* Validation/prediction has no engine dependency and never allocates geometry.
-   Counts are safe upper bounds (UV seams can reduce physical solidify borders).
-   It rejects excessive intermediate growth as well as the final result. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_predict(
-    const LiberaProceduralModelDescriptor* descriptor,
-    const LiberaProceduralModelModifier* modifiers, uint32_t modifierCount,
-    LiberaProceduralModelCounts* counts);
-
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_create(
-    const LiberaProceduralModelDescriptor* descriptor,
-    const LiberaProceduralModelModifier* modifiers, uint32_t modifierCount,
-    LiberaProceduralModelInstance** instance);
-
-/* Clones share immutable definitions/static data. Mutable evaluation state is
-   private to the clone, so stopping one scope cannot invalidate another. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_clone(
-    const LiberaProceduralModelInstance* source, LiberaProceduralModelInstance** instance);
-
-/* No topology/buffer growth on successful warm evaluation. Time is finite
-   effect-local seconds, preserving pause/seek behavior. changed is a bitmask.
-   Failure is atomic: previously published geometry remains valid. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_evaluate(
-    LiberaProceduralModelInstance* instance,
-    const LiberaProceduralModelDescriptor* descriptor,
-    const LiberaProceduralModelModifier* modifiers, uint32_t modifierCount,
-    double time, uint32_t* changed);
-
-/* Borrowed arrays are valid until this instance's next evaluate/release.
-   The host must consume/copy them before submitting asynchronous engine work.
-   Positions remain in source coordinates; apply -view.pivot exactly once in
-   the draw transform. Do not subtract it again from the uploaded vertices. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_view(
-    const LiberaProceduralModelInstance* instance, LiberaProceduralModelView* view);
-
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_stats(
-    const LiberaProceduralModelInstance* instance, LiberaProceduralModelStats* stats);
-
-/* Blittable-array copies for managed adapters that cannot borrow native arrays.
-   No recomputation/allocation occurs. Insufficient capacity changes no output. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_copy_vertices(
-    const LiberaProceduralModelInstance* instance,
-    LiberaProceduralModelVertex* vertices, uint32_t vertexCapacity);
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_copy_indices(
-    const LiberaProceduralModelInstance* instance, uint32_t* indices, uint32_t indexCapacity);
-
-LIBERA_PROCEDURAL_API void LIBERA_INTEROP_CALL libera_procedural_model_release(
-    LiberaProceduralModelInstance* instance);
-
 /* #192: a model from its LFGP packet (docs/design/geometry-plan.md), for hosts without C++. C++ code uses
-   liberafx/LbGeometryPlan.h. The view is valid until the next evaluate or release. One thread at a time. */
+   liberafx/LbGeometryPlan.h. One thread at a time. */
 typedef struct LiberaGeometryPlanInstance LiberaGeometryPlanInstance;
 LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_create(
     const uint8_t* packet, uint32_t size, LiberaGeometryPlanInstance** instance);

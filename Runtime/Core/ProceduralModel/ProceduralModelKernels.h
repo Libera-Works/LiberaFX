@@ -1,7 +1,6 @@
 #pragma once
 
-// The arithmetic of the shapes' modifiers without a storage layout: the procedural model keeps whole vertices, the
-// geometry plan (Core/GeometryPlan) one column per attribute, and both must give the same bits.
+// The arithmetic of the modifiers, for the geometry plan (Core/GeometryPlan).
 #include "ProceduralModelInternal.h"
 
 namespace liberafx::procedural_model {
@@ -18,7 +17,6 @@ using Uv = std::array<float, 2>;
 void deformPositions(const LiberaProceduralModelModifier& modifier, const Vec3* positions, const Uv* uvs,
     const std::uint8_t* selected, std::uint32_t count, const Bounds& bounds, Vec3 pivot, double time, Vec3* out);
 auto copyTransform(const LiberaProceduralModelModifier& modifier, std::uint32_t copy, Vec3 pivot) -> Affine;
-
 
 // Outer and inner surface distance of Solidify along the shared displacement.
 inline auto solidifyDistance(const LiberaProceduralModelModifier& m, bool outer) -> float

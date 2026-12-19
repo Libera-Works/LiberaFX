@@ -25,9 +25,10 @@ A plan is a list of up to 64 steps. An input of a step is the number of an earli
 | Group | 1 | Writes one group by a rule |
 | Keep | 1 | Keeps the triangles of a group and the points they use. `invertGroup` keeps the other triangles |
 
-A chain of one shape and its modifiers gives the same bits as `libera_procedural_model_create` and `_evaluate`: positions,
-normals, tangents, UVs, indices, bounds and pivot. Both call the same arithmetic
-(`Runtime/Core/ProceduralModel/ProceduralModelKernels.h`).
+A chain of one shape and its modifiers gives the same bits as the procedural model that the plan replaced
+(`libera_procedural_model_create` and `_evaluate`): positions, normals, tangents, UVs, indices, bounds and pivot.
+`GeometryPlanTests.cpp` keeps hashes of the old results for every shape with every modifier and for 400 random chains. The
+arithmetic of the shapes and modifiers is in `Runtime/Core/ProceduralModel/`.
 
 ## Groups
 

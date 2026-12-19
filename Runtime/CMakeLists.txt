@@ -162,7 +162,7 @@ option(LIBERAFX_BUILD_INTEROP "Build the native C ABI plugin" ON)
 # Without the DLL (engine builds such as Godot) they are plain static code, and nothing extra is exported.
 set(LIBERAFX_EXPORTED_C_SOURCES
     Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCompute.cpp Core/LbRibbonTopologyCustom.cpp
-    Core/ProceduralModel/LbProceduralModel.cpp Core/ProceduralModel/LbProceduralPixel.cpp
+    Core/ProceduralModel/LbProceduralPixel.cpp
     Core/GeometryPlan/GeometryPlanPreview.cpp)
 if(LIBERAFX_BUILD_INTEROP)
     add_library(liberafx_exported_c OBJECT ${LIBERAFX_EXPORTED_C_SOURCES})

@@ -151,12 +151,8 @@ int main() {
     descriptor.segmentsU = 24; descriptor.segmentsV = 12;
     descriptor.size[0] = descriptor.size[1] = descriptor.size[2] = 2;
     descriptor.sweepDegrees = 360; descriptor.turns = 1;
-    auto model = static_cast<LiberaProceduralModelInstance*>(nullptr);
-    LIBERAFX_CHECK(libera_procedural_model_create(&descriptor, nullptr, 0, &model) == LIBERA_OK);
-    auto sphere = LiberaProceduralModelView{};
-    LIBERAFX_CHECK(libera_procedural_model_view(model, &sphere) == LIBERA_OK);
-    LIBERAFX_CHECK(set.configure(sphere) == Result::Ok && set.revision() == 2);
-    libera_procedural_model_release(model); // The set owns its data.
+    // The model is gone after this line: the set owns its data.
+    LIBERAFX_CHECK(set.configure(model_packet::build(model_packet::steps(descriptor)).view()) == Result::Ok && set.revision() == 2);
     LIBERAFX_CHECK(set.sample(0, Domain::Primitive, -1, .42, .37, .61, location) == Result::Ok);
     double position[3], normal[3];
     LIBERAFX_CHECK(set.read(location, 0, position) == Result::Ok && set.read(location, 1, normal) == Result::Ok);

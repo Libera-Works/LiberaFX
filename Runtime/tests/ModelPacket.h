@@ -1,10 +1,38 @@
 #pragma once
 #include "liberafx/LbGeometryPlan.h"
+#include "TestCheck.h"
 #include <cstring>
 #include <vector>
 
-// The packet (LFGP) of a shape and its modifiers, as the converter writes one, and the block older converters wrote.
+// A shape and its modifiers: as steps, as an instance and as the packet (LFGP) the converter writes; and the block older
+// converters wrote.
 namespace liberafx::model_packet {
+
+using Steps = std::vector<geometry_plan::Step>;
+
+inline auto steps(const LiberaProceduralModelDescriptor& shape, const std::vector<LiberaProceduralModelModifier>& modifiers = {}) -> Steps
+{
+    auto out = Steps(modifiers.size() + 1);
+    out[0].shape = shape;
+    for (auto i = 0u; i < modifiers.size(); ++i)
+    {
+        auto& step = out[i + 1];
+        step.operation = geometry_plan::Operation::Modifier;
+        step.inputCount = 1;
+        step.inputs[0] = i;
+        step.modifier = modifiers[i];
+    }
+    return out;
+}
+
+inline auto build(const Steps& steps) -> geometry_plan::Instance
+{
+    auto plan = geometry_plan::Plan{};
+    auto out = geometry_plan::Instance{};
+    LIBERAFX_CHECK(geometry_plan::Plan::create(steps.data(), static_cast<std::uint32_t>(steps.size()), {}, plan) == Result::Ok);
+    LIBERAFX_CHECK(geometry_plan::Instance::create(plan, out) == Result::Ok);
+    return out;
+}
 
 inline auto simpleShape(std::uint32_t kind) -> LiberaProceduralModelDescriptor
 {

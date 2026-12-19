@@ -24,6 +24,7 @@ void operator delete(void* data) noexcept { std::free(data); }
 void operator delete(void* data, std::size_t) noexcept { std::free(data); }
 
 namespace procedural_tests {
+namespace model_packet = liberafx::model_packet;
 static auto descriptor(std::uint32_t shape) -> LiberaProceduralModelDescriptor
 {
     auto d = LiberaProceduralModelDescriptor{};
@@ -33,17 +34,6 @@ static auto descriptor(std::uint32_t shape) -> LiberaProceduralModelDescriptor
     d.flags = LIBERA_PROCEDURAL_CAPPED | LIBERA_PROCEDURAL_TANGENTS;
     return d;
 }
-struct Model
-{
-    LiberaProceduralModelInstance* instance = nullptr;
-    ~Model() { libera_procedural_model_release(instance); }
-    auto view() const -> LiberaProceduralModelView
-    {
-        auto v = LiberaProceduralModelView{};
-        LIBERAFX_CHECK(libera_procedural_model_view(instance, &v) == LIBERA_OK);
-        return v;
-    }
-};
 static void validGeometry(const LiberaProceduralModelView& view)
 {
     LIBERAFX_CHECK(view.vertexCount > 0 && view.indexCount > 0 && view.indexCount % 3 == 0);
@@ -64,15 +54,21 @@ static void validGeometry(const LiberaProceduralModelView& view)
         LIBERAFX_CHECK(view.indices[i] < view.vertexCount);
     }
 }
+static void checkModel(const model_packet::Steps& steps)
+{
+    auto counts = liberafx::geometry_plan::Counts{};
+    LIBERAFX_CHECK(liberafx::geometry_plan::predict(steps.data(), static_cast<std::uint32_t>(steps.size()), {}, counts) ==
+        liberafx::Result::Ok);
+    const auto model = model_packet::build(steps);
+    validGeometry(model.view());
+    LIBERAFX_CHECK(model.view().vertexCount <= counts.vertices && model.view().indexCount <= counts.indices);
+}
 static void shapesAndModifiers()
 {
     for (auto shape = 0u; shape < LIBERA_SHAPE_COUNT; ++shape)
     {
-        auto d = descriptor(shape); auto model = Model{}; auto counts = LiberaProceduralModelCounts{};
-        LIBERAFX_CHECK(libera_procedural_model_predict(&d, nullptr, 0, &counts) == LIBERA_OK);
-        LIBERAFX_CHECK(libera_procedural_model_create(&d, nullptr, 0, &model.instance) == LIBERA_OK);
-        validGeometry(model.view());
-        LIBERAFX_CHECK(model.view().vertexCount <= counts.vertices && model.view().indexCount <= counts.indices);
+        const auto d = descriptor(shape);
+        checkModel(model_packet::steps(d));
         for (auto kind = 0u; kind < LIBERA_MOD_COUNT; ++kind)
         {
             auto modifier = LiberaProceduralModelModifier{}; modifier.kind = kind; modifier.axis = 1;
@@ -80,63 +76,48 @@ static void shapesAndModifiers()
             modifier.values[0] = .15f;
             if (kind == LIBERA_MOD_NOISE) { modifier.values[1] = 2; modifier.values[4] = .5f; }
             if (kind == LIBERA_MOD_TRANSFORM || kind == LIBERA_MOD_ARRAY) { modifier.values[6] = modifier.values[7] = modifier.values[8] = 1; }
-            auto modified = Model{};
-            LIBERAFX_CHECK(libera_procedural_model_predict(&d, &modifier, 1, &counts) == LIBERA_OK);
-            LIBERAFX_CHECK(libera_procedural_model_create(&d, &modifier, 1, &modified.instance) == LIBERA_OK);
-            validGeometry(modified.view());
-            LIBERAFX_CHECK(modified.view().vertexCount <= counts.vertices && modified.view().indexCount <= counts.indices);
+            checkModel(model_packet::steps(d, {modifier}));
         }
     }
 }
 static void animationAndIsolation()
 {
-    auto d = descriptor(LIBERA_SHAPE_PLANE); d.flags |= LIBERA_PROCEDURAL_ANIMATED;
     auto modifier = LiberaProceduralModelModifier{};
     modifier.kind = LIBERA_MOD_WAVE; modifier.axis = 2; modifier.flags = LIBERA_MOD_ENABLED | LIBERA_MOD_ANIMATED;
     modifier.count = 1; modifier.values[0] = .2f; modifier.values[1] = 2; modifier.values[3] = 1;
-    auto model = Model{}, clone = Model{};
-    LIBERAFX_CHECK(libera_procedural_model_create(&d, &modifier, 1, &model.instance) == LIBERA_OK);
-    LIBERAFX_CHECK(libera_procedural_model_clone(model.instance, &clone.instance) == LIBERA_OK);
-    auto initial = clone.view(); const auto first = initial.vertices[0];
+    const auto steps = model_packet::steps(descriptor(LIBERA_SHAPE_PLANE), {modifier});
+    auto model = model_packet::build(steps), other = model_packet::build(steps);
+    const auto first = other.view().vertices[0];
     auto changed = std::uint32_t{};
-    LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &d, &modifier, 1, .1, &changed) == LIBERA_OK);
     const auto indexRevision = model.view().indexRevision;
     const auto before = allocations.load();
     for (auto frame = 1; frame < 61; ++frame)
     {
-        LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &d, &modifier, 1, frame / 60.0, &changed) == LIBERA_OK);
-        LIBERAFX_CHECK(model.view().indexRevision == indexRevision);
+        LIBERAFX_CHECK(model.evaluate(steps.data(), 2, frame / 60.0, changed) == liberafx::Result::Ok);
+        LIBERAFX_CHECK(changed != 0 && model.view().indexRevision == indexRevision);
     }
     LIBERAFX_CHECK(allocations.load() == before);
-    LIBERAFX_CHECK(std::memcmp(&clone.view().vertices[0], &first, sizeof(first)) == 0);
-    auto stats = LiberaProceduralModelStats{};
-    LIBERAFX_CHECK(libera_procedural_model_stats(model.instance, &stats) == LIBERA_OK && stats.capacityGrowths == 0);
-    LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &d, &modifier, 1, 1, &changed) == LIBERA_OK && changed == 0);
+    LIBERAFX_CHECK(std::memcmp(&other.view().vertices[0], &first, sizeof(first)) == 0);
+    LIBERAFX_CHECK(model.evaluate(steps.data(), 2, 1, changed) == liberafx::Result::Ok && changed == 0);
     const auto revision = model.view().vertexRevision;
-    auto bad = d; bad.segmentsU *= 2;
-    LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &bad, &modifier, 1, 2, &changed) != LIBERA_OK);
+    auto bad = steps; bad[0].shape.segmentsU *= 2;
+    LIBERAFX_CHECK(model.evaluate(bad.data(), 2, 2, changed) != liberafx::Result::Ok);
     LIBERAFX_CHECK(model.view().vertexRevision == revision);
-    std::cout << "animated plane max us=" << stats.maximumEvaluationMicroseconds << " retained=" << stats.retainedBytes << '\n';
 }
-static void pivotsAndBounds()
+static void pivotsAndLimits()
 {
     auto d = descriptor(LIBERA_SHAPE_CYLINDER); d.pivotMode = LIBERA_PIVOT_BASE;
-    auto model = Model{};
-    LIBERAFX_CHECK(libera_procedural_model_create(&d, nullptr, 0, &model.instance) == LIBERA_OK);
-    const auto initial = model.view(); LIBERAFX_CHECK(std::abs(initial.pivot[1] - initial.boundsMin[1]) < 1e-6);
+    const auto base = model_packet::build(model_packet::steps(d));
+    LIBERAFX_CHECK(std::abs(base.view().pivot[1] - base.view().boundsMin[1]) < 1e-6);
     d.pivotMode = LIBERA_PIVOT_CUSTOM; d.pivot[0] = 3; d.pivot[1] = -2; d.pivot[2] = 1;
-    auto changed = std::uint32_t{};
-    LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &d, nullptr, 0, 0, &changed) == LIBERA_OK);
-    LIBERAFX_CHECK(changed == LIBERA_PROCEDURAL_CHANGED_PIVOT && model.view().vertexRevision == initial.vertexRevision);
-    LIBERAFX_CHECK(model.view().pivot[0] == 3 && model.view().vertices[0].position[0] == initial.vertices[0].position[0]);
-    auto copy = Model{};
-    LIBERAFX_CHECK(libera_procedural_model_clone(model.instance, &copy.instance) == LIBERA_OK);
-    LIBERAFX_CHECK(copy.view().definitionId == initial.definitionId && copy.view().pivot[0] != 3);
+    const auto custom = model_packet::build(model_packet::steps(d));
+    LIBERAFX_CHECK(custom.view().pivot[0] == 3 && custom.view().vertices[0].position[0] == base.view().vertices[0].position[0]);
     d.segmentsU = 256; d.segmentsV = 128;
     auto mod = LiberaProceduralModelModifier{}; mod.kind = LIBERA_MOD_ARRAY; mod.count = 64; mod.flags = LIBERA_MOD_ENABLED;
     mod.values[6] = mod.values[7] = mod.values[8] = 1;
-    auto counts = LiberaProceduralModelCounts{};
-    LIBERAFX_CHECK(libera_procedural_model_predict(&d, &mod, 1, &counts) != LIBERA_OK);
+    const auto large = model_packet::steps(d, {mod});
+    auto counts = liberafx::geometry_plan::Counts{};
+    LIBERAFX_CHECK(liberafx::geometry_plan::predict(large.data(), 2, {}, counts) == liberafx::Result::InsufficientWork);
 }
 static void pixels()
 {
@@ -476,8 +457,7 @@ static void solidifyClosesSeams()
         auto d = descriptor(shape); d.segmentsU = 8; d.segmentsV = 4;
         auto modifier = LiberaProceduralModelModifier{}; modifier.kind = LIBERA_MOD_SOLIDIFY;
         modifier.count = 1; modifier.flags = LIBERA_MOD_ENABLED; modifier.values[0] = .05f;
-        auto model = Model{};
-        LIBERAFX_CHECK(libera_procedural_model_create(&d, &modifier, 1, &model.instance) == LIBERA_OK);
+        const auto model = model_packet::build(model_packet::steps(d, {modifier}));
         const auto view = model.view();
         auto positions = std::map<std::array<int, 3>, uint32_t>{};
         auto ids = std::vector<uint32_t>(view.vertexCount);
@@ -523,7 +503,7 @@ int main()
     _set_error_mode(_OUT_TO_STDERR);
 #endif
     procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::animationAndIsolation();
-    procedural_tests::pivotsAndBounds(); procedural_tests::pixels();
+    procedural_tests::pivotsAndLimits(); procedural_tests::pixels();
     procedural_tests::particlePixels();
     procedural_tests::sceneFades();
     procedural_tests::vectorComposition();

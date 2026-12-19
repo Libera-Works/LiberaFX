@@ -8,8 +8,7 @@ static auto edgeKey(std::uint32_t a, std::uint32_t b) -> std::uint64_t
     return (static_cast<std::uint64_t>(std::min(a, b)) << 32) | std::max(a, b);
 }
 
-auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror,
-    std::uint32_t parityBit) -> std::shared_ptr<const Topology>
+auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror) -> std::shared_ptr<const Topology>
 {
     auto out = std::make_shared<Topology>();
     out->vertexCount = source.vertexCount * copies;
@@ -18,7 +17,6 @@ auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror,
     out->welds.reserve(out->vertexCount);
     out->normalGroups.reserve(out->vertexCount);
     out->indices.reserve(source.indices.size() * copies);
-    out->triangleParity.reserve(source.triangleParity.size() * copies);
     for (auto copy = 0u; copy < copies; ++copy)
     {
         for (auto vertex = 0u; vertex < source.vertexCount; ++vertex)
@@ -26,15 +24,13 @@ auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror,
             out->welds.push_back(source.welds[vertex] + copy * source.weldCount);
             out->normalGroups.push_back(source.normalGroups[vertex] + copy * source.normalGroupCount);
         }
-        for (auto triangle = std::size_t{}; triangle < source.triangleParity.size(); ++triangle)
+        for (auto triangle = std::size_t{}; triangle < source.triangles(); ++triangle)
         {
             const auto offset = triangle * 3;
             const auto reverse = mirror && copy != 0;
             out->indices.push_back(source.indices[offset] + copy * source.vertexCount);
             out->indices.push_back(source.indices[offset + (reverse ? 2 : 1)] + copy * source.vertexCount);
             out->indices.push_back(source.indices[offset + (reverse ? 1 : 2)] + copy * source.vertexCount);
-            out->triangleParity.push_back(source.triangleParity[triangle] ^
-                (!mirror && (copy & 1u) != 0 ? parityBit : 0u));
         }
     }
     return out;
@@ -48,7 +44,6 @@ auto subdividedTopology(const Topology& source, Stage& stage) -> std::shared_ptr
     out->weldCount = source.weldCount;
     out->normalGroupCount = source.normalGroupCount;
     out->indices.reserve(source.indices.size() * 4);
-    out->triangleParity.reserve(source.triangleParity.size() * 4);
     auto edges = std::unordered_map<std::uint64_t, std::uint32_t>{};
     auto weldEdges = std::unordered_map<std::uint64_t, std::uint32_t>{};
     auto normalEdges = std::unordered_map<std::uint64_t, std::uint32_t>{};
@@ -93,22 +88,20 @@ auto subdividedTopology(const Topology& source, Stage& stage) -> std::shared_ptr
         }
         return index;
     };
-    const auto triangle = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t mask)
+    const auto triangle = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c)
     {
         out->indices.push_back(a);
         out->indices.push_back(b);
         out->indices.push_back(c);
-        out->triangleParity.push_back(mask);
     };
-    for (auto i = std::size_t{}; i < source.triangleParity.size(); ++i)
+    for (auto i = std::size_t{}; i < source.triangles(); ++i)
     {
         const auto a = source.indices[i * 3], b = source.indices[i * 3 + 1], c = source.indices[i * 3 + 2];
         const auto ab = midpoint(a, b), bc = midpoint(b, c), ca = midpoint(c, a);
-        const auto mask = source.triangleParity[i];
-        triangle(a, ab, ca, mask);
-        triangle(ab, b, bc, mask);
-        triangle(ca, bc, c, mask);
-        triangle(ab, bc, ca, mask);
+        triangle(a, ab, ca);
+        triangle(ab, b, bc);
+        triangle(ca, bc, c);
+        triangle(ab, bc, ca);
     }
     out->vertexCount = static_cast<std::uint32_t>(out->welds.size());
     return out;
@@ -121,7 +114,7 @@ struct BoundaryEdge {
 auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>
 {
     auto boundary = std::unordered_map<std::uint64_t, BoundaryEdge>{};
-    for (auto i = std::size_t{}; i < source.triangleParity.size(); ++i)
+    for (auto i = std::size_t{}; i < source.triangles(); ++i)
     {
         const auto* triangle = source.indices.data() + i * 3;
         if (source.welds[triangle[0]] == source.welds[triangle[1]] ||
@@ -162,7 +155,6 @@ auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr
     out->welds.reserve(out->vertexCount);
     out->normalGroups.reserve(out->vertexCount);
     out->indices.reserve(source.indices.size() * 2 + ordered.size() * 6);
-    out->triangleParity.reserve(source.triangleParity.size() * 2 + ordered.size() * 2);
     for (auto shell = 0u; shell < 2; ++shell)
     {
         for (auto vertex = 0u; vertex < source.vertexCount; ++vertex)
@@ -170,12 +162,11 @@ auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr
             out->welds.push_back(source.welds[vertex] + shell * source.weldCount);
             out->normalGroups.push_back(source.normalGroups[vertex] + shell * source.normalGroupCount);
         }
-        for (auto i = std::size_t{}; i < source.triangleParity.size(); ++i)
+        for (auto i = std::size_t{}; i < source.triangles(); ++i)
         {
             out->indices.push_back(source.indices[i * 3] + shell * source.vertexCount);
             out->indices.push_back(source.indices[i * 3 + (shell == 0 ? 1 : 2)] + shell * source.vertexCount);
             out->indices.push_back(source.indices[i * 3 + (shell == 0 ? 2 : 1)] + shell * source.vertexCount);
-            out->triangleParity.push_back(source.triangleParity[i]);
         }
     }
     for (auto i = std::size_t{}; i < ordered.size(); ++i)
@@ -188,93 +179,8 @@ auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr
         out->normalGroups.insert(out->normalGroups.end(), 4, source.normalGroupCount * 2 + static_cast<std::uint32_t>(i));
         const auto start = source.vertexCount * 2 + static_cast<std::uint32_t>(i) * 4;
         out->indices.insert(out->indices.end(), {start, start + 1, start + 2, start, start + 2, start + 3});
-        out->triangleParity.insert(out->triangleParity.end(), 2, source.triangleParity[edge.triangle]);
     }
     return out;
-}
-
-auto compileStages(const LiberaProceduralModelModifier* modifiers, std::uint32_t count, Plan& plan) -> LiberaResult
-{
-    auto current = plan.base;
-    auto globalParity = std::uint32_t{};
-    for (auto i = 0u; i < count; ++i)
-    {
-        const auto& modifier = modifiers[i];
-        if ((modifier.flags & LIBERA_MOD_ENABLED) == 0)
-        {
-            continue;
-        }
-        const auto levels = modifier.kind == LIBERA_MOD_SUBDIVIDE ? modifier.count : 1u;
-        for (auto level = 0u; level < levels; ++level)
-        {
-            auto stage = Stage{};
-            stage.modifierIndex = i;
-            stage.input = current;
-            stage.inputParity = globalParity;
-            if (modifier.kind == LIBERA_MOD_MIRROR && (modifier.flags & LIBERA_MOD_MIRROR_KEEP_ORIGINAL) != 0)
-            {
-                current = copiedTopology(*current, 2, true, 0);
-            }
-            else if (modifier.kind == LIBERA_MOD_ARRAY && modifier.count > 1)
-            {
-                current = copiedTopology(*current, modifier.count, false, 1u << i);
-            }
-            else if (modifier.kind == LIBERA_MOD_SUBDIVIDE)
-            {
-                current = subdividedTopology(*current, stage);
-            }
-            else if (modifier.kind == LIBERA_MOD_SOLIDIFY)
-            {
-                current = solidifiedTopology(*current, stage);
-            }
-            else if (modifier.kind == LIBERA_MOD_TRANSFORM ||
-                (modifier.kind == LIBERA_MOD_MIRROR && (modifier.flags & LIBERA_MOD_MIRROR_KEEP_ORIGINAL) == 0))
-            {
-                globalParity ^= 1u << i;
-            }
-            stage.output = current;
-            stage.outputParity = globalParity;
-            plan.maximumVertices = std::max(plan.maximumVertices, current->vertexCount);
-            plan.maximumIndices = std::max(plan.maximumIndices, static_cast<std::uint32_t>(current->indices.size()));
-            if (current != stage.input)
-            {
-                plan.retainedBytes += current->indices.size() * 4 + current->triangleParity.size() * 4 +
-                    current->vertexCount * 8;
-            }
-            plan.retainedBytes += stage.edges.size() * sizeof(stage.edges[0]) + stage.edgeTriangles.size() * 4;
-            if (plan.retainedBytes > LIBERA_PROCEDURAL_MAX_WORK_BYTES || current->vertexCount > LIBERA_PROCEDURAL_MAX_VERTICES ||
-                current->indices.size() > LIBERA_PROCEDURAL_MAX_TRIANGLES * 3u)
-            {
-                return LIBERA_INSUFFICIENT_WORK;
-            }
-            plan.stages.push_back(std::move(stage));
-        }
-    }
-    plan.finalParity = globalParity;
-    return LIBERA_OK;
-}
-
-auto stageParity(const LiberaProceduralModelModifier* modifiers, std::uint32_t count) -> std::uint32_t
-{
-    auto mask = std::uint32_t{};
-    for (auto i = 0u; i < count; ++i)
-    {
-        const auto& m = modifiers[i];
-        if ((m.flags & LIBERA_MOD_ENABLED) == 0)
-        {
-            continue;
-        }
-        if ((m.kind == LIBERA_MOD_TRANSFORM || m.kind == LIBERA_MOD_ARRAY) &&
-            m.values[6] * m.values[7] * m.values[8] < 0)
-        {
-            mask |= 1u << i;
-        }
-        else if (m.kind == LIBERA_MOD_MIRROR && (m.flags & LIBERA_MOD_MIRROR_KEEP_ORIGINAL) == 0)
-        {
-            mask |= 1u << i;
-        }
-    }
-    return mask;
 }
 
 }

@@ -3,6 +3,7 @@
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
 #include "liberafx/LbRibbonDraw.h"
+#include "ModelPacket.h"
 #include "TestCheck.h"
 #include <cmath>
 #include <cstdint>
@@ -84,13 +85,8 @@ int main()
     descriptor.size[0] = descriptor.size[1] = descriptor.size[2] = 2;
     descriptor.sweepDegrees = 360;
     descriptor.turns = 1;
-    auto model = static_cast<LiberaProceduralModelInstance*>(nullptr);
-    LIBERAFX_CHECK(libera_procedural_model_create(&descriptor, nullptr, 0, &model) == LIBERA_OK);
-    auto view = LiberaProceduralModelView{};
-    LIBERAFX_CHECK(libera_procedural_model_view(model, &view) == LIBERA_OK);
     auto disk = PointSet{};
-    LIBERAFX_CHECK(disk.configure(view) == Result::Ok);
-    libera_procedural_model_release(model);
+    LIBERAFX_CHECK(disk.configure(model_packet::build(model_packet::steps(descriptor)).view()) == Result::Ok);
     LIBERAFX_CHECK(disk.count(Domain::Point) == 3 * 33);
     double p[4]{}, q[4]{};
     for (auto point = 1u; point < 33; ++point) {

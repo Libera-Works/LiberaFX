@@ -80,8 +80,9 @@ static auto reverseGrid(std::uint32_t shape, std::uint32_t patch) -> bool
         shape == LIBERA_SHAPE_CAPSULE || shape == LIBERA_SHAPE_SPIKE || shape == LIBERA_SHAPE_TORUS;
 }
 
-auto buildBase(const LiberaProceduralModelDescriptor& d, Plan& plan) -> LiberaResult
+auto buildBase(const LiberaProceduralModelDescriptor& d) -> Base
 {
+    auto base = Base{};
     auto topology = std::make_shared<Topology>();
     auto welds = std::unordered_map<std::uint64_t, std::uint32_t>{};
     auto normalGroups = std::unordered_map<std::uint64_t, std::uint32_t>{};
@@ -89,19 +90,13 @@ auto buildBase(const LiberaProceduralModelDescriptor& d, Plan& plan) -> LiberaRe
     const auto v = d.shape == LIBERA_SHAPE_BOX ? u : d.segmentsV;
     const auto patches = d.shape == LIBERA_SHAPE_BOX ? 6u :
         d.shape == LIBERA_SHAPE_CROSS || d.shape == LIBERA_SHAPE_DOUBLE_HELIX ? 2u : 1u;
-    auto predicted = LiberaProceduralModelCounts{};
-    const auto prediction = predict(d, nullptr, 0, predicted);
-    if (prediction != LIBERA_OK)
-    {
-        return prediction;
-    }
-    topology->indices.reserve(predicted.indices);
-    topology->triangleParity.reserve(predicted.indices / 3);
-    topology->welds.reserve(predicted.vertices);
-    topology->normalGroups.reserve(predicted.vertices);
-    plan.samples.reserve(predicted.vertices);
-    welds.reserve(predicted.vertices);
-    normalGroups.reserve(predicted.vertices);
+    const auto counts = shapeCounts(d);
+    topology->indices.reserve(counts.triangles * 3);
+    topology->welds.reserve(counts.vertices);
+    topology->normalGroups.reserve(counts.vertices);
+    base.samples.reserve(counts.vertices);
+    welds.reserve(counts.vertices);
+    normalGroups.reserve(counts.vertices);
     const auto vertex = [&](SourceSample sample, std::uint64_t rawWeld, std::uint32_t smoothing)
     {
         const auto weld = welds.emplace(rawWeld, static_cast<std::uint32_t>(welds.size())).first->second;
@@ -109,7 +104,7 @@ auto buildBase(const LiberaProceduralModelDescriptor& d, Plan& plan) -> LiberaRe
         const auto group = normalGroups.emplace(normalKey, static_cast<std::uint32_t>(normalGroups.size())).first->second;
         topology->welds.push_back(weld);
         topology->normalGroups.push_back(group);
-        plan.samples.push_back(sample);
+        base.samples.push_back(sample);
         return topology->vertexCount++;
     };
     const auto triangle = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c, bool reverse)
@@ -117,7 +112,6 @@ auto buildBase(const LiberaProceduralModelDescriptor& d, Plan& plan) -> LiberaRe
         topology->indices.push_back(a);
         topology->indices.push_back(reverse ? c : b);
         topology->indices.push_back(reverse ? b : c);
-        topology->triangleParity.push_back(0);
     };
     for (auto patch = 0u; patch < patches; ++patch)
     {
@@ -179,13 +173,8 @@ auto buildBase(const LiberaProceduralModelDescriptor& d, Plan& plan) -> LiberaRe
     }
     topology->weldCount = static_cast<std::uint32_t>(welds.size());
     topology->normalGroupCount = static_cast<std::uint32_t>(normalGroups.size());
-    plan.maximumVertices = topology->vertexCount;
-    plan.maximumIndices = static_cast<std::uint32_t>(topology->indices.size());
-    plan.retainedBytes = topology->indices.size() * sizeof(std::uint32_t) +
-        topology->triangleParity.size() * sizeof(std::uint32_t) +
-        topology->vertexCount * 2 * sizeof(std::uint32_t) + plan.samples.size() * sizeof(SourceSample);
-    plan.base = std::move(topology);
-    return LIBERA_OK;
+    base.topology = std::move(topology);
+    return base;
 }
 
 }

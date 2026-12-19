@@ -1,4 +1,4 @@
-// #192: the geometry plan gives the bits of today's procedural model for every chain, and branches, Merge, groups and
+// #192: the geometry plan gives the bits of the procedural model it replaced for every chain, and branches, Merge, groups and
 // partial runs do what docs/design/geometry-plan.md says.
 #include "liberafx/LbGeometryPlan.h"
 #include "liberafx/LbPointSet.h"
@@ -152,69 +152,71 @@ static void same(const LiberaProceduralModelView& a, const LiberaProceduralModel
     LIBERAFX_CHECK(std::memcmp(a.pivot, b.pivot, sizeof(a.pivot)) == 0);
 }
 
-// Today's model of a chain: the first step is the shape, the others are modifiers.
-struct Model {
-    LiberaProceduralModelInstance* instance = nullptr;
-    LiberaResult status = LIBERA_OK;
-    explicit Model(const Steps& steps)
+// Every bit of a view, added to `hash`.
+static void addView(std::uint64_t& hash, const LiberaProceduralModelView& view)
+{
+    const auto add = [&](const void* data, std::size_t bytes)
     {
-        const auto modifiers = modifiersOf(steps);
-        const auto d = descriptorOf(steps);
-        status = libera_procedural_model_create(&d, modifiers.data(), count(steps) - 1, &instance);
-    }
-    ~Model() { libera_procedural_model_release(instance); }
-    Model(const Model&) = delete;
-    Model& operator=(const Model&) = delete;
-    static auto modifiersOf(const Steps& steps) -> std::vector<LiberaProceduralModelModifier>
-    {
-        auto out = std::vector<LiberaProceduralModelModifier>{};
-        for (auto i = std::size_t{1}; i < steps.size(); ++i)
+        for (auto i = std::size_t{}; i < bytes; i += 4)
         {
-            out.push_back(steps[i].modifier);
+            auto word = std::uint32_t{};
+            std::memcpy(&word, static_cast<const std::uint8_t*>(data) + i, 4);
+            hash = (hash ^ word) * 1099511628211ull;
         }
-        return out;
-    }
-    static auto descriptorOf(const Steps& steps) -> LiberaProceduralModelDescriptor
+    };
+    add(&view.vertexCount, 4);
+    add(&view.indexCount, 4);
+    add(view.vertices, view.vertexCount * sizeof(*view.vertices));
+    add(view.indices, view.indexCount * sizeof(*view.indices));
+    add(view.boundsMin, sizeof(view.boundsMin));
+    add(view.boundsMax, sizeof(view.boundsMax));
+    add(view.pivot, sizeof(view.pivot));
+}
+
+static constexpr auto kLbHashStart = std::uint64_t{14695981039346656037ull};
+
+// The results of the procedural model this plan replaced (libera_procedural_model_create and _evaluate), taken before it
+// was removed: one number for each shape, with and without caps and tangents, alone and with each modifier, and one for
+// each 25 random chains with their moved frames. A failing test prints the new number. It means that packages draw their
+// models differently from before.
+static constexpr std::uint64_t kLbShapeResults[LIBERA_SHAPE_COUNT] = {
+    13195116628956291618ull, 9127906529394700009ull, 4466658792637863144ull, 10819020892361634053ull,
+    1093507654680574980ull, 10065863265207794141ull, 8836215279895122906ull, 12306765978336984653ull,
+    8899649457485173583ull, 621608312224018262ull, 9701149278918504404ull, 10068193712697882189ull,
+    1316538444413818756ull, 1886648605539867366ull, 7640082227497917793ull, 12507261966228783438ull,
+    6326570869636831880ull, 11699268619408843303ull, 11015987297491954326ull, 14596860551801914027ull,
+    8109393008848452188ull, 4070477260626861053ull, 17425092989015907696ull, 14924052495689850633ull};
+static constexpr std::uint64_t kLbChainResults[] = {
+    3336494753088127410ull, 11172885083300427402ull, 538850530207412658ull, 5139924654781985552ull,
+    15134912159415548135ull, 2450124793838659364ull, 9554557561233968173ull, 4832623782720630309ull,
+    10366676863941797325ull, 2303614065359134299ull, 1310782827398286911ull, 14693561121423476518ull,
+    4764739312119452651ull, 1736508723914589894ull, 12123965965310827143ull, 2455731060833370897ull};
+
+static void expect(std::uint64_t hash, std::uint64_t wanted, const char* what, unsigned index)
+{
+    if (hash != wanted)
     {
-        auto out = steps[0].shape;
-        for (const auto& step : steps)
-        {
-            const auto& m = step.modifier;
-            const auto live = (m.flags & LIBERA_MOD_ANIMATED) != 0 ||
-                ((m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) && m.values[3] != 0);
-            out.flags |= live || (out.flags & LIBERA_PROCEDURAL_ANIMATED_BASE) != 0 ? LIBERA_PROCEDURAL_ANIMATED : 0;
-        }
-        return out;
+        std::cerr << what << ' ' << index << " gives " << hash << "ull\n";
     }
-    void evaluate(const Steps& steps, double time) const
-    {
-        const auto modifiers = modifiersOf(steps);
-        const auto d = descriptorOf(steps);
-        auto changed = std::uint32_t{};
-        LIBERAFX_CHECK(libera_procedural_model_evaluate(instance, &d, modifiers.data(), count(steps) - 1, time, &changed) == LIBERA_OK);
-    }
-    auto view() const -> LiberaProceduralModelView
-    {
-        auto out = LiberaProceduralModelView{};
-        LIBERAFX_CHECK(status == LIBERA_OK && libera_procedural_model_view(instance, &out) == LIBERA_OK);
-        return out;
-    }
-};
+    LIBERAFX_CHECK(hash == wanted);
+}
 
 static void everyShapeAndModifier()
 {
     for (auto kind = 0u; kind < LIBERA_SHAPE_COUNT; ++kind)
     {
+        auto hash = kLbHashStart;
         for (const auto flags : {0u, 3u & (LIBERA_PROCEDURAL_CAPPED | LIBERA_PROCEDURAL_TANGENTS)})
         {
             const auto base = shape(kind, flags);
-            same(create({base}).view(), Model({base}).view());
+            addView(hash, create({base}).view());
             for (auto m = 0u; m < LIBERA_MOD_COUNT; ++m)
             {
                 const auto steps = Steps{base, modifier(m, 0)};
-                same(create(steps).view(), Model(steps).view());
+                addView(hash, create(steps).view());
             }
         }
+        expect(hash, kLbShapeResults[kind], "shape", kind);
     }
 }
 
@@ -228,7 +230,7 @@ static void randomChains()
         return (state >> 8) % limit;
     };
     const auto unit = [&] { return static_cast<float>(next(1000)) / 1000.0f; };
-    auto compared = 0, moved = 0;
+    auto hash = kLbHashStart;
     for (auto round = 0; round < 400; ++round)
     {
         const auto live = round % 2 == 1;
@@ -261,18 +263,8 @@ static void randomChains()
             m.values[3] = live && (m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) ? unit() : m.values[3];
             steps.push_back(step);
         }
-        auto model = Model(steps);
-        auto counts = Counts{};
-        const auto predicted = predict(steps.data(), count(steps), {}, counts);
-        if (model.status != LIBERA_OK || predicted != Result::Ok)
-        {
-            // The two count memory differently; every other refusal must be the same.
-            LIBERAFX_CHECK(model.status == LIBERA_INSUFFICIENT_WORK || predicted == Result::InsufficientWork);
-            continue;
-        }
         auto instance = create(steps);
-        same(instance.view(), model.view());
-        ++compared;
+        addView(hash, instance.view());
         for (auto frame = 1; live && frame < 4; ++frame)
         {
             for (auto& step : steps)
@@ -288,13 +280,14 @@ static void randomChains()
                 steps[0].shape.size[frame % 3] += .25f;
             }
             evaluate(instance, steps, frame * .37);
-            model.evaluate(steps, frame * .37);
-            same(instance.view(), model.view());
-            ++moved;
+            addView(hash, instance.view());
+        }
+        if (round % 25 == 24)
+        {
+            expect(hash, kLbChainResults[round / 25], "chains", static_cast<unsigned>(round / 25));
+            hash = kLbHashStart;
         }
     }
-    std::cout << "chains compared " << compared << ", moved frames " << moved << '\n';
-    LIBERAFX_CHECK(compared > 250 && moved > 300);
 }
 
 // `part` at vertex `firstVertex` and index `firstIndex` of `whole`.
@@ -681,7 +674,6 @@ static void refusals()
     refuses({base}, Problem::Limit, 0, {10, 0});
 }
 
-// The last columns go where today's engines and the Point Sets read them.
 // Many copies of one effect: one plan, while one of them lives.
 static void samePlanIsShared()
 {

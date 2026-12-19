@@ -171,6 +171,16 @@ auto basePosition(const LiberaProceduralModelDescriptor& d, const SourceSample& 
     return {p.x * d.size[0], p.y * d.size[1], p.z * d.size[2]};
 }
 
+auto baseUv(const SourceSample& sample) -> std::array<float, 2>
+{
+    if ((sample.patch & 0x10000000u) != 0)
+    {
+        return {.5f + .5f * sample.v * liberafx::math::deterministic::cos(2 * kLbPi * sample.u),
+            .5f + .5f * sample.v * liberafx::math::deterministic::sin(2 * kLbPi * sample.u)};
+    }
+    return {sample.u, sample.v};
+}
+
 auto resolvePivot(const LiberaProceduralModelDescriptor& d, const Vec3* chosen,
     const Bounds& bounds, Vec3& pivot) -> LiberaResult
 {
@@ -196,14 +206,6 @@ auto resolvePivot(const LiberaProceduralModelDescriptor& d, const Vec3* chosen,
     default: return LIBERA_INVALID_ARGUMENT;
     }
     return finite(pivot) ? LIBERA_OK : LIBERA_NON_FINITE;
-}
-
-auto resolvePivot(const LiberaProceduralModelDescriptor& d,
-    const std::vector<LiberaProceduralModelVertex>& vertices, const Bounds& bounds, Vec3& pivot) -> LiberaResult
-{
-    const auto present = d.pivotVertex < vertices.size();
-    const auto chosen = present ? position(vertices[d.pivotVertex]) : Vec3{};
-    return resolvePivot(d, present ? &chosen : nullptr, bounds, pivot);
 }
 
 }

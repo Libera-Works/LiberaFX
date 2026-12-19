@@ -269,7 +269,7 @@ static void keepColumns(std::vector<Node>& nodes, std::uint32_t index)
 static auto meshBytes(const Node& node) -> std::uint64_t
 {
     const auto& c = node.counts;
-    const auto topologyAndUvs = c.triangles * 16 + c.vertices * 16;
+    const auto topologyAndUvs = c.triangles * 12 + c.vertices * 16;
     switch (node.mapping)
     {
     case Mapping::Same: return 0;

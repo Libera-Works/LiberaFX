@@ -34,13 +34,6 @@ inline auto operator-(Vec3 a, Vec3 b) -> Vec3 { return {a.x - b.x, a.y - b.y, a.
 inline auto operator*(Vec3 a, float b) -> Vec3 { return {a.x * b, a.y * b, a.z * b}; }
 inline auto operator/(Vec3 a, float b) -> Vec3 { return a * (1.0f / b); }
 inline auto dot(Vec3 a, Vec3 b) -> float { return a.x * b.x + a.y * b.y + a.z * b.z; }
-inline auto oddParity(std::uint32_t value) -> bool
-{
-    value ^= value >> 16;
-    value ^= value >> 8;
-    value ^= value >> 4;
-    return ((0x6996u >> (value & 15u)) & 1u) != 0;
-}
 inline auto cross(Vec3 a, Vec3 b) -> Vec3
 {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
@@ -60,19 +53,11 @@ inline auto finite(Vec3 value) -> bool
         std::abs(value.x) <= kLbMaximumCoordinate && std::abs(value.y) <= kLbMaximumCoordinate &&
         std::abs(value.z) <= kLbMaximumCoordinate;
 }
-inline auto position(const LiberaProceduralModelVertex& vertex) -> Vec3
-{
-    return {vertex.position[0], vertex.position[1], vertex.position[2]};
-}
 inline void setPosition(LiberaProceduralModelVertex& vertex, Vec3 value)
 {
     vertex.position[0] = value.x;
     vertex.position[1] = value.y;
     vertex.position[2] = value.z;
-}
-inline auto normal(const LiberaProceduralModelVertex& vertex) -> Vec3
-{
-    return {vertex.normal[0], vertex.normal[1], vertex.normal[2]};
 }
 
 struct Bounds {
@@ -93,7 +78,8 @@ struct Bounds {
 // an open solidify boundary, and a box/cap seam must retain its hard normal.
 struct Topology {
     std::uint32_t vertexCount = 0, weldCount = 0, normalGroupCount = 0;
-    std::vector<std::uint32_t> indices, welds, normalGroups, triangleParity;
+    std::vector<std::uint32_t> indices, welds, normalGroups;
+    auto triangles() const -> std::uint32_t { return static_cast<std::uint32_t>(indices.size() / 3); }
 };
 
 struct SourceSample {
@@ -101,47 +87,19 @@ struct SourceSample {
     std::uint32_t patch = 0;
 };
 
+// What Subdivide and Solidify leave for their points: Subdivide appends the midpoints of `edges` in this order, Solidify
+// four side-wall vertices for each edge of the border.
 struct Stage {
-    std::uint32_t modifierIndex = 0;
-    std::uint32_t inputParity = 0, outputParity = 0;
-    std::shared_ptr<const Topology> input, output;
-    // Subdivide appends midpoint vertices in this order. Solidify appends four
-    // side-wall vertices per physical boundary edge; other stages use copy maps.
     std::vector<std::array<std::uint32_t, 2>> edges;
-    std::vector<std::uint32_t> edgeTriangles; // Solidify: the triangle each boundary edge belongs to
+    std::vector<std::uint32_t> edgeTriangles; // Solidify: the triangle each edge belongs to
 };
 
-struct Plan {
-    std::shared_ptr<const Topology> base;
+struct Base {
+    std::shared_ptr<const Topology> topology;
     std::vector<SourceSample> samples;
-    std::vector<Stage> stages;
-    std::uint32_t maximumVertices = 0, maximumIndices = 0;
-    std::uint32_t finalParity = 0;
-    std::uint64_t retainedBytes = 0;
-};
-
-struct Geometry {
-    std::vector<LiberaProceduralModelVertex> vertices;
-    std::vector<std::uint32_t> indices;
-    Bounds bounds;
-    Vec3 pivot;
-    const Topology* indexTopology = nullptr;
-    std::uint32_t indexSignature = 0;
-};
-
-struct Definition {
-    std::uint64_t id = 0;
-    LiberaProceduralModelDescriptor descriptor{};
-    std::vector<LiberaProceduralModelModifier> modifiers;
-    std::shared_ptr<const Plan> plan;
-    std::shared_ptr<const Geometry> baseGeometry, prefix;
-    std::shared_ptr<const Geometry> initial;
-    std::size_t staticPrefix = 0;
-    bool usesTime = false;
 };
 
 struct EvaluationWork {
-    std::array<std::vector<LiberaProceduralModelVertex>, 2> vertices;
     std::vector<Vec3> normalSums, tangentSums, bitangentSums;
 };
 
@@ -156,53 +114,15 @@ auto solidifiedCounts(const MeshCounts& counts) -> MeshCounts;
 
 auto validShape(const LiberaProceduralModelDescriptor& descriptor) -> bool;
 auto validModifier(const LiberaProceduralModelModifier& modifier) -> bool;
-auto validate(const LiberaProceduralModelDescriptor& descriptor,
-    const LiberaProceduralModelModifier* modifiers, std::uint32_t count) -> LiberaResult;
-auto predict(const LiberaProceduralModelDescriptor& descriptor,
-    const LiberaProceduralModelModifier* modifiers, std::uint32_t count,
-    LiberaProceduralModelCounts& counts) -> LiberaResult;
-auto sameTopology(const LiberaProceduralModelDescriptor& left,
-    const LiberaProceduralModelDescriptor& right,
-    const std::vector<LiberaProceduralModelModifier>& original,
-    const LiberaProceduralModelModifier* modifiers, std::uint32_t count) -> bool;
-auto buildBase(const LiberaProceduralModelDescriptor& descriptor, Plan& plan) -> LiberaResult;
+// The mesh of a shape within the limits; its points come from basePosition and baseUv of the samples.
+auto buildBase(const LiberaProceduralModelDescriptor& descriptor) -> Base;
 auto basePosition(const LiberaProceduralModelDescriptor& descriptor, const SourceSample& sample) -> Vec3;
-auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror,
-    std::uint32_t parityBit) -> std::shared_ptr<const Topology>;
+auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror) -> std::shared_ptr<const Topology>;
 auto subdividedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>;
 auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>;
-auto compileStages(const LiberaProceduralModelModifier* modifiers, std::uint32_t count, Plan& plan) -> LiberaResult;
 // `chosen` is the position of vertex pivotVertex, or null when the shape has no such vertex.
 auto resolvePivot(const LiberaProceduralModelDescriptor& descriptor, const Vec3* chosen,
     const Bounds& bounds, Vec3& pivot) -> LiberaResult;
-auto resolvePivot(const LiberaProceduralModelDescriptor& descriptor,
-    const std::vector<LiberaProceduralModelVertex>& vertices, const Bounds& bounds, Vec3& pivot) -> LiberaResult;
-auto evaluate(const Definition& definition, const LiberaProceduralModelDescriptor& descriptor,
-    const LiberaProceduralModelModifier* modifiers, double time,
-    EvaluationWork& work, Geometry& result,
-    std::size_t stageLimit = std::numeric_limits<std::size_t>::max()) -> LiberaResult;
-auto generateBase(const LiberaProceduralModelDescriptor& descriptor, const Plan& plan,
-    EvaluationWork& work, Geometry& result) -> LiberaResult;
-void rebuildNormals(const Topology& topology, std::uint32_t activeSigns, std::uint32_t globalParity,
-    std::vector<LiberaProceduralModelVertex>& vertices, EvaluationWork& work, bool tangents);
 auto baseUv(const SourceSample& sample) -> std::array<float, 2>;
-// Identifies built geometry for the engines' mesh caches, so every builder of a view takes its ids here.
-auto nextDefinitionId() -> std::uint64_t;
-auto stageParity(const LiberaProceduralModelModifier* modifiers, std::uint32_t count) -> std::uint32_t;
-auto allocateWork(const Plan& plan, EvaluationWork& work, Geometry& result) -> LiberaResult;
 
 }
-
-struct LiberaProceduralModelInstance {
-    std::shared_ptr<const liberafx::procedural_model::Definition> definition;
-    std::shared_ptr<const liberafx::procedural_model::Geometry> sharedGeometry;
-    liberafx::procedural_model::Geometry published, staging;
-    liberafx::procedural_model::EvaluationWork work;
-    LiberaProceduralModelDescriptor previousDescriptor{};
-    std::vector<LiberaProceduralModelModifier> previousModifiers;
-    double previousTime = 0;
-    std::uint64_t vertexRevision = 1, indexRevision = 1;
-    LiberaProceduralModelStats stats{};
-    liberafx::procedural_model::Vec3 resolvedPivot;
-    bool ownsGeometry = false;
-};

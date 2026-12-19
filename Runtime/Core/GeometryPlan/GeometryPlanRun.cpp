@@ -16,7 +16,7 @@ struct NodeRun {
 
 static auto triangleCount(const Mesh& mesh) -> std::uint32_t
 {
-    return static_cast<std::uint32_t>(mesh.topology->triangleParity.size());
+    return mesh.topology->triangles();
 }
 
 // What rebuildNormalsOf reads and writes.
@@ -598,7 +598,7 @@ void publish(const Layout& layout, const Mesh& mesh, const Values& values, bool 
     const auto reversed = [=](std::size_t triangle) { return flips != nullptr && flips[triangle] != 0; };
     model::rebuildNormalsOf(topology, scratch.sums, layout.tangents,
         VertexColumns{{values.positions, mesh.uvs->data(), nullptr}, out.vertices.data()}, reversed);
-    for (auto triangle = std::size_t{}; indices && triangle < topology.triangleParity.size(); ++triangle)
+    for (auto triangle = std::size_t{}; indices && triangle < topology.triangles(); ++triangle)
     {
         const auto* corners = topology.indices.data() + triangle * 3;
         const auto reverse = reversed(triangle);

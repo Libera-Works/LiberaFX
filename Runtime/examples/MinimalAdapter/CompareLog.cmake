@@ -28,6 +28,8 @@ foreach(file ACTUAL EXPECTED)
     string(REPLACE "\r" "" text "${text}")
     string(REGEX REPLACE "[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]" "<id>" text "${text}")
     string(REGEX REPLACE "\\([0-9]+ bytes\\)" "(<n> bytes)" text "${text}")
+    # A model's memory holds C++ objects whose size depends on the compiler.
+    string(REGEX REPLACE "(model node=[^\n]*) bytes=[0-9]+" "\\1 bytes=<n>" text "${text}")
     set(${file}_TEXT "${text}")
 endforeach()
 if(NOT ACTUAL_TEXT STREQUAL EXPECTED_TEXT)

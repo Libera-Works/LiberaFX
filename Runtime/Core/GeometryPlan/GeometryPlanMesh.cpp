@@ -29,7 +29,6 @@ static auto joinedTopology(const std::vector<const model::Topology*>& inputs) ->
         out->weldCount += input->weldCount;
         out->normalGroupCount += input->normalGroupCount;
     }
-    out->triangleParity.resize(indices / 3);
     return out;
 }
 
@@ -55,7 +54,7 @@ static auto keptTopology(const model::Topology& input, const std::uint8_t* selec
     -> std::shared_ptr<const model::Topology>
 {
     auto used = std::vector<std::uint8_t>(input.vertexCount, std::uint8_t{});
-    for (auto triangle = 0u; triangle < input.triangleParity.size(); ++triangle)
+    for (auto triangle = 0u; triangle < input.triangles(); ++triangle)
     {
         if (selected[triangle] != 0)
         {
@@ -87,7 +86,6 @@ static auto keptTopology(const model::Topology& input, const std::uint8_t* selec
             out->indices.push_back(points(input.indices[triangle * 3 + corner]));
         }
     }
-    out->triangleParity.resize(mesh.triangles.size());
     out->vertexCount = points.count;
     out->weldCount = welds.count;
     out->normalGroupCount = normalGroups.count;
@@ -124,26 +122,18 @@ static auto mappedUvs(Mapping mapping, const std::vector<Uv>& input, const Mesh&
     return std::make_shared<const std::vector<Uv>>(std::move(out));
 }
 
-static auto buildShape(const Step& step, Mesh& mesh) -> Result
+static void buildShape(const Step& step, Mesh& mesh)
 {
-    auto plan = model::Plan{};
-    auto descriptor = step.shape;
-    // The layout has checked the limits; a descriptor alone does not know whether the plan changes.
-    descriptor.flags &= ~static_cast<std::uint32_t>(LIBERA_PROCEDURAL_ANIMATED_BASE | LIBERA_PROCEDURAL_ANIMATED);
-    if (model::buildBase(descriptor, plan) != LIBERA_OK)
-    {
-        return Result::InsufficientWork;
-    }
+    auto base = model::buildBase(step.shape); // the layout has checked the limits
     auto uvs = std::vector<Uv>{};
-    uvs.reserve(plan.samples.size());
-    for (const auto& sample : plan.samples)
+    uvs.reserve(base.samples.size());
+    for (const auto& sample : base.samples)
     {
         uvs.push_back(model::baseUv(sample));
     }
-    mesh.topology = plan.base;
+    mesh.topology = base.topology;
     mesh.uvs = std::make_shared<const std::vector<Uv>>(std::move(uvs));
-    mesh.samples = std::move(plan.samples);
-    return Result::Ok;
+    mesh.samples = std::move(base.samples);
 }
 
 static void buildMerge(const PlanData& plan, const Node& node, Mesh& mesh)
@@ -168,7 +158,7 @@ static void buildKeep(const PlanData& plan, const Node& node, const Step& step, 
     const auto slot = static_cast<std::uint32_t>(step.group);
     const auto* group = plan.values[node.inputs[0]].groups[slot];
     const auto onTriangles = has(node.triangleGroups, slot);
-    for (auto triangle = std::size_t{}; triangle < topology.triangleParity.size(); ++triangle)
+    for (auto triangle = std::size_t{}; triangle < topology.triangles(); ++triangle)
     {
         const auto* corners = topology.indices.data() + triangle * 3;
         const auto selected = onTriangles ? group[triangle] != 0 :
@@ -183,7 +173,8 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     const auto& node = plan.layout.nodes[index];
     if (node.mapping == Mapping::Source)
     {
-        return buildShape(step, mesh);
+        buildShape(step, mesh);
+        return Result::Ok;
     }
     if (node.mapping == Mapping::Joined)
     {
@@ -194,8 +185,8 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     switch (node.mapping)
     {
     case Mapping::Copies:
-        mesh.topology = step.modifier.kind == LIBERA_MOD_MIRROR ? model::copiedTopology(*input.topology, 2, true, 0) :
-            model::copiedTopology(*input.topology, step.modifier.count, false, 0);
+        mesh.topology = step.modifier.kind == LIBERA_MOD_MIRROR ? model::copiedTopology(*input.topology, 2, true) :
+            model::copiedTopology(*input.topology, step.modifier.count, false);
         break;
     case Mapping::Split: mesh.topology = model::subdividedTopology(*input.topology, mesh.stage); break;
     case Mapping::Shell: mesh.topology = model::solidifiedTopology(*input.topology, mesh.stage); break;

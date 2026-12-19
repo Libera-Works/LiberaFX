@@ -48,21 +48,9 @@ auto copyTransform(const LiberaProceduralModelModifier& m, std::uint32_t copy, V
     return out;
 }
 
-// `point` is a whole vertex or only the numbers a deformation reads, so a vertex is not taken apart for each call.
-struct DeformedPoint {
-    Vec3 p, n;
-    float u;
-};
-static auto position(const DeformedPoint& point) -> Vec3 { return point.p; }
-static auto normal(const DeformedPoint& point) -> Vec3 { return point.n; }
-static auto firstU(const DeformedPoint& point) -> float { return point.u; }
-static auto firstU(const LiberaProceduralModelVertex& vertex) -> float { return vertex.uv[0]; }
-
-template<typename Point>
-static auto deformPoint(const LiberaProceduralModelModifier& m, const Point& point,
+static auto deformPoint(const LiberaProceduralModelModifier& m, Vec3 p, float u,
     const Bounds& bounds, Vec3 pivot, double time) -> Vec3
 {
-    auto p = position(point);
     auto relative = p - pivot;
     const auto extent = std::max(bounds.maximum[m.axis] - bounds.minimum[m.axis], 1.e-6f);
     switch (m.kind)
@@ -95,7 +83,7 @@ static auto deformPoint(const LiberaProceduralModelModifier& m, const Point& poi
     case LIBERA_MOD_WAVE:
     {
         const auto phase = std::fmod(static_cast<double>(m.values[2]) + time * m.values[3], 1.0);
-        p[m.axis] += m.values[0] * liberafx::math::deterministic::sin(2 * kLbPi * (m.values[1] * firstU(point) + static_cast<float>(phase)));
+        p[m.axis] += m.values[0] * liberafx::math::deterministic::sin(2 * kLbPi * (m.values[1] * u + static_cast<float>(phase)));
         return p;
     }
     case LIBERA_MOD_SWIRL:
@@ -125,8 +113,6 @@ static auto deformPoint(const LiberaProceduralModelModifier& m, const Point& poi
         const auto target = dot(relative, relative) > 1.e-20f ? normalized(relative) * radius : Vec3{};
         return pivot + relative * (1 - m.values[0]) + target * m.values[0];
     }
-    case LIBERA_MOD_INFLATE:
-        return p + normal(point) * m.values[0];
     case LIBERA_MOD_TRANSFORM:
         relative = {relative.x * m.values[6], relative.y * m.values[7], relative.z * m.values[8]};
         return pivot + rotateEuler(relative, {m.values[3], m.values[4], m.values[5]}) +
@@ -139,27 +125,6 @@ static auto deformPoint(const LiberaProceduralModelModifier& m, const Point& poi
     }
 }
 
-static auto midpoint(const LiberaProceduralModelVertex& a, const LiberaProceduralModelVertex& b) -> LiberaProceduralModelVertex
-{
-    auto out = LiberaProceduralModelVertex{};
-    for (auto i = 0u; i < 3; ++i)
-    {
-        out.position[i] = (a.position[i] + b.position[i]) * .5f;
-        out.normal[i] = (a.normal[i] + b.normal[i]) * .5f;
-    }
-    for (auto i = 0u; i < 4; ++i)
-    {
-        out.tangent[i] = (a.tangent[i] + b.tangent[i]) * .5f;
-        out.color[i] = (a.color[i] + b.color[i]) * .5f;
-    }
-    for (auto i = 0u; i < 2; ++i)
-    {
-        out.uv[i] = (a.uv[i] + b.uv[i]) * .5f;
-        out.uv2[i] = (a.uv2[i] + b.uv2[i]) * .5f;
-    }
-    return out;
-}
-
 void deformPositions(const LiberaProceduralModelModifier& modifier, const Vec3* positions, const Uv* uvs,
     const std::uint8_t* selected, std::uint32_t count, const Bounds& bounds, Vec3 pivot, double time, Vec3* out)
 {
@@ -168,197 +133,8 @@ void deformPositions(const LiberaProceduralModelModifier& modifier, const Vec3* 
     for (auto i = 0u; i < count; ++i)
     {
         out[i] = selected == nullptr || selected[i] != 0 ?
-            deformPoint(m, DeformedPoint{positions[i], {}, uvs[i][0]}, extent, pivot, time) : positions[i];
+            deformPoint(m, positions[i], uvs[i][0], extent, pivot, time) : positions[i];
     }
-}
-
-auto evaluate(const Definition& definition, const LiberaProceduralModelDescriptor& d,
-    const LiberaProceduralModelModifier* modifiers, double time,
-    EvaluationWork& work, Geometry& result, std::size_t stageLimit) -> LiberaResult
-{
-    const auto& plan = *definition.plan;
-    const auto limit = std::min(stageLimit, plan.stages.size());
-    const auto activeSigns = stageParity(modifiers, static_cast<std::uint32_t>(definition.modifiers.size()));
-    auto current = 0u;
-    auto first = std::size_t{};
-    auto topology = plan.base;
-    auto globalParity = std::uint32_t{};
-    auto bounds = Bounds{};
-    auto pivot = Vec3{};
-    auto dirtyNormals = false;
-    if (definition.prefix && definition.staticPrefix <= limit && (d.flags & LIBERA_PROCEDURAL_ANIMATED_BASE) == 0)
-    {
-        const auto& prefix = *definition.prefix;
-        std::copy(prefix.vertices.begin(), prefix.vertices.end(), work.vertices[0].begin());
-        first = definition.staticPrefix;
-        topology = first == 0 ? plan.base : plan.stages[first - 1].output;
-        globalParity = first == 0 ? 0 : plan.stages[first - 1].outputParity;
-        bounds = prefix.bounds;
-        const auto& base = *definition.baseGeometry;
-        const auto resolved = resolvePivot(d, base.vertices, base.bounds, pivot);
-        if (resolved != LIBERA_OK)
-        {
-            return resolved;
-        }
-    }
-    else if (definition.baseGeometry && sameBaseValues(definition.descriptor, d))
-    {
-        const auto& base = *definition.baseGeometry;
-        std::copy(base.vertices.begin(), base.vertices.end(), work.vertices[0].begin());
-        bounds = base.bounds;
-        const auto resolved = resolvePivot(d, base.vertices, base.bounds, pivot);
-        if (resolved != LIBERA_OK)
-        {
-            return resolved;
-        }
-    }
-    else
-    {
-        const auto generated = generateBase(d, plan, work, result);
-        if (generated != LIBERA_OK)
-        {
-            return generated;
-        }
-        std::copy(result.vertices.begin(), result.vertices.end(), work.vertices[0].begin());
-        bounds = result.bounds;
-        pivot = result.pivot;
-    }
-    for (auto step = first; step < limit; ++step)
-    {
-        const auto& stage = plan.stages[step];
-        const auto& m = modifiers[stage.modifierIndex];
-        auto& input = work.vertices[current];
-        auto& output = work.vertices[current ^ 1u];
-        if (dirtyNormals && (m.kind == LIBERA_MOD_INFLATE || m.kind == LIBERA_MOD_SOLIDIFY))
-        {
-            rebuildNormals(*topology, activeSigns, globalParity, input, work, false);
-            dirtyNormals = false;
-        }
-        const auto center = (m.flags & LIBERA_MOD_CUSTOM_PIVOT) != 0 ?
-            Vec3{m.values[12], m.values[13], m.values[14]} : pivot;
-        const auto inputCount = stage.input->vertexCount;
-        if (m.kind == LIBERA_MOD_SOLIDIFY || m.kind == LIBERA_MOD_INFLATE)
-        {
-            weldDisplacements(*stage.input, work, [vertices = input.data()](std::uint32_t i) { return normal(vertices[i]); });
-        }
-        if (m.kind == LIBERA_MOD_SUBDIVIDE)
-        {
-            std::copy_n(input.begin(), inputCount, output.begin());
-            for (auto i = std::size_t{}; i < stage.edges.size(); ++i)
-            {
-                output[inputCount + i] = midpoint(input[stage.edges[i][0]], input[stage.edges[i][1]]);
-            }
-        }
-        else if (m.kind == LIBERA_MOD_SOLIDIFY)
-        {
-            const auto outerDistance = solidifyDistance(m, true);
-            const auto innerDistance = solidifyDistance(m, false);
-            for (auto i = 0u; i < inputCount; ++i)
-            {
-                output[i] = input[i];
-                output[i + inputCount] = input[i];
-                const auto displacement = work.normalSums[stage.input->welds[i]];
-                setPosition(output[i], position(input[i]) + displacement * outerDistance);
-                setPosition(output[i + inputCount], position(input[i]) + displacement * innerDistance);
-            }
-            for (auto i = std::size_t{}; i < stage.edges.size(); ++i)
-            {
-                const auto a = stage.edges[i][0], b = stage.edges[i][1];
-                const auto start = inputCount * 2 + i * 4;
-                output[start] = output[a];
-                output[start + 1] = output[a + inputCount];
-                output[start + 2] = output[b + inputCount];
-                output[start + 3] = output[b];
-                for (auto corner = 0u; corner < 4; ++corner)
-                {
-                    auto& vertex = output[start + corner];
-                    vertex.uv[0] = vertex.uv2[0] = corner >= 2 ? 1.0f : 0.0f;
-                    vertex.uv[1] = vertex.uv2[1] = corner == 1 || corner == 2 ? 1.0f : 0.0f;
-                }
-            }
-        }
-        else if (m.kind == LIBERA_MOD_INFLATE)
-        {
-            for (auto i = 0u; i < inputCount; ++i)
-            {
-                output[i] = input[i];
-                setPosition(output[i], position(input[i]) + work.normalSums[stage.input->welds[i]] * m.values[0]);
-            }
-        }
-        else if (m.kind == LIBERA_MOD_ARRAY)
-        {
-            auto matrices = std::array<Affine, LIBERA_PROCEDURAL_MAX_COPIES>{};
-            for (auto copy = 0u; copy < m.count; ++copy)
-            {
-                matrices[copy] = copyTransform(m, copy, center);
-            }
-            for (auto i = 0u; i < stage.output->vertexCount; ++i)
-            {
-                output[i] = input[i % inputCount];
-                setPosition(output[i], matrices[i / inputCount].apply(position(output[i])));
-            }
-        }
-        else if (m.kind == LIBERA_MOD_MIRROR && (m.flags & LIBERA_MOD_MIRROR_KEEP_ORIGINAL) != 0)
-        {
-            std::copy_n(input.begin(), inputCount, output.begin());
-            for (auto i = 0u; i < inputCount; ++i)
-            {
-                output[inputCount + i] = input[i];
-                setPosition(output[inputCount + i], deformPoint(m, input[i], bounds, center, time));
-            }
-        }
-        else
-        {
-            for (auto i = 0u; i < inputCount; ++i)
-            {
-                output[i] = input[i];
-                setPosition(output[i], deformPoint(m, input[i], bounds, center, time));
-            }
-        }
-        bounds = Bounds{};
-        for (auto i = 0u; i < stage.output->vertexCount; ++i)
-        {
-            const auto p = position(output[i]);
-            if (!finite(p))
-            {
-                return LIBERA_NON_FINITE;
-            }
-            bounds.add(p);
-        }
-        current ^= 1u;
-        topology = stage.output;
-        globalParity = stage.outputParity;
-        dirtyNormals = true;
-    }
-    if (dirtyNormals)
-    {
-        rebuildNormals(*topology, activeSigns, globalParity, work.vertices[current], work,
-            (d.flags & LIBERA_PROCEDURAL_TANGENTS) != 0);
-    }
-    result.vertices.resize(topology->vertexCount);
-    std::copy_n(work.vertices[current].begin(), topology->vertexCount, result.vertices.begin());
-    auto usedParity = globalParity;
-    for (const auto mask : topology->triangleParity)
-    {
-        usedParity |= mask;
-    }
-    const auto signature = activeSigns & usedParity;
-    if (result.indexTopology != topology.get() || result.indexSignature != signature)
-    {
-        result.indices.resize(topology->indices.size());
-        for (auto triangle = std::size_t{}; triangle < topology->triangleParity.size(); ++triangle)
-        {
-            const auto reverse = oddParity(activeSigns & (topology->triangleParity[triangle] ^ globalParity));
-            result.indices[triangle * 3] = topology->indices[triangle * 3];
-            result.indices[triangle * 3 + 1] = topology->indices[triangle * 3 + (reverse ? 2 : 1)];
-            result.indices[triangle * 3 + 2] = topology->indices[triangle * 3 + (reverse ? 1 : 2)];
-        }
-        result.indexTopology = topology.get();
-        result.indexSignature = signature;
-    }
-    result.bounds = bounds;
-    result.pivot = pivot;
-    return LIBERA_OK;
 }
 
 }
