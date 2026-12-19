@@ -1,0 +1,317 @@
+{
+  "schemaVersion": 1,
+  "comment": "The GPU operators of the pack libera.nodes.gpu (#318, docs/design/shared-contracts.md 8.2): what a graph node of each has. Tools/Write-VmOperations.py writes Converter/Gpu/GpuOperators.generated.cs from it and checks it against Assets/Vm/Operations.json, which holds the numbers and the links to CPU operations. The order here is the order of the editor's palette. Left out = the default: displayName = the id, dslName = the id in lower case, minInputs and maxInputs = the number of inputs, an input's default = 0 (Matrix: identity; one number fills every component), outputs = one value whose type follows from the inputs by the typePolicy (TypePolicy in GpuOperationRegistry.cs).",
+  "operators": [
+    { "id": "Constant", "typePolicy": "Literal", "inputs": [] },
+    { "id": "ReadAttribute", "typePolicy": "Attribute", "inputs": [] },
+    { "id": "ReadUniform", "typePolicy": "Uniform", "inputs": [] },
+    { "id": "Add", "typePolicy": "ArithmeticBroadcast", "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Sub", "typePolicy": "ArithmeticBroadcast", "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Mul", "typePolicy": "ArithmeticBroadcast", "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Div", "typePolicy": "ArithmeticBroadcast", "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Min", "typePolicy": "ArithmeticBroadcast", "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Max", "typePolicy": "ArithmeticBroadcast", "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    {
+      "id": "Clamp", "typePolicy": "ArithmeticBroadcast",
+      "inputs": [{ "id": "value", "type": "Float" }, { "id": "minimum", "type": "Float" }, { "id": "maximum", "type": "Float", "default": 1 }]
+    },
+    { "id": "Sin", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Cos", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Normalize", "typePolicy": "VectorUnary", "inputs": [{ "id": "value", "type": "Float3" }] },
+    { "id": "Length", "typePolicy": "Length", "inputs": [{ "id": "value", "type": "Float3" }], "outputs": [{ "id": "result", "type": "Float" }] },
+    {
+      "id": "Compose", "typePolicy": "Compose",
+      "inputs": [{ "id": "x", "type": "Float" }, { "id": "y", "type": "Float" }, { "id": "z", "type": "Float" }, { "id": "w", "type": "Float" }],
+      "minInputs": 2
+    },
+    {
+      "id": "Select", "typePolicy": "Select",
+      "inputs": [{ "id": "condition", "type": "Bool" }, { "id": "trueValue", "type": "Float" }, { "id": "falseValue", "type": "Float" }]
+    },
+    {
+      "id": "Random", "typePolicy": "Random",
+      "inputs": [
+        { "id": "seed", "type": "UInt" },
+        { "id": "sampleIndex", "type": "UInt", "optional": true },
+        { "id": "stream", "type": "UInt", "optional": true }
+      ],
+      "minInputs": 1,
+      "outputs": [{ "id": "result", "type": "Float" }]
+    },
+    {
+      "id": "Component", "typePolicy": "Component",
+      "inputs": [{ "id": "value", "type": "Float3" }],
+      "outputs": [{ "id": "result", "type": "Float" }]
+    },
+    { "id": "Abs", "typePolicy": "NumericUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Floor", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Ceil", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Round", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Frac", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Mod", "typePolicy": "ArithmeticBroadcast", "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Sign", "typePolicy": "NumericUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Pow", "typePolicy": "FloatBroadcast", "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "Sqrt", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Exp", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "Log", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    {
+      "id": "Lerp", "typePolicy": "FloatBroadcast",
+      "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }, { "id": "amount", "type": "Float", "default": 0.5 }]
+    },
+    {
+      "id": "Smoothstep", "typePolicy": "FloatBroadcast",
+      "inputs": [
+        { "id": "edge0", "type": "Float" },
+        { "id": "edge1", "type": "Float", "default": 1 },
+        { "id": "value", "type": "Float", "default": 0.5 }
+      ]
+    },
+    {
+      "id": "Remap", "typePolicy": "Remap",
+      "inputs": [
+        { "id": "value", "type": "Float" },
+        { "id": "sourceRange", "type": "Float2", "default": [0, 1] },
+        { "id": "targetRange", "type": "Float2", "default": [0, 1] }
+      ]
+    },
+    {
+      "id": "Dot", "typePolicy": "Dot",
+      "inputs": [{ "id": "a", "type": "Float3" }, { "id": "b", "type": "Float3" }],
+      "outputs": [{ "id": "result", "type": "Float" }]
+    },
+    {
+      "id": "Cross", "typePolicy": "Cross",
+      "inputs": [{ "id": "a", "type": "Float3" }, { "id": "b", "type": "Float3" }],
+      "outputs": [{ "id": "result", "type": "Float3" }]
+    },
+    {
+      "id": "Distance", "typePolicy": "Distance",
+      "inputs": [{ "id": "a", "type": "Float3" }, { "id": "b", "type": "Float3" }],
+      "outputs": [{ "id": "result", "type": "Float" }]
+    },
+    { "id": "Saturate", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    {
+      "id": "GradientNoise3D", "displayName": "Gradient Noise 3D", "typePolicy": "GradientNoise",
+      "inputs": [{ "id": "position", "type": "Float3" }, { "id": "seed", "type": "UInt", "optional": true }],
+      "outputs": [{ "id": "result", "type": "Float" }]
+    },
+    {
+      "id": "Fbm", "displayName": "FBM", "typePolicy": "FractalNoise",
+      "inputs": [
+        { "id": "position", "type": "Float3" },
+        { "id": "seed", "type": "UInt", "optional": true },
+        { "id": "octaves", "type": "Int", "default": 4, "optional": true, "min": 1, "max": 8 },
+        { "id": "gain", "type": "Float", "default": 0.5, "optional": true, "min": 0, "max": 1 }
+      ],
+      "outputs": [{ "id": "result", "type": "Float" }]
+    },
+    {
+      "id": "Turbulence", "typePolicy": "FractalNoise",
+      "inputs": [
+        { "id": "position", "type": "Float3" },
+        { "id": "seed", "type": "UInt", "optional": true },
+        { "id": "octaves", "type": "Int", "default": 4, "optional": true, "min": 1, "max": 8 },
+        { "id": "gain", "type": "Float", "default": 0.5, "optional": true, "min": 0, "max": 1 }
+      ],
+      "outputs": [{ "id": "result", "type": "Float" }]
+    },
+    {
+      "id": "CurlNoise", "displayName": "Curl Noise", "typePolicy": "FractalNoise",
+      "inputs": [
+        { "id": "position", "type": "Float3" },
+        { "id": "seed", "type": "UInt", "optional": true },
+        { "id": "octaves", "type": "Int", "default": 4, "optional": true, "min": 1, "max": 8 },
+        { "id": "gain", "type": "Float", "default": 0.5, "optional": true, "min": 0, "max": 1 }
+      ],
+      "outputs": [{ "id": "result", "type": "Float3" }]
+    },
+    {
+      "id": "SampleFlowMap", "displayName": "Flow Map", "dslName": "sampleFlowMap", "typePolicy": "FlowMapSample",
+      "inputs": [{ "id": "coordinates", "type": "Float2" }]
+    },
+    {
+      "id": "GreaterThan", "typePolicy": "ScalarComparison",
+      "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }],
+      "outputs": [{ "id": "result", "type": "Bool" }]
+    },
+    {
+      "id": "LessThan", "typePolicy": "ScalarComparison",
+      "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }],
+      "outputs": [{ "id": "result", "type": "Bool" }]
+    },
+    {
+      "id": "FCurve", "displayName": "F-Curve", "typePolicy": "FloatBroadcast",
+      "inputs": [{ "id": "time", "type": "Float" }],
+      "comment": "One CurveLut instruction (#270) reading the node's table (GpuNode.CurveTable, or Curve baked)."
+    },
+    { "id": "Reroute", "typePolicy": "Identity", "inputs": [{ "id": "in0", "type": "Float" }] },
+    { "id": "ReadAttributeById", "displayName": "Read By ID", "typePolicy": "ReadById", "inputs": [{ "id": "id", "type": "Float" }] },
+    {
+      "id": "ReadParticleFound", "displayName": "Exists By ID", "typePolicy": "ReadByIdFound",
+      "inputs": [{ "id": "id", "type": "Float" }],
+      "outputs": [{ "id": "result", "type": "Bool" }]
+    },
+    { "id": "Ease", "typePolicy": "FloatBroadcast", "inputs": [{ "id": "t", "type": "Float" }, { "id": "type", "type": "Float" }] },
+    {
+      "id": "FSin", "typePolicy": "FloatUnary",
+      "inputs": [{ "id": "value", "type": "Float" }],
+      "comment": "#144 Fast math (FSin to FPow; LiberaMath.lsl LiberaMathF*, Core LbFastMath): less accurate, faster, deterministic. Float lanes; a nonfinite input or result gives zero, as Exp, Log and Pow."
+    },
+    { "id": "FCos", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FTan", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FExp", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FLog", "typePolicy": "FloatUnary", "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FAtan2", "typePolicy": "FloatBroadcast", "inputs": [{ "id": "y", "type": "Float" }, { "id": "x", "type": "Float", "default": 1 }] },
+    { "id": "FPow", "typePolicy": "FloatBroadcast", "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    {
+      "id": "EmitterBox", "displayName": "Emitter Box", "typePolicy": "EmitterShape",
+      "inputs": [{ "id": "halfExtents", "type": "Float3", "default": 1 }],
+      "outputs": [{ "id": "result", "type": "Float3" }]
+    },
+    {
+      "id": "EmitterSphere", "displayName": "Emitter Sphere", "typePolicy": "EmitterShape",
+      "inputs": [{ "id": "radius", "type": "Float", "default": 1 }],
+      "outputs": [{ "id": "result", "type": "Float3" }]
+    },
+    {
+      "id": "EmitterCircle", "displayName": "Emitter Circle", "typePolicy": "EmitterShape",
+      "inputs": [{ "id": "radius", "type": "Float", "default": 1 }],
+      "outputs": [{ "id": "result", "type": "Float3" }]
+    },
+    {
+      "id": "SampleField", "displayName": "Sample Field", "dslName": "sampleField", "typePolicy": "FieldSample",
+      "inputs": [{ "id": "position", "type": "Float3" }],
+      "comment": "Field Core (#82): value of a declared field at a simulation-space position; the type is the field's."
+    },
+    {
+      "id": "FieldInside", "displayName": "Field Inside", "dslName": "fieldInside", "typePolicy": "FieldSample",
+      "inputs": [{ "id": "position", "type": "Float3" }],
+      "outputs": [{ "id": "result", "type": "Bool" }],
+      "comment": "Field Core (#82): whether a simulation-space position is inside the field's domain."
+    },
+    {
+      "id": "WorldField", "displayName": "World Field", "dslName": "worldField", "typePolicy": "WorldField",
+      "inputs": [{ "id": "in0", "type": "Float" }],
+      "comment": "World Field (#82 W6-1): a Field of the effect's Field Graph (Resource = Field name, ComponentIndex = output selector, as the CPU World Field) at a simulation-space position. Outputs: GpuWorldFields."
+    },
+    {
+      "id": "SceneDepth", "displayName": "Scene Depth", "dslName": "sceneDepth", "typePolicy": "SceneDepth",
+      "inputs": [{ "id": "position", "type": "Float3" }],
+      "comment": "Scene Depth (world-layers.md W7c): the engine's depth of what the camera sees, through the program's SceneDepth slot. Resource = Scene Depth Field name, Value = [thickness]; ComponentIndex 1 inside, 2 distance, 4 surface normal, 7 surface point (as World Field). Outputs: GpuSceneDepth."
+    },
+    {
+      "id": "SceneCollide", "displayName": "Collide", "dslName": "collide", "typePolicy": "SceneCollide",
+      "inputs": [
+        { "id": "position", "type": "Float3" },
+        { "id": "velocity", "type": "Float3" },
+        { "id": "settings", "type": "Float3", "default": [0.05, 0.5, 0.1] }
+      ],
+      "comment": "settings = radius, bounce, friction; ComponentIndex 0 position, 1 velocity, 2 hit. Resource as Scene Depth. Outputs: GpuSceneDepth."
+    },
+    {
+      "id": "PointSetSample", "displayName": "Point Set Sample", "dslName": "pointSetSample", "typePolicy": "PointSetSample",
+      "inputs": [{ "id": "index", "type": "Float", "default": -1 }],
+      "outputs": [{ "id": "result", "type": "Float4" }],
+      "comment": "Point Sets (docs/design/point-sets-attributes.md): Resource = Point Set name; index < 0 is random, from the particle's Seed. ComponentIndex 0 vertex, 1 surface, Value = [random stream]; curve sets also 2 curve (index = global u), 3 sweep (Value = [duration]), 4 uniform. The result is a Location (set * 4 + domain, index, u, v), as on the CPU."
+    },
+    {
+      "id": "PointSetRead", "displayName": "Read Point Attributes", "dslName": "pointSetRead", "typePolicy": "PointSetRead",
+      "inputs": [{ "id": "location", "type": "Float4" }],
+      "comment": "ComponentIndex = attribute (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color, 6 Binormal, 7 Scale) at a Location. Attributes: GpuPointSets."
+    },
+    {
+      "id": "PointSetCount", "displayName": "Point Set Info", "dslName": "pointSetCount", "typePolicy": "PointSetCount",
+      "inputs": [],
+      "outputs": [{ "id": "result", "type": "Float" }],
+      "comment": "Resource = Point Set name; ComponentIndex 0 points, 1 triangles."
+    },
+    {
+      "id": "EmitEvent", "displayName": "Emit Event", "dslName": "emitEvent", "typePolicy": "EmitEvent",
+      "inputs": [{ "id": "condition", "type": "Float", "default": 1 }],
+      "outputs": [{ "id": "result", "type": "Float" }],
+      "comment": "#175: when the condition is > 0.5 the particle as it is now (the step's start, after aging, as on the CPU) becomes a GPU Event Points event. The result is 0 and unused."
+    },
+    {
+      "id": "Spring", "typePolicy": "Spring",
+      "inputs": [
+        { "id": "position", "type": "Float3" },
+        { "id": "velocity", "type": "Float3" },
+        { "id": "target", "type": "Float3" },
+        { "id": "stiffness", "type": "Float", "default": 20, "min": 0 },
+        { "id": "dampingRatio", "type": "Float", "default": 1, "min": 0 }
+      ],
+      "outputs": [{ "id": "result", "type": "Float3" }],
+      "comment": "Particle Goal (#99, docs/design/particle-goal.md): the acceleration. Lowered to existing math before packets (GpuGoalLowering)."
+    },
+    {
+      "id": "Arrive", "typePolicy": "Arrive",
+      "inputs": [
+        { "id": "start", "type": "Float3" },
+        { "id": "target", "type": "Float3" },
+        { "id": "time", "type": "Float" },
+        { "id": "arrivalTime", "type": "Float", "default": 1, "min": 0 },
+        { "id": "ease", "type": "Float" }
+      ],
+      "outputs": [{ "id": "result", "type": "Float3" }],
+      "comment": "Particle Goal (#99): the position; ease = easing type. Lowered before packets (GpuGoalLowering)."
+    },
+    {
+      "id": "ArriveProgress", "displayName": "Arrive Progress", "dslName": "arriveProgress", "typePolicy": "ArriveProgress",
+      "inputs": [
+        { "id": "time", "type": "Float" },
+        { "id": "arrivalTime", "type": "Float", "default": 1, "min": 0 },
+        { "id": "ease", "type": "Float" }
+      ],
+      "outputs": [{ "id": "result", "type": "Float" }],
+      "comment": "Particle Goal (#99): the eased progress 0..1. Lowered before packets (GpuGoalLowering)."
+    },
+    {
+      "id": "Scalability", "typePolicy": "Scalability",
+      "inputs": [],
+      "outputs": [{ "id": "result", "type": "Float" }],
+      "comment": "#109 (docs/design/scalability.md): Value = the five tier values (Low, Medium, High, Ultra, Cinematic); the result follows the live quality tier. Lowered before packets to the qualityTier uniform and Selects (GpuScalabilityLowering)."
+    },
+    {
+      "id": "ArriveColor", "displayName": "Arrive Color", "dslName": "arriveColor", "typePolicy": "ArriveColor",
+      "inputs": [
+        { "id": "startColor", "type": "Float4", "default": 1 },
+        { "id": "targetColor", "type": "Float4", "default": 1 },
+        { "id": "time", "type": "Float" },
+        { "id": "arrivalTime", "type": "Float", "default": 1, "min": 0 },
+        { "id": "ease", "type": "Float" }
+      ],
+      "outputs": [{ "id": "result", "type": "Float4" }],
+      "comment": "#102 (docs/design/morph-colors.md): lerp(startColor, targetColor, saturate(eased progress)). Lowered by GpuGoalLowering like Arrive."
+    },
+    {
+      "id": "CollideShape", "displayName": "Collide Shape", "dslName": "collideShape", "typePolicy": "CollideShape",
+      "inputs": [
+        { "id": "position", "type": "Float3" },
+        { "id": "velocity", "type": "Float3" },
+        { "id": "settings", "type": "Float3", "default": [0.05, 0.5, 0.1] },
+        { "id": "center", "type": "Float3" },
+        { "id": "size", "type": "Float3", "default": [0, 1, 0] }
+      ],
+      "comment": "#167: settings = radius, bounce, friction; Value = [shape (0 plane, 1 sphere, 2 box), inside (0 or 1)]; ComponentIndex 0 position, 1 velocity, 2 hit (Float). Lowered to existing math before packets (GpuCollideLowering)."
+    },
+    {
+      "id": "DecomposeTransform", "displayName": "Decompose Transform", "dslName": "decompose", "typePolicy": "Decompose",
+      "inputs": [{ "id": "matrix", "type": "Matrix" }],
+      "maxInputs": 4,
+      "outputs": [{ "id": "position", "type": "Float3" }, { "id": "rotation", "type": "Float3" }, { "id": "scale", "type": "Float3" }, { "id": "valid", "type": "Float" }, { "id": "quaternion", "type": "Float4" }],
+      "comment": "#182: a matrix into position, rotation and scale, as the CPU Decompose Transform (Runtime/Core/LbTypedRotation.cpp). Authored with one Matrix input; GpuMatrixLowering gives it the four Float4 rows (maxInputs). ComponentIndex (packet aux) = the output, in the CPU node's port order: rotation in degrees (X roll, Y pitch, Z yaw), scale with the reflection sign on X, valid 1 TRS or 0 failure (every output then reads zero, the quaternion identity), quaternion x, y, z, w."
+    },
+    {
+      "id": "TransformPoint", "displayName": "Transform Point", "dslName": "transformPoint", "typePolicy": "MatrixTransform",
+      "inputs": [{ "id": "matrix", "type": "Matrix" }, { "id": "point", "type": "Float3" }],
+      "outputs": [{ "id": "result", "type": "Float3" }],
+      "comment": "#182: rows * (v, 1), as on the CPU. Lowered to Dot and Compose before packets (GpuMatrixLowering)."
+    },
+    {
+      "id": "TransformDirection", "displayName": "Transform Direction", "dslName": "transformDirection", "typePolicy": "MatrixTransform",
+      "inputs": [{ "id": "matrix", "type": "Matrix" }, { "id": "direction", "type": "Float3" }],
+      "outputs": [{ "id": "result", "type": "Float3" }],
+      "comment": "#182: rows * (v, 0), as on the CPU. Lowered like Transform Point."
+    }
+  ]
+}

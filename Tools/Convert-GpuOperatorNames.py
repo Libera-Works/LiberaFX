@@ -27,13 +27,9 @@ class Refused(Exception):
 
 
 def known_operators():
-    """The GpuOp names of Converter/Gpu/Model.cs."""
-    text = (ROOT / "Converter/Gpu/Model.cs").read_text(encoding="utf-8")
-    body = re.search(r"public enum GpuOp\s*\{(.*?)\n\}", text, re.S).group(1)
-    names = set(re.findall(r"\b([A-Za-z]\w*)\s*=\s*\d+", re.sub(r"//[^\n]*", "", body)))
-    if len(names) < 50:
-        raise SystemExit("cannot read the operator names from Converter/Gpu/Model.cs")
-    return names
+    """The ids in the built-in pack's operators.json."""
+    source = ROOT / "Converter/Gpu.Nodes/operators.json"
+    return {operator["id"] for operator in json.loads(source.read_text(encoding="utf-8"))["operators"]}
 
 
 def is_operator(path):

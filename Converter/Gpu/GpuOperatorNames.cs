@@ -22,11 +22,12 @@ public static class GpuOperatorNames
     public const string ConvertCommand = "python Tools/Convert-GpuOperatorNames.py <project or folder>";
 
     private static readonly Dictionary<string, GpuOp> ByName =
-        Enum.GetValues<GpuOp>().ToDictionary(FullName, op => op, StringComparer.Ordinal);
+        GpuOperationRegistry.Operations.Values.ToDictionary(operation => operation.FullName, operation => operation.Op, StringComparer.Ordinal);
 
-    public static string FullName(GpuOp op) => Enum.IsDefined(op) ? Prefix + op
+    public static string FullName(GpuOp op) => GpuOperationRegistry.Operations.TryGetValue(op, out var operation) ? operation.FullName
         : throw new InvalidDataException($"GPU operator number {(int)op} has no name.");
-    public static string FullName(GpuInstructionOpcode op) => Enum.IsDefined(op) ? Prefix + op
+    public static string FullName(GpuInstructionOpcode op) =>
+        (uint)op < GpuBuiltInPack.InstructionNames.Length && GpuBuiltInPack.InstructionNames[(int)op] is { Length: > 0 } name ? name
         : throw new InvalidDataException($"GPU instruction number {(uint)op} has no name.");
 
     /// <summary>The operator of a stored full name; otherwise <paramref name="problem"/> says what is wrong with it.</summary>

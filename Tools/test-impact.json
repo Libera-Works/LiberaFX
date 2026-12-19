@@ -93,7 +93,7 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294)",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
@@ -112,6 +112,8 @@
         { "run": ["{python}", "Tools/Test-EngineRunners.py"] },
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
+        { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
+        { "run": ["{python}", "Tools/Write-VmOperations.py", "--check"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] }
       ]
@@ -317,8 +319,8 @@
         "Services/Assets/EnginePackageExport.cs", "Services/Assets/EngineResourceBindings.cs", "Services/Assets/ResourceIdentity*.cs",
         "Models/Graph/**", "Models/Resources/**", "Models/Dependencies/**", "Services/Dependencies/**",
         "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**",
-        "Converter/Gpu/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**",
-        "Assets/Vm/**", "Tools/Write-VmOperations.py", "Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Services/Native/**", "Tools/Packaging/Native/**"
+        "Converter/Gpu/**", "Converter/Gpu.Nodes/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**",
+        "Assets/Vm/**", "Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Services/Native/**", "Tools/Packaging/Native/**"
       ],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["@allButPackaging"]
@@ -533,7 +535,7 @@
     },
     {
       "name": "GPU operator name conversion tool (#294)",
-      "globs": ["Tools/Convert-GpuOperatorNames.py", "Tools/Test-ConvertGpuOperatorNames.py"],
+      "globs": ["Tools/Convert-GpuOperatorNames.py", "Tools/Test-ConvertGpuOperatorNames.py", "Tools/Test-GpuOperators.py", "Tools/liberatools/gpu_operators.py"],
       "suites": ["docs-links"]
     },
     {

@@ -1,0 +1,74 @@
+"""Tests the check between Converter/Gpu.Nodes/operators.json and Assets/Vm/Operations.json (#318)."""
+import copy
+import json
+import pathlib
+import unittest
+
+from liberatools import gpu_operators
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+GPU = json.loads((ROOT / "Assets/Vm/Operations.json").read_text(encoding="utf-8"))["gpuInstructions"]
+PACK = json.loads((ROOT / "Converter/Gpu.Nodes/operators.json").read_text(encoding="utf-8"))
+
+
+class Operators(unittest.TestCase):
+    def setUp(self):
+        self.gpu, self.pack = copy.deepcopy(GPU), copy.deepcopy(PACK)
+
+    def entry(self, name):
+        return next(item for item in self.pack["operators"] if item["id"] == name)
+
+    def refused(self, text):
+        with self.assertRaises(gpu_operators.Problem) as caught:
+            gpu_operators.operators(self.gpu, self.pack)
+        self.assertIn(text, str(caught.exception))
+
+    def test_shipped_files_agree(self):
+        found = {item["id"]: item for item in gpu_operators.operators(self.gpu, self.pack)}
+        self.assertEqual((found["Add"]["op"], found["FCurve"]["op"]), (3, 44))
+        self.assertNotIn("WriteAttribute", found)
+        self.assertEqual(found["TransformPoint"]["inputs"][0]["default"], gpu_operators.IDENTITY)
+        self.assertEqual((found["Random"]["minInputs"], found["Random"]["maxInputs"]), (1, 3))
+
+    def test_an_operator_without_data_or_number(self):
+        for name in ("Add", "Spring"):
+            with self.subTest(name):
+                self.setUp()
+                self.pack["operators"].remove(self.entry(name))
+                self.refused(f"operators.json has no {name}")
+        self.setUp()
+        self.entry("Add")["id"] = "Plus"
+        self.refused("no Add")
+        self.setUp()
+        self.gpu["opcodes"] = [item for item in self.gpu["opcodes"] if item["id"] != "Add"]
+        self.refused("has Add, which has no number")
+
+    def test_a_number_or_name_taken_twice(self):
+        self.gpu["opcodes"].append({"op": 44, "id": "New"})
+        self.refused("44 is in gpuInstructions twice")
+        self.setUp()
+        self.pack["operators"].append(self.entry("Add"))
+        self.refused("the id Add")
+        self.setUp()
+        self.entry("Add")["dslName"] = "sub"
+        self.refused("the dslName sub")
+
+    def test_an_instruction_has_four_operands(self):
+        self.entry("Add")["maxInputs"] = 5
+        self.refused("an instruction has 4 operands")
+
+    def test_wrong_data(self):
+        changes = [("unknown typo", lambda item: item.update(typo=1)), ("unknown type", lambda item: item["inputs"][0].update(type="float")),
+                   ("default needs", lambda item: item["inputs"][0].update(default=[0, 1])),
+                   ("outside min..max", lambda item: item["inputs"][0].update(min=1)),
+                   ("have one id", lambda item: item["inputs"][1].update(id="a")), ("do not fit", lambda item: item.update(minInputs=3)),
+                   ("no typePolicy", lambda item: item.pop("typePolicy")), ("no inputs", lambda item: item.pop("inputs"))]
+        for text, change in changes:
+            with self.subTest(text):
+                self.setUp()
+                change(self.entry("Add"))
+                self.refused(text)
+
+
+if __name__ == "__main__":
+    unittest.main()

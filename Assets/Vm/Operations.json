@@ -306,7 +306,7 @@
     }
   ],
   "gpuInstructions": {
-    "comment": "#291 GPU packet instruction opcodes (LGPK, docs/design/shared-contracts.md): the numbers the GPU interpreters (Runtime/Shared/Shaders) dispatch on. The number is the contract; gaps are authoring nodes the converter lowers away before packets (GpuOp in Converter/Gpu/Model.cs). 'inPackets': false marks an instruction the packet encoder removes. 'cpu' links the instruction to the CPU VM operation (group or id above) it shares meaning with, for the CPU / GPU difference tests. Tools/Write-VmOperations.py writes Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs, and --check fails when a shader compares op with a number that is not listed here.",
+    "comment": "#291 GPU packet instruction opcodes (LGPK, docs/design/shared-contracts.md): the numbers the GPU interpreters (Runtime/Shared/Shaders) dispatch on. The number is the contract; 'withoutInstruction' lists the numbers of the operators the converter replaces before packets, so no instruction may take them. Converter/Gpu.Nodes/operators.json has the rest of every operator's data (#318), by the same id; 'operator': false marks an instruction that is not an operator of its own. 'inPackets': false marks an instruction the packet encoder removes. 'cpu' links the instruction to the CPU VM operation (group or id above) it shares meaning with, for the CPU / GPU difference tests. Tools/Write-VmOperations.py writes Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h, Converter/Gpu/GpuInstructionOpcode.generated.cs and Converter/Gpu/GpuOperators.generated.cs, and --check fails when a shader compares op with a number that is not listed here, or when operators.json and this table disagree.",
     "opcodes": [
       {
         "op": 0,
@@ -390,7 +390,8 @@
       },
       {
         "op": 18,
-        "id": "WriteAttribute"
+        "id": "WriteAttribute",
+        "operator": false
       },
       {
         "op": 19,
@@ -586,7 +587,70 @@
       {
         "op": 77,
         "id": "CurveLut",
+        "operator": false,
         "comment": "#270 F-Curve table: a = time, immediate = (time min, steps per second, unit, bias); Aux = the kernel's table index, which the packet encoder turns into the first word of the table's samples in the constant pool; Integer0 = samples | bits << 16 | steps << 24 (step markers follow the levels)."
+      }
+    ],
+    "withoutInstruction": [
+      {
+        "op": 44,
+        "id": "FCurve"
+      },
+      {
+        "op": 45,
+        "id": "Reroute"
+      },
+      {
+        "op": 46,
+        "id": "ReadAttributeById"
+      },
+      {
+        "op": 47,
+        "id": "ReadParticleFound"
+      },
+      {
+        "op": 49,
+        "id": "EmitterBox"
+      },
+      {
+        "op": 50,
+        "id": "EmitterSphere"
+      },
+      {
+        "op": 51,
+        "id": "EmitterCircle"
+      },
+      {
+        "op": 60,
+        "id": "Spring"
+      },
+      {
+        "op": 61,
+        "id": "Arrive"
+      },
+      {
+        "op": 62,
+        "id": "ArriveProgress"
+      },
+      {
+        "op": 63,
+        "id": "Scalability"
+      },
+      {
+        "op": 64,
+        "id": "ArriveColor"
+      },
+      {
+        "op": 65,
+        "id": "CollideShape"
+      },
+      {
+        "op": 67,
+        "id": "TransformPoint"
+      },
+      {
+        "op": 68,
+        "id": "TransformDirection"
       }
     ]
   }

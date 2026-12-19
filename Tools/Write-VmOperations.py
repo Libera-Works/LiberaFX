@@ -3,7 +3,9 @@
 Runtime/include/liberafx/LbVmOperations.generated.h and the C# table Converter/Cpu/VmOperations.generated.cs.
 #291 (docs/design/shared-contracts.md): also the GPU packet instruction opcodes (the file's gpuInstructions part):
 Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h and Converter/Gpu/GpuInstructionOpcode.generated.cs,
-and a scan of the GPU interpreter shaders: every number they compare `op` with must be a listed opcode, and every listed
+#318: also the GPU operators of the built-in node pack, from Converter/Gpu.Nodes/operators.json and the numbers here, into
+Converter/Gpu/GpuOperators.generated.cs (Tools/liberatools/gpu_operators.py); an operator missing in one of the two files
+is an error. And a scan of the GPU interpreter shaders: every number they compare `op` with must be a listed opcode, and every listed
 opcode must be handled by one of them.
 
 The VM opcode is (operation, types): the compiler picks one from the resolved port types and the runtime dispatches on
@@ -16,12 +18,16 @@ import pathlib
 import re
 import sys
 
+from liberatools import gpu_operators
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Assets" / "Vm" / "Operations.json"
 TARGET = ROOT / "Runtime" / "include" / "liberafx" / "LbVmOperations.generated.h"
 CSHARP_TARGET = ROOT / "Converter" / "Cpu" / "VmOperations.generated.cs"
 GPU_TARGET = ROOT / "Runtime" / "include" / "liberafx" / "gpu" / "LbGpuInstructions.generated.h"
 GPU_CSHARP_TARGET = ROOT / "Converter" / "Gpu" / "GpuInstructionOpcode.generated.cs"
+GPU_OPERATORS = ROOT / "Converter" / "Gpu.Nodes" / "operators.json"
+GPU_OPERATORS_TARGET = ROOT / "Converter" / "Gpu" / "GpuOperators.generated.cs"
 # The shaders that interpret LGPK instructions (WorldField.lsl has an `op` of its own: SDF combine modes).
 GPU_INTERPRETERS = [
     "Runtime/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl",
@@ -287,6 +293,11 @@ def render_gpu() -> str:
     return "\n".join(lines)
 
 
+def instruction_names(entries) -> list[str]:
+    names = {entry["op"]: f'"{GPU_PACK}/{entry["id"]}"' for entry in entries}
+    return [names.get(number, '""') for number in range(entries[-1]["op"] + 1)]
+
+
 def render_gpu_csharp() -> str:
     entries = parse_gpu(json.loads(SOURCE.read_text(encoding="utf-8")))
     lines = [
@@ -310,8 +321,22 @@ def render_gpu_csharp() -> str:
               f'    public const string Id = "{GPU_PACK}";',
               f"    public const uint Numbers = {GPU_PACK_NUMBERS};",
               f"    public const uint TableHash = 0x{gpu_table_hash(entries)}u;",
+              "",
+              "    /// <summary>The full name of every instruction, by number; empty where there is none.</summary>",
+              "    internal static readonly string[] InstructionNames =",
+              "    [",
+              *(f"        {name}," for name in instruction_names(entries)),
+              "    ];",
               "}", ""]
     return "\n".join(lines)
+
+
+def render_gpu_operators() -> str:
+    gpu = json.loads(SOURCE.read_text(encoding="utf-8"))["gpuInstructions"]
+    try:
+        return gpu_operators.render_csharp(gpu, json.loads(GPU_OPERATORS.read_text(encoding="utf-8")), GPU_PACK)
+    except gpu_operators.Problem as problem:
+        raise SystemExit(str(problem)) from None
 
 
 def scan_gpu_interpreters() -> list[str]:
@@ -343,7 +368,8 @@ def scan_gpu_interpreters() -> list[str]:
 
 def main() -> int:
     outputs = [(TARGET, render()), (CSHARP_TARGET, render_csharp()),
-               (GPU_TARGET, render_gpu()), (GPU_CSHARP_TARGET, render_gpu_csharp())]
+               (GPU_TARGET, render_gpu()), (GPU_CSHARP_TARGET, render_gpu_csharp()),
+               (GPU_OPERATORS_TARGET, render_gpu_operators())]
     problems = scan_gpu_interpreters()
     for problem in problems:
         print(problem, file=sys.stderr)
