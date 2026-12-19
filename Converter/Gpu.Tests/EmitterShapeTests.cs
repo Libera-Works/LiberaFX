@@ -187,6 +187,31 @@ internal static partial class Program
             GpuCompiler.Parse(box.CanonicalJson).Flow.Single(flow => flow.Kind == FlowKind.Spawn)
                 .SpawnShape is { Kind: GpuSpawnShapeKind.Box, HalfExtents: [2, 0.5, 3] },
             "Authored shape settings survive GPU IR export and parse roundtrip");
+
+        // The operators' sizes: the number on the node (or its default, 1) acts as the same number on a wire.
+        foreach (var (op, type, size) in new[]
+                 {
+                     (GpuOp.EmitterBox, GpuType.Float3, new[] { 2d, 0.5, 3 }), (GpuOp.EmitterSphere, GpuType.Float, [2d]), (GpuOp.EmitterCircle, GpuType.Float, [2d])
+                 })
+        {
+            double[] Position(double[]? onNode, double[]? onWire)
+            {
+                var shape = new GpuNode
+                {
+                    Id = "shape", Op = op, Type = GpuType.Float3, Inputs = [onWire is null ? "" : "size"],
+                    InputDefaults = onNode is null ? null : [onNode.ToList()]
+                };
+                var nodes = new List<GpuNode> { shape };
+                if (onWire is not null) nodes.Add(new() { Id = "size", Op = GpuOp.Constant, Type = type, Value = onWire.ToList() });
+                return EvaluateSpawnPosition(GpuCompiler.Compile(starter with
+                {
+                    Kernels = starter.Kernels.Select(kernel => kernel.Stage == KernelStage.Spawn
+                        ? kernel with { Nodes = nodes, Writes = [new("w", "Position", "shape")] } : kernel).ToList()
+                }), 17, center);
+            }
+            Check(Position(size, null).SequenceEqual(Position(null, size)), $"{op} uses the size typed on the node.");
+            Check(Position(null, null).SequenceEqual(Position(null, size.Select(_ => 1d).ToArray())), $"{op} without a size uses its default, 1.");
+        }
     }
 
     private static CompiledGpuProgram CompileShape(GpuProgram program, GpuSpawnShapeSettings shape)

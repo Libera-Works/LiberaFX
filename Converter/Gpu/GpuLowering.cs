@@ -124,20 +124,14 @@ internal sealed class GpuKernelBuilder
 /// </summary>
 internal static class GpuLowering
 {
-    internal sealed record Registration(GpuLoweringStage Stage, string IdPrefix, IGpuLoweringHandler Handler, params GpuOp[] Operators)
-    {
-        /// <summary>Whether unconnected inputs become constants before the handler runs.</summary>
-        public bool FillInputs { get; init; } = true;
-    }
+    internal sealed record Registration(GpuLoweringStage Stage, string IdPrefix, IGpuLoweringHandler Handler, params GpuOp[] Operators);
 
     internal static IReadOnlyList<Registration> BuiltIn { get; } =
     [
         new(GpuLoweringStage.Early, "__gpuMatrix_", new GpuMatrixLowering.Handler(),
             GpuOp.DecomposeTransform, GpuOp.TransformPoint, GpuOp.TransformDirection),
-        // Not filled: an unconnected size takes the default of the Component or Mul that reads it, as it always did.
-        // (In a kernel with a Matrix value the matrix step always filled every input.)
         new(GpuLoweringStage.Early, "__gpuShapeNode_", new GpuEmitterShapeLowering.Handler(),
-            GpuOp.EmitterBox, GpuOp.EmitterSphere, GpuOp.EmitterCircle) { FillInputs = false },
+            GpuOp.EmitterBox, GpuOp.EmitterSphere, GpuOp.EmitterCircle),
         // Operators whose nodes share generated ids or values are one registration.
         new(GpuLoweringStage.Normal, GpuGoalLowering.IdPrefix, new GpuGoalLowering.Handler(),
             GpuOp.Spring, GpuOp.Arrive, GpuOp.ArriveProgress, GpuOp.ArriveColor),
@@ -171,8 +165,7 @@ internal static class GpuLowering
     {
         if (!Uses(kernel, registration)) return kernel;
         // Unconnected inputs become their inline constants first, as the register compiler would.
-        if ((registration.FillInputs || kernel.Nodes.Any(node => node.Type == GpuType.Matrix)) &&
-            kernel.Nodes.Any(node => node.Inputs.Count > 0 && registration.Operators.Contains(node.Op)))
+        if (kernel.Nodes.Any(node => node.Inputs.Count > 0 && registration.Operators.Contains(node.Op)))
             kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
         var replaced = kernel.Nodes.Where(node => registration.Operators.Contains(node.Op)).ToArray();
         var builder = new GpuKernelBuilder(kernel, registration.IdPrefix, kernel.Nodes.Where(node => !registration.Operators.Contains(node.Op)));
