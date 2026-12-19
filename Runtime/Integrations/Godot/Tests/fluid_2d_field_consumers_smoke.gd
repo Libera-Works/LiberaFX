@@ -28,6 +28,11 @@ func run() -> void:
 			var actual := Vector2(state[4], state[5])
 			if not check((actual - expected).length() < .02 and absf(state[6]) < .00001, "Particle samples same-frame raw velocity and applies plane draw scale: " + str([expected, actual])):
 				return
+			# Color x, y: Field Inside at the particle and 1000 m beside it. Rotation: the F-Curve table at y -30.
+			if not check(state[8] == 1 and state[9] == 0, "Field Inside is true in the plane and false beside it: " + str([state[8], state[9]])):
+				return
+			if not check(absf(state[14] - .5) < .001, "The F-Curve table gives 0.5 at the particle: " + str(state[14])):
+				return
 		else:
 			var density := sample(fields.dye, .5, .2, 3)
 			if not check((state[17] != 0) == (density > .01), "Particle Alive matches the raw density threshold mask: " + str(density)):

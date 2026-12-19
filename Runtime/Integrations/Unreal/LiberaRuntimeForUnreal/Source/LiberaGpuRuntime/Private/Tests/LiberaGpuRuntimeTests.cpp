@@ -2085,6 +2085,13 @@ bool FLiberaGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
                 const auto expected = matrix.GetTransposed().TransformVector(FVector3f(field.X * 100, field.Y * 100, 0));
                 const auto difference = (FVector3f(actual.X, actual.Y, actual.Z) - FVector3f(expected)).Size();
                 TestTrue(TEXT("Same-frame transformed velocity matches CPU bilinear oracle"), difference < .02f);
+                // Color x, y: Field Inside at the particle and 1000 m beside it. Rotation: the F-Curve table at y -30.
+                auto color = FVector4f{};
+                auto rotation = 0.0f;
+                FMemory::Memcpy(&color, bytes.GetData() + 32, 16);
+                FMemory::Memcpy(&rotation, bytes.GetData() + 56, 4);
+                TestTrue(TEXT("Field Inside is true in the plane and false beside it"), color.X == 1 && color.Y == 0);
+                TestTrue(TEXT("The F-Curve table gives 0.5 at the particle"), FMath::Abs(rotation - .5f) < .001f);
                 AddInfo(FString::Printf(TEXT("Raw velocity transformed=%d error=%g"), transformed, difference));
             }
         }

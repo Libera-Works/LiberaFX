@@ -464,8 +464,19 @@ internal static class Fluid2DAuthoringTests
                 "@Position = float3(0,-30,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" },
             new() { Action = "text", KernelId = "update", Text = mask
                 ? "@Alive = greaterthan(sampleField(\"generatedField\", @Position), .01);"
-                : "@Velocity = sampleField(\"generatedField\", @Position);" }
+                : "@Velocity = sampleField(\"generatedField\", @Position);" +
+                  " @Color = float4(select(fieldInside(\"generatedField\", @Position), 1, 0)," +
+                  " select(fieldInside(\"generatedField\", add(@Position, float3(1000,0,0))), 1, 0), 0, 1);" }
         ], requireValid: true);
+        // The engine tests check Rotation: an F-Curve table (the text form has no curves), 0.25 at y -40 to 0.75 at y -20.
+        if (!mask)
+            GpuParticleEditorService.Apply(graph, consumer.Id, [
+                new() { Action = "add", KernelId = "update", Node = new() { Id = "curvePosition", Op = GpuOp.ReadAttribute, Type = GpuType.Float3, Attribute = "Position" } },
+                new() { Action = "add", KernelId = "update", Node = new() { Id = "curveTime", Op = GpuOp.Component, Type = GpuType.Float, Inputs = ["curvePosition"], ComponentIndex = 1 } },
+                new() { Action = "add", KernelId = "update", Node = new() { Id = "curve", Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = ["curveTime"],
+                    Curve = new() { Keys = [new(-40, .25, Interpolation: 1), new(-20, .75, Interpolation: 1)] } } },
+                new() { Action = "write", KernelId = "update", Write = new("curveWrite", "Rotation", "curve") }
+            ], requireValid: true);
         return consumer;
     }
 
