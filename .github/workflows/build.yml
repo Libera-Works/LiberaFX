@@ -272,6 +272,9 @@ jobs:
           # #291: the converter computes values through Core as the editor does (the same bits): the same library beside it.
           Copy-Item -LiteralPath $nativeLibrary -Destination $converter
           python Tools/Check-DesktopPackage.py $editor $converter
+          # Each system runs its own converter once (its exit code ends the step when it fails).
+          $converterProgram = Join-Path $converter ($env:TARGET_RID -eq 'win-x64' ? 'LiberaFxConverter.exe' : 'LiberaFxConverter')
+          & $converterProgram convert Assets/Samples/CpuFountain.lfxproj (Join-Path $env:RUNNER_TEMP 'started.lfxp') --embedded-groups
           Copy-Item -LiteralPath 'LICENSE', 'THIRD-PARTY-NOTICES.txt' -Destination $package
           # #222: the self-contained runtimes' own notices, from the exact runtime packs this publish bundled.
           python Tools/Copy-DotnetRuntimeNotices.py --publish-directory $editor --runtime-identifier $env:TARGET_RID --destination $package
