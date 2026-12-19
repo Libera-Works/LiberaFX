@@ -130,6 +130,22 @@ the same id or name, and the wires that find no port are listed (you can also as
 
 <span id="missing-asset"></span>
 
+## A material or texture "was saved by an older preview" {#procedural-graphs}
+
+Procedural Textures and Procedural Materials are now saved as a graph of image nodes. A project from an older preview
+version has their stages as a list, and the message names the node. Convert the project with this script (Python 3). It is in the
+LIBERA FX repository, and the [release page](https://github.com/Libera-Works/LiberaFX/releases) has it as a download that
+runs by itself (leave out `Tools/` then).
+
+```
+python Tools/Convert-ProceduralGraphs.py --dry-run "C:\FX\Source"
+python Tools/Convert-ProceduralGraphs.py "C:\FX\Source"
+```
+
+It takes a file or a folder and converts the undo history too. `--dry-run` lists what would change and writes nothing.
+If it says that the edit history has compressed steps, add `--drop-history`: the effect stays, its undo steps do not.
+Keep a copy of your projects before you convert them.
+
 ## A GPU operator "has no pack name" {#gpu-operator-names}
 
 Projects store GPU Particle operators with the name of their node pack

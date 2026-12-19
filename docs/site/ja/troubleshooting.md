@@ -123,6 +123,23 @@ GPU のノードパック `libera.nodes.gpu` がエンジンのシェーダー�
 
 <span id="missing-asset"></span>
 
+## マテリアルやテクスチャに「was saved by an older preview」と出る {#procedural-graphs}
+
+Procedural Texture と Procedural Material は、画像ノードのグラフとして保存するようになりました。以前のプレビュー版の
+プロジェクトには、ステージが一覧のまま入っています。メッセージにはノードの名前が出ます。次のスクリプトで
+変換してください（Python 3 が必要です）。LIBERA FX のリポジトリにあり、
+[リリースページ](https://github.com/Libera-Works/LiberaFX/releases)からは、単独で動くものをダウンロードできます
+（その場合は `Tools/` を省きます）。
+
+```
+python Tools/Convert-ProceduralGraphs.py --dry-run "C:\FX\Source"
+python Tools/Convert-ProceduralGraphs.py "C:\FX\Source"
+```
+
+ファイルでもフォルダーでも指定でき、元に戻す履歴も変換します。`--dry-run` は変更の一覧を出すだけで、何も書き込みません。
+編集の履歴に圧縮された手順がある（compressed steps）と出たら、`--drop-history` を付けてください。エフェクトは残り、
+元に戻す履歴だけが消えます。変換する前に、プロジェクトのコピーを取っておいてください。
+
 ## GPU の演算に「has no pack name」と出る {#gpu-operator-names}
 
 プロジェクトは、GPU パーティクルの演算をノードパックの名前つき（`libera.nodes.gpu/Add`）で保存します。

@@ -65,6 +65,10 @@ All of these follow the same rule.
   `operators` and `operatorPacks`. LGPK offset 24 holds the instruction table hash; a runtime whose table differs refuses
   the package and names the node pack. Rules: [shared-contracts.md](shared-contracts.md) §8.6. A project with bare names
   is converted with `python Tools/Convert-GpuOperatorNames.py <project or folder>`.
+- **Procedural Textures and Materials (#114)** are stored as a child graph of image nodes plus `resolution` (a material
+  also `blend`, `emission`, `doubleSided`). Never edited ones have no graph and get the default one when the project
+  opens. A project that still has the older stage list (`proceduralState`) is refused, and converted with
+  `python Tools/Convert-ProceduralGraphs.py <project or folder>`. The compiled package format did not change.
 - **Topology settings** name their feature with `kind`; the version does not encode it.
 - **Render configuration** carries `renderView` per scope (absent = `Game`; #127).
 - **Reserved `properties` section (#127 step 8).** The GPU executable payload and the render configuration may later gain a top-level `properties` member: inputs from external Properties to GPU Spawn / Update. Its shape is not fixed before RC. Today no package writes it, and every reader looks members up by name, so a package that carries it stays readable by these readers; adding it later does not change the version.

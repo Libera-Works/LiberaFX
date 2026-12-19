@@ -4018,6 +4018,8 @@
         "Tests/ProceduralGraphTests.cs",
         "Models/Graph/ProceduralPixelGraph.cs",
         "Models/Graph/ImageNodeCatalog.cs",
+        "Tools/Convert-ProceduralGraphs.py",
+        "Tools/Test-ConvertProceduralGraphs.py",
         "Tests/Fixtures/Procedural/PixelPrograms.json",
         "Runtime/tests/ProceduralResourceTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp",

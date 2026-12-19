@@ -114,6 +114,7 @@
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
         { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
         { "run": ["{python}", "Tools/Write-VmOperations.py", "--check"] },
+        { "run": ["{python}", "Tools/Test-ConvertProceduralGraphs.py"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] }
       ]
@@ -536,6 +537,11 @@
     {
       "name": "GPU operator name conversion tool (#294)",
       "globs": ["Tools/Convert-GpuOperatorNames.py", "Tools/Test-ConvertGpuOperatorNames.py", "Tools/Test-GpuOperators.py", "Tools/liberatools/gpu_operators.py"],
+      "suites": ["docs-links"]
+    },
+    {
+      "name": "Procedural graph conversion tool (#114)",
+      "globs": ["Tools/Convert-ProceduralGraphs.py", "Tools/Test-ConvertProceduralGraphs.py"],
       "suites": ["docs-links"]
     },
     {
