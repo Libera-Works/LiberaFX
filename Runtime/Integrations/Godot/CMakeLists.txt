@@ -208,6 +208,10 @@ target_include_directories(liberafx_godot PRIVATE
     src/Procedural)
 target_link_libraries(liberafx_godot PRIVATE godot::cpp LiberaRuntimeCore)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)
+if(NOT MSVC)
+    # The same float rule as Core (Runtime/CMakeLists.txt): arm64 compilers fuse multiply and add unless told not to.
+    target_compile_options(liberafx_godot PRIVATE -ffp-contract=off)
+endif()
 option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated GPU verification hooks" OFF)
 if(LIBERAFX_GODOT_TEST_HOOKS)
     target_compile_definitions(liberafx_godot PRIVATE LIBERAFX_GODOT_TEST_HOOKS=1)

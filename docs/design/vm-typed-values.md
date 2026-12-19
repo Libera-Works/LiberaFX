@@ -604,7 +604,7 @@ The promise (decision 1): the same package, the same inputs and the same step se
 
   | Build | Flags |
   |---|---|
-  | `Runtime/CMakeLists.txt` (`liberafx_runtime`, and through it Godot and the Unity native plugin) | MSVC `/fp:precise`; clang-cl `/fp:precise /clang:-ffp-contract=off`; clang and gcc `-ffp-contract=off -fno-fast-math` |
+  | `Runtime/CMakeLists.txt` (every target: `liberafx_runtime`, `liberafx_native` and the tests; Godot and the Unity native plugin build them as they are) | MSVC `/fp:precise`; clang-cl `/fp:precise /clang:-ffp-contract=off`; clang and gcc `-ffp-contract=off -fno-fast-math` |
   | Unreal `LiberaRuntimeCore.Build.cs` | `FPSemantics = FPSemanticsMode.Precise`. UBT's MSVC default is `/fp:fast` (`VCToolChain.cs`, "Default is imprecise FP semantics"). Precise gives `/fp:precise` on MSVC and `-ffp-contract=off` on clang (`ClangToolChain.cs`). The module already uses `NoPCHs`, which the override requires. |
 
 **2. Fixed operation order.**

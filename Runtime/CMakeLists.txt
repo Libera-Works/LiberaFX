@@ -10,6 +10,20 @@ set_property(CACHE LIBERAFX_CXX_STANDARD PROPERTY STRINGS 17 20)
 if(NOT LIBERAFX_CXX_STANDARD MATCHES "^(17|20)$")
     message(FATAL_ERROR "LIBERAFX_CXX_STANDARD must be 17 or 20")
 endif()
+# #144 determinism rule 1: no fast-math and no FMA contraction (LbFloatPolicy.h repeats this as pragmas, which GCC
+# ignores). For every target of this folder, not only liberafx_runtime (#305): liberafx_native computes results in its own
+# sources (LbInterop*.cpp), and the tests compute the references they compare with. arm64 has fused multiply-add in its
+# base instruction set, so compilers use it there unless told not to; x64 builds without -mfma never do.
+# The Godot and Unity native builds take these targets as they are.
+if(MSVC)
+    add_compile_options(/fp:precise)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        # /fp:precise means contraction "on" in clang-cl; turn it off (the warning about overriding it is expected).
+        add_compile_options(-Wno-overriding-option /clang:-ffp-contract=off)
+    endif()
+else()
+    add_compile_options(-ffp-contract=off -fno-fast-math)
+endif()
 add_library(liberafx_runtime STATIC
     Core/LbVfxProgram.cpp
     Core/LbVfxInstance.cpp
@@ -124,18 +138,6 @@ target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Core/Collisi
 target_sources(liberafx_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Core/Collision/LbSceneDepthCollide.cpp)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Core/UnityCheck.cmake")
 add_library(LiberaRuntimeCore ALIAS liberafx_runtime)
-# #144 determinism rule 1: no fast-math and no FMA contraction anywhere in Core (LbFloatPolicy.h repeats this as
-# pragmas). PRIVATE options also reach liberafx_exported_c through its COMPILE_OPTIONS generator expression, and the
-# Godot and Unity native builds take this target as is.
-if(MSVC)
-    target_compile_options(liberafx_runtime PRIVATE /fp:precise)
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        # /fp:precise means contraction "on" in clang-cl; turn it off (the warning about overriding it is expected).
-        target_compile_options(liberafx_runtime PRIVATE -Wno-overriding-option /clang:-ffp-contract=off)
-    endif()
-else()
-    target_compile_options(liberafx_runtime PRIVATE -ffp-contract=off -fno-fast-math)
-endif()
 target_include_directories(liberafx_runtime PUBLIC include)
 target_compile_features(liberafx_runtime PUBLIC cxx_std_${LIBERAFX_CXX_STANDARD})
 target_link_libraries(liberafx_runtime PUBLIC Threads::Threads)

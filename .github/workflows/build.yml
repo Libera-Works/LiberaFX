@@ -354,6 +354,39 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
 
+  core-tests:
+    # #305: Core's results are bit-identical on every platform, so its tests also run on the compilers the sdk job (Linux
+    # Clang) and authoring-acceptance (Windows MSVC) do not cover: GCC, and Apple Clang on arm64, where the compiler could
+    # fuse multiply and add. Release, as the products are built. Needs no other job, so it runs beside the long
+    # authoring-acceptance job and adds no time to the workflow.
+    name: Core tests (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux GCC
+            runner: ubuntu-24.04
+            compiler: g++
+          - name: macOS arm64
+            runner: macos-15
+            compiler: clang++
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and test portable Core
+        run: |
+          cmake -S Runtime -B "$RUNNER_TEMP/core-build" \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DLIBERAFX_BUILD_TESTS=ON
+          cmake --build "$RUNNER_TEMP/core-build" --parallel 4
+          # The two tests that compare bits across compilers must be among them.
+          for test in liberafx_node_body_bits_tests liberafx_world_field_grid_tests; do
+            ctest --test-dir "$RUNNER_TEMP/core-build" -N -LE fixture -R "^$test\$" | grep -q "Total Tests: 1"
+          done
+          ctest --test-dir "$RUNNER_TEMP/core-build" --output-on-failure --no-tests=error --timeout 300 -LE fixture -j 3
+
   unity-native:
     name: Unity native (${{ matrix.rid }})
     needs: [version, authoring-acceptance]
