@@ -5,6 +5,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuEventSpawn.h"
 #include "liberafx/LbPointSet.h"
+#include "liberafx/gpu/LbGpuBatch.h"
 #include <atomic>
 
 namespace liberafx::godot_adapter {
@@ -13,10 +14,23 @@ namespace gpu_runtime_detail {
 namespace
 {
 std::atomic<std::uint64_t> gpuLists{0}, gpuDispatches{0}, gpuUploads{0}; // #274
+std::atomic<std::uint64_t> gpuGroups{0}; // #309
+std::atomic<bool> liveOnlyEnabled{true};
 }
 
-void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64_t uploads) noexcept
+void setGpuLiveOnly(bool enabled) noexcept
 {
+    liveOnlyEnabled = enabled;
+}
+
+auto gpuLiveOnly() noexcept -> bool
+{
+    return liveOnlyEnabled.load();
+}
+
+void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64_t uploads, std::uint64_t groups) noexcept
+{
+    gpuGroups += groups;
     gpuLists += lists;
     gpuDispatches += dispatches;
     gpuUploads += uploads;
@@ -24,7 +38,7 @@ void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64
 
 auto takeGpuDispatchCounts() noexcept -> GpuDispatchCounts
 {
-    return {gpuLists.exchange(0), gpuDispatches.exchange(0), gpuUploads.exchange(0)};
+    return {gpuLists.exchange(0), gpuDispatches.exchange(0), gpuUploads.exchange(0), gpuGroups.exchange(0)};
 }
 using namespace godot;
 using namespace gpu_detail;
@@ -1003,10 +1017,16 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
         recordPrepareSpawn(device, list, *eventSpawnPipeline, emitter, resourceOwner, uniforms, count, interpreterPipeline);
     if (count != 0 || eventSpawn)
     {
+        // #309: a host range takes one thread a spawn; a range decided on the GPU and a recorded frame (it counts every
+        // slot) take one a slot.
+        const auto range = gpuLiveOnly() && !eventSpawn && !traced;
+        const auto spawnGroups = range ? (liberafx::gpu_batch::spawnThreads(count, emitter.capacity) + 63) / 64 : groups;
         device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[0].uniforms, 0);
+        if (range) putWord(parameters + 32, liberafx::gpu_batch::kLbSpawnRangePass);
         beginPass();
-        device.compute_list_dispatch(list, groups, 1, 1);
-        countGpuDispatch(0, 1, 0);
+        if (range) putWord(parameters + 32, 0);
+        device.compute_list_dispatch(list, spawnGroups, 1, 1);
+        countGpuDispatch(0, 1, 0, spawnGroups);
         device.compute_list_add_barrier(list);
     }
     if (solve)
@@ -1018,7 +1038,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[1].uniforms, 0);
     beginPass();
     device.compute_list_dispatch(list, groups, 1, 1);
-    countGpuDispatch(0, 1, 0);
+    countGpuDispatch(0, 1, 0, groups);
     device.compute_list_add_barrier(list);
     if (solve)
     {

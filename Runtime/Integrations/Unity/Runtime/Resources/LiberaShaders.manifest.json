@@ -929,7 +929,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 8,
+      "moduleVersion": 9,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
       "bindings": [

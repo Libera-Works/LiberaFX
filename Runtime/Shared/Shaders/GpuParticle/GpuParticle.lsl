@@ -289,7 +289,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
-// EmitterPosition, the 4 Emitter rows, (FieldMappings row base, 0, 0, 0). Slot s owns particles
+// EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
@@ -508,6 +508,29 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     if (p.seedAlive.y == 0u && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
 }
 
+// #309 (docs/design/gpu-live-particles.md §6): the particle of spawn thread n when only the spawn ranges are dispatched:
+// the n-th spawn of the range, or of the systems' ranges one after another; 0xffffffff past the last one
+// (Core gpu_batch::spawnThread).
+uint LiberaGpuSpawnThread(uint n)
+{
+    uint capacity = LIBERA_CONST(Capacity);
+    if (capacity == 0u) return 0xffffffffu;
+    if (!LiberaGpuBatched())
+        return n < min(LIBERA_CONST(SpawnCount), capacity) ? (LIBERA_CONST(SpawnStart) + n) % capacity : 0xffffffffu;
+    // The last slot whose first thread is not past n; a slot without spawns shares its first thread with the next one.
+    uint slot = 0u;
+    uint end = LIBERA_CONST(SpawnStart);
+    LIBERA_LOOP while (end - slot > 1u)
+    {
+        uint middle = slot + (end - slot) / 2u;
+        if (asuint(LIBERA_LOAD(Instances, middle * 8u + 7u).y) <= n) slot = middle;
+        else end = middle;
+    }
+    uint offset = n - asuint(LIBERA_LOAD(Instances, slot * 8u + 7u).y);
+    uint4 counts = asuint(LIBERA_LOAD(Instances, slot * 8u));
+    return offset < min(counts.y, capacity) ? slot * capacity + (counts.x + offset) % capacity : 0xffffffffu;
+}
+
 LIBERA_KERNELS
 
 void SimulateMain(uint3 id)
@@ -515,7 +538,9 @@ void SimulateMain(uint3 id)
     uint capacity = LIBERA_CONST(Capacity);
     bool tracing = LIBERA_CONST(TraceCount) != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
-    LiberaGpuRunParticle(id.x, LiberaGpuLoadStep(id.x), tracing);
+    uint i = !tracing && LIBERA_CONST(TracePass) == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
+    if (i == 0xffffffffu) return;
+    LiberaGpuRunParticle(i, LiberaGpuLoadStep(i), tracing);
     if (tracing) LiberaGpuTraceComplete(id.x, capacity);
 }
 

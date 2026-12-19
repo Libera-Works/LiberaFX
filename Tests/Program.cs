@@ -1283,6 +1283,12 @@ internal static class Program
             LiberaFx.Tests.QualityLodTests.Run();
             return;
         }
+        if (args is ["--gpu-live-timing-fixtures", var gpuLiveDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.DrawOrderTests.WriteGpuLiveTimingFixtures(gpuLiveDirectory);
+            return;
+        }
         if (args is ["--draw-order-fixtures", var drawOrderDirectory])
         {
             InitializeIsolatedUi();

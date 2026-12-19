@@ -29,6 +29,9 @@ namespace LiberaFx.Unity
         const long FirstChunkBytes = 8L * 1024 * 1024;
         const int InstanceRows = 8;
         const uint BatchedSpawnCount = 0xfffffffeu;
+        const int FirstThreadWord = 29; // row 7.y (#309)
+        /// <summary>TracePass of an untraced Spawn dispatch over the spawn ranges only (Core gpu_batch::kLbSpawnRangePass).</summary>
+        internal const int SpawnRangePass = -1;
 
         internal sealed class Pool
         {
@@ -106,10 +109,13 @@ namespace LiberaFx.Unity
 
         /// <summary>Tests: false runs every system on buffers of its own, one dispatch each (as before #278).</summary>
         internal static bool Enabled { get; set; } = true;
+        /// <summary>#309 (docs/design/gpu-live-particles.md), tests: false dispatches the simulation over every slot.</summary>
+        internal static bool LiveOnly { get; set; } = true;
         internal static bool InScope => depth > 0;
         /// <summary>Simulation dispatches so far (pooled and single), a running count.</summary>
         internal static long SimulationDispatches { get; set; }
         internal static long PoolDispatches { get; set; } // of those, the pool rounds' (#278 timings)
+        internal static long SimulationGroups { get; set; } // #309: their thread groups (64 particle slots)
         /// <summary>Chunks created so far, a running count.</summary>
         internal static long Allocations { get; private set; }
 
@@ -335,6 +341,14 @@ namespace LiberaFx.Unity
                 step.slot.queued = false;
             }
             chunk.queued.Clear();
+            // #309: one thread a spawn, the slots' ranges one after another (Core gpu_batch::assignSpawnThreads).
+            var spawnThreads = 0;
+            for (var slot = 0; slot < count; ++slot)
+            {
+                var row = slot * InstanceRows * 4;
+                chunk.instanceRows[row + FirstThreadWord] = (uint)spawnThreads;
+                spawnThreads += (int)Math.Min(chunk.instanceRows[row + 1], (uint)pool.capacity);
+            }
             chunk.instances.SetData(chunk.instanceRows, 0, 0, count * InstanceRows * 4);
             chunk.mappings.SetData(chunk.mappingRows, 0, 0, count * LiberaGpuParticleRuntime.FieldMappingRowCount);
             var shader = pool.simulate;
@@ -351,8 +365,13 @@ namespace LiberaFx.Unity
             var threads = count * pool.capacity;
             for (var stage = 0; stage < 2; ++stage)
             {
+                var range = stage == 0 && LiveOnly;
+                if (range && spawnThreads == 0) continue; // no spawns in this round
+                var groups = ((range ? spawnThreads : threads) + 63) / 64;
+                shader.SetInt("_TracePass", range ? SpawnRangePass : 0);
                 shader.SetBuffer(kernel, "_Instructions", pool.instructions[stage]);
-                shader.Dispatch(kernel, (threads + 63) / 64, 1, 1);
+                shader.Dispatch(kernel, groups, 1, 1);
+                SimulationGroups += groups;
                 SimulationDispatches++;
                 PoolDispatches++;
             }

@@ -1012,7 +1012,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 8,
+      "moduleVersion": 9,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
       "bindings": [

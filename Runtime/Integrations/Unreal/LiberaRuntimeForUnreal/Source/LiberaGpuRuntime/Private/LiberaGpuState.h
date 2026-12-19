@@ -511,6 +511,8 @@ bool LiberaGpuQueueBatchedRenderStep(const TSharedPtr<FLiberaGpuState, ESPMode::
 // Render thread: the k-th steps of the systems of one template (BatchKey) with two or more members run in one dispatch
 // per kernel (their particles copied into one scratch pool and back); everything else dispatches as before, in order.
 void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, TArray<FLiberaGpuBatchEntry>&& entries);
+// #309: ULiberaGpuEffectRuntime::SetGpuLiveOnly (render thread; LiberaGpuParticleDispatch.cpp).
+extern bool GLiberaGpuLiveOnly;
 
 // The game thread publishes Selected and the render thread reads it. std::atomic_load/store on a shared_ptr are
 // deprecated in C++20 (the MSVC STL warns), and std::atomic<std::shared_ptr> is missing from libc++, so the free

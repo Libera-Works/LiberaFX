@@ -40,12 +40,18 @@ Dictionary LiberaEffectPlayer::_test_gpu_dispatch_counts()
     out["lists"] = static_cast<std::int64_t>(counts.lists);
     out["dispatches"] = static_cast<std::int64_t>(counts.dispatches);
     out["uploads"] = static_cast<std::int64_t>(counts.uploads);
+    out["groups"] = static_cast<std::int64_t>(counts.groups);
     return out;
 }
 
 void LiberaEffectPlayer::_test_set_gpu_live_draw(bool enabled)
 {
     gpu_detail::setGpuLiveDraw(enabled);
+}
+
+void LiberaEffectPlayer::_test_set_gpu_live_only(bool enabled)
+{
+    gpu_runtime_detail::setGpuLiveOnly(enabled);
 }
 
 void LiberaEffectPlayer::_test_set_gpu_batching(bool enabled)

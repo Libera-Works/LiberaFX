@@ -11,7 +11,7 @@
   // A buffer the kernel only reads is a "buffer" (SRV); only buffers it writes are "rwBuffer" (UAV).
   "schemaVersion": 1,
   "id": "gpu-particle",
-  "version": 8,
+  "version": 9,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
@@ -70,7 +70,9 @@
     // #213: particles born before this frame (mod 2^32); a particle's id is SpawnTotal + its place in the range + 1.
     { "name": "SpawnTotal", "type": "uint" },
     { "name": "WorldFieldWordCount", "type": "uint" },
-    // One-based pass of a recorded frame; TraceCount = Trace entries (pairs), 0 when nothing is traced.
+    // One-based pass of a recorded frame; TraceCount = Trace entries (pairs), 0 when nothing is traced. #309
+    // (docs/design/gpu-live-particles.md): without a trace, TracePass 0xffffffff = a Spawn dispatch over the spawn ranges
+    // only, thread n the n-th spawn (Instances mode: row 7.y of a slot is its first thread); 0 = one thread per slot.
     { "name": "TracePass", "type": "uint" },
     { "name": "TraceCount", "type": "uint" },
     // #109: the live quality tier + 1 (1 Low .. 5 Cinematic); 0 = not provided, read as High. Fills the

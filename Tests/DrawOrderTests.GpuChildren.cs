@@ -38,6 +38,15 @@ public static partial class DrawOrderTests
         WriteGpuChildrenFixture(directory, GpuChildrenSortedFixture, 4096u, 300.0, "ViewDepth");
     }
 
+    /// <summary>The timing cases of #309 (Tools/Benchmarks/measure-gpu-live.py): gpu-live-&lt;slots&gt;-&lt;alive percent&gt;.lfxp.</summary>
+    public static void WriteGpuLiveTimingFixtures(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        foreach (var slots in (uint[])[256, 1024, 4096, 16384, 65536])
+            foreach (var alive in (int[])[1, 25, 75, 100])
+                WriteGpuChildrenFixture(directory, $"gpu-live-{slots}-{alive}.lfxp", slots, slots * alive / 100.0 / 2); // 2 s life
+    }
+
     private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate, string? sortMode = null)
     {
         var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate, sortMode));

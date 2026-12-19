@@ -1,6 +1,6 @@
 # GPU simulation and Render Graph over the live particles only (#309)
 
-Status: plan (2026-12-20), nothing built or measured yet. Continues `gpu-children.md` §8 (pools, #278) and §9 (Godot draws
+Status: approved plan (2026-12-20); stage 1 (§6) built, not timed yet. Continues `gpu-children.md` §8 (pools, #278) and §9 (Godot draws
 only the live instances, #295).
 
 ## 1. What is dispatched today
@@ -121,7 +121,13 @@ systems; no result depends on it, so stage 2 measures both and keeps the faster.
 For a host range, dispatch `ceil(SpawnCount / 64)` groups and let thread n take slot `(SpawnStart + n) mod Capacity`. In a
 pool, the free words of each system's last Instances row hold where its threads begin, and a thread finds its system by
 binary search. No spawns in a round: no dispatch, as Godot does today. A range decided on the GPU (#212) keeps the full
-dispatch.
+dispatch, and so does a recorded frame, which counts every slot.
+
+Built: `TracePass` `0xffffffff` (`kLbSpawnRangePass`), row 7.y = the system's first thread; Core's
+`gpu_batch::assignSpawnThreads` / `spawnThread` are the reference. `SetGpuLiveOnly(false)` (Unreal),
+`_test_set_gpu_live_only(false)` (Godot) and `LiberaGpuPool.LiveOnly = false` (Unity) bring back a thread per slot for
+comparisons, and the dispatch counts include thread groups. The tests of the GPU children compare both, single and pooled, also
+with a range that wraps around the ring.
 
 This helps full systems too (they pay for the whole buffer to spawn a few), needs no indirect dispatch, and is stage 1.
 
@@ -183,9 +189,11 @@ existing timings (`Libera.Runtime.GpuChildren.Timings`, `gpu_children_smoke`, `L
 | Slots a system | 256, 1,024, 4,096, 16,384, 65,536 |
 | Alive | 1 %, 25 %, 75 %, 100 % |
 | Systems | 1, 16, 60 |
-| Program | the fixtures' light one, and one heavy Update with a heavy Render Graph |
 
-Split into Spawn, Update, Render Graph and list. The goal: sparse 60 (100 / 16,384; 1.88 ms in Godot today) clearly
+`Tools/Benchmarks/measure-gpu-live.py` runs all of it in one go under the lock, full and live in turns in the same process,
+and optionally an older build in turn with it. The cost of dead slots is the difference between rows with the same number of
+live particles and more slots. Only Godot's timing world draws, so only its numbers hold the Render Graph; Unreal's and
+Unity's need a drawn case before stage 3. The goal: sparse 60 (100 / 16,384; 1.88 ms in Godot today) clearly
 lower, no case slower beyond the spread of paired runs.
 
 ## 10. Stages
@@ -215,8 +223,9 @@ is a later question.
 - **The ring's live arc:** with random lifetimes it is the whole buffer after one lap.
 - **A live count read back:** late, and wrong for GPU spawns.
 
-## 12. Open decisions
+## 12. Decisions (2026-12-20)
 
-1. **Scope of "no slowdown when full".** Recommended: accept what paired runs cannot tell from zero, and build §9.2 only if
-   a full system is measurably slower.
-2. **Instance kernels of Unreal and Unity** (§10, last paragraph). Recommended: a separate issue after stage 4.
+1. **"No slowdown when full"** means: paired runs cannot tell the difference from zero. §9.2 is built only if a full system is
+   measurably slower.
+2. **The instance kernels of Unreal and Unity** (§10, last paragraph) are a separate issue after stage 4.
+3. Stage 1 comes before the timings of stage 0, as it is useful by itself.

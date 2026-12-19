@@ -40,6 +40,7 @@ struct GpuBatchRound
 {
     GpuBatchPool* pool = nullptr;
     std::uint32_t first = 0, count = 0;
+    std::uint32_t spawnThreads = 0; // #309: one a spawn, the slots' ranges one after another
     std::vector<GpuBatchMember> members;
 };
 

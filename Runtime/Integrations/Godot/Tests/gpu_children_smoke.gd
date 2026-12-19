@@ -8,8 +8,14 @@ extends SceneTree
 # state after the 2 s particle life), each with the systems of one template batched (one pool, one dispatch per kernel) and
 # unbatched (_test_set_gpu_batching(false)). The milliseconds count only from a run under the measure lock.
 # Correctness: 16 children stepped by hand at 1/60 s for 90 frames hold the same particle bytes batched and unbatched, and
-# the batched run takes fewer simulation dispatches.
+# the batched run takes fewer simulation dispatches. #309 (docs/design/gpu-live-particles.md): both ways also equal the same
+# run with every simulation dispatch over every slot (_test_set_gpu_live_only(false)), in fewer thread groups; with
+# gpu-children-dense.lfxp (4,096 particles a child, 33 or 34 a frame) one spawn range crosses the end of the ring.
+# LIBERAFX_GPU_LIVE_CASES="<absolute package path>=<children>;...": only the timings of #309 over these cases, which
+# Tools/Benchmarks/measure-gpu-live.py starts under the measure lock and reads (the "GPU-LIVE|" lines).
 const FRAMES := 120
+const LIVE_ROUNDS := 5
+const LIVE_FRAMES := 600
 const WARMUP := 150
 var failures := 0
 
@@ -36,6 +42,10 @@ func run() -> void:
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position = Vector3(7, 4, 20)
+	if not OS.get_environment("LIBERAFX_GPU_LIVE_CASES").is_empty():
+		await live_timings(OS.get_environment("LIBERAFX_GPU_LIVE_CASES"))
+		quit(1 if failures > 0 else 0)
+		return
 	var batched_state: Array = await stepped_state(true)
 	var batched_dispatches: int = last_dispatches
 	var single_state: Array = await stepped_state(false)
@@ -45,6 +55,15 @@ func run() -> void:
 		for index in batched_state.size():
 			check(batched_state[index] == single_state[index], "system %d: batched particles equal unbatched" % index)
 	check(batched_dispatches < single_dispatches, "batching takes fewer dispatches")
+	for item in [["gpu-children.lfxp", 90], ["gpu-children-dense.lfxp", 130]]:
+		for batching in [false, true]:
+			var live_state: Array = await stepped_state(batching, item[0], item[1])
+			var live_groups: int = last_groups
+			var full_state: Array = await stepped_state(batching, item[0], item[1], false)
+			var name: String = "%s, %s" % [item[0], "batched" if batching else "unbatched"]
+			print("gpu_children_smoke: %s, %d frames: %d thread groups over every slot, %d over the spawn ranges" % [name, item[1], last_groups, live_groups])
+			check(live_state.size() >= 16 and live_state == full_state, "%s: the same particles as over every slot" % name)
+			check(live_groups > 0 and live_groups * 10 <= last_groups * 7, "%s: fewer thread groups" % name)
 	for batching in [false, true]:
 		player_call_batching(batching)
 		await timings(batching)
@@ -53,6 +72,7 @@ func run() -> void:
 
 
 var last_dispatches := 0
+var last_groups := 0
 
 
 func player_call_batching(enabled: bool) -> void:
@@ -62,7 +82,7 @@ func player_call_batching(enabled: bool) -> void:
 
 
 func make_player(file: String) -> Variant:
-	var bytes := FileAccess.get_file_as_bytes("res://" + file)
+	var bytes := FileAccess.get_file_as_bytes(file if file.is_absolute_path() else "res://" + file)
 	if not check(not bytes.is_empty(), file + " is staged"):
 		return null
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
@@ -77,10 +97,17 @@ func make_player(file: String) -> Variant:
 	return player
 
 
-# 16 children fired at once, 90 frames of 1/60 s by hand: every GPU system's particle state.
-func stepped_state(batching: bool) -> Array:
+func set_live_only(enabled: bool) -> void:
+	var probe: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	probe.call("_test_set_gpu_live_only", enabled)
+	probe.free()
+
+
+# 16 children fired at once, frames of 1/60 s by hand: every GPU system's particle state.
+func stepped_state(batching: bool, file := "gpu-children.lfxp", frames := 90, live_only := true) -> Array:
 	player_call_batching(batching)
-	var player: Variant = make_player("gpu-children.lfxp")
+	set_live_only(live_only)
+	var player: Variant = make_player(file)
 	var states := []
 	if player == null:
 		return states
@@ -89,10 +116,13 @@ func stepped_state(batching: bool) -> Array:
 	for child in 16:
 		check(player.fire_game_signal_at("Child", Vector3(child % 8 * 2.0, 0, -(child / 8) * 2.0)) == 0, "Child %d fires" % child)
 	player.call("_test_gpu_dispatch_counts")
-	for frame in 90:
+	for frame in frames:
 		if not check(player.advance(1.0 / 60.0) == 0, "frame %d: %s" % [frame, player.get_gpu_error()]):
 			break
-	last_dispatches = int(player.call("_test_gpu_dispatch_counts").dispatches)
+	var counts: Dictionary = player.call("_test_gpu_dispatch_counts")
+	last_dispatches = int(counts.dispatches)
+	last_groups = int(counts.groups)
+	set_live_only(true)
 	for index in 64:
 		var read: Dictionary = player.call("_test_read_gpu_particles", index)
 		if int(read.result) != 0:
@@ -101,6 +131,39 @@ func stepped_state(batching: bool) -> Array:
 	player.queue_free()
 	await process_frame
 	return states
+
+
+# Per case, after the 2 s particle life: LIVE_ROUNDS rounds, each once over every slot and once live only, in turn.
+func live_timings(cases: String) -> void:
+	for item in cases.split(";", false):
+		var file: String = item.get_slice("=", 0)
+		var count := int(item.get_slice("=", 1))
+		var player: Variant = make_player(file)
+		if player == null:
+			return
+		var children := 0
+		while children < count:
+			for burst in mini(8, count - children):
+				check(player.fire_game_signal_at("Child", Vector3(children % 8 * 2.0, 0, -(children / 8) * 2.0)) == 0, "Child %d fires" % children)
+				children += 1
+			await process_frame
+		for frame in WARMUP:
+			await process_frame
+		for round in LIVE_ROUNDS * 2:
+			var live: bool = (round % 2 == 1) == (round / 2 % 2 == 0)
+			set_live_only(live)
+			for frame in 10:
+				await process_frame
+			player.call("_test_gpu_dispatch_counts")
+			var start := Time.get_ticks_usec()
+			for frame in LIVE_FRAMES:
+				await process_frame
+			var ms := (Time.get_ticks_usec() - start) / 1000.0 / LIVE_FRAMES
+			var counts: Dictionary = player.call("_test_gpu_dispatch_counts")
+			print("GPU-LIVE|%s|%d|%s|%d|%.4f|%.1f" % [file.get_file().get_basename(), count, "live" if live else "full", round / 2, ms, float(counts.groups) / LIVE_FRAMES])
+		set_live_only(true)
+		player.queue_free()
+		await process_frame
 
 
 func timings(batching: bool) -> void:

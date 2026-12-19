@@ -685,10 +685,17 @@ namespace LiberaFx.Unity
                         throw new InvalidOperationException("Inactive execution evidence is exhausted.");
                     simulate.SetInt(TracePassId, unchecked((int)++state.executionPasses));
                 }
+                // #309: a Spawn over the host's range takes one thread a spawn, and none without spawns. A range decided on
+                // the GPU and a recorded frame (it counts every slot) take one a slot, as Update does.
+                var range = stage == 0 && !traced && spawnState == null && LiberaGpuPool.LiveOnly;
+                if (countDiagnostics) DispatchCount++; // stages run, also a Spawn without spawns
+                if (range && spawnCount == 0) continue;
+                if (!traced) simulate.SetInt(TracePassId, range ? LiberaGpuPool.SpawnRangePass : 0);
+                var groups = ((range ? (int)Math.Min(spawnCount, (uint)program.capacity) : program.capacity) + 63) / 64;
                 simulate.SetBuffer(simulateKernel, InstructionsId, instructions[stage]);
-                simulate.Dispatch(simulateKernel, (program.capacity + 63) / 64, 1, 1);
+                simulate.Dispatch(simulateKernel, groups, 1, 1);
                 LiberaGpuPool.SimulationDispatches++;
-                if (countDiagnostics) DispatchCount++;
+                LiberaGpuPool.SimulationGroups += groups;
                 if (stage == 1) constraints?.Solve(state.particles, state.custom, spawnTotal, deltaTime);
             }
         }

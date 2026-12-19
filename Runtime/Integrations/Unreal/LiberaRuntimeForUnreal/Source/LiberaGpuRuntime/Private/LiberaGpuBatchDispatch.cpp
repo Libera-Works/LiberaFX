@@ -10,6 +10,7 @@
 
 // The same counters as LiberaGpuParticleDispatch.cpp.
 void LiberaGpuCountDispatch(uint64 graphs, uint64 passes, uint64 uploads);
+void LiberaGpuCountSimulationGroups(uint64 groups);
 
 namespace
 {
@@ -107,13 +108,17 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
             memberMappings.GetData() + index * liberafx::gpu_batch::kLbFieldMappingRows,
             sizeof(FVector4f) * liberafx::gpu_batch::kLbFieldMappingRows);
     }
+    // #309: one thread a spawn, the slots' ranges one after another; no spawns in this round, no Spawn pass.
+    const auto spawnThreads = liberafx::gpu_batch::assignSpawnThreads(reinterpret_cast<uint8*>(spawnRows.GetData()), count, capacity);
+    const auto liveOnly = GLiberaGpuLiveOnly;
+    const auto spawns = !liveOnly || spawnThreads != 0;
     const auto upload = [&](const TCHAR* name, const TArray<FVector4f>& rows)
     {
         ++uploads;
         return graph.CreateSRV(CreateStructuredBuffer(graph, name, sizeof(FVector4f), rows.Num(), rows.GetData(),
             rows.Num() * sizeof(FVector4f)));
     };
-    const auto spawnInstances = upload(TEXT("LiberaGpu.BatchSpawnInstances"), spawnRows);
+    const auto spawnInstances = spawns ? upload(TEXT("LiberaGpu.BatchSpawnInstances"), spawnRows) : nullptr;
     const auto updateInstances = upload(TEXT("LiberaGpu.BatchUpdateInstances"), updateRows);
     const auto fieldMappings = upload(TEXT("LiberaGpu.BatchFieldMappings"), mappings);
     // Stand-ins for what a batched program never touches (its fallback reason would have kept it out).
@@ -134,7 +139,7 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
     for (const auto& step : leader.Flow)
     {
         const auto spawn = step.Kind == TEXT("Spawn");
-        if (!spawn && step.Kind != TEXT("Update")) continue;
+        if (spawn ? !spawns : step.Kind != TEXT("Update")) continue;
         auto parameters = graph.AllocParameters<FLiberaGpuInterpreterCS::FParameters>();
         for (auto textureIndex = 0; textureIndex < kLbLiberaGpuFlowMapTextureCount; ++textureIndex)
             BindFlowMapTexture(*parameters, textureIndex, textures[textureIndex]);
@@ -145,7 +150,7 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
         parameters->LiberaGpuEvents = graph.CreateUAV(events);
         parameters->LiberaGpuSpawnState = graph.CreateUAV(spawnState);
         parameters->LiberaGpuTrace = graph.CreateUAV(trace);
-        parameters->LiberaGpuTracePass = 0;
+        parameters->LiberaGpuTracePass = spawn && liveOnly ? liberafx::gpu_batch::kLbSpawnRangePass : 0u;
         parameters->LiberaGpuTraceCount = 0;
         parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
         parameters->LiberaGpuWorldFieldWordCount = 0;
@@ -165,9 +170,11 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
         parameters->LiberaGpuFieldMappings = fieldMappings;
         parameters->LiberaGpuInstances = spawn ? spawnInstances : updateInstances;
         ++passes;
+        const auto groups = FMath::DivideAndRoundUp(spawn && liveOnly ? spawnThreads : count * capacity, 64u);
+        LiberaGpuCountSimulationGroups(groups);
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Interpret.%s x%u", *leader.ProfileName,
             *leader.Kernels[step.Index].Id, members.Num()), shader, parameters,
-            FIntVector(FMath::DivideAndRoundUp(count * capacity, 64u), 1, 1));
+            FIntVector(groups, 1, 1));
     }
     ++graphs;
     graph.Execute();

@@ -37,8 +37,17 @@ namespace LiberaFx.Unity.Editor
             {
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
                 Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Set LIBERAFX_DRAW_ORDER_FIXTURES.");
+                // #309 (Tools/Benchmarks/measure-gpu-live.py, measure lock only): nothing but the timings of these cases.
+                var liveCases = Environment.GetEnvironmentVariable("LIBERAFX_GPU_LIVE_CASES");
+                if (!string.IsNullOrEmpty(liveCases))
+                {
+                    LiveTimings(liveCases);
+                    Finish(null);
+                    return;
+                }
                 Load(Path.Combine(directory, "gpu-children-small.lfxp"));
                 Equality();
+                LiveOnlyEquality(directory);
                 // Measure lock only: ms per frame (steady state, the GPU waited for each frame), unbatched against pooled.
                 if (Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_TIMINGS") == "1") Timings(directory);
                 // The hold runs over editor updates: retired systems give their slots back a couple of updates later.
@@ -67,15 +76,48 @@ namespace LiberaFx.Unity.Editor
                 Require(unbatched[i].SequenceEqual(pooled[i]), $"System {i}: pooled holds the same particle bytes as unbatched.");
         }
 
+        // #309 (docs/design/gpu-live-particles.md): Spawn over the spawn ranges only holds the same particle bytes as over
+        // every slot, in fewer thread groups. 130 frames of 4,096 particles, 33 or 34 a frame: one range crosses the end of the ring.
+        static void LiveOnlyEquality(string directory)
+        {
+            Object.DestroyImmediate(asset);
+            Object.DestroyImmediate(bindings);
+            foreach (var (file, frames) in new[] { ("gpu-children.lfxp", Frames), ("gpu-children-dense.lfxp", 130) })
+            {
+                Load(Path.Combine(directory, file));
+                foreach (var pooled in new[] { false, true })
+                {
+                    var before = LiberaGpuPool.SimulationGroups;
+                    var live = Play(pooled, out _, out _, frames, 4);
+                    var liveGroups = LiberaGpuPool.SimulationGroups - before;
+                    List<byte[]> full;
+                    LiberaGpuPool.LiveOnly = false;
+                    try { full = Play(pooled, out _, out _, frames, 4); }
+                    finally { LiberaGpuPool.LiveOnly = true; }
+                    var fullGroups = LiberaGpuPool.SimulationGroups - before - liveGroups;
+                    var name = file + (pooled ? ", pooled" : ", unbatched");
+                    report += $"{name}, {frames} frames: {fullGroups} thread groups over every slot, {liveGroups} over the spawn ranges\n";
+                    Require(live.Count == 4 * Children && full.Count == live.Count, $"{name}: {4 * Children} systems read ({live.Count}, {full.Count}).");
+                    for (var i = 0; i < live.Count; ++i)
+                        Require(live[i].SequenceEqual(full[i]), $"{name}: system {i} holds the same particle bytes as over every slot.");
+                    Require(liveGroups > 0 && liveGroups * 10 <= fullGroups * 7, name + ": fewer thread groups.");
+                }
+                Object.DestroyImmediate(asset);
+                Object.DestroyImmediate(bindings);
+            }
+            Load(Path.Combine(directory, "gpu-children-small.lfxp")); // the hold plays it
+        }
+
         // Every GPU system's particle bytes after the run, sorted (the order of systems is not part of the result).
-        static List<byte[]> Play(bool pooled, out long dispatches, out LiberaGpuPool.Totals totals)
+        static List<byte[]> Play(bool pooled, out long dispatches, out LiberaGpuPool.Totals totals, int frames = Frames,
+            int effectCount = Effects)
         {
             LiberaGpuPool.Enabled = pooled;
             var owners = new List<GameObject>();
             var effects = new List<LiberaFxSpawnableComponent>();
             try
             {
-                for (var index = 0; index < Effects; ++index)
+                for (var index = 0; index < effectCount; ++index)
                 {
                     var owner = new GameObject("Pool " + index);
                     owner.transform.position = new Vector3(index % 4 * 10, 0, index / 4 * 10);
@@ -108,7 +150,7 @@ namespace LiberaFx.Unity.Editor
                             "Fire Child: " + effect.LastError);
                     Frame();
                 }
-                for (var frame = 0; frame < Frames; ++frame) Frame();
+                for (var frame = 0; frame < frames; ++frame) Frame();
                 dispatches = LiberaGpuPool.SimulationDispatches - before;
                 totals = LiberaGpuPool.Read();
                 var systems = new List<byte[]>();
@@ -125,6 +167,38 @@ namespace LiberaFx.Unity.Editor
             finally
             {
                 foreach (var owner in owners) Destroy(owner);
+            }
+        }
+
+        // "<absolute package path>=<children>;...": per case, rounds over every slot and live only in turn ("GPU-LIVE|" lines).
+        static void LiveTimings(string cases)
+        {
+            foreach (var item in cases.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var split = item.LastIndexOf('=');
+                var children = int.Parse(item.Substring(split + 1));
+                Load(item.Substring(0, split));
+                TimeCase(1, children, true, (frame) =>
+                {
+                    var name = Path.GetFileNameWithoutExtension(item.Substring(0, split));
+                    try
+                    {
+                        for (var round = 0; round < 10; ++round)
+                        {
+                            var live = round % 2 == 1 == (round / 2 % 2 == 0);
+                            LiberaGpuPool.LiveOnly = live;
+                            for (var settle = 0; settle < 10; ++settle) frame();
+                            var groups = LiberaGpuPool.SimulationGroups;
+                            var watch = System.Diagnostics.Stopwatch.StartNew();
+                            for (var count = 0; count < 240; ++count) frame();
+                            watch.Stop();
+                            Debug.Log(FormattableString.Invariant($"GPU-LIVE|{name}|{children}|{(live ? "live" : "full")}|{round / 2}|{watch.Elapsed.TotalMilliseconds / 240:F4}|{(LiberaGpuPool.SimulationGroups - groups) / 240.0:F1}"));
+                        }
+                    }
+                    finally { LiberaGpuPool.LiveOnly = true; }
+                });
+                Object.DestroyImmediate(asset);
+                Object.DestroyImmediate(bindings);
             }
         }
 
@@ -169,7 +243,7 @@ namespace LiberaFx.Unity.Editor
 
         // Per frame: simulation dispatches and ms (advance of every effect in one pool scope, then a 1-particle readback
         // that waits for the GPU), 120 frames after 150 (past the 2 s particle life).
-        static string TimeCase(int count, int children, bool pooled)
+        static string TimeCase(int count, int children, bool pooled, Action<Action> measure = null)
         {
             LiberaGpuPool.Enabled = pooled;
             var owners = new List<GameObject>();
@@ -223,6 +297,11 @@ namespace LiberaFx.Unity.Editor
                     Frame();
                 }
                 for (var frame = 0; frame < 150; ++frame) Frame(); // past the 2 s particle life: the steady state
+                if (measure != null)
+                {
+                    measure(Frame);
+                    return "";
+                }
                 var before = LiberaGpuPool.SimulationDispatches;
                 var poolBefore = LiberaGpuPool.PoolDispatches;
                 advancing.Reset();

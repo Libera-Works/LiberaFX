@@ -920,6 +920,10 @@
         {
           "from": "draw-order/gpu-children-sparse.lfxp",
           "to": "gpu-children-sparse.lfxp"
+        },
+        {
+          "from": "draw-order/gpu-children-dense.lfxp",
+          "to": "gpu-children-dense.lfxp"
         }
       ],
       "repoFiles": [],

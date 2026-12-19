@@ -37,12 +37,15 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
     {
         return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaDrawOrderFixtures"));
     }
-    const auto run = [&](const FString& file, bool batched) -> bool
+    // #309 (Tools/Benchmarks/measure-gpu-live.py, measure lock only): LIBERAFX_GPU_LIVE_CASES="<absolute package path>=<children>;..."
+    // times only these cases, rounds over every slot and live only in turn ("GPU-LIVE|" lines).
+    const auto liveCases = FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_CASES"));
+    const auto run = [&](const FString& file, bool batched, int32 liveChildren = 0) -> bool
     {
         ULiberaGpuEffectRuntime::SetGpuBatching(batched);
         ON_SCOPE_EXIT { ULiberaGpuEffectRuntime::SetGpuBatching(true); };
         TArray<uint8> bytes;
-        if (!TestTrue(*(TEXT("Read ") + file), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, *file))))
+        if (!TestTrue(*(TEXT("Read ") + file), FFileHelper::LoadFileToArray(bytes, liveChildren ? *file : *FPaths::Combine(directory, *file))))
             return false;
         auto* package = NewObject<ULiberaSpawnableAsset>();
         if (!TestEqual(*(TEXT("Accept ") + file), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
@@ -107,7 +110,8 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
             return times;
         };
         auto children = 0;
-        for (const auto count : {1, 4, 16, 64})
+        const auto childCounts = liveChildren ? TArray<int32>{liveChildren} : TArray<int32>{1, 4, 16, 64};
+        for (const auto count : childCounts)
         {
             while (children < count)
             {
@@ -128,6 +132,21 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
             }
             tick(150); // past the 2 s particle life: the steady state
             constexpr auto Frames = 120;
+            if (liveChildren)
+            {
+                for (auto round = 0; round < 10; ++round)
+                {
+                    const auto live = (round % 2 == 1) == (round / 2 % 2 == 0);
+                    ULiberaGpuEffectRuntime::SetGpuLiveOnly(live);
+                    tick(10);
+                    const auto groupsBefore = LiberaGpuReadDispatchCounts().SimulationGroups;
+                    const auto turn = tick(Frames * 2);
+                    UE_LOG(LogTemp, Display, TEXT("GPU-LIVE|%s|%d|%s|%d|%.4f|%.1f"), *FPaths::GetBaseFilename(file), count, live ? TEXT("live") : TEXT("full"),
+                        round / 2, turn.Game + turn.Render + turn.Gpu, double(LiberaGpuReadDispatchCounts().SimulationGroups - groupsBefore) / (Frames * 2));
+                }
+                ULiberaGpuEffectRuntime::SetGpuLiveOnly(true);
+                return true;
+            }
             const auto times = tick(Frames);
             AddInfo(FString::Printf(TEXT("%s, %s, GPU children %d: per frame %.1f render graphs, %.1f simulation passes, %.1f uploads; ms per frame ")
                 TEXT("(quiet-machine numbers only under the measure lock): game %.3f, render thread %.3f, GPU wait %.3f, total %.3f"),
@@ -137,6 +156,17 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
         }
         return true;
     };
+    if (!liveCases.IsEmpty())
+    {
+        auto cases = TArray<FString>{};
+        liveCases.ParseIntoArray(cases, TEXT(";"));
+        for (const auto& item : cases)
+        {
+            FString file, children;
+            if (!item.Split(TEXT("="), &file, &children) || !run(file, true, FCString::Atoi(*children))) return false;
+        }
+        return !HasAnyErrors();
+    }
     for (const auto* file : {TEXT("gpu-children.lfxp"), TEXT("gpu-children-sparse.lfxp")})
         for (const auto batched : {false, true})
             if (!run(file, batched)) return false;
@@ -156,11 +186,18 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read gpu-children.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-children.lfxp")))))
         return false;
-    // 16 children fired 8 a frame, 90 frames on: every child's particle buffer, sorted (the children differ by position).
-    const auto run = [&](bool batched, TArray<TArray<uint8>>& particles, uint64& passes) -> bool
+    auto playFrames = 90;
+    auto groups = uint64(0);
+    // 16 children fired 8 a frame, then `playFrames` on: every child's particle buffer, sorted (the children differ by position).
+    const auto run = [&](bool batched, TArray<TArray<uint8>>& particles, uint64& passes, bool liveOnly = true) -> bool
     {
         ULiberaGpuEffectRuntime::SetGpuBatching(batched);
-        ON_SCOPE_EXIT { ULiberaGpuEffectRuntime::SetGpuBatching(true); };
+        ULiberaGpuEffectRuntime::SetGpuLiveOnly(liveOnly);
+        ON_SCOPE_EXIT
+        {
+            ULiberaGpuEffectRuntime::SetGpuBatching(true);
+            ULiberaGpuEffectRuntime::SetGpuLiveOnly(true);
+        };
         auto* package = NewObject<ULiberaSpawnableAsset>();
         if (!TestEqual(TEXT("Accept gpu-children.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
@@ -211,8 +248,9 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
             tick(1);
         }
         const auto before = LiberaGpuReadDispatchCounts();
-        tick(90);
+        tick(playFrames);
         passes = LiberaGpuReadDispatchCounts().Passes - before.Passes;
+        groups = LiberaGpuReadDispatchCounts().SimulationGroups - before.SimulationGroups;
         auto objects = TArray<UObject*>{};
         GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
         for (auto* object : objects)
@@ -242,6 +280,28 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
         for (auto index = 0; index < batched.Num(); ++index)
             if (!TestTrue(*FString::Printf(TEXT("Child %d: the same particle bytes batched and unbatched"), index), batched[index] == unbatched[index]))
                 break;
+    // #309 (docs/design/gpu-live-particles.md): Spawn over the spawn ranges only gives the same bytes as over every slot,
+    // in fewer thread groups. 130 frames of 4,096 particles, 33 or 34 a frame: one range crosses the end of the ring.
+    for (const auto dense : {false, true})
+    {
+        const auto* file = dense ? TEXT("gpu-children-dense.lfxp") : TEXT("gpu-children.lfxp");
+        playFrames = dense ? 130 : 90;
+        bytes.Reset();
+        if (!TestTrue(*FString::Printf(TEXT("Read %s"), file), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file)))) return false;
+        for (const auto together : {false, true})
+        {
+            auto live = TArray<TArray<uint8>>{}, full = TArray<TArray<uint8>>{};
+            auto passes = uint64(0);
+            if (!run(together, live, passes)) return false;
+            const auto liveGroups = groups;
+            if (!run(together, full, passes, false)) return false;
+            const auto name = FString::Printf(TEXT("%s, %s"), file, together ? TEXT("batched") : TEXT("unbatched"));
+            AddInfo(FString::Printf(TEXT("%s, %d frames: %llu thread groups over every slot, %llu over the spawn ranges"), *name, playFrames, groups, liveGroups));
+            TestEqual(*(name + TEXT(": children read")), live.Num(), 16);
+            TestTrue(*(name + TEXT(": the same particle bytes as over every slot")), live == full);
+            TestTrue(*(name + TEXT(": fewer thread groups")), liveGroups > 0 && liveGroups * 10 <= groups * 7);
+        }
+    }
     return !HasAnyErrors();
 }
 

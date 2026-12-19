@@ -1173,6 +1173,12 @@ auto ULiberaGpuEffectRuntime::ReadGpuPoolAllocations() -> uint64
     return LiberaGpuReadPoolTotals().Allocations;
 }
 
+void ULiberaGpuEffectRuntime::SetGpuLiveOnly(bool enabled)
+{
+    check(IsInGameThread());
+    ENQUEUE_RENDER_COMMAND(LiberaGpuLiveOnly)([enabled](FRHICommandListImmediate&) { GLiberaGpuLiveOnly = enabled; });
+}
+
 bool ULiberaGpuEffectRuntime::IsGpuBatching()
 {
     return GLiberaGpuBatching;

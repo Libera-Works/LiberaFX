@@ -1045,7 +1045,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 8,
+      "moduleVersion": 9,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
       "sources": [

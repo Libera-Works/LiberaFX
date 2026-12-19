@@ -36,4 +36,23 @@ inline constexpr std::uint32_t kLbFieldMappingRows = 27;
 // SpawnCount of a batched dispatch (SpawnStart then holds the number of slots).
 inline constexpr std::uint32_t kLbBatchedSpawnCount = 0xfffffffeu;
 
+// #309 (docs/design/gpu-live-particles.md §6): TracePass of an untraced Spawn dispatch over the spawn ranges only.
+inline constexpr std::uint32_t kLbSpawnRangePass = 0xffffffffu;
+
+// Threads of a range's Spawn dispatch: one a spawn (a range never holds a slot twice).
+constexpr auto spawnThreads(std::uint32_t spawnCount, std::uint32_t capacity) noexcept -> std::uint32_t
+{
+    return spawnCount < capacity ? spawnCount : capacity;
+}
+
+// Writes each slot's first spawn thread into its Instances rows (row 7.y), all slots' ranges one after another in slot
+// order, and returns the number of threads. `rows`: slots x kLbInstanceRows float4 rows, unused slots zero.
+LIBERA_RUNTIME_CORE_API auto assignSpawnThreads(std::uint8_t* rows, std::uint32_t slots, std::uint32_t capacity) noexcept
+    -> std::uint32_t;
+
+// Reference of the kernel: the dispatch's particle (slot x capacity + its place in the ring) of spawn thread n, or
+// 0xffffffff past the last one.
+LIBERA_RUNTIME_CORE_API auto spawnThread(const std::uint8_t* rows, std::uint32_t slots, std::uint32_t capacity,
+    std::uint32_t n) noexcept -> std::uint32_t;
+
 } // namespace liberafx::gpu_batch

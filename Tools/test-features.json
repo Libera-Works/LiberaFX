@@ -1464,12 +1464,15 @@
         "Services/Preview/GpuBatchReport.cs",
         "Services/Preview/MaterialMergeReport.cs",
         "Tests/DrawOrderTests.GpuChildren.cs",
-        "docs/design/gpu-children.md"
+        "Runtime/tests/GpuBatchTests.cpp",
+        "Runtime/tests/cmake/gpu-children.cmake",
+        "docs/design/gpu-children.md",
+        "docs/design/gpu-live-particles.md"
       ],
       "dependsOn": ["gpu-particles", "emit-patterns"],
       "tests": {
         "dotnet": ["--statistics"],
-        "ctest": ["liberafx_interop_gpu_payload_tests"],
+        "ctest": ["liberafx_interop_gpu_payload_tests", "liberafx_gpu_batch_tests"],
         "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.GPU.Compute.SpawnIndexAcrossWrap",
           "Libera.Runtime.GpuPoolScope.Equal", "Libera.Runtime.GpuPoolScope.ReleaseOnDestroy", "Libera.Runtime.GpuPoolScope.HoldEmptyPool"],
         "godot": ["gpu_children_smoke", "gpu_pool_scope_smoke", "gpu_live_instances_smoke"],

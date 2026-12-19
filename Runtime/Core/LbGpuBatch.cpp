@@ -1,6 +1,8 @@
 // #274: which GPU programs run their instances together (liberafx/gpu/LbGpuBatch.h).
 #include "liberafx/gpu/LbGpuBatch.h"
 
+#include <cstring>
+
 namespace liberafx::gpu_batch {
 namespace {
 
@@ -25,7 +27,46 @@ auto readsWorldOrEvents(const std::vector<std::uint8_t>& packet, bool& events) n
     return false;
 }
 
+// Word `index` of a slot's Instances rows.
+constexpr auto kLbStartWord = std::uint32_t{0}, kLbCountWord = std::uint32_t{1}, kLbFirstThreadWord = std::uint32_t{29};
+
+auto rowAt(std::uint32_t slot, std::uint32_t index) noexcept -> std::size_t
+{
+    return (std::size_t{slot} * kLbInstanceRows * 4 + index) * 4;
+}
+
+auto rowWord(const std::uint8_t* rows, std::uint32_t slot, std::uint32_t index) noexcept -> std::uint32_t
+{
+    auto value = std::uint32_t{0};
+    std::memcpy(&value, rows + rowAt(slot, index), sizeof(value));
+    return value;
+}
+
 } // namespace
+
+auto assignSpawnThreads(std::uint8_t* rows, std::uint32_t slots, std::uint32_t capacity) noexcept -> std::uint32_t
+{
+    auto threads = std::uint32_t{0};
+    for (auto slot = std::uint32_t{0}; slot < slots; ++slot) {
+        std::memcpy(rows + rowAt(slot, kLbFirstThreadWord), &threads, sizeof(threads));
+        threads += spawnThreads(rowWord(rows, slot, kLbCountWord), capacity);
+    }
+    return threads;
+}
+
+auto spawnThread(const std::uint8_t* rows, std::uint32_t slots, std::uint32_t capacity, std::uint32_t n) noexcept -> std::uint32_t
+{
+    if (slots == 0 || capacity == 0) return 0xffffffffu;
+    auto slot = std::uint32_t{0};
+    for (auto end = slots; end - slot > 1;) {
+        const auto middle = slot + (end - slot) / 2;
+        if (rowWord(rows, middle, kLbFirstThreadWord) <= n) slot = middle;
+        else end = middle;
+    }
+    const auto offset = n - rowWord(rows, slot, kLbFirstThreadWord);
+    if (offset >= spawnThreads(rowWord(rows, slot, kLbCountWord), capacity)) return 0xffffffffu;
+    return slot * capacity + (rowWord(rows, slot, kLbStartWord) + offset) % capacity;
+}
 
 auto fallbackName(Fallback value) noexcept -> const char*
 {

@@ -2,6 +2,7 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuConstraints.h"
 #include "LiberaGpuPointSetPublish.h"
+#include "liberafx/gpu/LbGpuBatch.h"
 #include "liberafx/gpu/LbGpuEventSpawn.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include <atomic>
@@ -12,6 +13,14 @@ DECLARE_GPU_STAT_NAMED(LiberaFxGpuSimulate, TEXT("LiberaFX GPU Simulate"));
 namespace
 {
 std::atomic<uint64> GLiberaGpuGraphs{0}, GLiberaGpuPasses{0}, GLiberaGpuUploads{0}; // #274
+std::atomic<uint64> GLiberaGpuSimulationGroups{0}; // #309
+}
+
+bool GLiberaGpuLiveOnly = true;
+
+void LiberaGpuCountSimulationGroups(uint64 groups)
+{
+    GLiberaGpuSimulationGroups += groups;
 }
 
 void LiberaGpuCountDispatch(uint64 graphs, uint64 passes, uint64 uploads)
@@ -31,7 +40,7 @@ void LiberaGpuCountParticleResources(int64 change)
 FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts()
 {
     return {GLiberaGpuGraphs.load(), GLiberaGpuPasses.load(), GLiberaGpuUploads.load(),
-        uint64(FMath::Max<int64>(0, GLiberaGpuLiveResources.load()))};
+        uint64(FMath::Max<int64>(0, GLiberaGpuLiveResources.load())), GLiberaGpuSimulationGroups.load()};
 }
 
 auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
@@ -391,9 +400,19 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 ++GLiberaGpuPasses;
                 FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.PrepareSpawn", *ProfileName), prepareShader, prepare, FIntVector(1, 1, 1));
             }
+            // #309: a Spawn over the host's range takes one thread a spawn; a range decided on the GPU and a recorded
+            // frame (it counts every slot) take one a slot, as Update does.
+            auto threads = uint32(Capacity);
+            if (GLiberaGpuLiveOnly && step.Kind == TEXT("Spawn") && !eventSpawn && !executionTrace)
+            {
+                parameters->LiberaGpuTracePass = liberafx::gpu_batch::kLbSpawnRangePass;
+                threads = liberafx::gpu_batch::spawnThreads(count, uint32(Capacity));
+            }
             ++GLiberaGpuPasses;
+            const auto groups = FMath::DivideAndRoundUp(threads, 64u);
+            LiberaGpuCountSimulationGroups(groups);
             FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Interpret.%s", *ProfileName, *kernel.Id),
-                shader, parameters, FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1));
+                shader, parameters, FIntVector(groups, 1, 1));
         };
         if (step.Kind == TEXT("Spawn") && eventSpawn)
         {

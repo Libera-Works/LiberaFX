@@ -197,9 +197,15 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
 struct GpuDispatchCounts
 {
     std::uint64_t lists = 0, dispatches = 0, uploads = 0;
+    std::uint64_t groups = 0; // #309: thread groups (64 particle slots) of the Spawn and Update dispatches
 };
-void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64_t uploads) noexcept;
+void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64_t uploads, std::uint64_t groups = 0) noexcept;
 auto takeGpuDispatchCounts() noexcept -> GpuDispatchCounts;
+
+// #309 (docs/design/gpu-live-particles.md), test hooks and timings: simulation dispatches over the particles they concern
+// only (default) or over every slot.
+void setGpuLiveOnly(bool enabled) noexcept;
+auto gpuLiveOnly() noexcept -> bool;
 
 // One simulation step's values of one system (#274): the spawn range, the spawn total before it and the local clock.
 // prepareParticleStep advances the emitter's spawn state (remainder, burst, cursor, totals) as the step records; false:

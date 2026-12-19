@@ -65,7 +65,7 @@ its own ring `i % Capacity`; the per-step values come from the slot's 8 rows of 
 | 1 | DeltaTime, Time, QualityTier (uint bits), 0 |
 | 2 | EmitterPosition |
 | 3-6 | Emitter Matrix rows |
-| 7 | x: the slot's first FieldMappings row (slot × 27, uint bits) |
+| 7 | x: the slot's first FieldMappings row (slot × 27, uint bits); y: its first thread of a Spawn over the spawn ranges only (#309, `gpu-live-particles.md` §6) |
 
 Particle and custom-data indices are global (contiguous slices); the register stride is `slots × Capacity`. The
 spawn range wraps the ring in one dispatch (`(local − start) mod Capacity`), so a step's Spawn Index and particle ids

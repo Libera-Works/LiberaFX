@@ -248,6 +248,7 @@ auto prepareGpuBatchCandidates(RenderingDevice& device, const RID& shader, const
             std::memcpy(mappings + std::size_t{slot} * kLbMappingRowBytes,
                 member.emitter->particleResources().fieldMappingData.ptr(), kLbMappingRowBytes);
         }
+        round.spawnThreads = liberafx::gpu_batch::assignSpawnThreads(rows, round.count, scratch.capacity);
         if (device.buffer_update(scratch.instances, 0, static_cast<std::uint32_t>(rowBytes), scratch.instanceRows) != OK ||
             device.buffer_update(scratch.mappings, 0, static_cast<std::uint32_t>(mappingBytes), scratch.mappingRows) != OK)
             return false;
@@ -270,20 +271,22 @@ void recordGpuBatches(RenderingDevice& device, std::int64_t list, PackedByteArra
         putWord(parameters + 8, liberafx::gpu_batch::kLbBatchedSpawnCount);
         putWord(parameters + 44, round.first * pool.capacity); // ParticleBase: the range's first slot
         const auto groups = (round.count * pool.capacity + 63u) / 64u;
-        const auto spawns = std::any_of(round.members.begin(), round.members.end(),
-            [](const auto& member) { return member.step.count != 0; });
-        if (spawns)
+        if (round.spawnThreads != 0)
         {
+            const auto range = gpuLiveOnly(); // #309
+            const auto spawnGroups = range ? (round.spawnThreads + 63u) / 64u : groups;
             device.compute_list_bind_uniform_set(list, pool.uniforms[0], 0);
+            if (range) putWord(parameters + 32, liberafx::gpu_batch::kLbSpawnRangePass);
             device.compute_list_set_push_constant(list, pushConstants, kLbPushConstantBytes);
-            device.compute_list_dispatch(list, groups, 1, 1);
-            countGpuDispatch(0, 1, 0);
+            if (range) putWord(parameters + 32, 0);
+            device.compute_list_dispatch(list, spawnGroups, 1, 1);
+            countGpuDispatch(0, 1, 0, spawnGroups);
             device.compute_list_add_barrier(list);
         }
         device.compute_list_bind_uniform_set(list, pool.uniforms[1], 0);
         device.compute_list_set_push_constant(list, pushConstants, kLbPushConstantBytes);
         device.compute_list_dispatch(list, groups, 1, 1);
-        countGpuDispatch(0, 1, 0);
+        countGpuDispatch(0, 1, 0, groups);
         device.compute_list_add_barrier(list);
     }
 }
