@@ -16,15 +16,16 @@ Use isolated projects under the test workspace **`G:\libera_agent_test_work_spac
 ## Scripts are Python (user, 2026-12-19)
 
 The main logic of every test, tool and build script is **one Python script that runs on Windows, Linux and macOS**, because the work is done
-on several systems. No new `.ps1`, `.sh` or `.bat`; the existing ones are ported step by step (#315).
+on several systems. `python Tools/Select-Tests.py --check` (GitHub, the local CI) refuses
+every tracked `.ps1`, `.psm1`, `.sh`, `.bat` or `.cmd`, without exceptions (#315).
 
 - Python 3.12, standard library only; paths with `pathlib`, child processes with argument lists, never through a shell.
 - What exists on one system only (job objects, junctions, Windows crash dialogs) goes into small functions with a branch per system, not into separate scripts.
-- Port a script whole and delete the old one in the same change, callers, CI and docs included: never two versions of one logic.
+- One logic, one script: when a script replaces another, the old one goes in the same change, callers, CI and docs included.
+- A step of a GitHub workflow may stay in `pwsh` while it only sets variables and calls programs; anything with a decision worth testing goes into a Python script.
 - The Unreal installer (`Install-LiberaRuntimeForUnreal.py`) is run with `python` too (3.11 or later), without starters for one system (user, 2026-12-20).
   Reason: macOS and Linux usually have Python, and on Windows an installation from the sources is for developers, who can install it. The plugin folders of a
   release are copied and need no Python.
-- Small fixes to a script that is not ported yet stay in its language.
 - The shared logic is the package `Tools/liberatools/` (engine lock, crash dialogs, captures, skips, Unreal log, Unity templates, test selection and runs); the files in
   `Tools/*.py` are thin commands over it. Layout and history of the port, and the changed
   names and options: `docs/design/python-scripts.md`.

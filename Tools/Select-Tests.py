@@ -15,7 +15,7 @@ A code path that belongs to no feature is warned about by name; it runs every te
 shared-style suites instead). Each selected test is printed with the layer and the file that selected it.
 docs/design/feature-graph.md draws the graph (python Tools/Write-FeatureGraph.py).
 
---check does not select anything: it lists tracked files that belong to no feature (exit 1) and the views that no test drives.
+--check does not select anything: it lists tracked files that belong to no feature (exit 1), scripts that are not Python (exit 1, #315) and the views that no test drives.
 Use it in CI.
 
 --tests names the tests instead of reading a diff (Tools/liberatools/test_names.py: godot:<smoke>, dotnet:--switch, suite:<id>,

@@ -15,6 +15,9 @@ from .test_names import KIND_SUITES
 # runs only when its engine is asked for.
 ENGINE_VERSION_SUITES = {'unreal': 'unreal-5.8', 'unreal-ship': 'unreal-ship-clean', 'unity': 'unity-7'}
 REQUIRED_BY = 'required by'
+# #315: the main logic of every script is Python, for all systems.
+SYSTEM_SCRIPT = re.compile(r'\.(ps1|psm1|psd1|sh|bash|zsh|bat|cmd|vbs)', re.IGNORECASE)
+SYSTEM_SCRIPT_NOTE = '(a script for one system; write it in Python)'
 TRANSLATION = re.compile(r'Assets/Translations/([A-Za-z0-9]+)\.[A-Za-z-]+\.json')
 
 
@@ -142,7 +145,8 @@ class FeatureGraph:
 
 
 def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[str]]:
-    """--check: every engine test and every file of the required areas belongs to a feature. Returns the lines to print."""
+    """--check: every engine test and every file of the required areas belongs to a feature, and every script is Python. Returns
+    the lines to print."""
     # An engine test in no feature never runs and nobody notices (#305): a feature lists it, or "unassigned" says why not.
     unlisted = []
     for kind, file, key in (('godot', 'Runtime/Integrations/Godot/Tests/smokes.json', 'smokes'),
@@ -168,9 +172,13 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     if orphans:
         lines += [f'FAIL: {len(orphans)} file(s) belong to no feature in Tools/test-features.json; add them to a feature '
                        '(or a translation prefix):', *(f'  {path}' for path in orphans)]
-    if unlisted or orphans:
+    scripts = [path for path in tracked if SYSTEM_SCRIPT.fullmatch(Path(path).suffix)]
+    if scripts:
+        lines += [f'FAIL: {len(scripts)} script(s) run on one system only (.agents/skills/liberafx-local-test-suites, "Scripts are Python"):',
+                  *(f'  {path} {SYSTEM_SCRIPT_NOTE}' for path in scripts)]
+    if unlisted or orphans or scripts:
         return False, lines
-    return True, [*lines, 'OK: every file in the required areas belongs to a feature.']
+    return True, [*lines, 'OK: every file in the required areas belongs to a feature, and every script is Python.']
 
 
 # --- One selection ---------------------------------------------------------------------------------------------------

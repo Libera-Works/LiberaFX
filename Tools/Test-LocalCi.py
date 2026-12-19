@@ -20,7 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
-from liberatools import engine_run, files, paths, processes
+from liberatools import engine_run, files, paths, processes, test_selection
 from liberatools.local_ci import tests as ci_tests
 
 TOOLS = Path(__file__).resolve().parent
@@ -291,6 +291,13 @@ def a_file_in_no_feature(world: World) -> None:
     world.review(a, c)
     world.run_once()
     world.is_state(landed=a)
+    # A script that is not Python (#315) is refused in its own words.
+    world.change('script', {'features/a.txt': 'fine again', 'files/s.ps1': 's', 'owned.txt': 'files/x\nfiles/s.ps1\n'})
+    s = world.submit('script')
+    world.run_once()
+    world.is_state(failed=s)
+    excerpt = world.result(s)['failures'][0]['excerpt']
+    check(excerpt == [f'files/s.ps1 {test_selection.SYSTEM_SCRIPT_NOTE}'], f'the script is named, with the reason: {excerpt}')
     # A gap that the batch already has is nobody's fault, but it is said; the request that closes it is clean.
     world.move_batch({'files/old': 'x'})
     world.change('five', {'features/d.txt': BETTER})
@@ -852,6 +859,7 @@ MUTATIONS = [
     ('isolate', "gaps or [_BROKEN] if code", "gaps if code", the_check_breaks, 'a check that breaks passes'),
     ('isolate', "    if code:\n", "    if False:\n", a_file_in_no_feature, 'the file in no feature is not named'),
     ('isolate', "mine = [gap for gap in still_open if gap not in before.gaps]", "mine = still_open", a_file_in_no_feature, 'the last request is blamed for every gap'),
+    ('isolate', "gap.endswith(test_selection.SYSTEM_SCRIPT_NOTE)", "False", a_file_in_no_feature, 'a script is called a file in no feature'),
     ('runner', "gap.excerpt) for gap in gaps]", "gap.excerpt) for gap in []]", a_file_in_no_feature, 'a gap of the batch is kept quiet'),
     ('runner', "self.passed = []   # what", "# what", a_gap_that_shows_late, 'tests that passed with a refused request count'),
     ('runner', "'waiting', 'the runner stopped in the middle; tested again from the start'", "'green'", half_done_run_starts_again, 'a half-done run counts as passed'),

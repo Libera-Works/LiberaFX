@@ -4,6 +4,7 @@ import dataclasses
 import re
 from pathlib import Path
 
+from .. import test_selection
 from . import build, git, store, tests
 from .git import Candidate
 from .store import CannotRun, Ci
@@ -138,7 +139,7 @@ class _Check:
 
 
 def _check(ci: Ci, commit: str, folder: Path) -> _Check:
-    """Select-Tests --check on a commit: the files and engine tests that are in no feature."""
+    """Select-Tests --check on a commit: the files and engine tests that are in no feature, and the scripts for one system only."""
     log = folder / f'check-{git.short(commit)}.log'
     code, lines, tail = tests.check(ci, commit, log)
     gaps: list[str] = []
@@ -188,4 +189,6 @@ def find_gaps(ci: Ci, candidate: Candidate, folder: Path, base_text: str) -> lis
 
 
 def _gap_lines(gaps: list[str], last: _Check) -> list[str]:
-    return last.tail if _BROKEN in gaps else [f'in no feature of Tools/test-features.json: {gap}' for gap in gaps[:15]]
+    if _BROKEN in gaps:
+        return last.tail
+    return [gap if gap.endswith(test_selection.SYSTEM_SCRIPT_NOTE) else f'in no feature of Tools/test-features.json: {gap}' for gap in gaps[:15]]

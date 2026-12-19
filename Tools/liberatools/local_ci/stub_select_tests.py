@@ -3,7 +3,7 @@ no engines. Every features/<name>.txt is a feature with one test, godot:<name> (
 its text decides what the test does:
   BROKEN fails    FLAKY fails the first time only    SUITE fails without naming the test    SLEEP <s> takes that long
   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
---check: every file under files/ must be named in owned.txt, where CRASH breaks the check itself and CRASHONCE does so once.
+--check: every file under files/ must be named in owned.txt, and none may be a .ps1; CRASH in owned.txt breaks the check itself and CRASHONCE does so once.
 BROKEN in prepare.txt: the fixtures, which run before every other suite, fail."""
 import argparse
 import json
@@ -37,8 +37,12 @@ def check() -> int:
         raise RuntimeError('the list cannot be read')
     print('Ownership check: some tracked files.')
     orphans = [path for path in git('ls-files', 'files') if path not in owned]
+    scripts = [path for path in git('ls-files', 'files') if path.endswith('.ps1')]
     if orphans:
         print(f'FAIL: {len(orphans)} file(s) belong to no feature:', *(f'  {path}' for path in orphans), sep='\n')
+    if scripts:
+        print(f'FAIL: {len(scripts)} script(s) run on one system only:', *(f'  {path} (a script for one system; write it in Python)' for path in scripts), sep='\n')
+    if orphans or scripts:
         return 1
     print('OK: every file belongs to a feature.')
     return 0

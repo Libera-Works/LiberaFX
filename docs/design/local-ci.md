@@ -84,7 +84,7 @@ Merge commits are refused: the batch branch stays linear.
 
 The tests are the union of what `Select-Tests` selects for the candidate and the wanted tests of its requests.
 
-Before anything is built, `Select-Tests --check` runs on the candidate. A file or an engine test that is in no feature selects no test, so
+Before anything is built, `Select-Tests --check` runs on the candidate. It also refuses scripts that are not Python (#315). A file or an engine test that is in no feature selects no test, so
 without this it would land green and untested. The request after which the gap stayed open is refused (*failed*, no test ran) and the rest
 goes on without it. A gap that a later request of the same candidate closes is nobody's fault. One the batch head already has blames nobody
 either and becomes a note like an older failure.

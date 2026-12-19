@@ -1,7 +1,7 @@
 # Scripts in Python (#315)
 
-Every test, tool and build script becomes one Python 3.12 script for Windows, Linux and macOS (standard library only). About 50 files in
-PowerShell and bash are moved in stages. The rules are in the skill `liberafx-local-test-suites`, "Scripts are Python".
+Every test, tool and build script is one Python 3.12 script for Windows, Linux and macOS (standard library only). About 50 files in
+PowerShell and bash were moved in stages. The rules are in the skill `liberafx-local-test-suites`, "Scripts are Python".
 
 ## Layout
 
@@ -152,6 +152,17 @@ timing scripts end with 75 when an engine outside every lock kept them from meas
 - Comments in Unity's `verifications.json` and `InteropContractTests.cs` still name `.ps1` files; they change with the next real change there, because
   touching them runs the Unity suites. The two deleted files keep a line in `test-features.json`, so that the deletion does not select every engine test;
   those lines (`RunFluid2DBatch.*`, `Invoke-Issue71Acceptance.*`) can go once this has landed.
+
+## Stage 6: no new script for one system
+
+`python Tools/Select-Tests.py --check` refuses every tracked `.ps1`, `.psm1`, `.psd1`, `.sh`, `.bash`, `.zsh`, `.bat`, `.cmd` and `.vbs` file, without
+exceptions. GitHub runs that command in `build.yml`, and the local CI on every candidate, where the request that brings such a file is refused before anything is built.
+
+- The steps in `build.yml` stay `shell: pwsh`: GitHub has it on all three systems, they set variables and call programs, and none calls a `.ps1` any more.
+- Left on purpose: `local_ci/build.py` still takes the installer's `.ps1` in a commit that has no `.py`, and `Test-EngineLockSlots.py` the old lock
+  module from git history; both can go when no commit and no checkout from before #315 is tested any more. `AppUpdateService` writes a small `.cmd`
+  when it updates the editor on Windows; that is the product's, not a file of the repository.
+- `docs/` shows commands in PowerShell notation where users type them; that is notation, not a script.
 
 ## Changed names and options
 

@@ -1,6 +1,6 @@
 """#279: the images engine tests read back, saved as PNG in a full engine run only.
 
-Select-Tests -Run -IncludeEngines sets LIBERAFX_TEST_CAPTURES to <work>/captures (empty at the start of the run). Each engine
+Select-Tests --run --include-engines sets LIBERAFX_TEST_CAPTURES to <work>/captures (empty at the start of the run). Each engine
 runner turns that into LIBERAFX_TEST_CAPTURE_DIR for the engine process it starts:
   <root>/<engine>/<test>   Unity (one process per verification), Godot (one per smoke and renderer)
   <root>/<engine>          Unreal (one editor runs every test; its helper adds the test's name)

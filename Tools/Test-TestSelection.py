@@ -16,6 +16,7 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
 - the other engine versions' suites (unreal-5.8, unity-7) run without --all-engine-versions, or do not follow their everyday suite
   with it (#246);
 - --tests (named tests) or --selection-json (the selection as data), which the local CI builds on, stop working (#313);
+- --check lets a script pass that is not Python (#315);
 - a run (here of made-up suites) forgets a suite, a step's checks or the failed tests' names, or passes when nothing ran (#305)."""
 import contextlib
 import json
@@ -26,6 +27,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest import mock
 
 from liberatools import files, paths, program_switches, test_names, test_selection
 from liberatools.test_selection import FeatureGraph, ImpactMap, Request, Selection, is_cmake_name
@@ -294,6 +296,22 @@ def as_data(folder: Path) -> None:
     check('godot draw_batching_timing_smoke' in output, f'--check does not report the engine test and the file together.\n{output}')
 
 
+def system_scripts() -> None:
+    """#315: --check refuses a tracked script for one system, wherever it is."""
+    real = test_selection.git_paths
+
+    def found(*more: str) -> tuple[bool, list[str]]:
+        with mock.patch.object(test_selection, 'git_paths', lambda *words: [*real(*words), *more]):
+            return test_selection.check_ownership(paths.REPOSITORY, graph)
+    passed, lines = found()
+    check(passed, f'--check does not pass here: {lines}')
+    check(not found('x.cmd')[0], '--check passes with a script and no other gap.')
+    new = ['Tools/New.ps1', 'docs/a/run.SH', 'x.cmd', '.agents/y.bat', 'Tools/Z.psm1', 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.bat']
+    passed, lines = found(*new, 'Tools/a.sh.txt', 'docs/ps1.md', 'Tools/bat')
+    check(not passed and [line for line in lines if test_selection.SYSTEM_SCRIPT_NOTE in line] == [f'  {path} {test_selection.SYSTEM_SCRIPT_NOTE}' for path in new],
+          f'--check does not refuse the scripts {new}: {lines}')
+
+
 # --- Runs of made-up suites ------------------------------------------------------------------------------------------
 def python(code: str, **more) -> dict:
     return {'run': ['{python}', '-c', code], **more}
@@ -414,6 +432,7 @@ def main() -> int:
     registered, labelled = registrations()
     selected(registered, labelled)
     switch_blocks()
+    system_scripts()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:
         root = Path(scratch)
         # Nothing is built here, so no need to wait for the machine's locks or to run under those of the run that started this.
