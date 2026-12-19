@@ -273,6 +273,7 @@ extern "C" GDExtensionBool GDE_EXPORT liberafx_godot_init(
     auto init = godot::GDExtensionBinding::InitObject(getProcAddress, library, initialization);
     init.register_initializer(liberafx::godot_adapter::initialize);
     init.register_terminator(liberafx::godot_adapter::uninitialize);
+    init.register_startup_callback([]() { liberafx::godot_adapter::material_parameters::initialize(); }); // #300: the server is there now
     init.set_minimum_library_initialization_level(godot::MODULE_INITIALIZATION_LEVEL_SCENE);
     return init.init();
 }

@@ -26,7 +26,7 @@ void prewarmCpuDrawPrograms(const SpawnablePackage& package, bool batchDraws)
 {
     auto* server = RenderingServer::get_singleton();
     if (!server || !server->get_rendering_device()) return;
-    auto chain = false, textures = false, models = false, sorts = false, batches = false, values = false;
+    auto chain = false, textures = false, models = false, sorts = false, batches = false, values = false, parameters = false;
     const auto read = [&](const std::vector<std::uint8_t>& configuration) {
         auto description = draw::RenderDescription{};
         // A configuration that cannot be read is left to play, which reports it.
@@ -40,6 +40,7 @@ void prewarmCpuDrawPrograms(const SpawnablePackage& package, bool batchDraws)
             const auto model = described.kind == draw::Kind::Model && !described.proceduralModel; // a procedural one draws on the CPU path
             if ((!sprite && !model) || !described.gpuRenderGraph || !described.gpuRenderGraph->program) continue;
             chain = true;
+            parameters |= !described.materialParameters.empty(); // #300
             models |= model;
             sorts |= described.sortMode != ParticleSortMode::None;
             // As PackageRenderRenderer::batchesCpuSprite: a graph without a Position output draws alone.
@@ -63,6 +64,7 @@ void prewarmCpuDrawPrograms(const SpawnablePackage& package, bool batchDraws)
         if (made == Result::Ok && sorts) made = pipelines.sort.create(*pipelines.device, error);
         if (made == Result::Ok && batches) made = pipelines.createBatch(error);
         if (made == Result::Ok && values) made = pipelines.createValues(error);
+        if (made == Result::Ok && parameters) made = prepareParameterPrograms(*pipelines.device, error);
         return made;
     }, error);
     if (result != Result::Ok) UtilityFunctions::push_warning("Libera FX prewarm: ", error);

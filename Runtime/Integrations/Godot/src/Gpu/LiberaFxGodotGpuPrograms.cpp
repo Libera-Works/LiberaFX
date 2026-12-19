@@ -1,6 +1,7 @@
 // #304: the compute programs of one package (PackageGpuRenderer::Impl::createPrograms) and making them ahead of the first
 // play (PackageGpuRenderer::prewarmPrograms). The programs themselves are shared by every player (sharedCompute).
 #include "LiberaFxGodotGpuImpl.h"
+#include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotShaderCache.h"
 
 #include <algorithm>
@@ -38,6 +39,8 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
         result = sortPipelines.create(*device, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.decal && !config.metaball; })) // #295
         result = livePipelines.create(*device, error);
+    if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.materialParameters.empty(); })) // #300
+        result = gpu_detail::prepareParameterPrograms(*device, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.fieldSource.tags.empty(); }))
         result = fieldReducePipeline.create(*device, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.particleFields.empty(); }))

@@ -1941,6 +1941,9 @@
         "mobile",
         "gl_compatibility"
       ],
+      "d3d12": [
+        "forward_plus"
+      ],
       "window": true,
       "env": {},
       "args": [],

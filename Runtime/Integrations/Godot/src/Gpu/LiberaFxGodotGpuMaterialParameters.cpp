@@ -1,6 +1,7 @@
 // #300 material parameter values on the GPU (LiberaFxGodotGpuMaterialParameters.h).
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotGpuCpuSpritesState.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "../Render/LiberaFxGodotMaterialParameters.h"
 #include "Shaders/LiberaGpuInstanceParameters.h"
 
@@ -41,25 +42,21 @@ struct ParameterStore final {
     std::uint32_t scratchTexels = 0, rows = 0;
     bool failed = false;
 
-    auto compile(const char* text, const char* name, RID& shader, RID& pipeline) -> bool
+    // #304: shared with every player and owned by sharedCompute.
+    auto createPrograms(RenderingDevice& on, String& error) -> bool
     {
-        auto source = Ref<RDShaderSource>{};
-        source.instantiate();
-        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, text);
-        const auto spirv = cachedSpirv(*device, source);
-        const auto message = spirv.is_null() ? String("no result") : spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
-        if (message.is_empty()) shader = device->shader_create_from_spirv(spirv, String("LiberaFX ") + name);
-        pipeline = shader.is_valid() ? device->compute_pipeline_create(shader) : RID{};
-        if (!pipeline.is_valid()) UtilityFunctions::push_error("LiberaFX: Godot could not create the ", name, ": ", message);
-        return pipeline.is_valid();
+        return (valuePipeline.is_valid() || sharedCompute(on, liberafx::gpu::shaders::kLbGpuInstanceParameters,
+                   "LiberaFX instance parameter shader", valueShader, valuePipeline, error)) &&
+            (copyPipeline.is_valid() || sharedCompute(on, kLbParameterCopySource, "LiberaFX instance parameter copy",
+                copyShader, copyPipeline, error));
     }
 
     auto ready() -> bool
     {
-        if (copyPipeline.is_valid() && valuePipeline.is_valid()) return image.is_valid();
         if (failed || !image.is_valid()) return false;
-        failed = !compile(liberafx::gpu::shaders::kLbGpuInstanceParameters, "instance parameter shader", valueShader, valuePipeline) ||
-            !compile(kLbParameterCopySource, "instance parameter copy", copyShader, copyPipeline);
+        auto error = String{};
+        failed = !createPrograms(*device, error);
+        if (failed) UtilityFunctions::push_error("LiberaFX: ", error);
         return !failed;
     }
 
@@ -89,15 +86,12 @@ struct ParameterStore final {
         return scratchSet.is_valid();
     }
 
-    // The compiled programs stay for the next effect unless the extension ends.
-    void release(bool programs)
+    void release()
     {
         if (!device) return;
         for (auto* rid : {&scratchSet}) cpu_sprite_gpu_detail::freeRid(*device, *rid, true);
         for (auto* rid : {&scratch, &image, &oldImage}) cpu_sprite_gpu_detail::freeRid(*device, *rid);
         scratchTexels = rows = 0;
-        if (!programs) return;
-        for (auto* rid : {&copyPipeline, &copyShader, &valuePipeline, &valueShader}) cpu_sprite_gpu_detail::freeRid(*device, *rid);
         failed = false;
     }
 };
@@ -283,9 +277,14 @@ void uploadParameterValues(std::uint32_t firstTexel, const PackedByteArray& valu
     });
 }
 
-void releaseParameterStore(bool programs)
+void releaseParameterStore()
 {
-    cpu_sprite_gpu_detail::enqueue([programs]() { store().release(programs); });
+    cpu_sprite_gpu_detail::enqueue([]() { store().release(); });
+}
+
+auto prepareParameterPrograms(RenderingDevice& device, String& error) -> Result
+{
+    return store().createPrograms(device, error) ? Result::Ok : Result::NotReady;
 }
 
 auto parameterDispatches() -> std::uint64_t { return dispatches.load(); }

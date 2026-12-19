@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/texture2drd.hpp>
@@ -37,6 +38,7 @@ struct Store final {
     godot::Ref<godot::ImageTexture> noValues;       // one texel: the uniform while nothing has values (GLES 3 needs a texture)
     godot::Ref<godot::ImageTexture> imageTexture;   // Compatibility: uploaded whole once a frame
     godot::PackedByteArray image;
+    bool fromSetting = false; // Godot made the uniform itself, from the project setting
     bool dirty = false, registered = false, following = false, full = false;
 };
 
@@ -101,7 +103,7 @@ void beforeDraw()
         state.image = {};
         state.rows = 0;
         state.dirty = state.full = false;
-        gpu_detail::releaseParameterStore(false);
+        gpu_detail::releaseParameterStore();
         server->disconnect("frame_pre_draw", callable_mp_static(&beforeDraw));
         state.following = false;
         return;
@@ -286,11 +288,27 @@ auto sharedSpriteMaterial(const sprites::MaterialChoice& choice, int priority) -
 void initialize()
 {
     auto& state = store();
+    if (state.registered) return;
+    if (!godot::Engine::get_singleton()->has_singleton("RenderingServer"))
+    {
+        // As the game starts, before the server: Godot makes the uniform from this setting before it loads a scene, whose
+        // shaders need it. The setting equals its initial value, so it is never saved into the project.
+        auto* settings = godot::ProjectSettings::get_singleton();
+        const auto setting = godot::String("shader_globals/") + godot::String(uniformName());
+        auto value = godot::Dictionary{};
+        value["type"] = "sampler2D";
+        value["value"] = "";
+        if (!settings->has_setting(setting)) settings->set_setting(setting, value);
+        settings->set_initial_value(setting, value);
+        state.fromSetting = true;
+        return;
+    }
     auto* server = godot::RenderingServer::get_singleton();
-    if (state.registered || !server) return;
     state.noValues = godot::ImageTexture::create_from_image(godot::Image::create_empty(1, 1, false, godot::Image::FORMAT_RGBAF));
     if (state.noValues.is_null()) return;
-    server->global_shader_parameter_add(uniformName(), godot::RenderingServer::GLOBAL_VAR_TYPE_SAMPLER2D, state.noValues->get_rid());
+    const auto texture = state.noValues->get_rid();
+    if (state.fromSetting) server->global_shader_parameter_set(uniformName(), texture);
+    else server->global_shader_parameter_add(uniformName(), godot::RenderingServer::GLOBAL_VAR_TYPE_SAMPLER2D, texture);
     state.registered = true;
 }
 
@@ -298,7 +316,7 @@ void release()
 {
     auto& state = store();
     if (!state.registered) return;
-    state.registered = false;
+    state.registered = state.fromSetting = false;
     // At the game's end Godot has already cleared the global uniforms and taken the server from the extensions.
     auto* server = godot::Engine::get_singleton()->has_singleton("RenderingServer") ? godot::RenderingServer::get_singleton() : nullptr;
     if (server)
@@ -313,7 +331,7 @@ void release()
     state.imageTexture.unref();
     state.image = {};
     state.rows = 0;
-    if (server) gpu_detail::releaseParameterStore(true);
+    if (server) gpu_detail::releaseParameterStore();
 }
 
 auto usage() -> Usage

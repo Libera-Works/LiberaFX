@@ -59,6 +59,7 @@ func run() -> void:
 			quit(1)
 			return
 	compatibility = RenderingServer.get_rendering_device() == null
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED) # some five thousand frames
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
 	environment.environment.background_mode = Environment.BG_COLOR
@@ -77,6 +78,10 @@ func run() -> void:
 	material.shader = shader
 	var node_material := ShaderMaterial.new()
 	node_material.shader = node_shader("studio.params/Glow")
+	await not_an_effect(material) # before anything has played, and again after
+	if not compatibility:
+		await prewarmed("cpu-sprite", material)
+		await prewarmed("gpu-sprite", material)
 	for renderer in ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"]:
 		if compatibility and renderer.begins_with("gpu"):
 			continue
@@ -300,6 +305,22 @@ func unread(renderer: String) -> void:
 		"parameters-%s: a material without the include is said once (%s)" % [renderer, lines])
 	check(int(players[0].get_render_stats().get("material_parameter_draws", -1)) == 0, "parameters-%s: no values for it" % renderer)
 	await finish(players)
+
+
+# prewarm_package makes the two programs of the parameters too (#304): the first effect makes none.
+func prewarmed(renderer: String, material: Material) -> void:
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(player)
+	check(player.prewarm_package(FileAccess.get_file_as_bytes("res://parameters-%s.lfxp" % renderer)) == 0, renderer + " prewarms")
+	var prepared := int(player._test_shader_cache().programs)
+	var players: Array = await start("parameters-" + renderer, material)
+	if not players.is_empty():
+		await step(players, 90)
+		check(int(player.get_render_stats().get("material_parameter_dispatches", 0)) > 0, renderer + ": the kernel ran")
+		var made := int(player._test_shader_cache().programs) - prepared
+		check(made == 0, "%s: prewarmed, its first effects make no program (%d)" % [renderer, made])
+		await finish(players)
+	player.queue_free()
 
 
 # The same material on a mesh LIBERA FX does not draw shows every default.

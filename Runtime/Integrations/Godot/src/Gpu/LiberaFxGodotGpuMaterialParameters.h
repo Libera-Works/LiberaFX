@@ -3,9 +3,12 @@
 // pass puts them in the draw's range of the shared texture (Render/LiberaFxGodotMaterialParameters.h).
 #pragma once
 
+#include "liberafx/LbRuntimeResult.h"
+
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/string.hpp>
 
 #include <cstdint>
 
@@ -45,7 +48,9 @@ auto growParameterTexture(std::uint32_t rows) -> godot::RID;
 void releaseOldParameterTexture();
 // The CPU path's values, whole texels from firstTexel on.
 void uploadParameterValues(std::uint32_t firstTexel, const godot::PackedByteArray& values);
-void releaseParameterStore(bool programs); // the texture and the scratch buffer; programs: the pipelines too
+void releaseParameterStore(); // the texture and the scratch buffer
+// Render thread: the two programs, ahead of the first draw that needs them (prewarm_package, #304).
+auto prepareParameterPrograms(godot::RenderingDevice& device, godot::String& error) -> liberafx::Result;
 auto parameterDispatches() -> std::uint64_t; // tests: draws written since the process started
 
 } // namespace liberafx::godot_adapter::gpu_detail
