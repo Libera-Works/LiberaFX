@@ -21,6 +21,6 @@
   "parameters": [
     {"id": "directionU", "name": "Direction U", "displayNameKey": "Procedural.Parameter.DirectionU", "type": "float", "defaultValue": 1},
     {"id": "directionV", "name": "Direction V", "displayNameKey": "Procedural.Parameter.DirectionV", "type": "float", "defaultValue": 0},
-    {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.ImageOffset", "type": "float", "defaultValue": 0}
+    {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.Parameter.ImageOffset", "type": "float", "defaultValue": 0}
   ]
 }

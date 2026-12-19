@@ -161,7 +161,7 @@
   "Procedural.Parameter.Distance": "Distance",
   "Procedural.Parameter.Thickness": "Thickness",
   "Procedural.Parameter.Offset": "Offset",
-  "Procedural.ImageOffset": "Offset",
+  "Procedural.Parameter.ImageOffset": "Offset",
   "Procedural.Parameter.Strength": "Strength",
   "Procedural.Parameter.FadeDistance": "Fade distance (m)",
   "Procedural.Parameter.FadeStart": "Fade start (m)",

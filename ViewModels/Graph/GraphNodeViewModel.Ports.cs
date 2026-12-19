@@ -132,7 +132,7 @@ public sealed partial class GraphNodeViewModel
             return ports.Select(port =>
             {
                 if (!ProceduralResourceSchema.TryParseScalarPort(port.Id, out _, out _)) return port;
-                var localizedName = LocalizationService.Shared.GetOrDefault("Procedural.Parameter." + port.Name, port.Name);
+                var localizedName = LocalizationService.Shared.GetOrDefault(ProceduralResourceSchema.ParameterLabelKey(model, port.Name), port.Name);
                 var localizedHeader = LocalizeHeader(port.GroupHeader);
                 return port with { Name = localizedName, GroupHeader = localizedHeader };
             }).ToArray();

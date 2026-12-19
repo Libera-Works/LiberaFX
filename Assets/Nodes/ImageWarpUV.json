@@ -14,7 +14,7 @@
   "pixelOperator": "libera.nodes.image/WarpUV",
   "inputPorts": [
     {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
-    {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.ImageOffset", "portType": "FloatX4"}
+    {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.Parameter.ImageOffset", "portType": "FloatX4"}
   ],
   "outputPorts": [
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}

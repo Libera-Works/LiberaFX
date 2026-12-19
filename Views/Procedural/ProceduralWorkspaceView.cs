@@ -877,7 +877,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     var parameter = Model ? ModelParameter(kind, j) : PixelParameter(kind, j);
                     if (parameter is null || !Model && kind is 28 or 44 or 45 && j == 0 || Model && (j == 15 || j >= 12 && (r.Modifiers[index].Flags & 2) == 0)) continue;
                     var component = j;
-                    var label = parameter is null ? T("Value") + " " + j : T("Parameter." + parameter);
+                    var label = parameter is null ? T("Value") + " " + j : LocalizationService.Shared.Get(ProceduralResourceSchema.ParameterLabelKey(Model, parameter));
                     Number(stage, label, data[j], v =>
                     {
                         if (Model) Modify(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });

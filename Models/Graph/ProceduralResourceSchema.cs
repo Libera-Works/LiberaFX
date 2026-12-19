@@ -490,6 +490,9 @@ public static class ProceduralResourceSchema
         return index < names.Length ? names[index] : null;
     }
 
+    /// <summary>The text key of a value of a modifier or an image operation. Solidify's Offset is another thing than an image's.</summary>
+    public static string ParameterLabelKey(bool model, string name) => "Procedural.Parameter." + (!model && name == "Offset" ? "ImageOffset" : name);
+
     public static string? PixelParameterName(int kind, int index)
     {
         string[] names = kind switch

@@ -63,6 +63,10 @@ internal static class ProceduralGraphTests
                 NodeAvailability.IsUsable(definition, NodePlace.ProceduralTexture) != ProceduralResourceSchema.IsMaterialOnly(kind) &&
                 NodeAvailability.UsablePlaces(definition).All(place => place is NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial),
                 $"{name} is usable in the wrong places.");
+            // The stack and the nodes use the same words.
+            Require(Enumerable.Range(0, 12).Select(index => ProceduralResourceSchema.PixelParameterName((int)kind, index)).OfType<string>()
+                .All(value => definition.Parameters.Single(parameter => parameter.Id == ProceduralPixelGraph.ParameterId(value)).DisplayNameKey is not { } key ||
+                    key == ProceduralResourceSchema.ParameterLabelKey(false, value)), $"{name} has another label in the stack.");
             // A node without saved values is the operator as the palette adds it.
             var material = Node("ProceduralMaterial");
             var fresh = ProceduralResourceSchema.CreatePixel(kind, 0);
