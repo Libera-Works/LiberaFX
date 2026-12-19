@@ -134,6 +134,10 @@ internal static class MaterialParameterTests
         var file = Path.Combine(output, "studio.hlsl");
         Require(File.ReadAllText(file) == MaterialParameterFiles.Generate(Sample(), MaterialParameterEngine.Unity)[0].Text, "the command and the editor write the same bytes");
         Exits(0, "--verify of current files", Arguments("unity", "--verify"));
+        var written = File.ReadAllText(file);
+        File.WriteAllText(file, written.Replace("\n", "\r\n", StringComparison.Ordinal));
+        Exits(0, "--verify of a checkout with other line ends", Arguments("unity", "--verify"));
+        File.WriteAllText(file, written);
         var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(file, old);
         var other = Path.Combine(output, "mine.hlsl");

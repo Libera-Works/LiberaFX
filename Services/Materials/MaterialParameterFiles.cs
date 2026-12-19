@@ -72,7 +72,7 @@ public static partial class MaterialParameterFiles
 
     /// <summary>
     /// Brings <paramref name="directory"/> up to date and returns the files that were missing or different. Files with the same
-    /// bytes are not written; with <paramref name="verify"/> nothing is. A file of the same name that this command did not
+    /// text are not written (a checkout may have converted the line ends); with <paramref name="verify"/> nothing is. A file of the same name that this command did not
     /// write is refused. Nothing else in the folder is touched.
     /// </summary>
     public static IReadOnlyList<string> Write(MaterialParameterList list, MaterialParameterEngine engine, string directory, bool verify)
@@ -85,7 +85,7 @@ public static partial class MaterialParameterFiles
             if (File.Exists(path))
             {
                 var present = File.ReadAllBytes(path);
-                if (present.AsSpan().SequenceEqual(bytes)) continue;
+                if (Encoding.UTF8.GetString(present).ReplaceLineEndings("\n") == text) continue;
                 if (name.EndsWith(".meta", StringComparison.Ordinal))
                 {
                     // Unity writes its own settings into it; only the GUID, which graphs refer to, is ours.
