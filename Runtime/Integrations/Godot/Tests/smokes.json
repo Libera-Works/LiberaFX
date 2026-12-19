@@ -1895,6 +1895,109 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
+    "material_parameter_smoke": {
+      "$comment": "#300: four effects of one template per renderer draw with one material whose shader reads named parameters (text shader and the Libera Parameter node); every particle shows its own values and the defaults; unknown parameters are refused by name, materials that show none are said once, plain effects use nothing.",
+      "files": [
+        {
+          "from": "material-parameters/parameters-cpu-sprite.lfxp",
+          "to": "parameters-cpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/parameters-cpu-model.lfxp",
+          "to": "parameters-cpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/parameters-gpu-sprite.lfxp",
+          "to": "parameters-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/parameters-gpu-model.lfxp",
+          "to": "parameters-gpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-cpu-sprite.lfxp",
+          "to": "plain-cpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-cpu-model.lfxp",
+          "to": "plain-cpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-gpu-sprite.lfxp",
+          "to": "plain-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-gpu-model.lfxp",
+          "to": "plain-gpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/godot/studio.gdshaderinc",
+          "to": "liberafx/params/studio.gdshaderinc"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": true
+    },
+    "material_parameter_timing_smoke": {
+      "$comment": "#300 timing: 200 CPU and 10 GPU effects of one template without and with material parameters, wall-clock ms per frame (only under the measure lock).",
+      "files": [
+        {
+          "from": "material-parameters/parameters-cpu-sprite.lfxp",
+          "to": "parameters-cpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/parameters-cpu-model.lfxp",
+          "to": "parameters-cpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/parameters-gpu-sprite.lfxp",
+          "to": "parameters-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/parameters-gpu-model.lfxp",
+          "to": "parameters-gpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-cpu-sprite.lfxp",
+          "to": "plain-cpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-cpu-model.lfxp",
+          "to": "plain-cpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-gpu-sprite.lfxp",
+          "to": "plain-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-gpu-model.lfxp",
+          "to": "plain-gpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/godot/studio.gdshaderinc",
+          "to": "liberafx/params/studio.gdshaderinc"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "realTime": true,
+      "args": [],
+      "timeoutSeconds": 900,
+      "testHooks": true
+    },
     "shared_material_smoke": {
       "files": [
         {
@@ -1904,6 +2007,10 @@
         {
           "from": "gpu-model.lfxp",
           "to": "gpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-gpu-model.lfxp",
+          "to": "plain-gpu-model.lfxp"
         }
       ],
       "repoFiles": [],

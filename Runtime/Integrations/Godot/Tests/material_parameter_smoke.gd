@@ -1,0 +1,395 @@
+extends SceneTree
+
+# #300 material parameters (docs/design/shared-materials.md, sections 4 to 6): four effects of one template at different
+# places draw with one material, whose shader reads named parameters through shaders/params/parameters.gdshaderinc, and each
+# particle shows its own values. Glow's green is the particle's height in its effect, and each effect is a quarter second
+# older than the one before it, so a pixel says whose value it shows; Rim
+# is in the Render Output with nothing wired to it, Heat is in the project's list only: both show their defaults. Also the
+# Libera Parameter node in a Visual Shader, the parameters a project lacks, a material that cannot show any, and effects
+# that use none of it. Fixtures: Tests/MaterialParameterFixtures.cs.
+
+const MATERIAL := "/Game/LiberaTests/M_Parameters"
+const CUBE := "/Engine/BasicShapes/Cube.Cube"
+const PROJECT_FILE := "res://liberafx/params/studio.gdshaderinc"
+const PLACES := [-3.0, -1.0, 1.0, 3.0]
+# Left third Glow, middle third Rim, right third Heat; the bottom quarter ParticleTime.
+const SHADER := "shader_type spatial;
+render_mode unshaded, cull_disabled;
+#include \"res://liberafx/params/studio.gdshaderinc\"
+varying flat vec4 glow;
+varying flat vec4 rim;
+varying flat vec4 heat;
+varying flat vec4 times;
+varying vec2 place;
+void vertex() {
+	place = sign(VERTEX.xy) * 0.5 + 0.5; // a sprite's or a cube's corner
+	glow = LIBERA_PARAMETER(studio_Glow);
+	rim = LIBERA_PARAMETER(studio_Rim);
+	heat = LIBERA_PARAMETER(studio_Heat);
+	times = LIBERA_PARAMETER(libera_ParticleTime);
+}
+void fragment() {
+	vec4 value = place.y < 0.25 ? vec4(times.x / 4.0, times.y, times.z / 8.0, 1.0)
+		: place.x < 0.333 ? glow : place.x < 0.667 ? rim : heat;
+	ALBEDO = value.rgb;
+}
+"
+
+var failures := 0
+var camera: Camera3D
+var compatibility := false
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(condition: bool, message: String) -> bool:
+	if not condition:
+		push_error("MATERIAL_PARAMETER_SMOKE_FAIL: " + message)
+		failures += 1
+	return condition
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if GDExtensionManager.load_extension(EXTENSION) != GDExtensionManager.LOAD_STATUS_OK:
+			push_error("MATERIAL_PARAMETER_SMOKE_FAIL: extension library not loaded")
+			quit(1)
+			return
+	compatibility = RenderingServer.get_rendering_device() == null
+	var environment := WorldEnvironment.new()
+	environment.environment = Environment.new()
+	environment.environment.background_mode = Environment.BG_COLOR
+	environment.environment.background_color = Color.BLACK
+	root.add_child(environment)
+	camera = Camera3D.new()
+	root.add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 5.6
+	camera.position = Vector3(0, 2, 10)
+	camera.make_current()
+
+	var shader := Shader.new()
+	shader.code = SHADER
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	var node_material := ShaderMaterial.new()
+	node_material.shader = node_shader("studio.params/Glow")
+	for renderer in ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"]:
+		if compatibility and renderer.begins_with("gpu"):
+			continue
+		await shows(renderer, material, true, "")
+		if renderer.begins_with("cpu") and not compatibility:
+			# The CPU path of the same renderer, and sprites without batches.
+			hook("_test_set_cpu_sprites_on_gpu", false)
+			await shows(renderer, material, true, " (CPU instances)")
+			hook("_test_set_cpu_sprites_on_gpu", true)
+			if renderer == "cpu-sprite":
+				hook("_test_set_draw_batching", false)
+				await shows(renderer, material, true, " (not batched)")
+				hook("_test_set_draw_batching", true)
+		await shows(renderer, node_material, false, " (Libera Parameter node)")
+		await uses_nothing(renderer)
+		await unread(renderer)
+	await not_an_effect(material)
+	await unknown_choice()
+	await refused(material)
+	if failures == 0:
+		print("MATERIAL_PARAMETER_SMOKE_PASS")
+	quit(0 if failures == 0 else 1)
+
+
+# A global switch of the extension.
+func hook(method: String, on: bool) -> void:
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	player.call(method, on)
+	player.free()
+
+
+func start(package: String, material: Material, count := 4) -> Array:
+	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % package)
+	if not check(not bytes.is_empty(), package + " exists"):
+		return []
+	var players: Array = []
+	var cube := BoxMesh.new()
+	cube.size = Vector3.ONE * 0.4 # as the sprites
+	for index in count:
+		var holder := Node3D.new()
+		holder.position = Vector3(PLACES[index], 0, 0)
+		root.add_child(holder)
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		holder.add_child(player)
+		player.set_mesh_binding(CUBE, cube)
+		player.set_material_binding(MATERIAL, material)
+		if not check(player.play_package(bytes) == 0, "%s plays: %s" % [package, player.get_gpu_error()]):
+			return []
+		player.set_process(false)
+		players.append(player)
+	return players
+
+
+func step(players: Array, frames: int) -> void:
+	for frame in frames:
+		if players[0].advance_together(players.slice(1), 1.0 / 60.0) != 0:
+			check(false, "advances together")
+			return
+		await process_frame
+
+
+func finish(players: Array) -> void:
+	for player in players:
+		player.get_parent().queue_free()
+	for frame in 8:
+		await process_frame
+
+
+func picture(name: String) -> Image:
+	await RenderingServer.frame_post_draw
+	return load("res://liberafx_test_capture.gd").save(root.get_texture().get_image(), name)
+
+
+func shows(renderer: String, material: Material, stripes: bool, how: String) -> void:
+	var what := renderer + how
+	var players: Array = await start("parameters-" + renderer, material)
+	if players.is_empty():
+		return
+	for older in 4: # the last effect is 45 frames ahead of the first
+		await step(players.slice(3 - older), 15 if older < 3 else 210)
+	var image := await picture(what.replace(" ", "_").replace("(", "").replace(")", ""))
+	var stats: Dictionary = players[0].get_render_stats()
+	print("OBS %s: shared_materials=%s draws=%s texels=%s dispatches=%s batching=%s" % [what, stats.get("shared_materials"),
+		stats.get("material_parameter_draws"), stats.get("material_parameter_texels"), stats.get("material_parameter_dispatches"),
+		players[0]._test_draw_batching()])
+	for index in PLACES.size():
+		var found := column(image, PLACES[index])
+		check(found.size() >= 3, "%s: effect %d shows its particles (%d)" % [what, index, found.size()])
+		for y: float in found:
+			var glow := Vector3(0.5, y / 8.0, 0.0)
+			value(image, what + ": Glow", PLACES[index] - 0.14, y + 0.05, glow)
+			if not stripes:
+				value(image, what + ": Glow", PLACES[index] + 0.14, y + 0.05, glow)
+				continue
+			value(image, what + ": Rim (default)", PLACES[index], y + 0.05, Vector3(0.5, 1.0, 0.0))
+			value(image, what + ": Heat (not passed)", PLACES[index] + 0.14, y + 0.05, Vector3(0.25, 0.5, 0.75))
+			value(image, what + ": ParticleTime", PLACES[index], y - 0.14, Vector3(y / 4.0, y / 4.0, 0.5))
+	if stripes and how.is_empty():
+		await behind(what, players)
+	check(int(stats.get("shared_materials", -1)) <= 1, "%s: one material copy at most (%s)" % [what, stats.get("shared_materials")])
+	# Sprites of one template still merge: the batch draws with the same one material.
+	if renderer == "cpu-sprite" and how.is_empty() and not compatibility:
+		var batching: Dictionary = players[0]._test_draw_batching()
+		check(int(batching.get("batches", 0)) == 1 and int(batching.get("members", 0)) == 4, "%s: one batch (%s)" % [what, batching])
+	for line: String in players[0].get_effect_statistics().get("unmerged", []):
+		check(not line.contains("material parameters"), "%s: its material shows its parameters (%s)" % [what, line])
+	await finish(players)
+	await released(what)
+
+
+# A second camera on the other side, which sees the opposite order (a GPU sprite's draw of its own): the same values.
+func behind(what: String, players: Array) -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(960, 540)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.world_3d = root.world_3d
+	root.add_child(viewport)
+	var other := Camera3D.new()
+	viewport.add_child(other)
+	other.projection = Camera3D.PROJECTION_ORTHOGONAL
+	other.size = camera.size
+	other.position = Vector3(0, 2, -10)
+	other.rotation = Vector3(0, PI, 0)
+	other.make_current()
+	await step(players, 10)
+	await RenderingServer.frame_post_draw
+	var image: Image = load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), what + "_behind")
+	for index in PLACES.size():
+		var found := column(image, -PLACES[index])
+		check(found.size() >= 3, "%s: the other camera sees effect %d (%d)" % [what, index, found.size()])
+		for y: float in found:
+			value(image, what + ", the other camera: Rim", -PLACES[index], y + 0.05, Vector3(0.5, 1.0, 0.0))
+			value(image, what + ", the other camera: ParticleTime", -PLACES[index], y - 0.14, Vector3(y / 4.0, y / 4.0, 0.5))
+	viewport.queue_free()
+
+
+# Every draw's texels came back.
+func released(what: String) -> void:
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(player)
+	var bytes := FileAccess.get_file_as_bytes("res://plain-cpu-sprite.lfxp")
+	player.set_material_binding(MATERIAL, StandardMaterial3D.new())
+	player.play_package(bytes)
+	var stats: Dictionary = player.get_render_stats()
+	check(int(stats.get("material_parameter_draws", -1)) == 0 and int(stats.get("material_parameter_texels", -1)) == 0,
+		"%s: nothing is left in the texture (%s draws, %s texels)" % [what, stats.get("material_parameter_draws"),
+		stats.get("material_parameter_texels")])
+	player.queue_free()
+	await process_frame
+
+
+# The middles (world y) of the particles drawn at world x, from the pictures' runs of lit pixels.
+func column(image: Image, x: float) -> Array:
+	var found := []
+	var at := int(pixel(image, x, 0.0).x)
+	var first := -1
+	for row in image.get_height():
+		var lit := image.get_pixel(at, row).get_luminance() > 0.02
+		if lit and first < 0:
+			first = row
+		elif not lit and first >= 0:
+			if row - first > 20:
+				found.append(2.0 + (image.get_height() / 2.0 - (first + row) / 2.0) * camera.size / image.get_height())
+			first = -1
+	return found
+
+
+func pixel(image: Image, x: float, y: float) -> Vector2:
+	var scale := image.get_height() / camera.size
+	return Vector2(image.get_width() / 2.0 + x * scale, image.get_height() / 2.0 - (y - 2.0) * scale)
+
+
+func value(image: Image, what: String, x: float, y: float, expected: Vector3) -> void:
+	var at := pixel(image, x, y)
+	var shown := image.get_pixel(int(at.x), int(at.y))
+	if not compatibility: # its unshaded colours reach the screen as they are
+		shown = shown.srgb_to_linear()
+	var difference := (Vector3(shown.r, shown.g, shown.b) - expected).abs()
+	# Compatibility converts to linear and back with approximations that are coarse in the dark.
+	check(maxf(difference.x, maxf(difference.y, difference.z)) < (0.035 if compatibility else 0.01),
+		"%s at (%.2f, %.2f) is %s, not %s" % [what, x, y, Vector3(shown.r, shown.g, shown.b), expected])
+
+
+# An effect without parameters and a material that does not ask for any: no range, no dispatch.
+func uses_nothing(renderer: String) -> void:
+	var shader := Shader.new()
+	shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nvoid fragment() { ALBEDO = vec3(0.0, 1.0, 0.0); }"
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	var players: Array = await start("plain-" + renderer, material)
+	if players.is_empty():
+		return
+	var before := int(players[0].get_render_stats().get("material_parameter_dispatches", -1))
+	await step(players, 90)
+	var image := await picture("plain-" + renderer)
+	check(column(image, PLACES[0]).size() > 0, "plain-%s draws" % renderer)
+	var stats: Dictionary = players[0].get_render_stats()
+	check(int(stats.get("material_parameter_draws", -1)) == 0, "plain-%s has no values (%s)" % [renderer, stats.get("material_parameter_draws")])
+	check(int(stats.get("material_parameter_dispatches", -2)) == before, "plain-%s dispatches nothing more" % renderer)
+	for line: String in players[0].get_effect_statistics().get("unmerged", []):
+		check(not line.contains("material parameters"), "plain-%s: nothing to say (%s)" % [renderer, line])
+	await finish(players)
+
+
+# A material that cannot show the parameters is drawn as it is, and said once.
+func unread(renderer: String) -> void:
+	var material: Material = StandardMaterial3D.new()
+	if renderer == "gpu-sprite": # a GPU sprite takes a ShaderMaterial only
+		material = ShaderMaterial.new()
+		material.shader = Shader.new()
+		material.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\n"
+	var players: Array = await start("parameters-" + renderer, material, 1)
+	if players.is_empty():
+		return
+	await step(players, 30)
+	var lines := []
+	for line: String in players[0].get_effect_statistics().get("unmerged", []):
+		if line.contains("material parameters"):
+			lines.append(line)
+	check(lines.size() == 1 and lines[0].begins_with(MATERIAL + ":") and lines[0].contains("studio.params/Glow"),
+		"parameters-%s: a material without the include is said once (%s)" % [renderer, lines])
+	check(int(players[0].get_render_stats().get("material_parameter_draws", -1)) == 0, "parameters-%s: no values for it" % renderer)
+	await finish(players)
+
+
+# The same material on a mesh LIBERA FX does not draw shows every default.
+func not_an_effect(material: Material) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = QuadMesh.new()
+	mesh.mesh.size = Vector2(1, 1)
+	mesh.material_override = material
+	mesh.position = Vector3(1, 2, 0)
+	root.add_child(mesh)
+	for frame in 3:
+		await process_frame
+	var image := await picture("not_an_effect")
+	value(image, "A plain mesh: Glow", 0.7, 2.2, Vector3.ZERO)
+	value(image, "A plain mesh: Rim", 1.0, 2.2, Vector3(0.5, 1.0, 0.0))
+	value(image, "A plain mesh: Heat", 1.35, 2.2, Vector3(0.25, 0.5, 0.75))
+	value(image, "A plain mesh: ParticleTime", 1.0, 1.6, Vector3.ZERO)
+	mesh.queue_free()
+	await process_frame
+
+
+# Vertex: Libera Parameter into a varying; fragment: the varying into Albedo.
+func node_shader(parameter: String) -> VisualShader:
+	var shader := VisualShader.new()
+	shader.set_mode(Shader.MODE_SPATIAL)
+	shader.set("flags/unshaded", true)
+	shader.set("modes/cull", BaseMaterial3D.CULL_DISABLED)
+	shader.add_varying("shown", VisualShader.VARYING_MODE_VERTEX_TO_FRAG_LIGHT, VisualShader.VARYING_TYPE_VECTOR_4D)
+	var node: VisualShaderNodeCustom = load("res://liberafx_parameter_node.gd").new()
+	var place := node._get_property_options(0).find(parameter)
+	check(place >= 0, "The node's list has %s" % parameter)
+	check(node._get_property_options(0).find("libera.params/ParticleTime") == 4, "The node's list has LIBERA FX's own")
+	node.set("properties", "0,%d;" % place)
+	shader.add_node(VisualShader.TYPE_VERTEX, node, Vector2.ZERO, 2)
+	var setter := VisualShaderNodeVaryingSetter.new()
+	setter.varying_name = "shown"
+	setter.varying_type = VisualShader.VARYING_TYPE_VECTOR_4D
+	shader.add_node(VisualShader.TYPE_VERTEX, setter, Vector2.ZERO, 3)
+	check(shader.connect_nodes(VisualShader.TYPE_VERTEX, 2, 0, 3, 0) == OK, "The node connects to a varying")
+	var getter := VisualShaderNodeVaryingGetter.new()
+	getter.varying_name = "shown"
+	getter.varying_type = VisualShader.VARYING_TYPE_VECTOR_4D
+	shader.add_node(VisualShader.TYPE_FRAGMENT, getter, Vector2.ZERO, 2)
+	check(shader.connect_nodes(VisualShader.TYPE_FRAGMENT, 2, 0, 0, 0) == OK, "The varying connects to Albedo")
+	return shader
+
+
+# A node whose parameter left the list stops the shader with its name; it never draws another parameter's values.
+func unknown_choice() -> void:
+	var text := FileAccess.get_file_as_string(PROJECT_FILE)
+	var shader := node_shader("studio.params/Glow")
+	check(shader.code.contains("LIBERA_PARAMETER(studio_Glow)"), "The node reads its choice")
+	write(text.replace("_studio_Glow ", "_studio_Shine "))
+	var node := shader.get_node(VisualShader.TYPE_VERTEX, 2)
+	var code: String = node._get_code([] as Array[String], ["a", "b", "c", "d", "e"] as Array[String], Shader.MODE_SPATIAL, VisualShader.TYPE_VERTEX)
+	check(code.contains("#error") and code.contains("studio.params/Glow"), "A parameter that left the list is named (%s)" % code)
+	write(text)
+
+
+# A package whose parameters the project's file does not have, or has in other channels, is refused by name.
+func refused(material: Material) -> void:
+	var text := FileAccess.get_file_as_string(PROJECT_FILE)
+	for renderer in ["cpu-sprite", "gpu-model"]:
+		if compatibility and renderer.begins_with("gpu"):
+			continue
+		var bytes := FileAccess.get_file_as_bytes("res://parameters-%s.lfxp" % renderer)
+		for change in [["lacks it", text.replace("_studio_Glow ", "_studio_Shine ")],
+				["other channel", text.replace("LIBERA_CHANNEL_studio_Glow 36", "LIBERA_CHANNEL_studio_Glow 44")], ["no file", ""]]:
+			write(change[1])
+			var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+			root.add_child(player)
+			player.set_mesh_binding(CUBE, BoxMesh.new())
+			player.set_material_binding(MATERIAL, material)
+			var result: int = player.play_package(bytes)
+			var error: String = player.get_gpu_error()
+			print("OBS %s, %s: %s" % [renderer, change[0], error])
+			check(result != 0 and error.contains("studio.params/Glow"), "%s, %s: refused by name (%d, %s)" % [renderer, change[0], result, error])
+			player.queue_free()
+			await process_frame
+	write(text)
+	var players: Array = await start("parameters-cpu-sprite", material, 1)
+	check(players.size() == 1, "It plays again with the project's file")
+	if players.size() == 1:
+		await finish(players)
+
+
+func write(text: String) -> void:
+	if text.is_empty():
+		DirAccess.remove_absolute(PROJECT_FILE)
+		return
+	var file := FileAccess.open(PROJECT_FILE, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()

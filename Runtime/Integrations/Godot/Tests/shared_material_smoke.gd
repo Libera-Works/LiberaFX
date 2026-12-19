@@ -2,7 +2,8 @@ extends SceneTree
 
 # #300 (docs/design/shared-materials.md): the material copies LIBERA FX makes belong to the template, not to the effect.
 # Four effects of one package hold as many copies as one effect, GPU models of every effect draw the same Mesh, and the
-# last effect frees them.
+# last effect frees them. gpu-model keeps its model's own material (no copy at all); plain-gpu-model has an Engine Material,
+# so its prepared Mesh is the copy they share.
 
 
 func _initialize() -> void:
@@ -22,7 +23,7 @@ func run() -> void:
 	# A material with a texture-free slot of its own, so the prepared Mesh is a copy of the bound one.
 	var cube := BoxMesh.new()
 	cube.material = StandardMaterial3D.new()
-	for package in ["res://cpu-metaball.lfxp", "res://gpu-model.lfxp"]:
+	for package in ["res://cpu-metaball.lfxp", "res://gpu-model.lfxp", "res://plain-gpu-model.lfxp"]:
 		if not await shared(package, cube):
 			return
 	print("SHARED_MATERIAL_SMOKE_PASS")
@@ -35,12 +36,14 @@ func shared(package: String, cube: Mesh) -> bool:
 		return false
 	var players: Array = []
 	var one := 0
+	var engine_material := StandardMaterial3D.new()
 	for index in 4:
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		root.add_child(player)
 		players.append(player)
 		if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube) == 0, "Cube binds"):
 			return false
+		player.set_material_binding("/Game/LiberaTests/M_Parameters", engine_material)
 		if not check(player.play_package(bytes) == 0, package + " plays: " + player.get_gpu_error()):
 			return false
 		for frame in 10:
@@ -52,6 +55,8 @@ func shared(package: String, cube: Mesh) -> bool:
 	if not check(four == one, "%s: four effects hold the copies of one (%d, %d)" % [package, one, four]):
 		return false
 	if package.contains("metaball") and not check(one > 0, "A CPU Metaball uses the shared default material"):
+		return false
+	if package.contains("plain") and not check(one == 1, "A GPU model with an Engine Material draws one prepared copy (%d)" % one):
 		return false
 	var meshes := {}
 	for player in players:
