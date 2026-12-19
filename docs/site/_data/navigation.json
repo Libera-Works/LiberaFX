@@ -154,6 +154,11 @@
           "ja": "Render Target"
         },
         {
+          "path": "material-parameters.html",
+          "en": "Material Parameters",
+          "ja": "マテリアルパラメーター"
+        },
+        {
           "path": "draw-order.html",
           "en": "Draw Order",
           "ja": "描画順"

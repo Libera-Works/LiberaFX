@@ -263,6 +263,15 @@ AI クライアントが MCP 経由でこのガイドを読み、グラフを編
 </div>
 <div class="doc-card" markdown="1">
 
+[マテリアルパラメーター](material-parameters.md)
+{: .doc-card-title}
+
+パーティクルごとの値を、エンジンのマテリアルへ名前で渡します。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [描画順](draw-order.md)
 {: .doc-card-title}
 

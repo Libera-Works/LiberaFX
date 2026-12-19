@@ -527,8 +527,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   default, which nobody else sees). The same file holds the project's material
   parameters (#300): `libera_material_parameters` (`list` / `append` / `retire`,
   at most 32, never renamed, moved or deleted); afterwards the shader files are
-  written with `LiberaFxConverter parameters`. Engines do not pass values to
-  them yet. An unregistered name is an
+  written with `LiberaFxConverter parameters`. It also lists LIBERA FX's own
+  (`libera.params/...`). To pass values, set `materialParameters` on the Render
+  Output of a Sprite or Model Renderer to full names, comma-separated (at most
+  10), and connect the Float4 pins `param_<Name>` / `libera_<Name>`; Metaball,
+  Ribbon and Decal Renderers cannot pass any. An unregistered shared name is an
   `UnregisteredName` dependency warning and stops the compile. The game
   publishes with a Libera Point Source (Unreal `ULiberaPointSourceComponent`,
   Unity `LiberaFxPointSource`, Godot `LiberaPointSource`) on the owning object;

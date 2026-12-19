@@ -70,11 +70,11 @@ internal static class MaterialParameterTests
         foreach (var (engine, file, vector) in new[] { (MaterialParameterEngine.Unreal, "studio.ush", "float4"),
                      (MaterialParameterEngine.Unity, "studio.hlsl", "float4"), (MaterialParameterEngine.Godot, "studio.gdshaderinc", "vec4") })
         {
-            var (name, text) = MaterialParameterFiles.Generate(list, engine).Single();
+            var (name, text) = MaterialParameterFiles.Generate(list, engine)[0];
             Require(name == file && text.Contains("#define LIBERA_CHANNEL_studio_Glow 32\n") && text.Contains("#define LIBERA_CHANNEL_studio_Heat 36\n") &&
                 text.Contains($"#define LIBERA_DEFAULT_studio_Glow {vector}(0.0, 0.25, 0.0, 1.0)\n") && text.Contains("// x = red, y = green") && !text.Contains('\r'),
                 engine + " file: " + text);
-            text = MaterialParameterFiles.Generate(retired, engine).Single().Text;
+            text = MaterialParameterFiles.Generate(retired, engine)[0].Text;
             Require(!text.Contains("LIBERA_CHANNEL_studio_Glow") && text.Contains("LIBERA_CHANNEL_studio_Heat 36\n"), "a retired parameter has no name and frees no channel");
         }
     }
@@ -132,7 +132,7 @@ internal static class MaterialParameterTests
         Require(!Directory.Exists(output), "--verify writes nothing");
         Exits(0, "write", Arguments("unity"));
         var file = Path.Combine(output, "studio.hlsl");
-        Require(File.ReadAllText(file) == MaterialParameterFiles.Generate(Sample(), MaterialParameterEngine.Unity).Single().Text, "the command and the editor write the same bytes");
+        Require(File.ReadAllText(file) == MaterialParameterFiles.Generate(Sample(), MaterialParameterEngine.Unity)[0].Text, "the command and the editor write the same bytes");
         Exits(0, "--verify of current files", Arguments("unity", "--verify"));
         var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(file, old);
@@ -148,7 +148,7 @@ internal static class MaterialParameterTests
         File.WriteAllText(file, "// a file of the project");
         Exits(1, "a file this command did not write", Arguments("unity"));
         Require(File.ReadAllText(file) == "// a file of the project" && File.ReadAllText(other) == "mine" &&
-            Directory.GetFiles(output).Length == 2, "other files stay as they are");
+            Directory.GetFiles(output).Length == 1 + MaterialParameterFiles.Generate(Sample(), MaterialParameterEngine.Unity).Count, "other files stay as they are");
         Exits(2, "an unknown plugin", Arguments("other"));
         Exits(2, "a missing option", "parameters", "--project", settings, "--plugin", "unity");
         Exits(2, "an option without its value", "parameters", "--project", settings, "--outdir", "--plugin", "unity");

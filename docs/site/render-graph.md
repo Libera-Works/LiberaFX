@@ -56,7 +56,7 @@ These nodes are available only inside a Render Graph.
 | **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation, Tangent | Read-only. Position and Velocity are in world effect space; Size includes the renderer's draw scale. Seed is a stable 0–1 value derived from the particle. Rotation is the particle's roll in radians and Orientation its quaternion (x, y, z, w) in simulation space; a particle that never sets them reads 0 and the identity. **Tangent** (advanced pin, ribbon Render Graphs only) is the ribbon point's unit direction along its strip, in world effect space; reading it in another renderer's graph is a compile error. |
 | **Render Particle Custom** | Value | One custom attribute slot of the particle (choose **Slot**). |
 | **Render Context** | Draw Matrix | The renderer's draw transform from simulation space to world effect space. |
-| **Render Output** | — | Created with the renderer; exactly one per graph. Its pins come from the renderer's contract. Unconnected pins use the stated default. |
+| **Render Output** | — | Created with the renderer; exactly one per graph. Its pins come from the renderer's contract. Unconnected pins use the stated default. On a Sprite or Model Renderer, **Material parameters** adds pins for [values the engine material reads](material-parameters.md). |
 
 All other value nodes (math, vectors, matrices, noise, curves, Graph Groups)
 can be used on CPU. Nodes with Signals, Game I/O, lifecycle nodes, particle

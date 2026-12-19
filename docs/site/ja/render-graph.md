@@ -55,7 +55,7 @@ Ribbon レンダラー）にも Render Graph があります。[Ribbon の契約
 | **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation, Tangent | 読み取り専用。**Tangent**（詳細ピン、リボンの Render Graph だけ）はリボンの点での帯に沿った単位方向（ワールドのエフェクト座標）です。ほかのレンダラーのグラフで読むとコンパイルエラーになります。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション座標でのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。 |
 | **Render Particle Custom** | Value | パーティクルのカスタム属性スロットを 1 つ読みます（**Slot** で選択）。 |
 | **Render Context** | Draw Matrix | シミュレーション空間からワールドのエフェクト座標への描画変換です。 |
-| **Render Output** | — | レンダラーと一緒に作られ、グラフにちょうど 1 つあります。ピンはレンダラーの契約で決まり、未接続のピンは既定値を使います。 |
+| **Render Output** | — | レンダラーと一緒に作られ、グラフにちょうど 1 つあります。ピンはレンダラーの契約で決まり、未接続のピンは既定値を使います。スプライトレンダラーとモデルレンダラーでは、**マテリアルパラメーター** が、[エンジンのマテリアルが読む値](material-parameters.md)のピンを増やします。 |
 
 CPU では、それ以外の値ノード（数学・ベクトル・行列・ノイズ・カーブ・Graph Group）を使えます。
 Signal を持つノード、Game I/O、ライフサイクルノード、パーティクルステージ、

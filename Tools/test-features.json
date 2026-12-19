@@ -171,6 +171,7 @@
     "RenderNodes": "render-graph",
     "RenderTarget": "render-targets",
     "QualityLod": "scalability",
+    "MaterialParameters": "material-parameters",
     "Resources": "engine-resources",
     "RevisionScopes": "project-files",
     "Ribbon": "ribbon",
@@ -4041,12 +4042,21 @@
         "Runtime/Core/LbMaterialParameters.cpp",
         "Runtime/Core/LbInteropMaterialParameters.h",
         "Services/Materials/MaterialParameterFiles*.cs",
-        "Tests/MaterialParameterFixtures.cs"
+        "Views/Controls/MaterialParametersView.cs",
+        "Views/Windows/SettingsWindow.MaterialParameters.cs",
+        "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuInstanceParameters.compute",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxMaterialParameters.cs",
+        "Runtime/Integrations/Unity/Runtime/LiberaParams/Parameters.hlsl*",
+        "Runtime/Integrations/Unity/Runtime/LiberaParams/LiberaParameter.shadersubgraph*",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaMaterialParameterVerification.cs",
+        "Tests/MaterialParameterFixtures.cs",
+        "Tests/MaterialParameterUiTests.cs"
       ],
       "dependsOn": ["render-graph", "project-settings"],
       "tests": {
-        "dotnet": ["--material-parameters", "--project-settings"],
-        "ctest": ["liberafx_draw_description_tests"]
+        "dotnet": ["--material-parameters", "--material-parameters-ui", "--project-settings"],
+        "ctest": ["liberafx_draw_description_tests"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--material-parameters"]

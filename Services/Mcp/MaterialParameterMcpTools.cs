@@ -12,7 +12,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed class MaterialParameterMcpTools
 {
     [McpServerTool(Name = "libera_material_parameters", OpenWorld = false)]
-    [Description("The active project's material parameters (#300), saved in the Project settings file (libera_project_settings_file): values a project names once, four floats each, passed to engine materials per particle as instance data, so draws that use them still merge. action: list (default), append (name, optional meaning, lanes = what x,y,z,w hold, default = four numbers; owner only when the project has none yet), retire (name). Full names are '<owner>.params/<Name>' with the project's owner (libera_project_settings_file). A parameter's place in the list is its number, so the list only grows: entries are never renamed, moved or deleted, a retired one keeps its channels and its name is not used again; at most 32, retired ones included. After a change the shader files must be written again: LiberaFxConverter parameters --project <settings file> --plugin unreal|unity|godot --outdir <folder>.")]
+    [Description("The active project's material parameters (#300), saved in the Project settings file (libera_project_settings_file): values a project names once, four floats each, passed to engine materials per particle as instance data, so draws that use them still merge. action: list (default), append (name, optional meaning, lanes = what x,y,z,w hold, default = four numbers; owner only when the project has none yet), retire (name). Full names are '<owner>.params/<Name>' with the project's owner (libera_project_settings_file). A parameter's place in the list is its number, so the list only grows: entries are never renamed, moved or deleted, a retired one keeps its channels and its name is not used again; at most 32, retired ones included. The result lists LIBERA FX's own (libera.params/...) too, and says how a renderer passes them. After a change the shader files must be written again: LiberaFxConverter parameters --project <settings file> --plugin unreal|unity|godot --outdir <folder>.")]
     public static async Task<string> Parameters(MainViewModel documents,
         [Description("list (default), append or retire.")] string action = "list",
         [Description("append / retire: the parameter's name (letters, digits, single '_'), for example Glow.")] string? name = null,
@@ -51,7 +51,16 @@ public sealed class MaterialParameterMcpTools
             name = item.Name, fullName = list.FullName(item), meaning = item.Meaning, lanes = item.Lanes ?? [],
             @default = Enumerable.Range(0, MaterialParameterList.Lanes).Select(item.DefaultLane), retired = item.Retired,
             firstChannel = MaterialParameterList.Channel(index)
-        })
+        }),
+        // LIBERA FX's own: "always" for the renderers that pass them without being asked; a Model Renderer's Render Output can
+        // ask for those with onModel "onRequest".
+        libera = LiberaMaterialParameters.Items.Select(item => new
+        {
+            fullName = LiberaMaterialParameters.List.FullName(item.Parameter), meaning = item.Parameter.Meaning, lanes = item.Parameter.Lanes,
+            @default = item.Parameter.Default, onSprite = item.Sprite ? "always" : item.Fill is null ? "no" : "onRequest",
+            onModel = item.Model ? "always" : item.Fill is null ? "no" : "onRequest", firstChannel = item.Channel
+        }),
+        passing = $"Sprite and Model Renderers, CPU and GPU: set materialParameters on the Render Output inside the renderer to the full names, comma-separated (at most {MaterialParameterPins.MaximumPerRenderer}); each becomes a Float4 input pin, param_<Name> or libera_<Name>, and an unconnected pin is the default. Metaball, Ribbon and Decal Renderers cannot pass any."
     };
 
     private static string[]? Split(string? text) =>

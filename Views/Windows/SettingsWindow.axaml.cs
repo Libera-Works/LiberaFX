@@ -241,6 +241,7 @@ public partial class SettingsWindow : Window
             ProjectSettingsFileBox.Text = model.TeamProfiles.Active.SettingsFile;
             ShowProjectSettingsFile(model);
             LoadRenderTargets(model.TeamProfiles.Active);
+            LoadMaterialParameters(model.TeamProfiles.Active);
             LoadQualityLevels(model.TeamProfiles.Active);
         }
     }

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Input;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
@@ -39,6 +40,8 @@ public partial class NodePropertiesView : UserControl
                 _observedPane.Graph.Document.PropertyChanged -= OnDocumentChanged;
             }
             _observedPane = null;
+            if (_materialParameterGraph is not null) _materialParameterGraph.History.StateChanged -= OnMaterialParameterHistory;
+            _materialParameterGraph = null;
         };
         DataContextChanged += (_, _) => { RefreshLocalizedText(); ObserveInspector(); };
     }
@@ -94,6 +97,7 @@ public partial class NodePropertiesView : UserControl
         ParticleTopologyHost.Content = topologyVisible
             ? new LiberaFx.Views.Graph.ParticleTopologyEditorView(pane!.Graph, node!.Id) : null;
         ParticleTopologyHost.IsVisible = topologyVisible;
+        RefreshMaterialParameters();
         var renderer = node is not null && LiberaFx.Models.Graph.CpuParticleSchema.IsRenderer(node.Definition.Kind) ? node.Id : (Guid?)null;
         if (ReferenceEquals(_materialGraph, pane?.Graph) && _materialRenderer == renderer) return;
         _materialGraph = pane?.Graph; _materialRenderer = renderer;
@@ -102,7 +106,56 @@ public partial class NodePropertiesView : UserControl
         ParticleMaterialLinksHost.IsVisible = renderer is not null;
     }
 
-    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLocalizedText();
+    // #300: the parameters a material can read (an Engine Material), or passes (a Render Output, with a check box each).
+    private string? _materialParameterText;
+    private GraphWorkspaceViewModel? _materialParameterGraph;
+
+    // Undo, or another editor of the same text, changed the names: the check boxes follow.
+    private void OnMaterialParameterHistory(object? sender, EventArgs e) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (_inspectorAttached && _materialParameterText is not null && (DataContext as NodePropertiesPaneViewModel)?.InspectorNode is { } node &&
+            MaterialParameterPins.Text(node.Parameters) != _materialParameterText) RefreshMaterialParameters();
+    });
+
+    private void RefreshMaterialParameters()
+    {
+        _materialParameterText = null;
+        if (_materialParameterGraph is not null) _materialParameterGraph.History.StateChanged -= OnMaterialParameterHistory;
+        _materialParameterGraph = _inspectorAttached ? (DataContext as NodePropertiesPaneViewModel)?.Graph : null;
+        if (_materialParameterGraph is not null) _materialParameterGraph.History.StateChanged += OnMaterialParameterHistory;
+        var pane = DataContext as NodePropertiesPaneViewModel;
+        var node = pane?.InspectorNode;
+        Control? content = null;
+        if (pane is not null && node is not null && node.Definition.TypeName == "EngineMaterial")
+            content = MaterialParametersView.ForInspector(LocalizationService.Shared.Get("MaterialParameters.MaterialNote"));
+        else if (pane is not null && node is not null && node.Definition.Kind.Value == RenderGraphSchema.OutputKind)
+        {
+            // A Point Attributes card's output has columns instead, and no material.
+            if (RenderGraphSchema.RendererDefinition(node.Parameters) is not { } owner ||
+                node.Definition.Parameters.Any(parameter => parameter.Id == PointAttributeColumns.Parameter)) content = null;
+            else if (!MaterialParameterPins.Supports(owner.Kind))
+                content = new TextBlock { Text = LocalizationService.Shared.Get("MaterialParameters.CannotCarry"), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            else
+            {
+                var text = _materialParameterText = MaterialParameterPins.Text(node.Parameters);
+                var names = MaterialParameterPins.Names(text).ToList();
+                content = MaterialParametersView.ForInspector(LocalizationService.Shared.Get("MaterialParameters.OutputNote"), names, (name, on) =>
+                {
+                    if (on == names.Contains(name)) return;
+                    if (on) names.Add(name); else names.Remove(name);
+                    pane.Graph.SetParameter(node, MaterialParameterPins.Parameter, System.Text.Json.JsonSerializer.SerializeToElement(string.Join(", ", names)));
+                }, MaterialParameterPins.IsSprite(owner.Kind));
+            }
+        }
+        MaterialParametersHost.Content = content;
+        MaterialParametersHost.IsVisible = content is not null;
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        RefreshLocalizedText();
+        RefreshMaterialParameters();
+    }
 
     private void OnTogglePinClick(object? sender, RoutedEventArgs e)
     {

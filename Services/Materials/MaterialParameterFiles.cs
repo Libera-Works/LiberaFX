@@ -86,6 +86,13 @@ public static partial class MaterialParameterFiles
             {
                 var present = File.ReadAllBytes(path);
                 if (present.AsSpan().SequenceEqual(bytes)) continue;
+                if (name.EndsWith(".meta", StringComparison.Ordinal))
+                {
+                    // Unity writes its own settings into it; only the GUID, which graphs refer to, is ours.
+                    var guid = text.Split('\n').Single(line => line.StartsWith("guid: ", StringComparison.Ordinal));
+                    if (Encoding.UTF8.GetString(present).Split('\n').Any(line => line.TrimEnd() == guid)) continue;
+                    throw new InvalidDataException($"{path} has another GUID than the generated files use; delete it and run the command again.");
+                }
                 if (!Encoding.UTF8.GetString(present).Contains(Marker, StringComparison.Ordinal))
                     throw new InvalidDataException($"{path} was not written by this command; it is left as it is. Use another folder or move the file.");
             }

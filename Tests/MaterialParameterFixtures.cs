@@ -17,6 +17,7 @@ namespace LiberaFx.Tests;
 //                                              world y / 8, 0, 0.75) and studio.params/Rim unconnected (its default). The
 //                                              models ask for libera.params/ParticleTime too; a sprite always has it.
 //   plain-{cpu,gpu}-{sprite,model}.lfxp        the same effects without material parameters (the cost of not using them)
+//   metaball.lfxp                              a GPU metaball with an Engine Material: a renderer that cannot pass parameters
 //   project.lfxsettings                        the project's list: Heat 32 (nothing passes it: an instance holds its default
 //                                              (0.25, 0.5, 0.75, 1)), Glow 36, Rim 40 with the default (0.5, 1, 0, 1)
 //   unreal/, unity/, godot/                    the project's shader files, as LiberaFxConverter parameters writes them
@@ -56,6 +57,7 @@ internal static class MaterialParameterFixtures
             File.WriteAllBytes(Path.Combine(directory, $"parameters-{renderer}.lfxp"), SpawnableGroupPackageBinary.Serialize(Package(renderer, true)));
             File.WriteAllBytes(Path.Combine(directory, $"plain-{renderer}.lfxp"), SpawnableGroupPackageBinary.Serialize(Package(renderer, false)));
         }
+        File.WriteAllBytes(Path.Combine(directory, "metaball.lfxp"), EffectBinary.Compile(MetaballRendererTests.GpuEngineMaterialSample()));
         Console.WriteLine($"Material parameter fixtures written to {directory}.");
     }
 
@@ -233,6 +235,7 @@ internal static class MaterialParameterFixtures
                     renderer + ": the GPU chain's output row has the parameters too" + (entry.TryGetProperty("gpuRenderFallback", out var why) ? ": " + why : ""));
             Require(!Entry(renderer, false).TryGetProperty("materialParameters", out _), renderer + ": nothing is written without parameters");
         }
+        ShippedFiles();
         // Refusals name the parameter.
         Refused(MaterialParameterList.Current with { Owner = "other" }, "cpu-sprite", "studio.params/Glow");
         Refused(Project.Retire("Glow"), "gpu-model", "studio.params/Glow");
@@ -246,6 +249,21 @@ internal static class MaterialParameterFixtures
         Require(RenderGraphSchema.Effective(GraphNodeDefinition.Find(output.Kind)!, output.Parameters).InputPorts.Any(port => port.Id == "param_Gone"),
             "an unknown name keeps its pin");
         Require(LiberaMaterialParameters.Items.Select(item => item.Channel).SequenceEqual([0, 4, 8, 12, 16]), "LIBERA FX's own list is channels 0-19");
+    }
+
+    // The plugins' own files are what the generator writes (LiberaFxConverter parameters --libera).
+    private static void ShippedFiles()
+    {
+        var integrations = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Runtime", "Integrations");
+        foreach (var (engine, folder) in new[] { (MaterialParameterEngine.Unity, "Unity/Runtime/LiberaParams") })
+        {
+            var stale = MaterialParameterFiles.Write(LiberaMaterialParameters.List, engine, Path.Combine(integrations, folder), verify: true);
+            Require(stale.Count == 0, $"{string.Join(", ", stale)}: run LiberaFxConverter parameters --libera --plugin {engine.ToString().ToLowerInvariant()} --outdir {folder}");
+        }
+        // The Unity sub graph picks by name from both lists; an entry the list lacks falls back to the first, which is magenta.
+        var graph = MaterialParameterFiles.Generate(Project, MaterialParameterEngine.Unity).Single(file => file.Name.EndsWith(".shadersubgraph", StringComparison.Ordinal)).Text;
+        foreach (var name in new[] { MaterialParameterFiles.UnityNoParameter, "libera.params/ParticleTime", "studio.params/Rim" })
+            Require(graph.Contains($"\"displayName\": \"{name}\"", StringComparison.Ordinal), "the Unity sub graph offers " + name);
     }
 
     private static GraphSnapshot Renamed(string renderer, string names)

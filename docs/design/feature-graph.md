@@ -1555,12 +1555,14 @@ Screen-space Post Process nodes lowered to a native post-process program and com
 
 - Depends on: `render-graph`, `project-settings`
 - Used by: nothing
-- Files: `Models/Graph/MaterialParameterPins.cs`, `Models/Graph/MaterialParameters.cs`, `Runtime/Shared/MaterialParameters/**`, `Runtime/Shared/Shaders/GpuInstanceParameters/**`, `Runtime/Core/LbMaterialParameters.cpp`, `Runtime/Core/LbInteropMaterialParameters.h`, `Services/Materials/MaterialParameterFiles*.cs`, `Tests/MaterialParameterFixtures.cs`
+- Files: `Models/Graph/MaterialParameterPins.cs`, `Models/Graph/MaterialParameters.cs`, `Runtime/Shared/MaterialParameters/**`, `Runtime/Shared/Shaders/GpuInstanceParameters/**`, `Runtime/Core/LbMaterialParameters.cpp`, `Runtime/Core/LbInteropMaterialParameters.h`, `Services/Materials/MaterialParameterFiles*.cs`, `Views/Controls/MaterialParametersView.cs`, `Views/Windows/SettingsWindow.MaterialParameters.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuInstanceParameters.compute`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxMaterialParameters.cs`, `Runtime/Integrations/Unity/Runtime/LiberaParams/Parameters.hlsl*`, `Runtime/Integrations/Unity/Runtime/LiberaParams/LiberaParameter.shadersubgraph*`, `Runtime/Integrations/Unity/Editor/Tests/LiberaMaterialParameterVerification.cs`, `Tests/MaterialParameterFixtures.cs`, `Tests/MaterialParameterUiTests.cs`
+- Translations: `MaterialParameters.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--material-parameters` (smoke), `--project-settings` |
+| Logic | .NET | `--material-parameters` (smoke), `--material-parameters-ui`, `--project-settings` |
 | Native | ctest | `liberafx_draw_description_tests` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run` |
 
 #### Render Targets (`render-targets`)
 
@@ -1995,6 +1997,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `LiveGame` | `live-game` |
 | `Logical` | `lifecycle-signals` |
 | `Logs` | `editor-shell` |
+| `MaterialParameters` | `material-parameters` |
 | `Messages` | `graph-editor` |
 | `Modules` | `graph-groups` |
 | `NodeAvailability` | `node-availability` |

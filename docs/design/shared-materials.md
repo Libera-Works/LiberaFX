@@ -231,8 +231,28 @@ logged (verbose) before the shader fails on the missing names, so our node must 
 
 ### 5.3 Unity storage
 
-Models are expanded vertices (#285) with the colour in the highest free TexCoord. The row index goes in the next free
-one, only when the draw uses a parameter. A mesh with no free TexCoord is reported like a missing one for the colour.
+`LiberaFxParameterRows`: one buffer of float4 per draw (or sprite batch), `_LiberaParameters`, and `_LiberaParameterLayout`
+(first channel, float4 per instance, whether the mesh is expanded, the row of a draw of one particle), set in the draw's
+property block. The shader finds its row
+
+- by the instance id in a procedural draw (sprites, GPU models);
+- in **TexCoord 6** of an expanded CPU model (#285): always that one, because a shader is compiled for one channel. The row
+  is written only when a material of the model reads parameters;
+- in the layout, when the CPU path draws one particle per call.
+
+A model whose mesh already has UV channel 6 takes the CPU path (right values, one draw per particle), and the statistics'
+`Unmerged` say so. A model's first block is its colour, so `libera.params/Color` is readable on any mesh.
+
+A global stand-in buffer without blocks is bound once, so a shader that reads parameters also works on meshes LIBERA FX
+does not draw, and a draw without parameters (or whose material reads none, `Material.HasBuffer`) writes and binds nothing.
+
+Files: the `.hlsl` of a project stands alone (the plugin's folder is not the same in every project) and the sub graph
+`<owner>Parameter` offers both lists. Shader Graph falls back to the first entry of a dropdown for a name the list lacks,
+without an error, so the first entry is "(no parameter)", which is magenta. The `.meta` files have fixed GUIDs, so
+materials keep their reference when the files are written again. Shader Graph cannot write the procedural instancing
+pragma: the sub graph serves CPU models, sprites and GPU models need a text shader.
+
+The editor checks a package's names and channels against the files when it loads an effect; a build uses the package's numbers.
 
 ## 6. Draws that do not merge
 
@@ -244,15 +264,19 @@ so the engines and the editor say the same:
 - Only Sprite, Model and Decal Renderers have a reason. A metaball surface and a ribbon are one draw per effect anyway.
 - Engines: effect statistics `Unmerged` (Godot `unmerged`), one line per material and reason, and `SharedMaterials`
   (Godot `shared_materials`): the material objects shared over every effect, so a test can check it is one per template.
+- A Metaball, Ribbon or Decal Renderer whose material reads parameters gets a line too: it cannot pass them, so the
+  material shows the defaults (§4.1). Only the engine knows what a material reads; the editor says it on the Render Output
+  of such a renderer and in the parameter list.
 - Editor: the Statistics card and MCP `libera_statistics` (`unmerged`, with the renderer's node id).
 - To come: a texture that another node generates per effect (Core's render configuration does not hold that binding), and
   decals past the colour cap (§3.3). Once Libera Parameter nodes exist, the line names the one to use instead.
 
 ## 7. Editor
 
-Project settings gets a **Material parameters** list, and the same list opens read-only from an Engine Material node:
-full name (copy button), meaning, and what x / y / z / w hold, for both lists. Adding appends; a used name cannot be
-edited. MCP reads and appends through the same service.
+**Settings ▸ Material Parameters** lists both lists: full name (copy button), meaning, what x / y / z / w hold, defaults. It
+adds and retires; a used name cannot be edited. The Inspector shows the same list read-only for an Engine Material, and on a
+Render Output with a check box per name (*Pass to the material*), which edits `materialParameters`. MCP
+(`libera_material_parameters`) lists both, appends and retires through the same service.
 
 ## 8. Tests and measurement
 
@@ -285,7 +309,7 @@ edited. MCP reads and appends through the same service.
 | 3 Unreal and Godot shared caches | done |
 | 4 `Unmerged` and shared material count in the statistics | done |
 | 5 Parameter list, top-level `owner`, MCP, `parameters` command | done |
-| 6 LIBERA's list, helper files and nodes, channels 32 and up, editor list | not started: the command writes the names, no engine passes values yet |
+| 6 LIBERA's list, helper files and nodes, channels 32 and up, editor list | done: Sprite and Model Renderers, CPU and GPU, in the three engines |
 | 7 Unreal / Godot time per instance, Godot channel texture, Unity decal material per colour | not started |
 | 8 Measurement | for stages 2-4; again with 6 and 7 |
 

@@ -263,6 +263,15 @@ Draw into a screen buffer that a post-process reads, such as distortion.
 </div>
 <div class="doc-card" markdown="1">
 
+[Material Parameters](material-parameters.md)
+{: .doc-card-title}
+
+Pass values of each particle to your own engine materials by name.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Draw Order](draw-order.md)
 {: .doc-card-title}
 
