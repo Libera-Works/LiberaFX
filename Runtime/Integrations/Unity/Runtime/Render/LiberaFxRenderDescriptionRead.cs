@@ -147,7 +147,14 @@ namespace LiberaFx.Unity
                 {
                     case NativeDescriptions.DrawSprite: particles.Add(ResolveCpuSprite(description, draw)); break;
                     case NativeDescriptions.DrawMetaball: particles.Add(ResolveCpuMetaball(description, draw, own)); break;
-                    case NativeDescriptions.DrawModel: particles.Add(ResolveCpuModel(description, draw, own)); break;
+                    case NativeDescriptions.DrawModel:
+                        var prepared = ResolveCpuModel(description, draw, own);
+                        if (prepared.cpuSpriteGpu != null && prepared.proceduralModel == null &&
+                            LiberaFxCpuModelExpansion.Unsupported(prepared.model.mesh, LiberaFxMaterialParameters.Reads(prepared.model.materials)) ==
+                            LiberaFxCpuModelExpansion.RowChannelUsed)
+                            reasons.Add("Model " + draw.nodeId + ": " + LiberaFxCpuModelExpansion.RowChannelUsed + ": one draw for every particle");
+                        particles.Add(prepared);
+                        break;
                     case NativeDescriptions.DrawDecal: particles.Add(ResolveCpuDecal(description, draw, own)); break;
                     case NativeDescriptions.DrawRibbon: nodes.Add(RibbonNode(description, draw, own, bytes)); break;
                     default: nodes.Add(DebugNode(description, draw)); break;
@@ -195,6 +202,7 @@ namespace LiberaFx.Unity
                 sortBoxExtent = new double[] { info.boundsExtent[0], info.boundsExtent[1], info.boundsExtent[2] },
                 cpuSpriteGpu = LiberaFxCpuSpriteGpuProgram.Read(description, draw.index),
                 renderGraph = description.RenderGraph(draw.index),
+                materialParameters = LiberaFxMaterialParameters.Read(description, draw.index),
                 spriteMaterial = spriteMaterial,
                 frameBlend = (info.flags & NativeDescriptions.DrawFrameBlend) != 0,
                 drawRows = draw.drawRows,
@@ -283,6 +291,7 @@ namespace LiberaFx.Unity
                 sortBoxCenter = new double[] { info.boundsCenter[0], info.boundsCenter[1], info.boundsCenter[2] },
                 sortBoxExtent = new double[] { info.boundsExtent[0], info.boundsExtent[1], info.boundsExtent[2] },
                 renderGraph = description.RenderGraph(draw.index),
+                materialParameters = LiberaFxMaterialParameters.Read(description, draw.index),
                 model = model,
                 proceduralModel = proceduralModel,
                 proceduralMaterial = OptionalId(info.flags, NativeDescriptions.DrawHasProceduralMaterial, info.proceduralMaterial),

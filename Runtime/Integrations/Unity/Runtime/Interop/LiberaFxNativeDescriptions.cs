@@ -293,10 +293,10 @@ namespace LiberaFx.Unity
             StringResourceId = 6, StringResourcePath = 7, StringRendererMaterial = 10, StringRendererTargetSlot = 11,
             StringRendererModelAsset = 12, StringTopologyMaterial = 14, StringTopologyTargetSlot = 15,
             StringFieldSourceTag = 16, StringFluid2DMaterial = 17, StringFluid2DFieldTag = 18, StringFluid3DSourceTag = 19,
-            StringFluid3DFieldTag = 20, StringGeneratedDrawName = 21;
+            StringFluid3DFieldTag = 20, StringGeneratedDrawName = 21, StringRendererMaterialParameter = 22; // #300
         internal const uint ValuesParentScopes = 1, ValuesKernelPacket = 2, ValuesRendererRenderGraph = 3,
             ValuesRendererSpriteAnimation = 4, ValuesTopologyCustomPacket = 5, ValuesTopologyCustomInputs = 6,
-            ValuesTopologyRenderGraph = 7;
+            ValuesTopologyRenderGraph = 7, ValuesRendererMaterialParameters = 8; // #300
 
         // LIBERA_DRAW_* (LbInteropDrawDescription.h)
         internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5, DrawDecal = 6;
@@ -310,7 +310,8 @@ namespace LiberaFx.Unity
             DrawModelBillboard = 1u << 6, DrawHasRenderGraph = 1u << 7;
         internal const uint DrawStringMaterial = 0, DrawStringTargetSlot = 1, DrawStringText = 2, DrawStringModelAsset = 3, DrawStringUnmerged = 6;
         internal const uint ListMaterials = 0, ListTextures = 1, ListInputs = 2, ListModelMaterials = 3, ListModelTextures = 4,
-            ListModelInputs = 5, ListSpriteAnimation = 6, ListMaterialCustomSlots = 7, ListRibbonPoints = 8, ListRibbonProgram = 9;
+            ListModelInputs = 5, ListSpriteAnimation = 6, ListMaterialCustomSlots = 7, ListRibbonPoints = 8, ListRibbonProgram = 9,
+            ListMaterialParameters = 12; // #300
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_read(byte* containers, ulong containerBytes, byte* programs,
@@ -450,6 +451,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(344);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(288);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);
+            Check<NativeMaterialParameterBlock>(24);
             layoutChecked = true;
         }
 

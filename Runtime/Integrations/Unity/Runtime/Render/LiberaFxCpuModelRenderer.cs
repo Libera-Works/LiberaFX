@@ -32,6 +32,9 @@ namespace LiberaFx.Unity
         private readonly Matrix4x4 pivot = Matrix4x4.identity;
         private readonly LiberaFxProceduralResource pixelMaterial;
         private Material ownedMaterial;
+        // #300: a material reads parameters (the Render Graph colour is one); the CPU path's rows, one per drawn particle.
+        private bool readsParameters;
+        private LiberaFxParameterRows parameterRows;
         internal IReadOnlyList<Material> Materials => materials ?? Array.Empty<Material>();
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private bool disposed;
@@ -81,6 +84,8 @@ namespace LiberaFx.Unity
             zSlot = renderGraph.Require("zAxis", 3);
             scaleSlot = renderGraph.Require("scale", 3);
             colorSlot = renderGraph.Require("color", 4);
+            readsParameters = LiberaFxMaterialParameters.Reads(materials); // #300
+            LiberaFxMaterialParameters.WarnUnread(definition.materialParameters, materials, "Model " + definition.nodeId);
             CreateGpuRoute(); // #285 stage 2
         }
 
@@ -163,6 +168,13 @@ namespace LiberaFx.Unity
             ReadDrivenInputs(host, containerId, instanceId);
             liveSubmissions.Clear();
             var stride = renderGraph.Stride;
+            if (readsParameters && total > 0)
+            {
+                parameterRows ??= new LiberaFxParameterRows(definition.materialParameters, colorSlot);
+                parameterRows.Begin(total);
+                for (var rank = 0; rank < total; ++rank) parameterRows.Set(rank, renderOutputs, (int)drawOrder[rank] * stride);
+                parameterRows.Upload(total);
+            }
             for (var rank = 0; rank < total; ++rank)
             {
                 var index = (int)drawOrder[rank];
@@ -186,6 +198,11 @@ namespace LiberaFx.Unity
                     states[rank][slot].SetVector(CustomDataId, customData);
                     if (ownedMaterial) states[rank][slot].SetVector(ColorId, customData);
                     if (pixelMaterial != null) states[rank][slot].SetFragment(pixelMaterial);
+                    if (readsParameters)
+                    {
+                        states[rank][slot].SetBuffer(LiberaFxMaterialParameters.BufferId, parameterRows.Buffer);
+                        states[rank][slot].SetVector(LiberaFxMaterialParameters.LayoutId, parameterRows.Layout(false, rank));
+                    }
                     SetDrivenInputs(states[rank][slot], slot);
                     submissions[slot].layer = parent.gameObject.layer;
                     submissions[slot].SetMatrix(effectToWorld * local * meshToEffect);
@@ -210,7 +227,7 @@ namespace LiberaFx.Unity
                 var slotStates = new LiberaFxDrawPropertyState[slots];
                 for (var slot = 0; slot < slots; ++slot)
                 {
-                    var state = new LiberaFxDrawPropertyState(4 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
+                    var state = new LiberaFxDrawPropertyState(6 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
                     foreach (var texture in model.textures)
                         if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
                     for (var i = 0; i < generatedTextures.Length; ++i)
@@ -292,6 +309,8 @@ namespace LiberaFx.Unity
                 foreach (var submission in submissions) submission.Dispose();
             pool.Clear();
             liveSubmissions.Clear();
+            parameterRows?.Dispose();
+            parameterRows = null;
             DisposeGpuRoute();
             renderGraph?.Dispose();
             LiberaFxSharedMaterials.Release(ownedMaterial);

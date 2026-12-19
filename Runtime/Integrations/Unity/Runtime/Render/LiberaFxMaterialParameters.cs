@@ -1,0 +1,313 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    // LiberaMaterialParameterBlock (LbInteropDrawDescription.h): four channels of a draw's parameters.
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeMaterialParameterBlock
+    {
+        public uint channel;
+        public int offset; // the first of its four floats in the Render Graph's output row; -1: value for every instance
+        public fixed float value[4];
+    }
+
+    // #300 stage 6 (docs/design/shared-materials.md §4.1): the material parameters a Sprite or Model Renderer gives every
+    // instance, as Core describes them. Null for a renderer without any: nothing is written or bound for it. A material reads
+    // them through LiberaParams/Parameters.hlsl (the buffer _LiberaParameters and _LiberaParameterLayout).
+    internal sealed class LiberaFxMaterialParameters
+    {
+        internal static readonly int BufferId = Shader.PropertyToID("_LiberaParameters"), LayoutId = Shader.PropertyToID("_LiberaParameterLayout");
+        /// <summary>The UV channel (TexCoord index) an expanded model's copies carry their row in (Parameters.hlsl, the sub graphs).</summary>
+        internal const int RowChannel = 6;
+        internal readonly int firstChannel;
+        internal readonly int[] offsets;
+        internal readonly Vector4[] values;
+
+        private LiberaFxMaterialParameters(int firstChannel, int count)
+        {
+            this.firstChannel = firstChannel;
+            offsets = new int[count];
+            values = new Vector4[count];
+        }
+
+        internal static LiberaFxMaterialParameters Read(NativeRenderDescription description, uint draw) =>
+            Of(description.Values<NativeMaterialParameterBlock>(draw, NativeDescriptions.ListMaterialParameters),
+                block => description.ListString(draw, NativeDescriptions.ListMaterialParameters, block, 0));
+
+        internal static LiberaFxMaterialParameters Read(NativeGpuPayload payload, uint program, uint renderer) =>
+            Of(payload.Values<NativeMaterialParameterBlock>(NativeDescriptions.ValuesRendererMaterialParameters, program, renderer),
+                block => payload.String(NativeDescriptions.StringRendererMaterialParameter, program, renderer, block));
+
+        private static unsafe LiberaFxMaterialParameters Of(NativeMaterialParameterBlock[] blocks, Func<uint, string> name)
+        {
+            if (blocks.Length == 0) return null;
+            var result = new LiberaFxMaterialParameters((int)blocks[0].channel, blocks.Length);
+            for (var index = 0; index < blocks.Length; ++index)
+            {
+                var block = blocks[index];
+                result.offsets[index] = block.offset;
+                result.values[index] = new Vector4(block.value[0], block.value[1], block.value[2], block.value[3]);
+#if UNITY_EDITOR
+                LiberaFxMaterialParameterFiles.Require(name((uint)index), (int)block.channel);
+#endif
+            }
+            return result;
+        }
+
+        /// <summary>Whether the material's shader reads parameters (it includes a Parameters.hlsl or uses a Libera Parameter sub graph).</summary>
+        internal static bool Reads(Material material) => material && material.HasBuffer(BufferId);
+
+        internal static bool Reads(IReadOnlyList<Material> materials)
+        {
+            for (var index = 0; index < (materials?.Count ?? 0); ++index)
+                if (Reads(materials[index])) return true;
+            return false;
+        }
+
+        private static readonly HashSet<Material> unread = new HashSet<Material>();
+
+        /// <summary>A renderer passes parameters to materials that read none: said once per material.</summary>
+        internal static void WarnUnread(LiberaFxMaterialParameters parameters, IReadOnlyList<Material> materials, string renderer)
+        {
+            if (parameters == null || materials == null || materials.Count == 0 || Reads(materials)) return;
+            if (materials[0] && unread.Add(materials[0]))
+                Debug.LogWarning("LiberaFX: " + renderer + " passes material parameters, but the shader of '" + materials[0].name +
+                    "' reads none (LIBERA_PARAMETER, or the sub graph Libera Parameter).", materials[0]);
+        }
+
+        // What every shader reads where no draw binds parameters (a mesh without LIBERA FX, an effect without parameters): no
+        // blocks, so each parameter is its default. Global, so those draws cost nothing; Direct3D 12 skips a draw whose
+        // declared buffer is unbound.
+        private static ComputeBuffer none;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+#endif
+        private static void BindNone()
+        {
+            if (!SystemInfo.supportsComputeShaders) return;
+            if (none == null)
+            {
+                none = new ComputeBuffer(1, 16);
+                none.SetData(new Vector4[1]);
+                Application.quitting += Release;
+#if UNITY_EDITOR
+                UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Release;
+                UnityEditor.EditorApplication.quitting += Release;
+#endif
+            }
+            Shader.SetGlobalBuffer(BufferId, none);
+            Shader.SetGlobalVector(LayoutId, Vector4.zero);
+        }
+
+        private static void Release()
+        {
+#if UNITY_EDITOR
+            // Leaving Play raises Application.quitting too, and edit-mode draws still read the stand-in.
+            if (UnityEditor.EditorApplication.isPlaying) return;
+#endif
+            none?.Release();
+            none = null;
+        }
+    }
+
+    // One draw's (or batch's) instance values: _LiberaParameters, written by the gpu-instance-parameters kernel after the
+    // instance kernel, or row by row on the CPU path. A model that is not drawn by procedural instancing has the Render Graph
+    // colour as its first block, because its material has no other place to read it from.
+    internal sealed class LiberaFxParameterRows : IDisposable
+    {
+        private static readonly int OutputsId = Shader.PropertyToID("_Outputs"), OrderId = Shader.PropertyToID("_Order"),
+            ChannelsId = Shader.PropertyToID("_Channels"), CapacityId = Shader.PropertyToID("_Capacity"),
+            OutputStrideId = Shader.PropertyToID("_OutputStride"), BlocksId = Shader.PropertyToID("_Blocks"),
+            BaseId = Shader.PropertyToID("_Base"), InfoId = Shader.PropertyToID("_Info"), OffsetsId = Shader.PropertyToID("_Offsets"),
+            ValuesId = Shader.PropertyToID("_Values");
+        private const int MaxBlocks = 36;
+        private readonly int firstChannel, count;
+        private readonly int[] offsets;
+        private readonly Vector4[] values = new Vector4[MaxBlocks];
+        private ComputeShader shader;
+        private int kernel;
+        private ComputeBuffer buffer, noOrder;
+        private Vector4[] rows = Array.Empty<Vector4>();
+
+        internal ComputeBuffer Buffer => buffer;
+
+        /// <param name="colorSlot">The Render Graph output row's colour for a model without procedural instancing, else -1.</param>
+        internal LiberaFxParameterRows(LiberaFxMaterialParameters parameters, int colorSlot = -1)
+        {
+            var color = colorSlot >= 0 ? 1 : 0;
+            count = (parameters?.offsets.Length ?? 0) + color;
+            firstChannel = parameters?.firstChannel ?? 4;
+            if (count == 0 || count > MaxBlocks) throw new InvalidOperationException("Invalid material parameter block count.");
+            offsets = new int[count];
+            if (color == 1)
+            {
+                offsets[0] = colorSlot;
+                values[0] = Vector4.one;
+            }
+            for (var index = color; index < count; ++index)
+            {
+                offsets[index] = parameters.offsets[index - color];
+                values[index] = parameters.values[index - color];
+            }
+        }
+
+        private void Reserve(int instances)
+        {
+            if (buffer != null && buffer.count >= instances * count) return;
+            buffer?.Release();
+            buffer = new ComputeBuffer(Mathf.NextPowerOfTwo(Math.Max(16, instances)) * count, 16);
+        }
+
+        /// <summary>The kernel over particles output rows: parts instances each (part-major for CPU sprites); order names the drawn
+        /// particles when it is not null.</summary>
+        internal void Write(ComputeBuffer outputs, int stride, ComputeBuffer order, int particles, int parts, bool partMajor)
+        {
+            if (!shader)
+            {
+                var source = Resources.Load<ComputeShader>("LiberaGpuInstanceParameters");
+                if (source == null || !source.HasKernel("Write"))
+                    throw new InvalidOperationException("The shader LiberaGpuInstanceParameters is missing from Resources.");
+                shader = UnityEngine.Object.Instantiate(source);
+                kernel = shader.FindKernel("Write");
+                // uint4[9]: four offsets each, 0xffffffff for a constant.
+                var packed = new int[36];
+                for (var index = 0; index < packed.Length; ++index) packed[index] = index < count ? offsets[index] : -1;
+                shader.SetInts(OffsetsId, packed);
+                shader.SetVectorArray(ValuesId, values);
+                shader.SetInt(BlocksId, count);
+                shader.SetInt(BaseId, 0);
+            }
+            Reserve(particles * parts);
+            if (order == null) noOrder ??= new ComputeBuffer(1, 8);
+            shader.SetBuffer(kernel, OutputsId, outputs);
+            shader.SetBuffer(kernel, OrderId, order ?? noOrder);
+            shader.SetBuffer(kernel, ChannelsId, buffer);
+            shader.SetInt(CapacityId, particles);
+            shader.SetInt(OutputStrideId, stride);
+            shader.SetInts(InfoId, parts, partMajor ? 1 : 0, order != null ? 1 : 0, 0);
+            shader.Dispatch(kernel, (particles * parts + 63) / 64, 1, 1);
+        }
+
+        /// <summary>The CPU path: Begin, then one Set per instance, then Upload.</summary>
+        internal void Begin(int instances)
+        {
+            Reserve(instances);
+            if (rows.Length < instances * count) rows = new Vector4[buffer.count];
+        }
+
+        internal void Set(int instance, double[] outputs, int row)
+        {
+            for (var block = 0; block < count; ++block)
+            {
+                var value = values[block];
+                if (offsets[block] >= 0)
+                    for (var lane = 0; lane < 4; ++lane)
+                    {
+                        var read = (float)outputs[row + offsets[block] + lane];
+                        if (!float.IsNaN(read) && !float.IsInfinity(read)) value[lane] = read;
+                    }
+                rows[instance * count + block] = value;
+            }
+        }
+
+        internal void Upload(int instances) => buffer.SetData(rows, 0, 0, instances * count);
+
+        /// <summary>The draw's properties. expanded: every copy of the model carries its row in a UV channel; else row is the
+        /// instance this draw shows (procedural instancing has its own index).</summary>
+        internal Vector4 Layout(bool expanded, int row = 0) => new Vector4(firstChannel, count, expanded ? 1 : 0, row);
+
+        internal void Bind(MaterialPropertyBlock block)
+        {
+            block.SetBuffer(LiberaFxMaterialParameters.BufferId, buffer);
+            block.SetVector(LiberaFxMaterialParameters.LayoutId, Layout(false));
+        }
+
+        // Explicit diagnostics only: count float4 per instance.
+        internal Vector4[] Read(int instances)
+        {
+            var result = new Vector4[instances * count];
+            buffer.GetData(result, 0, 0, result.Length);
+            return result;
+        }
+
+        internal int Blocks => count;
+
+        public void Dispose()
+        {
+            buffer?.Release();
+            noOrder?.Release();
+            buffer = noOrder = null;
+            if (!shader) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
+            else UnityEngine.Object.DestroyImmediate(shader);
+            shader = null;
+        }
+    }
+
+#if UNITY_EDITOR
+    // In the editor a package's parameter names are checked against the shader files the materials include, so a project that
+    // did not write its files again after a change is told which name is missing. A build has only the package's channels,
+    // which never change (append only).
+    internal static class LiberaFxMaterialParameterFiles
+    {
+        private static readonly Dictionary<string, (string path, long written, Dictionary<string, int> channels)> lists =
+            new Dictionary<string, (string, long, Dictionary<string, int>)>(StringComparer.Ordinal);
+
+        internal static void Require(string fullName, int channel)
+        {
+            if (string.IsNullOrEmpty(fullName)) return; // a gap between two parameters
+            var cut = fullName.IndexOf(".params/", StringComparison.Ordinal);
+            if (cut <= 0) throw new InvalidOperationException("Material parameter '" + fullName + "' is not an '<owner>.params/<name>'.");
+            var owner = fullName.Substring(0, cut);
+            var name = fullName.Substring(cut + 8);
+            var channels = Channels(owner, out var path);
+            var remedy = " Write the project's shader files again: LiberaFxConverter parameters --project <project.lfxsettings> --plugin unity --outdir Assets/LiberaFxProject/Params.";
+            if (channels == null)
+                throw new InvalidOperationException("Material parameter '" + fullName + "': the project has no " + owner + ".hlsl with its parameters." + remedy);
+            if (!channels.TryGetValue(name, out var found))
+                throw new InvalidOperationException("Material parameter '" + fullName + "' is not in " + path + "." + remedy);
+            if (found != channel)
+                throw new InvalidOperationException("Material parameter '" + fullName + "' has channel " + channel + " in the effect and " + found +
+                    " in " + path + "." + remedy);
+        }
+
+        private static Dictionary<string, int> Channels(string owner, out string path)
+        {
+            if (lists.TryGetValue(owner, out var known) && System.IO.File.Exists(known.path) &&
+                System.IO.File.GetLastWriteTimeUtc(known.path).Ticks == known.written)
+            {
+                path = known.path;
+                return known.channels;
+            }
+            lists.Remove(owner);
+            var file = owner == "libera" ? "Parameters" : owner;
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets(file))
+            {
+                path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+                if (!string.Equals(System.IO.Path.GetFileName(path), file + ".hlsl", StringComparison.Ordinal)) continue;
+                var full = System.IO.Path.GetFullPath(path);
+                var written = System.IO.File.GetLastWriteTimeUtc(full).Ticks;
+                var channels = new Dictionary<string, int>(StringComparer.Ordinal);
+                var prefix = "#define LIBERA_CHANNEL_" + owner + "_";
+                foreach (var line in System.IO.File.ReadAllLines(full))
+                {
+                    if (!line.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                    var parts = line.Substring(prefix.Length).Split(' ');
+                    if (parts.Length == 2 && int.TryParse(parts[1], out var channel)) channels[parts[0]] = channel;
+                }
+                if (channels.Count == 0) continue;
+                path = full;
+                lists[owner] = (full, written, channels);
+                return channels;
+            }
+            path = null;
+            return null;
+        }
+    }
+#endif
+}

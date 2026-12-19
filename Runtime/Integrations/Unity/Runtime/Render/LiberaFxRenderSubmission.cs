@@ -94,6 +94,7 @@ namespace LiberaFx.Unity
             internal Vector4 vector;
             internal Texture texture;
             internal LiberaFxProceduralResource fragment;
+            internal ComputeBuffer buffer;
         }
 
         private static readonly int FragmentId = Shader.PropertyToID("_Operations");
@@ -139,6 +140,13 @@ namespace LiberaFx.Unity
             block.SetTexture(id, value);
         }
 
+        internal void SetBuffer(int id, ComputeBuffer value)
+        {
+            GetOrCreate(id);
+            entries[Find(id)] = new Entry { id = id, kind = 5, buffer = value };
+            block.SetBuffer(id, value);
+        }
+
         // #300: a Procedural Material's pixel program with this frame's values (call again each frame). Draws match when they
         // run the same program resource.
         internal void SetFragment(LiberaFxProceduralResource value)
@@ -164,7 +172,8 @@ namespace LiberaFx.Unity
                 }
                 var candidate = other.entries[otherIndex];
                 if (entry.kind != candidate.kind || !entry.vector.Equals(candidate.vector) ||
-                    !ReferenceEquals(entry.texture, candidate.texture) || !ReferenceEquals(entry.fragment, candidate.fragment))
+                    !ReferenceEquals(entry.texture, candidate.texture) || !ReferenceEquals(entry.fragment, candidate.fragment) ||
+                    !ReferenceEquals(entry.buffer, candidate.buffer))
                 {
                     return false;
                 }

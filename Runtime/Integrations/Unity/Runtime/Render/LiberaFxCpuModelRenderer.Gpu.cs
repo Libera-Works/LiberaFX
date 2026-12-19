@@ -36,13 +36,14 @@ namespace LiberaFx.Unity
             if (definition.cpuSpriteGpu == null) { CpuReason = "the Render Graph has no GPU form"; return; }
             if (definition.proceduralModel != null) { CpuReason = "a Procedural Model draws on the CPU path"; return; }
             if (!SystemInfo.supportsComputeShaders) { CpuReason = "the device has no compute shaders"; return; }
-            var unsupported = LiberaFxCpuModelExpansion.Unsupported(mesh);
+            var unsupported = LiberaFxCpuModelExpansion.Unsupported(mesh, readsParameters);
             if (unsupported != null) { CpuReason = unsupported; return; }
             try
             {
-                expansion = new LiberaFxCpuModelExpansion(mesh);
+                expansion = new LiberaFxCpuModelExpansion(mesh, readsParameters);
                 gpu = new LiberaFxCpuSpriteGpu(definition.cpuSpriteGpu, null, false, definition.sortMode, definition.sortMethod,
-                    definition.sortResolution, definition.sortBox, definition.sortBoxCenter, definition.sortBoxExtent, true, mesh.bounds);
+                    definition.sortResolution, definition.sortBox, definition.sortBoxCenter, definition.sortBoxExtent, true, mesh.bounds,
+                    definition.materialParameters, readsParameters);
                 if (expansion.CustomChannel < 0)
                     Debug.LogWarning("LiberaFX: CPU model " + definition.nodeId +
                         " uses all eight UV channels: its custom data (the Render Graph colour) has no channel on the expansion route.");
@@ -138,6 +139,11 @@ namespace LiberaFx.Unity
             {
                 var submission = gpuSubmissions[slot];
                 SetDrivenInputs(gpuStates[slot], slot);
+                if (gpu.Parameters != null)
+                {
+                    gpuStates[slot].SetBuffer(LiberaFxMaterialParameters.BufferId, gpu.Parameters.Buffer);
+                    gpuStates[slot].SetVector(LiberaFxMaterialParameters.LayoutId, gpu.Parameters.Layout(true));
+                }
                 if (pixelMaterial != null) gpuStates[slot].SetFragment(pixelMaterial);
                 submission.layer = parent.gameObject.layer;
                 submission.SetMatrix(Matrix4x4.identity); // the copies are in Unity world; worldBounds = the Mesh box
@@ -161,7 +167,7 @@ namespace LiberaFx.Unity
             gpuStates = new LiberaFxDrawPropertyState[slots];
             for (var slot = 0; slot < slots; ++slot)
             {
-                var state = new LiberaFxDrawPropertyState(2 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
+                var state = new LiberaFxDrawPropertyState(4 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
                 foreach (var texture in model.textures)
                     if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
                 for (var i = 0; i < generatedTextures.Length; ++i)

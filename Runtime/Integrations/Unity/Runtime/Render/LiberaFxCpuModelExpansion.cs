@@ -28,6 +28,7 @@ namespace LiberaFx.Unity
         readonly ComputeShader shader;
         readonly int verticesKernel, indicesKernel;
         readonly int vertexCount, frameMode, extraStride, customOffset, extraStream;
+        readonly int rowOffset = -1; // #300: the copy's instance row (float) in stream 2; -1: none
         readonly VertexAttributeDescriptor[] layout;
         readonly byte[] extraTemplate; // one copy of stream 2 (vertex colour, UVs; the custom UV zero)
         readonly int[] subFirst, subCount;
@@ -53,19 +54,25 @@ namespace LiberaFx.Unity
 
         // Why a model cannot take this route (null when it can): the expanded copies are built from the model's readable
         // vertex data, triangle submeshes only.
-        internal static string Unsupported(Mesh mesh)
+        // carriesRow (#300): its material reads parameters, so every copy needs its row in UV channel RowChannel.
+        internal static string Unsupported(Mesh mesh, bool carriesRow)
         {
             if (!mesh) return "no model mesh";
             if (!mesh.isReadable) return "the model mesh is not readable (enable Read/Write in its import settings)";
             for (var index = 0; index < mesh.subMeshCount; ++index)
                 if (mesh.GetTopology(index) != MeshTopology.Triangles) return "the model has a submesh that is not triangles";
             if (mesh.vertexCount == 0) return "the model has no vertices";
+            if (carriesRow && mesh.HasVertexAttribute(VertexAttribute.TexCoord0 + LiberaFxMaterialParameters.RowChannel))
+                return RowChannelUsed;
             return null;
         }
 
-        internal LiberaFxCpuModelExpansion(Mesh model)
+        internal static readonly string RowChannelUsed = "its material reads parameters and the model uses UV channel " +
+            LiberaFxMaterialParameters.RowChannel + ", which carries an instance's row";
+
+        internal LiberaFxCpuModelExpansion(Mesh model, bool carriesRow)
         {
-            var reason = Unsupported(model);
+            var reason = Unsupported(model, carriesRow);
             if (reason != null) throw new NotSupportedException(reason);
             Source = model;
             vertexCount = model.vertexCount;
@@ -92,7 +99,8 @@ namespace LiberaFx.Unity
             var dimensions = new int[8];
             CustomChannel = -1;
             for (var channel = 7; channel >= 0; --channel)
-                if (!model.HasVertexAttribute(VertexAttribute.TexCoord0 + channel)) { CustomChannel = channel; break; }
+                if (!model.HasVertexAttribute(VertexAttribute.TexCoord0 + channel) &&
+                    !(carriesRow && channel == LiberaFxMaterialParameters.RowChannel)) { CustomChannel = channel; break; }
             for (var channel = 0; channel < 8; ++channel)
             {
                 var attribute = VertexAttribute.TexCoord0 + channel;
@@ -101,6 +109,13 @@ namespace LiberaFx.Unity
                     attributes.Add(new VertexAttributeDescriptor(attribute, VertexAttributeFormat.Float32, 4, extraStream));
                     customOffset = stride;
                     stride += 16;
+                    continue;
+                }
+                if (carriesRow && channel == LiberaFxMaterialParameters.RowChannel)
+                {
+                    attributes.Add(new VertexAttributeDescriptor(attribute, VertexAttributeFormat.Float32, 1, extraStream));
+                    rowOffset = stride;
+                    stride += 4;
                     continue;
                 }
                 if (!model.HasVertexAttribute(attribute)) continue;
@@ -129,6 +144,7 @@ namespace LiberaFx.Unity
                 for (var channel = 0; channel < 8; ++channel)
                 {
                     if (channel == CustomChannel) { offset += 16; continue; }
+                    if (rowOffset >= 0 && channel == LiberaFxMaterialParameters.RowChannel) { offset += 4; continue; }
                     if (uvs[channel] == null) continue;
                     var value = uvs[channel][vertex];
                     for (var lane = 0; lane < dimensions[channel]; ++lane)
@@ -199,6 +215,13 @@ namespace LiberaFx.Unity
                 var data = new byte[(long)capacity * vertexCount * extraStride];
                 for (var copy = 0; copy < capacity; ++copy)
                     Buffer.BlockCopy(extraTemplate, 0, data, copy * extraTemplate.Length, extraTemplate.Length);
+                if (rowOffset >= 0)
+                    for (var copy = 0; copy < capacity; ++copy)
+                    {
+                        var row = BitConverter.GetBytes((float)copy);
+                        for (var vertex = 0; vertex < vertexCount; ++vertex)
+                            Buffer.BlockCopy(row, 0, data, (copy * vertexCount + vertex) * extraStride + rowOffset, 4);
+                    }
                 Mesh.SetVertexBufferData(data, 0, 0, data.Length, extraStream, Quiet);
             }
             Mesh.subMeshCount = subFirst.Length;

@@ -4048,7 +4048,7 @@
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxMaterialParameters.cs",
         "Runtime/Integrations/Unity/Runtime/LiberaParams/Parameters.hlsl*",
         "Runtime/Integrations/Unity/Runtime/LiberaParams/LiberaParameter.shadersubgraph*",
-        "Runtime/Integrations/Unity/Editor/Tests/LiberaMaterialParameterVerification.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaMaterialParameter*.cs",
         "Tests/MaterialParameterFixtures.cs",
         "Tests/MaterialParameterUiTests.cs"
       ],

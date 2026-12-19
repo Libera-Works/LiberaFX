@@ -35,6 +35,9 @@ namespace LiberaFx.Unity
         private Vector4[] instances = Array.Empty<Vector4>(), custom = Array.Empty<Vector4>(), materialData = Array.Empty<Vector4>();
         private readonly float[] flipbook = new float[12];
         private bool disposed;
+        // #300: the draw has material parameters and its material reads them; the CPU path's rows.
+        private bool readsParameters;
+        private LiberaFxParameterRows parameterRows;
         // A CPU Model Renderer draws through its own submissions instead of the sprite quads.
         private LiberaFxCpuModelRenderer modelRenderer;
         // A CPU Metaball Renderer draws one Marching Cubes surface mesh instead of the sprite quads.
@@ -140,6 +143,9 @@ namespace LiberaFx.Unity
                 instance.sizeSlot = instance.renderGraph.Require("size", 2);
                 instance.colorSlot = instance.renderGraph.Require("color", 4);
                 instance.spriteMaterial = new LiberaFxSpriteMaterialInstance(definition.spriteMaterial, false, proceduralResources, metresPerUnit);
+                instance.readsParameters = definition.materialParameters != null &&
+                    LiberaFxMaterialParameters.Reads(instance.spriteMaterial.material);
+                LiberaFxMaterialParameters.WarnUnread(definition.materialParameters, new[] { instance.spriteMaterial.material }, "Sprite " + definition.nodeId);
                 instance.quad = CreateQuad();
                 var prepared = definition.spriteMaterial;
                 instance.propertyState = new LiberaFxDrawPropertyState(
@@ -288,6 +294,7 @@ namespace LiberaFx.Unity
             var maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
             var extent = 0f;
             var written4 = 0;
+            if (readsParameters) (parameterRows ??= new LiberaFxParameterRows(definition.materialParameters)).Begin(instanceCount);
             var programTime = procedural ? spriteMaterial.procedural.FragmentTime : 0f; // one per effect: read outside the loop
             // Part-major instances preserve the Sprite editor's layer order; each part's particles in the draw order (#168).
             for (var part = 0; part < parts; ++part)
@@ -331,6 +338,7 @@ namespace LiberaFx.Unity
                 instances[written4 + 1] = world.GetRow(1);
                 instances[written4 + 2] = world.GetRow(2);
                 instances[written4 + 3] = color;
+                if (readsParameters) parameterRows.Set(written4 / 4, renderOutputs, row);
                 var worldCenter = (Vector3)world.GetColumn(3);
                 minimum = Vector3.Min(minimum, worldCenter);
                 maximum = Vector3.Max(maximum, worldCenter);
@@ -355,7 +363,8 @@ namespace LiberaFx.Unity
             }
             instanceBuffer.SetData(instances, 0, 0, written4);
             customBuffer.SetData(custom, 0, 0, written4);
-            BindInstances(instanceBuffer, customBuffer, null, procedural, extraCount, instanceCount * 5);
+            if (readsParameters) parameterRows.Upload(instanceCount);
+            BindInstances(instanceBuffer, customBuffer, null, procedural, extraCount, instanceCount * 5, parameterRows);
             var bounds = new Bounds();
             bounds.SetMinMax(minimum - Vector3.one * extent, maximum + Vector3.one * extent);
             submission.layer = parent.gameObject.layer;
@@ -387,9 +396,10 @@ namespace LiberaFx.Unity
         // Binds the instance buffers (rows, channels), the slot each instance draws (null: its own values) and the
         // Procedural Material's values (materialCount float4 of materialData) and extra custom data.
         private void BindInstances(ComputeBuffer rows, ComputeBuffer channels, ComputeBuffer drawnSlots, bool procedural,
-            int extraCount, int materialCount)
+            int extraCount, int materialCount, LiberaFxParameterRows parameters)
         {
             var block = propertyState.block;
+            parameters?.Bind(block); // #300
             block.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, rows);
             block.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, channels);
             block.SetBuffer(MaterialValuesId, materialBuffer);
@@ -507,6 +517,8 @@ namespace LiberaFx.Unity
             gpuSprites = null;
             slotsStandIn?.Release();
             slotsStandIn = null;
+            parameterRows?.Dispose();
+            parameterRows = null;
             instanceBuffer?.Release();
             customBuffer?.Release();
             materialBuffer?.Release();

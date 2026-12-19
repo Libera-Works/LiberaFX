@@ -175,6 +175,7 @@ namespace LiberaFx.Unity
                 driven.Add(item);
                 drivenProperties.Add(model.materialParameterPropertyNames[input]);
             }
+            ConfigureParameters(modelMaterials); // #300
             modelInputs = driven.ToArray();
             modelInputProperties = drivenProperties.ToArray();
             modelKernel.SetBuffer(modelKernelIndex, OutputsId, renderOutputs);
@@ -242,6 +243,9 @@ namespace LiberaFx.Unity
             modelKernel.SetVectorArray(RowsId, modelRows);
             state.MarkSubmitted();
             modelKernel.Dispatch(modelKernelIndex, (program.capacity + 63) / 64, 1, 1);
+            DispatchParameters(1);
+            if (parameterRows != null)
+                foreach (var block in modelProperties) parameterRows.Bind(block);
         }
 
         // Explicit diagnostics only: the instance rows (capacity * 16 floats) for camera.
@@ -265,6 +269,8 @@ namespace LiberaFx.Unity
             modelInstances?.Release();
             modelArgs?.Release();
             modelInstances = modelArgs = null;
+            parameterRows?.Dispose();
+            parameterRows = null;
             if (modelKernel != null) DestroyOwnedObject(modelKernel);
             modelKernel = null;
             foreach (var material in ownedModelMaterials ?? Array.Empty<Material>())

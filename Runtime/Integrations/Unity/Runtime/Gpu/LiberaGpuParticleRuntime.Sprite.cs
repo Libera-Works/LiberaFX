@@ -25,6 +25,7 @@ namespace LiberaFx.Unity
         ComputeBuffer spriteInstances, spriteCustom;
         // #168: the particle slot each quad instance draws (gpu-sprite-instances DrawnSlots); the material reads it when sorted.
         ComputeBuffer spriteDrawnSlots;
+        LiberaFxParameterRows parameterRows; // #300: the sprite's or model's material parameters (null: none, or unread)
         bool spriteFrameBlend;
         readonly Vector4[] spriteRows = new Vector4[6];
 
@@ -50,7 +51,20 @@ namespace LiberaFx.Unity
             spriteMaterial = next;
             spritePrepared = prepared;
             spriteFrameBlend = frameBlend;
+            ConfigureParameters(new[] { next.material });
         }
+
+        // #300: only a draw with parameters whose material reads them writes and binds their rows.
+        void ConfigureParameters(Material[] materials)
+        {
+            LiberaFxMaterialParameters.WarnUnread(gpuProgram.materialParameters, materials, "GPU Particle " + name);
+            parameterRows?.Dispose();
+            parameterRows = gpuProgram.materialParameters != null && LiberaFxMaterialParameters.Reads(materials) ? new LiberaFxParameterRows(gpuProgram.materialParameters) : null;
+        }
+
+        // After the instance kernel, over the same outputs and order.
+        void DispatchParameters(int parts) =>
+            parameterRows?.Write(renderOutputs, gpuProgram.renderStride, IsSorted ? sortOrder : null, program.capacity, parts, false);
 
         // The Sprite editor timeline (null: one whole-texture quad per particle) and the quad presentation.
         internal void ConfigureSpriteAnimation(ParticleSpriteAnimation animation)
@@ -140,6 +154,7 @@ namespace LiberaFx.Unity
             spriteKernel.SetVectorArray(RowsId, spriteRows);
             state.MarkSubmitted();
             spriteKernel.Dispatch(spriteKernelIndex, (SpriteInstanceCount + 63) / 64, 1, 1);
+            DispatchParameters(spriteParts);
         }
 
         void BindSpriteProperties(LiberaGpuParticleResources state)
@@ -152,6 +167,7 @@ namespace LiberaFx.Unity
             properties.SetInt(SpritePartsId, spriteParts);
             properties.SetBuffer(MaterialSlotsId, spriteDrawnSlots);
             properties.SetInt(MaterialSortedId, IsSorted ? 1 : 0);
+            parameterRows?.Bind(properties); // #300
             if (spritePrepared != null) LiberaFxSpriteMaterialInstance.Apply(spritePrepared, properties);
             if (proceduralMaterial != null) spriteMaterial.Refresh(properties);
             else if (operationsStandIn != null) properties.SetBuffer("_Operations", operationsStandIn);
@@ -244,6 +260,8 @@ namespace LiberaFx.Unity
             spritePrepared = null;
             spriteParts = 1;
             spriteFrameBlend = false;
+            parameterRows?.Dispose();
+            parameterRows = null;
         }
     }
 }

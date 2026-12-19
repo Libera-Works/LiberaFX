@@ -102,10 +102,13 @@ namespace LiberaFx.Unity
         internal ComputeBuffer DrawnSlots { get; private set; }
         internal bool Sorted { get; private set; }
         internal int Parts => parts;
+        // #300: the material parameters of every instance, when the draw has them and its material reads them (else null).
+        readonly LiberaFxMaterialParameters materialParameters;
+        internal LiberaFxParameterRows Parameters { get; private set; }
 
         internal LiberaFxCpuSpriteGpu(LiberaFxCpuSpriteGpuProgram program, ParticleSpriteAnimation animation, bool frameBlend,
             uint sortMode, uint sortMethod, uint sortResolution, bool sortBox, double[] sortCenter, double[] sortExtent,
-            bool model = false, Bounds? modelBox = null)
+            bool model = false, Bounds? modelBox = null, LiberaFxMaterialParameters materialParameters = null, bool readsParameters = false)
         {
             this.program = program ?? throw new ArgumentNullException(nameof(program));
             this.model = model;
@@ -128,6 +131,10 @@ namespace LiberaFx.Unity
             }
             animation?.ValidateGpuPrecision();
             animated = animation != null;
+            this.materialParameters = materialParameters;
+            // A model's material has no instance buffer to read its colour from, so its rows carry it (slots[5]).
+            if (readsParameters && (model || materialParameters != null))
+                Parameters = new LiberaFxParameterRows(materialParameters, model ? Math.Max(program.slots[5], 0) : -1);
             parts = Math.Max(1, animation?.partCount ?? 1);
             try
             {
@@ -156,7 +163,7 @@ namespace LiberaFx.Unity
         internal LiberaFxCpuSpriteGpu Twin() => new LiberaFxCpuSpriteGpu(program, animation, frameBlend, sortMode, sortMethod,
             sortResolution, sortBox, sortCenter, sortExtent, model, model ? new Bounds(
                 new Vector3((float)meshCentre[0], (float)meshCentre[1], (float)meshCentre[2]),
-                2 * new Vector3((float)meshExtent[0], (float)meshExtent[1], (float)meshExtent[2])) : (Bounds?)null);
+                2 * new Vector3((float)meshExtent[0], (float)meshExtent[1], (float)meshExtent[2])) : (Bounds?)null, materialParameters, Parameters != null);
 
         ulong chainKey;
 
@@ -184,6 +191,16 @@ namespace LiberaFx.Unity
                         Mix((ulong)BitConverter.DoubleToInt64Bits(sortCenter[axis]));
                         Mix((ulong)BitConverter.DoubleToInt64Bits(sortExtent[axis]));
                     }
+                if (Parameters != null && materialParameters != null)
+                {
+                    // Other parameters give other instance data; their values differ only by offset.
+                    Mix((ulong)materialParameters.firstChannel);
+                    for (var block = 0; block < materialParameters.offsets.Length; ++block)
+                    {
+                        Mix((ulong)(uint)materialParameters.offsets[block]);
+                        for (var lane = 0; lane < 4; ++lane) Mix((ulong)(uint)BitConverter.SingleToInt32Bits(materialParameters.values[block][lane]));
+                    }
+                }
                 chainKey = hash == 0 ? 1 : hash;
                 return chainKey;
             }
@@ -403,6 +420,7 @@ namespace LiberaFx.Unity
             sprite.SetInts(SpriteInfoId, parts, frameBlend ? 1 : 0, animated ? 1 : 0, Sorted ? 1 : 0);
             sprite.SetVectorArray(RowsId, spriteRows);
             sprite.Dispatch(spriteKernel, (count * parts + 63) / 64, 1, 1);
+            Parameters?.Write(outputs, program.stride, Sorted ? order : null, count, parts, true);
         }
 
         // #285 stage 2: one model instance per particle in draw order: three Unity-world rows (EffectToWorld x M x
@@ -426,6 +444,7 @@ namespace LiberaFx.Unity
             sprite.SetInts(MoreSlotsId, Slot(4), Slot(5), Sorted ? 1 : 0, 0); // scale, colour, sorted
             sprite.SetVectorArray(RowsId, modelRows);
             sprite.Dispatch(spriteKernel, (count + 63) / 64, 1, 1);
+            Parameters?.Write(outputs, program.stride, Sorted ? order : null, count, 1, false);
         }
 
         // #226 Core's plan for this frame over the Fixed box (effect space), uploaded to plan.
@@ -577,6 +596,8 @@ namespace LiberaFx.Unity
             if (disposed) return;
             disposed = true;
             ReleaseFrameBuffers();
+            Parameters?.Dispose();
+            Parameters = null;
             instructions?.Release();
             timeline?.Release();
             segments?.Release();

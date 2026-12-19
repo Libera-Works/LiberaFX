@@ -142,6 +142,7 @@ namespace LiberaFx.Unity
             byte[] gpuContainerBytes, byte[] gpuProgramBytes, bool isRoot = false)
         {
             using var payload = NativeGpuPayload.Read(gpuContainerBytes, gpuProgramBytes, renderBytes);
+            cannotPass.Clear();
             var generatedDrawBindings = GeneratedDrawBindings(payload);
             ReadRender(renderBytes, generatedDrawBindings, out var renderView, out var cpuParticles, out var unmerged, out var renderNodes);
             var procedural = LiberaFxProceduralDescription.Read(renderBytes);
@@ -152,6 +153,9 @@ namespace LiberaFx.Unity
             var programs = Enumerable.Range(0, (int)info.programCount)
                 .Select(index => ResolveGpuProgram(payload, (uint)index, renderView))
                 .OrderBy(program => program.nodeId, StringComparer.Ordinal).ToArray();
+            var nodes = renderNodes.Select(ResolveRenderNode).ToArray();
+            for (var index = 0; index < nodes.Length; ++index)
+                if (nodes[index].ribbon != null) NoteCannotPass(nodes[index].ribbon.material, "CPU Ribbon Renderer " + nodes[index].nodeId);
             return new LiberaFxPreparedScope
             {
                 templateId = templateId,
@@ -159,13 +163,23 @@ namespace LiberaFx.Unity
                 gpuContainerCount = (int)info.containerCount,
                 parentScopes = ParentScopes(payload),
                 procedural = procedural,
-                renderNodes = renderNodes.Select(ResolveRenderNode).ToArray(),
+                renderNodes = nodes,
                 cpuParticles = cpuParticles,
-                unmerged = unmerged,
+                unmerged = unmerged.Concat(cannotPass).ToArray(),
                 gpuPrograms = programs,
                 fluidPrograms = Enumerable.Range(0, (int)info.fluid2DCount).Select(index => Fluid2D(payload, (uint)index)).ToArray(),
                 fluid3DPrograms = Enumerable.Range(0, (int)info.fluid3DCount).Select(index => Fluid3D(payload, (uint)index)).ToArray()
             };
+        }
+
+        // #300: Metaball, Ribbon and Decal Renderers have no values per particle to pass to a material that reads parameters;
+        // the statistics say so for the scope being prepared.
+        private readonly List<string> cannotPass = new List<string>();
+
+        private void NoteCannotPass(Material material, string renderer)
+        {
+            if (LiberaFxMaterialParameters.Reads(material))
+                cannotPass.Add(material.name + ": a " + renderer + " cannot pass material parameters: the material shows their defaults");
         }
 
         // Draw texture slots fed by a fluid output of this scope (a Ribbon renderer's main texture, a model's Engine Material).

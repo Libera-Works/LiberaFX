@@ -68,6 +68,23 @@
       "after": "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run",
       "$comment": "#265 timing: 1, 100 and 500 fountains (about 1 and 1,000 live particles each), batching off vs on alternating, ms per frame in draw-batching-timing.txt (timings only under the measure lock); checks that every case batches."
     },
+    "LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run": {
+      "env": {
+        "LIBERAFX_MATERIAL_PARAMETER_FIXTURES": "{fixtures}/material-parameters"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#300: four effects of one template per renderer (CPU and GPU sprites and models, GPU chain and CPU path, the URP sub graph) show each particle's own material parameters with one shared material; defaults without parameters; unknown names refused."
+    },
+    "LiberaFx.Unity.Editor.LiberaMaterialParameterTiming.Run": {
+      "env": {
+        "LIBERAFX_MATERIAL_PARAMETER_FIXTURES": "{fixtures}/material-parameters"
+      },
+      "draws": true,
+      "timeoutSeconds": 1800,
+      "after": "LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run",
+      "$comment": "#300 timing: 200 effects of one template per renderer, without and with material parameters, ms per frame in material-parameter-timing.txt (timings only under the measure lock)."
+    },
     "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run": {
       "env": {
         "LIBERAFX_UNITS_FIXTURES": "{fixtures}/units"

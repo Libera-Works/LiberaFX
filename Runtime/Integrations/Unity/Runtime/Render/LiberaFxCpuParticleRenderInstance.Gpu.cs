@@ -30,7 +30,8 @@ namespace LiberaFx.Unity
             {
                 gpuSprites = new LiberaFxCpuSpriteGpu(definition.cpuSpriteGpu, definition.spriteAnimation, definition.frameBlend,
                     definition.sortMode, definition.sortMethod, definition.sortResolution, definition.sortBox,
-                    definition.sortBoxCenter, definition.sortBoxExtent);
+                    definition.sortBoxCenter, definition.sortBoxExtent, materialParameters: definition.materialParameters,
+                    readsParameters: readsParameters);
             }
             catch (Exception exception) when (exception is InvalidOperationException || exception is NotSupportedException)
             {
@@ -138,9 +139,9 @@ namespace LiberaFx.Unity
                     materialData[m + 4] = new Vector4(index, programTime, 0, 0);
                 }
                 BindInstances(gpuSprites.Instances, gpuSprites.Channels, gpuSprites.Sorted ? gpuSprites.DrawnSlots : null, true,
-                    extraCount, rows * 5);
+                    extraCount, rows * 5, gpuSprites.Parameters);
             }
-            else BindInstances(gpuSprites.Instances, gpuSprites.Channels, null, false, extraCount, 0);
+            else BindInstances(gpuSprites.Instances, gpuSprites.Channels, null, false, extraCount, 0, gpuSprites.Parameters);
             // Bounds (bounds.md): Fixed and Camera boxes come from the package (the submission resolves them); Auto is this
             // frame's position box grown by the reach; else (a Position that is not the particle position, or the reach not
             // known yet) the scene-wide box.

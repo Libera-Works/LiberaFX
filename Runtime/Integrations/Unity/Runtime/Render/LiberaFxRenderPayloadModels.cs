@@ -196,6 +196,7 @@ namespace LiberaFx.Unity
         public LiberaFxCpuSpriteGpuProgram cpuSpriteGpu;
         public byte[] renderGraph;
         public Camera billboardCamera;
+        public LiberaFxMaterialParameters materialParameters; // #300 Sprite / Model (null: none)
         // A Sprite: its material (sprite-materials.md) and whether the flipbook crossfades frames.
         public LiberaFxPreparedSpriteMaterial spriteMaterial;
         public bool frameBlend;

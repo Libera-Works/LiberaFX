@@ -169,6 +169,7 @@ namespace LiberaFx.Unity
             if (!materials.TryGetValue(slots[0].path, out var binding) || !binding.material)
                 throw new InvalidOperationException("No Unity Material binding exists for metaball material '" + slots[0].path + "'.");
             prepared.engineMaterial = binding.material;
+            NoteCannotPass(binding.material, context);
             var textureIds = new List<int>();
             var textureValues = new List<Texture>();
             foreach (var texture in textures ?? Array.Empty<LiberaFxRenderTexturePayload>())

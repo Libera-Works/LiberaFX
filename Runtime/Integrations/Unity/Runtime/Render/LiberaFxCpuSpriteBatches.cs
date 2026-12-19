@@ -383,6 +383,7 @@ namespace LiberaFx.Unity
             var block = batch.state.block;
             block.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, batch.sprites.Instances);
             block.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, batch.sprites.Channels);
+            batch.sprites.Parameters?.Bind(block); // #300
             batch.slotsStandIn ??= new ComputeBuffer(1, 4);
             var sorted = batch.sprites.Sorted;
             block.SetBuffer(Shader.PropertyToID("_LiberaSpriteSlots"), sorted && first.procedural ? batch.sprites.DrawnSlots : batch.slotsStandIn);

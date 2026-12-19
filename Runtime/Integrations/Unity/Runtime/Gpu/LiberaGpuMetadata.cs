@@ -48,6 +48,7 @@ namespace LiberaFx.Unity
         internal readonly int[] registerCounts = new int[2];
         internal readonly uint[] renderWords;
         internal readonly int renderRegisters, renderStride;
+        internal readonly LiberaFxMaterialParameters materialParameters; // #300 (null: none)
         // Float offsets of position, right, up, size and color in a Render Graph output row.
         internal readonly int[] renderSlots = new int[5];
         // A GPU Model Renderer: float offsets of position, xAxis, yAxis, zAxis, scale and color instead. Its model and
@@ -160,6 +161,7 @@ namespace LiberaFx.Unity
             for (var slot = 0; slot < slots.Length; ++slot) slots[slot] = renderer.renderSlots[slot];
             renderStride = (int)renderer.renderStride;
             renderRegisters = (int)renderer.renderRegisters;
+            if (!IsMetaball && !IsDecal) materialParameters = LiberaFxMaterialParameters.Read(payload, index, rendererIndex);
             renderWords = Words(payload.Values<byte>(NativeDescriptions.ValuesRendererRenderGraph, index, rendererIndex));
         }
 
