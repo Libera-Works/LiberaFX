@@ -283,11 +283,12 @@ def as_data(folder: Path) -> None:
     other.write_text(read('Tools/test-features.json').replace('"name": "draw_batching_timing_smoke"', '"name": "renamed_smoke"'), encoding='utf-8')
     code, output = call('--check', '--features-path', other)
     check(code == 1 and 'godot draw_batching_timing_smoke' in output, f'--check does not report a Godot smoke that no feature lists (exit {code}).\n{output}')
-    text = json.loads(read('Tools/test-features.json'))
+    text = json.loads(other.read_text(encoding='utf-8'))
     text['ownership']['required'].append('LICENSE')
     other.write_text(json.dumps(text), encoding='utf-8')
     code, output = call('--check', '--features-path', other)
     check(code == 1 and '\n  LICENSE' in output, f'--check does not report a file that belongs to no feature (exit {code}).\n{output}')
+    check('godot draw_batching_timing_smoke' in output, f'--check does not report the engine test and the file together.\n{output}')
 
 
 def old_name(folder: Path) -> None:

@@ -151,9 +151,6 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
         listed |= {entry['name'] for entry in graph.data['unassigned'] if entry['kind'] == kind}
         entries = json.loads((repository / file).read_text(encoding='utf-8-sig'))[key]
         unlisted += [f'{kind} {name}' for name in entries if name not in listed]
-    if unlisted:
-        return False, [f'FAIL: {len(unlisted)} engine test(s) in no feature of Tools/test-features.json and not under unassigned: '
-                       + ', '.join(unlisted)]
     tracked = git_paths(repository, 'ls-files')
     if not tracked:
         return False, [f'FAIL: git lists no files in {repository}']
@@ -165,9 +162,14 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     if untested:
         stems = unique(re.sub(r'(\.[A-Za-z0-9]+)*\.(axaml\.cs|axaml|cs)$', '', path) for path in untested)
         lines.append(f"Views no UI test drives ({len(stems)} views; the closest tests are selected): {', '.join(stems)}")
+    # All of it at once: the local CI compares the lists of two commits to find the request that brought a gap.
+    if unlisted:
+        lines.append(f'FAIL: {len(unlisted)} engine test(s) in no feature of Tools/test-features.json and not under unassigned: ' + ', '.join(unlisted))
     if orphans:
-        return False, [*lines, f'FAIL: {len(orphans)} file(s) belong to no feature in Tools/test-features.json; add them to a feature '
+        lines += [f'FAIL: {len(orphans)} file(s) belong to no feature in Tools/test-features.json; add them to a feature '
                        '(or a translation prefix):', *(f'  {path}' for path in orphans)]
+    if unlisted or orphans:
+        return False, lines
     return True, [*lines, 'OK: every file in the required areas belongs to a feature.']
 
 
