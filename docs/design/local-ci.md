@@ -16,11 +16,12 @@ caused a failure*. Choosing tests, building and running them stays in `Tools/Sel
 | `submit -Commit <ref> -Batch batch/<N> [-Tests a,b] [-Note ..]` | agent | Hand in a change for landing. Tries the merge first: on a conflict nothing is queued and it exits 1. |
 | `try -Commit <ref> -Tests godot:<smoke>` | agent | One short engine test on a commit. Never landed. |
 | `measure -Commit <ref> -Run '<command>' [-Prepare '<build command>']` | agent | A timing, alone, under the `measure` lock. `-Prepare` runs before the lock. |
-| `wait -Id <id> [-Until green\|landed]` | agent | Ends when the result is there: exit 0 good, 1 not good, 2 time ran out. |
+| `wait -Id <id> [-Until green\|landed] [-TimeoutMinutes <n>]` | agent | Ends when the result is there: exit 0 good, 1 not good, 2 `-TimeoutMinutes` is over, 3 no runner was alive for `noRunnerMinutes` (10). |
 | `status [-Id <id>]` | all | Queue, runner, results. |
 | `cancel -Id <id>` | agent | Withdraw a request. |
-| `review -Id <id> [-AcceptNotes]` / `reject -Id <id> -Note ..` | coordinator | The diff was read: it may land / it must not. |
+| `review -Id <id> [-AcceptNotes]` / `reject -Id <id> -Note ..` | coordinator | The diff was read: it may land / it must not. `-AcceptNotes` is the coordinator's alone. |
 | `retry -Id <id>` | coordinator | Queue a held request again. |
+| `prepare -UnrealSource <project>` | coordinator | Once: copy an Unreal test project for the CI. Godot and Unity need nothing. |
 | `start`, `run [-Once]`, `now`, `stop [-Now]` | coordinator | Start the runner hidden, or in this window; start collecting now; stop. |
 
 A test is named `<kind>:<name>`: `dotnet:--switch`, `ctest:<name>`, `unreal:<test path>`, `godot:<smoke>`, `unity:<Class.Method>`, or
@@ -42,6 +43,7 @@ runs/<run>/<step>/          select.log, results.json, logs/, captures/
 runner.json, runner.lock    the runner and what it is doing
 wt, work, godot, unity, ue  the CI's worktree and its one warm build per engine
 stamps/<engine>.json        which sources the built binaries came from
+stamps/<engine>.attempt.json  since when every build was of the same sources
 ```
 
 A request holds: id (a number, the order of arrival), kind (`land`, `try`, `measure`), commit, batch branch, its own commits, the requests
@@ -56,7 +58,7 @@ land:     waiting -> testing -> green -> landed
                          |        +--> waiting      (the batch branch moved, or a request of the same candidate was taken out)
                          +--> failed | blocked | conflict | held
 try, measure:  waiting -> running -> passed | failed | held
-any open state -> cancelled
+any open state -> cancelled, and for land also -> rejected
 ```
 
 - **failed**: this request caused a failure, with proof.
@@ -95,11 +97,13 @@ Only failed tests are run again. For each failed test:
 A failure that only two requests make together is found the same way and goes to the later one; the result names what it was tested on.
 A test that does not exist yet on a prefix counts as "does not fail there".
 
-The cause and everything stacked on it are taken out. The rest is tested again: the tests the removed change affects, the failed ones,
-and those that had not run. Tests that passed and that the removal does not touch are not repeated.
+The cause and everything stacked on it are taken out, and the whole selection of the remaining requests runs again (`retest: all`). A
+test is never skipped because an earlier run passed. `retest: affected` in `config.json` is narrower and off: it repeats only the tests the
+removed change selects, the failed ones and those that had not run. The result says which of the two was used.
 
-**Intermittent and older failures are never hidden.** They blame nobody, and both logs are in the result. The candidate becomes green
-*with notes*, and then lands only after `review -AcceptNotes`, given after the notes were there.
+**Intermittent and older failures are never hidden.** They blame nobody. The note names the batch head and every run it was compared with,
+each with its commit and log, so accepting it is a decision on evidence. The candidate becomes green *with notes*, and then lands only after
+`review -AcceptNotes`, given after the notes were there. A note from the first pass stays when a later pass of the same run is clean.
 
 ## Landing
 
@@ -133,6 +137,8 @@ A stacked hand-in made before that rebase also works: the CI knows the old commi
 - If the branch had moved but the state was not written yet, the branch contains the candidate, and the runner marks it landed.
 - A test process the old runner left behind is stopped, if the recorded process id and start time both match. Build servers that other
   agents share (`mspdbsrv`, `VBCSCompiler`, the Unity licensing client) are left alone.
+- With no runner, nothing is tested. `status` and `submit` then say in red that nobody works on the waiting requests. `wait` says it at
+  once and ends with its own code (3) after `noRunnerMinutes`. The request stays queued.
 - `stop` ends after the current run. `stop -Now` ends the current step; its requests go back to waiting.
 
 ## One warm build per engine, and no stale build
@@ -144,7 +150,7 @@ After each run the CI checks that the binaries belong to the commit. `stamps/<en
 commit and the hashes of the binaries. The check fails when the sources changed and no binary was written during the run, when a binary changed
 outside a run, when the Godot build folder or the Unreal plugin link belongs to another checkout, or when Unity's staged library differs from the
 one just built. The run then does not count: the build outputs are deleted, it is built from nothing and tested once more. If the
-check fails again, the requests are held.
+check fails again, the requests are held. A build that an earlier, interrupted run made from the same sources is accepted.
 
 This looks from the outside. Building the source key into each binary would be stronger, but changes product code.
 
@@ -165,6 +171,12 @@ own engine copies today.
 |---|---|---|
 | Land a candidate when only some of its requests are reviewed? | No, as a whole | Land the reviewed first part, which was not tested by itself |
 | A green candidate with an intermittent or older failure? | Waits for `review -AcceptNotes` | Land and only report |
-| After taking a request out, repeat everything? | Only what the removal affects (`retest: affected`) | `retest: all` in `config.json` |
+| After taking a request out, repeat everything? | Yes (`retest: all`) | Only what the removal affects (`retest: affected` in `config.json`) |
 | When does `wait` end? | At green | `-Until landed` |
 | Who keeps the runner alive? | `start` by the coordinator; a hidden process of its own | A Windows task at logon |
+
+## Tests
+
+`Tools/Test-LocalCi.ps1` (suite `local-ci`) runs the logic against throw-away repositories with a stand-in for `Select-Tests`, without
+engines, in about a minute. `-Mutations` breaks the logic at one place at a time and checks that the matching scenario notices; run it
+after changing the CI.

@@ -626,7 +626,7 @@ if ($SelectionJson) {
     # What was selected, in the names -Tests takes: whole suites, tests per kind ('*' = every test) and why.
     $kindTests = [ordered]@{}
     foreach ($kind in $kindSuite.Keys) {
-        if ($reasons.Contains($kindSuite[$kind])) { $kindTests[$kind] = if ($scope.ContainsKey($kind)) { @($scope[$kind]) } else { @('*') } }
+        if ($reasons.Contains($kindSuite[$kind])) { $kindTests[$kind] = @(if ($scope.ContainsKey($kind)) { $scope[$kind] } else { '*' }) }
     }
     $kindSuites = @($kindSuite.Values) + 'native-fixture-ctest'   # it follows native-ctest
     [ordered]@{

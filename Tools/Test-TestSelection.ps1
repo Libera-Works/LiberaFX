@@ -19,7 +19,8 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
 - Tests/Program.cs has a layout Select-Tests cannot read, an args check naming no --switch literal,
   or a .NET test a feature lists that no switch block registers (#260: a change to one block selects only its switches);
 - the other engine versions' suites (unreal-5.8, unity-7) run without -AllEngineVersions, or do not
-  follow their everyday suite with it (#246).
+  follow their everyday suite with it (#246);
+- -Tests (named tests) or -SelectionJson (the selection as data), which the local CI builds on, stop working (#313).
 #>
 [CmdletBinding()]
 param()
@@ -233,6 +234,24 @@ $godotOnly = Get-Selection 'Runtime/Integrations/Godot/Tests/smokes.json' @('-Al
 if (@($godotOnly.Suites | Where-Object { $_ -in 'unreal-5.8', 'unity-7' }).Count) {
     $failures.Add("A Godot-only change with -AllEngineVersions selects [$($godotOnly.Suites -join ', ')]; expected no other engine version (Godot has one, 4.8).")
 }
+# #313: the local CI asks for the selection as data and hands the names back with -Tests.
+$json = Join-Path ([IO.Path]::GetTempPath()) "liberafx-selection-$PID.json"
+try {
+    [void](Get-Selection 'Runtime/tests/cmake/bake.cmake' @('-SelectionJson', $json))
+    $data = Get-Content -LiteralPath $json -Raw | ConvertFrom-Json
+    $listed = @(($features | Where-Object id -eq 'bake').tests.ctest)
+    if ($data.suites -notcontains 'docs-links' -or @($listed | Where-Object { $data.tests.ctest -notcontains $_ }).Count -or -not @($data.why | Where-Object { $_.files -contains 'Runtime/tests/cmake/bake.cmake' }).Count) {
+        $failures.Add('-SelectionJson does not name the suites, the tests and the reason of a change to bake.cmake.')
+    }
+}
+finally { Remove-Item -LiteralPath $json -Force -ErrorAction SilentlyContinue }
+$select = Join-Path $PSScriptRoot 'Select-Tests.ps1'
+$named = & pwsh -NoProfile -File $select -Tests 'godot:signal_value_smoke,suite:docs-links' -ShowCommands 2>&1 | Out-String
+if ($LASTEXITCODE -or $named -notmatch '(?m)^  \[godot\]' -or $named -notmatch '(?m)^  \[docs-links\]' -or $named -notmatch 'signal_value_smoke' -or $named -match '(?m)^  \[(unity|unreal|dotnet-smoke)\]') {
+    $failures.Add("-Tests godot:signal_value_smoke,suite:docs-links does not select exactly these:`n$named")
+}
+[void](& pwsh -NoProfile -File $select -Tests 'nokind:x' 2>&1 | Out-String)
+if ($LASTEXITCODE -eq 0) { $failures.Add('-Tests accepts a name of an unknown kind.') }
 
 # #305: -Check fails when an entry of smokes.json / verifications.json is in no feature and not under "unassigned".
 $unlistedFeatures = Join-Path ([IO.Path]::GetTempPath()) "liberafx-unlisted-$PID.json"

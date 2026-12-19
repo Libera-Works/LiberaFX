@@ -1,0 +1,67 @@
+# Stands in for Tools/Select-Tests.ps1 in the throw-away repositories of Tools/Test-LocalCi.ps1: the same arguments and
+# result files, no engines. Every features/<name>.txt is a feature with one test, godot:<name> (dotnet:--<name> for a name
+# starting with "net"); its text decides what the test does:
+#   BROKEN fails    FLAKY fails the first time only    SUITE fails without naming the test    SLEEP <s> takes that long
+#   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
+param([string] $Base, [string] $Head = 'HEAD', [switch] $NoUncommitted, [string] $SelectionJson, [switch] $Run, [string[]] $Tests,
+    [switch] $IncludeEngines, [string] $WorkRoot, [string] $GodotBuildDir, [string] $UnityProject, [string] $UnrealProject)
+$ErrorActionPreference = 'Stop'
+$repository = Split-Path $PSScriptRoot
+$nameOf = { param($Feature) if ($Feature.StartsWith('net')) { "dotnet:--$Feature" } else { "godot:$Feature" } }
+
+if ($SelectionJson) {
+    $kinds = [ordered]@{}; $why = @()
+    foreach ($path in @(git -C $repository diff --name-only "$Base...$Head")) {
+        if ($path -notmatch '^features/(.+)\.txt$') { continue }
+        $kind, $test = (& $nameOf $Matches[1]) -split ':', 2
+        $kinds[$kind] = @(@($kinds[$kind]) + $test | Where-Object { $_ } | Select-Object -Unique)
+        $why += [ordered]@{ reason = "[runtime] $($Matches[1]) (all tests)"; files = @($path); tests = @{ $kind = @($test) } }
+    }
+    [ordered]@{ suites = @(); tests = $kinds; why = $why } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $SelectionJson
+    exit 0
+}
+
+$names = @([IO.File]::ReadAllLines($Tests[0].Substring(1)) | Where-Object { $_ })
+$commit = git -C $repository rev-parse HEAD
+[IO.Directory]::CreateDirectory($WorkRoot) | Out-Null
+[IO.File]::AppendAllText((Join-Path $WorkRoot 'calls.log'), "$commit $($names -join ',')`n")
+$state = Join-Path (Split-Path $WorkRoot) 'stub-state'
+[IO.Directory]::CreateDirectory($state) | Out-Null
+
+# The "build": the binary is written again only when the source changed, as a real build tool does. stub-state/stuck makes
+# it miss that until the build folder is deleted.
+if ($GodotBuildDir) {
+    $dll = Join-Path $GodotBuildDir 'liberafx_godot.dll'
+    $source = [IO.File]::ReadAllText((Join-Path $repository 'Runtime/Integrations/Godot/src/extension.cpp'))
+    if (-not (Test-Path -LiteralPath $dll) -or ([IO.File]::ReadAllText($dll) -ne $source -and -not (Test-Path -LiteralPath (Join-Path $state 'stuck')))) {
+        [IO.Directory]::CreateDirectory($GodotBuildDir) | Out-Null
+        [IO.File]::WriteAllText($dll, $source)
+    }
+}
+
+$feature = { param($Name) $file = Join-Path $repository "features/$Name.txt"; if (Test-Path -LiteralPath $file) { [IO.File]::ReadAllText($file) } else { '' } }
+$suites = @(); $failedTests = [ordered]@{}
+foreach ($suite in 'dotnet-smoke', 'godot') {
+    $mine = @($names | Where-Object { $_.StartsWith($(if ($suite -eq 'godot') { 'godot:' } else { 'dotnet:' })) })
+    if (-not $mine.Count) { continue }
+    "==> [$suite] stub"
+    $failed = @(); $whole = $false
+    foreach ($test in $mine) {
+        $name = ($test -split ':', 2)[1].TrimStart('-')
+        $text = & $feature $name
+        if ($text -match 'SLEEP (\d+)') { Start-Sleep -Seconds ([int]$Matches[1]) }
+        if ($text -match 'NORESULT') { exit 1 }
+        if ($text -match 'LOCK') { "Engine lock 'godot' not taken after 240 minutes: busy"; $whole = $true }
+        if ($text -match 'SUITE') { 'error: the build failed'; $whole = $true }
+        $bad = $text -match 'BROKEN'
+        if ($text -match 'CLASH') { $bad = @(Get-ChildItem (Join-Path $repository 'features') -Filter '*.txt' | Where-Object { $_.BaseName -ne $name -and [IO.File]::ReadAllText($_.FullName) -match 'CLASH' }).Count -gt 0 }
+        if ($text -match 'FLAKY') { $mark = Join-Path $state "flaky-$name"; $bad = -not (Test-Path -LiteralPath $mark); [IO.File]::WriteAllText($mark, '') }
+        if ($bad) { "FAIL $name is broken"; $failed += $test } else { "PASS $name" }
+    }
+    $fails = $failed.Count -or $whole
+    $suites += [ordered]@{ Suite = $suite; Status = $(if ($fails) { 'FAIL' } else { 'PASS' }); Seconds = 1; LockWait = 0; Detail = $(if ($fails) { "[$suite] exited with 1" } else { '' }) }
+    if ($failed.Count -and -not $whole) { $failedTests[$suite] = $failed }
+    if ($fails) { break }   # the real one stops at the first suite that fails, too
+}
+[ordered]@{ commit = $commit; suites = $suites; failedTests = $failedTests } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $WorkRoot 'test-timing.json')
+exit $(if (@($suites | Where-Object { $_.Status -eq 'FAIL' }).Count) { 1 } else { 0 })

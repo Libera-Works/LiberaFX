@@ -60,7 +60,8 @@ The main session never waits for everything to finish. The parts that used to st
 A batch grows while it runs (bugs found on the way, new decisions). When it has run for about half a day or holds many more changes than it started with, close it: land only the items that are nearly done, move the rest (and new design work) to the next batch, run the full suite, push. A long batch delays every issue in it and makes the full run harder to read.
 ### 1.6 Local CI: agents hand in, one runner tests (user, 2026-12-19)
 
-Decided; the tool is being built (see the issue "ローカル CI"). Until it lands, §1 step 3-4 and §4 apply as written. Why: agents
+Decided; the tool is `Tools/LocalCi.ps1` (#313, design: `docs/design/local-ci.md`). **Not switched on yet:** until the coordinator
+starts the runner and puts the hand-in block below into the briefs, §1 step 3-4 and §4 apply as written. Why: agents
 fought over the engines, and a one-minute test waited up to an hour for a lock.
 
 - **Agents** build and run the tests that need no engine, then hand in their commit with the list of engine tests they want. They
@@ -85,6 +86,43 @@ fought over the engines, and a one-minute test waited up to an hour for a lock.
 - Hand in small pieces. The hand-in itself tries the merge with the batch branch and the waiting requests and reports a conflict at once.
 - After a red result the agent first fixes the handed-in piece, then rebases the stacked work onto it. Stacked work stops only when the fix
   changes a design it builds on.
+
+**Commands of the coordinator** (from a checkout that has the tool; every command finds the same queue, `G:\libera_agent_test_work_space\localci`):
+
+```
+pwsh Tools/LocalCi.ps1 prepare -UnrealSource <an Unreal test project>.uproject   # once; Godot and Unity need nothing
+pwsh Tools/LocalCi.ps1 start                     # the runner, hidden, survives the session; after a reboot start it again
+pwsh Tools/LocalCi.ps1 status                    # red "NO RUNNER IS ALIVE" = nothing is being tested; -Id 12 = one request
+pwsh Tools/LocalCi.ps1 review -Id 12             # the diff was read: it may land (also before the tests end)
+pwsh Tools/LocalCi.ps1 reject -Id 12 -Note 'why'
+pwsh Tools/LocalCi.ps1 review -Id 12 -AcceptNotes  # green with an older or intermittent failure: read the evidence in status -Id first
+pwsh Tools/LocalCi.ps1 now                       # start collecting now; retry -Id 12 = a held request again
+pwsh Tools/LocalCi.ps1 stop                      # after the current run; stop -Now = at once, its requests are tested again later
+```
+
+- A candidate lands whole: one unreviewed request keeps the others of the same run waiting. `status` says which review is missing.
+- The batch branch moves by itself when the last review is there. Do not commit to it by hand while a candidate is green: that sends the
+  requests back to be tested again. Keep the batch worktree free of local changes; they stop the landing.
+- `-AcceptNotes` is a decision of the coordinator alone, per run; file an issue for each accepted failure.
+- After a request was taken out, the whole selection of the rest runs again (`retest: all`). Settings: `config.json` in the CI's folder.
+
+**How to hand in** (block for agent briefs; replaces the engine-test lines of §2 once the CI is on):
+
+```
+Engine tests go through the local CI; do not start engines or take engine locks yourself.
+1. Commit; the tests without engines pass (Tools/Select-Tests.ps1 -Base batch/<N> -Run -Engines None).
+2. Hand in: pwsh Tools/LocalCi.ps1 submit -Commit HEAD -Batch batch/<N> -By wt<n> -Note '<what>' -Tests godot:<smoke>,unreal:<test path>,unity:<Class.Method>
+   The tests your change selects run anyway; -Tests adds to them. Exit 1 = nothing was queued (conflict, misspelt test): fix and repeat.
+3. Wait in the background: pwsh Tools/LocalCi.ps1 wait -Id <id>
+   0 = green, it lands after the coordinator's review. 1 = not green: the text names the failed tests, the proof and the logs.
+   3 = no runner is alive: tell the coordinator; the request stays queued.
+4. Meanwhile go on: independent work from batch/<N>, work on the same files on top of your handed-in commit.
+   After landing run the "git rebase --onto" line of the result.
+5. Failed: fix it and hand in the new commit (a new request). "Not from any request" in a green result is not your failure; report it.
+One short engine test without landing: pwsh Tools/LocalCi.ps1 try -Commit HEAD -Tests godot:<smoke>, then wait.
+A timing: pwsh Tools/LocalCi.ps1 measure -Commit HEAD -Prepare '<build command>' -Run '<command>', then wait; it runs alone.
+review, reject, retry, start, stop and above all review -AcceptNotes are the coordinator's, never yours.
+```
 
 ## 2. The agent brief
 

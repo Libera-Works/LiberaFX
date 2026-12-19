@@ -77,6 +77,13 @@
         }
       ]
     },
+    "local-ci": {
+      "tier": "Docs",
+      "title": "The local CI logic without engines: queue, candidates, finding the cause, landing, crashes, stale builds (#313)",
+      "steps": [
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-LocalCi.ps1"] }
+      ]
+    },
     "docs-links": {
       "tier": "Docs",
       "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294)",
@@ -259,8 +266,8 @@
   },
   "groups": {
     "@engines": ["unreal", "godot", "unity"],
-    "@allButPackaging": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "unreal", "godot", "unity"],
-    "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "packaging-verify", "unreal", "godot", "unity"]
+    "@allButPackaging": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "unreal", "godot", "unity"],
+    "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "packaging-verify", "unreal", "godot", "unity"]
   },
   "rules": [
     {
@@ -492,8 +499,13 @@
       "suites": ["docs-links"]
     },
     {
+      "name": "Local CI (#313) and the tools it calls",
+      "globs": ["Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/TestSpecs.ps1", "Tools/Select-Tests.ps1", "Tools/EngineLock.psm1", "Tools/Invoke-WithEngineLock.ps1"],
+      "suites": ["local-ci"]
+    },
+    {
       "name": "Test selection data, the feature graph and its page",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/Test-EngineLockCancel.ps1", "Tools/Test-EngineLockSlots.ps1", "Tools/EngineLock.psm1", "Tools/Invoke-WithEngineLock.ps1", "Tools/Test-CrashDialogs.ps1", "Tools/CrashDialogs.psm1", "Tools/Test-UnityLibraryTemplate.ps1", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/TestSpecs.ps1", "Tools/Test-TestSelection.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/Test-EngineLockCancel.ps1", "Tools/Test-EngineLockSlots.ps1", "Tools/EngineLock.psm1", "Tools/Invoke-WithEngineLock.ps1", "Tools/Test-CrashDialogs.ps1", "Tools/CrashDialogs.psm1", "Tools/Test-UnityLibraryTemplate.ps1", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {
