@@ -43,7 +43,9 @@ inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 inline float floor(float v) { return std::floor(v); }
 inline float abs(float v) { return std::fabs(v); }
 inline float sqrt(float v) { return std::sqrt(v); }
+#define LIBERA_LOOP
 #include "LiberaMath.lsl.inl"
+#undef LIBERA_LOOP
 } // namespace lfx_lsl
 
 namespace
