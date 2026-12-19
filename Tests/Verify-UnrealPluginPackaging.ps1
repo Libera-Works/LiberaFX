@@ -74,6 +74,15 @@ try {
     if ($missingCoreWrappers.Count -gt 0) {
         throw ("LiberaRuntimeCore/Private is missing Unreal wrapper .cpp files for: " + ($missingCoreWrappers -join ', '))
     }
+    # Every Core file has a wrapper of its own (checked above), so the installer has none to add. One here is compiled only in
+    # the copied plugin, which no engine test builds: a tools-only file would break every user's build unnoticed.
+    $generated = Join-Path $wrapperDir 'Generated'
+    $onlyInCopy = @(if (Test-Path -LiteralPath $generated) {
+        Get-ChildItem -LiteralPath $generated -Filter '*.cpp' | ForEach-Object { ([IO.File]::ReadAllText($_.FullName) -split "`n")[1] }
+    })
+    if ($onlyInCopy.Count -gt 0) {
+        throw ('The copied plugin compiles Core files that the development plugin does not: ' + ($onlyInCopy -join ', '))
+    }
     $local = Join-Path $plugin 'LocalNotes.txt'
     [IO.File]::WriteAllText($local, 'Unowned project-local content')
     & $installer -ProjectPath $root -Update

@@ -213,7 +213,7 @@ try {
         'LbInstanceSession.cpp',
         'LbPhasePrimitives.cpp'
     )
-    # Core's C ABI (LbInterop*.cpp in Core/) is for the native DLL: the Unreal module calls Core directly and
+    # Core's C ABI (LbInterop*.cpp, in any folder of Core/) is for the native DLL: the Unreal module calls Core directly and
     # compiles none of it, as the development build's wrappers do. A pattern, so a new interop file needs no entry.
     $excludedInteropPattern = 'LbInterop*.cpp'
     $sourcesWithHandwrittenWrappers = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -229,18 +229,13 @@ try {
         }
     }
     foreach ($file in Get-ChildItem -LiteralPath (Join-Path $coreRoot 'Core') -Filter '*.cpp' -File -Recurse) {
-        if (($file.Name -in $moduleIncludedSources -or $file.Name -like $excludedInteropPattern) -and
-            $file.DirectoryName -eq (Join-Path $coreRoot 'Core'))
+        if ($file.Name -like $excludedInteropPattern -or
+            ($file.Name -in $moduleIncludedSources -and $file.DirectoryName -eq (Join-Path $coreRoot 'Core')))
         {
             continue
         }
         $relative = [IO.Path]::GetRelativePath($coreRoot, $file.FullName).Replace('\', '/')
-        if ($sourcesWithHandwrittenWrappers.Contains($relative) -or
-            $relative -eq 'Core/CpuParticles/LbInteropCpuParticles.cpp' -or
-            $relative -eq 'Core/RenderGraph/LbInteropRenderGraph.cpp')
-        {
-            continue
-        }
+        if ($sourcesWithHandwrittenWrappers.Contains($relative)) { continue }
         $sha = [Security.Cryptography.SHA256]::Create()
         try { $digest = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($relative)) }
         finally { $sha.Dispose() }
