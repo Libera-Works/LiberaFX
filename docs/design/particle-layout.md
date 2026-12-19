@@ -162,6 +162,18 @@ Places that need care:
   checked: which readers use the uploaded Lifetime as a value.
 - **Verification code** that compares the word with exactly 1.
 
+Cases that stage 4 must test, each against the code before it (same living particles, same values, same events), on all three
+engines and through the Event Points reader:
+
+| Case | Expected |
+|---|---|
+| Spawn writes Lifetime 0, a negative value, NaN, or plus or minus infinity | the particle is dead at the end of its first step, its death event is recorded with the same values as today, its slot is free again |
+| Update writes one of these values to a living particle | it dies in that step, with one death event |
+| A graph writes Alive = 0 with a good Lifetime | dead; the stored Lifetime is 0, the event copy still has the real one |
+| A graph writes Alive = 1 after Alive = 0 in the same step | alive, with its own Lifetime |
+| A graph tries to bring a dead particle back in a later step | as today: the graph does not run for a dead slot, so nothing happens; only Spawn fills it |
+| A frame with a delta of 0, also as the first frame after a spawn | alive particles stay alive, their values do not change, no event twice |
+
 ### 3.4 Named attributes, and Custom0..2
 
 - They join the record and the `CustomData` buffer and its binding go away. This gives one buffer less in `GpuParticle`.
@@ -277,6 +289,25 @@ numbers before it lands.
 - **Same result:** for each case, compare the logical values (position, age, ... by name) of old and new bit for bit, at a
   fixed time step.
 
+Stage 0 has no script of its own. It uses `Tools/Benchmarks/measure-gpu-live.py` (#309), which needs these additions:
+
+| Addition | Why |
+|---|---|
+| `--packages <name>=<file>.lfxp[:children]`, beside the `gpu-live-<slots>-<alive>` cases | samples, rope, cloth and sorting are not described by slots and living particles |
+| `--modes live` (one mode only) | here the two sides are two builds, not two modes of one build |
+| with `--base`: the mean difference new - base of the runs taken in turns, with its error, as the script does for live - full | this is the number we need |
+| with `--base`: fixtures made by the base's own converter (`--base-test-bin`, `--base-packages`) | from stage 3 on, the old build refuses new packages |
+| the order of `new` and `base` changed at each run (it does this already), and at least 4 runs | the two builds cannot take turns inside one engine process |
+
+| Case | Package |
+|---|---|
+| memory speed | `GpuCurl100k` sample |
+| 64 copies of one small effect | `gpu-live-256-100`, 64 children |
+| many dead slots | `gpu-live-16384-1`, 1 and 60 children |
+| rope, cloth | the constraint fixtures `--gpu-constraint-fixtures` writes |
+| many named values | `GpuLogoMorph` sample |
+| sorting on | the GPU sort fixture of `gpu_particle_sort_smoke` |
+
 ## 5. One definition, generated copies
 
 **Source:** `Assets/Gpu/Layout.json` (JSON with comments, like the other definitions). It holds the rows, the fixed attributes
@@ -315,7 +346,7 @@ instead. The rows of one program are in its packet (word 52), not in the hash.
 Before the first release we keep every format at version 1 and have no readers for older forms
 ([format-versions.md](format-versions.md)).
 
-- **Packages (`.lfxp`) and GPU files:** must be converted again in stages 3, 4 and 5; engine projects import them again. The
+- **Packages (`.lfxp`) and GPU files:** must be converted again in stages 3 to 6; engine projects import them again. The
   table hash refuses an old package with a clear message. Stages 1 and 2 change no package.
 - **Projects (`.lfxproj`):** open without a change. The listed fixed attributes are ignored if the type is right;
   `Custom0..2` in the list become named attributes with the same name, and graphs already read them by name. This is the
