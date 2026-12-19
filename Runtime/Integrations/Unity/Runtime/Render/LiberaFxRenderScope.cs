@@ -5,6 +5,14 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
+    /// <summary>Here and not in HostFinishState: the interop files compile without Unity.</summary>
+    internal static class HostFinishStateShader
+    {
+        /// <summary>As shaders take it: (time + 1 while finishing, else 0; progress). Zero reads "not finishing".</summary>
+        internal static Vector2 ShaderValues(this HostFinishState state) =>
+            new Vector2(state.Finishing ? (float)(state.Time + 1) : 0f, (float)state.Progress);
+    }
+
     internal sealed partial class LiberaFxRenderScope : IDisposable
     {
         private readonly bool rootScope;
@@ -410,7 +418,7 @@ namespace LiberaFx.Unity
                 foreach (var gpu in gpuPrograms)
                 {
                     gpu.SetQualityTier(QualityTier);
-                    gpu.SetFinish(finish.ShaderValues); // what the Render Graphs read
+                    gpu.SetFinish(finish.ShaderValues()); // what the Render Graphs read
                     // A Spawnable instance is not ended by the root's Finish, so its children are still born.
                     gpu.EventSpawnEnded = rootScope && finish.Requested;
                 }

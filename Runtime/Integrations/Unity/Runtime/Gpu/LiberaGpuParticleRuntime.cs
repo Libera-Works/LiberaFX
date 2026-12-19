@@ -406,7 +406,7 @@ namespace LiberaFx.Unity
         // and Quality Tier read in GPU programs. The shader constant is tier + 1, so 0 means not provided.
         internal void SetQualityTier(int tier) => qualityTier = tier < 0 ? 0 : Math.Min(tier, 4) + 1;
 
-        // #290: what Finish State reads in the Render Graph (HostFinishState.ShaderValues). Spawn and Update read it
+        // #290: what Finish State reads in the Render Graph (HostFinishState.ShaderValues()). Spawn and Update read it
         // from their effect value rows.
         internal void SetFinish(Vector2 value) => finish = value;
 

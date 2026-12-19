@@ -22,9 +22,6 @@ namespace LiberaFx.Unity
             Time = time;
             Progress = progress;
         }
-
-        /// <summary>As shaders take it: (time + 1 while finishing, else 0; progress). Zero reads "not finishing".</summary>
-        internal UnityEngine.Vector2 ShaderValues => new UnityEngine.Vector2(Finishing ? (float)(Time + 1) : 0f, (float)Progress);
     }
 
     public readonly struct HostQualitySnapshot

@@ -56,7 +56,7 @@ namespace LiberaFx.Unity
             LiberaGpuParticleRuntime.RenderProjection(cam, effectToWorld, gpuProjection);
             var quality = host.HostQuality;
             var tier = quality.Availability == HostQualityAvailability.Known ? (int)quality.Tier + 1 : 0;
-            var finish = host.FinishState.ShaderValues; // #290
+            var finish = host.FinishState.ShaderValues(); // #290
             // Auto bounds from this frame's CPU positions (cpu-particle-speed.md, "Bounds"): through the Draw Matrix when the
             // Render Graph's Position is drawn, then effect world to Unity world.
             var mode = definition.sort.mode;

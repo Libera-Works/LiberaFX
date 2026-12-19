@@ -100,7 +100,7 @@ namespace LiberaFx.Unity
             }
             if (total > 0)
                 gpu.Draw(renderParticles, total, renderCustom, customStride, null, view, gpuProjection, drawMatrix,
-                    definition.drawScale, tier, host.FinishState.ShaderValues, effectToWorld);
+                    definition.drawScale, tier, host.FinishState.ShaderValues(), effectToWorld);
             // Bounds (bounds.md): Fixed and Camera boxes come from the package (the submission resolves them); Auto is this
             // frame's position box grown by how far the drawn models reach past it (measured a frame or two late); else the
             // scene-wide box.
