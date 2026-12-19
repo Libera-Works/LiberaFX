@@ -146,7 +146,7 @@ namespace LiberaFx.Unity
             if (material != null && (material.shader == null || !material.shader.isSupported))
                 throw new ArgumentException("The sprite material shader is unsupported.");
             if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsInstancing) throw new NotSupportedException("GPU compute and instancing are required.");
-            if (Marshal.SizeOf(typeof(LiberaGpuParticle)) != 80) throw new InvalidOperationException("Managed particle ABI is not 80 bytes.");
+            if (Marshal.SizeOf(typeof(LiberaGpuParticle)) != LiberaGpuLayout.ParticleStride) throw new InvalidOperationException("Managed particle ABI is not the GPU particle record.");
         }
 
         // Every declared simulation resource is bound: each FlowMap2D and Field2D slot.
@@ -220,7 +220,7 @@ namespace LiberaFx.Unity
                 }
                 else
                 {
-                    particles = Buffer(capacity, 80);
+                    particles = Buffer(capacity, LiberaGpuLayout.ParticleStride);
                     particles.SetData(new LiberaGpuParticle[capacity]);
                     custom = Buffer(checked(capacity * metadata.customFloatStride), sizeof(uint));
                     custom.SetData(new uint[custom.count]);
@@ -250,7 +250,7 @@ namespace LiberaFx.Unity
                 nextWorld = Buffer(1, sizeof(uint));
                 nextMappings = Buffer(FieldMappingRowCount, 16);
                 nextTrace = Buffer(1, sizeof(uint));
-                nextEvents = Buffer(1, 80);
+                nextEvents = Buffer(1, LiberaGpuLayout.ParticleStride);
                 nextEvents.SetData(new byte[80]);
                 nextWorld.SetData(new uint[1]);
                 nextMappings.SetData(NewFieldMappings());

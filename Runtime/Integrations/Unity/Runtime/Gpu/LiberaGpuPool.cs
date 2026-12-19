@@ -51,7 +51,7 @@ namespace LiberaFx.Unity
                 this.registerCount = registerCount;
                 this.packets = packets;
             }
-            internal long SlotBytes => (long)capacity * 80 + (long)Math.Max(1, capacity * customStride) * 4;
+            internal long SlotBytes => (long)capacity * LiberaGpuLayout.ParticleStride + (long)Math.Max(1, capacity * customStride) * 4;
         }
 
         internal sealed class Chunk
@@ -179,7 +179,7 @@ namespace LiberaFx.Unity
                     return null;
                 }
                 chunk = new Chunk(pool, slots);
-                chunk.particles = new ComputeBuffer(slots * pool.capacity, 80);
+                chunk.particles = new ComputeBuffer(slots * pool.capacity, LiberaGpuLayout.ParticleStride);
                 chunk.particles.SetData(new LiberaGpuParticle[slots * pool.capacity]);
                 var customWords = Math.Max(1, slots * pool.capacity * pool.customStride);
                 chunk.custom = new ComputeBuffer(customWords, 4);
@@ -408,7 +408,7 @@ namespace LiberaFx.Unity
                 pool.worldStandIn.SetData(new uint[1]);
                 pool.traceStandIn = new ComputeBuffer(1, 4);
                 pool.traceStandIn.SetData(new uint[1]);
-                pool.eventsStandIn = new ComputeBuffer(1, 80);
+                pool.eventsStandIn = new ComputeBuffer(1, LiberaGpuLayout.ParticleStride);
                 pool.eventsStandIn.SetData(new byte[80]);
                 pool.spawnStateStandIn = new ComputeBuffer(LiberaGpuParticleRuntime.EventSpawnStateWords, 4);
                 pool.spawnStateStandIn.SetData(new uint[LiberaGpuParticleRuntime.EventSpawnStateWords]);

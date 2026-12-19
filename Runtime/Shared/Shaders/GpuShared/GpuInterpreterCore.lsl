@@ -6,17 +6,8 @@
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
 // Registers[word * stride + particle], where stride is the kernel's thread bound.
-// The importing module declares Instructions and Registers.
+// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaParticle
-{
-    float4 positionAge;
-    float4 velocityLifetime;
-    float4 color;
-    float4 sizeRotation;
-    uint4 seedAlive;
-};
-
 LIBERA_DECLARATIONS
 
 bool LiberaGpuFiniteParticle(LiberaParticle p)

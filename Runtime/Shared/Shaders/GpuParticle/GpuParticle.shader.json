@@ -14,7 +14,7 @@
   "version": 9,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle" },
     // Custom attributes: Instructions[3].y words per particle.

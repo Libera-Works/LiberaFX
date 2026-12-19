@@ -41,7 +41,6 @@ COPIES = [
     (re.compile(r"stride\w*\s*=\s*80u?\b|\*\s*80u?\b|\b80u?(?:ull)?\s*\*|/\s*80u?\b|[!=]=\s*80u?\b|[(,]\s*80u?\s*[,)]", re.IGNORECASE), "the particle size 80 as a number"),
     (re.compile(r"(?:stride|particle|alive).*\+\s*68u?\b", re.IGNORECASE), "the place of Alive, 68, as a number"),
 ]
-_NEXT = "shared with #309 stage 2: its own commit"
 # file -> (how many lines, reason).
 ALLOWED: dict[str, tuple[int, str]] = {
     "Runtime/Core/LbInteropCpuSpriteGpu.cpp": (1, "the size of another struct"),
@@ -57,13 +56,7 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "Services/Preview/PreviewAssetStore.cs": (1, "a byte of the PNG signature"),
     # Not replaced yet.
     "Converter/Gpu/Model.cs": (2, "waits for #318, which moves code of this file"),
-    "Runtime/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl": (1, _NEXT),
-    **{f"Runtime/Integrations/Unity/Runtime/Gpu/{name}": (count, _NEXT) for name, count in {
-        "LiberaGpuInterpreterProbe.cs": 2, "LiberaGpuParticleRuntime.Pool.cs": 1, "LiberaGpuParticleRuntime.cs": 4,
-        "LiberaGpuPool.cs": 3}.items()},
-    **{f"Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/{name}": (count, _NEXT) for name, count in {
-        "LiberaGpuBatchDispatch.cpp": 1, "LiberaGpuEffectRuntimeVerification.cpp": 5, "LiberaGpuParticleDispatch.cpp": 9,
-        "LiberaGpuPool.cpp": 7, "LiberaGpuPool.h": 1}.items()},
+    "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.cs": (1, "public C# type with its own field names; checked against the record when a runtime starts"),
 }
 
 

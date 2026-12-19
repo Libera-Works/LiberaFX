@@ -53,7 +53,7 @@ namespace LiberaFx.Unity
         void LeavePool()
         {
             if (resources?.poolSlot == null) return;
-            var particles = new ComputeBuffer(program.capacity, 80);
+            var particles = new ComputeBuffer(program.capacity, LiberaGpuLayout.ParticleStride);
             particles.SetData(new LiberaGpuParticle[program.capacity]);
             var custom = new ComputeBuffer(Math.Max(1, program.capacity * program.customFloatStride), 4);
             custom.SetData(new uint[custom.count]);

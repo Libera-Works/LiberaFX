@@ -5,6 +5,19 @@ const char* const kLbGpuRenderGraphBatch =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
@@ -15,16 +28,8 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
 // Registers[word * stride + particle], where stride is the kernel's thread bound.
-// The importing module declares Instructions and Registers.
+// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
 #endif
 // #265 draw batching (docs/design/draw-batching.md): the Render Graph of several effects' draws of one program, each
 // particle with its member's globals (GpuRenderGraphEval.lsl), then its position output moved by the member's origin
@@ -270,7 +275,8 @@ float LiberaMathSin(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    uint q = uint(reduced.y);
+)LFX"
+R"LFX(    uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
     if (q == 2u) return -LiberaMathKernelSin(reduced.x);
@@ -282,8 +288,7 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
@@ -513,7 +518,8 @@ uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
 float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
 float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
-float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
+)LFX"
+R"LFX(float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
 {
     if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
@@ -524,8 +530,7 @@ float LiberaGpuPow(float a, float b)
 }
 float LiberaGpuLerp(float a, float b, float amount)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
     return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuSaturate(float a) { return LiberaGpuIsFinite(a) ? clamp(a, 0.0, 1.0) : 0.0; }
@@ -718,12 +723,12 @@ void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0
         vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
         vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         float w = weights.x * weights.y * weights.z;
-        vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+)LFX"
+R"LFX(        vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
         uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
-)LFX"
-R"LFX(        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
     }
 }
 vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
@@ -860,6 +865,11 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
 #define LIBERA_IMPORT_GPUINTERPRETERCORE
 
@@ -946,7 +956,8 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
 }
 // END CurveLut
 
-uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
+)LFX"
+R"LFX(uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
 {
     uint offset = (operand & 0xffffffu) + k;
     if ((operand & 0x80000000u) != 0u) return LiberaGpuConstantWord(offset);
@@ -960,8 +971,7 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     if (operand == 0xffffffffu) return v;
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
-)LFX"
-R"LFX(    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
+    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
@@ -1199,7 +1209,8 @@ uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 // scale, quality tier + 1 and the #290 Finish State. The view rows, time and
 // projection are the dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own
 // effect space. GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
-// segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
+)LFX"
+R"LFX(// segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
 // i: the particle's row in Outputs and its register words; at: the particle in Particles and CustomData (#278: its
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
 void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier, vec2 finish)
@@ -1207,8 +1218,7 @@ void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2
     LiberaParticle p = _Particles[at];
     if (p.seedAlive.y == 0u)
     {
-)LFX"
-R"LFX(        // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)
+        // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)
         // sees size 0 there and places nothing. Live rows are unchanged.
         uint deadBase = i * pc.OutputStride;
         for (uint k = 0u; k < pc.OutputStride; ++k) _Outputs[deadBase + k]=0.0;

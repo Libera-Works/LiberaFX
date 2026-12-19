@@ -9,7 +9,7 @@ if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/GpuInterpret
     return()
 endif()
 set(LIBERAFX_GPU_REFERENCE ON)
-set(LIBERAFX_GPU_REFERENCE_SHADERS LiberaMath Random GpuSupport GpuInterpreterCore)
+set(LIBERAFX_GPU_REFERENCE_SHADERS LiberaMath Random GpuSupport GpuLayout.generated GpuInterpreterCore)
 set(LIBERAFX_GPU_REFERENCE_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated/gpu-reference")
 foreach(shader IN LISTS LIBERAFX_GPU_REFERENCE_SHADERS)
     set(source "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/${shader}.lsl")

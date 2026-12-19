@@ -7,6 +7,8 @@
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include <atomic>
 
+using liberafx::gpu::kLbGpuParticleStrideBytes;
+
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuSimulate, TEXT("LiberaFX GPU Simulate"));
 
@@ -123,8 +125,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             AddCopyBufferPass(graph, target, 0, graph.RegisterExternalBuffer(source), offset, bytes);
             return target;
         };
-        particles = copyAt(copySource->ParticleBuffer(), FRDGBufferDesc::CreateStructuredDesc(80, Capacity),
-            TEXT("LiberaGpu.InactiveParticles"), uint64(copySource->ParticleBase()) * 80, uint64(Capacity) * 80);
+        particles = copyAt(copySource->ParticleBuffer(), FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, Capacity),
+            TEXT("LiberaGpu.InactiveParticles"), uint64(copySource->ParticleBase()) * kLbGpuParticleStrideBytes, uint64(Capacity) * kLbGpuParticleStrideBytes);
         customData = copyAt(copySource->CustomBuffer(), FRDGBufferDesc::CreateStructuredDesc(4, customCount),
             TEXT("LiberaGpu.InactiveCustom"), uint64(copySource->ParticleBase()) * CustomFloatStride * 4, uint64(customCount) * 4);
         registers = copy(copySource->Registers, FRDGBufferDesc::CreateStructuredDesc(4, registerCount),
@@ -132,8 +134,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);
         resourceOwner->CustomData = graph.ConvertToExternalBuffer(customData);
         resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
-        sourceParticles = copyAt(copySource->ParticleBuffer(), FRDGBufferDesc::CreateStructuredDesc(80, Capacity),
-            TEXT("LiberaGpu.InactiveSource"), uint64(copySource->ParticleBase()) * 80, uint64(Capacity) * 80);
+        sourceParticles = copyAt(copySource->ParticleBuffer(), FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, Capacity),
+            TEXT("LiberaGpu.InactiveSource"), uint64(copySource->ParticleBase()) * kLbGpuParticleStrideBytes, uint64(Capacity) * kLbGpuParticleStrideBytes);
         identityIds = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(8, Capacity), TEXT("LiberaGpu.IdentityIds"));
         expectedBirths = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, Capacity), TEXT("LiberaGpu.ExpectedBirths"));
         receipt = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 9), TEXT("LiberaGpu.ParticleReceipt"));
@@ -190,15 +192,15 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         if (!resourceOwner->Particles)
         {
 #if WITH_DEV_AUTOMATION_TESTS
-            if (TestInitialParticles.Num() == Capacity * 80)
+            if (TestInitialParticles.Num() == int32(Capacity * kLbGpuParticleStrideBytes))
             {
-                particles = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TestParticles"), 80, Capacity,
+                particles = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TestParticles"), kLbGpuParticleStrideBytes, Capacity,
                     TestInitialParticles.GetData(), TestInitialParticles.Num());
             }
             else
 #endif
             {
-                particles = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, Capacity), TEXT("LiberaGpu.Particles"));
+                particles = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, Capacity), TEXT("LiberaGpu.Particles"));
                 AddClearUAVPass(graph, graph.CreateUAV(particles), 0);
             }
             // #225: register words (MaximumRegisters is the largest kernel's word count), word-major.
@@ -292,7 +294,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     {
         if (!resourceOwner->Events)
         {
-            events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, uint32(Capacity) * 2u), TEXT("LiberaGpu.Events"));
+            events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, uint32(Capacity) * 2u), TEXT("LiberaGpu.Events"));
             resourceOwner->Events = graph.ConvertToExternalBuffer(events);
         }
         else
@@ -302,7 +304,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     else
     {
-        events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, 1), TEXT("LiberaGpu.NoEvents"));
+        events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, 1), TEXT("LiberaGpu.NoEvents"));
     }
     AddClearUAVPass(graph, graph.CreateUAV(events), 0u); ++GLiberaGpuPasses;
     // #212: SpawnState (its initial words on the first step) and whether this step takes the Event Points: the first

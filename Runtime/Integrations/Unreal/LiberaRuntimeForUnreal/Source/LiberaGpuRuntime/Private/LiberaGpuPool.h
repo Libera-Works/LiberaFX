@@ -6,6 +6,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "RenderGraphResources.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 
 class FRDGBuilder;
 struct FLiberaGpuKernelPacket;
@@ -27,7 +28,7 @@ struct FLiberaGpuPool
     // Slots allocated (Used.Num()) and the highest used slot + 1.
     auto Slots() const -> uint32 { return uint32(Used.Num()); }
     auto End() const -> uint32;
-    auto SlotBytes() const -> uint64 { return uint64(Capacity) * 80 + uint64(CustomWords) * 4; }
+    auto SlotBytes() const -> uint64 { return uint64(Capacity) * liberafx::gpu::kLbGpuParticleStrideBytes + uint64(CustomWords) * 4; }
 };
 
 // How long an empty pool, or one used to a quarter or less, is kept before it is freed or halved.

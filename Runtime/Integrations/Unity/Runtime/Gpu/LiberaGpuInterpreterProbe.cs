@@ -29,7 +29,7 @@ namespace LiberaFx.Unity
             try
             {
                 var count = particles.Length;
-                particleBuffer = new ComputeBuffer(count, 80);
+                particleBuffer = new ComputeBuffer(count, LiberaGpuLayout.ParticleStride);
                 particleBuffer.SetData(particles);
                 custom = new ComputeBuffer(Math.Max(1, (int)(count * customStride)), 4);
                 custom.SetData(new uint[custom.count]);
@@ -42,7 +42,7 @@ namespace LiberaFx.Unity
                 mappings = new ComputeBuffer(LiberaGpuParticleRuntime.FieldMappingRowCount, 16);
                 mappings.SetData(LiberaGpuParticleRuntime.NewFieldMappings());
                 trace = new ComputeBuffer(1, 4);
-                events = new ComputeBuffer(count * 2, 80); // #175: room for packets that record Event Points
+                events = new ComputeBuffer(count * 2, LiberaGpuLayout.ParticleStride); // #175: room for packets that record Event Points
                 spawnState = new ComputeBuffer(16, 4); // #212: bound, never read (no event spawn)
                 spawnState.SetData(new uint[16]);
                 var kernel = compute.FindKernel("Simulate");

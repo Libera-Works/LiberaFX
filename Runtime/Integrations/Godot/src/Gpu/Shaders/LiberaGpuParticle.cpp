@@ -5,6 +5,19 @@ const char* const kLbGpuParticleSimulate =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
@@ -15,16 +28,8 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
 // Registers[word * stride + particle], where stride is the kernel's thread bound.
-// The importing module declares Instructions and Registers.
+// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
 #endif
 #ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
 #define LIBERA_IMPORT_WORLDFIELD_TYPES
@@ -251,7 +256,8 @@ vec2 LiberaMathSplit(float x)
 float LiberaMathFLogKernel(float x)
 {
     vec2 split = LiberaMathSplit(x);
-    float f = split.y - 1.0;
+)LFX"
+R"LFX(    float f = split.y - 1.0;
     float s = f / (2.0 + f);
     float z = s * s;
     float twoS = 2.0 * s;
@@ -265,8 +271,7 @@ float LiberaMathFLog(float x)
     if (!LiberaMathFinite(x)) return x;
     return LiberaMathFLogKernel(x);
 }
-)LFX"
-R"LFX(float LiberaMathFAtanUnit(float t)
+float LiberaMathFAtanUnit(float t)
 {
     float u = t;
     float base = 0.0;
@@ -514,7 +519,8 @@ vec3 LiberaGpuNormalize(vec3 a)
     if (!LiberaGpuIsFinite(a)) return vec3(0.0, 0.0, 0.0);
     float m = max(max(abs(a.x), abs(a.y)), abs(a.z));
     if (!(m > 0.0)) return vec3(0.0, 0.0, 0.0);
-    vec3 s = a / m;
+)LFX"
+R"LFX(    vec3 s = a / m;
     return s * inversesqrt(dot(s, s));
 }
 vec4 LiberaGpuNormalize(vec4 a)
@@ -528,8 +534,7 @@ vec4 LiberaGpuNormalize(vec4 a)
 
 float LiberaGpuAbs(float a) { return LiberaGpuIsFinite(a) ? abs(a) : 0.0; }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
-)LFX"
-R"LFX(uint LiberaGpuAbs(uint a) { return a; }
+uint LiberaGpuAbs(uint a) { return a; }
 float LiberaGpuFloor(float a) { return LiberaGpuIsFinite(a) ? floor(a) : 0.0; }
 float LiberaGpuCeil(float a) { return LiberaGpuIsFinite(a) ? ceil(a) : 0.0; }
 float LiberaGpuFrac(float a) { return LiberaGpuIsFinite(a) ? a - floor(a) : 0.0; }
@@ -723,7 +728,8 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
-    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+)LFX"
+R"LFX(    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
@@ -731,8 +737,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
-)LFX"
-R"LFX(void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
     n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
@@ -895,6 +900,11 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
 #define LIBERA_IMPORT_GPUINTERPRETERCORE
 
@@ -942,7 +952,8 @@ uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
 }
 
 // value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
-// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
+)LFX"
+R"LFX(// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
 float LiberaGpuCurveLutRound(uint value)
 {
     if (value < 16777216u) return float(value);
@@ -957,8 +968,7 @@ float LiberaGpuCurveLutRound(uint value)
     return float(mantissa) * asfloat((127u + shift) << 23u);
 }
 
-)LFX"
-R"LFX(// flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
+// flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
 // sample holds its value up to the next sample (a snapped step).
 float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
 {
@@ -1202,7 +1212,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 39u) result = uvec4(asuint(LiberaGpuTurbulence(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
     else if (op == 40u) result = asuint(vec4(LiberaGpuCurlNoise(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x)), 0.0));
     else if (op == 42u) result = uvec4(asfloat(a.x) > asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
-    else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
+)LFX"
+R"LFX(    else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     // #182 Decompose Transform: a, b, c, d = the matrix rows; aux = output.
     else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
     else return false;
@@ -1217,8 +1228,7 @@ uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
 vec3 LiberaWorldFieldFloat3(uint index)
 {
-)LFX"
-R"LFX(    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
+    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
 }
 // Rows of a 3x4 matrix at word `base` (effect-to-world at 2, world-to-effect at 14).
 vec3 LiberaWorldFieldPoint(uint base, vec3 v)
@@ -1473,7 +1483,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
-    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
+)LFX"
+R"LFX(    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
@@ -1484,8 +1495,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
-)LFX"
-R"LFX(   for (uint corner = 0u; corner < 8u; ++corner)
+   for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
         vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
@@ -1740,7 +1750,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -1752,8 +1763,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
-)LFX"
-R"LFX(            float shell = LiberaWorldFieldFloat(a + 19u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             vec3 r = p - at;
@@ -1980,7 +1990,8 @@ R"LFX(            float shell = LiberaWorldFieldFloat(a + 19u);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
-        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
+)LFX"
+R"LFX(        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
@@ -1991,8 +2002,7 @@ R"LFX(            float shell = LiberaWorldFieldFloat(a + 19u);
         distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
-)LFX"
-R"LFX(        uint mode = LiberaWorldFieldWord(d + 6u);
+        uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
         if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
@@ -2234,7 +2244,8 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
         uint table = block + LiberaPointSetWord(header + (domain == 0u ? 16u : 9u));
         uint low = 0u;
         uint high = count;
-        for (uint step = 0u; step < 32u && low < high; ++step)
+)LFX"
+R"LFX(        for (uint step = 0u; step < 32u && low < high; ++step)
         {
             uint middle = (low + high) / 2u;
             if (LiberaPointSetFloat(table + middle) > target) high = middle;
@@ -2255,8 +2266,7 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
     return vec4(float(set * 4u + domain), float(picked), u, v);
 }
 
-)LFX"
-R"LFX(vec4 LiberaPointSetLanes(uint column, uint index, uint width)
+vec4 LiberaPointSetLanes(uint column, uint index, uint width)
 {
     uint base = column + index * width;
     vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
@@ -2486,7 +2496,8 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
         if (magnitude > 0.0) value.xyz = value.xyz / magnitude;
         else if (domain == 0u) value.xyz = vec3(0.0, 1.0, 0.0);
         else
-        {
+)LFX"
+R"LFX(        {
             vec3 pa = LiberaPointSetCorner(block, header, 0u, a, 3u).xyz;
             vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
                 LiberaPointSetCorner(block, header, 0u, c, 3u).xyz - pa);
@@ -2500,8 +2511,7 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
 
 // #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
 // set has no such column), each column 4 floats a point. Triangles blend their corners, segments their two ends.
-)LFX"
-R"LFX(// Zero when the set has no such column or the Location is outside the set.
+// Zero when the set has no such column or the Location is outside the set.
 vec4 LiberaPointSetReadUser(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -2742,7 +2752,8 @@ uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a
     uint axisV = (dIndex >> 2u) & 3u;
     vec4 bounds = asfloat(immediate);
     vec2 uv = saturate((vec2(a[axisU], a[axisV]) - bounds.xy) / bounds.zw);
-    vec2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
+)LFX"
+R"LFX(    vec2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
     // SM5 cannot dynamically write a temporary's lanes in the instruction loop.
     vec3 flowVector = vec3(
         axisV == 0u ? flow.y : (axisU == 0u ? flow.x : 0.0),
@@ -2754,8 +2765,7 @@ uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
 // rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
 // (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth.
-)LFX"
-R"LFX(struct LiberaSceneHit
+struct LiberaSceneHit
 {
     vec3 surface;
     vec3 normal;
@@ -3007,7 +3017,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         p.color = vec4(1.0, 1.0, 1.0, 1.0);
         p.sizeRotation = vec4(1.0, 1.0, 0.0, 0.0);
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
-        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
+)LFX"
+R"LFX(        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
         // #212: with the GPU-decided range, SpawnState's births before this step).
         uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
         uint systemSeed = LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed);
@@ -3019,8 +3030,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     {
         if (p.seedAlive.y == 0u) return;
         if (!LiberaGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0))
-)LFX"
-R"LFX(        {
+        {
             p.seedAlive.y = 0u;
             _Particles[at]=p;
             // A death with its last values (the publisher skips a copy that is not finite, as the CPU does).
@@ -3189,6 +3199,19 @@ const char* const kLbGpuParticleClearEvents =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
@@ -3199,16 +3222,8 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
 // Registers[word * stride + particle], where stride is the kernel's thread bound.
-// The importing module declares Instructions and Registers.
+// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
 #endif
 #ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
 #define LIBERA_IMPORT_WORLDFIELD_TYPES
@@ -3435,7 +3450,8 @@ vec2 LiberaMathSplit(float x)
 float LiberaMathFLogKernel(float x)
 {
     vec2 split = LiberaMathSplit(x);
-    float f = split.y - 1.0;
+)LFX"
+R"LFX(    float f = split.y - 1.0;
     float s = f / (2.0 + f);
     float z = s * s;
     float twoS = 2.0 * s;
@@ -3449,8 +3465,7 @@ float LiberaMathFLog(float x)
     if (!LiberaMathFinite(x)) return x;
     return LiberaMathFLogKernel(x);
 }
-)LFX"
-R"LFX(float LiberaMathFAtanUnit(float t)
+float LiberaMathFAtanUnit(float t)
 {
     float u = t;
     float base = 0.0;
@@ -3698,7 +3713,8 @@ vec3 LiberaGpuNormalize(vec3 a)
     if (!LiberaGpuIsFinite(a)) return vec3(0.0, 0.0, 0.0);
     float m = max(max(abs(a.x), abs(a.y)), abs(a.z));
     if (!(m > 0.0)) return vec3(0.0, 0.0, 0.0);
-    vec3 s = a / m;
+)LFX"
+R"LFX(    vec3 s = a / m;
     return s * inversesqrt(dot(s, s));
 }
 vec4 LiberaGpuNormalize(vec4 a)
@@ -3712,8 +3728,7 @@ vec4 LiberaGpuNormalize(vec4 a)
 
 float LiberaGpuAbs(float a) { return LiberaGpuIsFinite(a) ? abs(a) : 0.0; }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
-)LFX"
-R"LFX(uint LiberaGpuAbs(uint a) { return a; }
+uint LiberaGpuAbs(uint a) { return a; }
 float LiberaGpuFloor(float a) { return LiberaGpuIsFinite(a) ? floor(a) : 0.0; }
 float LiberaGpuCeil(float a) { return LiberaGpuIsFinite(a) ? ceil(a) : 0.0; }
 float LiberaGpuFrac(float a) { return LiberaGpuIsFinite(a) ? a - floor(a) : 0.0; }
@@ -3907,7 +3922,8 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
-    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+)LFX"
+R"LFX(    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
@@ -3915,8 +3931,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
-)LFX"
-R"LFX(void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
     n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
@@ -4079,6 +4094,11 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
 #define LIBERA_IMPORT_GPUINTERPRETERCORE
 
@@ -4126,7 +4146,8 @@ uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
 }
 
 // value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
-// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
+)LFX"
+R"LFX(// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
 float LiberaGpuCurveLutRound(uint value)
 {
     if (value < 16777216u) return float(value);
@@ -4141,8 +4162,7 @@ float LiberaGpuCurveLutRound(uint value)
     return float(mantissa) * asfloat((127u + shift) << 23u);
 }
 
-)LFX"
-R"LFX(// flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
+// flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
 // sample holds its value up to the next sample (a snapped step).
 float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
 {
@@ -4386,7 +4406,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 39u) result = uvec4(asuint(LiberaGpuTurbulence(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
     else if (op == 40u) result = asuint(vec4(LiberaGpuCurlNoise(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x)), 0.0));
     else if (op == 42u) result = uvec4(asfloat(a.x) > asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
-    else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
+)LFX"
+R"LFX(    else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     // #182 Decompose Transform: a, b, c, d = the matrix rows; aux = output.
     else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
     else return false;
@@ -4401,8 +4422,7 @@ uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
 vec3 LiberaWorldFieldFloat3(uint index)
 {
-)LFX"
-R"LFX(    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
+    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
 }
 // Rows of a 3x4 matrix at word `base` (effect-to-world at 2, world-to-effect at 14).
 vec3 LiberaWorldFieldPoint(uint base, vec3 v)
@@ -4657,7 +4677,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
-    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
+)LFX"
+R"LFX(    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
@@ -4668,8 +4689,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
-)LFX"
-R"LFX(   for (uint corner = 0u; corner < 8u; ++corner)
+   for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
         vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
@@ -4924,7 +4944,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -4936,8 +4957,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
-)LFX"
-R"LFX(            float shell = LiberaWorldFieldFloat(a + 19u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             vec3 r = p - at;
@@ -5164,7 +5184,8 @@ R"LFX(            float shell = LiberaWorldFieldFloat(a + 19u);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
-        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
+)LFX"
+R"LFX(        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
@@ -5175,8 +5196,7 @@ R"LFX(            float shell = LiberaWorldFieldFloat(a + 19u);
         distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
-)LFX"
-R"LFX(        uint mode = LiberaWorldFieldWord(d + 6u);
+        uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
         if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
@@ -5418,7 +5438,8 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
         uint table = block + LiberaPointSetWord(header + (domain == 0u ? 16u : 9u));
         uint low = 0u;
         uint high = count;
-        for (uint step = 0u; step < 32u && low < high; ++step)
+)LFX"
+R"LFX(        for (uint step = 0u; step < 32u && low < high; ++step)
         {
             uint middle = (low + high) / 2u;
             if (LiberaPointSetFloat(table + middle) > target) high = middle;
@@ -5439,8 +5460,7 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
     return vec4(float(set * 4u + domain), float(picked), u, v);
 }
 
-)LFX"
-R"LFX(vec4 LiberaPointSetLanes(uint column, uint index, uint width)
+vec4 LiberaPointSetLanes(uint column, uint index, uint width)
 {
     uint base = column + index * width;
     vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
@@ -5670,7 +5690,8 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
         if (magnitude > 0.0) value.xyz = value.xyz / magnitude;
         else if (domain == 0u) value.xyz = vec3(0.0, 1.0, 0.0);
         else
-        {
+)LFX"
+R"LFX(        {
             vec3 pa = LiberaPointSetCorner(block, header, 0u, a, 3u).xyz;
             vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
                 LiberaPointSetCorner(block, header, 0u, c, 3u).xyz - pa);
@@ -5684,8 +5705,7 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
 
 // #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
 // set has no such column), each column 4 floats a point. Triangles blend their corners, segments their two ends.
-)LFX"
-R"LFX(// Zero when the set has no such column or the Location is outside the set.
+// Zero when the set has no such column or the Location is outside the set.
 vec4 LiberaPointSetReadUser(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -5926,7 +5946,8 @@ uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a
     uint axisV = (dIndex >> 2u) & 3u;
     vec4 bounds = asfloat(immediate);
     vec2 uv = saturate((vec2(a[axisU], a[axisV]) - bounds.xy) / bounds.zw);
-    vec2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
+)LFX"
+R"LFX(    vec2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
     // SM5 cannot dynamically write a temporary's lanes in the instruction loop.
     vec3 flowVector = vec3(
         axisV == 0u ? flow.y : (axisU == 0u ? flow.x : 0.0),
@@ -5938,8 +5959,7 @@ uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
 // rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
 // (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth.
-)LFX"
-R"LFX(struct LiberaSceneHit
+struct LiberaSceneHit
 {
     vec3 surface;
     vec3 normal;
@@ -6191,7 +6211,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         p.color = vec4(1.0, 1.0, 1.0, 1.0);
         p.sizeRotation = vec4(1.0, 1.0, 0.0, 0.0);
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
-        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
+)LFX"
+R"LFX(        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
         // #212: with the GPU-decided range, SpawnState's births before this step).
         uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
         uint systemSeed = LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed);
@@ -6203,8 +6224,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     {
         if (p.seedAlive.y == 0u) return;
         if (!LiberaGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0))
-)LFX"
-R"LFX(        {
+        {
             p.seedAlive.y = 0u;
             _Particles[at]=p;
             // A death with its last values (the publisher skips a copy that is not finite, as the CPU does).
@@ -6373,6 +6393,19 @@ const char* const kLbGpuParticlePrepareSpawn =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
@@ -6383,16 +6416,8 @@ layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
 // Registers[word * stride + particle], where stride is the kernel's thread bound.
-// The importing module declares Instructions and Registers.
+// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
 #endif
 #ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
 #define LIBERA_IMPORT_WORLDFIELD_TYPES
@@ -6619,7 +6644,8 @@ vec2 LiberaMathSplit(float x)
 float LiberaMathFLogKernel(float x)
 {
     vec2 split = LiberaMathSplit(x);
-    float f = split.y - 1.0;
+)LFX"
+R"LFX(    float f = split.y - 1.0;
     float s = f / (2.0 + f);
     float z = s * s;
     float twoS = 2.0 * s;
@@ -6633,8 +6659,7 @@ float LiberaMathFLog(float x)
     if (!LiberaMathFinite(x)) return x;
     return LiberaMathFLogKernel(x);
 }
-)LFX"
-R"LFX(float LiberaMathFAtanUnit(float t)
+float LiberaMathFAtanUnit(float t)
 {
     float u = t;
     float base = 0.0;
@@ -6882,7 +6907,8 @@ vec3 LiberaGpuNormalize(vec3 a)
     if (!LiberaGpuIsFinite(a)) return vec3(0.0, 0.0, 0.0);
     float m = max(max(abs(a.x), abs(a.y)), abs(a.z));
     if (!(m > 0.0)) return vec3(0.0, 0.0, 0.0);
-    vec3 s = a / m;
+)LFX"
+R"LFX(    vec3 s = a / m;
     return s * inversesqrt(dot(s, s));
 }
 vec4 LiberaGpuNormalize(vec4 a)
@@ -6896,8 +6922,7 @@ vec4 LiberaGpuNormalize(vec4 a)
 
 float LiberaGpuAbs(float a) { return LiberaGpuIsFinite(a) ? abs(a) : 0.0; }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
-)LFX"
-R"LFX(uint LiberaGpuAbs(uint a) { return a; }
+uint LiberaGpuAbs(uint a) { return a; }
 float LiberaGpuFloor(float a) { return LiberaGpuIsFinite(a) ? floor(a) : 0.0; }
 float LiberaGpuCeil(float a) { return LiberaGpuIsFinite(a) ? ceil(a) : 0.0; }
 float LiberaGpuFrac(float a) { return LiberaGpuIsFinite(a) ? a - floor(a) : 0.0; }
@@ -7091,7 +7116,8 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
-    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+)LFX"
+R"LFX(    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
@@ -7099,8 +7125,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
-)LFX"
-R"LFX(void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
     n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
@@ -7263,6 +7288,11 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
 #define LIBERA_IMPORT_GPUINTERPRETERCORE
 
@@ -7310,7 +7340,8 @@ uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
 }
 
 // value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
-// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
+)LFX"
+R"LFX(// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
 float LiberaGpuCurveLutRound(uint value)
 {
     if (value < 16777216u) return float(value);
@@ -7325,8 +7356,7 @@ float LiberaGpuCurveLutRound(uint value)
     return float(mantissa) * asfloat((127u + shift) << 23u);
 }
 
-)LFX"
-R"LFX(// flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
+// flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
 // sample holds its value up to the next sample (a snapped step).
 float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
 {
@@ -7570,7 +7600,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 39u) result = uvec4(asuint(LiberaGpuTurbulence(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
     else if (op == 40u) result = asuint(vec4(LiberaGpuCurlNoise(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x)), 0.0));
     else if (op == 42u) result = uvec4(asfloat(a.x) > asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
-    else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
+)LFX"
+R"LFX(    else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     // #182 Decompose Transform: a, b, c, d = the matrix rows; aux = output.
     else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
     else return false;
@@ -7585,8 +7616,7 @@ uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
 vec3 LiberaWorldFieldFloat3(uint index)
 {
-)LFX"
-R"LFX(    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
+    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
 }
 // Rows of a 3x4 matrix at word `base` (effect-to-world at 2, world-to-effect at 14).
 vec3 LiberaWorldFieldPoint(uint base, vec3 v)
@@ -7841,7 +7871,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
-    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
+)LFX"
+R"LFX(    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
@@ -7852,8 +7883,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
-)LFX"
-R"LFX(   for (uint corner = 0u; corner < 8u; ++corner)
+   for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
         vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
@@ -8108,7 +8138,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -8120,8 +8151,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
-)LFX"
-R"LFX(            float shell = LiberaWorldFieldFloat(a + 19u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
             vec3 r = p - at;
@@ -8348,7 +8378,8 @@ R"LFX(            float shell = LiberaWorldFieldFloat(a + 19u);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
-        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
+)LFX"
+R"LFX(        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
@@ -8359,8 +8390,7 @@ R"LFX(            float shell = LiberaWorldFieldFloat(a + 19u);
         distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
-)LFX"
-R"LFX(        uint mode = LiberaWorldFieldWord(d + 6u);
+        uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
         if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
@@ -8602,7 +8632,8 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
         uint table = block + LiberaPointSetWord(header + (domain == 0u ? 16u : 9u));
         uint low = 0u;
         uint high = count;
-        for (uint step = 0u; step < 32u && low < high; ++step)
+)LFX"
+R"LFX(        for (uint step = 0u; step < 32u && low < high; ++step)
         {
             uint middle = (low + high) / 2u;
             if (LiberaPointSetFloat(table + middle) > target) high = middle;
@@ -8623,8 +8654,7 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
     return vec4(float(set * 4u + domain), float(picked), u, v);
 }
 
-)LFX"
-R"LFX(vec4 LiberaPointSetLanes(uint column, uint index, uint width)
+vec4 LiberaPointSetLanes(uint column, uint index, uint width)
 {
     uint base = column + index * width;
     vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
@@ -8854,7 +8884,8 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
         if (magnitude > 0.0) value.xyz = value.xyz / magnitude;
         else if (domain == 0u) value.xyz = vec3(0.0, 1.0, 0.0);
         else
-        {
+)LFX"
+R"LFX(        {
             vec3 pa = LiberaPointSetCorner(block, header, 0u, a, 3u).xyz;
             vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
                 LiberaPointSetCorner(block, header, 0u, c, 3u).xyz - pa);
@@ -8868,8 +8899,7 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
 
 // #107 user column k (runtime attribute 8 + k) at a Location: header word 24 points at a table of 16 offsets (0 = the
 // set has no such column), each column 4 floats a point. Triangles blend their corners, segments their two ends.
-)LFX"
-R"LFX(// Zero when the set has no such column or the Location is outside the set.
+// Zero when the set has no such column or the Location is outside the set.
 vec4 LiberaPointSetReadUser(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -9110,7 +9140,8 @@ uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a
     uint axisV = (dIndex >> 2u) & 3u;
     vec4 bounds = asfloat(immediate);
     vec2 uv = saturate((vec2(a[axisU], a[axisV]) - bounds.xy) / bounds.zw);
-    vec2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
+)LFX"
+R"LFX(    vec2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
     // SM5 cannot dynamically write a temporary's lanes in the instruction loop.
     vec3 flowVector = vec3(
         axisV == 0u ? flow.y : (axisU == 0u ? flow.x : 0.0),
@@ -9122,8 +9153,7 @@ uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
 // rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
 // (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth.
-)LFX"
-R"LFX(struct LiberaSceneHit
+struct LiberaSceneHit
 {
     vec3 surface;
     vec3 normal;
@@ -9375,7 +9405,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         p.color = vec4(1.0, 1.0, 1.0, 1.0);
         p.sizeRotation = vec4(1.0, 1.0, 0.0, 0.0);
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
-        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
+)LFX"
+R"LFX(        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
         // #212: with the GPU-decided range, SpawnState's births before this step).
         uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
         uint systemSeed = LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed);
@@ -9387,8 +9418,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     {
         if (p.seedAlive.y == 0u) return;
         if (!LiberaGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0))
-)LFX"
-R"LFX(        {
+        {
             p.seedAlive.y = 0u;
             _Particles[at]=p;
             // A death with its last values (the publisher skips a copy that is not finite, as the CPU does).

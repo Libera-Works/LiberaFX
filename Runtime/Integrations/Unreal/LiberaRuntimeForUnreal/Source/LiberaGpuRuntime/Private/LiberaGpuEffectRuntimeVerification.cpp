@@ -2,6 +2,10 @@
 #include "LiberaGpuState.h"
 #include "RenderTargetPool.h"
 
+using liberafx::gpu::kLbGpuParticleAliveOffset;
+using liberafx::gpu::kLbGpuParticleCustom2Offset;
+using liberafx::gpu::kLbGpuParticleStrideBytes;
+
 bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback)
 {
     if (RHIGetInterfaceType() != ERHIInterfaceType::D3D12)
@@ -55,7 +59,7 @@ bool ULiberaGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& b
     }
     auto state = State;
     count = FMath::Clamp(count, 1, int32(state->Capacity));
-    bytes.SetNumZeroed(count * 80);
+    bytes.SetNumZeroed(count * kLbGpuParticleStrideBytes);
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuTestParticleReadback)([state, &bytes, &copied](FRHICommandListImmediate& commandList)
     {
@@ -228,7 +232,7 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
     auto state = State;
     auto sampleCount = FMath::Min(state->Capacity, 32);
     TArray<uint8> bytes;
-    bytes.SetNumZeroed(sampleCount * 80);
+    bytes.SetNumZeroed(sampleCount * kLbGpuParticleStrideBytes);
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuDevelopmentReadback)([state, &bytes, &copied](FRHICommandListImmediate& commandList)
     {
@@ -275,14 +279,14 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
     for (auto i = 0; i < sampleCount; ++i)
     {
         uint32 live = 0;
-        FMemory::Memcpy(&live, bytes.GetData() + i * 80 + 68, sizeof(live));
+        FMemory::Memcpy(&live, bytes.GetData() + i * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset, sizeof(live));
         if (live == 0) continue;
         ++alive;
-        if (alive == 1) FMemory::Memcpy(&firstCustom2, bytes.GetData() + i * 80 + 76, sizeof(firstCustom2));
+        if (alive == 1) FMemory::Memcpy(&firstCustom2, bytes.GetData() + i * kLbGpuParticleStrideBytes + kLbGpuParticleCustom2Offset, sizeof(firstCustom2));
         for (auto offset = 0; offset < 64; offset += 4)
         {
             uint32 bits = 0;
-            FMemory::Memcpy(&bits, bytes.GetData() + i * 80 + offset, sizeof(bits));
+            FMemory::Memcpy(&bits, bytes.GetData() + i * kLbGpuParticleStrideBytes + offset, sizeof(bits));
             if ((bits & 0x7f800000u) == 0x7f800000u)
             {
                 report = TEXT("GPU readback contained a nonfinite live particle.");

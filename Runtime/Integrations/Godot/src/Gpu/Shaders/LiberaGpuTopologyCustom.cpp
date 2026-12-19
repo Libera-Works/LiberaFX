@@ -5,6 +5,19 @@ const char* const kLbGpuTopologyCustomRank =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
@@ -15,16 +28,8 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
 // Registers[word * stride + particle], where stride is the kernel's thread bound.
-// The importing module declares Instructions and Registers.
+// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
 #endif
 // Custom Topology on GPU particles (custom-topology-plan): the GPU twin of
 // Runtime/Core/LbRibbonTopologyCustom.cpp. Index is the birth rank among the live particles
@@ -272,7 +277,8 @@ float LiberaMathKernelSin(float r)
     float z = r * r;
     return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
-float LiberaMathKernelCos(float r)
+)LFX"
+R"LFX(float LiberaMathKernelCos(float r)
 {
     float z = r * r;
     return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
@@ -285,8 +291,7 @@ float LiberaMathSin(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
     return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
@@ -522,14 +527,14 @@ float LiberaGpuRound(float a)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
+)LFX"
+R"LFX(float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
 float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
 float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
     if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
@@ -727,12 +732,12 @@ void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0
     for (int corner = 0; corner < 8; corner++)
     {
         ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
-        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+)LFX"
+R"LFX(        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
         vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         float w = weights.x * weights.y * weights.z;
         vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
-)LFX"
-R"LFX(        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
@@ -872,6 +877,11 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
 #define LIBERA_IMPORT_GPUINTERPRETERCORE
 
@@ -950,7 +960,8 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     if ((flags >> 24u) != 0u && fraction < 256u)
     {
         uint markers = first + ((samples * bits + 31u) >> 5u);
-        if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
+)LFX"
+R"LFX(        if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
     uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
         LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
@@ -965,8 +976,7 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
     return _Registers[offset * stride + particle];
 }
 
-)LFX"
-R"LFX(// The lanes of an operand (the rest zero); a missing operand is zero.
+// The lanes of an operand (the rest zero); a missing operand is zero.
 uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
 {
     uvec4 v = uvec4(0u, 0u, 0u, 0u);
@@ -1203,7 +1213,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // together shrink proportionally. fallback is the U of a zero-length strip.
 float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
-    if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
+)LFX"
+R"LFX(    if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
@@ -1219,8 +1230,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 #endif
 
@@ -1425,6 +1435,19 @@ const char* const kLbGpuTopologyCustomEvaluate =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
@@ -1435,16 +1458,8 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
 // Registers[word * stride + particle], where stride is the kernel's thread bound.
-// The importing module declares Instructions and Registers.
+// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
 #endif
 // Custom Topology on GPU particles (custom-topology-plan): the GPU twin of
 // Runtime/Core/LbRibbonTopologyCustom.cpp. Index is the birth rank among the live particles
@@ -1692,7 +1707,8 @@ float LiberaMathKernelSin(float r)
     float z = r * r;
     return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
-float LiberaMathKernelCos(float r)
+)LFX"
+R"LFX(float LiberaMathKernelCos(float r)
 {
     float z = r * r;
     return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
@@ -1705,8 +1721,7 @@ float LiberaMathSin(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
     return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
@@ -1942,14 +1957,14 @@ float LiberaGpuRound(float a)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
+)LFX"
+R"LFX(float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
 float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
 float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
     if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
@@ -2147,12 +2162,12 @@ void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0
     for (int corner = 0; corner < 8; corner++)
     {
         ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
-        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+)LFX"
+R"LFX(        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
         vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         float w = weights.x * weights.y * weights.z;
         vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
-)LFX"
-R"LFX(        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
@@ -2292,6 +2307,11 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
 #define LIBERA_IMPORT_GPUINTERPRETERCORE
 
@@ -2370,7 +2390,8 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     if ((flags >> 24u) != 0u && fraction < 256u)
     {
         uint markers = first + ((samples * bits + 31u) >> 5u);
-        if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
+)LFX"
+R"LFX(        if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
     uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
         LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
@@ -2385,8 +2406,7 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
     return _Registers[offset * stride + particle];
 }
 
-)LFX"
-R"LFX(// The lanes of an operand (the rest zero); a missing operand is zero.
+// The lanes of an operand (the rest zero); a missing operand is zero.
 uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
 {
     uvec4 v = uvec4(0u, 0u, 0u, 0u);
@@ -2623,7 +2643,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // together shrink proportionally. fallback is the U of a zero-length strip.
 float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
-    if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
+)LFX"
+R"LFX(    if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
@@ -2639,8 +2660,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 #endif
 
@@ -2845,6 +2865,19 @@ const char* const kLbGpuTopologyCustomBuild =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
@@ -2855,16 +2888,8 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
 // Registers[word * stride + particle], where stride is the kernel's thread bound.
-// The importing module declares Instructions and Registers.
+// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-struct LiberaParticle
-{
-    vec4 positionAge;
-    vec4 velocityLifetime;
-    vec4 color;
-    vec4 sizeRotation;
-    uvec4 seedAlive;
-};
 #endif
 // Custom Topology on GPU particles (custom-topology-plan): the GPU twin of
 // Runtime/Core/LbRibbonTopologyCustom.cpp. Index is the birth rank among the live particles
@@ -3112,7 +3137,8 @@ float LiberaMathKernelSin(float r)
     float z = r * r;
     return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
-float LiberaMathKernelCos(float r)
+)LFX"
+R"LFX(float LiberaMathKernelCos(float r)
 {
     float z = r * r;
     return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
@@ -3125,8 +3151,7 @@ float LiberaMathSin(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
     return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
@@ -3362,14 +3387,14 @@ float LiberaGpuRound(float a)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
+)LFX"
+R"LFX(float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
 float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
 float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
     if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
@@ -3567,12 +3592,12 @@ void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0
     for (int corner = 0; corner < 8; corner++)
     {
         ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
-        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+)LFX"
+R"LFX(        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
         vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         float w = weights.x * weights.y * weights.z;
         vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
-)LFX"
-R"LFX(        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
         LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
@@ -3712,6 +3737,11 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED
+
+#endif
+
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
 #define LIBERA_IMPORT_GPUINTERPRETERCORE
 
@@ -3790,7 +3820,8 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     if ((flags >> 24u) != 0u && fraction < 256u)
     {
         uint markers = first + ((samples * bits + 31u) >> 5u);
-        if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
+)LFX"
+R"LFX(        if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
     uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
         LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
@@ -3805,8 +3836,7 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
     return _Registers[offset * stride + particle];
 }
 
-)LFX"
-R"LFX(// The lanes of an operand (the rest zero); a missing operand is zero.
+// The lanes of an operand (the rest zero); a missing operand is zero.
 uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
 {
     uvec4 v = uvec4(0u, 0u, 0u, 0u);
@@ -4043,7 +4073,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // together shrink proportionally. fallback is the U of a zero-length strip.
 float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
-    if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
+)LFX"
+R"LFX(    if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
@@ -4059,8 +4090,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 #endif
 
