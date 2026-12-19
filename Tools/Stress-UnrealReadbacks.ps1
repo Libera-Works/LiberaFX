@@ -17,7 +17,8 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path $Package)) { throw "No package: $Package" }
 $runner = Join-Path $PSScriptRoot '../.agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1'
-$arguments = "-LiberaPerViewPackage=`"$Package`" -LiberaPerViewViews=$Views -LiberaPerViewRepeats=$Repeats $Extra"
+# The leading space keeps pwsh from reading "-Name=G:..." as a parameter of the runner.
+$arguments = " -LiberaPerViewPackage=`"$Package`" -LiberaPerViewViews=$Views -LiberaPerViewRepeats=$Repeats $Extra"
 $failed = 0
 foreach ($run in 1..$Runs) {
     $folder = Join-Path $Output $run
@@ -27,6 +28,7 @@ foreach ($run in 1..$Runs) {
         -Filter 'Libera.Runtime.Benchmark.PerView' -NotTiming -Extra $arguments *> (Join-Path $folder 'run.txt')
     $code = $LASTEXITCODE
     if ($code) { $failed++ }
+    if (-not (Test-Path (Join-Path $folder 'ue.log'))) { throw "Run ${run}: the editor did not start, see $folder\run.txt" }
     $log = Join-Path $folder 'ue.log'
     $why = if ($code -and (Test-Path $log)) { (Select-String $log -Pattern 'appError called: [^\[]*|Unhandled Exception: .*' | Select-Object -First 1).Matches.Value }
     Write-Host "run ${run}: exit $code $why"
