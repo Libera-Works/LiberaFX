@@ -313,6 +313,11 @@ internal static class SpawnableHierarchyTests
             rate = 0,
             burst = 3
         });
+        // The same effect with an Output Signal in its Update stage, for the particle event queue of a nested scope.
+        Write("nested-cpu-events", CreateCpuOnlyRetentionFixture(outputSignal: true).Graph, new
+        {
+            outputSignalId = Id("40000000-0000-4000-8000-000000000010"), burst = 3
+        });
 
         void Write(string name, GraphSnapshot graph, object scenario)
         {
@@ -508,7 +513,7 @@ internal static class SpawnableHierarchyTests
             child.Id, childInput.Id, childOutput.Id);
     }
 
-    private static CpuOnlyRetentionFixture CreateCpuOnlyRetentionFixture()
+    private static CpuOnlyRetentionFixture CreateCpuOnlyRetentionFixture(bool outputSignal = false)
     {
         var rootStart = Node("OnStart", Id("40000000-0000-4000-8000-000000000001"));
         var parentStart = Node("OnStart", Id("40000000-0000-4000-8000-000000000003"));
@@ -544,12 +549,26 @@ internal static class SpawnableHierarchyTests
                     new(velocity.Id, setLife.Id, "signal", "then")]
             }
         };
+        var updateStage = stableChild.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        if (outputSignal)
+        {
+            var output = Node("CpuParticleOutputSignal", Id("40000000-0000-4000-8000-000000000010"));
+            var moved = updateStage.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+            updateStage = updateStage with
+            {
+                ChildGraph = updateStage.ChildGraph with
+                {
+                    Nodes = [.. updateStage.ChildGraph.Nodes, output],
+                    Connections = [.. updateStage.ChildGraph.Connections, new(moved.Id, output.Id, SourcePortId: "then")]
+                }
+            };
+        }
         cpuSystem = cpuSystem with
         {
             ChildGraph = stableChild with
             {
-                Nodes = stableChild.Nodes.Select(node =>
-                    node.Id == spawnStage.Id ? spawnStage : node).ToArray()
+                Nodes = stableChild.Nodes.Select(node => node.Id == spawnStage.Id ? spawnStage
+                    : node.Id == updateStage.Id ? updateStage : node).ToArray()
             }
         };
         var child = Node("SpawnableGroup", Id("40000000-0000-4000-8000-000000000005"),

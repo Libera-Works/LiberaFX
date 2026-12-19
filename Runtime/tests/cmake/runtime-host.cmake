@@ -47,7 +47,7 @@ if(LIBERAFX_BUILD_INTEROP)
 endif()
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     if(LIBERAFX_BUILD_INTEROP)
-        set_tests_properties(liberafx_interop_scoped_termination_tests PROPERTIES ENVIRONMENT "LIBERAFX_FORCE_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fireworks;LIBERAFX_ROOT_CPU_FIXTURE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/cpu/cpu-particles.lfxp;LIBERAFX_SCOPED_CPU_FIXTURE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/nested-cpu-only-retention.lfxp")
+        set_tests_properties(liberafx_interop_scoped_termination_tests PROPERTIES ENVIRONMENT "LIBERAFX_FORCE_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fireworks;LIBERAFX_ROOT_CPU_FIXTURE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/cpu/cpu-particles.lfxp;LIBERAFX_SCOPED_CPU_FIXTURE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/hier-extra/nested-cpu-events.lfxp")
         # #145: a reused pooled host equals a fresh one (wf/, cpu/ and point-set/ fixtures).
         set_tests_properties(liberafx_interop_host_pool_tests PROPERTIES ENVIRONMENT "LIBERAFX_POOL_REUSE_FIXTURE_ROOT=${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
     endif()
