@@ -117,10 +117,10 @@ func run() -> void:
 				await sheet_defaults(renderer, " (CPU instances)")
 				hook("_test_set_cpu_sprites_on_gpu", true)
 	for renderer in ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"]:
-		if compatibility: # its Procedural Materials need a RenderingDevice
+		if compatibility and renderer.begins_with("gpu"):
 			continue
 		await particle_color(renderer, "")
-		if renderer.begins_with("cpu"):
+		if renderer.begins_with("cpu") and not compatibility:
 			hook("_test_set_cpu_sprites_on_gpu", false)
 			await particle_color(renderer, " (CPU instances)")
 			hook("_test_set_cpu_sprites_on_gpu", true)

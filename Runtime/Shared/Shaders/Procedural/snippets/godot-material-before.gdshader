@@ -2,6 +2,10 @@ uniform sampler2D pixel_program : filter_nearest, repeat_disable;
 uniform int pixel_count=0;
 uniform int pixel_output=0;
 uniform float pixel_time=0.0;
+// #300: a draw of several effects defines it before this text, to read each particle's own time.
+#ifndef LIBERA_PIXEL_TIME
+#define LIBERA_PIXEL_TIME pixel_time
+#endif
 uniform float pixel_emission=1.0;
 uniform sampler2D _Texture0 : filter_linear, repeat_enable;
 uniform sampler2D _Texture1 : filter_linear, repeat_enable;

@@ -30,8 +30,12 @@ public:
     // A Procedural Material's blend (1 additive) and sidedness in a scope.
     auto resolveMaterialFormat(const std::uint8_t* container, std::uint64_t instance, const std::string& resourceId,
         int& blend, bool& doubleSided, bool* readsLodFade = nullptr) const -> bool;
+    // particleTime: the draw carries the local time in its particle values, not in the material, so effects of any age draw
+    // with equal materials (#300); it gets the time to write there.
     auto bindMaterial(const std::uint8_t* container, std::uint64_t instance,
-        const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material) const -> bool;
+        const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material, float* particleTime = nullptr) const -> bool;
+    // Tests set it false to compare with the time as a material parameter.
+    static inline bool timePerParticle = true;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

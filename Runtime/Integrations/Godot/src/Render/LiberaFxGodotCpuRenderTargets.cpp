@@ -51,6 +51,7 @@ void PackageRenderRenderer::submitCpuRenderTarget(const CpuParticleDraw& draw, C
     if (!draw.proceduralMaterial.empty())
     {
         render_targets::readMaterialBinding(renderable.spriteMaterial, sprites.material);
+        sprites.material.time = renderable.localTime; // #300: not in the material
         if (renderable.particleMaterialTexture.is_valid()) sprites.material.values = renderable.particleMaterialTexture->get_rid();
         if (extraCount && renderable.particleExtraTexture.is_valid())
         {
@@ -96,6 +97,7 @@ void PackageRenderRenderer::submitCpuRenderTargetGpu(const CpuParticleDraw& draw
     if (!draw.proceduralMaterial.empty())
     {
         render_targets::readMaterialBinding(renderable.spriteMaterial, sprites.material);
+        sprites.material.time = renderable.localTime; // #300: not in the material
         if (renderable.particleMaterialTexture.is_valid()) sprites.material.values = renderable.particleMaterialTexture->get_rid();
         if (extraCount && renderable.particleExtraTexture.is_valid())
         {

@@ -47,25 +47,11 @@ auto perDraw(const godot::StringName& name) -> bool
     return false;
 }
 
-// Parameters that change every frame (a Procedural Material's time): members batch while they agree, and a batch's
-// resources stay with it while they advance (its slot key leaves them out); copied to the batch material each build.
-auto volatileParameter(const godot::StringName& name) -> bool
+// The parameters a shader's key reads (not the per-draw ones). Read from the shader once (its uniform list is built per
+// call: a dictionary per uniform); a shader's code does not change once LIBERA FX made it, and a RID id is never reused.
+auto keyParameters(const godot::Ref<godot::Shader>& shader) -> const std::vector<godot::StringName>&
 {
-    static const godot::StringName time("pixel_time");
-    return name == time;
-}
-
-// A shader's parameters the key reads (not the per-draw ones), and which of them change every frame. Read from the shader
-// once (its uniform list is built per call: a dictionary per uniform); a shader's code does not change once LIBERA FX made
-// it, and a RID id is never reused.
-struct KeyParameter final {
-    godot::StringName name;
-    bool everyFrame = false;
-};
-
-auto keyParameters(const godot::Ref<godot::Shader>& shader) -> const std::vector<KeyParameter>&
-{
-    static std::unordered_map<std::uint64_t, std::vector<KeyParameter>> cache;
+    static std::unordered_map<std::uint64_t, std::vector<godot::StringName>> cache;
     auto& names = cache[shader->get_rid().get_id()];
     if (names.empty())
     {
@@ -73,42 +59,32 @@ auto keyParameters(const godot::Ref<godot::Shader>& shader) -> const std::vector
         for (auto index = 0; index < uniforms.size(); ++index)
         {
             const auto name = godot::StringName(godot::Dictionary(uniforms[index]).get("name", godot::String{}));
-            if (!perDraw(name)) names.push_back({name, volatileParameter(name)});
+            if (!perDraw(name)) names.push_back(name);
         }
-        if (names.empty()) names.push_back({godot::StringName(), false}); // cached as "none"
+        if (names.empty()) names.push_back(godot::StringName()); // cached as "none"
     }
     return names;
 }
 
 // The shader and every parameter value but the per-draw ones: two members draw alike exactly when these agree (a
-// texture or resource by identity; shared constant procedural resources are one object, #265). slot leaves out the
-// parameters that change every frame (volatileParameter), so a batch keeps its resources while its time advances.
-void materialHashes(const godot::Ref<godot::ShaderMaterial>& material, std::uint64_t& all, std::uint64_t& slot)
+// texture or resource by identity; shared constant procedural resources are one object, #265). A Procedural Material's
+// local time is not among them: each particle carries its effect's (#300), so effects of any age agree.
+auto materialHash(const godot::Ref<godot::ShaderMaterial>& material) -> std::uint64_t
 {
-    all = slot = 0;
-    if (material.is_null()) return;
+    if (material.is_null()) return 0;
     auto hash = std::uint64_t{0x51ed27ull};
     const auto shader = material->get_shader();
     hash = mix(hash, shader.is_valid() ? shader->get_rid().get_id() : 0);
     hash = mix(hash, static_cast<std::uint64_t>(material->get_render_priority() + 1024));
-    all = slot = hash;
-    if (shader.is_null()) return;
-    for (const auto& parameter : keyParameters(shader))
+    if (shader.is_null()) return hash;
+    for (const auto& name : keyParameters(shader))
     {
-        if (parameter.name.is_empty()) continue;
-        const auto value = material->get_shader_parameter(parameter.name);
-        const auto bits = mix(parameter.name.hash(), value.get_type() == godot::Variant::OBJECT ?
-            reinterpret_cast<std::uintptr_t>(static_cast<godot::Object*>(value)) : static_cast<std::uint64_t>(value.hash()));
-        all = mix(all, bits);
-        if (!parameter.everyFrame) slot = mix(slot, bits);
+        if (name.is_empty()) continue;
+        const auto value = material->get_shader_parameter(name);
+        hash = mix(hash, mix(name.hash(), value.get_type() == godot::Variant::OBJECT ?
+            reinterpret_cast<std::uintptr_t>(static_cast<godot::Object*>(value)) : static_cast<std::uint64_t>(value.hash())));
     }
-}
-
-auto materialHash(const godot::Ref<godot::ShaderMaterial>& material) -> std::uint64_t
-{
-    auto all = std::uint64_t{}, slot = std::uint64_t{};
-    materialHashes(material, all, slot);
-    return all;
+    return hash;
 }
 
 struct Batch final {
@@ -212,12 +188,12 @@ Collect::~Collect()
 void keys(Member& member, bool parameters)
 {
     auto hash = member.sprites ? member.sprites->chainHash() : 0;
-    auto all = std::uint64_t{}, slot = std::uint64_t{};
-    if (parameters) materialHashes(member.material, all, slot);
+    auto material = std::uint64_t{};
+    if (parameters) material = materialHash(member.material);
     else if (member.material.is_valid()) // the shader and priority only: what tells members apart without reading values
     {
         const auto shader = member.material->get_shader();
-        all = slot = mix(shader.is_valid() ? shader->get_rid().get_id() : 0,
+        material = mix(shader.is_valid() ? shader->get_rid().get_id() : 0,
             static_cast<std::uint64_t>(member.material->get_render_priority() + 1024));
     }
     hash = mix(hash, (member.procedural ? 2u : 0u) | (std::uint64_t{member.extraCount} << 8));
@@ -232,9 +208,8 @@ void keys(Member& member, bool parameters)
         for (auto row = 0; row < 3; ++row) hash = mixBytes(hash, member.frame->instanceRows.data() + row * 4, 3 * sizeof(float));
         hash = mixBytes(hash, member.frame->projection.data(), sizeof(float) * 4);
     }
-    const auto key = mix(hash, all), slotKey = mix(hash, slot);
+    const auto key = mix(hash, material);
     member.key = key == 0 ? 1 : key;
-    member.slot = slotKey == 0 ? 1 : slotKey;
 }
 
 void submit(const std::shared_ptr<Member>& member)
@@ -341,21 +316,8 @@ void flush(const void* worldKey)
         members.erase(std::remove_if(members.begin(), members.end(), [](const auto& member) { return member->drew; }), members.end());
         it = members.empty() ? groups.erase(it) : std::next(it);
     }
-    // Each group's batch slot: its members' key without the per-frame parameters (and the 1 km part), so a batch keeps
-    // its resources while its time advances; groups that share one take the next free slot.
-    std::map<std::uint64_t, std::uint64_t> batchSlots;
-    {
-        std::map<std::uint64_t, bool> taken;
-        for (auto& [groupKey, members] : groups)
-        {
-            auto slot = mix(members[0]->slot, groupKey == members[0]->key ? 0 : 1);
-            while (taken.count(slot)) slot = mix(slot, 7);
-            taken[slot] = true;
-            batchSlots[groupKey] = slot;
-        }
-        for (auto it = world.batches.begin(); it != world.batches.end();)
-            it = taken.count(it->first) ? std::next(it) : world.batches.erase(it);
-    }
+    for (auto it = world.batches.begin(); it != world.batches.end();)
+        it = groups.count(it->first) ? std::next(it) : world.batches.erase(it);
     for (auto& [groupKey, members] : groups)
     {
         // Far to near from the first member's camera (by each member's own anchor), as the engine orders separate
@@ -367,7 +329,7 @@ void flush(const void* worldKey)
         auto signature = std::uint64_t{members.size()};
         for (const auto& member : members)
             signature = mix(mix(signature, reinterpret_cast<std::uintptr_t>(member.get())), member->serial);
-        auto& owned = world.batches[batchSlots[groupKey]];
+        auto& owned = world.batches[groupKey];
         if (!owned) owned = std::make_unique<Batch>();
         auto& batch = *owned;
         const auto& first = *members[0];
@@ -449,7 +411,7 @@ void flush(const void* worldKey)
         if (!batch.sprites) batch.sprites = std::make_shared<gpu_detail::CpuSpriteGpu>(first.sprites->config());
         if (batch.sprites->reserve(total, error) != Result::Ok)
         {
-            world.batches.erase(batchSlots[groupKey]);
+            world.batches.erase(groupKey);
             continue; // the members are not drawn by a batch: their renderers draw them alone next frame
         }
         const auto needed = std::max(total * parts, 1u);
@@ -504,8 +466,6 @@ void flush(const void* worldKey)
             batch.bound = {};
             batch.quad->set_material(batch.material);
         }
-        if (!first.sharedMaterial) // the per-frame parameters (volatileParameter)
-            for (const auto& name : {godot::StringName("pixel_time")}) batch.material->set_shader_parameter(name, first.material->get_shader_parameter(name));
         auto& gpu = *batch.sprites;
         if (first.procedural)
         {
@@ -513,7 +473,7 @@ void flush(const void* worldKey)
             // array at its offset (CpuSpriteGpu::reserveValues): nothing is packed here.
             if (gpu.reserveValues(total * parts, error) != Result::Ok)
             {
-                world.batches.erase(batchSlots[groupKey]);
+                world.batches.erase(groupKey);
                 continue;
             }
             frame->valueParts = parts;
@@ -558,7 +518,7 @@ void flush(const void* worldKey)
                     device ? static_cast<std::size_t>(device->limit_get(godot::RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)) : 16384u);
                 if (!layout)
                 {
-                    world.batches.erase(batchSlots[groupKey]);
+                    world.batches.erase(groupKey);
                     continue;
                 }
                 auto extras = godot::PackedByteArray{};
@@ -576,7 +536,7 @@ void flush(const void* worldKey)
                 }
                 if (!complete)
                 {
-                    world.batches.erase(batchSlots[groupKey]);
+                    world.batches.erase(groupKey);
                     continue;
                 }
                 const auto extraImage = godot::Image::create_from_data(static_cast<int>(layout.width), static_cast<int>(layout.height),

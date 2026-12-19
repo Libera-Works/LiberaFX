@@ -10,6 +10,8 @@ extends SceneTree
 # picture. Checks:
 # - with batching on the world draws batches holding every fountain and composition, and the renderers' statistics
 #   count each batch once (cpu_sprite_batches), and no member draws alone (cpu_sprite_gpu_draws does not grow);
+# - #300: three fountains whose material's colour is their own local time, started at different steps, one at half speed,
+#   share one batch; the picture also equals the one whose time is a material parameter, where they cannot batch;
 # - the picture with batching on equals the picture of the same particles with batching off (each effect alone:
 #   segment parity, far-to-near order);
 # - once every particle of two bursts is dead no batch is left, though both effects still play;
@@ -156,7 +158,24 @@ func run() -> void:
 	var others: Array = players.slice(1)
 	players[0]._test_set_draw_batching(true)
 	var alone_before := 0
+	var late := [[1, Vector3(-9, 0, 2)], [25, Vector3(-8, 4, -4)], [50, Vector3(9, 0, 2)]]
 	for step in range(80):
+		for entry in late:
+			if compatibility or entry[0] != step:
+				continue
+			var holder := Node3D.new()
+			holder.position = entry[1]
+			root.add_child(holder)
+			var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+			holder.add_child(player)
+			if not load_fixture(player, "engine-fountain-time-1k"):
+				quit(1)
+				return
+			player.set_process(false)
+			if step == 25:
+				player.set_time_scale(0.5)
+			players.append(player)
+			others.append(player)
 		if step == 70:
 			alone_before = gpu_draws(players)
 		if players[0].advance_together(others, 1.0 / 60.0) != 0:
@@ -178,8 +197,9 @@ func run() -> void:
 		check(int(batching.get("batches", -1)) == 0, "Compatibility: nothing batches (%s)" % batching)
 		check(lit(on) > 20, "Compatibility: the sprites draw (%d lit samples)" % lit(on))
 	else:
-		# One batch of the fountains (the turned one too) and one of the compositions; every effect drawn by a batch.
-		check(int(batching.get("batches", 0)) == 2, "two batches (%s)" % batching)
+		# One batch of the fountains (the turned one too), one of the compositions and one of the fountains that read
+		# their local time, whatever their ages (#300); every effect drawn by a batch.
+		check(int(batching.get("batches", 0)) == 3, "three batches (%s)" % batching)
 		check(int(batching.get("members", 0)) == players.size(), "every draw in a batch (%s)" % batching)
 		check(batches == int(batching.get("batches", 0)), "each batch counted once (%d)" % batches)
 		check(draws == alone_before, "batched members draw nothing alone (%d GPU draws, %d ten steps before)" % [draws, alone_before])
@@ -202,9 +222,21 @@ func run() -> void:
 			players[0].advance_together(others, 0.0)
 			await process_frame
 		var again := await picture()
-		check(int(players[0]._test_draw_batching().get("batches", 0)) == 2, "batches return")
+		check(int(players[0]._test_draw_batching().get("batches", 0)) == 3, "batches return")
 		var back := compare(on, again)
 		check(int(back.differing) * 1000 <= int(back.samples), "batched again equals the first picture (%s)" % back)
+		# The time as a material parameter: each age its own material, the same picture.
+		players[0]._test_set_time_per_particle(false)
+		for step in 2:
+			players[0].advance_together(others, 0.0)
+			await process_frame
+		var reference := await picture()
+		reference.save_png(ProjectSettings.globalize_path("res://batching_time_parameter.png"))
+		check(int(players[0]._test_draw_batching().get("batches", 0)) == 2, "the time in the material keeps the ages apart")
+		var own_time := compare(on, reference)
+		print("OBS time per particle vs in the material: %s" % own_time)
+		check(int(own_time.differing) * 1000 <= int(own_time.samples), "each effect shows its own time (%s)" % own_time)
+		players[0]._test_set_time_per_particle(true)
 	for player in players:
 		player.stop()
 		player.queue_free()

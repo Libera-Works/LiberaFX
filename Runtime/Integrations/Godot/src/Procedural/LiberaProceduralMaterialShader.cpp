@@ -22,6 +22,10 @@ uniform sampler2D pixel_program : filter_nearest, repeat_disable;
 uniform int pixel_count=0;
 uniform int pixel_output=0;
 uniform float pixel_time=0.0;
+// #300: a draw of several effects defines it before this text, to read each particle's own time.
+#ifndef LIBERA_PIXEL_TIME
+#define LIBERA_PIXEL_TIME pixel_time
+#endif
 uniform float pixel_emission=1.0;
 uniform sampler2D _Texture0 : filter_linear, repeat_enable;
 uniform sampler2D _Texture1 : filter_linear, repeat_enable;
@@ -289,14 +293,14 @@ float LiberaMathCos(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
-)LFX"
-R"LFX(    if (x == 0.0) return x;
+    if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
@@ -550,7 +554,8 @@ float pfractal(vec2 uv,PixelOperation op,bool ridged)
         if(ridged) v=1.0-abs(2.0*v-1.0);
         result+=weight*v; total+=weight; weight*=op.q.y; uv*=2.0;
     }
-    return result/max(total,1e-6);
+)LFX"
+R"LFX(    return result/max(total,1e-6);
 }
 struct ParticleMaterialValues
 {
@@ -561,8 +566,7 @@ struct ParticleMaterialValues
     vec4 custom2;
     vec4 custom3;
     float index;
-)LFX"
-R"LFX(    // The sprite renderer's flipbook (sprite-materials.md channels 4-15): the current and next cell rects and
+    // The sprite renderer's flipbook (sprite-materials.md channels 4-15): the current and next cell rects and
     // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
     vec4 spriteCurrent;
     vec4 spriteNext;
@@ -629,12 +633,12 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMaterialValues particle)
 {
     vec4 v=a;
-    vec2 uv=a.xy*op.p.xy+pixel_time*op.p.zw;
+    vec2 uv=a.xy*op.p.xy+LIBERA_PIXEL_TIME*op.p.zw;
     switch(op.kind)
     {
     case 0u: v=reg0; break;
     case 1u: v=op.p; break;
-    case 2u: v=vec4(pixel_time); break;
+    case 2u: v=vec4(LIBERA_PIXEL_TIME); break;
     case 3u:
     {
         float angle=op.q.x*.0174532925199433;

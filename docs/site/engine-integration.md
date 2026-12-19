@@ -441,7 +441,9 @@ mesh, material and parameter values, coordinate basis and draw order, within
 indirect draw, Godot one MultiMesh) and one GPU pass. Inside a batch every effect
 keeps its own position, Draw Matrix, Draw scale, view, quality tier,
 bounds and visibility; effects are drawn far to near. The picture is the same as
-with every effect drawn on its own. In Godot and Unity an effect that has no
+with every effect drawn on its own. Effects started at different times or running
+at different speeds batch too, also when their Procedural Material reads Time (a
+scrolling texture, for example): each keeps its own time (#300). In Godot and Unity an effect that has no
 other effect to batch with draws on its own (a batch of one costs more than the
 plain draw); a new effect draws on its own for its first frame and joins a batch
 from the next. With only one effect in the world, batching does no work at all.

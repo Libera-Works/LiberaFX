@@ -203,7 +203,10 @@ auto proceduralCpuShader(bool additive, bool lodFade) -> godot::Ref<godot::Shade
     auto& shader = proceduralCpuShaders[(lodFade ? 2 : 0) + (additive ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(mode(additive) + includeText() + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) + R"(
+        // #300: a negative pixel_time says that each particle carries its effect's local time (the colour of its values, which
+        // the Render Graph's colour replaces), handed to the program in view.z.
+        shader = make(mode(additive) + includeText() + lod_fade_material::declaration(lodFade) +
+            "\n#define LIBERA_PIXEL_TIME (pixel_time < 0.0 ? particle.view.z : pixel_time)\n" + godot::String(procedural_shader::kLbMaterial) + R"(
 uniform sampler2D particle_material_values : filter_nearest, repeat_disable;
 uniform int particle_source_count = 1;
 // #151 fix 2b, drawn through the GPU sprite chain with a Sort Mode: the particle each instance draws (its slot,
@@ -221,6 +224,7 @@ void fragment() {
         particle_value(index, 2), particle_value(index, 3), particle_value(index, 4), particle_value(index, 5),
         float(index % max(particle_source_count, 1)), libera_rect_current, libera_rect_next, libera_times,
         LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
+    if (pixel_time < 0.0) p.view.z = particle_value(index, 1).x;
     vec4 value = EvaluatePixel(UV, p) * LiberaColor();
     ALBEDO = value.rgb * pixel_emission;
     ALPHA = clamp(value.a, 0.0, 1.0);

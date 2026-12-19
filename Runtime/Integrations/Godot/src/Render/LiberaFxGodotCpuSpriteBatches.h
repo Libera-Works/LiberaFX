@@ -58,7 +58,7 @@ struct Member final {
     bool procedural = false;
     godot::PackedByteArray extras;
     std::uint32_t extraCount = 0;
-    std::uint64_t key = 0, slot = 0;
+    std::uint64_t key = 0;
     std::uint64_t serial = 0;
     // Shown: false while the budget hides the player (#233) or no camera's band draws it (#236); then not drawn.
     bool visible = true;
@@ -89,8 +89,7 @@ struct Collect final {
     const void* world;
     bool batching;
 };
-// The member's batch key and batch slot (the key without the material's per-frame parameters), from its sprites,
-// material, frame and sort. The flush works them out, only while the world has two or more drawing members;
+// The member's batch key, from its sprites, material, frame and sort. The flush works them out, only while the world has two or more drawing members;
 // parameters false leaves out the material's parameter values (the shader and priority only).
 void keys(Member& member, bool parameters);
 // Registers or refreshes member for the current collection. Main thread.

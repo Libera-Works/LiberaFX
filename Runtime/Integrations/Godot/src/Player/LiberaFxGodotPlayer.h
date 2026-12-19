@@ -305,6 +305,7 @@ public:
     // #265 draw batching: on or off for every shared world (the project setting libera_fx/render/batch_draws until
     // set), and the batches this player's shared world drew at its last flush (batches, members).
     void _test_set_draw_batching(bool enabled);
+    void _test_set_time_per_particle(bool enabled); // #300: false puts a sprite's material time back into its material
     void _test_set_cpu_sprites_on_gpu(bool enabled); // #300: the CPU instance path on a renderer with a RenderingDevice
     Dictionary _test_draw_batching();
     Dictionary _test_cpu_model_parity(); // #285 stage 2

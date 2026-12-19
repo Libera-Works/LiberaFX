@@ -59,7 +59,7 @@
           "before": "snippets/godot-material-before.gdshader",
           "inserts": { "customRead": "snippets/godot-material-custom.gdshader" },
           "loads": { "Operations": "ReadPixelOperation(int({0}))" },
-          "constants": { "OperationCount": "uint(pixel_count)", "OutputRegister": "uint(pixel_output)", "LocalTime": "pixel_time" }
+          "constants": { "OperationCount": "uint(pixel_count)", "OutputRegister": "uint(pixel_output)", "LocalTime": "LIBERA_PIXEL_TIME" }
         },
         // Unity uv and textures start at the bottom; sprite cell rects at the top.
         "unity": {

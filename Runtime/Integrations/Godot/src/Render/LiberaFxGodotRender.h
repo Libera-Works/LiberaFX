@@ -190,6 +190,7 @@ private:
         bool proceduralBlendResolved = false;
         godot::Ref<godot::ImageTexture> particleMaterialTexture;
         godot::PackedByteArray particleMaterialBytes;
+        float localTime = 0; // a Procedural Material's time, in every particle's values (#300)
         godot::Ref<godot::ImageTexture> particleExtraTexture;
         godot::PackedByteArray particleExtraBytes;
         std::vector<float> particleExtraBatch;

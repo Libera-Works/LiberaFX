@@ -6,6 +6,8 @@ extends SceneTree
 # alternating, three rounds. Wall-clock ms per frame (vsync off: the frame's CPU and GPU work, as the game sees it) and
 # the advance_together call (simulation, completions, the batch build). The milliseconds count only from a run under the
 # measure lock; outside it the smoke checks only that every case draws and batches as expected.
+# #300: engine-fountain-scroll-1k, whose material scrolls with the local time, each player at its own speed; there off and
+# on are the time in the material (a batch per age) and in the particles, with draw batching on in both.
 const WARMUP := 60
 const FRAMES := 120
 const ROUNDS := 3
@@ -39,6 +41,8 @@ func make_players(file: String, count: int) -> Array:
 		if not check(player.play_package(bytes) == 0, "%s: plays" % file):
 			return []
 		player.set_process(false) # after play_package: only advance_together steps
+		if file.contains("scroll"):
+			player.set_time_scale(0.75 + 0.5 * index / count)
 		players.append(player)
 	return players
 
@@ -52,8 +56,9 @@ func free_players(players: Array) -> void:
 
 
 # Mean wall-clock ms per frame and ms in advance_together over FRAMES frames after WARMUP.
-func measure(players: Array, batching: bool) -> Dictionary:
-	players[0]._test_set_draw_batching(batching)
+func measure(players: Array, batching: bool, scroll: bool) -> Dictionary:
+	players[0]._test_set_draw_batching(batching or scroll)
+	players[0]._test_set_time_per_particle(batching or not scroll)
 	var others: Array = players.slice(1)
 	for frame in WARMUP:
 		players[0].advance_together(others, 1.0 / 60.0)
@@ -87,8 +92,9 @@ func run() -> void:
 	root.add_child(camera)
 	camera.look_at_from_position(Vector3(0, 20, 30), Vector3(0, 0, -15))
 	camera.make_current()
-	for file in ["engine-fountain-sim-1.lfxp", "engine-fountain-sim-1k.lfxp"]:
-		for count in [1, 100, 500]:
+	for file in ["engine-fountain-sim-1.lfxp", "engine-fountain-sim-1k.lfxp", "engine-fountain-scroll-1k.lfxp"]:
+		var scroll: bool = file.contains("scroll")
+		for count in [100, 200] if scroll else [1, 100, 500]:
 			var players := make_players(file, count)
 			if players.is_empty():
 				quit(1)
@@ -97,15 +103,15 @@ func run() -> void:
 			var batched := {}
 			# Two unmeasured runs first (off, then on): the players reach their steady particle count (fresh players
 			# have fewer particles, which made the first measured run fast) and the batch path its first build.
-			await measure(players, false)
-			await measure(players, true)
+			await measure(players, false, scroll)
+			await measure(players, true, scroll)
 			# Each round's frame ms change with batching (on vs off, %): whether the rounds straddle zero shows noise.
 			var rounds := {false: 0.0, true: 0.0}
 			var spread := PackedStringArray()
 			for round in ROUNDS:
 				# Alternating, the order swapped each round, so drift on the machine falls on both.
 				for batching in ([false, true] if round % 2 == 0 else [true, false]):
-					var result: Dictionary = await measure(players, batching)
+					var result: Dictionary = await measure(players, batching, scroll)
 					sums[batching][0] += result.frame
 					sums[batching][1] += result.advance
 					rounds[batching] = result.frame
@@ -136,4 +142,5 @@ func run() -> void:
 func players_reset() -> void:
 	var probe: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	probe._test_set_draw_batching(true)
+	probe._test_set_time_per_particle(true)
 	probe.free()

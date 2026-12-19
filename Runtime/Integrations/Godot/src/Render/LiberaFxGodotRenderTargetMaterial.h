@@ -1,6 +1,6 @@
 // #131: a sprite's Procedural Material binding for a render target draw, read back from the ShaderMaterial the
 // procedural renderer binds (ProceduralPackageRenderer::bindMaterial: pixel_program, pixel_count, pixel_output,
-// pixel_time, pixel_emission, _Texture0..3). Main thread.
+// pixel_time (negative for a CPU sprite, whose renderer gives the time: #300), pixel_emission, _Texture0..3). Main thread.
 #pragma once
 
 #include "LiberaFxGodotRenderTargetSlots.h"

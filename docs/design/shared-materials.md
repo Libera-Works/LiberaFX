@@ -322,7 +322,7 @@ Render Output with a check box per name (*Pass to the material*), which edits `m
 | 4 `Unmerged` and shared material count in the statistics | done |
 | 5 Parameter list, top-level `owner`, MCP, `parameters` command | done |
 | 6 LIBERA's list, helper files and nodes, channels 32 and up, editor list | done: Sprite and Model Renderers, CPU and GPU, in the three engines |
-| 7 Unreal / Godot time per particle, Unity decal material per colour, one material for a view's copies | Unreal CPU sprites done |
+| 7 Unreal / Godot time per particle, Unity decal material per colour, one material for a view's copies | Unreal and Godot CPU sprites done |
 | 8 Measurement | for stages 2-4 and 6; again with 7 |
 
 **Measured** (2026-12-19, stages 2-4 against batch/11 before them; measure lock, Windows, D3D11 / D3D12, RX 6700 XT;

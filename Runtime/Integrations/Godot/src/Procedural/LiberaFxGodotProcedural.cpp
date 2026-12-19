@@ -61,16 +61,68 @@ static auto prepare(const std::vector<std::uint8_t>& bytes, Definition& output) 
 }
 struct Resource
 {
-    Ref<ImageTexture> programTexture;
+    // A material's pixel program: shared by every effect of the template while its inputs are constant (#300), else this
+    // resource's own, uploaded when a value changes.
+    std::shared_ptr<Ref<ImageTexture>> programTexture;
+    bool sharedProgram = false;
     double localTime = 0;
     procedural_adapter::Identity key;
     std::array<std::shared_ptr<Resource>, 4> retainedDependencies;
     std::unique_ptr<procedural_adapter::Resource> native;
     std::unique_ptr<ProceduralMesh> mesh;
+    // The evaluated texture. A material's is made on the first request (resolveResourceTexture, or a texture that reads
+    // it): a draw that runs the program in its pixels never needs it (#300).
     std::unique_ptr<ProceduralGpu> gpu;
     std::uint64_t revision = 0;
     std::array<std::uint64_t, 4> dependencies{};
 };
+static auto programImage(const std::vector<LiberaProceduralPixelOperation>& operations) -> Ref<Image>
+{
+    const auto texels = procedural::materialProgramTexels(operations.data(), operations.size());
+    auto bytes = PackedByteArray{}; bytes.resize(sizeof(texels));
+    std::memcpy(bytes.ptrw(), texels.data(), sizeof(texels));
+    return Image::create_from_data(4, 32, false, Image::FORMAT_RGBAF, bytes);
+}
+static void makeProgram(Resource& resource)
+{
+    const auto constant = procedural_adapter::constantProgram(resource.native->definition());
+    if (constant.empty())
+    {
+        resource.programTexture = std::make_shared<Ref<ImageTexture>>(ImageTexture::create_from_image(programImage(resource.native->operations())));
+        return;
+    }
+    static auto programs = procedural_adapter::StaticResourceCache<Ref<ImageTexture>>{};
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(constant.data());
+    const auto key = procedural_adapter::Identity(bytes, bytes + constant.size() * sizeof(constant[0]));
+    resource.sharedProgram = true;
+    resource.programTexture = programs.find(key);
+    if (resource.programTexture) return;
+    resource.programTexture = std::make_shared<Ref<ImageTexture>>(ImageTexture::create_from_image(programImage(constant)));
+    programs.insert(key, resource.programTexture);
+}
+// The evaluated texture of resource, made now when nothing asked before.
+static auto ensureTexture(Resource& resource) -> bool
+{
+    if (resource.gpu) return true;
+    auto textures = std::array<Ref<Texture2DRD>, 4>{};
+    for (auto i = 0u; i < 4; ++i)
+    {
+        auto* dependency = resource.retainedDependencies[i].get();
+        if (!dependency) continue;
+        if (!ensureTexture(*dependency)) return false;
+        textures[i] = dependency->gpu->texture();
+    }
+    auto gpu = std::make_unique<ProceduralGpu>(); auto error = String{};
+    if (!gpu->initialize(resource.native->definition(), textures, error))
+    {
+        UtilityFunctions::push_error(error);
+        return false;
+    }
+    // Evaluated already this frame (or constant): the texture catches up; from here on update keeps it.
+    if (resource.revision != 0 && !gpu->update(resource.native->operations(), resource.localTime)) return false;
+    resource.gpu = std::move(gpu);
+    return true;
+}
 struct Scope
 {
     const Definition* definition = nullptr;
@@ -151,28 +203,14 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             }
             else
             {
-                auto textures = std::array<Ref<Texture2DRD>, 4>{};
                 for (auto i = 0u; i < 4; ++i)
                 {
-                    if (!data.textures[i].empty())
-                    {
-                        resource.retainedDependencies[i] = scope->resources.at(data.textures[i]);
-                        textures[i] = resource.retainedDependencies[i]->gpu->texture();
-                    }
+                    if (data.textures[i].empty()) continue;
+                    resource.retainedDependencies[i] = scope->resources.at(data.textures[i]);
+                    if (!ensureTexture(*resource.retainedDependencies[i])) return Result::NotReady;
                 }
-                resource.gpu = std::make_unique<ProceduralGpu>(); auto error = String{};
-                if (!resource.gpu->initialize(data.native, textures, error))
-                {
-                    UtilityFunctions::push_error(error);
-                    return Result::NotReady;
-                }
-                if (phase == 2)
-                {
-                    const auto texels = procedural::materialProgramTexels(data.native.operations.data(), data.native.operations.size());
-                    auto bytes = PackedByteArray{}; bytes.resize(sizeof(texels));
-                    std::memcpy(bytes.ptrw(), texels.data(), sizeof(texels));
-                    resource.programTexture = ImageTexture::create_from_image(Image::create_from_data(4, 32, false, Image::FORMAT_RGBAF, bytes));
-                }
+                if (phase == 1 && !ensureTexture(resource)) return Result::NotReady;
+                if (phase == 2) makeProgram(resource);
             }
             cache.insert(key, retainedResource);
             scope->resources.emplace(id, std::move(retainedResource));
@@ -302,18 +340,12 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
                         return Result::InvalidBinary;
                     }
                 }
-                else if (!resource.gpu->update(resource.native->operations(), localTime))
+                else if (resource.gpu && !resource.gpu->update(resource.native->operations(), localTime))
                 {
                     return Result::NotReady;
                 }
-                if (resource.programTexture.is_valid())
-                {
-                    const auto& operations = resource.native->operations();
-                    const auto texels = procedural::materialProgramTexels(operations.data(), operations.size());
-                    auto bytes = PackedByteArray{}; bytes.resize(sizeof(texels));
-                    std::memcpy(bytes.ptrw(), texels.data(), sizeof(texels));
-                    resource.programTexture->update(Image::create_from_data(4, 32, false, Image::FORMAT_RGBAF, bytes));
-                }
+                if (resource.programTexture && !resource.sharedProgram)
+                    (*resource.programTexture)->update(programImage(resource.native->operations()));
                 ++resource.revision;
             }
         }
@@ -326,7 +358,7 @@ auto ProceduralPackageRenderer::hasResources() const -> bool
         [](const auto& item) { return !item.second.resources.empty(); });
 }
 auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std::uint64_t instance,
-    const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material) const -> bool
+    const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material, float* particleTime) const -> bool
 {
     if (!impl_ || material.is_null())
     {
@@ -344,16 +376,19 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
             continue;
         }
         const auto found = scope->resources.find(resourceId);
-        if (found == scope->resources.end() || !found->second || found->second->programTexture.is_null())
+        if (found == scope->resources.end() || !found->second || !found->second->programTexture)
         {
             return false;
         }
         const auto& resource = *found->second;
         const auto& definition = resource.native->definition();
-        material->set_shader_parameter("pixel_program", resource.programTexture);
+        material->set_shader_parameter("pixel_program", *resource.programTexture);
         material->set_shader_parameter("pixel_count", static_cast<int>(definition.pixel.operationCount));
         material->set_shader_parameter("pixel_output", static_cast<int>(definition.pixel.outputRegister));
-        material->set_shader_parameter("pixel_time", resource.localTime);
+        // Zero when the program does not read it, so the time keeps no two materials apart.
+        const auto time = resource.native->usesTime() ? resource.localTime : 0.0;
+        if (particleTime) *particleTime = static_cast<float>(time);
+        material->set_shader_parameter("pixel_time", particleTime && timePerParticle && resource.native->usesTime() ? -1.0 : time);
         material->set_shader_parameter("pixel_emission", definition.emission);
         // #162: Depth / Camera Fade read host-unit depths; the shader turns them into metres with the effect's basis.
         material->set_shader_parameter("libera_metres_per_unit",
@@ -389,7 +424,7 @@ auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* conta
             continue;
         }
         const auto found = scope->resources.find(resourceId);
-        if (found == scope->resources.end() || !found->second || !found->second->gpu)
+        if (found == scope->resources.end() || !found->second || found->second->mesh || !ensureTexture(*found->second))
         {
             return false;
         }

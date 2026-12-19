@@ -510,7 +510,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     if (!draw.model && !draw.proceduralMaterial.empty())
     {
         if (!procedural_->bindMaterial(scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr,
-                scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
+                scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial, &renderable.localTime)) // #300
         {
             return Result::InvalidBinary;
         }
@@ -571,6 +571,13 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             if (result != Result::Ok || written != chunk)
             {
                 return result == Result::Ok ? Result::InvalidBinary : result;
+            }
+            // #300: the colour of these values is free (the Render Graph's colour wins over it): it carries the local time.
+            for (auto index = std::size_t{}; index < chunk; ++index)
+            {
+                auto& color = materialBatch[index].color;
+                color[0] = renderable.localTime;
+                color[1] = color[2] = color[3] = 1;
             }
             for (auto part = std::size_t{}; part < parts; ++part)
             {
