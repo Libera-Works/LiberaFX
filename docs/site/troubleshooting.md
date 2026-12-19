@@ -11,7 +11,7 @@ replay the same short range. Find panels in [Windows and panels](editor-referenc
 
 ![Troubleshooting checklist when nothing appears: preview connection, log errors, rate/burst/life, bindings, Emitter/Draw Matrix, and signals](images/diagrams/troubleshooting-checklist.png)
 
-1. Check the engine preview connection. The graph timeline can run without a renderer.
+1. Check the engine preview connection. The graph timeline can run without a renderer. An engine on another computer connects only after you [allow it in the settings](production-workflow.md#other-computer).
 2. Check the engine viewport, camera position and effect scale, not just a connection badge.
 3. Open **Log** and resolve the first compilation, shader or missing-resource error.
 4. Check particle capacity, emission rate/burst and lifetime. A zero rate with no burst emits nothing.

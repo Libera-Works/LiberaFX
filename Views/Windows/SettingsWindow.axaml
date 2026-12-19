@@ -298,6 +298,13 @@
                                       ToolTip.Tip="{DynamicResource Text.Editor.SaveServers}"
                                       AutomationProperties.Name="{DynamicResource Text.Editor.SaveServers}" />
                     <TextBlock Classes="editor-label" Text="{Binding ServerSettings.Status}" TextWrapping="Wrap" />
+                    <StackPanel Spacing="4" Margin="0,8,0,0">
+                        <CheckBox x:Name="PreviewOtherComputersBox" Content="{DynamicResource Text.Editor.PreviewOtherComputers}"
+                                  IsChecked="{Binding ServerSettings.AllowPreviewFromOtherComputers, Mode=TwoWay}" />
+                        <TextBlock Text="{DynamicResource Text.Editor.PreviewOtherComputersHelp}" TextWrapping="Wrap" />
+                        <TextBlock Text="{DynamicResource Text.Editor.PreviewAccessForced}" TextWrapping="Wrap"
+                                   IsVisible="{Binding ServerSettings.IsPreviewAccessForced}" />
+                    </StackPanel>
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>

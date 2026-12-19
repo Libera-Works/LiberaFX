@@ -29,6 +29,7 @@ public partial class App : Application
     private Task _previewStart = Task.CompletedTask;
     private bool _shutdownInProgress;
     private bool _allowShutdown;
+    private bool _previewAccessFailed;
 
     public override void Initialize()
     {
@@ -45,7 +46,8 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             _mcpHost = new McpHost(DebugPort("LIBERAFX_MCP_DEBUG_PORT", _serverSettings.StartupMcpPort));
-            _previewHost = new PreviewHost(DebugPort("LIBERAFX_PREVIEW_DEBUG_PORT", _serverSettings.StartupPreviewPort));
+            _previewHost = new PreviewHost(DebugPort("LIBERAFX_PREVIEW_DEBUG_PORT", _serverSettings.StartupPreviewPort),
+                _serverSettings.AllowPreviewFromOtherComputers);
             _debugSessionPipe = new DebugSessionPipe(_mcpHost, _previewHost);
             desktop.Exit += (_, _) =>
             {
@@ -149,6 +151,11 @@ public partial class App : Application
             };
             _mcpStart = StartMcpAsync(viewModel);
             _previewStart = StartPreviewAsync(viewModel);
+            _serverSettings.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ServerSettingsService.AllowPreviewFromOtherComputers))
+                    _previewStart = ApplyPreviewAccessAsync(_previewStart, viewModel);
+            };
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -173,6 +180,25 @@ public partial class App : Application
             Trace.TraceError("Preview startup failed: {0}", ex);
             await Dispatcher.UIThread.InvokeAsync(() => viewModel.SetPreviewStatus("Editor.StartupFailed", ex.Message));
         }
+    }
+
+    // #339: the setting applies at once, one change after another; connected engines on this PC stay connected.
+    private async Task ApplyPreviewAccessAsync(Task before, MainViewModel viewModel)
+    {
+        await before;
+        try
+        {
+            await Task.Run(() => _previewHost.AllowOtherComputersAsync(_serverSettings.AllowPreviewFromOtherComputers));
+            if (_previewAccessFailed) viewModel.SetPreviewStatus("Editor.PreviewRunning");
+            _previewAccessFailed = false;
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("Preview access change failed: {0}", ex);
+            viewModel.SetPreviewStatus("Editor.PreviewAccessFailed", ex.Message);
+            _previewAccessFailed = true;
+        }
+        viewModel.PreviewEndpoint = _previewHost.ActualEndpoint;
     }
 
     private async Task StartMcpAsync(MainViewModel viewModel)

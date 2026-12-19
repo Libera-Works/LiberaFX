@@ -18,6 +18,8 @@ internal static partial class PreviewProtocolTests
     public static void Run()
     {
         VerifyLoopbackChoice();
+        VerifyOtherComputersSetting();
+        RunWithDispatcher(VerifyPreviewAccessChangeAsync());
         VerifyPackageParameterDelta();
         RunWithDispatcher(VerifyUnrealPackagePreviewDoesNotResendProgramAsync());
         RunWithDispatcher(VerifyQualityBeforeProgramAsync());

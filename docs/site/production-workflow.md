@@ -105,6 +105,19 @@ use **Select Libera** to choose explicitly. Manual fallback: in LIBERA FX open
 then click **Paste Connection** in Unreal's preview header.
 Keep this temporary invitation private. Restarting LIBERA FX requires reconnecting.
 
+<span id="other-computer"></span>
+**An engine on another computer.** The preview accepts engines on this PC only until
+you allow others:
+
+1. In LIBERA FX open **Edit → Settings → Servers** and switch on **Allow preview
+   from other computers**. It applies at once. If Windows asks whether LIBERA FX may
+   use the network, allow it for the network both computers are on.
+2. Copy the manual connection information as above and paste it in the engine. It
+   says `127.0.0.1`: replace the host with the address of the PC LIBERA FX runs on.
+
+An engine that could connect before and now reports that the connection was refused
+or timed out: check this setting first, then the address and the firewall.
+
 <span id="platform-scope"></span>
 **Platform scope.** One-button discovery (Unreal, Unity and Godot) finds LIBERA FX
 through a local Windows named pipe, served only to the same Windows user and

@@ -113,7 +113,7 @@ Settings lists its categories on the left and shows the selected one on the righ
 | Settings → Fonts | **Edit → Settings** | Choose the editor font and size, and the default font and size of comment nodes (empty uses the editor font). A comment node can also set its own **Font** and **Font size** in its Inspector. **Reset fonts** returns to the defaults. |
 | Settings → Undo history | **Edit → Settings** | Set the in-memory undo budget (default 256 MB, or unlimited) for open documents, and choose whether a saved project keeps all undo history or a maximum number of entries. When an open document exceeds the memory budget, older unpinned branches and oldest unpinned states are trimmed automatically while pinned states and the current state are kept. |
 | Settings → Shortcuts | **Edit → Settings** | Inspect or change command bindings and graph/curve navigation controls. The shortcuts in these docs refer to defaults. |
-| Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports. Update the corresponding client connection when needed. |
+| Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports, and allow preview from other computers (off by default). Update the corresponding client connection when needed. |
 | Settings → Render Targets | **Edit → Settings** | Edit the active team project's [render target slots](render-targets.md#render-target-slots-project-settings) (at most 8): name, R/G/B/A labels and signed range, blend, clear value, depth test and consumer. **Restore defaults** brings back the Distortion slot; **Save slots** applies the list. The slots are saved in the project's Project settings file (Settings → Projects), so everyone who points at the same file shares them. |
 | Settings → Quality and LOD | **Edit → Settings** | The active team project's five [quality tier](quality-lod.md#project-presets) slots (name, used, default tier) and its LOD presets (name, distances in metres). **Save** writes them to the project's Project settings file; effects pick up a changed preset the next time they compile. |
 | Settings → Projects | **Edit → Settings** | Choose a profile and supply its node directory, group asset directory and Project settings file (the full path of the file with the render target slots and shared names; empty: a local file nobody else sees). Switching profiles changes future discovery, not the contents of open graphs. |
@@ -597,6 +597,13 @@ document keeps its full history until you close it.
 **Servers** shows separate ports for MCP and preview. Use **Save server settings** and read
 the status after changing a port. Restart the editor and update the
 client configuration to match. A port number is not an access token.
+
+**Allow preview from other computers** is off by default: only engines on this PC
+can connect to the preview, and Windows does not ask about its firewall. Switch it
+on to [preview in an engine on another computer](production-workflow.md#other-computer).
+It applies at once, without a restart, and is saved. Windows may then ask once
+whether LIBERA FX may use the network. Engines on this PC stay connected; switching
+it off disconnects the engines on other computers.
 
 ![Projects settings showing the profile selector, name, and node and Group directories](images/editor/settings-projects-en.png)
 

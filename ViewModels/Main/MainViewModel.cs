@@ -69,7 +69,15 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(PreviewWarning));
     }
     public string McpEndpoint { get; }
-    public string PreviewEndpoint { get; }
+    /// <summary>Where engines connect; it follows the setting "Allow preview from other computers" (#339).</summary>
+    public string PreviewEndpoint
+    {
+        get => _previewEndpoint;
+        set { if (SetProperty(ref _previewEndpoint, value)) OnPropertyChanged(nameof(PreviewEndpointHelp)); }
+    }
+    private string _previewEndpoint;
+    public string PreviewEndpointHelp => LocalizationService.Shared.Get(
+        PreviewEndpoint.Contains("<editor-ip>", StringComparison.Ordinal) ? "Panels.PreviewEndpointHelp" : "Panels.PreviewEndpointThisPcHelp");
     public string PreviewAccessToken { get; }
     public string PreviewFingerprint { get; }
     public string PreviewPublicCertificatePem { get; init; } = "";
@@ -149,6 +157,7 @@ public partial class MainViewModel : ViewModelBase
 
     private void RefreshLocalizedStatuses()
     {
+        OnPropertyChanged(nameof(PreviewEndpointHelp));
         if (_mcpStatusKey is { } mcpKey)
             SetProperty(ref _mcpStatus, LocalizationService.Shared.Get(mcpKey, _mcpStatusArgs), nameof(McpStatus));
         if (_previewStatusKey is { } previewKey)
@@ -308,7 +317,7 @@ public partial class MainViewModel : ViewModelBase
         PreviewAccessToken = previewAccessToken;
         PreviewFingerprint = previewFingerprint;
         McpEndpoint = mcpEndpoint;
-        PreviewEndpoint = previewEndpoint;
+        _previewEndpoint = previewEndpoint;
         var initialWorkspace = CreateWorkspace(initializeNew: true);
         var initialDocument = new GraphDocumentViewModel(initialWorkspace)
         {

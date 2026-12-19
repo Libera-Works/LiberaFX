@@ -134,6 +134,7 @@
   "Panels.PreviewTransport": "プレビュー通信",
   "Panels.ConnectedClients": "接続中のクライアント:",
   "Panels.PreviewEndpointHelp": "エンドポイント（<editor-ip> をこのマシンの IP アドレスに置き換えてください）",
+  "Panels.PreviewEndpointThisPcHelp": "エンドポイント（この PC だけ。ほかの PC は「設定 → サーバー」で許可します）",
   "Panels.PreviewFingerprint": "TLS 証明書の SHA-256 フィンガープリント",
   "Panels.PreviewSecurityNotice": "トークンは他人に知られないようにしてください。クライアントはトークンを送信する前にフィンガープリントを検証する必要があります。",
   "Panels.PreviewProtocolNotice": "Protocol v1 はグラフ全体のスナップショットを送信します。エンジンアダプターとエフェクト再生はまだ実装されていません。",

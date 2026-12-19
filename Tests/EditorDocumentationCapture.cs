@@ -171,6 +171,10 @@ internal static class EditorDocumentationCapture
                 dialog => dialog.GetVisualDescendants().OfType<TextBox>().First().Text = "Emission");
             Dialog(new CrashReportsWindow(crashDrafts, () => []), "crash-reports");
             Dialog(new StartupSetupWindow(main, new StartupSetupState(), crashDrafts), "startup");
+            // The test host's variable would show the line that says the environment decides (#339); nothing listens here.
+            const string loopback = "LIBERAFX_PREVIEW_LOOPBACK_ONLY";
+            var listening = Environment.GetEnvironmentVariable(loopback);
+            Environment.SetEnvironmentVariable(loopback, null);
             var settings = new SettingsWindow { DataContext = main };
             settings.Show();
             try
@@ -186,7 +190,11 @@ internal static class EditorDocumentationCapture
                     Save(settings, "settings-" + names[index]);
                 }
             }
-            finally { settings.Close(); }
+            finally
+            {
+                settings.Close();
+                Environment.SetEnvironmentVariable(loopback, listening);
+            }
         }
 
         void SaveTool(DockFactory factory, string id, string name)

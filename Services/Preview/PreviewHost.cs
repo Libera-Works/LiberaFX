@@ -14,8 +14,10 @@ using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace LiberaFx.Services.Preview;
@@ -23,9 +25,10 @@ namespace LiberaFx.Services.Preview;
 public sealed class PreviewHost : IDisposable
 {
     public const int Port = 8766;
-    public const string Endpoint = "wss://<editor-ip>:8766/preview";
+    public const string Endpoint = "wss://127.0.0.1:8766/preview";
     private readonly int _port;
-    public string ActualEndpoint => $"wss://<editor-ip>:{_port}/preview";
+    /// <summary>Where engines connect: 127.0.0.1, or the placeholder for this PC's address when other computers may connect.</summary>
+    public string ActualEndpoint => $"wss://{(LoopbackOnly ? "127.0.0.1" : "<editor-ip>")}:{_port}/preview";
     private const int MaxClients = 16;
     private readonly X509Certificate2 _certificate = CreateCertificate();
     private readonly SemaphoreSlim _clientSlots = new(MaxClients, MaxClients);
@@ -33,6 +36,8 @@ public sealed class PreviewHost : IDisposable
     private readonly Dictionary<Guid, PreviewClient> _clients = [];
     private readonly object _sync = new();
     private WebApplication? _app;
+    private PreviewListener? _listener;
+    private bool _allowOtherComputers;
     private MainViewModel? _model;
     private GraphWorkspaceViewModel? _graph;
     private PreviewPublication? _latest;
@@ -47,12 +52,44 @@ public sealed class PreviewHost : IDisposable
     public string Fingerprint => Convert.ToHexString(SHA256.HashData(_certificate.RawData));
     public string PublicCertificatePem => _certificate.ExportCertificatePem();
 
-    public PreviewHost(int port = Port) => _port = port;
+    /// <param name="allowOtherComputers">The setting "Allow preview from other computers" (#339).</param>
+    public PreviewHost(int port = Port, bool allowOtherComputers = false)
+    {
+        _port = port;
+        _allowOtherComputers = allowOtherComputers;
+    }
 
-    /// <summary>Listen on 127.0.0.1 and ::1 only: LIBERAFX_PREVIEW_LOOPBACK_ONLY=1 (the test runners set it), and without
-    /// that variable in an isolated debug instance, which scripts start from new folders.</summary>
-    public static bool LoopbackOnly => Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_LOOPBACK_ONLY") is { Length: > 0 } set
-        ? set == "1" : Environment.GetEnvironmentVariable("LIBERAFX_DEBUG_ISOLATED_INSTANCE") == "1";
+    // Tests replace both: a listener on every network would make Windows ask about the firewall, and no other computer connects.
+    internal IPAddress Everywhere { get; init; } = IPAddress.Any;
+    internal Func<IPAddress, bool> IsThisPc { get; set; } = IPAddress.IsLoopback;
+
+    /// <summary>What decides before the setting: LIBERAFX_PREVIEW_LOOPBACK_ONLY (1 = this PC only; the test runners set it),
+    /// then an isolated debug instance, which scripts start from new folders: this PC only. Null: the setting decides.</summary>
+    public static bool? ForcedLoopbackOnly => Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_LOOPBACK_ONLY") is { Length: > 0 } set
+        ? set == "1" : Environment.GetEnvironmentVariable("LIBERAFX_DEBUG_ISOLATED_INSTANCE") == "1" ? true : null;
+
+    /// <summary>Listen on 127.0.0.1 and ::1 only, the default (#339): Windows asks about the firewall only for a listener that
+    /// other computers can reach, once for each folder the editor starts from.</summary>
+    public bool LoopbackOnly => ForcedLoopbackOnly ?? !_allowOtherComputers;
+
+    /// <summary>The setting changed. Engines on this PC stay connected; when it goes off, the ones on other computers are
+    /// disconnected. Throws when the port cannot be opened that way; the preview then listens as before.</summary>
+    public async Task AllowOtherComputersAsync(bool allow)
+    {
+        var before = _allowOtherComputers;
+        _allowOtherComputers = allow;
+        if (_listener is not { } listener) return;
+        try { await listener.ChangeAsync(LoopbackOnly); }
+        catch
+        {
+            _allowOtherComputers = before;
+            throw;
+        }
+        if (!LoopbackOnly) return;
+        WebSocket[] away;
+        lock (_sync) away = [.. _clients.Where(entry => !entry.Value.OnThisPc).Select(entry => _sockets.GetValueOrDefault(entry.Key)).OfType<WebSocket>()];
+        foreach (var socket in away) socket.Abort();
+    }
 
     public async Task StartAsync(MainViewModel model)
     {
@@ -67,12 +104,11 @@ public sealed class PreviewHost : IDisposable
         {
             options.Limits.MaxConcurrentConnections = 64;
             options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
-            // Every network by default, so engines on other computers can preview. Tests set
-            // LIBERAFX_PREVIEW_LOOPBACK_ONLY=1: a loopback-only listener needs no firewall permission, so a test build in a
-            // new folder never stops on Windows' "allow this app" dialog.
-            if (LoopbackOnly) options.ListenLocalhost(_port, listen => listen.UseHttps(_certificate));
-            else options.Listen(IPAddress.Any, _port, listen => listen.UseHttps(_certificate));
+            // The address is PreviewListener's, which opens the port for this PC only or for every network.
+            options.Listen(IPAddress.Loopback, _port, listen => listen.UseHttps(_certificate));
         });
+        var listener = new PreviewListener(_port, LoopbackOnly, Everywhere);
+        builder.Services.AddSingleton<IConnectionListenerFactory>(listener);
 
         var app = builder.Build();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
@@ -81,6 +117,7 @@ public sealed class PreviewHost : IDisposable
         {
             await app.StartAsync();
             _app = app;
+            _listener = listener;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 _model = model;
@@ -99,6 +136,7 @@ public sealed class PreviewHost : IDisposable
             await Dispatcher.UIThread.InvokeAsync(DetachGraph);
             await app.DisposeAsync();
             _app = null;
+            _listener = null;
             throw;
         }
     }
@@ -106,6 +144,7 @@ public sealed class PreviewHost : IDisposable
     public async Task StopAsync()
     {
         await Dispatcher.UIThread.InvokeAsync(DetachGraph);
+        _listener = null;
         foreach (var socket in _sockets.Values) socket.Abort();
         if (_app is null) return;
         await _app.StopAsync();
@@ -300,7 +339,10 @@ public sealed class PreviewHost : IDisposable
         }
         var id = Guid.NewGuid();
         // A client may ask for package preview before its hello with the query flag <capability>=1.
-        var client = new PreviewClient(EngineTargets.FindPreview(capability => context.Request.Query[capability] == "1"));
+        var client = new PreviewClient(EngineTargets.FindPreview(capability => context.Request.Query[capability] == "1"))
+        {
+            OnThisPc = context.Connection.RemoteIpAddress is { } address && IsThisPc(address)
+        };
         try
         {
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
@@ -311,6 +353,7 @@ public sealed class PreviewHost : IDisposable
                 if (_latest is not null && client.QueryPreview is not null)
                     client.Channel.Writer.TryWrite(_latest);
             }
+            if (LoopbackOnly && !client.OnThisPc) return; // accepted just before the setting went off
             UpdateClientCount();
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
             var clientCancellation = cancel.Token;
@@ -588,6 +631,7 @@ public sealed class PreviewHost : IDisposable
     private sealed class PreviewClient(EngineDefinition? queryPreview)
     {
         public EngineDefinition? QueryPreview { get; } = queryPreview;
+        public bool OnThisPc { get; init; }
         public int ForceSnapshot;
         public SemaphoreSlim SendGate { get; } = new(1, 1);
         public SemaphoreSlim ControlSlots { get; } = new(16, 16);

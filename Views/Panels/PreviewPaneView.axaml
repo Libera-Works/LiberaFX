@@ -161,10 +161,13 @@
                     </Expander>
                 </StackPanel>
             </Border>
-            <Expander Header="{DynamicResource Text.Panels.PreviewEndpointHelp}" IsExpanded="False">
+            <Expander IsExpanded="False">
+                <Expander.Header>
+                    <TextBlock Text="{Binding Main.PreviewEndpointHelp}" TextWrapping="Wrap" />
+                </Expander.Header>
                 <StackPanel Spacing="6" Margin="0,4,0,0">
                     <TextBox Text="{Binding Main.PreviewEndpoint}" IsReadOnly="True"
-                             ToolTip.Tip="{DynamicResource Text.Panels.PreviewEndpointHelp}" />
+                             ToolTip.Tip="{Binding Main.PreviewEndpointHelp}" />
                     <TextBlock Classes="editor-label" Text="X-LiberaFx-Preview-Token" />
                     <TextBox Text="{Binding Main.PreviewAccessToken}" IsReadOnly="True"
                              ToolTip.Tip="{DynamicResource Text.Panels.PreviewSecurityNotice}" />

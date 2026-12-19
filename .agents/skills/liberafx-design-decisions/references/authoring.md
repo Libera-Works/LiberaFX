@@ -23,6 +23,7 @@
 ## Live editing
 
 - **Live Preview** = the editor preview, edited in place. **Live Game** = sending to a running game. Same experience, different destination; keep the wording consistent.
+- **Live Preview listens on this PC only until the user allows other computers** (user, 2026-12-20, #339): no firewall question at the first start, nothing open that nobody needs. The setting applies without a restart and leaves the engines on this PC connected. Order: `LIBERAFX_PREVIEW_LOOPBACK_ONLY`, an isolated debug instance, the setting.
 - **Live asset override** (#141, 2026-12-11): the editor transfers the open asset; Core keeps it as an override; the next instance the game creates from that asset uses it. **Running instances are never modified** (*why:* changing live hosts cannot be made safe). Development builds only; the override lives until the game exits; the editor can revoke it; a marker shows it is active.
 
 ## Names and terms

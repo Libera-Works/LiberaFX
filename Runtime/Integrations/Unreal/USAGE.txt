@@ -484,7 +484,9 @@ Live editor connection
   the transport and restores the original asset (its prior instance state is
   not restored). Reconnect explicitly after a transport failure.
   Editor restart changes the token/certificate. Pair the new values again.
-  For UE on another machine/OS, set Host to the editor machine's reachable IPv4
+  For UE on another machine/OS, switch on Edit > Settings > Servers > "Allow preview
+  from other computers" in LIBERA FX (off by default: a connection is refused until
+  then), set Host to the editor machine's reachable IPv4
   address and allow its Preview port through the firewall. Use the same session
   token/pin, not a different certificate or an insecure fallback.
   The token and certificate fingerprint are transient component properties.

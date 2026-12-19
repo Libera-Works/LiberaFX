@@ -513,6 +513,18 @@ internal static class EditorInterfaceTests
             Dispatcher.UIThread.RunJobs();
             if (text.SelectedLanguage.Id != "ja" || settings.Title != text.Get("Editor.SettingsTitle"))
                 throw new InvalidOperationException("The language setting did not update the actual settings window.");
+            // #339: the box on the Servers page is the setting, and the shown address has its own help either way.
+            settings.FindControl<TabControl>("SettingsTabs")!.SelectedIndex = 4;
+            Dispatcher.UIThread.RunJobs();
+            var others = settings.FindControl<CheckBox>("PreviewOtherComputersBox")!;
+            if (others.IsChecked != false || model.PreviewEndpoint.Contains("<editor-ip>", StringComparison.Ordinal))
+                throw new InvalidOperationException("Other computers must not be allowed to preview at first.");
+            var help = model.PreviewEndpointHelp;
+            others.IsChecked = true;
+            model.PreviewEndpoint = "wss://<editor-ip>:8766/preview";
+            if (!model.ServerSettings.AllowPreviewFromOtherComputers || model.PreviewEndpointHelp == help)
+                throw new InvalidOperationException("The box for previews from other computers did not change the setting.");
+            others.IsChecked = false;
             settings.Close();
             if (!model.TeamProfiles.Save(null, "Profile after closing settings", string.Empty) ||
                 model.TeamProfiles.Active.Name != "Profile after closing settings")

@@ -134,6 +134,7 @@
   "Panels.PreviewTransport": "Preview transport",
   "Panels.ConnectedClients": "Connected clients:",
   "Panels.PreviewEndpointHelp": "Endpoint (replace <editor-ip> with this machine's IP)",
+  "Panels.PreviewEndpointThisPcHelp": "Endpoint (this PC only; Settings → Servers allows other computers)",
   "Panels.PreviewFingerprint": "TLS certificate SHA-256 fingerprint",
   "Panels.PreviewSecurityNotice": "Keep the token private. Clients must verify the fingerprint before sending it.",
   "Panels.PreviewProtocolNotice": "Protocol v1 sends full graph snapshots. Engine adapters and effect playback are not implemented yet.",
