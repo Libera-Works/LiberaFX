@@ -22,6 +22,10 @@ that selected it. docs/design/feature-graph.md draws the graph (python Tools/Wri
 -Check does not select anything: it lists tracked files that belong to no feature (exit 1) and the views
 that no test drives. Use it in CI.
 
+-Tests names the tests instead of reading a diff (Tools/TestSpecs.ps1: godot:<smoke>, dotnet:--switch, suite:<id>, ...),
+with the setup and fixtures they need. -SelectionJson writes the selection as data and stops; with -Head it is for
+<base>...<head> without checking that commit out. The local CI (Tools/LocalCi.ps1, #313) uses both.
+
 With -Run the suites run in tier order (L0, Docs, L1, L2, L3) and the run stops at the first
 failure. Engine suites (L3) build and launch Unreal, Godot or Unity: they are listed but only run
 with -IncludeEngines, which needs the user's explicit go-ahead.
@@ -50,9 +54,12 @@ pwsh Tools/Select-Tests.ps1 -Base main -Run -IncludeEngines -AllEngineVersions <
 [CmdletBinding()]
 param(
     [string] $Base = 'origin/main',
+    [string] $Head = 'HEAD',
     [switch] $All,
     [switch] $Check,
     [string[]] $Paths,
+    [string[]] $Tests,
+    [string] $SelectionJson,
     [switch] $NoUncommitted,
     [ValidateSet('Unreal', 'Unreal58', 'Godot', 'Unity', 'Unity7', 'None')]
     [string[]] $Engines = @('Unreal', 'Godot', 'Unity'),
@@ -85,6 +92,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'CrashDialogs.psm1')
 Disable-CrashDialogs   # every child (dotnet, engines) inherits it: a crash fails its test at once, no Windows crash dialog
 $scriptParameters = @{} + $PSBoundParameters
+if ($Head -ne 'HEAD') { $NoUncommitted = $true }   # the uncommitted files belong to the checkout, not to -Head
 # Machine-local defaults (#282): local-test-paths.json, outside every checkout so all worktrees share it
 # ($env:LIBERAFX_LOCAL_TEST_PATHS, else G:\libera_agent_test_work_space\local-test-paths.json). Its keys are parameter
 # names (GodotExe, UnityExe, Unity7Exe, UnrealProject, Unreal58Project, ...) and GodotCppDir; a parameter
@@ -112,6 +120,8 @@ $scriptPath = $PSCommandPath
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $map = Get-Content -LiteralPath $MapPath -Raw | ConvertFrom-Json
 $suiteIds = @($map.suites.PSObject.Properties.Name)
+. (Join-Path $PSScriptRoot 'TestSpecs.ps1')
+$requested = if ($Tests) { Read-TestSpecs $Tests } else { $null }
 $tierOrder = @($map.tiers.id)
 # #305: pwsh -File passes "a,b" as one string, so split on commas too; an unknown name stops here instead of running nothing.
 $onlySuiteGiven = $PSBoundParameters.ContainsKey('OnlySuite')
@@ -283,13 +293,14 @@ if ($Paths) {
     }
     $source = 'paths given with -Paths'
 }
+elseif ($requested) { $source = '-Tests' }
 elseif (-not $All) {
     if ($null -eq (Invoke-Git @('rev-parse', '--verify', '--quiet', "$Base^{commit}"))) {
         $failSafe = "base ref '$Base' was not found"
     }
     else {
         # --no-renames lists both the old and the new path of a moved file.
-        $lists = @(, (Invoke-Git @('diff', '--name-only', '--no-renames', "$Base...HEAD")))
+        $lists = @(, (Invoke-Git @('diff', '--name-only', '--no-renames', "$Base...$Head")))
         if (-not $NoUncommitted) {
             $lists += , (Invoke-Git @('diff', '--name-only', '--no-renames', 'HEAD'))
             $lists += , (Invoke-Git @('ls-files', '--others', '--exclude-standard'))
@@ -299,7 +310,7 @@ elseif (-not $All) {
             foreach ($path in $list) { if ($path) { [void]$changed.Add($path) } }
         }
     }
-    $source = if ($NoUncommitted) { "git diff $Base...HEAD" } else { "git diff $Base...HEAD + uncommitted + untracked" }
+    $source = if ($NoUncommitted) { "git diff $Base...$Head" } else { "git diff $Base...HEAD + uncommitted + untracked" }
 }
 
 $layerOf = @{}
@@ -318,6 +329,12 @@ $unmapped = [Collections.Generic.List[string]]::new()
 $pathSuites = @{}
 if ($All) {
     foreach ($suite in $suiteIds) { Add-Reason $suite '-All' }
+}
+elseif ($requested) {
+    foreach ($suite in $requested.Suites) {
+        if ($suiteIds -notcontains $suite) { throw "-Tests: unknown suite '$suite'." }
+        Add-Reason $suite 'requested with -Tests'
+    }
 }
 elseif ($failSafe) {
     foreach ($suite in $suiteIds) { Add-Reason $suite "fail safe: $failSafe" }
@@ -459,8 +476,8 @@ if (-not $Paths -and -not $All -and -not $failSafe -and $graph -and $changed.Con
     foreach ($feature in $graph.features) { foreach ($name in @($feature.tests.dotnet) + @($feature.ui)) { if ($name) { [void]$known.Add($name) } } }
     foreach ($name in @($graph.sharedStyles.tests)) { if ($name) { [void]$known.Add($name) } }
     $switches = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
-    $headLines = @(& git -C $repository show "HEAD:$programPath" 2>$null)
-    $ok = $LASTEXITCODE -eq 0 -and (Add-ProgramDiffSwitches @("$Base...HEAD") $headLines $known $switches)
+    $headLines = @(& git -C $repository show "${Head}:$programPath" 2>$null)
+    $ok = $LASTEXITCODE -eq 0 -and (Add-ProgramDiffSwitches @("$Base...$Head") $headLines $known $switches)
     if ($ok -and -not $NoUncommitted) {
         $file = Join-Path $repository $programPath
         $ok = (Test-Path -LiteralPath $file) -and (Add-ProgramDiffSwitches @('HEAD') @(Get-Content -LiteralPath $file) $known $switches)
@@ -572,6 +589,9 @@ if (-not $All -and -not $failSafe -and $changed.Count -and $graph) {
     }
 }
 
+# -Tests: exactly the named tests; a kind given as * stays out of $scope, which means every test.
+if ($requested) { foreach ($kind in $requested.Tests.Keys) { if ($requested.Tests[$kind] -notcontains '*') { $scope[$kind] = @($requested.Tests[$kind]) } } }
+
 # #255: the selected ctests split into those native-ctest runs and those labelled fixture (liberafx_fixture_tests(...)
 # in Runtime/tests/cmake/*.cmake; a ${...} in a name matches anything).
 $fixtureCtestPatterns = @(Get-ChildItem -LiteralPath (Join-Path $repository 'Runtime/tests/cmake') -Filter '*.cmake' -File | ForEach-Object {
@@ -600,6 +620,26 @@ if ($OnlySuite.Count) {
     $selected = @($suiteIds | Where-Object { $OnlySuite -contains $_ })
     $directlySelected = @{}
     foreach ($suite in $selected) { $directlySelected[$suite] = $true }
+}
+
+if ($SelectionJson) {
+    # What was selected, in the names -Tests takes: whole suites, tests per kind ('*' = every test) and why.
+    $kindTests = [ordered]@{}
+    foreach ($kind in $kindSuite.Keys) {
+        if ($reasons.Contains($kindSuite[$kind])) { $kindTests[$kind] = if ($scope.ContainsKey($kind)) { @($scope[$kind]) } else { @('*') } }
+    }
+    $kindSuites = @($kindSuite.Values) + 'native-fixture-ctest'   # it follows native-ctest
+    [ordered]@{
+        base = $Base; head = $Head; changed = @($changed)
+        suites = @($selected | Where-Object { $directlySelected[$_] -and $_ -notin $kindSuites })
+        tests = $kindTests
+        why = @(foreach ($reason in $why.Keys) {
+            $byKind = [ordered]@{}
+            foreach ($kind in $kindTests.Keys) { if ($why[$reason].tests.ContainsKey($kind)) { $byKind[$kind] = @($why[$reason].tests[$kind]) } }
+            if ($byKind.Count) { [ordered]@{ reason = $reason; files = @($why[$reason].files); tests = $byKind } }
+        })
+    } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $SelectionJson -Encoding utf8NoBOM
+    exit 0
 }
 
 # --- Placeholders --------------------------------------------------------------------------
@@ -711,7 +751,7 @@ function Format-Step($Step, [hashtable] $Values, [string] $Suite) {
     (($envText, ($parts -join ' ')) | Where-Object { $_ }) -join ' '
 }
 
-$header = if ($All) { 'All suites (-All)' } elseif ($failSafe) { "All suites: $failSafe" } else { "$($changed.Count) changed path(s) from $source" }
+$header = if ($All) { 'All suites (-All)' } elseif ($requested) { 'the tests named with -Tests' } elseif ($failSafe) { "All suites: $failSafe" } else { "$($changed.Count) changed path(s) from $source" }
 Write-Host "Test impact selection: $header" -ForegroundColor White
 if ($unmapped.Count) { Write-Host "Unmapped paths select everything; add a rule to Tools/test-impact.json: $($unmapped -join ', ')" -ForegroundColor Yellow }
 if (-not $selected.Count) { Write-Host 'No suites selected.' -ForegroundColor Green }
@@ -795,6 +835,7 @@ Write-Host "`nRunning in tier order; work folder $($values.work)" -ForegroundCol
 $results = [Collections.Generic.List[object]]::new()
 $manual = [Collections.Generic.List[string]]::new()
 $doneSetup = @{}
+$failedTests = [ordered]@{}   # suite -> its failed tests by name, when the runner's files say which (TestSpecs.ps1)
 
 function Invoke-SelectedStep($Step, [string] $Suite) {
     $values.missing = [Collections.Generic.List[string]]::new()
@@ -899,6 +940,8 @@ function Invoke-ParallelSuites([string[]] $Group) {
     [IO.Directory]::CreateDirectory($logs) | Out-Null
     $pwshPath = (Get-Process -Id $PID).Path
     $children = foreach ($suite in $Group) {
+        # A child that dies before it writes its results must not leave the last run's behind.
+        Remove-Item -LiteralPath (Join-Path $values.work "test-timing-$suite.json") -Force -ErrorAction SilentlyContinue
         $command = "& $(ConvertTo-PwshLiteral $scriptPath) $($common -join ' ') -Run -IncludeEngines -SkipSetup -OnlySuite '$suite'" +
             " -Engines '$(if ($map.suites.$suite.engine) { $map.suites.$suite.engine } else { 'None' })' -Fixtures $(ConvertTo-PwshLiteral $values.fixtures) -WorkRoot $(ConvertTo-PwshLiteral $values.work)"
         $log = Join-Path $logs "$suite.log"
@@ -939,6 +982,8 @@ function Invoke-ParallelSuites([string[]] $Group) {
         $seconds = [Math]::Round(($child.Process.ExitTime - $child.Process.StartTime).TotalSeconds, 1)
         $timing = Join-Path $values.work "test-timing-$($child.Suite).json"
         $entry = if (Test-Path -LiteralPath $timing) { @((Get-Content -LiteralPath $timing -Raw | ConvertFrom-Json).suites | Where-Object { $_.Suite -eq $child.Suite }) | Select-Object -First 1 }
+        $named = if (Test-Path -LiteralPath $timing) { (Get-Content -LiteralPath $timing -Raw | ConvertFrom-Json).failedTests.($child.Suite) }
+        if ($named) { $failedTests[$child.Suite] = @($named) }
         $passed = $child.Process.ExitCode -eq 0 -and $entry -and $entry.Status -eq 'PASS'
         $wait = if ($entry -and $entry.LockWait) { [double]$entry.LockWait } else { 0 }
         $detail = if ($passed) { '' } elseif ($entry -and $entry.Detail) { $entry.Detail } else { "exit $($child.Process.ExitCode); see $($child.Log)" }
@@ -1063,6 +1108,7 @@ if ($parallelGroup.Count) { Write-Host "Running side by side at the end: $($para
         # Suites marked "parallel" (the engines, packaging) start together once everything else has run.
         if ($parallelGroup -contains $suite) { continue }
         $watch = [Diagnostics.Stopwatch]::StartNew()
+        $suiteStarted = Get-Date
         $lockLog = Start-LockWaitLog $suite
         Write-Host "==> [$suite] $($definition.title)" -ForegroundColor Cyan
         try {
@@ -1089,6 +1135,8 @@ if ($parallelGroup.Count) { Write-Host "Running side by side at the end: $($para
             $results.Add([pscustomobject]@{ Suite = $suite; Status = 'FAIL'; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds, 1); LockWait = $wait; Detail = $_.Exception.Message })
             Write-Host "    FAIL: $($_.Exception.Message)" -ForegroundColor Red
             $failed = $true
+            $named = @(Get-SuiteFailedTests $suite $values.work $suiteStarted)
+            if ($named.Count) { $failedTests[$suite] = $named }
             break tiers
         }
     }
@@ -1104,7 +1152,7 @@ $totalSeconds = [Math]::Round($runWatch.Elapsed.TotalSeconds, 1)
 $timingPath = Join-Path $values.work $(if ($OnlySuite.Count) { "test-timing-$($OnlySuite -join '+').json" } else { 'test-timing.json' })
 [IO.File]::WriteAllText($timingPath, ([ordered]@{
     started = $runStarted.ToString('o'); wallSeconds = $totalSeconds; base = $Base; commit = (Invoke-Git @('rev-parse', 'HEAD') | Select-Object -First 1)
-    suites = @($results)
+    suites = @($results); failedTests = $failedTests
 } | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
 Write-Host "`n=== Selected test summary ($($totalSeconds)s wall; timing: $timingPath) ===" -ForegroundColor White
 $results | Format-Table -AutoSize | Out-String | Write-Host

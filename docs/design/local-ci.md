@@ -29,7 +29,7 @@ misspelt name would otherwise fail the whole collected run.
 
 ## Files
 
-The root is `G:\libera_agent_test_work_space\ci`; `-Root` or `LIBERAFX_CI_ROOT` changes it (the tests use their own).
+The root is `G:\libera_agent_test_work_space\localci`; `-Root` or `LIBERAFX_CI_ROOT` changes it (the tests use their own).
 
 ```
 config.json                 machine settings, all optional

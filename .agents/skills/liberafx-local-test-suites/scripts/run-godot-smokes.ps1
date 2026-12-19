@@ -249,6 +249,7 @@ foreach ($skip in @(Get-LiberaUnallowedSkips 'godot' $skips)) {
     $skip.Row.Detail = "skipped ({$($skip.Condition)}) and Tools/test-skip-allowlist.json does not allow it: $($skip.Reason)"
 }
 $results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
+[IO.File]::WriteAllText((Join-Path $Output 'results.json'), (ConvertTo-Json @($results) -Depth 3), [Text.UTF8Encoding]::new($false))
 $failed = @($results | Where-Object Result -eq 'FAIL')
 Write-Host ("Godot smokes: {0} passed, {1} failed, {2} skipped" -f @($results | Where-Object Result -eq 'PASS').Count, $failed.Count, @($results | Where-Object Result -eq 'SKIP').Count)
 if ($failed.Count) { exit 1 }
