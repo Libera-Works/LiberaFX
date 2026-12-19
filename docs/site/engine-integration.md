@@ -194,6 +194,12 @@ match the other engines only in a Linear project; in a Gamma project Unity
 converts and blends in gamma, so colours differ (see
 [Engine differences](engine-differences.md#notes)).
 
+The first time a project uses a GPU shader of LIBERA FX in the editor, Unity
+compiles every kernel of that shader. Unity keeps the result in the project's
+`Library` folder, so later plays and the first player build use it again and do
+not wait for the same kernels. Deleting `Library` makes the next use compile
+them once more.
+
 ### Unreal Engine
 
 With the source plugin, build the project's Editor target after copying it. Import the compiled
