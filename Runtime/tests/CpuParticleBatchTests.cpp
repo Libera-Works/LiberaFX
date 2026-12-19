@@ -162,6 +162,9 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         for (const auto& stage : stats.stages)
             require(stage.batchedRuns == 0 && (stage.fallback == CpuBatchFallback::Disabled || stage.fallback == CpuBatchFallback::NotRun),
                 "A host with batching off reported batch runs.");
+    for (auto index = std::size_t{}; index < automaticSystems.size(); ++index)
+        require(automaticSystems[index].droppedEvents == referenceSystems[index].droppedEvents &&
+            automaticSystems[index].droppedSpawns == referenceSystems[index].droppedSpawns, "Batch changed the counted drops.");
     for (const auto& stats : automaticSystems) {
         const auto& update = stats.stages[1];
         if (!anySelection && automaticBatching && expectBatch && update.fallback != CpuBatchFallback::Events) {
@@ -231,6 +234,10 @@ int runAll(int argc, char** argv)
                 // wider chunk: the blocks before it commit, and the error and state match the interpreter.
                 if (++index >= argc-1) throw std::runtime_error("Supply the late-error fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,8);
+            } else if (mode == "--compare-error") {
+                // #151: the failing block's replay on the shared VM knows which Compare nodes already fired.
+                if (++index >= argc-1) throw std::runtime_error("Supply the Compare error fixture.");
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,4);
             } else if (mode == "--moving") {
                 // A batched Spawn that reads the Emitter Matrix, with the owner moving every frame.
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");

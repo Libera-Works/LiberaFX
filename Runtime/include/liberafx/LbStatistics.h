@@ -36,13 +36,13 @@ enum class CpuBatchFallback : std::uint8_t {
     Disabled = 2,         // the host turned batching off (comparisons, LiberaSpawnableHostConfig.cpuParticleBatching = 0)
     GameIo = 3,           // the stage publishes to the game (Game I/O outputs, Signal ports)
     EnumSelect = 4,       // Enum Select
-    Logical = 5,          // Logical nodes (And, Or, compare-and-branch)
+    Logical = 5,          // a Logical node other than Compare (And, Or, Signal to Number, Temporal, ...)
     BranchGuard = 6,      // a branch guard (the node runs only on one branch)
     StatefulNode = 7,     // Phase Time, Current Phase, Branch Time or another node with per-particle state
     CustomNodeState = 8,  // a custom node with state, set-up or clean-up
     ParticleRead = 9,     // a particle operation the batch path does not take (one with shared state)
     Operation = 10,       // a VM operation without a block kernel
-    SignalFlow = 11,      // the Signal flow branches, merges or reaches a node twice
+    SignalFlow = 11,      // a Signal node the batch path does not take, or a flow of more than 256 commands
     BoundCustomInput = 12,// a Particle Input bound to a custom node's input
     Columns = 13,         // the plan needs more than 4096 columns
     OutOfMemory = 14,

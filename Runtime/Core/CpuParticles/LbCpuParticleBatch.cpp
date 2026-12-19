@@ -4,6 +4,7 @@
 #include "../LbVfxProgramAccess.h"
 #include "../LbVfxRuntimeValueInternal.h"
 #include "LbCpuParticleBatchDecode.h"
+#include "../LbLogicalNodes.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -38,11 +39,11 @@ inline auto singleThreadOperation(std::uint32_t operation) noexcept -> bool
     return operation >= 0x67 && operation <= 0x69;
 }
 
-// Particle Signal operations the batch runs as commands: the attribute setters, Particle Move, Set Custom and the
-// Location write. The entry (operation 5) only starts the chain.
+// Particle Signal operations the batch runs as commands: the attribute setters, Particle Move, Set Custom, Emit Event
+// and the Location write. The entry (operation 5) only starts the chain.
 inline auto commandOperation(std::uint32_t operation) noexcept -> bool
 {
-    return (operation >= 0x20 && operation <= 0x27) || operation == 0x98;
+    return (operation >= 0x20 && operation <= 0x28) || operation == 0x98;
 }
 
 auto particleCallback(const CustomNodeDescriptor* descriptor, const System& system) noexcept -> const Callback*
@@ -150,7 +151,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     const auto view = ProgramAccess::view(stage.program);
     if (view.bindings == nullptr) return F::CustomNodeState;
     if (view.enumSelectCount != 0) return F::EnumSelect;
-    if (view.logicalInstructionCount != 0) return F::Logical;
     const auto fail = [&](CpuBatchFallback reason, std::uint32_t node) {
         failNode = node;
         return reason;
@@ -177,7 +177,9 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         map.uniformWords.emplace_back(parameter.offset, parameter.offset + words);
         boundNodes.push_back(index);
     }
-    std::vector<std::uint32_t> signalNodes;
+    // #151: Compare nodes whose Signal goes somewhere, and the column that tells which particles send it.
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> senders;
+    std::vector<std::uint32_t> signalNodes, targets;
     auto entry = kLbNoInput;
     std::uint32_t operandWords[3 + kLbCustomMaxInputs];
     // #270: each column's change class (columns no step defined read as per particle).
@@ -309,8 +311,40 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             signalNodes.push_back(index);
             continue;
         }
+        case NodeKind::Logical:
+        {
+            // Compare only: the other Logical nodes also change while Signals run.
+            const auto* record = static_cast<const std::uint8_t*>(nullptr);
+            for (auto logical = 0u; logical < view.logicalInstructionCount && record == nullptr; ++logical)
+            {
+                const auto* candidate = view.bytes + view.logicalInstructions + std::size_t{logical} * kLbLogicalInstructionRecordSize;
+                if (read32(candidate) == index) record = candidate;
+            }
+            auto settings = CompareSettings{};
+            if (record == nullptr || count != 5 ||
+                !compareSettings(view.bindings[index].logicalDescriptor, read32(record + 24), settings))
+                return fail(F::Logical, index);
+            if (!addInput(operandWords[3], kLbTypeFloat) || !addInput(operandWords[4], kLbTypeFloat)) return columns();
+            step.kind = BatchStepKind::Compare;
+            step.op = settings.operation;
+            step.aux = kLbNoMask;
+            if (!map.define(operandWords[2], 1, step.output)) return columns();
+            targets.clear();
+            routeTargets(view, index, targets);
+            if (targets.empty()) break; // only its number is read: nothing can see which condition it had before
+            pure = false;
+            if (!plan.allocate(1, step.aux)) return columns();
+            senders.emplace_back(index, step.aux);
+            plan.masks.push_back(step.aux);
+            if (!settings.risingEdge) break;
+            plan.conditionNodes.push_back(index);
+            if (stageIndex == 0) break;
+            plan.conditionColumns.push_back(step.output);
+            step.auxCount = static_cast<std::uint32_t>(plan.conditionColumns.size());
+            break;
+        }
         default:
-            // Logical nodes, Enum Select, Phase Time, Current Phase and Branch Time keep per-instance state.
+            // Other Logical nodes, Enum Select, Phase Time, Current Phase and Branch Time keep per-instance state.
             return fail(F::StatefulNode, index);
         }
         if (pure)
@@ -343,7 +377,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         }
         case BatchStepKind::Curve:
         case BatchStepKind::Attribute:
-        case BatchStepKind::LifetimeColor: markFinite(0, outputCount); break;
+        case BatchStepKind::LifetimeColor:
+        case BatchStepKind::Compare: markFinite(0, outputCount); break;
         case BatchStepKind::Call:
         case BatchStepKind::CallBatch:
         {
@@ -365,44 +400,73 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         plan.values.push_back(step);
     }
     if (entry == kLbNoInput) return F::SignalFlow;
-    // The Signal chain, in the dispatcher's FIFO order. Commands read the values as the evaluation left them.
-    std::vector<std::uint32_t> visited;
-    std::deque<std::uint32_t> queue{entry};
-    std::vector<std::uint32_t> targets;
-    while (!queue.empty())
-    {
-        const auto index = queue.front();
-        queue.pop_front();
-        if (std::find(visited.begin(), visited.end(), index) != visited.end()) return fail(F::SignalFlow, index);
-        if (std::find(signalNodes.begin(), signalNodes.end(), index) == signalNodes.end()) return fail(F::SignalFlow, index);
-        visited.push_back(index);
-        if (index != entry)
+    // The Signals of one particle, in the dispatcher's FIFO order: what the Compare nodes send (in the order of their LFLE
+    // records), then the stage entry. Commands read the values as the evaluation left them. A node a Signal reaches more
+    // than once runs once per arrival. Leaving out the Compare nodes a particle did not send from keeps the order of the
+    // rest, so one list with a mask per command serves every particle; the queue is checked for the fullest case.
+    std::vector<bool> visited(view.nodeCount, false);
+    std::deque<std::pair<std::uint32_t, std::uint32_t>> queue; // node, mask column
+    const auto walk = [&]() -> CpuBatchFallback {
+        while (!queue.empty())
         {
-            const auto* descriptor = view.bindings[index].descriptor;
-            const auto* callback = particleCallback(descriptor, *this);
-            auto count = std::uint8_t{};
-            operands(view, view.node(index), operandWords, count);
-            if (callback == nullptr || count != 2u + descriptor->inputCount) return fail(F::SignalFlow, index);
-            auto command = BatchCommand{static_cast<std::uint8_t>(callback->operation), index,
-                static_cast<std::uint32_t>(plan.inputs.size()), 0};
-            for (auto input = 0u; input < descriptor->inputCount; ++input)
+            if (queue.size() > view.signalQueueCapacity) return F::SignalFlow;
+            const auto [index, mask] = queue.front();
+            queue.pop_front();
+            if (std::find(signalNodes.begin(), signalNodes.end(), index) == signalNodes.end()) return fail(F::SignalFlow, index);
+            if (index == entry)
             {
-                auto column = std::uint32_t{};
-                const auto type = descriptor->inputTypes[input];
-                if (vmTypeWords(type) == 0 || !map.source(operandWords[2 + input], vmTypeWords(type), column)) return fail(F::Columns, index);
-                plan.inputs.push_back(column);
-                plan.inputTypes.push_back(type);
-                ++command.inputCount;
+                if (visited[index]) return fail(F::SignalFlow, index);
             }
-            plan.commands.push_back(command);
+            else
+            {
+                if (plan.commands.size() >= kLbBatchMaxCommands) return fail(F::SignalFlow, index);
+                const auto* descriptor = view.bindings[index].descriptor;
+                const auto* callback = particleCallback(descriptor, *this);
+                auto count = std::uint8_t{};
+                operands(view, view.node(index), operandWords, count);
+                if (callback == nullptr || count != 2u + descriptor->inputCount) return fail(F::SignalFlow, index);
+                auto command = BatchCommand{static_cast<std::uint8_t>(callback->operation), index,
+                    static_cast<std::uint32_t>(plan.inputs.size()), 0, mask};
+                for (auto input = 0u; input < descriptor->inputCount; ++input)
+                {
+                    auto column = std::uint32_t{};
+                    const auto type = descriptor->inputTypes[input];
+                    if (vmTypeWords(type) == 0 || !map.source(operandWords[2 + input], vmTypeWords(type), column)) return fail(F::Columns, index);
+                    plan.inputs.push_back(column);
+                    plan.inputTypes.push_back(type);
+                    ++command.inputCount;
+                }
+                if (command.operation == 0x28) ++plan.emits;
+                plan.commands.push_back(command);
+            }
+            visited[index] = true;
+            targets.clear();
+            routeTargets(view, index, targets);
+            for (const auto target : targets) queue.emplace_back(target, mask);
         }
+        return F::None;
+    };
+    for (auto logical = 0u; logical < view.logicalInstructionCount; ++logical)
+    {
+        const auto source = read32(view.bytes + view.logicalInstructions + std::size_t{logical} * kLbLogicalInstructionRecordSize);
+        const auto sender = std::find_if(senders.begin(), senders.end(), [&](const auto& item) { return item.first == source; });
+        if (sender == senders.end()) continue;
         targets.clear();
-        routeTargets(view, index, targets);
-        queue.insert(queue.end(), targets.begin(), targets.end());
-        if (visited.size() > view.nodeCount) return F::SignalFlow;
+        routeTargets(view, source, targets);
+        for (const auto target : targets) queue.emplace_back(target, sender->second);
     }
+    visited[entry] = true; // a Compare may not start the stage
+    if (const auto reason = walk(); reason != F::None) return reason;
+    visited[entry] = false;
+    plan.generated = plan.commands.size();
+    queue.emplace_back(entry, kLbNoMask);
+    if (const auto reason = walk(); reason != F::None) return reason;
+    plan.generatedFirst = std::all_of(plan.commands.begin(), plan.commands.end(), [&](const BatchCommand& command) {
+        return command.mask == kLbNoMask ? command.operation != 0x28
+            : command.operation >= 0x20 && command.operation <= 0x28 && command.operation != 0x25 && command.operation != 0x27;
+    });
     // A Signal node the entry does not reach could be dispatched some other way.
-    if (visited.size() != signalNodes.size()) return F::SignalFlow;
+    if (std::any_of(signalNodes.begin(), signalNodes.end(), [&](std::uint32_t index) { return !visited[index]; })) return F::SignalFlow;
     auto constantColumns = std::vector<std::uint32_t>{};
     for (const auto& cached : map.constants)
     {
@@ -462,6 +526,10 @@ void System::buildBatch(std::uint32_t stageIndex)
     {
         work.allocate(stage.workStride, stage.program.workAlignment());
         defaults.allocate(stage.defaultStride * sizeof(double), stage.program.defaultsAlignment());
+        if (stageIndex == 1)
+            particleData.conditions.assign(plan.conditionNodes.size(), std::vector<std::uint8_t>(particleData.slots));
+        if (plan.emits != 0)
+            spawnEvents.points.reserve(std::min<std::size_t>(kLbMaxEventPoints, spawnEvents.points.capacity() + kLbBatchLanes * plan.emits));
     }
     catch (const std::bad_alloc&)
     {
@@ -507,7 +575,12 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
     std::array<std::uint32_t, lanes> particles{}, updating{};
     const auto slots = static_cast<std::uint32_t>(particleData.slots);
     auto cursor = std::uint32_t{};
+    auto spawned = std::size_t{}, updated = std::size_t{}, spawnEnd = std::size_t{}; // recorded events of the block
     const auto commit = [&](std::uint32_t slot) noexcept {
+        // The particle's events, its Spawn's before its first Update's, before its birth and death.
+        const auto& points = spawnEvents.points;
+        for (; spawned < spawnEnd && points[spawned].slot == slot; ++spawned) recordBatchEvent(points[spawned].event);
+        for (; updated < points.size() && points[updated].slot == slot; ++updated) recordBatchEvent(points[updated].event);
         lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
         if (pathIndex) pathIndex->noteBirth(slot, particleData.id[slot]);
         if (particleData.life[slot] <= 0)
@@ -530,13 +603,17 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             particles[size++] = slot;
         }
         if (size == 0) return Result::InsufficientWork;
-        auto status = evaluateBatch(spawnBatch, particles.data(), size, time, quality);
+        spawnEvents.clear();
+        auto status = evaluateBatch(spawnBatch, particles.data(), size, time, quality, nullptr, nullptr, nullptr, &spawnEvents);
+        spawned = 0;
+        spawnEnd = updated = spawnEvents.points.size();
         if (status == Result::Ok)
         {
             auto updateCount = std::size_t{};
             for (auto p = 0u; p < size; ++p)
                 if (particleData.life[particles[p]] > 0) updating[updateCount++] = particles[p];
-            if (updateCount != 0) status = evaluateBatch(updateBatch, updating.data(), updateCount, time, quality);
+            if (updateCount != 0) status = evaluateBatch(updateBatch, updating.data(), updateCount, time, quality,
+                nullptr, nullptr, nullptr, &spawnEvents);
             if (status == Result::Ok)
             {
                 stages[0].path.batchedRuns += size;
@@ -548,6 +625,8 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             // Restore the speculative block, then replay Spawn -> Update per particle so an earlier Update failure
             // precedes a later Spawn one.
             for (auto p = 0u; p < size; ++p) particleData.reset(particles[p], 0, realTime);
+            spawnEvents.clear();
+            spawned = updated = spawnEnd = 0;
             nextId = firstId;
             spawnBatch.enabled = false;
             for (auto p = 0u; p < size; ++p)
@@ -563,6 +642,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         else
         {
             for (auto p = 0u; p < size; ++p) commit(particles[p]);
+            droppedEvents += spawnEvents.extra;
         }
         count -= static_cast<std::uint32_t>(size);
     }

@@ -778,17 +778,38 @@ void System::recordEventPoint(std::uint8_t kind, std::uint32_t slot) noexcept
         ++droppedEvents;
         return;
     }
+    auto event = EventPoint{};
+    // Reserved at load (kLbMaxEventPoints), so this never allocates.
+    if (makeEventPoint(kind, slot, event)) eventPoints.push_back(event);
+}
+
+void System::deferEmittedEvent(BatchEvents& blockEvents, std::uint32_t slot) const noexcept
+{
+    if ((eventPointKinds & kLbEventEmitted) == 0) return;
+    if (blockEvents.points.size() >= kLbMaxEventPoints)
+    {
+        ++blockEvents.extra;
+        return;
+    }
+    auto point = BatchEvents::Point{slot, {}};
+    if (makeEventPoint(kLbEventEmitted, slot, point.event)) blockEvents.points.push_back(point);
+}
+
+void System::recordBatchEvent(const EventPoint& event) noexcept
+{
+    if (eventPoints.size() >= kLbMaxEventPoints) ++droppedEvents;
+    else eventPoints.push_back(event);
+}
+
+bool System::makeEventPoint(std::uint8_t kind, std::uint32_t slot, EventPoint& event) const noexcept
+{
     const auto& data = particleData;
     const double position[3] = {data.position[0][slot], data.position[1][slot], data.position[2][slot]};
     const double velocity[3] = {data.velocity[0][slot], data.velocity[1][slot], data.velocity[2][slot]};
     const double size[2] = {data.size[0][slot], data.size[1][slot]};
     const double color[4] = {data.color[0][slot], data.color[1][slot], data.color[2][slot], data.color[3][slot]};
-    auto event = EventPoint{};
     event.kind = kind;
-    if (!gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
-            particleSeed(seed, data.id[slot]), size, color, event.vertex))
-        return;
-    // Reserved at load (kLbMaxEventPoints), so this never allocates.
-    eventPoints.push_back(event);
+    return gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
+        particleSeed(seed, data.id[slot]), size, color, event.vertex);
 }
 } // namespace liberafx::cpu_particle_detail

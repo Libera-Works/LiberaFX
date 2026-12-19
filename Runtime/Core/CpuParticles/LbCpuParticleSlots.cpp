@@ -43,6 +43,9 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
         // updateBatches never allocates in a steady state (a prepared pool host's frames stay allocation-free).
         if (updateLanes.empty()) updateLanes.resize(1);
         for (auto& lane : updateLanes) lane.deaths.reserve(target);
+        if ((eventPointKinds & kLbEventEmitted) != 0)
+            for (auto& lane : updateLanes)
+                lane.events.points.reserve(std::min<std::size_t>(kLbMaxEventPoints, target * updateBatch.emits));
         // #270 D: the Update chunk widens with the slots, here where storage grows, not in a frame: a prepared pool
         // host (every slot reserved) runs its frames at its widest chunk without allocating.
         widenUpdateBatch(target);

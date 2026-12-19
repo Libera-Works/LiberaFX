@@ -47,7 +47,8 @@ void System::runUpdateLane(UpdateLane& lane, ParticleBatchPlan& plan, double tim
         if (size == 0) continue;
         auto commandsStarted = false;
         auto failedAt = std::size_t{};
-        const auto status = evaluateBatch(plan, particles.data(), size, time, quality, &commandsStarted, &lane.deaths, &failedAt);
+        const auto status = evaluateBatch(plan, particles.data(), size, time, quality, &commandsStarted, &lane.deaths, &failedAt,
+            &lane.events);
         if (status == Result::Ok)
         {
             lane.batched += size;
@@ -68,6 +69,28 @@ void System::runUpdateLane(UpdateLane& lane, ParticleBatchPlan& plan, double tim
     }
 }
 
+void System::recordLane(UpdateLane& lane, std::uint32_t end) noexcept
+{
+    const auto& points = lane.events.points;
+    for (;;)
+    {
+        const auto death = lane.nextDeath < lane.deaths.size() ? lane.deaths[lane.nextDeath] : UINT32_MAX;
+        const auto event = lane.nextEvent < points.size() ? points[lane.nextEvent].slot : UINT32_MAX;
+        if (std::min(death, event) >= end) break;
+        if (event <= death) recordBatchEvent(points[lane.nextEvent++].event);
+        else
+        {
+            recordDeath(death);
+            ++lane.nextDeath;
+        }
+    }
+    if (lane.nextEvent == points.size())
+    {
+        droppedEvents += lane.events.extra;
+        lane.events.extra = 0;
+    }
+}
+
 auto System::updateBatches(double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
     using namespace update_lanes_detail;
@@ -81,6 +104,11 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         laneCount = static_cast<std::uint32_t>(std::max<std::size_t>(1, std::min<std::size_t>(lanes.count(), useful)));
     }
 #endif
+    // #151: an event point per Emit Event command and particle, as far as they can fit.
+    const auto emitted = [&](std::size_t range) {
+        return (eventPointKinds & kLbEventEmitted) == 0 ? std::size_t{}
+            : std::min<std::size_t>(kLbMaxEventPoints, range * updateBatch.emits);
+    };
     // #270 D: reserveSlots widens the chunk with the slots (live <= slots). Out of memory there keeps the width.
     // Lane state and death lists are reserved here: a lane may not allocate. Out of memory: one lane.
     try
@@ -93,6 +121,8 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             lane.end = static_cast<std::uint32_t>(std::uint64_t{slots} * (index + 1) / laneCount);
             lane.deaths.clear();
             lane.deaths.reserve(lane.end - lane.begin);
+            lane.events.clear();
+            lane.events.points.reserve(emitted(lane.end - lane.begin));
             if (lane.block.size() < updateBatch.width)
             {
                 lane.block.resize(updateBatch.width);
@@ -111,6 +141,8 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         laneCount = 1;
         updateLanes[0].begin = 0;
         updateLanes[0].end = slots;
+        updateLanes[0].events.clear();
+        if (updateLanes[0].events.points.capacity() < emitted(slots)) return Result::InsufficientWork;
         if (updateLanes[0].deaths.capacity() < slots || updateLanes[0].block.size() < updateBatch.width)
             return Result::InsufficientWork;
     }
@@ -121,6 +153,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         lane.status = Result::Ok;
         lane.commandsStarted = false;
         lane.failSize = 0;
+        lane.nextDeath = lane.nextEvent = 0;
         if (index == 0) continue;
         // This step's bound inputs (refreshBatchInputs wrote them into updateBatch).
         lane.plan.uniformStatus = updateBatch.uniformStatus;
@@ -141,17 +174,18 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         std::sort(lane.deaths.begin(), lane.deaths.end());
         if (lane.status == Result::Ok)
         {
-            for (const auto slot : lane.deaths) recordDeath(slot);
+            recordLane(lane, UINT32_MAX);
             continue;
         }
         if (lane.commandsStarted)
         {
-            for (const auto slot : lane.deaths) recordDeath(slot);
+            recordLane(lane, UINT32_MAX);
             return lane.status;
         }
         updateBatch.enabled = false;
-        auto death = lane.deaths.begin();
-        for (; death != lane.deaths.end() && *death < lane.failStart; ++death) recordDeath(*death);
+        // The replayed blocks emitted nothing yet, so every kept event is before them.
+        recordLane(lane, lane.failStart);
+        auto death = lane.deaths.begin() + static_cast<std::ptrdiff_t>(lane.nextDeath);
         // The failing block's slots: retired while it was formed, or replayed.
         auto block = std::size_t{};
         for (auto slot = lane.failStart; slot < lane.failEnd; ++slot)

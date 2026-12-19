@@ -14,6 +14,8 @@ struct ProgramView final {
     std::size_t routes = 0;
     std::uint32_t routeCount = 0;
     std::uint16_t enumSelectCount = 0, branchGuardCount = 0, logicalInstructionCount = 0;
+    std::size_t logicalInstructions = 0; // LFLE records, in the order their Signals are sent
+    std::uint32_t signalQueueCapacity = 0;
     const CustomNodeBinding* bindings = nullptr;
 
     auto node(std::uint32_t index) const noexcept -> NodeRecord { return readNode(bytes, nodeMap, index); }
@@ -63,6 +65,8 @@ struct ProgramAccess final {
         out.enumSelectCount = program.enumSelectCount_;
         out.branchGuardCount = program.branchGuardCount_;
         out.logicalInstructionCount = program.logicalInstructionCount_;
+        out.logicalInstructions = program.logicalInstructionRecordsOffset_;
+        out.signalQueueCapacity = program.logicalQueueCapacity_;
         out.bindings = program.bindings_;
         return out;
     }
@@ -71,6 +75,11 @@ struct ProgramAccess final {
 // What an update of an Instance would give its nodes, for batched evaluation of the same program over many lanes
 // (#151: RenderGraph/LbRenderGraphBatch.cpp).
 struct InstanceAccess final {
+    // The state bytes of node `index` (a custom or Logical node with state) of an initialized instance.
+    static auto state(Instance& instance, std::uint32_t index) noexcept -> void*
+    {
+        return reinterpret_cast<std::uint8_t*>(instance.work_) + ProgramAccess::view(*instance.program_).bindings[index].stateOffset;
+    }
     // The instance's constant words (its defaults: parameters the host set, else the program's constants).
     static auto constants(const Instance& instance) noexcept -> const float* { return instance.constantBase(); }
     // True when nothing would make an update differ from running the plain program: no debug hooks, no curve

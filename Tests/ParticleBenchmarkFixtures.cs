@@ -118,6 +118,38 @@ internal static class ParticleBenchmarkFixtures
                 // #270 D: the first error falls on particle 40, inside a chunk but past its first 32-particle block.
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-late-error.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, lateError: true), options: referenceOptions)));
+                // #151: Compare nodes whose Signals run for some particles of a block. The late error keeps long-lived ones.
+                foreach (var mode in new[] { "signals", "move", "late-error" })
+                    File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
+                        SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                            CompareVariant(mode == "late-error" ? graph : shortLived, mode), options: referenceOptions)));
+                // ... and with Emit Event, read by a second system's Event Points.
+                foreach (var name in new[] { "CpuCollideRain", "CpuEventRainSplash" })
+                    File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
+                        SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
+                // 12,000 drops from one height hit the ground in the same step: more events than a system keeps.
+                var dense = ParticleSamples.Create("CpuEventRainSplash");
+                GraphNodeSnapshot Dense(GraphNodeSnapshot node, bool source)
+                {
+                    var parameters = node.Parameters?.ToList() ?? [];
+                    void Set<T>(string id, string type, T value)
+                    {
+                        parameters.RemoveAll(parameter => parameter.Id == id);
+                        parameters.Add(new(id, type, JsonSerializer.SerializeToElement(value)));
+                    }
+                    var container = CpuParticleSchema.IsContainer(node.Kind);
+                    if (container) source = node.Name != "Splash";
+                    if (container && source) Set("capacity", "int", 12000);
+                    if (CpuParticleSchema.Name(node.Kind) == "CpuParticleEmitterBox") Set("extent", "vector3", new double[] { 3, 0, 3 });
+                    if (parameters.Any(parameter => parameter.Id == "events")) Set("events", "string", "all");
+                    if (source && node.Kind.Value == "ParticleEmission")
+                        return node with { ChildGraph = ParticleEmission.Create(Guid.NewGuid(), 60, 12000).ChildGraph };
+                    return node with { Parameters = parameters.ToArray(), ChildGraph = node.ChildGraph is not { } child ? null :
+                        child with { Nodes = child.Nodes.Select(item => Dense(item, source)).ToArray() } };
+                }
+                dense = dense with { Nodes = dense.Nodes.Select(node => Dense(node, false)).ToArray() };
+                File.WriteAllBytes(Path.Combine(directory, "CpuEvents-dense.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(dense)));
                 foreach (var mode in new[] { "divide", "mixed", "zero-life", "unsupported", "neighbor" })
                     File.WriteAllBytes(Path.Combine(directory, "CpuBirth-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BirthVariant(graph, mode), options: referenceOptions)));
@@ -186,14 +218,98 @@ internal static class ParticleBenchmarkFixtures
                     { Parameters = [new("value", "float", JsonSerializer.SerializeToElement(0d))] }).ToList();
                 else Add("Divide", ("a", "float", 1d), ("b", "float", 0d));
             }
-            // A Logical node (Compare) keeps Spawn on the interpreter while Update stays batched.
-            if (spawn && mode == "unsupported")
-            {
-                var id = Add("CpuParticleId");
-                var compare = Add("Compare"); Wire(id, compare, "a"); Wire(id, compare, "b");
-            }
+            // A Logical node whose state changes while Signals run (And) keeps Spawn on the interpreter; Update stays batched.
+            if (spawn && mode == "unsupported") Add(GraphLogicalSchema.SignalAndKind);
             // #151 part 2: Nearby Particles runs on the batch path (one thread: its index builds lazily).
             if (spawn && mode == "neighbor") Add("CpuParticleNeighborScalar", ("radius", "float", .5));
+            return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
+        }
+        system = system with { ChildGraph = system.ChildGraph! with
+            { Nodes = system.ChildGraph.Nodes.Select(TransformStage).ToArray() } };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
+    }
+
+    // #151: "signals": rising and level Compare nodes whose Signals write attributes, one of them through a command the
+    // stage entry reaches too, in both stages, and a Compare read as a number. "move": commands that can fail on their
+    // result (Particle Move) and Set Life from a Compare. "late-error": a Compare that fired at age 0.5 would set a negative
+    // Life at age 1; particle 40 divides by zero there, so the replay of its block must remember what fired.
+    private static GraphSnapshot CompareVariant(GraphSnapshot graph, string mode)
+    {
+        var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+        GraphNodeSnapshot TransformStage(GraphNodeSnapshot stage)
+        {
+            var stageName = CpuParticleSchema.Name(stage.Kind);
+            if (stageName is not ("CpuParticleSpawn" or "CpuParticleUpdate")) return stage;
+            var spawn = stageName == "CpuParticleSpawn";
+            if (spawn && mode != "signals") return stage;
+            var nodes = stage.ChildGraph!.Nodes.ToList();
+            var edges = stage.ChildGraph.Connections.ToList();
+            GraphNodeSnapshot Add(string kind, params (string Id, string Type, object Value)[] parameters)
+            {
+                var definition = GraphNodeDefinition.All.Single(item => item.TypeName == kind);
+                var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0,
+                    definition.PortType, definition.PortCategory, Parameters: parameters.Select(parameter =>
+                        new NodeParameterSnapshot(parameter.Id, parameter.Type, JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
+                nodes.Add(node); return node;
+            }
+            void Wire(GraphNodeSnapshot source, GraphNodeSnapshot target, string input, string? output = null) =>
+                edges.Add(new(source.Id, target.Id, input, output ?? GraphNodeDefinition.All.Single(item => item.Kind == source.Kind).OutputPorts?.FirstOrDefault()?.Id));
+            GraphNodeSnapshot Compare(GraphNodeSnapshot source, int operation, int level, double limit)
+            {
+                var compare = Add(GraphLogicalSchema.CompareKind, ("operation", "enum:" + GraphLogicalSchema.CompareOperatorTypeId.ToString("D"), operation),
+                    ("mode", "enum:" + GraphLogicalSchema.CompareModeTypeId.ToString("D"), level));
+                Wire(source, compare, "a"); Wire(Add("Float", ("value", "float", limit)), compare, "b"); return compare;
+            }
+            void Send(GraphNodeSnapshot compare, GraphNodeSnapshot target) => Wire(compare, target, "signal", GraphLogicalSchema.EventOutput);
+            void Then(GraphNodeSnapshot source, GraphNodeSnapshot target) => edges.Add(new(source.Id, target.Id, "signal", "then"));
+            var last = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+            var id = Add("CpuParticleId");
+            if (spawn)
+            {
+                var third = Compare(id, 0, 0, 30);
+                var small = Add("CpuParticleSetSize", ("value", "vector2", new double[] { .2, .3 })); Send(third, small);
+                return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
+            }
+            var age = Add("CpuParticleAge");
+            if (mode == "signals")
+            {
+                var late = Compare(age, 5, 0, .2);
+                var kick = Add("CpuParticleSetVelocity", ("value", "vector3", new double[] { 1, 2, -.5 })); Send(late, kick);
+                var small = Add("CpuParticleSetSize", ("value", "vector2", new double[] { .5, .25 })); Then(kick, small);
+                var young = Compare(age, 1, 1, .1);
+                var size = Add("CpuParticleSize");
+                var grown = Add("MultiplyVector2", ("b", "vector2", new double[] { 1.01, .99 })); Wire(size, grown, "a");
+                var shared = Add("CpuParticleSetSize"); Wire(grown, shared, "value");
+                Send(young, shared); Then(last, shared);
+                var number = Compare(id, 4, 0, 50);
+                var life = Add("CpuParticleLife");
+                var scaled = Add("Multiply", ("b", "float", .001)); Wire(number, scaled, "a", GraphLogicalSchema.ConditionOutput);
+                var shorter = Add("Subtract"); Wire(life, shorter, "a"); Wire(scaled, shorter, "b");
+                var setLife = Add("CpuParticleSetLife"); Wire(shorter, setLife, "value"); Then(shared, setLife);
+            }
+            else if (mode == "move")
+            {
+                var late = Compare(age, 4, 0, .3);
+                var move = Add("CpuParticleMove", ("acceleration", "vector3", new double[] { 30, 5, 0 })); Send(late, move);
+                var end = Compare(age, 5, 1, .6);
+                var life = Add("CpuParticleSetLife", ("value", "float", 0d)); Send(end, life);
+            }
+            else
+            {
+                var fired = Compare(age, 5, 0, .3);
+                var loss = Add("Multiply", ("b", "float", -5000d)); Wire(age, loss, "a");
+                var value = Add("Add", ("b", "float", 3000d)); Wire(loss, value, "a");
+                var life = Add("CpuParticleSetLife"); Wire(value, life, "value"); Send(fired, life);
+                // 1 / ((age - 1)² + |id - 40|)
+                var fromOne = Add("Subtract", ("b", "float", 1d)); Wire(age, fromOne, "a");
+                var square = Add("Multiply"); Wire(fromOne, square, "a"); Wire(fromOne, square, "b");
+                var fromForty = Add("Subtract", ("b", "float", 40d)); Wire(id, fromForty, "a");
+                var distance = Add("Abs"); Wire(fromForty, distance, "a");
+                var denominator = Add("Add"); Wire(square, denominator, "a"); Wire(distance, denominator, "b");
+                var division = Add("Divide", ("a", "float", 1d)); Wire(denominator, division, "b");
+                var size = Add("ComposeVector2"); Wire(division, size, "x"); Wire(division, size, "y");
+                var setSize = Add("CpuParticleSetSize"); Wire(size, setSize, "value"); Then(last, setSize);
+            }
             return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
         }
         system = system with { ChildGraph = system.ChildGraph! with

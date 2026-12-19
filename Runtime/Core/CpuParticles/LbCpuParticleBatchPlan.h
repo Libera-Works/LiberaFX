@@ -19,6 +19,11 @@ inline constexpr std::size_t kLbBatchChunkBytes = 256 * 1024;
 // Upper bound of the plan's columns (values, constants and call buffers): 4096 × 32 lanes × 4 bytes = 512 KiB.
 inline constexpr std::uint32_t kLbBatchMaxColumns = 4096;
 
+// #151: no mask column (a command every particle runs; a Compare whose Signal goes nowhere).
+inline constexpr std::uint32_t kLbNoMask = 0xffffffffu;
+// Commands a plan may hold; a Signal flow that needs more stays on the interpreter.
+inline constexpr std::size_t kLbBatchMaxCommands = 256;
+
 enum class BatchStepKind : std::uint8_t {
     Table,         // a VM table operation (op = LbVmOp)
     Time,          // the stage's evaluation time: the particle's age as float
@@ -26,7 +31,8 @@ enum class BatchStepKind : std::uint8_t {
     Attribute,     // particle reads (op = particle operation 0x10..0x18)
     LifetimeColor, // fused lifetime colour (particle operation 0x49)
     Call,          // a stateless custom parameter node called per particle (also particle operations with `current`)
-    CallBatch      // a custom node's functionBatch entry over the block
+    CallBatch,     // a custom node's functionBatch entry over the block
+    Compare        // #151 a Compare node (op = its operation, aux = mask column or kLbNoMask, auxCount = condition + 1)
 };
 
 // #270 (docs/design/vm-speed.md B): how often a step's result can change, from its inputs: a value made only from
@@ -47,13 +53,15 @@ struct BatchStep final {
     std::uint32_t table = 0xffffffffu; // #270: a Curve's CLUT table, or none (its keys)
 };
 
-// Signal commands of the stage entry, in dispatch order. Operations are the particle Signal operations
-// (0x20 position .. 0x27 custom, 0x98 location write).
+// Signal commands, in dispatch order: first those Compare nodes send (#151: run for the particles whose `mask` column is
+// not 0), then the stage entry's. Operations are the particle Signal operations (0x20 position .. 0x27 custom, 0x28 Emit
+// Event, 0x98 location write).
 struct BatchCommand final {
     std::uint8_t operation = 0;
     std::uint32_t node = 0;
     std::uint32_t firstInput = 0;
     std::uint8_t inputCount = 0;
+    std::uint32_t mask = kLbNoMask;
 };
 
 // A constant column word the stage's bound inputs (package io kind 0: the Emitter Matrix rows, named Particle
@@ -73,6 +81,16 @@ struct ParticleBatchPlan final {
     Result uniformStatus = Result::Ok;
     std::vector<BatchStep> values;
     std::vector<BatchCommand> commands;
+    // #151: the first `generated` commands are sent by Compare nodes; `masks` are their mask columns. When
+    // `generatedFirst` a block may run them for all its particles before the entry's commands: they can fail only on
+    // their inputs, which are checked first, and only they emit events.
+    std::size_t generated = 0;
+    bool generatedFirst = false;
+    std::vector<std::uint32_t> masks;
+    std::uint32_t emits = 0;               // Emit Event commands
+    // #151: program nodes of the Compare nodes that remember their last condition. Update keeps it in
+    // ParticleStorage::conditions, from the output columns `conditionColumns`; a Spawn stage runs once, from false.
+    std::vector<std::uint32_t> conditionNodes, conditionColumns;
     std::vector<std::uint32_t> inputs;     // first column of each input
     std::vector<std::uint8_t> inputTypes;  // LbVmType of each input
     std::vector<float> callConstants;      // per Call step: the packed input defaults (aux = offset)
@@ -124,7 +142,7 @@ struct ParticleBatchPlan final {
     }
     void addCommand(std::uint8_t operation, std::uint32_t node, std::uint32_t inputColumn, std::uint8_t type)
     {
-        commands.push_back({operation, node, static_cast<std::uint32_t>(inputs.size()), 1});
+        commands.push_back({operation, node, static_cast<std::uint32_t>(inputs.size()), 1, kLbNoMask});
         inputs.push_back(inputColumn);
         inputTypes.push_back(type);
     }

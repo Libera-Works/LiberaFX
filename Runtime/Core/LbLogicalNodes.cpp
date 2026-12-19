@@ -500,6 +500,21 @@ const auto descriptors = std::array<LogicalNodeDescriptor, 13>{
 } // namespace logical_nodes_detail
 using namespace logical_nodes_detail;
 
+auto compareSettings(const LogicalNodeDescriptor* descriptor, std::uint32_t configuration, CompareSettings& out) noexcept -> bool
+{
+    if (descriptor == nullptr || descriptor->update != updateCompare) return false;
+    out.operation = static_cast<std::uint8_t>(configuration & 0xffu);
+    out.risingEdge = ((configuration >> 8u) & 0xffu) == 0;
+    return configuration <= 0x1ffu && out.operation <= 5;
+}
+
+auto comparePrevious(const void* state) noexcept -> bool { return static_cast<const CompareState*>(state)->previousCondition; }
+
+auto setComparePrevious(void* state, bool condition) noexcept -> void
+{
+    static_cast<CompareState*>(state)->previousCondition = condition;
+}
+
 auto logicalNodes(std::size_t& count) noexcept -> const LogicalNodeDescriptor*
 {
     count = descriptors.size();

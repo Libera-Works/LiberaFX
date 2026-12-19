@@ -35,7 +35,7 @@ public static class CpuBatchFallbackText
         CpuBatchFallback.CustomNodeState => "a custom node with state, set-up or clean-up",
         CpuBatchFallback.ParticleRead => "a particle node the batch path does not take yet",
         CpuBatchFallback.Operation => "an operation without a batch kernel",
-        CpuBatchFallback.SignalFlow => "the Signal flow branches, merges or reaches a node twice",
+        CpuBatchFallback.SignalFlow => "a Signal node the batch path does not take, or a very long Signal flow",
         CpuBatchFallback.BoundCustomInput => "a Particle Input is bound to a custom node's input",
         CpuBatchFallback.Columns => "the stage needs more than 4096 value columns",
         CpuBatchFallback.OutOfMemory => "out of memory while building the batch plan",

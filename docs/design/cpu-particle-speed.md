@@ -753,7 +753,47 @@ last query, so a plan with it runs on one lane (`ParticleBatchPlan::threadSafe`)
 tolerates its failure. Quick run: about 8.5 ns per VM instruction against 3.9 ns direct.
 
 The birth fixtures changed with it: `CpuBirth-unsupported` now uses a Logical node (Compare) to keep Spawn on the
-interpreter, and `CpuBirth-neighbor` checks Nearby Particles in a batched Spawn.
+interpreter (since the next step And: Compare runs on the batch path), and `CpuBirth-neighbor` checks Nearby Particles
+in a batched Spawn.
 
-Still on the interpreter: Logical nodes, Enum Select, branch guards and branch clocks (need per-particle masks),
-Signal flows that branch or merge (the constraint samples), Game I/O, stateful custom nodes.
+## Part 2, second step: Compare with its Signals, Emit Event (2026-12-19)
+
+A stage with Compare nodes runs on the batch path. Nothing changes in the package.
+
+- **Values.** A Compare node is a value step (`BatchStepKind::Compare`): its number column, and when its Signal goes
+  somewhere a mask column of the particles that send it.
+- **State.** "Rising edge" needs the particle's last condition. Update keeps it in a byte column per Compare node
+  (`ParticleStorage::conditions`), cleared at birth and written when the block's values held, where the interpreter
+  commits too. Spawn runs once per particle, so its last condition is always false. `System::run` loads the column into
+  the stage's shared VM and stores it back, so the ordered replay of a failed block knows what already fired.
+- **Commands.** The plan lists the commands of every Compare node (in the order the interpreter sends them), each with
+  its mask column, then the stage entry's. Leaving out the nodes a particle did not send from keeps the order of the
+  rest, so one list serves every particle. A node a Signal reaches several times has one command per arrival, so flows
+  that branch or merge need nothing more; a plan holds at most 256 commands, and a flow that could overflow the
+  program's Signal queue stays on the interpreter.
+- **Running them.** A block in which no particle sends runs as before. Otherwise the masked commands run first for the
+  whole block when none can fail (their inputs are checked before); with Particle Move, Set Custom or a Location write
+  among them, or Emit Event in the entry's flow, the block goes particle by particle, so the first error and the events
+  come in the interpreter's order.
+- **Emit Event** (0x28) records the particle as it is at that moment, so a block keeps the points
+  (`BatchEvents`, at most the 4,096 a system can hold) and the caller records them with the deaths, in slot order, after
+  the lanes join. Spawn blocks do the same before each birth.
+
+Fixtures: `CpuCompare-signals`, `-move` and `-late-error`, `CpuEvents-dense` (12,000 drops hit the ground in one step:
+more events than a system keeps) and the two samples, in `liberafx_cpu_particle_batch_tests` on 1, 2 and 8 lanes.
+
+ms per frame, one lane, under the measure lock (five runs each, before and after in turn; median):
+
+| Package | Live | Before | After | |
+| --- | --- | --- | --- | --- |
+| CpuCollideRain | 110 | 0.0689 | 0.0129 | −81 % |
+| CpuEventRainSplash | 37 + splashes | 0.0184 | 0.0051 | −72 % |
+| CpuEvents-dense (34 frames with 12,000 drops) | 12,000 | 4.255 | 0.103 | −98 % |
+| CpuFountain-10000 | 10,000 | 0.0920 | 0.0918 | same |
+| engine-fountain-template | 15,800 | 0.3168 | 0.3169 | same |
+
+With eight lanes `CpuEvents-dense` takes 0.071 ms (three runs, before the last clean-up of the code).
+
+Still on the interpreter: the other Logical nodes (their state also changes while Signals run), Enum Select, branch
+guards and branch clocks, the Constraint Solver's Signal, Game I/O outputs, stateful custom nodes. The order of work is in
+[vm-speed.md](vm-speed.md), "What is left".

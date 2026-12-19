@@ -829,6 +829,9 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     else for (auto& stage : stages) stage.planFallback = nonzero(stage.entry) ? CpuBatchFallback::Disabled : CpuBatchFallback::NotRun;
     // Slots (columns and per-slot VMs) are allocated as spawning needs them (reserveSlots).
     slotVms = !sharedSpawn || !sharedUpdate;
+    // #151: a byte per slot for each Compare node of the batched Update that remembers its last condition.
+    totalMemory += std::uint64_t{particleData.conditions.size()} * capacity;
+    if (totalMemory > kLbMaxCpuSystemBytes) return Result::InsufficientWork;
     // #267: only the stages that keep a VM per slot (not batched) cost memory per slot.
     for (auto stageIndex = 0u; stageIndex < 2 && slotVms; ++stageIndex)
     {

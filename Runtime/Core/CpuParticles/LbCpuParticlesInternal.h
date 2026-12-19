@@ -91,6 +91,8 @@ struct ParticleStorage final {
     std::vector<float> life;
     std::vector<std::uint64_t> id;
     std::vector<std::uint8_t> active;
+    // #151: the last condition of the batched Update's Compare nodes (ParticleBatchPlan::conditionNodes).
+    std::vector<std::vector<std::uint8_t>> conditions;
     std::size_t slots = 0;
     // May throw std::bad_alloc.
     void initialize(std::size_t slotCount, std::size_t customCount = 0)
@@ -110,6 +112,7 @@ struct ParticleStorage final {
         for (auto& channel : custom) { channel.resize(slotCount); }
         age.resize(slotCount); life.resize(slotCount, 2); realStart.resize(slotCount);
         id.resize(slotCount); active.resize(slotCount);
+        for (auto& condition : conditions) { condition.resize(slotCount); }
         slots = slotCount;
     }
     void reset(std::uint32_t slot, std::uint64_t identity, double realTime) noexcept
@@ -119,6 +122,7 @@ struct ParticleStorage final {
         for (auto& channel : color) { channel[slot] = 1; }
         for (auto& channel : size) { channel[slot] = 1; }
         for (auto channel = std::size_t{}; channel < custom.size(); ++channel) { custom[channel][slot] = customDefaults[channel]; }
+        for (auto& condition : conditions) { condition[slot] = 0; }
         id[slot] = identity; age[slot] = 0; life[slot] = 2;
         realStart[slot] = realTime; active[slot] = 0;
     }
@@ -141,6 +145,7 @@ struct ParticleStorage final {
         for (const auto& channel : color) add(channel);
         for (const auto& channel : size) add(channel);
         for (const auto& channel : custom) add(channel);
+        for (const auto& condition : conditions) add(condition);
         add(age); add(life); add(realStart); add(id); add(active);
         return total;
     }
@@ -191,6 +196,16 @@ inline constexpr std::uint32_t kLbMaxEventPoints = 4096;
 struct EventPoint final {
     LiberaProceduralModelVertex vertex;
     std::uint8_t kind = 0;
+};
+// #151: Emit Event points of a block, in slot order, kept until the caller records them in the interpreter's order.
+struct BatchEvents final {
+    struct Point final {
+        std::uint32_t slot = 0;
+        EventPoint event;
+    };
+    std::vector<Point> points;  // at most kLbMaxEventPoints (reserved by the caller)
+    std::uint64_t extra = 0;    // events past that, after every kept one: they cannot fit
+    void clear() noexcept { points.clear(); extra = 0; }
 };
 // Particle slots are allocated in chunks of this many (storage columns grow geometrically, per-slot VMs by chunk).
 inline constexpr std::uint32_t kLbSlotChunk = 64;
@@ -711,6 +726,13 @@ struct System final {
     std::vector<EventPoint> eventPoints;
     // Records the particle in `slot` as an event of `kind` when a source reads that kind (LbCpuParticlePointSets.cpp).
     void recordEventPoint(std::uint8_t kind, std::uint32_t slot) noexcept;
+    // The point recordEventPoint makes of the particle; false when it has no finite point.
+    bool makeEventPoint(std::uint8_t kind, std::uint32_t slot, EventPoint& out) const noexcept;
+    // #151: an Emit Event of a batched block: keeps the point in `blockEvents`; recordBatchEvent records it later.
+    void deferEmittedEvent(BatchEvents& blockEvents, std::uint32_t slot) const noexcept;
+    void recordBatchEvent(const EventPoint& event) noexcept;
+    // Events the batched Spawn block being run emitted (its Spawn stage's, then its Update stage's).
+    BatchEvents spawnEvents;
     Stage stages[2];
     ParticleBatchPlan updateBatch, spawnBatch;
     Buffer sharedSpawnWork, sharedSpawnDefaults;
@@ -794,7 +816,7 @@ struct System final {
     // deaths (Update): retired particles are marked inactive and appended there (capacity reserved by the caller).
     Result evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
         const HostQualitySnapshot& quality, bool* commandsStarted = nullptr, std::vector<std::uint32_t>* deaths = nullptr,
-        std::size_t* failedAt = nullptr) noexcept;
+        std::size_t* failedAt = nullptr, BatchEvents* blockEvents = nullptr) noexcept;
     // #151 part 3 (LbCpuParticleBatchUpdate.cpp): one lane's slot range of the batched Update.
     struct UpdateLane final {
         ParticleBatchPlan plan;              // lanes after the first: a copy of updateBatch (own scratch columns)
@@ -808,8 +830,13 @@ struct System final {
         std::vector<std::uint32_t> block;    // the chunk being formed (plan width), allocated with the lane
         std::vector<std::uint32_t> failBlock; // the failing block's particles and the rest of its chunk
         std::size_t failSize = 0;
+        BatchEvents events;                  // Emit Event points of this range, in slot order
+        std::size_t nextDeath = 0, nextEvent = 0; // recorded so far (recordLane)
     };
     std::vector<UpdateLane> updateLanes;
+    // After the lanes join: records the lane's emitted events and deaths of the slots before `end`, in slot order (a
+    // particle's events before its death), as the interpreter does.
+    void recordLane(UpdateLane& lane, std::uint32_t end) noexcept;
     void runUpdateLane(UpdateLane& lane, ParticleBatchPlan& plan, double time, const HostQualitySnapshot& quality) noexcept;
     // Records a retired particle's death (lifecycle journal, Event Points, live count).
     void recordDeath(std::uint32_t slot) noexcept
@@ -821,11 +848,13 @@ struct System final {
     Result runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
         const HostQualitySnapshot& quality) noexcept;
     Result runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,
-        std::size_t lane) noexcept;
+        std::size_t lane, BatchEvents* blockEvents) noexcept;
     bool runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
         std::size_t first, std::vector<std::uint32_t>* deaths) noexcept;
+    std::size_t runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
+        std::size_t size, BatchEvents* blockEvents) noexcept;
     Result runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
-        std::size_t size, std::vector<std::uint32_t>* deaths) noexcept;
+        std::size_t size, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept;
     Result callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const std::uint32_t* particles,
         std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
     // Writes this step's bound inputs into the plans' uniform columns (LbCpuParticleBatch.cpp); once per step, after
