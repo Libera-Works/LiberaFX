@@ -360,6 +360,10 @@ Before the first release we keep every format at version 1 and have no readers f
 
 ## 7. Stages
 
+**Status of stage 1:** the record has one definition and product code uses the generated names. Still by hand until #318 has
+landed: the struct and the attribute list in `Converter/Gpu/Model.cs`, the instruction numbers in shaders, the number 80 in
+`Write-VmOperations.py`, and the packet header words and the instruction size, which are not in `Layout.json` yet.
+
 Each stage can land alone, with all tests passing on Unreal, Unity and Godot.
 
 | Stage | Content | Bytes change | Needs an answer |
