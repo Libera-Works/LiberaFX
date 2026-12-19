@@ -82,6 +82,11 @@ In the stack:
 In Nodes, the Inspector shows the resolution, the blend settings and the preview of
 the result while no node is selected.
 
+The preview draws a material as it looks on a white particle. A result with no
+alpha at all is data and not a colour, such as the offset of a distortion ring. Its
+picture shows the values: grey is 0, lighter is more, darker is less. The line under
+the picture says how much white and black stand for.
+
 ## Play a sprite's flipbook in a Procedural Material
 
 A Procedural Material on a Sprite renderer shows its whole texture until it reads

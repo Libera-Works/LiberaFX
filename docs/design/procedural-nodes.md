@@ -368,6 +368,9 @@ Each open answer is in one place: P1 in `ProceduralResourceSchema.IsOuterPin` (t
 - **Unused steps stand below Result**, without an arrow.
 - **Texture inputs need no new node.** Texture Sample with its slot is the input node.
 - **The owner's settings** (resolution, blend) are in the Inspector while no node is selected; the plan had no place for them.
+- **Layout.** A wire over several columns runs along the row of its source, and the nodes between leave that row free. It is
+  used when a whole graph is laid out (a preset, the script); a single added node goes right of its source.
+- **Pictures** use a white particle. A result without any alpha shows its values around grey.
 - **Undo** of a switch also shows the display it brings back.
 - **Not in yet:** Graph Groups inside an image graph (the compiler cannot read them), and adding or dragging a card in the
   stack still works on rows and does not rewire as 2.1 says. Pictures on nodes are drawn at time 0. Chips have no colours

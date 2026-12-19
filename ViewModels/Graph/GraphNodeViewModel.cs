@@ -168,8 +168,14 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public IImage? Picture => _picture;
     public string PictureProblem => _pictureProblem;
     public bool HasPictureProblem => _pictureProblem.Length > 0;
-    internal void SetPicture(IImage? picture, string problem = "")
+    private string _pictureNote = "";
+    /// <summary>How to read a picture of values, or empty when it is a picture of colours.</summary>
+    public string PictureNote => _pictureNote;
+    public bool HasPictureNote => _pictureNote.Length > 0;
+    internal void SetPicture(IImage? picture, string problem = "", float? valueRange = null)
     {
+        var note = valueRange is { } range ? LocalizationService.Shared.Get("Procedural.PictureValues", $"{range:0.###}") : "";
+        if (SetProperty(ref _pictureNote, note, nameof(PictureNote))) OnPropertyChanged(nameof(HasPictureNote));
         SetProperty(ref _picture, picture, nameof(Picture));
         if (SetProperty(ref _pictureProblem, problem, nameof(PictureProblem))) OnPropertyChanged(nameof(HasPictureProblem));
     }

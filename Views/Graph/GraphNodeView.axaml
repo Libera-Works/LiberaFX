@@ -366,6 +366,10 @@
                         <Image x:Name="NodePicture" Source="{Binding Picture}" Stretch="Uniform" />
                     </Grid>
                 </Border>
+                <TextBlock Text="{Binding PictureNote}" IsVisible="{Binding HasPictureNote}" TextWrapping="Wrap" TextAlignment="Center"
+                           ToolTip.Tip="{DynamicResource Text.Procedural.PictureValuesHelp}"
+                           FontSize="{DynamicResource EditorSmallFontSize}"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 <TextBlock Text="{Binding PictureProblem}" IsVisible="{Binding HasPictureProblem}" TextWrapping="Wrap"
                            FontSize="{DynamicResource EditorSmallFontSize}"
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />

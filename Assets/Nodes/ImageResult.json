@@ -21,13 +21,17 @@
   "outputPorts": [],
   "parameters": [
     {"id": "channels", "name": "Map R, G, B, A separately", "displayNameKey": "Procedural.OutputChannels.Custom", "type": "bool", "defaultValue": false},
-    {"id": "rComponent", "name": "R component", "type": "int", "defaultValue": 0},
-    {"id": "rConstant", "name": "R constant", "type": "float", "defaultValue": 0},
-    {"id": "gComponent", "name": "G component", "type": "int", "defaultValue": 1},
-    {"id": "gConstant", "name": "G constant", "type": "float", "defaultValue": 0},
-    {"id": "bComponent", "name": "B component", "type": "int", "defaultValue": 2},
-    {"id": "bConstant", "name": "B constant", "type": "float", "defaultValue": 0},
-    {"id": "aComponent", "name": "A component", "type": "int", "defaultValue": 3},
-    {"id": "aConstant", "name": "A constant", "type": "float", "defaultValue": 0}
+    {"id": "rComponent", "name": "R component", "displayNameKey": "Procedural.Result.RComponent", "type": "int", "defaultValue": 0,
+      "enabledWhen": {"parameter": "channels", "equals": true}, "editor": {"kind": "slider", "minimum": 0, "maximum": 3, "step": 1}},
+    {"id": "rConstant", "name": "R constant", "displayNameKey": "Procedural.Result.RConstant", "enabledWhen": {"parameter": "channels", "equals": true}, "type": "float", "defaultValue": 0},
+    {"id": "gComponent", "name": "G component", "displayNameKey": "Procedural.Result.GComponent", "type": "int", "defaultValue": 1,
+      "enabledWhen": {"parameter": "channels", "equals": true}, "editor": {"kind": "slider", "minimum": 0, "maximum": 3, "step": 1}},
+    {"id": "gConstant", "name": "G constant", "displayNameKey": "Procedural.Result.GConstant", "enabledWhen": {"parameter": "channels", "equals": true}, "type": "float", "defaultValue": 0},
+    {"id": "bComponent", "name": "B component", "displayNameKey": "Procedural.Result.BComponent", "type": "int", "defaultValue": 2,
+      "enabledWhen": {"parameter": "channels", "equals": true}, "editor": {"kind": "slider", "minimum": 0, "maximum": 3, "step": 1}},
+    {"id": "bConstant", "name": "B constant", "displayNameKey": "Procedural.Result.BConstant", "enabledWhen": {"parameter": "channels", "equals": true}, "type": "float", "defaultValue": 0},
+    {"id": "aComponent", "name": "A component", "displayNameKey": "Procedural.Result.AComponent", "type": "int", "defaultValue": 3,
+      "enabledWhen": {"parameter": "channels", "equals": true}, "editor": {"kind": "slider", "minimum": 0, "maximum": 3, "step": 1}},
+    {"id": "aConstant", "name": "A constant", "displayNameKey": "Procedural.Result.AConstant", "enabledWhen": {"parameter": "channels", "equals": true}, "type": "float", "defaultValue": 0}
   ]
 }

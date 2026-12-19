@@ -5,15 +5,20 @@ using LiberaFx.Services.Preview;
 
 namespace LiberaFx.Services.Procedural;
 
-internal sealed record ProceduralTexturePreviewFrame(int Width, int Height, byte[] Pixels, bool UsesTime);
+internal sealed record ProceduralTexturePreviewFrame(int Width, int Height, byte[] Pixels, bool UsesTime)
+{
+    /// <summary>Not null: the pixels show values around 0 (grey), this far to white and black; the alpha is 0 everywhere.</summary>
+    public float? ValueRange { get; init; }
+}
 
 internal static class ProceduralTexturePreview
 {
     // Use the portable runtime's pixel evaluator, rather than a second implementation
     // of noise, masks and gradients which could disagree with the exported effect.
     public static ProceduralTexturePreviewFrame Render(GraphNodeSnapshot node, double time,
-        CancellationToken cancellation, int size = 128, IReadOnlyList<ProceduralTexturePreviewFrame?>? textures = null)
+        CancellationToken cancellation, int size = 128, IReadOnlyList<ProceduralTexturePreviewFrame?>? textures = null, bool asInput = false)
     {
+        // asInput: the pixels are sampled by a material, so they stay colours.
         if (size is < 16 or > 256 || !double.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(size));
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
@@ -22,11 +27,14 @@ internal static class ProceduralTexturePreview
         var libraryPath = PreviewNativeLibrary.ResolveLibraryPath();
         var library = NativeLibrary.Load(libraryPath);
         var memory = Marshal.AllocHGlobal(bytes.Length);
+        var particle = Marshal.AllocHGlobal(24 * sizeof(float));
         try
         {
             Marshal.Copy(bytes, 0, memory, bytes.Length);
+            // A white particle: a material times the particle's colour shows its own colour. Everything else of it is 0.
+            Marshal.Copy([0, 0, 0, 0, 1, 1, 1, 1, .. new float[16]], 0, particle, 24);
             var validate = Marshal.GetDelegateForFunctionPointer<Validate>(NativeLibrary.GetExport(library, "libera_procedural_pixel_validate"));
-            var sample = Marshal.GetDelegateForFunctionPointer<Sample>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample"));
+            var sample = Marshal.GetDelegateForFunctionPointer<SampleParticleValues>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample_particle"));
             var program = memory + 32;
             var operations = program + 16;
             var count = (uint)recipe.Operations.Length;
@@ -57,16 +65,21 @@ internal static class ProceduralTexturePreview
             var samplerPtr = Marshal.GetFunctionPointerForDelegate(sampler);
             var pixels = new byte[size * size * 4];
             var rgba = new float[4];
+            var values = new float[size * size * 3];
+            var (range, visible) = (0f, false);
             for (var y = 0; y < size; y++)
             {
                 cancellation.ThrowIfCancellationRequested();
                 for (var x = 0; x < size; x++)
                 {
                     var result = sample(program, operations, count, (x + .5f) / size, (y + .5f) / size,
-                        time, samplerPtr, 0, rgba);
+                        time, samplerPtr, 0, particle, rgba);
                     if (result != 0) throw new InvalidDataException("The procedural preview could not evaluate the pixel program (" + result + ").");
                     var offset = (y * size + x) * 4;
                     var alpha = Math.Clamp(rgba[3], 0, 1);
+                    rgba.AsSpan(0, 3).CopyTo(values.AsSpan((y * size + x) * 3));
+                    visible |= alpha > 0;
+                    for (var c = 0; c < 3; c++) if (float.IsFinite(rgba[c])) range = Math.Max(range, Math.Abs(rgba[c]));
                     // Avalonia consumes premultiplied BGRA pixels.
                     pixels[offset] = Channel(rgba[2] * alpha);
                     pixels[offset + 1] = Channel(rgba[1] * alpha);
@@ -75,9 +88,17 @@ internal static class ProceduralTexturePreview
                 }
             }
             GC.KeepAlive(sampler);
-            return new(size, size, pixels, usesTime != 0);
+            // With no alpha anywhere a colour picture would be empty although the program writes data (a distortion offset).
+            var data = !asInput && !visible && range > 0;
+            if (data)
+                for (var i = 0; i < size * size; i++)
+                {
+                    for (var c = 0; c < 3; c++) pixels[i * 4 + 2 - c] = Channel(.5f + .5f * values[i * 3 + c] / range);
+                    pixels[i * 4 + 3] = 255;
+                }
+            return new(size, size, pixels, usesTime != 0) { ValueRange = data ? range : null };
         }
-        finally { Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
+        finally { Marshal.FreeHGlobal(particle); Marshal.FreeHGlobal(memory); NativeLibrary.Free(library); }
     }
     /// <summary>The program a picture is drawn from: two nodes with the same key have the same picture.</summary>
     public static string Key(GraphNodeSnapshot node) => Program(node).Encoded;
@@ -130,7 +151,4 @@ internal static class ProceduralTexturePreview
     private delegate int SampleTexture(nint context, uint slot, float u, float v, nint rgbaPtr);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int Validate(nint program, nint operations, uint count, out uint usesTime);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int Sample(nint program, nint operations, uint count, float u, float v, double time,
-        nint sampler, nint context, [Out] float[] rgba);
 }

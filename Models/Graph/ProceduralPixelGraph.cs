@@ -18,6 +18,7 @@ public static class ProceduralPixelGraph
     public const string ExposedParameter = "exposed";
     private const string LinkParameter = "link";
     private const string Lanes = "rgba";
+    private const double RowHeight = 280;
     private const string ComposeInputs = "xyzw";
     private static readonly Guid ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     // Particle Param's values 0-3, 4-7 and 8-11, which the compiler sets between its passes.
@@ -108,11 +109,13 @@ public static class ProceduralPixelGraph
         var rows = new Dictionary<int, int>();
         var nodes = new List<GraphNodeSnapshot>();
         var edges = new List<GraphConnectionSnapshot>();
+        // A graph that keeps no stage is laid out as a whole.
+        var places = ids.Any(old.ContainsKey) ? null : Layout(recipe);
         (double X, double Y) Position(Guid id, int column)
         {
             var row = rows.GetValueOrDefault(column);
             rows[column] = row + 1;
-            return old.TryGetValue(id, out var saved) ? (saved.X, saved.Y) : (80 + 300 * column, 80 + 240 * row);
+            return old.TryGetValue(id, out var saved) ? (saved.X, saved.Y) : (80 + 300 * column, 80 + RowHeight * row);
         }
         // A stage added in the stack goes right of what it reads, on a free place; the other nodes stay where they were put.
         (double X, double Y) Beside(Guid id, (double X, double Y) place)
@@ -122,7 +125,7 @@ public static class ProceduralPixelGraph
             var x = sources.Max(source => source.X) + 300;
             if (old.TryGetValue(id, out var saved)) return IsResult(saved.Kind) && saved.X < x ? (x, sources[0].Y) : place;
             var y = sources[0].Y;
-            while (nodes.Concat(previous.Nodes).Any(node => Math.Abs(node.X - x) < 280 && Math.Abs(node.Y - y) < 220)) y += 240;
+            while (nodes.Concat(previous.Nodes).Any(node => Math.Abs(node.X - x) < 280 && Math.Abs(node.Y - y) < RowHeight - 20)) y += RowHeight;
             return (x, y);
         }
         for (var i = 0; i < ids.Length; i++)
@@ -141,7 +144,7 @@ public static class ProceduralPixelGraph
                 edges.Add(new(ids[source - 1], ids[i], inputs[c].Id, "value"));
                 columns[i + 1] = Math.Max(columns[i + 1], columns[source] + 1);
             }
-            var (x, y) = Beside(ids[i], Position(ids[i], columns[i + 1]));
+            var (x, y) = places is not null ? places[i] : Beside(ids[i], Position(ids[i], columns[i + 1]));
             nodes.Add(new(ids[i], definition.Kind, string.IsNullOrWhiteSpace(op.Name) ? definition.Name : op.Name, x, y,
                 definition.PortType, definition.PortCategory, Parameters: Values(definition, op)));
         }
@@ -159,7 +162,7 @@ public static class ProceduralPixelGraph
                 values.Add(Value(Lanes[c] + "Constant", "float", channels[c].Constant));
             }
         }
-        var place = Beside(result, Position(result, columns.Max() + 1));
+        var place = places is not null ? places[^1] : Beside(result, Position(result, columns.Max() + 1));
         nodes.Add(new(result, resultDefinition.Kind, resultDefinition.Name, place.X, place.Y, resultDefinition.PortType,
             resultDefinition.PortCategory, Parameters: values));
         var kept = previous?.Nodes.Where(node => !IsResult(node.Kind) && Operator(node.Kind) is null).ToArray() ?? [];
@@ -167,6 +170,37 @@ public static class ProceduralPixelGraph
         var keptIds = kept.Select(node => node.Id).ToHashSet();
         edges.AddRange(previous?.Connections.Where(edge => keptIds.Contains(edge.SourceNodeId) && keptIds.Contains(edge.TargetNodeId)) ?? []);
         return (previous ?? new GraphSnapshot([], [])) with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+    }
+
+    /// <summary>
+    /// The places of a recipe's stages, and of Result last. A stage goes right of what it reads, in the row of its first
+    /// source, unless a wire would then run behind a node: a wire over several columns goes along the row of its source,
+    /// so the nodes between leave that row free. The conversion script does the same.
+    /// </summary>
+    private static (double X, double Y)[] Layout(ProceduralRecipe recipe)
+    {
+        var count = recipe.Operations.Length;
+        int[] Sources(IEnumerable<uint> registers) => registers.Where(register => register > 0).Select(register => (int)register - 1).Distinct().ToArray();
+        var sources = recipe.Operations.Select((op, row) => Sources(Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind))
+            .Select(input => ProceduralResourceSchema.PixelInput(op, input)).Where(register => register <= row)))
+            .Append(Sources([recipe.OutputRegister, .. (recipe.OutputChannels ?? []).Select(channel => channel.Register ?? 0)])).ToArray();
+        var column = new int[count + 1];
+        for (var i = 0; i < count; i++) column[i] = sources[i].Select(source => column[source] + 1).DefaultIfEmpty().Max();
+        column[count] = column.Max() + 1;
+        var row = new int[count + 1];
+        var placed = new List<int>();
+        foreach (var node in Enumerable.Range(0, count + 1).OrderBy(i => column[i]).ThenBy(i => i))
+        {
+            var first = sources[node].Length > 0 ? row[sources[node][0]] : 0;
+            // Wires of other nodes that pass this column, each along the row of its source.
+            var passing = placed.Where(source => column[source] < column[node] && Enumerable.Range(0, count + 1)
+                .Any(target => target != node && column[target] > column[node] && sources[target].Contains(source))).Select(source => row[source]).ToArray();
+            int Cost(int at) => Math.Abs(at - first) + (count + 1) * (passing.Count(wire => wire == at) +
+                sources[node].Count(source => placed.Any(other => row[other] == at && column[other] > column[source] && column[other] < column[node])));
+            row[node] = Enumerable.Range(0, 2 * count + 2).Where(at => !placed.Any(other => column[other] == column[node] && row[other] == at)).MinBy(Cost);
+            placed.Add(node);
+        }
+        return Enumerable.Range(0, count + 1).Select(i => (80.0 + 300 * column[i], 80.0 + RowHeight * row[i])).ToArray();
     }
 
     /// <summary>

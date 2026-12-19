@@ -178,7 +178,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             var resDesc = StageDescription("ResolutionDesc");
             return string.IsNullOrEmpty(resDesc) ? res : $"{res}\n{resDesc}";
         }
-        if (index == -2) return T("Hint");
+        if (index == -2) return T("ResultDesc." + ProceduralResourceSchema.Name(_node.Definition.Kind));
         if (Model)
             return StageDescription("ModifierDesc." + ProceduralResourceSchema.ModifierNames[r.Modifiers[index].Kind]);
         var op = r.Operations[index];
@@ -896,7 +896,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 if (!Model) Choice(_inspector, "Output", r.Operations.Select((op, i) => StageLabel(i, "Pixel." + ProceduralResourceSchema.PixelNames[op.Kind], op.Name)),
                     (int)r.OutputRegister - 1, v => Save(Recipe with { OutputRegister = (uint)v + 1 }));
                 if (!Model && ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial") OutputChannelsEditor(r);
-                _inspector.Children.Add(new TextBlock { Text = T("Hint"), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+                _inspector.Children.Add(new TextBlock { Text = StageSummary(r, -2), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
             }
         }
         finally { _refreshing = false; }

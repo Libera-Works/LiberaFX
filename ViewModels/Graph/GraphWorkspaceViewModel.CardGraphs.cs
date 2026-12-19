@@ -86,7 +86,9 @@ public sealed partial class GraphWorkspaceViewModel
             SetConnectionStatus("Messages.MaxGraphDepth");
             return;
         }
-        if (!MaximizeChildGraph(owner) || select is not { Count: > 0 }) return;
+        if (!MaximizeChildGraph(owner)) return;
+        _document.CameraStates.Remove(_document.CurrentHierarchyKey); // the canvas then shows the whole graph
+        if (select is not { Count: > 0 }) return;
         _document.SetSelection(_document.Nodes.Where(node => select.Contains(node.Id)).ToArray());
         _document.FrameSelectionRequested?.Invoke(_document, EventArgs.Empty);
     }

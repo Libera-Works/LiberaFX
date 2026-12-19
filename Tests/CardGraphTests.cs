@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -17,6 +18,7 @@ internal static class CardGraphTests
     {
         Cells();
         RandomCells();
+        Layout();
         Switching();
         Screen();
         Copies();
@@ -77,6 +79,14 @@ internal static class CardGraphTests
     {
         OutputRegister = 7, Operations = [Op(Fractal), Op(Warp, 0, 1), Op(Ring, 2), Op(Radial), Op(Multiply, 3, 4), Op(Power, 5), Op(Multiply, 6, 1), Op(Cellular)]
     };
+
+    // Tools/Test-ConvertProceduralGraphs.py expects the same places for the same stages.
+    private static void Layout()
+    {
+        var graph = ProceduralPixelGraph.FromRecipe(Branched(), Guid.NewGuid());
+        var places = string.Join(' ', graph.Nodes.Select(node => $"{(node.X - 80) / 300:0},{(node.Y - 80) / 280:0}"));
+        Require(places == "0,0 1,2 2,2 0,1 3,1 4,1 5,0 0,2 6,0", "The long wire must have a row without nodes: " + places);
+    }
 
     private static string Program(GraphWorkspaceViewModel graph, Guid id)
     {
@@ -153,6 +163,17 @@ internal static class CardGraphTests
             Require(snapshot.Connections.Count == 0, "The wire to a pin of a removed node must go.");
             Pump(window, () => multiply.Picture is not null);
             Require(graph.History.Undo() && graph.CreateSnapshot().Connections.Count == 1, "Undo must bring the node and its outside wire back.");
+            // Opening Nodes shows the whole graph, also after the canvas was moved.
+            graph.SwitchCardDisplay(false);
+            Pump(window, () => graph.IsCardStackOpen);
+            graph.SwitchCardDisplay(true);
+            Pump(window, () => view.GetVisualDescendants().OfType<GraphNodeView>().Count() == 9);
+            var canvas = view.GetVisualDescendants().OfType<ScrollViewer>().Single(item => item.Name == "GraphScrollViewer");
+            bool Whole() => view.GetVisualDescendants().OfType<GraphNodeView>().All(node =>
+                node.TranslatePoint(default, canvas) is { X: >= 0, Y: >= 0 } && node.TranslatePoint(new(node.Bounds.Width, node.Bounds.Height), canvas) is { } end &&
+                end.X <= canvas.Viewport.Width + 1 && end.Y <= canvas.Viewport.Height + 1);
+            Pump(window, Whole);
+            Require(Whole(), "Opening Nodes must show every node.");
             graph.SelectNode(graph.GetNode(ring));
             graph.SwitchCardDisplay(false);
             Pump(window, () => graph.IsCardStackOpen);

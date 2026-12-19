@@ -190,9 +190,20 @@ internal static class ProceduralTexturePreviewTests
                 Operations = [ProceduralResourceSchema.CreatePixel(kind, 0)], OutputRegister = 1
             });
             var particleFrame = ProceduralTexturePreview.Render(graph.CreateSnapshot().Nodes.Single(n => n.Id == materialNode.Id), 1, CancellationToken.None, 16);
-            if (particleFrame.Pixels.Any(value => value != 0))
-                throw new InvalidOperationException("Particle attributes must preview as zero without a particle instance.");
+            // The preview's particle is white and everything else of it is 0, as in an engine without particle data.
+            if (particleFrame.Pixels.Any(value => value != (kind == 37 ? 255 : 0)))
+                throw new InvalidOperationException("A particle's colour must preview as white and its other values as zero.");
         }
+        // builtin:distortion-ring writes an offset and no alpha: the picture shows values around grey, not an empty square.
+        graph.ApplyProceduralRecipe(materialNode, ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset));
+        var ring = graph.CreateSnapshot().Nodes.Single(n => n.Id == materialNode.Id);
+        var values = ProceduralTexturePreview.Render(ring, 0, CancellationToken.None, 64);
+        var (left, right, centre) = (values.Pixels[(32 * 64 + 11) * 4 + 2], values.Pixels[(32 * 64 + 52) * 4 + 2], values.Pixels[(32 * 64 + 32) * 4 + 2]);
+        if (values.ValueRange is not (> .02f and <= .0301f) || left > 60 || right < 195 || centre is < 126 or > 129 || values.Pixels[3] != 255)
+            throw new InvalidOperationException("A material without alpha must show its values: black left, grey in the middle, white right.");
+        var input = ProceduralTexturePreview.Render(ring, 0, CancellationToken.None, 64, asInput: true);
+        if (input.ValueRange is not null || input.Pixels.Any(value => value != 0))
+            throw new InvalidOperationException("Pixels that a material samples must stay colours.");
 
     }
 }

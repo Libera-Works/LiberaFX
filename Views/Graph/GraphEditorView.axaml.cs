@@ -275,6 +275,7 @@ public partial class GraphEditorView : UserControl
             GraphScrollViewer.UpdateLayout();
             GraphScrollViewer.Offset = offset;
             UpdateSceneViewport();
+            if (graph.IsCardGraph) FrameNodes(graph.Nodes, maximumZoom: 1);
         }
         GraphCanvas.InvalidateVisual();
         ConnectionLayer.InvalidateVisual();
@@ -298,6 +299,7 @@ public partial class GraphEditorView : UserControl
         }
         GraphScrollViewer.Offset = _graphOrigin * _zoom;
         UpdateSceneViewport();
+        if (_observedGraph is { IsCardGraph: true } cards) FrameNodes(cards.Nodes, maximumZoom: 1);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

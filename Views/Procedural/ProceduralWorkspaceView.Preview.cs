@@ -200,7 +200,7 @@ public sealed partial class ProceduralWorkspaceView
                 renderedInputs = new ProceduralTexturePreviewFrame?[4];
                 for (var slot = 0; slot < 4; slot++)
                     if (textureInputs[slot] is { } texSnap)
-                        renderedInputs[slot] = ProceduralTexturePreview.Render(texSnap, time, token);
+                        renderedInputs[slot] = ProceduralTexturePreview.Render(texSnap, time, token, asInput: true);
                 return ProceduralTexturePreview.Render(mainSnapshot, time, token, textures: renderedInputs);
             });
             if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
@@ -210,6 +210,7 @@ public sealed partial class ProceduralWorkspaceView
             _texturePreviewStatus.Text = _workspace.Connections.Any(edge => edge.Target.Id == node.Id &&
                 edge.TargetPortId?.StartsWith("stage_", StringComparison.Ordinal) == true)
                 ? T("PreviewDefaults") : T("PreviewLocal");
+            if (frame.ValueRange is { } range) _texturePreviewStatus.Text += "\n" + string.Format(T("PictureValues"), $"{range:0.###}") + ". " + T("PictureValuesHelp");
             await RenderExpandedStagePreviewsAsync(node, snapshot, time, token, generation, renderedInputs);
         }
         catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
@@ -274,7 +275,8 @@ public sealed partial class ProceduralWorkspaceView
                     var bmp = ToBitmap(stageFrame);
                     _stageBitmaps.Add(bmp);
                     img.Source = bmp;
-                    slot.Status.IsVisible = false;
+                    slot.Status.Text = stageFrame.ValueRange is { } values ? string.Format(T("PictureValues"), $"{values:0.###}") : "";
+                    slot.Status.IsVisible = stageFrame.ValueRange is not null;
                 }
             }
             catch (OperationCanceledException) { return; }

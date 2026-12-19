@@ -92,7 +92,7 @@ internal sealed class CardGraphPictures
                 {
                     if (textures is null)
                     {
-                        textures = source.Textures.Select(texture => texture is null ? null : ProceduralTexturePreview.Render(texture, 0, token)).ToArray();
+                        textures = source.Textures.Select(texture => texture is null ? null : ProceduralTexturePreview.Render(texture, 0, token, asInput: true)).ToArray();
                         textureKey = string.Join('|', source.Textures.Select(texture => texture is null ? "" : ProceduralTexturePreview.Key(texture)));
                     }
                     var shown = ProceduralPixelGraph.IsResult(node.BaseDefinition.Kind) ? source.Owner : ProceduralPixelGraph.Showing(source.Owner, id);
@@ -110,7 +110,7 @@ internal sealed class CardGraphPictures
             if (token.IsCancellationRequested) return;
             if (key == known) continue;
             var picture = frame is null ? null : Bitmap(frame);
-            node.SetPicture(picture, problem);
+            node.SetPicture(picture, problem, frame?.ValueRange);
             drawn.Picture?.Dispose();
             _drawn[node] = (key, picture);
         }

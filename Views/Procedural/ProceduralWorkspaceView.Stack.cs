@@ -73,7 +73,8 @@ public sealed partial class ProceduralWorkspaceView
             Child = new Grid { Children = { new ColorSwatch { Color = Colors.Transparent }, picture } }
         };
         box.Bind(Border.BorderBrushProperty, box.GetResourceObservable("EffectBorderBrush"));
-        var status = new TextBlock { IsVisible = false };
+        var status = new TextBlock { IsVisible = false, FontSize = 10.5 };
+        status.Bind(TextBlock.ForegroundProperty, status.GetResourceObservable("EffectMutedForegroundBrush"));
         _stagePreviewSlots[r.Operations[last].Id] = new StagePreviewSlot(last, picture, null, status);
         var title = new WrapPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = $"{Number(last)}. {text}", FontSize = 12 } } };
         void Mark(string key, bool shown)

@@ -264,7 +264,7 @@ public partial class GraphEditorView : UserControl
         FrameNodes(graph.Nodes);
     }
 
-    private void FrameNodes(IEnumerable<GraphNodeViewModel> nodes)
+    private void FrameNodes(IEnumerable<GraphNodeViewModel> nodes, double maximumZoom = double.MaxValue)
     {
         var selected = nodes.ToHashSet();
         if (selected.Count == 0) return;
@@ -279,7 +279,7 @@ public partial class GraphEditorView : UserControl
         if (viewport.Width <= 0 || viewport.Height <= 0) return;
         var zoom = Math.Min(Math.Max(1, viewport.Width - 80) / Math.Max(1, right - left),
                             Math.Max(1, viewport.Height - 80) / Math.Max(1, bottom - top));
-        SetZoom(zoom, new Point(viewport.Width / 2, viewport.Height / 2));
+        SetZoom(Math.Min(zoom, maximumZoom), new Point(viewport.Width / 2, viewport.Height / 2));
         var offset = new Vector(((left + right) / 2 + _graphOrigin.X) * _zoom - viewport.Width / 2,
                                 ((top + bottom) / 2 + _graphOrigin.Y) * _zoom - viewport.Height / 2);
         EnsureViewportExtent(offset);

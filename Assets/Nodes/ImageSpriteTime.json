@@ -14,7 +14,7 @@
   "pixelOperator": "libera.nodes.image/SpriteTime",
   "inputPorts": [],
   "outputPorts": [
-    {"id": "value", "name": "Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
   ],
   "parameters": [
     {"id": "spriteValue", "name": "Sprite Value", "displayNameKey": "Procedural.Parameter.SpriteValue", "type": "int", "defaultValue": 0}

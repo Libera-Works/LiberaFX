@@ -17,7 +17,7 @@
     {"id": "phase", "name": "Phase (frame)", "displayNameKey": "Procedural.Phase", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
   ],
   "parameters": [
     {"id": "columns", "name": "Columns", "displayNameKey": "Procedural.Parameter.Columns", "type": "int", "defaultValue": 1},

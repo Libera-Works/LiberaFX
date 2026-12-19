@@ -182,23 +182,44 @@ def whole(value, what):
     return int(value)
 
 
+def places(nodes, edges):
+    """ProceduralPixelGraph.Layout: right of what a node reads, and a wire over several columns keeps its row free."""
+    index = {item["Id"]: number for number, item in enumerate(nodes)}
+    sources = [[] for _ in nodes]
+    for edge in edges:
+        source, reads = index[edge["SourceNodeId"]], sources[index[edge["TargetNodeId"]]]
+        if source not in reads:
+            reads.append(source)
+    count, column = len(nodes) - 1, []
+    for reads in sources[:-1]:
+        column.append(max((column[source] + 1 for source in reads), default=0))
+    column.append(max(column) + 1)
+    row = {}
+    for node in sorted(range(count + 1), key=lambda number: (column[number], number)):
+        first = row[sources[node][0]] if sources[node] else 0
+        passing = [row[source] for source in row if column[source] < column[node] and any(
+            target != node and column[target] > column[node] and source in sources[target] for target in range(count + 1))]
+
+        def cost(at):
+            behind = sum(any(row[other] == at and column[source] < column[other] < column[node] for other in row)
+                         for source in sources[node])
+            return abs(at - first) + (count + 1) * (passing.count(at) + behind)
+        taken = {row[other] for other in row if column[other] == column[node]}
+        row[node] = min((at for at in range(2 * count + 2) if at not in taken), key=cost)
+    return [(80 + 300 * column[number], 80 + 280 * row[number]) for number in range(count + 1)]
+
+
 def graph_of(recipe, owner, wired):
     """ProceduralPixelGraph.FromRecipe, with every stage id made the owner's own. `wired`: the (stage, value) pins to expose."""
     operations = recipe.get("operations") or []
     ids = [stage_id(owner, operation["id"]) for operation in operations]
-    columns, rows, nodes, edges = [0] * (len(ids) + 1), {}, [], []
-
-    def position(column):
-        row = rows.get(column, 0)
-        rows[column] = row + 1
-        return 80 + 300 * column, 80 + 240 * row
+    nodes, edges = [], []
 
     def wire(source, target, port):
         edges.append({"SourceNodeId": source, "TargetNodeId": target, "TargetPortId": port, "SourcePortId": "value"})
 
-    def node(identity, kind, name, column, parameters):
-        x, y = position(column)
-        nodes.append({"Id": identity, "Kind": kind, "Name": name, "X": x, "Y": y, "PortType": "FloatX4",
+    def node(identity, kind, name, parameters):
+        nodes.append({"Id": identity, "Kind": kind, "Name": name, "X": 0, "Y": 0, "PortType": "FloatX4",
                       "PortCategory": "Parameter", "Curve": None, "ChildGraph": None, "Parameters": parameters,
                       "GroupAsset": None, "IsPolymorphic": False, "GroupOverrides": None, "SignalKeys": None})
 
@@ -216,7 +237,6 @@ def graph_of(recipe, owner, wired):
                 raise Refused("a stage reads a later stage")
             if source:
                 wire(ids[source - 1], ids[index], port)
-                columns[index + 1] = max(columns[index + 1], columns[source] + 1)
         parameters, at, exposed = [], 0, []
         for name, kind_name, label in items:
             if name == "seed":
@@ -238,7 +258,7 @@ def graph_of(recipe, owner, wired):
         if exposed:
             parameters.append(parameter("exposed", "string", ",".join(exposed)))
         node(ids[index], node_kind, (operation.get("name") or "").strip() and operation["name"] or node_name,
-             columns[index + 1], parameters)
+             parameters)
 
     output, parameters = recipe.get("outputRegister", 0), []
     if not 1 <= output <= len(ids):
@@ -252,7 +272,9 @@ def graph_of(recipe, owner, wired):
                 wire(ids[channel["register"] - 1], result, lane)
             parameters.append(parameter(lane + "Component", "int", channel.get("channel", 0)))
             parameters.append(parameter(lane + "Constant", "float", channel.get("constant", 0)))
-    node(result, "ImageResult", "Image Result", max(columns) + 1, parameters)
+    node(result, "ImageResult", "Image Result", parameters)
+    for item, (x, y) in zip(nodes, places(nodes, edges)):
+        item["X"], item["Y"] = x, y
     return {"Nodes": nodes, "Connections": edges}
 
 

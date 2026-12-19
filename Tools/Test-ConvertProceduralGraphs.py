@@ -8,6 +8,7 @@ import json
 import pathlib
 import re
 import shutil
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -139,6 +140,15 @@ class Convert(unittest.TestCase):
         result = run(self.folder)
         self.assertEqual((result.returncode, good.read_bytes()), (1, before))
         self.assertIn("b.lfxproj", result.stderr)
+
+    def test_places(self):
+        """The same stages and places as CardGraphTests.Layout, so the editor and the script lay a graph out alike."""
+        namespace = runpy.run_path(str(TOOL))
+        reads = [[], [0], [1], [], [2, 3], [4], [5, 0], [], [6]]
+        nodes = [{"Id": number} for number in range(len(reads))]
+        edges = [{"SourceNodeId": source, "TargetNodeId": target} for target, sources in enumerate(reads) for source in sources]
+        places = [((x - 80) // 300, (y - 80) // 280) for x, y in namespace["places"](nodes, edges)]
+        self.assertEqual(places, [(0, 0), (1, 2), (2, 2), (0, 1), (3, 1), (4, 1), (5, 0), (0, 2), (6, 0)])
 
     def test_table_is_current(self):
         text = TOOL.read_text(encoding="utf-8")

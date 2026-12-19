@@ -19,7 +19,7 @@
     {"id": "z", "name": "Z", "displayNameKey": "Procedural.ComponentZ", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
   ],
   "parameters": []
 }
