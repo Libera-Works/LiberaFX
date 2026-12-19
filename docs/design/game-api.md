@@ -373,7 +373,7 @@ same sequence of amounts.
 foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
     effect.UpdateMode = LiberaFxUpdateMode.Manual;
     owed[effect] = owed.GetValueOrDefault(effect) + Time.deltaTime;
-    if ((Time.frameCount + effect.GetInstanceID()) % 8 != 0) continue;
+    if ((Time.frameCount + effect.GetHashCode()) % 8 != 0) continue;
     effect.AdvanceBy(owed[effect]);
     owed[effect] = 0;
 }

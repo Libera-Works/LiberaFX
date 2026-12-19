@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
         internal static void NoteRendering(Camera camera)
         {
             if (camera && camera.cameraType != CameraType.Preview && camera.cameraType != CameraType.Reflection)
-                noted[camera.GetInstanceID()] = (camera, Time.frameCount);
+                noted[camera.GetHashCode()] = (camera, Time.frameCount);  // the object identity; GetInstanceID is an error on Unity 7.0
         }
 
         /// <summary>
@@ -59,7 +59,7 @@ namespace LiberaFx.Unity
                 else Consider(pair.Value.camera);
             }
             foreach (var id in staleCameras) noted.Remove(id);
-            grouping.cameras.Sort((a, b) => a.GetInstanceID().CompareTo(b.GetInstanceID()));
+            grouping.cameras.Sort((a, b) => a.GetHashCode().CompareTo(b.GetHashCode()));
             return Mathf.Max(1, grouping.cameras.Count);
         }
 

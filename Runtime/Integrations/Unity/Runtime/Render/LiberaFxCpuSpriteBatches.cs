@@ -154,7 +154,7 @@ namespace LiberaFx.Unity
             foreach (var member in members)
                 text += "member key=" + member.key.ToString("x") + " slot=" + member.slot.ToString("x") + " material=" +
                     member.materialKey.ToString("x") + " " + member.materialDescription + " drawn=" + member.drawn +
-                    " chain=" + member.sprites.ChainKey.ToString("x") + " shader=" + (member.material ? member.material.shader.GetInstanceID() : 0) +
+                    " chain=" + member.sprites.ChainKey.ToString("x") + " shader=" + (member.material ? member.material.shader.GetHashCode() : 0) +
                     " layer=" + member.layer + " sort=" + member.sort.order + "/" + member.sort.group + "/" + member.sort.globalOrder + "/" +
                     member.sort.framebuffer + "/" + member.sort.mode + "/" + (member.sort.renderView?.GetHashCode() ?? 0) +
                     " e2w=" + member.effectToWorld.ToString("R") + " proj=" + member.projection[0].ToString("R") + "," + member.projection[1].ToString("R") + "\n";
@@ -165,7 +165,7 @@ namespace LiberaFx.Unity
         {
             member.materialKey = materialKey;
             var hash = member.sprites.ChainKey;
-            hash = Mix(hash, (ulong)(member.material ? member.material.shader.GetInstanceID() : 0));
+            hash = Mix(hash, (ulong)(member.material ? member.material.shader.GetHashCode() : 0));
             hash = Mix(hash, (ulong)member.layer);
             hash = Mix(hash, (ulong)member.sort.order);
             hash = Mix(hash, (ulong)member.sort.group);

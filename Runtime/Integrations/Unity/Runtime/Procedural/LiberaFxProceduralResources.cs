@@ -234,16 +234,16 @@ namespace LiberaFx.Unity
             Mix(outputRegister);
             Mix((ulong)BitConverter.DoubleToInt64Bits(definition.emission));
             Mix((ulong)BitConverter.SingleToInt32Bits(metresPerUnit));
-            for (var slot = 0; slot < 4; ++slot) Mix((ulong)(fragmentTextures[slot] ? fragmentTextures[slot].GetInstanceID() : 0));
+            for (var slot = 0; slot < 4; ++slot) Mix((ulong)(fragmentTextures[slot] ? fragmentTextures[slot].GetHashCode() : 0));
             return hash;
         }
 
         // Diagnostics: what FragmentKey hashes.
         internal string FragmentDescription()
         {
-            var textures = string.Join(",", Array.ConvertAll(fragmentTextures, t => t ? t.GetInstanceID().ToString() : "0"));
+            var textures = string.Join(",", Array.ConvertAll(fragmentTextures, t => t ? t.GetHashCode().ToString() : "0"));
             return "ops=" + (operations?.Length ?? 0) + " out=" + outputRegister + " time=" + previousTime + " tex=" + textures +
-                " main=" + (texture ? texture.GetInstanceID() : 0) + " shared=" + (sharedKey != null);
+                " main=" + (texture ? texture.GetHashCode() : 0) + " shared=" + (sharedKey != null);
         }
 
         internal float FragmentTime => double.IsNaN(previousTime) ? 0 : (float)previousTime;
