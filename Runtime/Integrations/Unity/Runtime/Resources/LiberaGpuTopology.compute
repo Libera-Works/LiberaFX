@@ -118,6 +118,14 @@ float LiberaRibbonU(uint mode, float4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+
+// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// made the tail's width negative with Tail Width 0.
+float LiberaRibbonTail(float travelled, float total, float fallback)
+{
+    return total > 0.0 ? clamp((total - travelled) / total, 0.0, 1.0) : fallback;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
@@ -917,7 +925,7 @@ void BuildMain(uint3 id)
             if (segments + k - 1u < _SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(_UvMode, _Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {

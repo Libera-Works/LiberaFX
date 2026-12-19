@@ -552,7 +552,7 @@ void BuildMain(uint3 id)
             if (segments + k - 1u < LIBERA_CONST(SegmentCapacity))
                 LIBERA_STORE(Segments, segments + k - 1u, cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u);
         }
-        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(LIBERA_CONST(UvMode), LIBERA_CONST(Uv), origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {

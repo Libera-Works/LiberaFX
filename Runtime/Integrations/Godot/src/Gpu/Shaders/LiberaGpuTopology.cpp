@@ -169,6 +169,14 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+
+// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// made the tail's width negative with Tail Width 0.
+float LiberaRibbonTail(float travelled, float total, float fallback)
+{
+    return total > 0.0 ? clamp((total - travelled) / total, 0.0, 1.0) : fallback;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
@@ -241,7 +249,8 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
-    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+)LFX"
+R"LFX(    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
     return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
 }
 
@@ -249,8 +258,7 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-)LFX"
-R"LFX(    vec3 side = cross(tangent, reference);
+    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
@@ -526,7 +534,8 @@ bool LiberaTopologyLinked(uint a, uint b)
     LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
-    float limit = pc.MaxSegment;
+)LFX"
+R"LFX(    float limit = pc.MaxSegment;
     return limit <= 0.0 || distance(pa.positionAge.xyz, pb.positionAge.xyz) <= limit;
 }
 
@@ -542,8 +551,7 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-)LFX"
-R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
+    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -842,7 +850,8 @@ void TrailMain(uvec3 id)
     }
     if (commit)
     {
-        if (meta.y == points)
+)LFX"
+R"LFX(        if (meta.y == points)
         {
             meta.x = (meta.x + 1u) % points;
             meta.y -= 1u;
@@ -852,8 +861,7 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-)LFX"
-R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
@@ -971,7 +979,7 @@ void BuildMain(uvec3 id)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
@@ -1117,7 +1125,8 @@ void RelaxMain(uvec3 id)
 void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_Counters[1u], pc.SegmentCapacity);
+)LFX"
+R"LFX(    uint segments = min(_Counters[1u], pc.SegmentCapacity);
     _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
@@ -1297,6 +1306,14 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+
+// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// made the tail's width negative with Tail Width 0.
+float LiberaRibbonTail(float travelled, float total, float fallback)
+{
+    return total > 0.0 ? clamp((total - travelled) / total, 0.0, 1.0) : fallback;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
@@ -1369,7 +1386,8 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
-    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+)LFX"
+R"LFX(    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
     return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
 }
 
@@ -1377,8 +1395,7 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-)LFX"
-R"LFX(    vec3 side = cross(tangent, reference);
+    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
@@ -1654,7 +1671,8 @@ bool LiberaTopologyLinked(uint a, uint b)
     LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
-    float limit = pc.MaxSegment;
+)LFX"
+R"LFX(    float limit = pc.MaxSegment;
     return limit <= 0.0 || distance(pa.positionAge.xyz, pb.positionAge.xyz) <= limit;
 }
 
@@ -1670,8 +1688,7 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-)LFX"
-R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
+    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -1970,7 +1987,8 @@ void TrailMain(uvec3 id)
     }
     if (commit)
     {
-        if (meta.y == points)
+)LFX"
+R"LFX(        if (meta.y == points)
         {
             meta.x = (meta.x + 1u) % points;
             meta.y -= 1u;
@@ -1980,8 +1998,7 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-)LFX"
-R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
@@ -2099,7 +2116,7 @@ void BuildMain(uvec3 id)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
@@ -2245,7 +2262,8 @@ void RelaxMain(uvec3 id)
 void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_Counters[1u], pc.SegmentCapacity);
+)LFX"
+R"LFX(    uint segments = min(_Counters[1u], pc.SegmentCapacity);
     _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
@@ -2425,6 +2443,14 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+
+// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// made the tail's width negative with Tail Width 0.
+float LiberaRibbonTail(float travelled, float total, float fallback)
+{
+    return total > 0.0 ? clamp((total - travelled) / total, 0.0, 1.0) : fallback;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
@@ -2497,7 +2523,8 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
-    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+)LFX"
+R"LFX(    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
     return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
 }
 
@@ -2505,8 +2532,7 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-)LFX"
-R"LFX(    vec3 side = cross(tangent, reference);
+    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
@@ -2782,7 +2808,8 @@ bool LiberaTopologyLinked(uint a, uint b)
     LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
-    float limit = pc.MaxSegment;
+)LFX"
+R"LFX(    float limit = pc.MaxSegment;
     return limit <= 0.0 || distance(pa.positionAge.xyz, pb.positionAge.xyz) <= limit;
 }
 
@@ -2798,8 +2825,7 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-)LFX"
-R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
+    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -3098,7 +3124,8 @@ void TrailMain(uvec3 id)
     }
     if (commit)
     {
-        if (meta.y == points)
+)LFX"
+R"LFX(        if (meta.y == points)
         {
             meta.x = (meta.x + 1u) % points;
             meta.y -= 1u;
@@ -3108,8 +3135,7 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-)LFX"
-R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
@@ -3227,7 +3253,7 @@ void BuildMain(uvec3 id)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
@@ -3373,7 +3399,8 @@ void RelaxMain(uvec3 id)
 void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_Counters[1u], pc.SegmentCapacity);
+)LFX"
+R"LFX(    uint segments = min(_Counters[1u], pc.SegmentCapacity);
     _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
@@ -3553,6 +3580,14 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+
+// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// made the tail's width negative with Tail Width 0.
+float LiberaRibbonTail(float travelled, float total, float fallback)
+{
+    return total > 0.0 ? clamp((total - travelled) / total, 0.0, 1.0) : fallback;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
@@ -3625,7 +3660,8 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
-    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+)LFX"
+R"LFX(    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
     return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
 }
 
@@ -3633,8 +3669,7 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-)LFX"
-R"LFX(    vec3 side = cross(tangent, reference);
+    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
@@ -3910,7 +3945,8 @@ bool LiberaTopologyLinked(uint a, uint b)
     LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
-    float limit = pc.MaxSegment;
+)LFX"
+R"LFX(    float limit = pc.MaxSegment;
     return limit <= 0.0 || distance(pa.positionAge.xyz, pb.positionAge.xyz) <= limit;
 }
 
@@ -3926,8 +3962,7 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-)LFX"
-R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
+    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -4226,7 +4261,8 @@ void TrailMain(uvec3 id)
     }
     if (commit)
     {
-        if (meta.y == points)
+)LFX"
+R"LFX(        if (meta.y == points)
         {
             meta.x = (meta.x + 1u) % points;
             meta.y -= 1u;
@@ -4236,8 +4272,7 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-)LFX"
-R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
@@ -4355,7 +4390,7 @@ void BuildMain(uvec3 id)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
@@ -4501,7 +4536,8 @@ void RelaxMain(uvec3 id)
 void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_Counters[1u], pc.SegmentCapacity);
+)LFX"
+R"LFX(    uint segments = min(_Counters[1u], pc.SegmentCapacity);
     _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
@@ -4681,6 +4717,14 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+
+// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// made the tail's width negative with Tail Width 0.
+float LiberaRibbonTail(float travelled, float total, float fallback)
+{
+    return total > 0.0 ? clamp((total - travelled) / total, 0.0, 1.0) : fallback;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
@@ -4753,7 +4797,8 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
-    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+)LFX"
+R"LFX(    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
     return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
 }
 
@@ -4761,8 +4806,7 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-)LFX"
-R"LFX(    vec3 side = cross(tangent, reference);
+    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
@@ -5038,7 +5082,8 @@ bool LiberaTopologyLinked(uint a, uint b)
     LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
-    float limit = pc.MaxSegment;
+)LFX"
+R"LFX(    float limit = pc.MaxSegment;
     return limit <= 0.0 || distance(pa.positionAge.xyz, pb.positionAge.xyz) <= limit;
 }
 
@@ -5054,8 +5099,7 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-)LFX"
-R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
+    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -5354,7 +5398,8 @@ void TrailMain(uvec3 id)
     }
     if (commit)
     {
-        if (meta.y == points)
+)LFX"
+R"LFX(        if (meta.y == points)
         {
             meta.x = (meta.x + 1u) % points;
             meta.y -= 1u;
@@ -5364,8 +5409,7 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-)LFX"
-R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
@@ -5483,7 +5527,7 @@ void BuildMain(uvec3 id)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
@@ -5629,7 +5673,8 @@ void RelaxMain(uvec3 id)
 void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_Counters[1u], pc.SegmentCapacity);
+)LFX"
+R"LFX(    uint segments = min(_Counters[1u], pc.SegmentCapacity);
     _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
@@ -5809,6 +5854,14 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+
+// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// made the tail's width negative with Tail Width 0.
+float LiberaRibbonTail(float travelled, float total, float fallback)
+{
+    return total > 0.0 ? clamp((total - travelled) / total, 0.0, 1.0) : fallback;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
@@ -5881,7 +5934,8 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
     float t2 = t * t;
     float t3 = t2 * t;
     derivative = 0.5 * ((p2 - p0) + 2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t + 3.0 * (3.0 * p1 - p0 - 3.0 * p2 + p3) * t2);
-    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
+)LFX"
+R"LFX(    if (length(derivative) <= 0.000000000001) derivative = p2 - p1;
     return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
 }
 
@@ -5889,8 +5943,7 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 // points' float rounding. The CPU strip uses the same limit (LbRibbonFrame.h parallel).
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
-)LFX"
-R"LFX(    vec3 side = cross(tangent, reference);
+    vec3 side = cross(tangent, reference);
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
@@ -6166,7 +6219,8 @@ bool LiberaTopologyLinked(uint a, uint b)
     LiberaParticle pb = LiberaTopologyLoad(b);
     bool younger = pb.positionAge.w < pa.positionAge.w || (pb.positionAge.w == pa.positionAge.w && b > a);
     if (!younger) return false;
-    float limit = pc.MaxSegment;
+)LFX"
+R"LFX(    float limit = pc.MaxSegment;
     return limit <= 0.0 || distance(pa.positionAge.xyz, pb.positionAge.xyz) <= limit;
 }
 
@@ -6182,8 +6236,7 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-)LFX"
-R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
+    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -6482,7 +6535,8 @@ void TrailMain(uvec3 id)
     }
     if (commit)
     {
-        if (meta.y == points)
+)LFX"
+R"LFX(        if (meta.y == points)
         {
             meta.x = (meta.x + 1u) % points;
             meta.y -= 1u;
@@ -6492,8 +6546,7 @@ void TrailMain(uvec3 id)
         float emitted = replacedEmitted; // a replaced oldest point keeps its own
         if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
         {
-)LFX"
-R"LFX(            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
             emitted = LiberaTopologyEmitted(_History[before + 2u].y,
                 distance(_History[before].xyz, positionTime.xyz));
         }
@@ -6611,7 +6664,7 @@ void BuildMain(uvec3 id)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
@@ -6757,7 +6810,8 @@ void RelaxMain(uvec3 id)
 void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_Counters[1u], pc.SegmentCapacity);
+)LFX"
+R"LFX(    uint segments = min(_Counters[1u], pc.SegmentCapacity);
     _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;

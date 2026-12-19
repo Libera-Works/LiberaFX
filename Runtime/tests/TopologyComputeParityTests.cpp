@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -209,6 +210,7 @@ void run(const Case& c, bool reverse)
     }
     auto emulator = TopologyComputeEmulator{};
     emulator.reverse = reverse;
+    emulator.poison = true;
     auto system = System{0x88 + c.name.size() * 131, c.spread};
     for (auto i = 0; i < c.initial; ++i) system.spawn(0);
     auto time = 0.0;
@@ -228,6 +230,12 @@ void run(const Case& c, bool reverse)
             const auto b = computeUpdate(gpu, emulator, time, particles, fallback);
             check(a == LIBERA_OK && b == LIBERA_OK, c.name + ": update result " + std::to_string(a) + "/" + std::to_string(b));
             check(fallback == LIBERA_TOPOLOGY_FALLBACK_NONE, c.name + ": unexpected fallback " + std::to_string(fallback));
+            // #301: every built point is finite and no width is negative, whatever the memory held before.
+            for (auto p = std::size_t{0}; p + 11 < emulator.points.size(); p += 12)
+                for (auto lane = std::size_t{0}; lane < 9; ++lane)
+                    check(std::isfinite(emulator.points[p + lane]) && emulator.points[p + 3] >= 0,
+                        c.name + " step " + std::to_string(step) + ": built point " + std::to_string(p / 12) + " lane " +
+                        std::to_string(lane) + " is " + std::to_string(emulator.points[p + lane]));
             if (!same(c.name + (reverse ? " (reverse)" : ""), step, cpu, gpu, c.tolerance)) step = c.steps;
             else if (c.worldUv && !sameWorldU(c.name + " step " + std::to_string(step), cpu, gpu)) step = c.steps;
         }
@@ -352,6 +360,115 @@ auto cases() -> std::vector<Case>
     return out;
 }
 
+// #301: what a trail can meet and the moving systems above do not: particles that stand still (no length), that pass the
+// same place again, sizes of 0, and slots whose particle is dead, too small or not a number. Straight into the kernels, as
+// an engine's own particles come.
+void hardTrails()
+{
+    constexpr auto slots = 8u, trailPoints = 6u;
+    const auto nan = std::numeric_limits<float>::quiet_NaN();
+    for (const auto tail : {0.0f, 1.0f})
+        for (const auto minDistance : {0.0f, 0.5f})
+        {
+            auto emulator = TopologyComputeEmulator{};
+            emulator.poison = true;
+            auto built = std::size_t{0};
+            for (auto step = 0; step < 30; ++step)
+            {
+                auto particles = std::vector<LiberaTopologyComputeParticle>(slots);
+                for (auto slot = 0u; slot < slots; ++slot)
+                {
+                    auto& p = particles[slot];
+                    p.positionAge[0] = slot == 0 ? 0.0f : slot == 1 ? float(step % 2) : float(step) * 0.37f;
+                    p.sizeRotation[0] = slot == 2 ? 0.0f : 0.1f;
+                    p.color[0] = p.color[3] = 1;
+                    p.seedAlive[0] = slot * 100 + (slot == 3 ? step / 4 : 0); // slot 3 is born again every fourth step
+                    p.seedAlive[1] = slot == 4 && step % 5 == 0 ? 0u : 1u;
+                    if (slot == 5 && step % 3 == 0) p.sizeRotation[0] = -0.1f;
+                    if (slot == 6 && step % 3 == 1) p.positionAge[1] = nan;
+                    if (slot == 7 && step % 3 == 2) p.sizeRotation[0] = nan;
+                }
+                const LiberaTopologyComputeDispatch dispatches[] = {{LIBERA_TOPOLOGY_KERNEL_TRAIL, 1, 1, 0}, {LIBERA_TOPOLOGY_KERNEL_BUILD, 1, 1, 0}};
+                auto frame = LiberaTopologyComputeFrame{};
+                frame.structSize = sizeof frame;
+                frame.version = LIBERA_TOPOLOGY_COMPUTE_VERSION;
+                auto& k = frame.constants;
+                k.capacity = slots;
+                k.rule = 1;
+                k.trailPoints = trailPoints;
+                k.pointCapacity = k.segmentCapacity = slots * (trailPoints + 1);
+                k.subdivisions = k.planes = 1;
+                k.reset = step == 0;
+                k.time = float(step / 2) / 30.0f; // every time twice
+                k.maxAge = 0.12f;
+                k.minDistance = minDistance;
+                k.tailWidth = k.tailAlpha = tail;
+                k.widthScale = 1;
+                for (auto& lane : k.tint) lane = 1;
+                frame.pointRows[0] = frame.pointRows[5] = frame.pointRows[10] = 1;
+                frame.particles = particles.data();
+                frame.particleCount = frame.metaCount = slots;
+                frame.historyCount = slots * trailPoints * 3;
+                frame.pointCount = k.pointCapacity * 3;
+                frame.segmentCount = k.segmentCapacity;
+                frame.counterCount = 8;
+                frame.keepState = step > 0;
+                frame.dispatchCount = 2;
+                frame.dispatches = dispatches;
+                auto readback = LiberaTopologyComputeReadback{};
+                check(emulator.execute(frame, readback) == LIBERA_OK, "hard trail runs");
+                built += emulator.points.size() / 12;
+                for (auto p = std::size_t{0}; p + 11 < emulator.points.size(); p += 12)
+                    for (auto lane = std::size_t{0}; lane < 9; ++lane)
+                        check(std::isfinite(emulator.points[p + lane]) && emulator.points[p + 3] >= 0,
+                            "hard trail step " + std::to_string(step) + " point " + std::to_string(p / 12) + " lane " + std::to_string(lane) +
+                            " is " + std::to_string(emulator.points[p + lane]));
+            }
+            check(built > 300, "hard trails are built: " + std::to_string(built));
+        }
+}
+
+// #301: a GPU's division may round either way, so x / x is not always 1; here it is always one step too large or too small.
+namespace gpu_division {
+using uint = std::uint32_t;
+float direction = 0;
+struct Float {
+    float value;
+    Float(double v) : value(float(v)) {}
+    friend Float operator+(Float a, Float b) { return a.value + b.value; }
+    friend Float operator-(Float a, Float b) { return a.value - b.value; }
+    friend Float operator*(Float a, Float b) { return a.value * b.value; }
+    friend Float operator/(Float a, Float b) { return std::nextafter(a.value / b.value, direction); }
+    friend bool operator<(Float a, Float b) { return a.value < b.value; }
+    friend bool operator>(Float a, Float b) { return a.value > b.value; }
+    Float& operator*=(Float b) { return *this = *this * b; }
+};
+struct Float4 { Float x, y, z, w; };
+Float max(Float a, Float b) { return a > b ? a : b; }
+Float clamp(Float v, Float low, Float high) { return v < low ? low : v > high ? high : v; }
+#define float Float
+#define float4 Float4
+#include "../Shared/Shaders/GpuShared/GpuRibbonUv.lsl"
+#undef float
+#undef float4
+}
+
+void tailOnEveryGpu()
+{
+    for (const auto direction : {-10.0f, 10.0f})
+    {
+        gpu_division::direction = direction;
+        for (const auto length : {0.0f, 1e-30f, 0.0116661023f, 1.49314189f, 191.007111f, 1e30f})
+            for (const auto part : {0.0f, 0.3f, 1.0f})
+            {
+                const auto tail = gpu_division::LiberaRibbonTail(length * part, length, 0.5f).value;
+                const auto expected = length > 0 ? 1 - part : 0.5f;
+                check(tail >= 0 && tail <= 1 && std::fabs(tail - expected) < 1e-5f, "tail share of length " + std::to_string(length) +
+                    " at " + std::to_string(part) + " is " + std::to_string(tail));
+            }
+    }
+}
+
 void fallbacks()
 {
     auto emulator = TopologyComputeEmulator{};
@@ -450,6 +567,8 @@ int main()
         run(c, false);
         if (c.initial < 1000) run(c, true);
     }
+    hardTrails();
+    tailOnEveryGpu();
     fallbacks();
     if (failures)
     {

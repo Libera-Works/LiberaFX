@@ -1185,6 +1185,14 @@ float LiberaRibbonU(uint mode, float4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+
+// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// made the tail's width negative with Tail Width 0.
+float LiberaRibbonTail(float travelled, float total, float fallback)
+{
+    return total > 0.0 ? clamp((total - travelled) / total, 0.0, 1.0) : fallback;
+}
 #endif
 
 

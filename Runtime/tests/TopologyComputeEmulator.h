@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <type_traits>
 #include <vector>
 
@@ -149,6 +150,7 @@ struct TopologyComputeEmulator final {
     lfx_topology_lsl::Context context;
     std::vector<float> points;
     bool reverse = false;
+    bool poison = false; // #301: new History and Points hold NaN, as memory nobody wrote may: whatever reads it shows
     int frames = 0;
 
     static LiberaResult LIBERA_INTEROP_CALL run(void* user, const LiberaTopologyComputeFrame* frame,
@@ -184,9 +186,11 @@ struct TopologyComputeEmulator final {
         c.Particles.resize(frame.particleCount);
         static_assert(sizeof(LiberaParticle) == sizeof(LiberaTopologyComputeParticle));
         if (frame.particleCount) std::memcpy(c.Particles.data(), frame.particles, frame.particleCount * sizeof(LiberaParticle));
-        if (!frame.keepState || c.History.size() != frame.historyCount) c.History.assign(frame.historyCount, float4{});
+        const auto unwritten = poison ? std::numeric_limits<float>::quiet_NaN() : 0.0f;
+        const auto fresh = float4(unwritten, unwritten, unwritten, unwritten);
+        if (!frame.keepState || c.History.size() != frame.historyCount) c.History.assign(frame.historyCount, fresh);
         if (!frame.keepState || c.Meta.size() != frame.metaCount) c.Meta.assign(frame.metaCount, uint4(0, 0, 0, 0));
-        c.Points.assign(frame.pointCount, float4{});
+        c.Points.assign(frame.pointCount, fresh);
         c.Segments.assign(frame.segmentCount, 0);
         c.Counters.assign(frame.counterCount, 0);
         c.PointRows = {float4(frame.pointRows[0], frame.pointRows[1], frame.pointRows[2], frame.pointRows[3]),
