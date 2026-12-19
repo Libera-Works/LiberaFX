@@ -521,7 +521,7 @@
     },
     {
       "name": "Notes, agent procedures and other tools (no automated check)",
-      "globs": ["Tools/Measure-VmBaseline.ps1", "Tools/Benchmarks/*.ps1",
+      "globs": ["Tools/Measure-VmBaseline.ps1", "Tools/Stress-UnrealReadbacks.ps1", "Tools/Benchmarks/*.ps1",
         ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "GPU-EDITOR-USAGE.txt",
         "Runtime/*.md", "Runtime/*.txt", "Runtime/Core/**/*.md", "Runtime/include/**/*.md", "Runtime/Integrations/**/*.txt", "Runtime/Integrations/**/*.md", "Gpu/**/*.txt", "Gpu/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Assets/**/*.txt", "Assets/**/*.md",
         "Tools/Capture-PrivateDocumentation.ps1", "Tools/Generate-ProjectIcon.py"
