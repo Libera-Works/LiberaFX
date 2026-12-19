@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
     /// URP, the generated sub graph with its pick list. Also: one shared copy of the material, CPU sprites still in one
     /// batch, an effect without parameters shows defaults, and names the project's file lacks are refused. The project's
     /// shader files come from the fixtures (LiberaFxConverter parameters --plugin unity).
-    /// Fixtures: LIBERAFX_MATERIAL_PARAMETER_FIXTURES = the material-parameters folder of regen-fixtures.sh.
+    /// Fixtures: LIBERAFX_MATERIAL_PARAMETER_FIXTURES = the material-parameters folder of regen-fixtures.py.
     /// Run LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run in a dedicated project (no -quit); it exits the
     /// Editor. Timing: LiberaMaterialParameterTiming.
     /// </summary>
