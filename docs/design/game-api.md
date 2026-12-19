@@ -620,9 +620,9 @@ keep-alive flag. The CPU sees the last event and the child's own life. On the GP
 The root therefore does not begin to end while an instance runs whose Destroy or output Signal is wired in its owner's
 graph, at any depth. It takes Signals until then, and after the explosion of the example nothing leads on, so it ends.
 A group with an **Owner Destroy** is not waited for: it hears it as soon as the root is idle, as before, and
-`--fireworks-lifecycle` pins that. **Open:** a launch that has a Life Time, an Owner Destroy and a wired Destroy therefore
-still lets the effect end early. Waiting for it too would mean that its Owner Destroy is not heard any more when the effect
-ends by itself.
+`--fireworks-lifecycle` pins that. A launch that has a Life Time, an Owner Destroy and a wired Destroy therefore still
+lets the effect end early. Settled (user, 2026-12-19): it stays so, because waiting for it too would mean that its Owner
+Destroy is not heard any more when the effect ends by itself.
 
 Root GPU particles are counted from when the root itself had nothing to emit (`rootIdleSince`), so a long launch does not
 lengthen the end. Considered and not done: waiting for every instance. That would move Finish State and Owner Destroy for
@@ -631,8 +631,8 @@ all effects that play one group.
 **A ring of natural Destroys does not end.** When a group's **Destroy (natural)** spawns itself, or a sibling whose Destroy
 spawns the first again, `Finish()` without a time does not stop it (measured: still spawning after 1000 s), because
 Spawnable instances are not ended by Finish and what they start still counts. The automatic end does not end it either, as
-the ring leads on. `Finish(seconds)` cuts it at its time, and Stop at once. **Open:** whether Finish without a time should
-stop natural Destroys from spawning.
+the ring leads on. `Finish(seconds)` cuts it at its time, and Stop at once. Settled (user, 2026-12-19): it stays so.
+Stopping natural Destroys from spawning would also cut a wanted launch and explosion after Finish.
 
 `GpuRootLifetime.Of` reads the parents of event children from a lowered graph and from an edited one alike, so the inspector
 and MCP say the same as the package.
