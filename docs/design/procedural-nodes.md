@@ -31,8 +31,10 @@ Read in the source at `3d57a5dd9`. Section 9 lists what was not checked.
 | 24 shapes, 13 modifiers, 51 pixel kinds (0 to 50), numbered by hand in C#, C, C++ and the shader | same, `LbProceduralPixel.h`, `PixelInterpreter.lsl` |
 | Limits: 32 operations, 16 modifiers, 4 textures, 1024 x 1024 | same |
 
-Bundled files use this a little, not a lot: 29 samples and 1 module (145 nodes), and 25 frozen past assets
-(114 nodes). The longest program has 6 operations. About a third of all operations are plain maths (Multiply,
+Bundled files use this a little, not a lot. Samples and modules hold 253 procedural nodes in 69 files, but only 73 of
+them, in 30 files, were ever changed (42 textures and materials, 31 models). Frozen past assets hold 228 nodes, 57
+changed, in 25 files (35 and 22). The others have no saved recipe and use the built-in default. The project file also
+keeps its edit history, so each node is stored a second time there. The longest program has 6 operations. About a third of all operations are plain maths (Multiply,
 Saturate, Invert, Channel).
 
 ### Evaluation
@@ -301,7 +303,7 @@ How to measure (quiet machine, through the local CI's `measure`, always ms per f
 - Changes: the node's saved data (recipe to graph), the pixel part of packages, and the Point Attributes part that holds
   a texture program. Model data changes later, with #192.
 - A one-time script, `Tools/Convert-ProceduralGraphs.py`, rewrites `.lfxproj`, `.lfxgroup` and `.lfxmodule` files. It keeps
-  ids, names, values and wires to pins. It is run on the bundled samples and deleted at the release.
+  ids, names, values and wires to pins, and it also converts the graphs in the file's edit history. It is run on the bundled samples and deleted at the release.
 - **What a project must do:** run the script once, open, export again. Old packages do not load.
 - The editor says "saved by an older preview, run the script" instead of a JSON error.
 - Frozen past assets are never edited without the user's word: P4.
@@ -385,7 +387,8 @@ Why: one rule that anybody can guess. The cost: some stacks of today show fewer 
 
 Why: most effects need six steps or fewer, and a stack is quicker for that.
 
-**P4. The 25 frozen past assets that hold procedural nodes: may the script convert them once?**
+**P4. The 25 frozen past assets with changed procedural nodes (18 of them with textures or materials): may the script
+convert them once?**
 
 | | Option |
 | --- | --- |
@@ -439,5 +442,23 @@ in. Stage 2 needs P3 before it lands. Stage 5 needs P2 and P5. The order from G2
 - Not proved: that Godot's material language can hold the shared operation body; that a C++ file made from the shader
   source builds inside every engine plugin; that Point Set geometry covers the welds and smooth normal groups of
   today's models without an extra column.
-- "The same bytes" in stage 1 assumes that the compiler can give nodes today's row order from the wires. If two orders
-  are possible, the test compares pixels instead.
+
+## 10. Row order from the wires (checked 2026-12-20)
+
+Stage 1 promises today's bytes, so the compiler must find today's row order without row numbers. The rule: walk back
+from Result; before a node, write its inputs, first input first; write each node once.
+
+Checked with a read-only script that does today's RGBA step and clean-up, throws the row numbers and the list order
+away, and rebuilds the rows. It did not run the real compiler; the stage 1 test will.
+
+| Files | Textures and materials | Same rows |
+| --- | --- | --- |
+| Samples and modules | 222 | 218 |
+| Past assets | 206 | 206 |
+
+The four others are the textures "LogoA logo" and "LogoB logo" in `CpuLogoMorph` and `GpuLogoMorph`. Their Alpha Mask reads
+the colour first and the mask second, but the mask rows were made first. No rule of "which input first" fits every file:
+the soft-particle materials use the same operation the other way round. The two orders are the same graph with the same
+values, so the result is the same; only the order of independent rows changes.
+
+Other orders that were tried (last input first, by depth, longest branch first) miss more nodes.
