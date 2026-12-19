@@ -105,9 +105,14 @@ public static class GpuCompiler
     /// The program as the engines run it: matrices as rows (#182), emitter shapes, goals, constraints, the Orientation default (#127) and
     /// scalability lowered. Its attributes fix the custom attribute layout that Render Graph kernels read.
     /// </summary>
-    public static GpuProgram Lower(GpuProgram program) =>
-        GpuScalabilityLowering.Lower(GpuOrientation.Lower(GpuConstraints.Lower(GpuCollideLowering.Lower(GpuGoalLowering.Lower(
-            GpuEmitterShapeLowering.Lower(GpuMatrixLowering.Lower(program)))))));
+    public static GpuProgram Lower(GpuProgram program)
+    {
+        // The steps of the converter itself stand here; those of single operators are handlers (GpuLowering).
+        program = GpuEmitterShapeLowering.Lower(GpuMatrixLowering.Lower(program));
+        program = GpuLowering.Run(GpuGoalLowering.Record(program), GpuLoweringStage.Normal);
+        program = GpuOrientation.Lower(GpuConstraints.Lower(program));
+        return GpuLowering.Run(program, GpuLoweringStage.Late);
+    }
 
     private static GpuValidationException Error(string code, string message) => new([new(code, message)]);
     private static void CheckLimits(GpuLimits l)

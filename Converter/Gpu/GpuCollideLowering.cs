@@ -36,67 +36,25 @@ public static class GpuCollideLowering
         return shape >= 0 && selector >= 0 && (words.Length == 1 || inside && shape != Plane);
     }
 
-    public static GpuProgram Lower(GpuProgram program)
+    public static GpuProgram Lower(GpuProgram program) => GpuLowering.Run(program, GpuOp.CollideShape);
+
+    internal sealed class Handler : IGpuLoweringHandler
     {
-        if (!program.Kernels.Any(kernel => kernel.Nodes.Any(node => node.Op == GpuOp.CollideShape))) return program;
-        return program with { Kernels = program.Kernels.Select(LowerKernel).ToList() };
-    }
-
-    private sealed class Builder(KernelGraph kernel, IEnumerable<GpuNode> nodes)
-    {
-        private readonly HashSet<string> _used = kernel.Nodes.Select(node => node.Id)
-            .Concat(kernel.Writes.Select(write => write.Id)).ToHashSet(StringComparer.Ordinal);
-        private int _next;
-        public List<GpuNode> Nodes { get; } = nodes.ToList();
-
-        private string Id()
+        public void Lower(GpuKernelBuilder kernel, IReadOnlyList<GpuNode> nodes)
         {
-            string value;
-            do value = $"__gpuCollide_{_next++}";
-            while (!_used.Add(value));
-            return value;
+            foreach (var node in nodes) Collide(kernel, node);
         }
-
-        public string Add(GpuOp op, GpuType type, string[] inputs, string? id = null, int? component = null)
-        {
-            var node = new GpuNode { Id = id ?? Id(), Op = op, Type = type, Inputs = inputs.ToList(), ComponentIndex = component };
-            Nodes.Add(node);
-            return node.Id;
-        }
-
-        public string Constant(GpuType type, params double[] value)
-        {
-            var node = new GpuNode { Id = Id(), Op = GpuOp.Constant, Type = type, Value = value.ToList() };
-            Nodes.Add(node);
-            return node.Id;
-        }
-
-        public string Float(GpuOp op, params string[] inputs) => Add(op, GpuType.Float, inputs);
-        public string Vector(GpuOp op, params string[] inputs) => Add(op, GpuType.Float3, inputs);
-        public string Less(string a, string b) => Add(GpuOp.LessThan, GpuType.Bool, [a, b]);
-        public string Component(string vector, int index) => Add(GpuOp.Component, GpuType.Float, [vector], component: index);
-    }
-
-    private static KernelGraph LowerKernel(KernelGraph kernel)
-    {
-        if (!kernel.Nodes.Any(node => node.Op == GpuOp.CollideShape)) return kernel;
-        kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
-        var collides = kernel.Nodes.Where(node => node.Op == GpuOp.CollideShape).ToArray();
-        var builder = new Builder(kernel, kernel.Nodes.Where(node => node.Op != GpuOp.CollideShape));
-        foreach (var collide in collides)
-            Collide(builder, collide);
-        return kernel with { Nodes = builder.Nodes };
     }
 
     // The unit direction of a, or straight up when a is (nearly) zero; LbCollideNodes.cpp direction().
-    private static string Direction(Builder b, string a)
+    private static string Direction(GpuKernelBuilder b, string a)
     {
         var size = b.Float(GpuOp.Length, a);
         var unit = b.Vector(GpuOp.Div, a, b.Float(GpuOp.Max, size, b.Constant(GpuType.Float, Epsilon)));
         return b.Vector(GpuOp.Select, b.Less(b.Constant(GpuType.Float, Epsilon), size), unit, b.Constant(GpuType.Float3, 0, 1, 0));
     }
 
-    private static void Collide(Builder b, GpuNode node)
+    private static void Collide(GpuKernelBuilder b, GpuNode node)
     {
         var (position, velocity, settings, center, size) = (node.Inputs[0], node.Inputs[1], node.Inputs[2], node.Inputs[3], node.Inputs[4]);
         var shape = (int)node.Value[0];

@@ -31,72 +31,34 @@ public static class GpuGoalLowering
         _ => -1
     };
 
-    /// <summary>Records Home and lowers the goal ops; GpuCompiler.Compile calls it after emitter shapes.</summary>
-    public static GpuProgram Lower(GpuProgram program)
+    internal const string IdPrefix = "__gpuGoal_";
+
+    /// <summary>Records Home and the source colour, then lowers the goal ops.</summary>
+    public static GpuProgram Lower(GpuProgram program) => GpuLowering.Run(Record(program), GpuOp.Spring);
+
+    /// <summary>Records Home and the source colour in Spawn; GpuCompiler.Lower calls it after the emitter shapes.</summary>
+    internal static GpuProgram Record(GpuProgram program) => RecordSourceColor(RecordHome(program));
+
+    internal sealed class Handler : IGpuLoweringHandler
     {
-        program = RecordSourceColor(RecordHome(program));
-        if (!program.Kernels.Any(kernel => kernel.Nodes.Any(node => IsGoalOp(node.Op)))) return program;
-        return program with { Kernels = program.Kernels.Select(LowerKernel).ToList() };
-    }
-
-    private sealed class Builder(KernelGraph kernel, IEnumerable<GpuNode>? nodes = null)
-    {
-        private readonly HashSet<string> _used = kernel.Nodes.Select(node => node.Id)
-            .Concat(kernel.Writes.Select(write => write.Id)).ToHashSet(StringComparer.Ordinal);
-        private int _next;
-        private string? _deltaTime;
-        public List<GpuNode> Nodes { get; } = (nodes ?? kernel.Nodes).ToList();
-
-        public string Id()
+        public void Lower(GpuKernelBuilder kernel, IReadOnlyList<GpuNode> nodes)
         {
-            string value;
-            do value = $"__gpuGoal_{_next++}";
-            while (!_used.Add(value));
-            return value;
-        }
-
-        public string Add(GpuOp op, GpuType type, string[] inputs, string? id = null)
-        {
-            var node = new GpuNode { Id = id ?? Id(), Op = op, Type = type, Inputs = inputs.ToList() };
-            Nodes.Add(node);
-            return node.Id;
-        }
-
-        public string Constant(double value) =>
-            AddNode(new GpuNode { Id = Id(), Op = GpuOp.Constant, Type = GpuType.Float, Value = [value] });
-
-        public string DeltaTime() => _deltaTime ??=
-            AddNode(new GpuNode { Id = Id(), Op = GpuOp.ReadUniform, Type = GpuType.Float, Uniform = "deltaTime" });
-
-        public string AddNode(GpuNode node)
-        {
-            Nodes.Add(node);
-            return node.Id;
-        }
-    }
-
-    private static KernelGraph LowerKernel(KernelGraph kernel)
-    {
-        if (!kernel.Nodes.Any(node => IsGoalOp(node.Op))) return kernel;
-        // Unconnected inputs become their inline constants first, as the register compiler would.
-        kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
-        var goals = kernel.Nodes.Where(node => IsGoalOp(node.Op)).ToArray();
-        var builder = new Builder(kernel, kernel.Nodes.Where(node => !IsGoalOp(node.Op)));
-        foreach (var goal in goals)
-        {
-            var i = goal.Inputs;
-            // The last generated node keeps the authored ID, so consumers, writes and diagnostics need no rewiring.
-            _ = goal.Op switch
+            // The kernel reads the time step once for all its springs.
+            string? deltaTime = null;
+            foreach (var goal in nodes)
             {
-                GpuOp.Spring => Spring(builder, i[0], i[1], i[2], i[3], i[4], goal.Id),
-                GpuOp.Arrive => builder.Add(GpuOp.Lerp, GpuType.Float3, [i[0], i[1], Progress(builder, i[2], i[3], i[4])], goal.Id),
-                // #102: the progress is clamped for colour, so overshooting easings keep colours between the two ends.
-                GpuOp.ArriveColor => builder.Add(GpuOp.Lerp, GpuType.Float4, [i[0], i[1],
-                    builder.Add(GpuOp.Saturate, GpuType.Float, [Progress(builder, i[2], i[3], i[4])])], goal.Id),
-                _ => Progress(builder, i[0], i[1], i[2], goal.Id)
-            };
+                var i = goal.Inputs;
+                _ = goal.Op switch
+                {
+                    GpuOp.Spring => Spring(kernel, ref deltaTime, i[0], i[1], i[2], i[3], i[4], goal.Id),
+                    GpuOp.Arrive => kernel.Add(GpuOp.Lerp, GpuType.Float3, [i[0], i[1], Progress(kernel, i[2], i[3], i[4])], goal.Id),
+                    // #102: the progress is clamped for colour, so overshooting easings keep colours between the two ends.
+                    GpuOp.ArriveColor => kernel.Add(GpuOp.Lerp, GpuType.Float4, [i[0], i[1],
+                        kernel.Add(GpuOp.Saturate, GpuType.Float, [Progress(kernel, i[2], i[3], i[4])])], goal.Id),
+                    _ => Progress(kernel, i[0], i[1], i[2], goal.Id)
+                };
+            }
         }
-        return kernel with { Nodes = builder.Nodes };
     }
 
     /// <summary>
@@ -105,13 +67,13 @@ public static class GpuGoalLowering
     /// a = (k (target - p) - (c + dt k) v) / (1 + dt c + dt^2 k), so a stiff spring stays stable at any
     /// frame rate and a ratio of 1 arrives without overshoot; at dt = 0 it is the plain k d - c v.
     /// </summary>
-    private static string Spring(Builder b, string position, string velocity, string target, string stiffness, string ratio, string id)
+    private static string Spring(GpuKernelBuilder b, ref string? deltaTime, string position, string velocity, string target, string stiffness, string ratio, string id)
     {
         var zero = b.Constant(0);
         var k = b.Add(GpuOp.Max, GpuType.Float, [stiffness, zero]);
         var zeta = b.Add(GpuOp.Max, GpuType.Float, [ratio, zero]);
         var c = b.Add(GpuOp.Mul, GpuType.Float, [b.Add(GpuOp.Mul, GpuType.Float, [zeta, b.Add(GpuOp.Sqrt, GpuType.Float, [k])]), b.Constant(2)]);
-        var dt = b.DeltaTime();
+        var dt = deltaTime ??= b.Uniform("deltaTime", GpuType.Float);
         var damping = b.Add(GpuOp.Add, GpuType.Float, [c, b.Add(GpuOp.Mul, GpuType.Float, [dt, k])]);
         var denominator = b.Add(GpuOp.Add, GpuType.Float, [b.Add(GpuOp.Mul, GpuType.Float, [dt, damping]), b.Constant(1)]);
         var pull = b.Add(GpuOp.Mul, GpuType.Float3, [b.Add(GpuOp.Sub, GpuType.Float3, [target, position]), k]);
@@ -120,7 +82,7 @@ public static class GpuGoalLowering
     }
 
     /// <summary>Eased progress: Ease(saturate(time / max(arrival, 1e-6)), type).</summary>
-    private static string Progress(Builder b, string time, string arrival, string ease, string? id = null)
+    private static string Progress(GpuKernelBuilder b, string time, string arrival, string ease, string? id = null)
     {
         var duration = b.Add(GpuOp.Max, GpuType.Float, [arrival, b.Constant(MinimumArrivalTime)]);
         var ratio = b.Add(GpuOp.Saturate, GpuType.Float, [b.Add(GpuOp.Div, GpuType.Float, [time, duration])]);
@@ -142,9 +104,9 @@ public static class GpuGoalLowering
         if (index < 0) return program;
         var kernel = program.Kernels[index];
         if (kernel.Writes.Any(write => write.Attribute == SourceColorAttribute)) return program;
-        var builder = new Builder(kernel);
+        var builder = new GpuKernelBuilder(kernel, IdPrefix);
         var color = kernel.Writes.LastOrDefault(write => write.Attribute == "Color")?.Value
-            ?? builder.AddNode(new GpuNode { Id = builder.Id(), Op = GpuOp.ReadAttribute, Type = GpuType.Float4, Attribute = "Color" });
+            ?? builder.Add(new GpuNode { Id = builder.Id(), Op = GpuOp.ReadAttribute, Type = GpuType.Float4, Attribute = "Color" });
         var kernels = program.Kernels.ToList();
         kernels[index] = kernel with
         {
@@ -163,10 +125,10 @@ public static class GpuGoalLowering
         if (index < 0) return program;
         var kernel = program.Kernels[index];
         if (kernel.Writes.Any(write => write.Attribute == HomeAttribute)) return program;
-        var builder = new Builder(kernel);
+        var builder = new GpuKernelBuilder(kernel, IdPrefix);
         var position = kernel.Writes.FirstOrDefault(write => write.Attribute == "Position")?.Value
             // Spawn starts a particle at the emitter position when the kernel does not move it.
-            ?? builder.AddNode(new GpuNode { Id = builder.Id(), Op = GpuOp.ReadUniform, Type = GpuType.Float3, Uniform = "emitterPosition" });
+            ?? builder.Add(new GpuNode { Id = builder.Id(), Op = GpuOp.ReadUniform, Type = GpuType.Float3, Uniform = "emitterPosition" });
         var kernels = program.Kernels.ToList();
         kernels[index] = kernel with
         {

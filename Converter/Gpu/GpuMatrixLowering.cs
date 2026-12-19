@@ -26,88 +26,43 @@ public static class GpuMatrixLowering
         return program with { Kernels = program.Kernels.Select(LowerKernel).ToList() };
     }
 
-    public static KernelGraph LowerKernel(KernelGraph kernel)
+    public static KernelGraph LowerKernel(KernelGraph kernel) =>
+        UsesMatrix(kernel) ? RemoveMatrices(GpuLowering.Run(kernel, GpuLoweringStage.Early)) : kernel;
+
+    /// <summary>The handlers have taken the rows they need (<see cref="GpuKernelBuilder.MatrixRows"/>); nothing else may read a Matrix.</summary>
+    private static KernelGraph RemoveMatrices(KernelGraph kernel)
     {
-        if (!UsesMatrix(kernel)) return kernel;
-        kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
-        var used = kernel.Nodes.Select(node => node.Id).Concat(kernel.Writes.Select(write => write.Id)).ToHashSet(StringComparer.Ordinal);
-        var next = 0;
-        string NewId()
+        var matrices = kernel.Nodes.Where(node => node.Type == GpuType.Matrix).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        var nodes = kernel.Nodes.Where(node => node.Type != GpuType.Matrix).ToList();
+        if (nodes.Any(node => node.Inputs.Any(matrices.Contains)))
+            throw new GpuValidationException([new("MatrixInput", "A Matrix value is read by an operation that does not take one.", kernel.Id)]);
+        return kernel with { Nodes = nodes };
+    }
+
+    internal sealed class Handler : IGpuLoweringHandler
+    {
+        public void Lower(GpuKernelBuilder kernel, IReadOnlyList<GpuNode> nodes)
         {
-            string value;
-            do value = $"__gpuMatrix_{next++}";
-            while (!used.Add(value));
-            return value;
-        }
-        var byId = kernel.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
-        var nodes = new List<GpuNode>();
-        var rows = new Dictionary<string, string[]>(StringComparer.Ordinal);
-        string Add(GpuNode node)
-        {
-            nodes.Add(node);
-            return node.Id;
-        }
-        string[] Rows(string id)
-        {
-            if (rows.TryGetValue(id, out var known)) return known;
-            if (!byId.TryGetValue(id, out var node) || node.Type != GpuType.Matrix)
-                throw new GpuValidationException([new("MatrixInput", "A Matrix input reads a value that is not a Matrix.", kernel.Id, id)]);
-            string[] result = node.Op switch
-            {
-                GpuOp.ReadUniform when node.Uniform is { } uniform && ParticleAbi.MatrixRows.TryGetValue(uniform, out var names) =>
-                    names.Select(name => Add(new GpuNode { Id = NewId(), Op = GpuOp.ReadUniform, Type = GpuType.Float4, Uniform = name,
-                        SourceSpan = node.SourceSpan })).ToArray(),
-                GpuOp.Constant when node.Value.Count == 16 => Enumerable.Range(0, 4).Select(row => Add(new GpuNode
-                {
-                    Id = NewId(), Op = GpuOp.Constant, Type = GpuType.Float4, Value = node.Value.Skip(row * 4).Take(4).ToList(),
-                    SourceSpan = node.SourceSpan
-                })).ToArray(),
-                GpuOp.Reroute when node.Inputs.Count == 1 => Rows(node.Inputs[0]),
-                _ => throw new GpuValidationException([new("MatrixInput",
-                    "A GPU Matrix comes from an emitter matrix input, a reroute or an unconnected (identity) input.", kernel.Id, id)])
-            };
-            return rows[id] = result;
+            foreach (var node in nodes)
+                if (node.Op != GpuOp.DecomposeTransform) Transform(kernel, node);
+                // Decompose Transform stays an instruction; it reads the rows. With four inputs it has them already.
+                else kernel.Add(node.Inputs.Count == 1 ? node with { Inputs = kernel.MatrixRows(node.Inputs[0]).ToList() } : node);
         }
 
-        foreach (var node in kernel.Nodes)
+        private static void Transform(GpuKernelBuilder kernel, GpuNode node)
         {
-            if (node.Type == GpuType.Matrix) continue;
-            switch (node.Op)
+            string Add(GpuOp op, GpuType type, List<string> inputs, int? component = null, List<double>? value = null) => kernel.Add(new GpuNode
             {
-                case GpuOp.DecomposeTransform when node.Inputs.Count == 1:
-                    nodes.Add(node with { Inputs = Rows(node.Inputs[0]).ToList() });
-                    break;
-                case GpuOp.TransformPoint or GpuOp.TransformDirection:
-                {
-                    var matrix = Rows(node.Inputs[0]);
-                    var vector = node.Inputs[1];
-                    var lanes = Enumerable.Range(0, 3).Select(lane => Add(new GpuNode
-                    {
-                        Id = NewId(), Op = GpuOp.Component, Type = GpuType.Float, Inputs = [vector], ComponentIndex = lane,
-                        SourceSpan = node.SourceSpan
-                    })).ToList();
-                    lanes.Add(Add(new GpuNode
-                    {
-                        Id = NewId(), Op = GpuOp.Constant, Type = GpuType.Float, Value = [node.Op == GpuOp.TransformPoint ? 1 : 0],
-                        SourceSpan = node.SourceSpan
-                    }));
-                    var homogeneous = Add(new GpuNode { Id = NewId(), Op = GpuOp.Compose, Type = GpuType.Float4, Inputs = lanes, SourceSpan = node.SourceSpan });
-                    var products = matrix.Take(3).Select(row => Add(new GpuNode
-                    {
-                        Id = NewId(), Op = GpuOp.Dot, Type = GpuType.Float, Inputs = [row, homogeneous], SourceSpan = node.SourceSpan
-                    })).ToList();
-                    nodes.Add(new GpuNode { Id = node.Id, Op = GpuOp.Compose, Type = GpuType.Float3, Inputs = products, SourceSpan = node.SourceSpan });
-                    break;
-                }
-                default:
-                    nodes.Add(node);
-                    break;
-            }
+                Id = kernel.Id(), Op = op, Type = type, Inputs = inputs, ComponentIndex = component, Value = value ?? [], SourceSpan = node.SourceSpan
+            });
+            var matrix = kernel.MatrixRows(node.Inputs[0]);
+            var lanes = new List<string>();
+            for (var lane = 0; lane < 3; lane++) lanes.Add(Add(GpuOp.Component, GpuType.Float, [node.Inputs[1]], lane));
+            lanes.Add(Add(GpuOp.Constant, GpuType.Float, [], value: [node.Op == GpuOp.TransformPoint ? 1 : 0]));
+            var homogeneous = Add(GpuOp.Compose, GpuType.Float4, lanes);
+            var products = new List<string>();
+            for (var row = 0; row < 3; row++) products.Add(Add(GpuOp.Dot, GpuType.Float, [matrix[row], homogeneous]));
+            kernel.Add(new GpuNode { Id = node.Id, Op = GpuOp.Compose, Type = GpuType.Float3, Inputs = products, SourceSpan = node.SourceSpan });
         }
-        // Nodes are SSA by id; the order of the list does not matter to the compiler (it sorts topologically).
-        var lowered = kernel with { Nodes = nodes };
-        if (nodes.Any(node => node.Inputs.Any(input => byId.TryGetValue(input, out var source) && source.Type == GpuType.Matrix)))
-            throw new GpuValidationException([new("MatrixInput", "A Matrix value is read by an operation that does not take one.", kernel.Id)]);
-        return lowered;
     }
 }
