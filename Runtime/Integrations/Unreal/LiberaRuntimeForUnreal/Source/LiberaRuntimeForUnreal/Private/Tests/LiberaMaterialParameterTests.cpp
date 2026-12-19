@@ -1,0 +1,502 @@
+// #300 (docs/design/shared-materials.md, section 4): named material parameters in pixels. Every fixture of
+// -LiberaMaterialParameterFixtures=<regen output>/material-parameters (Tests/MaterialParameterFixtures.cs) plays as four effects
+// of one template at different places, with test materials made of Libera Parameter nodes: each particle must show its own
+// values (Glow from its place, ParticleTime from its age), Rim and Heat their defaults, the effects one material and as few
+// draws as the same effects without parameters. The plain fixtures must need no more custom data and no dispatch more than before.
+// The project's shader file is the fixtures' studio.ush, put into <Project>/LiberaFx/Shaders for the test.
+#if WITH_DEV_AUTOMATION_TESTS
+#include "AssetCompilingManager.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SceneComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "Gpu/LiberaGpuCpuSprites.h"
+#include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
+#include "MaterialExpressionLiberaParameter.h"
+#include "LiberaProjectShaders.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
+#include "LiberaTestCapture.h"
+#include "LiberaTestSkip.h"
+#include "MaterialShared.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionAppendVector.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "RHIStats.h"
+#include "Render/LiberaCpuSpriteBatches.h"
+#include "Render/LiberaMaterialParameterList.h"
+#include "Render/LiberaSharedMaterials.h"
+#include "RenderingThread.h"
+#include "ShaderCompiler.h"
+#include "UObject/StrongObjectPtr.h"
+
+#if WITH_EDITOR
+namespace LiberaMaterialParameterPixels
+{
+constexpr TCHAR kLbMaterial[] = TEXT("/Game/LiberaTests/M_Parameters");
+constexpr int32 kLbEffects = 4, kLbSize = 256;
+
+// The project's shader file for one test; what was there before comes back.
+struct FProjectFile
+{
+    FString Path = FPaths::Combine(LiberaProjectShaderDirectory(), TEXT("studio.ush"));
+    FString Text;
+    TArray<uint8> Previous;
+    bool bPrevious = false;
+    explicit FProjectFile(const FString& fixtures)
+    {
+        bPrevious = IFileManager::Get().FileExists(*Path) && FFileHelper::LoadFileToArray(Previous, *Path);
+        FFileHelper::LoadFileToString(Text, *FPaths::Combine(fixtures, TEXT("unreal"), TEXT("studio.ush")));
+        Write(Text);
+    }
+    ~FProjectFile()
+    {
+        if (bPrevious) FFileHelper::SaveArrayToFile(Previous, *Path);
+        else Delete();
+    }
+    void Write(const FString& text) const { FFileHelper::SaveStringToFile(text, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); }
+    void Delete() const { IFileManager::Get().Delete(*Path, false, true, true); }
+};
+
+// What a test material shows as its emissive colour.
+enum class EShow { Glow, Defaults, Heat, Time, GlowInVertexStage };
+const TCHAR* const kLbShown[]{TEXT("glow"), TEXT("defaults"), TEXT("heat"), TEXT("time"), TEXT("custom node")};
+
+UMaterialExpressionLiberaParameter* AddNode(UMaterial* material, const TCHAR* name)
+{
+    auto* node = NewObject<UMaterialExpressionLiberaParameter>(material);
+    node->Parameter = name;
+    material->GetExpressionCollection().AddExpression(node);
+    return node;
+}
+
+// Three scalar outputs (1-4 = X-W) as the emissive colour.
+void ShowScalars(UMaterial* material, UMaterialExpression* a, int32 x, UMaterialExpression* b, int32 y, UMaterialExpression* c, int32 z)
+{
+    auto* two = NewObject<UMaterialExpressionAppendVector>(material);
+    two->A.Connect(x, a);
+    two->B.Connect(y, b);
+    material->GetExpressionCollection().AddExpression(two);
+    auto* three = NewObject<UMaterialExpressionAppendVector>(material);
+    three->A.Connect(0, two);
+    three->B.Connect(z, c);
+    material->GetExpressionCollection().AddExpression(three);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, three);
+}
+
+UMaterial* NewMaterial()
+{
+    auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
+    material->SetShadingModel(MSM_Unlit);
+    material->TwoSided = true;
+    material->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
+    return material;
+}
+
+UMaterial* Material(EShow show)
+{
+    auto* material = NewMaterial();
+    if (show == EShow::Glow)
+    {
+        // The float4 output.
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, AddNode(material, TEXT("studio.params/Glow")));
+    }
+    else if (show == EShow::Defaults)
+    {
+        auto* rim = AddNode(material, TEXT("studio.params/Rim"));
+        ShowScalars(material, rim, 1, rim, 2, AddNode(material, TEXT("studio.params/Glow")), 4);
+    }
+    else if (show == EShow::Heat)
+    {
+        auto* heat = AddNode(material, TEXT("studio.params/Heat"));
+        ShowScalars(material, heat, 1, heat, 2, heat, 3);
+    }
+    else if (show == EShow::Time)
+    {
+        auto* time = AddNode(material, TEXT("libera.params/ParticleTime"));
+        ShowScalars(material, time, 2, time, 2, time, 2);
+    }
+    else
+    {
+        // A Custom node that includes the project's file and reads a parameter by its name; its input is a Libera Parameter.
+        auto* custom = NewObject<UMaterialExpressionCustom>(material);
+        custom->IncludeFilePaths.Add(TEXT("/LiberaProject/studio.ush"));
+        custom->OutputType = CMOT_Float3;
+        custom->Code = TEXT("return Glow.xyz + 0 * LIBERA_DEFAULT_studio_Rim.xyz + (LIBERA_CHANNEL_studio_Rim - 40);");
+        custom->Inputs[0].InputName = TEXT("Glow");
+        custom->Inputs[0].Input.Connect(0, AddNode(material, TEXT("studio.params/Glow")));
+        material->GetExpressionCollection().AddExpression(custom);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, custom);
+        // And the vertex stage: the offset is zero only when the value arrives there (Rim.xyz is its default, (0.5, 1, 0)).
+        auto* offset = NewObject<UMaterialExpressionCustom>(material);
+        offset->IncludeFilePaths.Add(TEXT("/LiberaProject/studio.ush"));
+        offset->OutputType = CMOT_Float3;
+        offset->Code = TEXT("return (Rim.xyz - LIBERA_DEFAULT_studio_Rim.xyz) * 100000;");
+        offset->Inputs[0].InputName = TEXT("Rim");
+        offset->Inputs[0].Input.Connect(0, AddNode(material, TEXT("studio.params/Rim")));
+        material->GetExpressionCollection().AddExpression(offset);
+        material->GetEditorOnlyData()->WorldPositionOffset.Connect(0, offset);
+    }
+    material->PostEditChange();
+    return material;
+}
+
+struct FShown
+{
+    TArray<FFloat16Color> Pixels;
+    int32 CustomDataFloats = 0, Batches = 0, Members = 0, Materials = 0;
+    uint64 ParameterDispatches = 0, DrawCalls = 0;
+    FMatrix HostToEffect = FMatrix::Identity;
+};
+
+// Four effects of one package at different places, seen from the front after 2.75 s (three particles each). Host units are
+// the default Unreal basis; the camera looks along +X at the effects' plane.
+const FVector kLbPlaces[kLbEffects]{{0, -300, 0}, {0, -100, 40}, {0, 120, -30}, {0, 310, 20}};
+constexpr double kLbDistance = 1600, kLbCentreHeight = 150;
+
+bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown)
+{
+    auto bytes = TArray<uint8>{};
+    auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
+    if (!test.TestTrue(*(TEXT("Read ") + path), FFileHelper::LoadFileToArray(bytes, *path)) ||
+        !test.TestEqual(*(TEXT("Accept ") + path), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!test.TestNotNull(TEXT("Isolated game world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    const auto eye = FVector(-kLbDistance, 0, kLbCentreHeight);
+    auto* cameraActor = world->SpawnActor<AActor>();
+    auto* camera = NewObject<UCameraComponent>(cameraActor);
+    cameraActor->SetRootComponent(camera);
+    camera->RegisterComponent();
+    camera->SetWorldLocationAndRotation(eye, FRotator::ZeroRotator);
+    CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+    const auto materialsBefore = LiberaSharedMaterials::Count();
+    const auto dispatchesBefore = LiberaGpuInstanceParameterDispatches();
+    auto effects = TArray<ULiberaSpawnableComponent*>{};
+    ON_SCOPE_EXIT { for (auto* effect : effects) effect->Stop(); FlushRenderingCommands(); };
+    for (const auto& place : kLbPlaces)
+    {
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        actor->SetActorLocation(place);
+        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package.Get();
+        // Inside an effect positions are relative to its instance origin (#144), its place by default. Here it is the
+        // world's, so Glow tells the places apart.
+        effect->SetEffectOrigin(FVector::ZeroVector);
+        effect->EffectCameraOverride = camera;
+        effect->AssetBindings.Add({kLbMaterial, material});
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        effects.Add(effect);
+        const auto played = effect->Play();
+        if (!test.TestEqual(*FString::Printf(TEXT("%s plays: %s"), name, *effect->LastError), played, ELiberaRuntimeResult::Ok)) return false;
+    }
+    shown.Materials = LiberaSharedMaterials::Count() - materialsBefore;
+    auto* capture = world->SpawnActor<ASceneCapture2D>(eye, FRotator::ZeroRotator);
+    auto* view = capture->GetCaptureComponent2D();
+    auto* target = NewObject<UTextureRenderTarget2D>(capture);
+    target->ClearColor = FLinearColor::Black;
+    target->InitCustomFormat(kLbSize, kLbSize, PF_FloatRGBA, true);
+    target->UpdateResourceImmediate();
+    view->TextureTarget = target;
+    view->bCaptureEveryFrame = false;
+    view->bCaptureOnMovement = false;
+    view->FOVAngle = 30;
+    view->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+    view->ShowFlags.SetTemporalAA(false);
+    view->ShowFlags.SetAntiAliasing(false);
+    view->ShowFlags.SetFog(false);
+    view->ShowFlags.SetAtmosphere(false);
+    const auto step = [&](float seconds)
+    {
+        world->TimeSeconds += seconds;
+        for (auto* effect : effects)
+        {
+            effect->TickComponent(seconds, LEVELTICK_All, &effect->PrimaryComponentTick);
+            effect->UpdateOwnerPresentation();
+        }
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, seconds);
+        world->SendAllEndOfFrameUpdates();
+        FlushRenderingCommands();
+    };
+    for (auto frame = 0; frame < 165; ++frame)
+    {
+        step(1.0f / 60);
+        if (frame % 20 == 0) view->CaptureScene();
+    }
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    FAssetCompilingManager::Get().FinishAllCompilation();
+    for (auto frame = 0; frame < 3; ++frame)
+    {
+        step(0);
+        view->CaptureScene();
+        FlushRenderingCommands();
+    }
+    shown.DrawCalls = uint64(GNumDrawCallsRHI[0]);
+    shown.ParameterDispatches = LiberaGpuInstanceParameterDispatches() - dispatchesBefore;
+    shown.HostToEffect = effects[0]->EffectToHostMatrix().Inverse();
+    test.TestTrue(*FString::Printf(TEXT("%s: the effects started at the world's origin"), name), effects[1]->EffectOriginHost().IsNearlyZero());
+    LiberaCpuSpriteBatches::Stats(world, shown.Batches, shown.Members);
+    for (auto* effect : effects)
+    {
+        auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
+        effect->GetNativePrimitiveSortInfo(primitives);
+        test.TestEqual(*FString::Printf(TEXT("%s: one primitive draws an effect"), name), primitives.Num(), 1);
+        for (const auto& primitive : primitives) shown.CustomDataFloats = FMath::Max(shown.CustomDataFloats, primitive.CustomDataFloats);
+    }
+    const auto read = target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(shown.Pixels) &&
+        shown.Pixels.Num() == kLbSize * kLbSize;
+    LiberaTestCapture::Save(name, target, shown.Pixels);
+    return test.TestTrue(*FString::Printf(TEXT("%s: pixels read"), name), read);
+}
+
+// Every lit pixel against what its particle must show. Its x is its effect's; its height is the pixel's within half its size
+// (half: metres, a sprite is 0.4 m and the model a 1 m cube).
+void CheckPixels(FAutomationTestBase& test, const FShown& shown, EShow show, double half, const TCHAR* name)
+{
+    auto lit = 0, wrong = 0;
+    auto first = FString{};
+    auto distinct = TSet<FIntVector>{};
+    const auto extent = kLbDistance * FMath::Tan(FMath::DegreesToRadians(15.0));
+    for (auto index = 0; index < shown.Pixels.Num(); ++index)
+    {
+        const auto& pixel = shown.Pixels[index];
+        const auto value = FVector(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat());
+        if (value.X + value.Y + value.Z < 0.02) continue;
+        ++lit;
+        const auto right = ((index % kLbSize + 0.5) / kLbSize * 2 - 1) * extent;
+        const auto up = (1 - (index / kLbSize + 0.5) / kLbSize * 2) * extent;
+        const auto effect = shown.HostToEffect.TransformPosition(FVector(0, right, kLbCentreHeight + up));
+        // The plane the particle is drawn on: its effect. Their columns are at least 1.9 m apart.
+        auto place = kLbPlaces[0];
+        for (const auto& candidate : kLbPlaces)
+            if (FMath::Abs(candidate.Y - right) < FMath::Abs(place.Y - right)) place = candidate;
+        auto expected = FVector::ZeroVector, tolerance = FVector(0.01);
+        switch (show)
+        {
+        case EShow::Glow:
+        case EShow::GlowInVertexStage:
+            expected = FVector(shown.HostToEffect.TransformPosition(place).X / 8 + 0.5, effect.Y / 8, 0);
+            tolerance = FVector(0.004, half / 8 + 0.02, 0.004);
+            break;
+        case EShow::Defaults: expected = FVector(0.5, 1, 0.75); break;
+        case EShow::Heat: expected = FVector(0.25, 0.5, 0.75); break;
+        case EShow::Time:
+            // Rises at 1 m/s and lives 4 s: age / lifetime is the height over the effect / 4.
+            expected = FVector((effect.Y - shown.HostToEffect.TransformPosition(place).Y) / 4);
+            tolerance = FVector(half / 4 + 0.03);
+            break;
+        }
+        distinct.Add({FMath::RoundToInt32(value.X * 100), FMath::RoundToInt32(value.Y * 100), FMath::RoundToInt32(value.Z * 100)});
+        const auto off = (value - expected).GetAbs();
+        if (off.X <= tolerance.X && off.Y <= tolerance.Y && off.Z <= tolerance.Z) continue;
+        if (wrong++ == 0)
+            first = FString::Printf(TEXT("pixel %d, %d shows %s, expected %s"), index % kLbSize, index / kLbSize, *value.ToString(), *expected.ToString());
+    }
+    test.AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d wrong, %d different values"), name, lit, wrong, distinct.Num()));
+    test.TestTrue(*FString::Printf(TEXT("%s: the particles are drawn (%d pixels)"), name, lit), lit > 300);
+    test.TestEqual(*FString::Printf(TEXT("%s: every pixel shows its particle's values (%s)"), name, *first), wrong, 0);
+    if (show == EShow::Glow || show == EShow::GlowInVertexStage)
+        test.TestTrue(*FString::Printf(TEXT("%s: %d particles show values of their own"), name, distinct.Num()), distinct.Num() >= kLbEffects * 2);
+}
+
+bool Fixtures(FAutomationTestBase& test, FString& directory)
+{
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaMaterialParameterFixtures="), directory))
+        return !LiberaTestSkip::MissingArgument(test, TEXT("LiberaMaterialParameterFixtures"));
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+        return !LiberaTestSkip::Skip(test, TEXT("gpu:sm5"), TEXT("needs a real SM5 RHI"));
+    return true;
+}
+
+// The errors of a material whose one node names this parameter.
+FString CompileErrors(const TCHAR* parameter)
+{
+    auto* material = NewMaterial();
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, AddNode(material, parameter));
+    material->PostEditChange();
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    const auto* resource = material->GetMaterialResource(GMaxRHIShaderPlatform);
+    return resource ? FString::Join(resource->GetCompileErrors(), TEXT("\n")) : FString(TEXT("no resource"));
+}
+
+ELiberaRuntimeResult PlayOnce(const FString& path, FString& error)
+{
+    auto bytes = TArray<uint8>{};
+    auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
+    FFileHelper::LoadFileToArray(bytes, *path);
+    package->SetPackageBytes(bytes);
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    auto* effect = NewObject<ULiberaSpawnableComponent>(world->SpawnActor<AActor>());
+    effect->bAutoPlay = false;
+    effect->Package = package.Get();
+    effect->AssetBindings.Add({kLbMaterial, NewMaterial()});
+    effect->RegisterComponent();
+    const auto result = effect->Play();
+    error = effect->LastError;
+    effect->Stop();
+    FlushRenderingCommands();
+    world->DestroyWorld(false);
+    GEngine->DestroyWorldContext(world);
+    return result;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialParameterPixelTest, "Libera.Render.MaterialParameters.Pixels",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaMaterialParameterPixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const FProjectFile project(directory);
+    constexpr EShow all[]{EShow::Glow, EShow::Defaults, EShow::Heat, EShow::Time, EShow::GlowInVertexStage};
+    auto materials = TArray<TStrongObjectPtr<UMaterial>>{};
+    for (const auto show : all) materials.Emplace(Material(show));
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    for (auto index = 0; index < materials.Num(); ++index)
+        TestEqual(*FString::Printf(TEXT("The %s material compiles"), kLbShown[index]),
+            FString::Join(materials[index]->GetMaterialResource(GMaxRHIShaderPlatform)->GetCompileErrors(), TEXT("\n")), FString());
+    if (HasAnyErrors()) return false;
+    // Compile each material's drawing shaders first: a primitive drawn before that keeps the default material.
+    for (auto index = 0; index < materials.Num(); ++index)
+    {
+        auto compiling = FShown{};
+        if (!Show(*this, FPaths::Combine(directory, TEXT("parameters-cpu-sprite.lfxp")), materials[index].Get(),
+                *(FString(kLbShown[index]) + TEXT(" compiling")), compiling)) return false;
+    }
+
+    // Custom data floats per instance: without parameters as before #300, with them up to Rim (channels 40-43).
+    struct FCase { const TCHAR* Renderer; const TCHAR* Cvar; int32 Plain; bool bGpu = true; };
+    const FCase cases[]{{TEXT("cpu-sprite"), nullptr, 24}, {TEXT("cpu-sprite"), TEXT("libera.Render.BatchDraws"), 24},
+        {TEXT("cpu-sprite"), TEXT("Libera.CpuSprites.Gpu"), 21, false},
+        {TEXT("cpu-model"), nullptr, 8}, {TEXT("cpu-model"), TEXT("Libera.CpuModels.Gpu"), 4, false},
+        {TEXT("gpu-sprite"), nullptr, 20}, {TEXT("gpu-model"), nullptr, 4}};
+    for (const auto& item : cases)
+    {
+        auto* cvar = item.Cvar ? IConsoleManager::Get().FindConsoleVariable(item.Cvar) : nullptr;
+        const auto previous = cvar ? cvar->GetInt() : 0;
+        if (cvar) cvar->Set(0, ECVF_SetByCode);
+        ON_SCOPE_EXIT { if (cvar) cvar->Set(previous, ECVF_SetByCode); };
+        const auto label = FString(item.Renderer) + (!item.bGpu ? TEXT(" on the CPU path") : cvar ? TEXT(" unbatched") : TEXT(""));
+        auto plain = FShown{};
+        if (!Show(*this, FPaths::Combine(directory, FString(TEXT("plain-")) + item.Renderer + TEXT(".lfxp")), materials[int32(EShow::Heat)].Get(),
+                *(label + TEXT(" without parameters")), plain)) continue;
+        TestEqual(*(label + TEXT(" without parameters: custom data floats")), plain.CustomDataFloats, item.Plain);
+        TestEqual(*(label + TEXT(" without parameters: no parameter dispatch")), plain.ParameterDispatches, uint64(0));
+        // An instance without the channel gives the node's default.
+        const auto half = FString(item.Renderer).EndsWith(TEXT("model")) ? 0.5 : 0.2;
+        CheckPixels(*this, plain, EShow::Heat, half, *(label + TEXT(" without parameters, heat")));
+        for (const auto show : all)
+        {
+            auto shown = FShown{};
+            const auto name = label + TEXT(", ") + kLbShown[int32(show)];
+            if (!Show(*this, FPaths::Combine(directory, FString(TEXT("parameters-")) + item.Renderer + TEXT(".lfxp")),
+                    materials[int32(show)].Get(), *name, shown)) continue;
+            CheckPixels(*this, shown, show, half, *name);
+            TestEqual(*(name + TEXT(": custom data floats")), shown.CustomDataFloats, 44);
+            TestEqual(*(name + TEXT(": dispatched on the GPU paths only")), shown.ParameterDispatches > 0, item.bGpu);
+            TestTrue(*(name + TEXT(": one material for all effects")), shown.Materials <= 1);
+            TestEqual(*(name + TEXT(": as many batches as without parameters")), shown.Batches, plain.Batches);
+            TestEqual(*(name + TEXT(": as many effects in them")), shown.Members, plain.Members);
+            if (show == EShow::Heat) // the same material, so the same passes
+            {
+                AddInfo(FString::Printf(TEXT("%s: %llu draw calls, %llu without parameters; %d batch(es) of %d effects"), *label,
+                    shown.DrawCalls, plain.DrawCalls, shown.Batches, shown.Members));
+                TestEqual(*(label + TEXT(": as many draw calls as without parameters")), shown.DrawCalls, plain.DrawCalls);
+            }
+        }
+        if (label == TEXT("cpu-sprite"))
+        {
+            TestEqual(TEXT("The CPU sprites of four effects are one batch"), plain.Batches, 1);
+            TestEqual(TEXT("with every effect in it"), plain.Members, kLbEffects);
+        }
+    }
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialParameterNameTest, "Libera.Render.MaterialParameters.Names",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaMaterialParameterNameTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const FProjectFile project(directory);
+
+    // The pick list and what a name gives.
+    const auto names = GetDefault<UMaterialExpressionLiberaParameter>()->GetParameterNames();
+    for (const auto* name : {TEXT("libera.params/Color"), TEXT("libera.params/ParticleTime"), TEXT("studio.params/Heat"),
+             TEXT("studio.params/Glow"), TEXT("studio.params/Rim")})
+        TestTrue(*FString::Printf(TEXT("The pick list has %s"), name), names.Contains(name));
+    auto found = LiberaMaterialParameterList::FParameter{};
+    TestEqual(TEXT("Rim is found"), LiberaMaterialParameterList::Find(TEXT("studio.params/Rim"), found), FString());
+    TestEqual(TEXT("Rim's channel"), found.Channel, 40);
+    TestTrue(TEXT("Rim's default"), found.Default == FVector4f(0.5f, 1, 0, 1));
+    TestEqual(TEXT("Rim's meaning"), found.Meaning, FString(TEXT("Rim light")));
+    TestEqual(TEXT("Rim's lanes"), found.Lanes, FString(TEXT("x = width, y = power")));
+
+    // Compile errors that name the parameter.
+    AddExpectedError(TEXT("Failed to compile Material"), EAutomationExpectedErrorFlags::Contains, 0);
+    AddExpectedError(TEXT("Material parameter studio.params/"), EAutomationExpectedErrorFlags::Contains, 0);
+    TestEqual(TEXT("A known name compiles"), CompileErrors(TEXT("studio.params/Glow")), FString());
+    const auto unknown = CompileErrors(TEXT("studio.params/Nothing"));
+    TestTrue(*(TEXT("An unknown name is a compile error naming it: ") + unknown), unknown.Contains(TEXT("studio.params/Nothing is not in")));
+    const auto missing = CompileErrors(TEXT("nobody.params/Glow"));
+    TestTrue(*(TEXT("A missing file is a compile error naming it: ") + missing),
+        missing.Contains(TEXT("nobody.params/Glow")) && missing.Contains(TEXT("nobody.ush")));
+
+    // The check of a package. Each change of the file is seen at the next use.
+    for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("cpu-model"), TEXT("gpu-sprite"), TEXT("gpu-model")})
+    {
+        const auto path = FPaths::Combine(directory, FString(TEXT("parameters-")) + renderer + TEXT(".lfxp"));
+        auto error = FString{};
+        project.Write(project.Text);
+        TestEqual(*FString::Printf(TEXT("%s plays with the project's file"), renderer), PlayOnce(path, error), ELiberaRuntimeResult::Ok);
+        TestEqual(*FString::Printf(TEXT("%s: no error"), renderer), error, FString());
+        project.Write(project.Text.Replace(TEXT("studio_Glow"), TEXT("studio_Glare")));
+        TestNotEqual(*FString::Printf(TEXT("%s is refused when the file lacks a parameter"), renderer), PlayOnce(path, error), ELiberaRuntimeResult::Ok);
+        TestTrue(*FString::Printf(TEXT("%s: the message names it: %s"), renderer, *error), error.Contains(TEXT("studio.params/Glow is not in")));
+        project.Write(project.Text.Replace(TEXT("studio_Glow 36"), TEXT("studio_Glow 44")));
+        TestNotEqual(*FString::Printf(TEXT("%s is refused when the file has it elsewhere"), renderer), PlayOnce(path, error), ELiberaRuntimeResult::Ok);
+        TestTrue(*FString::Printf(TEXT("%s: the message names both channels: %s"), renderer, *error),
+            error.Contains(TEXT("studio.params/Glow")) && error.Contains(TEXT("44")) && error.Contains(TEXT("36")));
+        project.Delete();
+        TestNotEqual(*FString::Printf(TEXT("%s is refused without the file"), renderer), PlayOnce(path, error), ELiberaRuntimeResult::Ok);
+        TestTrue(*FString::Printf(TEXT("%s: the message names the parameter and the file: %s"), renderer, *error),
+            error.Contains(TEXT("studio.params/Glow")) && error.Contains(TEXT("studio.ush")));
+        const auto plain = FPaths::Combine(directory, FString(TEXT("plain-")) + renderer + TEXT(".lfxp"));
+        TestEqual(*FString::Printf(TEXT("plain %s needs no file"), renderer), PlayOnce(plain, error), ELiberaRuntimeResult::Ok);
+    }
+    project.Write(project.Text);
+    return !HasAnyErrors();
+}
+#endif
+#endif

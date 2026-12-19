@@ -4056,6 +4056,16 @@
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotMaterialParameter*",
         "Runtime/Integrations/Godot/Tests/material_parameter_smoke.gd",
         "Runtime/Integrations/Godot/Tests/material_parameter_timing_smoke.gd",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuInstanceParameters.usf",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Parameters.ush",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealMaterialParameters.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuInstanceParameters.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/**/LiberaProjectShaders.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaInstanceParameters.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/**/MaterialExpressionLiberaParameter.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialParameterList.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMaterialParameterTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaMaterialParameterBenchmark.cpp",
         "Tests/MaterialParameterFixtures.cs",
         "Tests/MaterialParameterUiTests.cs"
       ],
@@ -4064,7 +4074,8 @@
         "dotnet": ["--material-parameters", "--material-parameters-ui", "--project-settings"],
         "ctest": ["liberafx_draw_description_tests"],
         "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],
-        "godot": ["material_parameter_smoke", "material_parameter_timing_smoke", "shared_material_smoke"]
+        "godot": ["material_parameter_smoke", "material_parameter_timing_smoke", "shared_material_smoke"],
+        "unreal": ["Libera.Render.MaterialParameters", "Libera.GPU.CpuSprites.Parity"]
       },
       "smoke": {
         "dotnet": ["--material-parameters"],

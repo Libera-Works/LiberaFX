@@ -69,6 +69,7 @@ FIXTURES = {
     'LiberaTopologyFixtures': 'topo',
     'LiberaPointSetFixtures': 'point-set',
     'LiberaMorphColorFixtures': 'morph',
+    'LiberaMaterialParameterFixtures': 'material-parameters',
     'LiberaVisualCheckFixtures': 'visual-check',
     # #280: tests that skipped (and so never ran) because no run passed their fixture.
     'LiberaBillboardFixture': 'billboard/moving-camera.lfxp',
