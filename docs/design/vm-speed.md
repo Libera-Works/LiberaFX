@@ -552,6 +552,41 @@ Render Graph program gets this, whatever its nodes are. Results: cpu-particle-sp
 Naming (#291): the IR and its passes belong to the CPU converter, named by the same rule as the GPU converter
 (`Converter/Gpu` today). The rename is #291's; the IR code should not pick a third name in the meantime.
 
+## What is left (#270 and the VM part of #151, 2026-12-19)
+
+Measured with the phase-timer build over the 94 samples and the benchmark fixtures (60 warm-up and 240 measured frames,
+one lane, not under the measure lock: shares, not timings). `liberafx_particle_phase_benchmarks` now prints each stage's
+path and the reason for the interpreter after its table.
+
+- Value cycles on the batch path by change class, all packages together: particle 97.5 %, frame 2.3 %, constant 0.3 %.
+  The frame class is 4–6 % of the value time in the fountains (the Emitter Matrix work of Spawn, done again for every
+  block) and 8–11 % in two small effects; the constant class is 2–7 % in the smallest effects.
+- A stage on the interpreter costs about 40 times one on the batch path (0.6 µs per particle and stage in small graphs).
+  In the samples these are: Compare with Emit Event (two effects), the constraint solver's Signal (cloth, rope), and
+  stages with Game I/O outputs (fixtures).
+
+In order of benefit:
+
+| | Item | Expected gain | Size | Needs |
+| --- | --- | --- | --- | --- |
+| 1 | Compare nodes and their Signals on the batch path, with a mask per block; Emit Event as a command (#151) | 80–90 % of the Update stage of effects with collision or condition events | middle | per-particle node state that the interpreter replay can also read |
+| 2 | Enum Select and branch guards with masks, the branch clocks per particle (#151) | the same factor for graphs with branches; no sample has one in a particle stage | middle | 1 (masks and state) |
+| 3 | The constraint Signal, Signal flows that branch, merge or reach a node twice (#151) | at most 23 % of the cloth's frame, 50 % of the rope's | small | none |
+| 4 | Constant and frame steps once per simulation step instead of once per block (#270 B, #151) | 4–5 % of the fountains' frame, 2–7 % of the value time of small effects | small | none; a failing step fails every block, so the interpreter replays in order |
+| 5 | The interpreter in blocks of 32 (#151) | only for what 1–3 leave: Game I/O outputs, nodes with their own state, steps that receive events | large | 1–3; decide then |
+| 6 | Skipping sections whose inputs did not change (#270 B) | mostly taken by the steady nodes of #297 | middle | a measurement of an idle root first |
+
+Not built, by the rule that a pass whose effect is under about 1 % is left out:
+
+- **Pass 4, constant folding through Core.** Its prerequisite (the C ABI evaluation) is in, but all constant steps
+  together are 0.3 % of the value cycles, and item 4 removes that share at run time for every graph. Folding would only
+  make packages smaller.
+- **Move forwarding for root and child Effect Graphs.** Forwarding changes results (see "Constant moves in root and
+  child programs"); the steady nodes of #297 took the gain instead.
+
+And, Or, Signal to Number, Signal Capture and the Temporal nodes stay on the interpreter after item 1: their state
+also changes while Signals run. Work that needs the GPU particle record (#225) and the other CPU renderers is not here.
+
 ## Existing code these rules affect
 
 `VfxProgram.CpuOptimization.cs` folds one node pattern (the lifetime-colour chain) into an internal instruction,

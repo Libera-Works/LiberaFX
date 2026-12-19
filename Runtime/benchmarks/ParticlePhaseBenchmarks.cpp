@@ -5,6 +5,7 @@
 // #270: --checksum prints, after the frames, a hash of every CPU system's particles (id, position, colour, size bits),
 // so two compiles of one effect can be compared bit for bit. #298: the hash covers every measured frame;
 // --fixed-step N runs the package at N steps a second and --varying-scale changes the time scale every frame.
+// #151: the hash also covers age, lifetime and the published events; each system's stages are listed with their path.
 #include "../tests/TestThreads.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "LbPhaseTimers.h"
@@ -114,7 +115,11 @@ int main(int argc, char** argv)
         if (checksum && CpuParticleWorld::create(package.cpuPrograms.data(), package.cpuPrograms.size(), nullptr, 0, systems) != Result::Ok)
             throw std::runtime_error("The CPU systems cannot be listed.");
         auto hash = std::uint64_t{14695981039346656037ull};
-        auto particles = std::size_t{};
+        auto particles = std::size_t{}, events = std::size_t{};
+        const auto hashBytes = [&](const void* data, std::size_t size) {
+            for (auto index = std::size_t{}; index < size; ++index)
+                hash = (hash ^ static_cast<const unsigned char*>(data)[index]) * 1099511628211ull;
+        };
         const auto hashFrame = [&] {
             particles = 0;
             for (auto index = std::size_t{}; index < systems->systemCount(); ++index)
@@ -132,7 +137,21 @@ int main(int argc, char** argv)
                     std::memcpy(bytes, &snapshot, sizeof(snapshot));
                     for (const auto byte : bytes) hash = (hash ^ byte) * 1099511628211ull;
                 }
+                for (auto particle = std::size_t{}; particle < count; ++particle)
+                {
+                    auto timing = CpuParticleTiming{};
+                    if (host->cpuParticleTiming({}, id, particle, timing) != Result::Ok) throw std::runtime_error("A particle's timing cannot be read.");
+                    const double clocks[2] = {timing.age, timing.life};
+                    hashBytes(clocks, sizeof(clocks));
+                }
                 particles += count;
+            }
+            // #151: the events the particles published, in their order.
+            auto event = CpuParticleEvent{};
+            while (host->popCpuParticleEvent(event))
+            {
+                hashBytes(&event, sizeof(event));
+                ++events;
             }
         };
         phase_timers::totals() = {};
@@ -150,7 +169,7 @@ int main(int argc, char** argv)
         countAllocations = false;
         if (checksum)
             std::cout << "# checksum=" << std::hex << hash << std::dec << ",systems=" << systems->systemCount()
-                      << ",particles=" << particles << '\n';
+                      << ",particles=" << particles << ",events=" << events << '\n';
         auto live = std::size_t{};
         host->cpuParticleCount(system, live);
         std::cout << std::fixed << std::setprecision(4) << "# batching=" << (options.cpuParticleBatching ? "auto" : "disabled")
@@ -168,6 +187,20 @@ int main(int argc, char** argv)
             if (all.calls[phase] != 0)
                 std::cout << phase_timers::phaseName(phase) << ',' << all.nanoseconds[phase] / 1e6 / frames << ','
                           << static_cast<double>(all.calls[phase]) / frames << '\n';
+        // #151: what each CPU system's Spawn (0) and Update (1) ran on, and the node that kept it off the batch path.
+        auto effect = EffectStatistics{};
+        auto systemStatistics = std::vector<SystemStatistics>{};
+        if (host->statistics(effect, &systemStatistics) != Result::Ok) throw std::runtime_error("No statistics.");
+        std::cout << "system,stage,path,batched_runs,interpreted_runs,live_particles,node\n";
+        for (auto index = std::size_t{}; index < systemStatistics.size(); ++index)
+            for (auto stage = 0u; stage < 2; ++stage)
+            {
+                const auto& path = systemStatistics[index].stages[stage];
+                std::cout << index << ',' << stage << ',' << cpuBatchFallbackName(path.fallback) << ',' << path.batchedRuns << ','
+                          << path.interpretedRuns << ',' << systemStatistics[index].particles << ',' << std::hex << std::setfill('0');
+                for (const auto byte : path.node) std::cout << std::setw(2) << unsigned{byte};
+                std::cout << std::dec << std::setfill(' ') << '\n';
+            }
         // Batch value steps (timer builds only), most expensive first: kind (BatchStepKind), op, cycles per frame.
         struct Row { std::size_t kind, op; double cycles, blocks, particles, words; };
         auto rows = std::vector<Row>{};
