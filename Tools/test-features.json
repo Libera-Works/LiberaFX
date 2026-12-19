@@ -1211,7 +1211,7 @@
       "dependsOn": ["runtime-host", "builtin-nodes", "world-field", "point-sets"],
       "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--cpu-particles", "--emission-ui", "--emission-graphs", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui"],
+        "dotnet": ["--cpu-particles", "--emission-ui", "--emission-graphs", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules"],
         "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_phase_tests"],
         "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
         "unity": [
@@ -4726,7 +4726,7 @@
       "dependsOn": ["live-preview", "execution-debugger"],
       "ui": ["--live-game-editor-ui"],
       "tests": {
-        "dotnet": ["--live-game-asset-override", "--live-game-editor-ui"],
+        "dotnet": ["--live-game-asset-override", "--live-game-editor-ui", "--linked-standard-modules"],
         "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride", "liberafx_minimal_adapter_usage", "liberafx_minimal_adapter_CpuFountain", "liberafx_minimal_adapter_CameraSnowFollow", "liberafx_minimal_adapter_GameIo", "liberafx_minimal_adapter_nested-cpu-retention", "liberafx_minimal_adapter_GpuFluidVelocity", "liberafx_minimal_adapter_Slash"],
         "unreal": ["Libera.Runtime.LiveGame.ComponentSession", "Libera.Runtime.LiveGame.AssetOverride"],
         "godot": ["live_game_smoke", "live_game_asset_override_smoke"],
@@ -4974,6 +4974,7 @@
         "Tests/GroupExposedInterfaceTests.cs",
         "Tests/GroupLibraryTests.cs",
         "Tests/GroupCompilationTests.cs",
+        "Tests/LinkedStandardModuleTests.cs",
         "Tests/GroupBoundaryTests.cs",
         "Tests/CommonModuleTests.cs",
         "Assets/Nodes/Group*.json",
@@ -4982,7 +4983,7 @@
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
       "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--editor-checks"]
+        "dotnet": ["--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--inline-groups", "--group-exposed-schema"]
@@ -5097,7 +5098,7 @@
       ],
       "dependsOn": ["cpu-particles", "gpu-particles", "world-field", "ribbon", "constraints", "splines-curves", "metaball", "post-process", "render-targets", "point-sets"],
       "tests": {
-        "dotnet": ["--particle-samples", "--sample-spawn-sources", "--asset-render"]
+        "dotnet": ["--particle-samples", "--sample-spawn-sources", "--asset-render", "--linked-standard-modules"]
       },
       "smoke": {
         "dotnet": ["--particle-samples", "--sample-spawn-sources"]

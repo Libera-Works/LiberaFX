@@ -16,6 +16,8 @@ public sealed class GroupAssetCatalog : IDisposable
     public IReadOnlyList<GroupAsset> Assets { get; private set; } = [];
     public IEnumerable<GroupAsset> CreatableAssets => Assets.Where(asset =>
         asset.Origin != GroupAssetOrigin.Standard || Metadata(asset.Id)?.Legacy != true);
+    /// <summary>The standard modules, with the ones registered here: what a compile of linked groups needs.</summary>
+    public StandardGroupAssetLibrary Standard => _standard;
     public bool HasLibraryDirectory => !string.IsNullOrWhiteSpace(_profiles.Active.GroupDirectory);
     public string Warnings { get; private set; } = string.Empty;
     public event EventHandler? Changed;

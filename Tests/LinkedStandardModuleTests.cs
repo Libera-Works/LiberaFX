@@ -1,0 +1,218 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Preview;
+using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
+
+// #331: linked standard modules resolve without any library folder, wherever the editor is not there to resolve them:
+// the resolver itself, the live transfer to a running game, and the converter program on every bundled sample.
+// Needs LIBERAFX_CONVERTER_EXE and a fresh liberafx_native.
+internal static class LinkedStandardModuleTests
+{
+    // The one sample that cannot convert by itself: it reads a shared name that a project has to register.
+    private const string NeedsProject = "CpuSharedChandelier";
+    private const string NeedsProjectMessage = "shared name 'SM_Chandelier/Candles' is not registered in this project";
+
+    private static readonly string Samples = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples");
+    private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
+
+    public static void Run()
+    {
+        EveryStandardModule();
+        SameIdInALibrary();
+        RegisteredModule();
+        LiveTransfer();
+        SamplesKeepTheirPackages();
+        ConverterOnEverySample();
+        Console.WriteLine("PASS linked standard modules: resolver, same id in a library, registered modules, live transfer, same packages as with the saved copies, converter on every sample.");
+    }
+
+    private static void EveryStandardModule()
+    {
+        var assets = new StandardGroupAssetLibrary().LoadAll(out var warnings);
+        Require(warnings.Count == 0, string.Join(Environment.NewLine, warnings));
+        Require(assets.Any(asset => asset.Id == BillboardGraphLibrary.AssetId) &&
+            CpuParticleModuleLibrary.CommonModuleIds.All(id => assets.Any(asset => asset.Id == id)),
+            "The standard library lists the modules made in code.");
+        foreach (var asset in assets)
+        {
+            // The saved copy is empty: the result can only come from the library.
+            var resolved = Resolve(Linked(asset) with { ChildGraph = new([], []) }, []);
+            Require(resolved.GroupAsset == new GroupAssetReference(asset.Id, asset.Revision, asset.Locked) &&
+                GraphSnapshot.EquivalentIgnoringIds(asset.Graph, resolved.ChildGraph!),
+                $"The resolver does not give the standard module '{asset.Name}' as the editor knows it.");
+        }
+    }
+
+    // A copy of a standard module in a --groups folder: equal content is accepted, anything else stops the build
+    // rather than choosing one of the two.
+    private static void SameIdInALibrary()
+    {
+        var directory = Path.Combine(AppDataDirectory.Root, "linked-standard-modules");
+        Directory.CreateDirectory(directory);
+        var library = new GroupAssetLibrary(directory);
+        foreach (var id in new[] { CpuParticleModuleLibrary.NormalizeAgeId, CpuParticleModuleLibrary.InitializeParticleId, BillboardGraphLibrary.AssetId })
+        {
+            var asset = new StandardGroupAssetLibrary().Load(id);
+            void Write(GroupAsset copy) => File.WriteAllBytes(library.PathFor(id), GroupAssetLibrary.SerializeAsset(copy));
+            Write(asset);
+            Require(GraphSnapshot.EquivalentIgnoringIds(asset.Graph, Resolve(Linked(asset), [library]).ChildGraph!),
+                $"An equal copy of '{asset.Name}' in a library must be accepted.");
+            Write(asset with { Graph = asset.Graph with { Nodes = [asset.Graph.Nodes[0] with { Name = "Changed" }, .. asset.Graph.Nodes.Skip(1)] } });
+            Refused(() => Resolve(Linked(asset), [library]), "conflicting asset", $"a different copy of '{asset.Name}'");
+            Write(asset with { Revision = asset.Revision + 1 });
+            Refused(() => Resolve(Linked(asset), [library]), "conflicting asset", $"another revision of '{asset.Name}'");
+        }
+    }
+
+    private static void RegisteredModule()
+    {
+        var (standard, asset) = Registered();
+        var node = Linked(asset) with { ChildGraph = new([], []) };
+        Require(GraphSnapshot.EquivalentIgnoringIds(asset.Graph, Resolve(node, [], standard).ChildGraph!),
+            "A registered module resolves with the library it was registered in.");
+        // The converter registers nothing: a module only a running editor knows is an error there, never an old copy.
+        Refused(() => Resolve(node, []), "was not found", "a module nobody registered");
+    }
+
+    private static void LiveTransfer()
+    {
+        // Apply (a test instance) refuses effects with signals or child templates, so it gets the module alone;
+        // Transfer takes whole assets, so it gets the samples.
+        var module = Linked(new StandardGroupAssetLibrary().Load(CpuParticleModuleLibrary.NormalizeAgeId));
+        Require(LiveGameGraphCompiler.Compile(new(new GraphSnapshot([module], []), "Normalize Age")).Length > 0, "The test instance compiles.");
+        foreach (var name in new[] { "CpuFountain", "GpuStandardModules" })
+        {
+            var sample = Sample(name);
+            Require(All(sample).Any(node => node.GroupAsset is { } link && CpuParticleModuleLibrary.TryCreate(link.Id, out _)),
+                $"The live transfer check needs a sample that links a module made in code; {name} has none.");
+            Require(LiveGameGraphCompiler.CompileAssetOverride(new(sample with { AssetId = Guid.NewGuid() }, name), "Godot").Length > 0,
+                "The asset override compiles.");
+        }
+        var (standard, asset) = Registered();
+        var registered = new GraphSnapshot([Linked(asset)], []) { AssetId = Guid.NewGuid() };
+        Require(LiveGameGraphCompiler.Compile(new(registered, "Registered", StandardGroups: standard)).Length > 0 &&
+            LiveGameGraphCompiler.CompileAssetOverride(new(registered, "Registered", StandardGroups: standard), "Godot").Length > 0,
+            "The live transfer knows the modules registered in the editor.");
+    }
+
+    // The converter takes the library's module, the editor's export takes the copy saved in the file. Both are the same
+    // revision, so the packages are the same bytes but for the ids of the nodes inside the module (and the ids compiling
+    // derives from them): a saved copy has the ids it was placed with, the resolver makes its own (DeriveId). Giving the
+    // saved copy the resolver's ids must therefore give the resolver's package exactly.
+    private static void SamplesKeepTheirPackages()
+    {
+        var compared = 0;
+        foreach (var name in SampleNames())
+        {
+            var saved = Sample(name);
+            if (!All(saved).Any(node => node.GroupAsset is not null)) continue;
+            // As Tools/Converter does: what the resolver leaves out comes from the project.
+            var resolved = new GroupCompilationResolver([]).Resolve(saved, SamplePath(name)) with
+            {
+                ResourceIdentities = saved.ResourceIdentities, TargetEngines = saved.TargetEngines, SortGroups = saved.SortGroups,
+                LodLevels = saved.LodLevels, AssetId = saved.AssetId
+            };
+            var renamed = new StringBuilder(JsonSerializer.Serialize(saved, Json));
+            foreach (var (before, after) in All(saved).Zip(All(resolved)))
+            {
+                Require(before.GroupAsset is not { } link || link.Id == after.GroupAsset!.Id && link.Revision == after.GroupAsset.Revision &&
+                    GraphSnapshot.EquivalentIgnoringIds(before.ChildGraph!, after.ChildGraph!),
+                    $"{name}: the saved copy of '{before.Name}' is not the standard module of the same revision; save the sample again.");
+                if (before.Id == after.Id) continue;
+                renamed.Replace(before.Id.ToString("D"), after.Id.ToString("D")).Replace(before.Id.ToString("N"), after.Id.ToString("N"));
+            }
+            if (name == NeedsProject) continue;
+            var expected = EnginePackageExport.Compile(JsonSerializer.Deserialize<GraphSnapshot>(renamed.ToString(), Json)!, name);
+            var actual = EnginePackageExport.Compile(resolved, name);
+            Require(expected.Count == actual.Count && expected.Zip(actual).All(pair =>
+                pair.First.FileName == pair.Second.FileName && pair.First.Bytes.AsSpan().SequenceEqual(pair.Second.Bytes)),
+                $"{name}: the package with the library's modules differs from the one with the saved copies in more than node ids.");
+            compared++;
+        }
+        Require(compared > 30, $"Only {compared} samples link a standard module; the comparison needs them.");
+    }
+
+    private static void ConverterOnEverySample()
+    {
+        var output = Path.Combine(Path.GetTempPath(), "liberafx-samples-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var start = new ProcessStartInfo(TestEnvironment.ConverterExecutable(), ["batch", Samples, output])
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            start.Environment["LIBERAFX_PREVIEW_NATIVE_LIBRARY"] = TestEnvironment.NativeLibrary();
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the converter.");
+            var written = process.StandardOutput.ReadToEndAsync();
+            var reported = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(300000))
+            {
+                process.Kill(entireProcessTree: true);
+                throw new InvalidOperationException("The converter did not finish the samples in 5 minutes.");
+            }
+            _ = written.GetAwaiter().GetResult();
+            var errors = reported.GetAwaiter().GetResult();
+            var converted = Directory.Exists(output)
+                ? Directory.GetFiles(output, "*.lfxp").Select(path => Path.GetFileName(path).Split('.')[0]).ToHashSet(StringComparer.Ordinal) : [];
+            var missing = SampleNames().Where(name => name != NeedsProject && !converted.Contains(name)).ToArray();
+            Require(missing.Length == 0, $"The converter refused {missing.Length} bundled samples ({string.Join(", ", missing)}):\n{errors}");
+            var messages = errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            Require(process.ExitCode == 1 && !converted.Contains(NeedsProject) && messages.Length == 1 &&
+                messages[0].Contains(NeedsProject + ".lfxproj", StringComparison.Ordinal) && messages[0].Contains(NeedsProjectMessage, StringComparison.Ordinal),
+                $"Only {NeedsProject} may fail, because its shared name is not registered; the converter said:\n{errors}");
+        }
+        finally
+        {
+            if (Directory.Exists(output)) Directory.Delete(output, recursive: true);
+        }
+    }
+
+    private static (StandardGroupAssetLibrary Standard, GroupAsset Asset) Registered()
+    {
+        var standard = new StandardGroupAssetLibrary();
+        var source = standard.Load(CpuParticleModuleLibrary.NormalizeAgeId);
+        var asset = source with { Id = Guid.Parse("29990000-0000-4000-8000-000000000331"), Name = "Registered module" };
+        standard.Register(new StandardGroupModuleDefinition(asset, standard.Metadata(source.Id)! with { Id = asset.Id, Parameters = [] }));
+        return (standard, asset);
+    }
+
+    private static GraphNodeSnapshot Linked(GroupAsset asset)
+    {
+        var definition = GraphNodeDefinition.Find(GraphNodeKind.GraphGroup)!;
+        return new(Guid.NewGuid(), definition.Kind, asset.Name, 0, 0, definition.PortType, definition.PortCategory,
+            ChildGraph: asset.Graph, GroupAsset: new(asset.Id, asset.Revision, asset.Locked));
+    }
+
+    private static GraphNodeSnapshot Resolve(GraphNodeSnapshot node, GroupAssetLibrary[] libraries, StandardGroupAssetLibrary? standard = null) =>
+        new GroupCompilationResolver(libraries, standard: standard).Resolve(new GraphSnapshot([node], [])).Nodes.Single();
+
+    private static IEnumerable<string> SampleNames() =>
+        Directory.GetFiles(Samples, "*.lfxproj").Select(path => Path.GetFileNameWithoutExtension(path)).Order(StringComparer.Ordinal);
+
+    private static string SamplePath(string name) => Path.Combine(Samples, name + ".lfxproj");
+
+    private static GraphSnapshot Sample(string name)
+    {
+        using var stream = new MemoryStream(File.ReadAllBytes(SamplePath(name)));
+        return ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
+    }
+
+    private static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) =>
+        graph.Nodes.SelectMany(node => new[] { node }.Concat(node.ChildGraph is { } child ? All(child) : []));
+
+    private static void Refused(Action action, string message, string what)
+    {
+        try { action(); }
+        catch (InvalidDataException ex) when (ex.Message.Contains(message, StringComparison.Ordinal)) { return; }
+        throw new InvalidOperationException($"The resolver must refuse {what} ('{message}').");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

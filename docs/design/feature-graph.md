@@ -714,13 +714,13 @@ Inline groups, group assets/library, exposed group parameters and the standard m
 
 - Depends on: `graph-model`, `vfx-program`, `graph-editor`
 - Used by: `effect-node`, `shared-libraries`
-- Files: `Models/Graph/GroupBoundaryLowering.cs`, `Models/Graph/GroupBoundarySchema.cs`, `Models/Graph/GroupExposedItem.cs`, `Services/Assets/GroupAsset*.cs`, `Services/Assets/GroupCompilationResolver.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Inline.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.GroupAssets.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.GroupParameters.cs`, `ViewModels/Graph/GroupUpdateCandidate.cs`, `Views/Graph/InlineGraphHost.cs`, `Views/Windows/GroupExposedEditorWindow*`, `Views/Windows/GroupUpdatesWindow*`, `Tests/InlineGroupTests.cs`, `Tests/InlineGroupInterfaceTests.cs`, `Tests/GroupExposedSchemaTests.cs`, `Tests/GroupExposedInterfaceTests.cs`, `Tests/GroupLibraryTests.cs`, `Tests/GroupCompilationTests.cs`, `Tests/GroupBoundaryTests.cs`, `Tests/CommonModuleTests.cs`, `Assets/Nodes/Group*.json`, `Assets/Nodes/GraphGroup.json`
+- Files: `Models/Graph/GroupBoundaryLowering.cs`, `Models/Graph/GroupBoundarySchema.cs`, `Models/Graph/GroupExposedItem.cs`, `Services/Assets/GroupAsset*.cs`, `Services/Assets/GroupCompilationResolver.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Inline.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.GroupAssets.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.GroupParameters.cs`, `ViewModels/Graph/GroupUpdateCandidate.cs`, `Views/Graph/InlineGraphHost.cs`, `Views/Windows/GroupExposedEditorWindow*`, `Views/Windows/GroupUpdatesWindow*`, `Tests/InlineGroupTests.cs`, `Tests/InlineGroupInterfaceTests.cs`, `Tests/GroupExposedSchemaTests.cs`, `Tests/GroupExposedInterfaceTests.cs`, `Tests/GroupLibraryTests.cs`, `Tests/GroupCompilationTests.cs`, `Tests/LinkedStandardModuleTests.cs`, `Tests/GroupBoundaryTests.cs`, `Tests/CommonModuleTests.cs`, `Assets/Nodes/Group*.json`, `Assets/Nodes/GraphGroup.json`
 - Translations: `Inline.*`, `Modules.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--inline-groups-ui`, `--group-exposed-schema` (smoke), `--standard-modules-ui` |
-| Logic | .NET | `--inline-groups` (smoke), `--standard-modules`, `--billboard-groups`, `--common-modules`, `--editor-checks` |
+| Logic | .NET | `--inline-groups` (smoke), `--standard-modules`, `--billboard-groups`, `--common-modules`, `--linked-standard-modules`, `--editor-checks` |
 
 #### Editor Shell and Settings (`editor-shell`)
 
@@ -760,7 +760,7 @@ Built-in sample effects and templates authored in code and shipped as .lfxproj s
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--particle-samples` (smoke), `--sample-spawn-sources` (smoke), `--asset-render` |
+| Logic | .NET | `--particle-samples` (smoke), `--sample-spawn-sources` (smoke), `--asset-render`, `--linked-standard-modules` |
 
 #### Reference Effects (`reference-effects`)
 
@@ -791,7 +791,7 @@ CPU particle emitters, update stages, custom attributes, modules and the native 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--emission-ui`, `--standard-modules-ui` |
-| Logic | .NET | `--cpu-particles` (smoke), `--emission-graphs`, `--particle-dynamic-rate`, `--standard-modules` |
+| Logic | .NET | `--cpu-particles` (smoke), `--emission-graphs`, `--particle-dynamic-rate`, `--standard-modules`, `--linked-standard-modules` |
 | Native | ctest | `liberafx_cpu_particle_tests` (smoke), `liberafx_cpu_particle_batch_tests`, `liberafx_cpu_particle_phase_tests` |
 | Engine | Unreal | `Libera.Runtime.SortOrderSpike` |
 | Engine | Godot | `cpu_render_submission_smoke` (smoke), `sort_order_spike_smoke` |
@@ -1756,7 +1756,7 @@ Attaches the editor to a running game: endpoint components, session spool and li
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--live-game-editor-ui` (smoke) |
-| Logic | .NET | `--live-game-asset-override` (smoke) |
+| Logic | .NET | `--live-game-asset-override` (smoke), `--linked-standard-modules` |
 | Native | ctest | `liberafx_live_game_tests`, `liberafx_asset_override_tests` (smoke), `liberafx_interop_asset_override_tests`, `liberafx_minimal_adapter_AssetOverride`, `liberafx_minimal_adapter_usage`, `liberafx_minimal_adapter_CpuFountain`, `liberafx_minimal_adapter_CameraSnowFollow`, `liberafx_minimal_adapter_GameIo`, `liberafx_minimal_adapter_nested-cpu-retention`, `liberafx_minimal_adapter_GpuFluidVelocity`, `liberafx_minimal_adapter_Slash` |
 | Engine | Unreal | `Libera.Runtime.LiveGame.ComponentSession` (smoke), `Libera.Runtime.LiveGame.AssetOverride` (smoke) |
 | Engine | Godot | `live_game_smoke`, `live_game_asset_override_smoke` (smoke) |

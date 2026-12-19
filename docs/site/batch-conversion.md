@@ -82,7 +82,12 @@ any file fails. Existing files still require `--force`.
 
 ## Shared groups and project-specific nodes
 
-Pass the libraries explicitly. The desktop's active project/settings are not
+The standard modules (Normalize Age, Initialize Particle and the others that
+come with LIBERA FX) are always found; they need no option. If a `--groups`
+folder also holds a group with a standard module's ID, an equal copy is
+accepted and a different one fails.
+
+Pass your own libraries explicitly. The desktop's active project/settings are not
 an implicit input to an unattended build:
 
 ```powershell

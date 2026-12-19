@@ -6,7 +6,8 @@ using LiberaFx.Models.Resources;
 
 namespace LiberaFx.Services.Preview;
 
-public sealed record LiveGameGraphSource(GraphSnapshot Graph, string Name, string? GroupDirectory = null);
+public sealed record LiveGameGraphSource(GraphSnapshot Graph, string Name, string? GroupDirectory = null,
+    StandardGroupAssetLibrary? StandardGroups = null);
 
 public static class LiveGameGraphCompiler
 {
@@ -16,7 +17,7 @@ public static class LiveGameGraphCompiler
         var libraries = string.IsNullOrWhiteSpace(source.GroupDirectory)
             ? Array.Empty<GroupAssetLibrary>() : [new GroupAssetLibrary(source.GroupDirectory)];
         // #141: a test instance is not the asset; without the identity the game never swaps it for an override.
-        var graph = new GroupCompilationResolver(libraries).Resolve(source.Graph) with { AssetId = null };
+        var graph = new GroupCompilationResolver(libraries, standard: source.StandardGroups).Resolve(source.Graph) with { AssetId = null };
         if (SkeletalPoseSchema.ContainsSource(graph))
         {
             throw new NotSupportedException(
@@ -57,7 +58,7 @@ public static class LiveGameGraphCompiler
         var libraries = string.IsNullOrWhiteSpace(source.GroupDirectory)
             ? Array.Empty<GroupAssetLibrary>() : [new GroupAssetLibrary(source.GroupDirectory)];
         // The resolver rebuilds the root; keep the document state the export reads (as the converter does).
-        var graph = new GroupCompilationResolver(libraries).Resolve(source.Graph) with
+        var graph = new GroupCompilationResolver(libraries, standard: source.StandardGroups).Resolve(source.Graph) with
         {
             ResourceIdentities = source.Graph.ResourceIdentities,
             TargetEngines = source.Graph.TargetEngines,

@@ -78,6 +78,10 @@ Source/Curl.lfxproj
 
 ## 共有 Group とプロジェクト固有 Node
 
+標準モジュール（Normalize Age、Initialize Particle など、LIBERA FX に付属するもの）は、
+オプションなしで常に見つかります。`--groups` のフォルダーに標準モジュールと同じ ID の Group がある場合、
+内容が同じなら受け付け、違えば失敗します。
+
 無人ビルドはエディターで選択中のプロジェクト設定を暗黙には参照しません。
 必要なライブラリを明示します。
 

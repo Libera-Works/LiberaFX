@@ -42,7 +42,9 @@ public sealed class StandardGroupAssetLibrary
 
     private readonly string _directory;
     private readonly GroupAssetLibrary _assets;
-    private readonly Dictionary<Guid, StandardGroupModuleDefinition> _registeredModules = [];
+    // Replaced, never changed: a live transfer reads it on another thread (#331).
+    private volatile IReadOnlyDictionary<Guid, StandardGroupModuleDefinition> _registeredModules =
+        new Dictionary<Guid, StandardGroupModuleDefinition>();
     private IReadOnlyDictionary<Guid, StandardGroupMetadata>? _metadata;
 
     public StandardGroupAssetLibrary(string? directory = null)
@@ -50,6 +52,9 @@ public sealed class StandardGroupAssetLibrary
         _directory = Path.GetFullPath(directory ?? DefaultDirectory);
         _assets = new GroupAssetLibrary(_directory);
     }
+
+    /// <summary>The folder of the shipped module files and their manifest.</summary>
+    public string LibraryDirectory => _directory;
 
     public IReadOnlyList<GroupAsset> LoadAll(out IReadOnlyList<string> warnings)
     {
@@ -151,12 +156,14 @@ public sealed class StandardGroupAssetLibrary
             if (!existingIds.Add(definition.Asset.Id))
                 throw new InvalidOperationException($"Standard group ID {definition.Asset.Id} is already registered.");
         }
+        var registered = new Dictionary<Guid, StandardGroupModuleDefinition>(_registeredModules);
         foreach (var definition in pending)
         {
             GroupAssetLibrary.RegisterStandardAssetId(definition.Asset.Id);
-            _registeredModules.Add(definition.Asset.Id,
+            registered.Add(definition.Asset.Id,
                 definition with { Asset = definition.Asset with { Origin = GroupAssetOrigin.Standard } });
         }
+        _registeredModules = registered;
     }
 
     public static bool IsRegisteredId(Guid id)

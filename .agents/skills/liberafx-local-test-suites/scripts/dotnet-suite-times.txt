@@ -1,6 +1,7 @@
 62 --editor-documentation
 33 --editor-checks
 31 --standard-modules-ui
+29 --linked-standard-modules
 23 --mcp-authoring-transitions
 23 --asset-references
 22 --gpu-editor

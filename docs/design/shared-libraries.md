@@ -45,6 +45,9 @@ A reference is `{ id, revision }` plus the **embedded copy** of the payload, exa
   uses it instead of the copy. When the asset is missing, the build stops with "library asset not found" unless the
   converter is told to use the embedded copies (`--embedded-groups`, renamed in meaning to "embedded library
   copies"; it covers all three kinds).
+- The standard modules are always known there too, also the ones made in code and the ones registered in the running
+  editor (#331). When the same id is in more than one library, equal content is accepted and different content or
+  another revision stops the build; no library wins silently.
 - The editor refreshes open effects' copies when the library folder changes (the catalog's file watcher), so the
   preview shows the new asset right away.
 

@@ -4,10 +4,24 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Assets;
 
-public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> libraries, bool useEmbedded = false)
+/// <summary>
+/// Expands linked groups to their latest library revision (shared-libraries.md §1.2). The standard modules are always
+/// known, as in the editor: the files of Assets/Modules, the ones made in code and the registered ones (#331). When the
+/// same id is in more than one library, equal content is accepted and different content stops the build.
+/// </summary>
+/// <param name="standard">The standard modules; null = the shipped ones. The editor passes its own, which also holds
+/// the modules registered while it runs.</param>
+public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> libraries, bool useEmbedded = false,
+    StandardGroupAssetLibrary? standard = null)
 {
-    private readonly IReadOnlyList<GroupAssetLibrary> _libraries =
-        libraries.Append(new GroupAssetLibrary(StandardGroupAssetLibrary.DefaultDirectory)).ToArray();
+    private sealed record Source(Func<Guid, GroupAsset> Load, Func<Guid, long, GroupAsset> LoadRevision);
+
+    private readonly StandardGroupAssetLibrary _standard = standard ?? new StandardGroupAssetLibrary();
+    private Source[]? _sources;
+    private IReadOnlyList<Source> Sources => _sources ??=
+        [.. libraries.Select(library => new Source(library.Load, library.LoadRevision)), new(_standard.Load, _standard.LoadRevision)];
+    private IEnumerable<string> Directories =>
+        libraries.Select(library => library.LibraryDirectory).Append(_standard.LibraryDirectory);
     private readonly Dictionary<Guid, GroupAsset> _assets = [];
 
     /// <summary>#180/#184: what the last Resolve noted about Effect nodes (a file found again by its asset id).</summary>
@@ -32,11 +46,11 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         // embedded copies the renderers keep what they hold.
         if (!useEmbedded)
             result = Sprite.SpriteAnimationLibrary.Resolve(result,
-                Sprite.SpriteAnimationLibrary.Loader(_libraries.Select(library => library.LibraryDirectory)));
+                Sprite.SpriteAnimationLibrary.Loader(Directories));
         // #215: Point Set library readers too.
         if (!useEmbedded)
             result = PointSets.PointSetLibrary.Resolve(result,
-                PointSets.PointSetLibrary.Loader(_libraries.Select(library => library.LibraryDirectory)));
+                PointSets.PointSetLibrary.Loader(Directories));
         GraphValidator.Validate(result);
         return result;
     }
@@ -112,7 +126,7 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
     {
         if (_assets.TryGetValue(id, out var cached)) return cached;
         GroupAsset? found = null;
-        foreach (var library in _libraries)
+        foreach (var library in Sources)
         {
             GroupAsset candidate;
             try { candidate = library.Load(id); }
@@ -131,7 +145,7 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
 
     private GroupAsset LoadRevision(Guid id, long revision)
     {
-        foreach (var library in _libraries)
+        foreach (var library in Sources)
         {
             try { return library.LoadRevision(id, revision); }
             catch (FileNotFoundException) { }

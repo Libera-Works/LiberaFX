@@ -227,6 +227,7 @@ internal static class Converter
         writer.WriteLine("Every graph (Spawnable Groups, Direct Draws, CPU/GPU particles, Fluid 2D/3D, World Fields, Topologies, Point Sets) uses the same package compiler as the editor.");
         writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --embedded-groups");
         writer.WriteLine("Linked groups use the latest library versions by default. --embedded-groups explicitly uses frozen embedded versions.");
+        writer.WriteLine("The standard modules need no option. A --groups copy of one is accepted when equal and refused when different.");
         writer.WriteLine("Source projects and group libraries are never modified.");
         writer.WriteLine("All effect exports use .lfxp packages, including simple graphs, lifecycle and runtime Signal timeline keys.");
         writer.WriteLine("Soft Point Set libraries are written as .lfxpts files beside the package; an output named *.lfxbundle writes one bundle per engine (the effect and its .lfxpts files; the engine binds them on import).");

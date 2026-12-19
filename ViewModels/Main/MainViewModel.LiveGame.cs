@@ -21,7 +21,7 @@ public partial class MainViewModel
             // Full active document, including nested edits, not a stale or
             // currently navigated child graph. No history/settings mutation.
             return new LiveGameGraphSource(document.Workspace.CreateSnapshot(), document.FileName,
-                TeamProfiles.Active.GroupDirectory);
+                TeamProfiles.Active.GroupDirectory, GroupAssets.Standard);
         }, resolveResources: async (snapshot, engine, token) =>
         {
             var hasRibbon = ParticleTopology.DescribeDrafts(snapshot)

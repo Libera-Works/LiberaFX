@@ -717,6 +717,12 @@ internal static class Program
             LiberaFx.Tests.QuaternionRandomCompilationTests.Run();
             return;
         }
+        if (args is ["--linked-standard-modules"])
+        {
+            InitializeIsolatedUi();
+            LinkedStandardModuleTests.Run();
+            return;
+        }
         if (args is ["--effect-binary"])
         {
             InitializeIsolatedUi();
