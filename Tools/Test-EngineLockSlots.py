@@ -16,11 +16,9 @@ A case starts small processes (holders) that take a lock, write a marker file on
   the measuring job measures once the running job ends.
 - release: A release frees the slot even when another process is reading the lock file at that moment.
 - step: A step of a job that already holds a build lock takes its engine slot while a measurement waits for that job.
-- bridge: A PowerShell script takes its lock through Tools/LiberaToolsBridge.py: the script is the holder, its child shares
-  the lock, its death frees it, and a bridge whose script died while waiting ends without a lock.
 
-Old checkouts still take the same locks with the PowerShell module this code replaced (#315). So every case but the last
-runs three times: all holders Python (new), and the holders alternately old and new, beginning with either (old-new,
+Old checkouts still take the same locks with the PowerShell module this code replaced (#315). So every case runs
+three times: all holders Python (new), and the holders alternately old and new, beginning with either (old-new,
 new-old). The old module is read from git history. Without PowerShell, or without that history (a shallow clone), the mixed
 runs are left out, and the test says so.
 
@@ -143,19 +141,6 @@ if ($spec.releases) { [IO.File]::WriteAllText("$HolderFile.releasing", ''); Exit
 while ($true) { Wait-Moment 500 }
 '''
 
-# A script as those that are still PowerShell: it takes its lock through the bridge.
-BRIDGE_HOLDER = r'''
-$ErrorActionPreference = 'Stop'
-$spec = Get-Content -LiteralPath $args[0] -Raw | ConvertFrom-Json
-[IO.File]::WriteAllText("$($spec.marker).pid", "$PID")
-$env:LIBERAFX_ENGINE_LOCK_OWNER_GODOT = & $spec.python $spec.bridge lock-enter $spec.lock --owner-pid $PID --purpose $spec.purpose
-if ($LASTEXITCODE) { throw 'no lock' }
-if ($spec.child) { Start-Process -FilePath $spec.child[0] -ArgumentList @($spec.child | Select-Object -Skip 1 | ForEach-Object { "`"$_`"" }) -WindowStyle Hidden }
-[IO.File]::WriteAllText($spec.marker, '')
-while (Get-Process -Id $spec.test -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 500 }
-'''
-
-
 def old_module() -> str:
     """The PowerShell module as the last commit that had it; '' when it cannot be found."""
     def git(*arguments: str) -> str:
@@ -193,12 +178,12 @@ class Case:
         spec.write_text(json.dumps({
             'marker': str(self.markers / name), 'lock': lock, 'purpose': f'test {name} ({kind})', 'kind': kind, 'options': options,
             'child': child or [], 'waitGo': wait_go, 'releases': releases, 'race': race, 'test': os.getpid(), 'clockDelay': OPTIONS.clock_delay,
-            'module': str(self.module), 'python': sys.executable, 'bridge': str(TOOLS / 'LiberaToolsBridge.py')}), encoding='utf-8')
+            'module': str(self.module)}), encoding='utf-8')
         if kind == 'new':
             return [sys.executable, str(Path(__file__).resolve()), '--holder', str(spec)]
         script = self.markers / f'{kind}.ps1'
         if not script.exists():
-            script.write_text(OLD_HOLDER if kind == 'old' else BRIDGE_HOLDER, encoding='utf-8')
+            script.write_text(OLD_HOLDER, encoding='utf-8')
         return ['pwsh', '-NoProfile', '-File', str(script), str(spec)]
 
     def start(self, name: str, lock: str, **what) -> None:
@@ -475,31 +460,7 @@ def step(case: Case) -> None:
     case.wait_holds('godotFresh', 'the new Godot job after the measurement')
 
 
-def bridge(case: Case) -> None:
-    case.start('script', 'godot', kind='bridge', child=case.command('scriptChild', 'godot', kind='new'))
-    case.wait_holds('script', 'a PowerShell script to take its slot through the bridge')
-    if not case.is_locked_by('godot', 'script'):
-        case.failures.append(f'[{case.label}] The lock file does not name the script that asked for the lock.')
-    case.wait_holds('scriptChild', "the script's child to run under its lock")
-    case.start('waiter', 'godot', kind='new')
-    case.stays('waiter', 'A Godot job ran while a script held the slot through the bridge.')
-    case.stop('scriptChild')
-    case.stop('script')
-    case.wait_holds('waiter', 'the waiting job after the script that held the lock was killed')
-
-    # The script dies while its bridge waits: the bridge ends, and the lock stays where it is. Its sleeps are real ones.
-    case.start('killed', 'godot', kind='bridge')
-    case.wait_for(lambda: "Waiting for engine lock 'godot'" in case.output('killed', 'err'), 'the second script to wait for the lock')
-    below = processes.tree(case.pid('killed'))[1:]
-    case.stop('killed')
-    if not below or not all(processes.wait_gone(pid, 60) for pid in below):
-        case.failures.append(f'[{case.label}] The bridge went on waiting for a script that was gone ({below}).')
-    if case.has('killed') or not case.is_locked_by('godot', 'waiter'):
-        case.failures.append(f'[{case.label}] The lock changed hands although its holder still ran.')
-    case.stop('waiter')
-
-
-CASES = {case.__name__: case for case in (slots, keep, measure, step, drain, race, stale, release, bridge)}
+CASES = {case.__name__: case for case in (slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:
@@ -522,7 +483,7 @@ def main() -> int:
         has_old = module.stat().st_size > 0
         cases = [Case(name, mix, root / f'{name}-{mix}', module)
                  for mix in OPTIONS.mix or MIXES if mix == 'new' or has_old
-                 for name in OPTIONS.case or CASES if name != 'bridge' or (mix == 'new' and powershell)]
+                 for name in OPTIONS.case or CASES]
         with concurrent.futures.ThreadPoolExecutor(OPTIONS.parallel) as pool:
             failures = [failure for result in pool.map(Case.run, cases) for failure in result]
     finally:

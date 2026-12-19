@@ -18,7 +18,9 @@ SCRIPTS = paths.REPOSITORY / '.agents/skills/liberafx-local-test-suites/scripts'
 LOCK = [sys.executable, str(TOOLS / 'Invoke-WithEngineLock.py'), '--engine', 'measure', '--purpose', 'test', '--']
 # What takes an engine lock and starts engines. The Unreal packaging: Test-UnrealShippedPlugin.py.
 RUNNERS = [SCRIPTS / 'run-godot-smokes.py', SCRIPTS / 'run-unity-verifications.py', SCRIPTS / 'run-ue-tests.py', SCRIPTS / 'run-dotnet-suites.py',
-           SCRIPTS / 'stage-unity.py', TOOLS / 'Select-Tests.py', TOOLS / 'Invoke-WithEngineLock.py']
+           SCRIPTS / 'stage-unity.py', TOOLS / 'Select-Tests.py', TOOLS / 'Invoke-WithEngineLock.py', TOOLS / 'Measure-VmBaseline.py',
+           TOOLS / 'Benchmarks/Measure-ParticleCommit.py', TOOLS / 'Benchmarks/Run-UnityFountainComparison.py',
+           paths.REPOSITORY / 'Runtime/Integrations/Godot/Tests/RunGpuCanonical.py']
 SLEEP = 'import time; time.sleep(120)'
 failures: list[str] = []
 made: dict[int, float | None] = {}   # with the start time: at the end most of these ids are free again, or somebody else's

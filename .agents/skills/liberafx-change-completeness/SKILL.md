@@ -78,6 +78,6 @@ Text search misses UI built in code. For a UI rework also:
 - [ ] Node help, MCP descriptions, operator skill, `.agents/skills`, `USAGE.txt` updated.
 - [ ] Tests drive the new behaviour; removed behaviour has no tests left.
 - [ ] Home cards (`docs/site/index.md`, `ja/index.md`) have plain text only — no code spans (the rendered-pages check rejects them).
-- [ ] `Tools/Test-DocumentationLinks.ps1` passes; the converter still builds (`Tools/Converter/LiberaFx.Converter.csproj` links individual editor files).
+- [ ] `python Tools/Test-DocumentationLinks.py` passes; the converter still builds (`Tools/Converter/LiberaFx.Converter.csproj` links individual editor files).
 
 Report what the sweep found and removed, so the reviewer can see the old way is gone.

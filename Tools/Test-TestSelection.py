@@ -15,14 +15,12 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
   lists that no switch block registers (#260: a change to one block selects only its switches);
 - the other engine versions' suites (unreal-5.8, unity-7) run without --all-engine-versions, or do not follow their everyday suite
   with it (#246);
-- --tests (named tests) or --selection-json (the selection as data), which the local CI builds on, stop working (#313), also under
-  the old name Select-Tests.ps1, which the CI's runner starts;
+- --tests (named tests) or --selection-json (the selection as data), which the local CI builds on, stop working (#313);
 - a run (here of made-up suites) forgets a suite, a step's checks or the failed tests' names, or passes when nothing ran (#305)."""
 import contextlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -296,22 +294,6 @@ def as_data(folder: Path) -> None:
     check('godot draw_batching_timing_smoke' in output, f'--check does not report the engine test and the file together.\n{output}')
 
 
-def old_name(folder: Path) -> None:
-    """The local CI's runner starts Select-Tests.ps1 with the old options."""
-    if not shutil.which('pwsh'):
-        print('Test-TestSelection: the old name was not checked (no PowerShell here)')
-        return
-    script, file, specs = TOOLS / 'Select-Tests.ps1', folder / 'old.json', folder / 'specs.txt'
-    specs.write_text('ctest:abi_test\nsuite:docs-links\n')
-    powershell = ('pwsh', '-NoProfile', '-File', script)
-    code, output = call('-Tests', f'@{specs}', '-NoUncommitted', '-SelectionJson', file, command=powershell)
-    data = json.loads(file.read_text(encoding='utf-8')) if file.is_file() else {}
-    check(code == 0 and data.get('suites') == ['docs-links'] and data.get('tests') == {'ctest': ['abi_test']}, f'Select-Tests.ps1 as the CI calls it gives {code}: {data}{output}')
-    check(call('-Tests', 'nokind:x', command=powershell)[0] == 1, 'Select-Tests.ps1 does not give the exit code on.')
-    code, output = call(f"& '{script}' -Tests ctest:abi_test, suite:docs-links -AllEngineVersions", command=('pwsh', '-NoProfile', '-Command'))
-    check(code == 0 and '[docs-links]' in output and '[native-ctest]' in output, f'Select-Tests.ps1 does not take a PowerShell list:\n{output}')
-
-
 # --- Runs of made-up suites ------------------------------------------------------------------------------------------
 def python(code: str, **more) -> dict:
     return {'run': ['{python}', '-c', code], **more}
@@ -442,7 +424,6 @@ def main() -> int:
         names(root)
         failed_names(root / 'failed')
         as_data(root)
-        old_name(root)
         for case in (runs, side_by_side):
             (root / case.__name__).mkdir()
             case(root / case.__name__)

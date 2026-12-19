@@ -30,8 +30,7 @@ holds the lock once a minute. When LIBERAFX_LOCK_WAIT_LOG names a file, each ent
 {engine, purpose, waitSeconds} to it (Select-Tests reads it).
 
 The files, their fields and the order of the steps are those of the old Tools/EngineLock.psm1, which older checkouts still
-use: docs/design/python-scripts.md. owner_pid takes the locks for another process: a PowerShell script, through
-Tools/LiberaToolsBridge.py."""
+use: docs/design/python-scripts.md."""
 import contextlib
 import datetime
 import getpass
@@ -59,10 +58,6 @@ class LockTimeout(Exception):
 
 class NotQuiet(LockTimeout):
     """The measuring lock was free, but an engine that asked for no lock went on running."""
-
-
-class OwnerGone(Exception):
-    """The process the lock is taken for ended while it waited."""
 
 
 # --- Names and files -------------------------------------------------------------------------------------------
@@ -192,14 +187,12 @@ def _describe(holder: dict | None) -> str:
 
 
 class EngineLocks:
-    """The locks of one process: this one, or owner_pid."""
+    """The locks of this process."""
 
-    def __init__(self, owner_pid: int | None = None, say=None):
-        self.pid = owner_pid or os.getpid()
+    def __init__(self, say=None):
+        self.pid = os.getpid()
         self.say = say or (lambda text: print(text, flush=True))
         self._started = processes.start_time(self.pid)
-        if self._started is None:
-            raise OwnerGone(f'Process {self.pid} does not run.')
         self._depth: dict[str, int] = {}
         self._slots: dict[str, list[int]] = {}
         self._variables: dict[str, str | None] = {}   # the owner variables before this process took the lock
@@ -275,10 +268,6 @@ class EngineLocks:
         if self._is_own(read_lock(lock_path(f'{name}.wait'))):
             self._remove_file(lock_path(f'{name}.wait'))
 
-    def _check_owner(self) -> None:
-        if self.pid != os.getpid() and processes.start_time(self.pid) != self._started:
-            raise OwnerGone(f'Process {self.pid}, which the lock was for, has ended.')
-
     def enter(self, engine: str, purpose: str, *, timeout_minutes: float = 240, exclusive: bool = False,
               drain_minutes: float | None = None, retry_minutes: float | None = None, max_give_backs: int | None = None) -> int:
         """Waits until a slot of the engine is free (every slot with exclusive), then takes it for this process. 'measure'
@@ -329,7 +318,6 @@ class EngineLocks:
             _sleep(5)
 
         while True:
-            self._check_owner()
             # Scripts from before the per-engine locks take one 'engine' lock for everything: wait for it too.
             legacy = read_lock(lock_path('engine')) if name in ENGINES else None
             if holder_alive(legacy) and not self._is_mine(legacy, 'LIBERAFX_ENGINE_LOCK_OWNER'):
@@ -342,7 +330,7 @@ class EngineLocks:
                     if self._is_starters(holder, variable):
                         self.say(f"Engine lock '{name}' is held by parent process {holder['pid']}; running under it.")
                         return holder['pid']
-                    if self._is_own(holder):   # taken by an earlier call for the same owner (the bridge keeps no depth)
+                    if self._is_own(holder):   # taken through another EngineLocks of this process
                         taken.append(slot)
                         return self.pid
             # Nobody takes an engine slot or a build lock while another process measures.
@@ -407,7 +395,6 @@ class EngineLocks:
             while _now() < resume:
                 if _now() > deadline:
                     raise LockTimeout(f"The measuring lock waited {timeout_minutes:g} minutes for: {'; '.join(self._other_jobs())}.")
-                self._check_owner()
                 _sleep(1)
             retry_minutes = min(retry_minutes * 2, 16)
 
@@ -459,7 +446,6 @@ class EngineLocks:
                     self._restore_variable('measure')
                     raise NotQuiet(f'Not measured: the machine is not quiet. Outside every engine lock: {whom}. End it if it is yours; this tool never does.')
                 self._report(f'Measuring lock: the machine is not quiet, outside every engine lock: {whom}; waiting for it to end ...')
-                self._check_owner()
                 _sleep(5)
                 continue
             whom = '; '.join(others)
@@ -471,7 +457,6 @@ class EngineLocks:
                 return False
             until = ' (keeping the lock until the machine is quiet)' if keep else ''
             self._report(f'Measuring lock: waiting for {whom} to end{until} ...')
-            self._check_owner()
             _sleep(5)
         self.say('Measuring lock: the machine is quiet.')
         return True

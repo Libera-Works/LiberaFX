@@ -68,6 +68,6 @@ tutorials) keep their per-engine instructions.
 
 ## Verify
 
-- `.\Tools\Test-DocumentationLinks.ps1` (row links and section anchors).
+- `python Tools/Test-DocumentationLinks.py` (row links and section anchors).
 - Search for strays: `grep -n -i -E "unreal|unity|godot" docs/site/*.md docs/site/ja/*.md`
   and check each hit outside the engine pages is usage, not a support claim.

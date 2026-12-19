@@ -30,7 +30,7 @@ The user answered the four open questions from stage 0:
 ### How to rerun
 
 ```powershell
-pwsh -NoProfile -File Tools/Measure-VmBaseline.ps1 -OutDir <new absolute directory>
+python Tools/Measure-VmBaseline.py --output-directory <new directory>
 ```
 
 The script does the following:
@@ -38,7 +38,7 @@ The script does the following:
 1. Builds `Tests/CommentImageSmokeTests.csproj` in Release.
 2. Writes fresh fixtures with `--particle-benchmark-fixtures <dir>/fixtures`, using an isolated `LIBERAFX_DATA_ROOT`.
 3. Configures `Runtime` with `-DLIBERAFX_BUILD_BENCHMARKS=ON` and builds `liberafx_particle_host_benchmarks` and `liberafx_math_backend_benchmarks` in Release.
-   The full sweep takes about 45 minutes, most of it CpuMatrix at 32 hosts. Use `-Hosts 1,8` or `-Counts 1000` for a quick check.
+   The full sweep takes about 45 minutes, most of it CpuMatrix at 32 hosts. Use `--hosts 1,8` or `--counts 1000` for a quick check.
 4. Runs every fixture below for 1, 8 and 32 hosts, in automatic mode (the batch plan where a stage is eligible) and with `--interpreter`. Each run is repeated 3 times with 30 warmup frames, 120 measured frames and dt 1/60.
 5. Writes `summary.csv` (one row per run), the raw outputs, and `math-backend.csv`.
 
@@ -105,7 +105,7 @@ Not measured in this run (the session was stopped before it). The last recorded 
 
 ### After #144 (rerun 2026-12-15)
 
-`Measure-VmBaseline.ps1` on `feat/144-151-vm-speed` (main `a6fc3eb0` plus #144), same machine, flags and fixture
+`Measure-VmBaseline.py` on `feat/144-151-vm-speed` (main `a6fc3eb0` plus #144), same machine, flags and fixture
 writer; `CpuFountain-binary` is gone with the binary optimiser (stage 4) and `CpuFountain-move` is measured too.
 Other agents used the machine during the sweep (12-17 % CPU), so the interpreter cells are noisy (p95 up to 5x the
 mean); the quiet repeats below the table are the numbers to compare.
@@ -168,7 +168,7 @@ Quiet repeats, 1 host, 120 frames, mean of the runs (5 for the Fountain, 3 for M
 
 ### Regression since November (bisected)
 
-`Tools/Benchmarks/Measure-ParticleCommit.ps1 -Commit <sha> -WorkRoot <dir>` builds one commit in its own detached worktree: its own Tests build, its own fixture writer and its own `liberafx_particle_host_benchmarks`, with the same Release flags. Each commit needs its own writer because the package format changed in between. It runs automatic and interpreter modes interleaved, 3 repeats, and writes `summary.csv`. The harness's default mode has not changed since 2026-11-21.
+`Tools/Benchmarks/Measure-ParticleCommit.py --commit <sha> --work-root <dir>` builds one commit in its own detached worktree: its own Tests build, its own fixture writer and its own `liberafx_particle_host_benchmarks`, with the same Release flags. Each commit needs its own writer because the package format changed in between. It runs automatic and interpreter modes interleaved, 3 repeats, and writes `summary.csv`. The harness's default mode has not changed since 2026-11-21.
 
 CpuFountain, mean ms per frame over 3 repeats. The checksums are identical between the two commits.
 
@@ -223,15 +223,14 @@ The Unreal side is the `LiberaEngineComparison` plugin (`Tools/Benchmarks/Unreal
 - `Benchmark.LiberaComparison.Niagara.CreateAssets` (`-LiberaComparisonSpawnRates=<1k rate>,<10k rate>`, from `engine-fountain-spec.json`): saves `/Game/LiberaComparison/NS_LiberaFountain_*` into the project.
 - `Benchmark.LiberaComparison.Fountain.Timing`, `.Lifecycle`, `.Instances` and `.Capture` (`-LiberaComparisonFixtures=<Tests --engine-comparison-fixtures output>`, `-LiberaComparisonOutput=<dir>`): need the assets above; write CSVs and the side-by-side picture.
 
-They are measurements, not correctness checks, so the automatic Unreal run leaves them out: `run-ue-tests.py` and `Tools/Select-Tests.ps1` filter with `StartsWith:Libera`, which matches `Libera.*` only. The engine behaviour they touch is covered by the `Libera.*` tests.
+They are measurements, not correctness checks, so the automatic Unreal run leaves them out: `run-ue-tests.py` and `Tools/Select-Tests.py` filter with `StartsWith:Libera`, which matches `Libera.*` only. The engine behaviour they touch is covered by the `Libera.*` tests.
 
 ### Unity: Particle System (Shuriken)
 
 Rerun (one heavy job at a time, idle machine):
 
 ```powershell
-pwsh -NoProfile -File Tools/Benchmarks/Run-UnityFountainComparison.ps1 -WorkRoot <new dir> `
-  -UnityExe "<Unity 6000.3>\Editor\Unity.exe" -TemplateProject <prepared URP project> [-Mode capture|timing|both]
+python Tools/Benchmarks/Run-UnityFountainComparison.py --work-root <new dir> --unity-exe "<Unity 6000.3>/Editor/Unity.exe" --template-project <prepared URP project> [--mode capture|timing|both]
 ```
 
 The script writes the fixtures, copies the prepared project (with its Library), stages the package and the native DLL with `stage-unity.py`, and adds `Tools/Benchmarks/Unity` as `Assets/LiberaFxBenchmarks`. It then runs `LiberaFx.Benchmarks.Editor.LiberaShurikenComparison.Capture` and `.Timing` in batch mode with `-force-d3d11`. `LIBERAFX_COMPARISON_QUICK=1` shrinks every loop into a functional smoke whose numbers are not results.
@@ -969,14 +968,14 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 
 | Stage | Content | Tests |
 |---|---|---|
-| **0. Baseline and design** | This document, `Tools/Measure-VmBaseline.ps1`, the `CpuMatrix` fixtures | Baseline recorded above |
+| **0. Baseline and design** | This document, `Tools/Measure-VmBaseline.py`, the `CpuMatrix` fixtures | Baseline recorded above |
 | **1. Core typed math, float policy, deterministic math** | `LbFloatPolicy.h`, CMake flags and Unreal `FPSemantics`. `LbDeterministicMath` (the float transcendental library) and `LbTypedMath` (Float2..4, Matrix3x3/3x4/4x4 and quaternion operations in float, with the edge cases above). `Assets/Vm/Operations.json` and `Tools/Write-VmOperations.py` (C++ header now; C# in stage 2; `.lsl` in stage 6). The C ABI `libera_math_determinism_check`. | New ctests: `liberafx_deterministic_math_tests` (golden bits, accuracy, special values, contraction probe) and `liberafx_typed_math_tests` (singular 3x3/3x4/4x4, near-singular scale invariance, non-finite input, decompose failure and reflection, quaternion zero length and slerp near ±1, 4x4→3x4, double-reference comparison, golden bits). `Write-VmOperations.py --check`. |
 | **2. Compiler** | `GraphValueType` gains Matrix3x3/3x4/4x4 (Quaternion stays Float4). Matrix port types in node JSON, conversion nodes, polymorphic matrix nodes. New LFXB (`CODE`/`CNST`/`VALS`/`NODE`/`SMAP`/`PMAP`), liveness allocation, opcode × type selection. `GraphMatrixLowering` is used only by the GPU path until stage 6. Live parameter delta via `PMAP`. | .NET: program shape tests, the type diagnostics VM test (#121 availability), `--cpu-particles`, `--int32`, `--game-io`, `--live-game-fixtures`, `--time-contract` |
 | **3. Interpreter and custom ABI v2** | `Program::load` and the work layout, `switch` dispatch, matrix ops, removal of `LbBuiltinMatrixNodes` descriptors, custom ABI v2 (C++ and C), debugger capture | ctest: interop package, int32, execution debugger runtime, instance Game I/O, interop custom nodes (#139 tests), math backend benchmark |
 | **4. Batch, float particle storage, snapshot** | SoA float columns, table-driven batch kernels incl. matrices, custom batch entry, `CpuParticleSnapshot` float, `CpuParticleBinaryOptimizer` | `liberafx_cpu_particle_batch_tests` (batch = interpreter bit for bit, all CI fixtures plus `CpuMatrix`). Benchmark against the baseline: CpuFountain automatic not slower, and `CpuMatrix` automatic must now take the batch path. |
 | **5. Origin and the double boundary** | Instance origin `O`, Owner/Draw/Emitter 3x4, Game I/O 3x4 (+ World Position if decided), World Field origin `F`, Point Set conversion, C ABI, then engine glue (UE → Godot → Unity) for transforms and camera-relative rendering | ctest: far-origin equality (`O = 1e6` gives the same bits as `O = 0`); World Field exchange between two effects with different `O`; Point Set mesh at a far origin. Engines: draw placement at a far origin (UE LWC). |
 | **6. GPU** | Typed word registers (word-major), the 32-byte GPU instruction, the `LbMatrix.lsl` module, matrix ops in the interpreter, declared particle layout replacing 80 bytes and Custom0-2, layout-driven readers in every shader and engine, GPU timing harness (baseline first on the old path) | CPU/GPU comparison: a new fixture set (`--vm-typed-parity`) runs the same graphs, including `CpuMatrix` and quaternion graphs, on the CPU VM and on the `.lsl` interpreter through the C++ shim, as the constraint and topology parity tests do, within the stated tolerances. `GpuContractParityTests` updated. Engine GPU suites on all three engines. |
-| **7. Tools, samples, docs** | Debugger and Inspector UI, MCP descriptions, operator skill, sample regeneration (all, including the ~40 drifted), docs EN and JA, feature graph (`Tools/test-features.json`) | Full .NET suite, full ctest, full UE/Godot/Unity automation, `Measure-VmBaseline.ps1` rerun and compared with the baseline above |
+| **7. Tools, samples, docs** | Debugger and Inspector UI, MCP descriptions, operator skill, sample regeneration (all, including the ~40 drifted), docs EN and JA, feature graph (`Tools/test-features.json`) | Full .NET suite, full ctest, full UE/Godot/Unity automation, `Measure-VmBaseline.py` rerun and compared with the baseline above |
 
 ## Progress
 
@@ -1215,7 +1214,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     Sets, Ribbon profile, World Field decay, Procedural Model/Pixel and Quaternion/Random. `ShaderSdkTests`
     (`--shader-sdk`) scans Runtime/Core and every `.lsl` and fails on a new library or hardware call.
   - Closed in #144 (2026-12-15): the GPU far-origin placement test (`Libera.Runtime.LargeWorld.GpuFarOriginPlacement`),
-    the three-engine runs of the extended math probe (±1e30 included), the `Measure-VmBaseline.ps1` rerun ("After
+    the three-engine runs of the extended math probe (±1e30 included), the `Measure-VmBaseline.py` rerun ("After
     #144" above); no fixture or past-asset value moved, so nothing was re-frozen.
   - #225 part A (2026-12-16, branch feat/225-gpu-layout): word-typed GPU registers (`uint` buffer, word-major, linear-scan reuse,
     512 words per kernel), 32-byte instructions with typed operands and a constant pool (`GpuPacketEncoder.cs`), Core LGPK

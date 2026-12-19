@@ -71,6 +71,8 @@ Replace every placeholder with evidence for **this** release; omit inapplicable 
 Source: `<full-sha>` · [Packaging run](<run-url>)
 ```
 
+Renamed commands and options that the notes must mention are collected in `docs/design/python-scripts.md`, "Changed names and options" (#315). Name those that users meet, then remove them there.
+
 ### Versioned Pages template
 
 Create separate English and Japanese pages, translating the same verified facts and retaining the appropriate language and links. Adapt the following structure for each language; placeholders are not factual claims.
@@ -106,5 +108,5 @@ Source: [<short-sha>](https://github.com/Libra-Works/LibraFX/commit/<full-sha>) 
 - Create `docs/site/releases/<version>.md` and `docs/site/ja/releases/<version>.md`, with `release_version: "<version>"` frontmatter. Include the exact release download link, changes, matching editor/SDK and migration requirements, and actual verification boundaries. Link back to the release index. Use the `liberafx-documentation` skill for this part.
 - The documentation top page's download link (EN/JA, first line under the title) names the first entry of `docs/site/releases/versions.json`: `Tools/Stage-ReleaseNotes.py` writes `_data/latest_release.json` and checks the rendered link. GitHub's `releases/latest` skips pre-releases, so the link names the tag.
 - Add the version once, newest first, to `docs/site/releases/versions.json` and both `release-notes.md` indexes. Keep past version pages; do not revive a generic “this update” page or overwrite old notes for a new release. Label corrections to a previous version explicitly.
-- Run `Tools/Test-DocumentationLinks.ps1` and `Tools/Stage-ReleaseNotes.py <fresh-stage>`. Commit/push the documentation and verify the Documentation workflow's rendering, language links and Pages deployment. A published GitHub Release alone does not finish the delivery; report its version-specific Pages URL too, or explicitly report publication as pending if blocked.
+- Run `python Tools/Test-DocumentationLinks.py` and `Tools/Stage-ReleaseNotes.py <fresh-stage>`. Commit/push the documentation and verify the Documentation workflow's rendering, language links and Pages deployment. A published GitHub Release alone does not finish the delivery; report its version-specific Pages URL too, or explicitly report publication as pending if blocked.
 - Respect the session's existing release and Pages authorization; do not ask again when it already covers these actions. Without publication authorization, prepare the notes and state the remaining deployment step.

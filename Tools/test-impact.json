@@ -4,7 +4,7 @@
     "Every changed path is matched against every rule (union). A path that no rule matches selects @all (fail safe).",
     "A rule with an empty suite list marks a known path that no automated suite covers.",
     "Globs: ** spans folders, * stays inside one folder, ? is one character; matched against the repo-relative path, case-insensitive.",
-    "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {python} {pwsh}",
+    "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {python}",
     "{ueEngineRoot} {ueProject} {ueProjectName} {godotExe} {godotBuildDir} {unityExe} {unityProject}."
   ],
   "tiers": [
@@ -95,7 +95,7 @@
       "tier": "Docs",
       "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
+        { "run": ["{python}", "Tools/Test-DocumentationLinks.py"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
         { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
         { "run": ["{python}", "Tools/Test-TestSelection.py"] },
@@ -110,6 +110,9 @@
         { "run": ["{python}", "Tools/Test-UnrealShippedPlugin.py"] },
         { "run": ["{python}", "Tools/Test-Packaging.py"] },
         { "run": ["{python}", "Tools/Test-CheckRelease.py"] },
+        { "run": ["{python}", "Tools/Test-DocumentationTools.py"] },
+        { "run": ["{python}", "Tools/Test-Benchmarks.py"] },
+        { "run": ["{python}", "Tools/Test-LiveGameTools.py"] },
         { "run": ["{python}", "Tools/Test-EngineRunners.py"] },
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
@@ -205,7 +208,7 @@
       "tier": "L2",
       "title": "SDK export and packaging verification (Core, Unity binary, Godot source, Unreal source + dry-run); no engine launch",
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-LocalVerification.ps1", "-SkipDotNetTests", "-SkipRuntimeTests", "-ScratchRoot", "{work}/pkg"] }
+        { "run": ["{python}", "Tests/Verify-Packages.py", "--scratch-root", "{work}/pkg"] }
       ]
     },
     "unreal": {
@@ -267,8 +270,7 @@
           "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "godot", "--purpose", "Godot GDExtension build (Select-Tests)",
                   "--", "cmake", "-S", "Runtime/Integrations/Godot", "-B", "{godotBuildDir}", "-DLIBERAFX_GODOT_TEST_HOOKS=ON", "--then", "cmake", "--build", "{godotBuildDir}", "--config", "Release"]
         },
-        { "run": ["{pwsh}", "-NoProfile", "-Command", "if (Test-Path -LiteralPath '{work}/godot-canonical') { Remove-Item -LiteralPath '{work}/godot-canonical' -Recurse -Force }"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-canonical", "-GodotExecutable", "{godotExe}"] },
+        { "run": ["{python}", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-canonical", "--godot-executable", "{godotExe}"] },
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.py", "--godot-exe", "{godotExe}", "--build-dir", "{godotBuildDir}", "--fixtures", "{fixtures}", "--output", "{work}/godot", "--smokes", "{godotSmokes}", "--test-bin", "{bin}"] }
       ]
     },
@@ -371,7 +373,7 @@
         "Tests/Fluid2DAuthoringTests*.cs", "Tests/ModelDrawTests*.cs", "Tests/GpuModelRendererTests*.cs", "Tests/DirectDrawTests*.cs",
         "Tests/ParticleSamplesTests*.cs", "Tests/RibbonFieldTests*.cs", "Tests/PreviewDebugDrawTests*.cs", "Tests/AuthoredQualityTests*.cs",
         "Tests/AuthoredLifecycleTests*.cs", "Tests/SpawnableHierarchyTests*.cs", "Tests/GameIoCompilationTests*.cs",
-        "Tests/Invoke-Issue71Acceptance.ps1"
+        "Tests/Invoke-Issue71Acceptance.*"
       ],
       "suites": ["fixtures-regen", "@engines"]
     },
@@ -482,6 +484,16 @@
       "suites": ["dotnet-smoke", "packaging-verify"]
     },
     {
+      "name": "Timing scripts (#315: checked with stand-ins, never measured here)",
+      "globs": ["Tools/Measure-VmBaseline.*", "Tools/Benchmarks/*.ps1", "Tools/Benchmarks/Measure-ParticleCommit.py", "Tools/Benchmarks/Run-UnityFountainComparison.py", "Tools/Test-Benchmarks.py"],
+      "suites": ["docs-links"]
+    },
+    {
+      "name": "Live game session helpers (#315)",
+      "globs": ["Runtime/tools/*LiveGameSession*", "Tools/Test-LiveGameTools.py"],
+      "suites": ["docs-links"]
+    },
+    {
       "name": "Documentation site",
       "globs": [
         "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py",
@@ -492,7 +504,7 @@
     },
     {
       "name": "Documentation",
-      "globs": ["docs/**", "README.md", "Tools/Test-DocumentationLinks.ps1"],
+      "globs": ["docs/**", "README.md", "Tools/Test-DocumentationLinks.*", "Tools/Update-DocumentationScreenshots.*", "Tools/Capture-PrivateDocumentation.*", "Tools/Test-DocumentationTools.py"],
       "suites": ["docs-links"]
     },
     {
@@ -568,15 +580,15 @@
     {
       "name": "Test selection data, the feature graph and its page",
       "$comment": "The three .ps1 went with #315 stage 3; named so that a change that deletes or still edits them does not select everything.",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/Test-UnrealShippedPlugin.py", "Tools/Test-Packaging.py", "Tools/Check-Release.py", "Tools/Test-CheckRelease.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-QuietMachine.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/Test-UnrealShippedPlugin.py", "Tools/Test-Packaging.py", "Tools/Check-Release.py", "Tools/Test-CheckRelease.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {
       "name": "Notes, agent procedures and other tools (no automated check)",
-      "globs": ["Tools/Measure-VmBaseline.ps1", "Tools/Stress-UnrealReadbacks.py", "Tools/Benchmarks/*.ps1",
+      "globs": ["Tools/Stress-UnrealReadbacks.py", "Tools/Benchmarks/measure-gpu-live.py", "Tools/Benchmarks/Unity/**",
         ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "GPU-EDITOR-USAGE.txt",
         "Runtime/*.md", "Runtime/*.txt", "Runtime/Core/**/*.md", "Runtime/include/**/*.md", "Runtime/Integrations/**/*.txt", "Runtime/Integrations/**/*.md", "Gpu/**/*.txt", "Gpu/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Assets/**/*.txt", "Assets/**/*.md",
-        "Tools/Capture-PrivateDocumentation.ps1", "Tools/Generate-ProjectIcon.py"
+        "Tools/Generate-ProjectIcon.py"
       ],
       "suites": []
     }

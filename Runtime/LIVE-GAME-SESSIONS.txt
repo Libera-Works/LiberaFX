@@ -32,9 +32,9 @@ credentials, or introduce a password/token. Shipping UE, non-development
 Unity players and Godot release builds reject sessions. Explicitly provision a private same-user session
 root in isolated artifacts; NEVER use a project, upload folder, or shared folder.
 
-On Windows, Runtime/tools/New-LiveGameSessionRoot.ps1 creates a NEW directory
-with protected current-user-only inherited ACLs using the existing OS identity.
-On Unix the integrator must provision mode 0700 and private ancestors. The
+Runtime/tools/New-LiveGameSessionRoot.py creates a NEW directory: on Windows
+with protected current-user-only inherited ACLs using the existing OS identity,
+on Unix with mode 0700; there the integrator must provide private ancestors. The
 runtime requires an existing absolute root; ACL provisioning is a deployment
 precondition, not an assertion that arbitrary user-supplied folders are safe.
 This isolation is NOT a replacement for authenticated TLS for remote clients.
@@ -50,12 +50,12 @@ Only one tool/one outstanding spool command is supported; requests must be
 published by atomic rename. Replayed sequences and other-session IDs fail.
 No transport identifier is a pointer. A session identity is NOT a credential.
 
-Invoke-LiveGameSession.ps1 -EndpointDirectory <selected-absolute-directory>
-  -Operation list
-  -Operation create -CompiledPackage <absolute-converter-output.lfxp> -Label ...
-  -Operation replace -Target <exact-target-from-list> -CompiledPackage <...lfxp>
-  -Operation end -Target <...>
-  -Operation destroy -Target <...>
+python Runtime/tools/Invoke-LiveGameSession.py --endpoint-directory <selected-absolute-directory>
+  --operation list
+  --operation create --compiled-package <absolute-converter-output.lfxp> --label ...
+  --operation replace --target <exact-target-from-list> --compiled-package <...lfxp>
+  --operation end --target <...>
+  --operation destroy --target <...>
 
 The client always requests explicit restart for replacement, waits at most
 15 seconds by default, and reports non-Ok as failure. A timeout does NOT prove

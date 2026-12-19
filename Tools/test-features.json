@@ -1400,7 +1400,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableGpuTests.cpp",
         "Runtime/Integrations/Godot/Tests/gpu_canonical.gd",
         "Runtime/Integrations/Godot/Tests/GPU_CANONICAL.txt",
-        "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1",
+        "Runtime/Integrations/Godot/Tests/RunGpuCanonical.*",
         "Runtime/Integrations/Godot/Tests/gpu_scope_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuVerification.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuPlayModeVerification.cs",
@@ -2551,7 +2551,7 @@
         "Runtime/tests/Fluid2DContractTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidWindTests.cpp",
         "Runtime/Integrations/Godot/Tests/fluid_2d_*.gd",
-        "Runtime/Integrations/Godot/Tests/RunFluid2DBatch.ps1",
+        "Runtime/Integrations/Godot/Tests/RunFluid2DBatch.*",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFluid2D*.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFluidWindVerification.cs",
         "Assets/Nodes/Fluid2D.json"
@@ -3708,7 +3708,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaTopologyRibbonTests.cpp",
         "Runtime/Integrations/Godot/Tests/topology_ribbon_smoke.gd",
         "Runtime/Integrations/Godot/Tests/ribbon_render_submission_smoke.gd",
-        "Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.ps1",
+        "Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.*",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaTopologyRibbonVerification.cs",
         "Assets/Nodes/Ribbon*.json"
       ],
@@ -4770,7 +4770,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaLiveGameSession.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaLiveGameSession.h",
         "Runtime/Integrations/Unity/Runtime/LiveGame/**",
-        "Runtime/tools/*LiveGameSession*.ps1",
+        "Runtime/tools/*LiveGameSession*",
         "Tests/LiveGameEditorUiTests.cs",
         "Samples/LiveGameEditorChecks/**",
         "Tests/LiveGameDebugDisconnectTests.cs",
@@ -5169,7 +5169,7 @@
         "Tests/EffectSampleAuthoringTests.cs",
         "Tests/SampleRegeneration.cs",
         "Tests/Issue71E2EFixtures.cs",
-        "Tests/Invoke-Issue71Acceptance.ps1"
+        "Tests/Invoke-Issue71Acceptance.*"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles", "world-field", "ribbon", "constraints", "splines-curves", "metaball", "post-process", "render-targets", "point-sets"],
       "tests": {
@@ -5431,9 +5431,10 @@
         "Tools/Stage-ReleaseNotes.py",
         "Tools/Test-RenderedDocumentation.py",
         "Tools/Stage-DocumentationVersion.py",
-        "Tools/Test-DocumentationLinks.ps1",
-        "Tools/Update-DocumentationScreenshots.ps1",
-        "Tools/Capture-PrivateDocumentation.ps1"
+        "Tools/Test-DocumentationLinks.py",
+        "Tools/Update-DocumentationScreenshots.py",
+        "Tools/Capture-PrivateDocumentation.py",
+        "Tools/Test-DocumentationTools.py"
       ],
       "dependsOn": ["graph-editor", "editor-shell"],
       "tests": {

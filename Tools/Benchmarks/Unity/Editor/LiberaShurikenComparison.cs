@@ -4,7 +4,7 @@
 //   -executeMethod LiberaFx.Benchmarks.Editor.LiberaShurikenComparison.Capture   (needs a graphics device)
 // Environment: LIBERAFX_COMPARISON_FIXTURES (Tests --engine-comparison-fixtures output),
 //              LIBERAFX_COMPARISON_OUTPUT (results folder).
-// Rerun with Tools/Benchmarks/Run-UnityFountainComparison.ps1.
+// Rerun with Tools/Benchmarks/Run-UnityFountainComparison.py.
 using System;
 using System.IO;
 using UnityEditor;

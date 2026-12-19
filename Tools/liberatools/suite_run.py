@@ -100,14 +100,14 @@ def run_values(selection: Selection, machine: dict[str, str], work: Path, fixtur
     native = work / 'native'
     library = native / ('Release' if processes.WINDOWS else '') / processes.library_name('liberafx_native')
     folders = {'repo': selection.repository, 'work': work, 'bin': work / 'bin', 'nativeBuild': native, 'native': library,
-               'fixtures': fixtures or work / 'fixtures', 'python': sys.executable, 'pwsh': shutil.which('pwsh') or 'pwsh'}
+               'fixtures': fixtures or work / 'fixtures', 'python': sys.executable}
     return {**scope_values(selection), **machine, **{name: slashes(value) for name, value in folders.items()}}
 
 
 def shown_values(selection: Selection, machine: dict[str, str], fixtures: str) -> dict[str, str | list[str]]:
     """For a listing without a run."""
     return {**scope_values(selection), **machine, 'repo': '.', 'work': '<work>', 'bin': '<work>/bin', 'nativeBuild': '<work>/native',
-            'native': '<native-dll>', 'fixtures': slashes(fixtures) or '<work>/fixtures', 'python': 'python', 'pwsh': 'pwsh'}
+            'native': '<native-dll>', 'fixtures': slashes(fixtures) or '<work>/fixtures', 'python': 'python'}
 
 
 # --- The run ---------------------------------------------------------------------------------------------------------

@@ -433,7 +433,7 @@ shared CPU references and LGPK packets in a fresh scratch project, then
 dispatches the generated GpuParticle shader (src\Gpu\Shaders\LiberaGpuParticle.h)
 and compares readback:
 
-  Runtime\Integrations\Godot\Tests\RunGpuCanonical.ps1 -ArtifactDirectory C:\LiberaBuild\GodotCanonical -GodotExecutable C:\Godot\godot_console.exe
+  python Runtime/Integrations/Godot/Tests/RunGpuCanonical.py --artifact-directory C:/LiberaBuild/GodotCanonical --godot-executable C:/Godot/godot_console.exe
 
 Render targets
 --------------
@@ -588,9 +588,9 @@ Ribbon dynamic-mesh smoke:
 1. Generate `spawnable.adapter.lfxp` as described in the root/child
    Direct Draw model regression above.
 2. Create an isolated synthetic Ribbon package:
-   pwsh -File Runtime\Integrations\Godot\Tests\CreateRibbonSmokeFixture.ps1 `
-     -BasePackage C:\LiberaBuild\Fixtures\spawnable.adapter.lfxp `
-     -OutputPackage C:\LiberaBuild\Smoke\ribbon.lfxp
+   python Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.py
+     --base-package C:/LiberaBuild/Fixtures/spawnable.adapter.lfxp
+     --output-package C:/LiberaBuild/Smoke/ribbon.lfxp
    Copy `Tests\ribbon_render_submission_smoke.gd` to the same scratch
    Godot project.
 3. Run Godot 4.8 with:

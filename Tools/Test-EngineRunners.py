@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,7 @@ GB = 1024 ** 3
 failures: list[str] = []
 real_start = engine_run.start
 
+GODOT_TESTS = paths.REPOSITORY / 'Runtime/Integrations/Godot/Tests'
 FAKE = r'''
 import json, os, re, sys, time
 from pathlib import Path
@@ -57,8 +59,9 @@ def write(path: Path, text: str = '') -> Path:
     return path
 
 
-def load(script: str):
-    spec = importlib.util.spec_from_file_location(script.replace('-', '_'), SCRIPTS / f'{script}.py')
+def load(script: str | Path):
+    file = script if isinstance(script, Path) else SCRIPTS / f'{script}.py'
+    spec = importlib.util.spec_from_file_location(file.stem.replace('-', '_'), file)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -67,7 +70,7 @@ def load(script: str):
 class Bench:
     """One runner under test with its own folder, lock folder and stand-in program."""
 
-    def __init__(self, folder: Path, script: str, cases: list[dict]):
+    def __init__(self, folder: Path, script: str | Path, cases: list[dict]):
         self.folder, self.script, self.calls_folder = folder, script, folder / 'calls'
         self.calls_folder.mkdir(parents=True)
         self.play(cases)
@@ -85,7 +88,7 @@ class Bench:
                     'LIBERAFX_TEST_TIMINGS': str(self.folder / 'timings'),
                     'LIBERAFX_REQUIRE_NO_SKIPS': '', 'LIBERAFX_TEST_CAPTURES': '', **variables}
         with (mock.patch.object(engine_run, 'start', start), mock.patch.object(engine_run, 'open_output', lambda: None),
-              mock.patch.dict(os.environ, settings), mock.patch.object(sys, 'argv', [self.script, *map(str, arguments)]),
+              mock.patch.dict(os.environ, settings), mock.patch.object(sys, 'argv', [str(self.script), *map(str, arguments)]),
               contextlib.redirect_stdout(text), contextlib.redirect_stderr(text)):
             # The locks of the run that started this test are not this runner's.
             for name in [name for name in os.environ if name.startswith('LIBERAFX_ENGINE_LOCK_OWNER_') or name == 'LIBERAFX_LOCK_WAIT_LOG']:
@@ -434,6 +437,72 @@ def fixture_writers(root: Path) -> None:
     check(len(bench.calls()) == len(list((output / '_logs').iterdir())) > 60, 'Fixtures: a log per step')
 
 
+def ribbon_fixture(root: Path) -> None:
+    script = GODOT_TESTS / 'CreateRibbonSmokeFixture.py'
+
+    def blob(value: dict) -> bytes:
+        text = json.dumps(value, separators=(',', ':')).encode()
+        return struct.pack('<i', len(text)) + text
+    template, model = {'type': 'render_config', 'nodes': [1]}, {'nodeId': 'model'}
+    body = blob(template) + b'between' + blob({'type': 'render_config', 'nodes': [1, 2], 'cpuParticles': [model], 'other': 'é'}) + b'behind'
+    base = root / 'base.lfxp'
+    base.write_bytes(b'LFXP' + bytes(4) + struct.pack('<Q', 24 + len(body)) + bytes(8) + body)
+
+    def make(name: str, *arguments, package: Path = base) -> tuple[int, str, bytes]:
+        done = subprocess.run([sys.executable, str(script), '--base-package', str(package), '--output-package', str(root / name), *arguments], capture_output=True, text=True)
+        return done.returncode, done.stderr, (root / name).read_bytes() if (root / name).is_file() else b''
+    for arguments, facing, models in (((), 'fixedUp', []), (('--camera-facing', '--include-model'), 'camera', [model])):
+        code, text, made = make(f'new/{facing}.lfxp', *arguments)
+        start = made.rfind(b'{"type":"render_config"')
+        size, = struct.unpack_from('<i', made, start - 4) if code == 0 else (0,)
+        root_scope = json.loads(made[start:start + size]) if size else {'cpuParticles': [{}]}
+        *kept, ribbon = root_scope['cpuParticles']
+        check(code == 0 and struct.unpack_from('<Q', made, 8)[0] == len(made) and made[24:start - 4] == blob(template) + b'between' and made[start + size:] == b'behind',
+              f'Ribbon fixture: the rest of the package: {code} {text}')
+        check(kept == models and ribbon.get('kind') == 'ribbon' and ribbon['ribbon']['facing'] == facing and root_scope['nodes'] == [] and root_scope['cpuParticleVersion'] == 1
+              and root_scope['other'] == 'é', f'Ribbon fixture: the root scope: {root_scope}')
+    check(make('new/camera.lfxp')[0] == 1 and 'already exists' in make('new/camera.lfxp')[1], 'Ribbon fixture: a package that is there stays')
+    write(root / 'no.lfxp', 'PK' * 20)
+    (root / 'one.lfxp').write_bytes(b'LFXP' + bytes(20) + blob(template))
+    (root / 'cut.lfxp').write_bytes(base.read_bytes()[:-20])
+    for name, reason in (('no.lfxp', 'not an LFXP'), ('one.lfxp', 'one template and one root'), ('cut.lfxp', 'invalid length'), ('none.lfxp', 'no base package')):
+        code, text, made = make('out.lfxp', package=root / name)
+        check(code == 1 and reason in text and not made, f"Ribbon fixture: {name}: expected '{reason}', got {code} {text}")
+
+
+def gpu_canonical(root: Path) -> None:
+    godot, output = write(root / 'godot.exe'), root / 'out'
+    bench = Bench(root / 'bench', GODOT_TESTS / 'RunGpuCanonical.py', [{'when': 'gpu_canonical.gd', 'out': ['compared']}])
+    arguments = ('--artifact-directory', output, '--godot-executable', godot)
+    code, text = bench.run(*arguments)
+    project = output / 'managed/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj'
+    check(code == 0 and bench.locks_free(), f'GPU canonical: {code} {text}')
+    check(str(paths.REPOSITORY / 'Tools/Packaging/Native/LiberaFxNative.targets') in project.read_text(encoding='utf-8-sig') and (output / 'managed/Gpu').is_dir()
+          and not [file for file in (output / 'managed').rglob('*') if {'bin', 'obj'} & set(file.parts)], 'GPU canonical: the copied test project')
+    exported, compared = bench.call('--export'), bench.call('gpu_canonical.gd')
+    check(exported['words'] == ['dotnet', 'run', '--project', str(project), '--', '--export', str(output / 'godot-project')]
+          and exported['env']['LIBERAFX_DATA_ROOT'] == str(output / 'user-data/liberafx'), f'GPU canonical: the export {exported}')
+    check(compared['words'][0] == str(godot) and compared['words'][compared['words'].index('--path') + 1] == str(output / 'godot-project'), f'GPU canonical: the comparison {compared}')
+    check({'gpu_canonical.gd', 'LiberaGpuParticle.cpp', 'project.godot'} <= {file.name for file in (output / 'godot-project').iterdir()}, "GPU canonical: the Godot project's files")
+    private = load(GODOT_TESTS / 'RunGpuCanonical.py').private_variables(root / 'data')
+    check(private['DOTNET_ADD_GLOBAL_TOOLS_TO_PATH'] == 'false' and private['DOTNET_CLI_HOME'] == str(root / 'data/dotnet'), "GPU canonical: .NET must not add its folder to the user's PATH")
+    check('LIBERAFX_ENGINE_LOCK_OWNER_GODOT' in compared['env'] and 'LIBERAFX_ENGINE_LOCK_OWNER_GODOT' not in exported['env'], 'GPU canonical: Godot runs under its lock, the build does not')
+    checkout = root / 'checkout/Converter'
+    for name in ('Gpu/a.cs', 'Gpu/b.hlsl', 'Gpu/notes.txt', 'Gpu/bin/c.cs', 'Gpu.Tests/obj/d.cs', 'Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj'):
+        write(checkout / name, r'..\..\Tools\Packaging\Native\LiberaFxNative.targets')
+    load(GODOT_TESTS / 'RunGpuCanonical.py').copy_sources(root / 'checkout', root / 'copy')
+    check(sorted(file.name for file in (root / 'copy').rglob('*') if file.is_file()) == ['LiberaFx.Converter.Gpu.Tests.csproj', 'a.cs', 'b.hlsl'], 'GPU canonical: only sources are copied, no bin and obj')
+    write(output / 'stale')
+    for failing in ('--export', 'gpu_canonical.gd'):
+        bench.play([{'when': failing, 'exit': 7}])
+        code, text = bench.run(*arguments)
+        check(code == 1 and 'failed (exit 7)' in text and not (output / 'stale').exists() and bench.locks_free(), f'GPU canonical: {failing} fails: {code} {text}')
+    write(root / 'mine/file')
+    code, text = bench.run('--artifact-directory', root / 'mine', '--godot-executable', godot)
+    check(code == 1 and 'not from this script' in text and (root / 'mine/file').is_file(), f'GPU canonical: a foreign folder stays: {text}')
+    check(bench.run('--artifact-directory', root / 'new', '--godot-executable', root / 'none')[0] == 1 and not (root / 'new').exists(), 'GPU canonical: no Godot')
+
+
 def memory_numbers(root: Path) -> None:
     machine, block = processes.machine_memory(), bytearray(os.urandom(1) * (64 * 1024 * 1024))
     check(0 < machine.free_ram <= machine.ram and 0 < machine.free_commit <= machine.commit, f'Memory: the numbers of the machine are {machine}')
@@ -448,7 +517,7 @@ def memory_numbers(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-runners-', dir=paths.scratch_root()))
     try:
-        for case in (memory_numbers, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers):
+        for case in (memory_numbers, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, ribbon_fixture, gpu_canonical):
             (root / case.__name__).mkdir()
             case(root / case.__name__)
     finally:

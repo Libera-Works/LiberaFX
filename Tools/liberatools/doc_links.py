@@ -1,0 +1,54 @@
+"""The local links and images in the documentation: README.md and docs/**/*.md."""
+import os
+import re
+import subprocess
+import urllib.parse
+from collections.abc import Iterator
+from pathlib import Path
+
+_CODE = re.compile(r'```.*?```', re.DOTALL)
+_LINKS = (re.compile(r'!?\[[^\]\r\n]*\]\(([^\s)]+)(?:\s+"[^"]*")?\)'), re.compile(r'<(?:a|img)\b[^>]*?\b(?:href|src)="([^"]+)"', re.IGNORECASE))
+_SCHEME = re.compile(r'[A-Za-z][A-Za-z0-9+.-]*:')
+
+
+def documents(repository: Path) -> list[Path]:
+    """Only the files git sees (tracked, or new and not ignored): a local folder kept out of git (for example one listed in
+    .git/info/exclude) is never published, so its links are not checked."""
+    listed = subprocess.run(['git', '-C', str(repository), 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'README.md', 'docs/*.md'],
+                            capture_output=True, check=True).stdout.decode()
+    return [repository / name for name in sorted(set(listed.split('\0')) - {''}) if (repository / name).is_file()]
+
+
+def targets(document: Path) -> Iterator[str]:
+    """What the document links to on this machine: no web addresses, no part after # or ?."""
+    text = _CODE.sub('', document.read_text(encoding='utf-8-sig'))
+    for pattern in _LINKS:
+        for written in pattern.findall(text):
+            target = urllib.parse.unquote(re.split('[#?]', written, maxsplit=1)[0])
+            # A Liquid value ({{ site.data... }}) is filled in by the Pages build and checked on the rendered page.
+            if target and not target.startswith(('http://', 'https://', 'mailto:', '{{')):
+                yield target
+
+
+def resolve(repository: Path, document: Path, target: str) -> Path | None:
+    """The place in the repository that the link means, None when it is outside."""
+    if target.startswith(('/', '\\')) or _SCHEME.match(target):
+        return None
+    path = Path(os.path.normpath(document.parent / target))
+    return path if path.is_relative_to(repository) else None
+
+
+def broken(repository: Path) -> list[str]:
+    """One line for each link that leads nowhere."""
+    found = []
+    for document in documents(repository):
+        for target in targets(document):
+            path = resolve(repository, document, target)
+            if not path or not path.exists():
+                found.append(f"{document.relative_to(repository).as_posix()}: {'missing' if path else 'not in the repository'}: {target}")
+    return found
+
+
+def linked(repository: Path) -> set[Path]:
+    """Every place in the repository that a document links to."""
+    return {path for document in documents(repository) for target in targets(document) if (path := resolve(repository, document, target))}

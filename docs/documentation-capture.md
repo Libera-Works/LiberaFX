@@ -5,17 +5,17 @@ The capture runners do not publish to GitHub Pages or upload their output.
 ## Regenerate editor and feature screenshots
 
 To regenerate all headless editor and feature screenshots directly into
-`docs/site/images/editor/` without manual copying, run from PowerShell 7:
+`docs/site/images/editor/` without manual copying, run:
 
-```powershell
-.\Tools\Update-DocumentationScreenshots.ps1
+```
+python Tools/Update-DocumentationScreenshots.py
 ```
 
 This builds `Tests/CommentImageSmokeTests.csproj` into an isolated temporary
 scratch directory, runs each capture suite with its own fresh, empty
 `LIBERAFX_DATA_ROOT`, copies the generated PNGs into `docs/site/images/editor/`,
-checks for unreferenced images (pass `-RemoveUnreferenced` to prune them), and
-runs `.\Tools\Test-DocumentationLinks.ps1`.
+checks for unreferenced images (pass `--remove-unreferenced` to prune them), and
+runs `python Tools/Test-DocumentationLinks.py`.
 
 You can also invoke individual capture flags on `CommentImageSmokeTests` from the
 repository root with a fresh, empty `LIBERAFX_DATA_ROOT` and a new absolute
@@ -34,13 +34,12 @@ output directory:
 
 ## Private documentation capture
 
-On Windows, the guarded PowerShell runner starts an existing editor build with
+On Windows, the guarded capture script starts an existing editor build with
 fresh settings, opens an approved bundled sample over loopback MCP and saves
 only that graph's PNG and metadata to a new local directory:
 
-```powershell
-.\Tools\Capture-PrivateDocumentation.ps1 -EditorExe C:\isolated\LiberaFx.exe `
-  -OutputDirectory C:\isolated\docs-capture -Sample SolarSystem.lfxproj
+```
+python Tools/Capture-PrivateDocumentation.py --editor-exe C:/isolated/LiberaFx.exe --output-directory C:/isolated/docs-capture --sample SolarSystem.lfxproj
 ```
 
 Use the same display scaling when comparing captures. Review the image and
@@ -78,7 +77,7 @@ being explained and review the pixels for local paths, private endpoints,
 credentials, invites, and other identifying details before adding images to
 the Pages allowlist. Do not copy the isolated app-data directory into the site.
 
-Run `.\Tools\Test-DocumentationLinks.ps1` from PowerShell 7 to check local
+Run `python Tools/Test-DocumentationLinks.py` to check local
 Markdown/image targets without fetching external URLs. This detects missing
 files and paths outside the repository; it does not certify external URLs or
 heading anchors.

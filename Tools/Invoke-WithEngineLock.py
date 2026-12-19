@@ -3,7 +3,7 @@ while holding a slot of that engine's machine-wide lock (Unity 2 slots, Unreal a
 
   python Tools/Invoke-WithEngineLock.py --engine unreal --purpose "UE 5.9 build for #153" -- "C:/Program Files/Epic Games/UE_5.9/Engine/Build/BatchFiles/Build.bat" MyProject28Editor Win64 Development G:/.../MyProject28.uproject
   python Tools/Invoke-WithEngineLock.py --engine godot --purpose "GDExtension" -- cmake -S src -B build --then cmake --build build
-  python Tools/Invoke-WithEngineLock.py --engine measure --purpose "VM baseline" -- pwsh -File Tools/Measure-VmBaseline.ps1
+  python Tools/Invoke-WithEngineLock.py --engine measure --purpose "VM baseline" -- python Tools/Measure-VmBaseline.py --output-directory <new folder>
   python Tools/Invoke-WithEngineLock.py --status     # who holds each engine's slots and the measuring lock now
 
 The command is an argument list, never a shell text. --then starts another command under the same lock when the one before

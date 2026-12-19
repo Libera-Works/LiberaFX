@@ -140,9 +140,9 @@ def write_tool_fixtures(steps: Steps) -> None:
     for folder in ('ribbon', 'clock'):
         (out / folder).mkdir(exist_ok=True)
     tests = repo / 'Runtime/Integrations/Godot/Tests'
-    ribbon = ['pwsh', '-NoProfile', '-File', str(tests / 'CreateRibbonSmokeFixture.ps1'), '-BasePackage', str(out / 'spawnable/spawnable.adapter.lfxp')]
-    steps.run('ribbon fixture', [*ribbon, '-OutputPackage', str(out / 'ribbon/ribbon.lfxp')])
-    steps.run('camera-failure-plane fixture', [*ribbon, '-OutputPackage', str(out / 'ribbon/camera-failure-plane.lfxp'), '-CameraFacing', '-IncludeModel'])
+    ribbon = [sys.executable, str(tests / 'CreateRibbonSmokeFixture.py'), '--base-package', str(out / 'spawnable/spawnable.adapter.lfxp')]
+    steps.run('ribbon fixture', [*ribbon, '--output-package', str(out / 'ribbon/ribbon.lfxp')])
+    steps.run('camera-failure-plane fixture', [*ribbon, '--output-package', str(out / 'ribbon/camera-failure-plane.lfxp'), '--camera-facing', '--include-model'])
     steps.run('converter: clock', ['dotnet', 'run', '--project', str(repo / 'Tools/Converter'), '--', 'convert', str(tests / 'clock.lfxproj'), str(out / 'clock/clock.lfxp')])
     gpu_tests = ['dotnet', 'run', '--project', str(repo / 'Converter/Gpu.Tests'), '--']
     steps.run('gpu-core export', [*gpu_tests, '--export', str(out / 'gpu-core')])

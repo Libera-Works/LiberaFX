@@ -64,7 +64,7 @@ scales as a small fixed cost plus a linear part: 0.0063 ms at ~525 live particle
   path. Which stages fall back, and why, is not reported by the runtime yet; part 1 adds that, and this table gains
   the reason column then.
 - **Build note:** inside Unreal the old 10k fountain (`engine-fountain-sim-10k`) takes 0.62 ms automatic, against
-  0.18 ms for CpuFountain-10000 in `Tools/Measure-VmBaseline.ps1` (CMake Release). That is a different workload, not
+  0.18 ms for CpuFountain-10000 in `Tools/Measure-VmBaseline.py` (CMake Release). That is a different workload, not
   the build: the CMake fixture is a burst of 10,000 with rate 0 (Update only, no births or deaths), the engine
   fixtures emit continuously. The profiling step below compares like with like.
 
@@ -751,7 +751,7 @@ step's first spawned ID), so a block gives the interpreter's bits. Nearby Partic
 last query, so a plan with it runs on one lane (`ParticleBatchPlan::threadSafe`); the others may run on several.
 
 `liberafx_math_backend_benchmarks` builds its VM program in the typed layout again (through
-`Runtime/tests/ProgramFixture.h`) and checks the VM against float steps; `Tools/Measure-VmBaseline.ps1` no longer
+`Runtime/tests/ProgramFixture.h`) and checks the VM against float steps; `Tools/Measure-VmBaseline.py` no longer
 tolerates its failure. Quick run: about 8.5 ns per VM instruction against 3.9 ns direct.
 
 The birth fixtures changed with it: `CpuBirth-unsupported` now uses a Logical node (Compare) to keep Spawn on the

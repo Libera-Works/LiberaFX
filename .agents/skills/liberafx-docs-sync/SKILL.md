@@ -103,7 +103,7 @@ it to the user instead of documenting the bug as intended behavior.
 
 ## 4. Verify
 
-- `.\Tools\Test-DocumentationLinks.ps1` after editing `docs/` or README.
+- `python Tools/Test-DocumentationLinks.py` after editing `docs/` or README.
 - `Tools/Test-RenderedDocumentation.py` on a Jekyll build when headings or
   navigation changed (it also checks the generated search indexes).
 - `OperatorSkillTests` (`--operator-skill`) checks that every tool the operator

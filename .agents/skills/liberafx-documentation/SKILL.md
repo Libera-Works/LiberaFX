@@ -49,12 +49,12 @@ cannot finish, explicitly report it as pending.
 2. Engine support: write nothing when all three engines behave the same. Real gaps (not supported, not verified, limited) go only in `docs/site/engine-differences.md` (EN + JA), never as sentences on feature pages; follow `.agents/skills/liberafx-engine-differences/SKILL.md`.
 3. Name the editor OS, engine version, rendering backend or package type when that limits the evidence. Compilation, transfer, scene application and actual engine rendering are different outcomes.
 4. Keep version terminology precise: distribution build numbers, native ABI, and file formats are independent.
-5. Run `.\Tools\Test-DocumentationLinks.ps1` after editing README or `docs/`. It checks local Markdown and HTML links and images, not external URLs or heading anchors. Review the rendered result for image legibility and accessibility.
+5. Run `python Tools/Test-DocumentationLinks.py` after editing README or `docs/`. It checks local Markdown and HTML links and images, not external URLs or heading anchors. Review the rendered result for image legibility and accessibility.
 
 ## Capture real screens
 
 - Follow `docs/documentation-capture.md`. Use an existing editor build unless the user has authorized a build, and use an isolated absolute `LIBERAFX_DATA_ROOT`. Use LiberaDark, record the language, and frame the graph so it is readable at page width.
-- Regenerate the editor screenshots headlessly with `.\Tools\Update-DocumentationScreenshots.ps1` (or with the test binary directly into a scratch folder, run from the repository root with a fresh, empty `LIBERAFX_DATA_ROOT`; a reused data root keeps an earlier theme):
+- Regenerate the editor screenshots headlessly with `python Tools/Update-DocumentationScreenshots.py` (or with the test binary directly into a scratch folder, run from the repository root with a fresh, empty `LIBERAFX_DATA_ROOT`; a reused data root keeps an earlier theme):
   - `--editor-documentation <newdir>`: new document root cards, the CpuFountain workspace and Effect Graph, the overview screens of samples (root cards and Draw Stack of ReferenceExplosion, Local Field screen of FieldParentExplosion, Target cards of DistortionShockwave), the docked tools, the work panes, startup, search, crash reports and every Settings page, as `<name>-en.png` and `<name>-ja.png`.
   - `--cpu-particle-documentation`, `--gpu-documentation`, `--ribbon-documentation`, `--point-set-documentation`, `--fluid-2d-documentation`, `--procedural-documentation <newdir>`: the feature pages' graph shots (or `--all-documentation <newdir>` for all seven suites).
   - Editor images live in `docs/site/images/editor` with `-en`/`-ja` suffixes; English pages use `-en`, `docs/site/ja/` pages use `-ja`.

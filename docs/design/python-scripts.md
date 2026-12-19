@@ -24,7 +24,8 @@ Tools/liberatools/        the shared logic, one package, no command line of its 
 Tools/<Verb-Name>.py      thin commands; they keep the name of the script they replace
 Tools/Test-<Name>.py      the checks, also under their old names
 .agents/skills/liberafx-local-test-suites/scripts/<name>.py   the suite runners and staging commands  (stage 2)
-Tools/LiberaToolsBridge.py  for the scripts that are still PowerShell; deleted with the last of them
+  packaging.py, package_checks.py   what a release is made of, and its checks                         (stage 5a)
+  doc_links.py, benchmarks.py       the links in the documents; what the timing scripts share           (stage 5b)
 ```
 
 A command finds the package because Python puts the script's own folder (`Tools/`) on its path. Scripts outside `Tools/` (the skills' ones,
@@ -83,7 +84,6 @@ Unity), `dotnet-results/summary.txt` and `times.txt`, the Unreal logs, and the l
 - Changed on purpose: `run-dotnet-suites` ends with 1 when a suite failed (it ended with 0 and only said so); `run-ue-tests` deletes the log of an
   earlier run first, so an editor that never started cannot pass by it.
 - `LiberaShaderWarmup.cs` still names the old runner in a comment: its text is part of the Unity template's hash, so correct it with its next real change.
-- Still PowerShell, called by these scripts or the suites: `CreateRibbonSmokeFixture.ps1` and `RunGpuCanonical.ps1` (stage 5).
 
 ## Stage 3: Select-Tests
 
@@ -91,9 +91,7 @@ Unity), `dotnet-results/summary.txt` and `times.txt`, the Unreal logs, and the l
 `--selection-json`, `test-timing.json`, the work folders, the log files and the build locks (`build-<hash>`) are unchanged, so old and new checkouts
 and the local CI work side by side.
 
-- **`Tools/Select-Tests.ps1` stays as a few lines that hand over** (`-IncludeEngines` becomes `--include-engines`). The running CI starts that name
-  in the commit under test. The Python CI (stage 4) starts `Select-Tests.py`, so the file goes with stage 5, when no PowerShell runner is
-  alive any more. Comments in the engines' own sources still name the old options; they change with the next
+- `Tools/Select-Tests.ps1` stayed as a few lines that handed over, for the PowerShell CI, and went with stage 5b. Comments in the engines' own sources still name the old options; they change with the next
   real change there, because touching them runs the engine suites.
 - `Tools/Test-TestSelection.py` runs made-up suites through the real command: steps that fail in every way, setup, required suites, engine runs,
   suites side by side and their cancelling. Nothing checked that part before.
@@ -112,7 +110,6 @@ with its green candidates and warm builds. The two exclude each other through `r
 - New: the runner starts itself again when its own scripts changed, `start` keeps nothing of its caller open, and what was taken back can be
   handed in again at once ([local-ci.md](local-ci.md)).
 - The CI's project gets its plugin link from `Install-LiberaRuntimeForUnreal.ps1`, which was PowerShell until stage 7.
-- The bridge lost `ue-log`; only `lock-enter` is left, for the scripts of stage 5.
 
 ## Stage 5a: release and packaging
 
@@ -128,6 +125,48 @@ with its green candidates and warm builds. The two exclude each other through `r
   names them all. What only it checked (each Core file compiled once, all shaders installed, an old generated wrapper removed) is in `Verify-UnrealPluginPackaging.py`.
 - `Tools/Check-Release.py` is new: it packs, checks and compares a release, which was done by hand before (`Tools/Test-CheckRelease.py`).
 - `packaging.install_unreal_plugin` is the one place where the packaging calls the installer.
+
+## Stage 5b: verification, timings, screenshots, review, fixtures
+
+Deleted, because nothing used them any more:
+
+- `Tests/Invoke-Issue71Acceptance.ps1`: the one-time acceptance run of #71. It used names that are gone (the Unity package, the plugin and its tests before
+  the rename, one editor version), so it could not pass. The engine suites cover what it checked.
+- `Runtime/Integrations/Godot/Tests/RunFluid2DBatch.ps1`: ran eight smokes that `run-godot-smokes.py` runs from `smokes.json`.
+- `Tools/Select-Tests.ps1` (see stage 3) and `Tools/LiberaToolsBridge.py`: their last callers are Python.
+
+The others keep their names, with two exceptions: `review-preflight` is one script instead of two, and `Tools/Invoke-LocalVerification.ps1` became
+`Tests/Verify-Packages.py`. Only its packaging part was in use (suite `packaging-verify`); its .NET, native and engine parts did what `Select-Tests` does.
+
+`Measure-VmBaseline`, `Measure-ParticleCommit`, `Run-UnityFountainComparison` and `RunGpuCanonical` take their engines along when they are killed. The three
+timing scripts end with 75 when an engine outside every lock kept them from measuring, and with 76 when one ran beside the measurement.
+
+- `CreateRibbonSmokeFixture`: the same packages as before, except for the order of the keys in one JSON object.
+- `RunGpuCanonical` takes the Godot lock for the comparison and makes its folder new itself; it refuses a folder that it did not make.
+- `New-LiveGameSessionRoot` works on Linux and macOS too (mode 0700). On Windows the rights are the same as before.
+- `Measure-VmBaseline` and `Measure-ParticleCommit` run the same programs with the same arguments and write the same tables. `Measure-ParticleCommit`
+  fails when the commit has no fixture that was asked for, and leaves a folder alone that is not its worktree.
+- `Capture-PrivateDocumentation` runs on Windows only, because the editor names its endpoint on a named pipe.
+- `Tools/Test-DocumentationTools.py`, `Tools/Test-Benchmarks.py`, `Tools/Test-LiveGameTools.py` and two cases in `Tools/Test-EngineRunners.py` check them with
+  stand-ins; before, nothing did.
+- Comments in Unity's `verifications.json` and `InteropContractTests.cs` still name `.ps1` files; they change with the next real change there, because
+  touching them runs the Unity suites. The two deleted files keep a line in `test-features.json`, so that the deletion does not select every engine test;
+  those lines (`RunFluid2DBatch.*`, `Invoke-Issue71Acceptance.*`) can go once this has landed.
+
+## Changed names and options
+
+For the next release notes (users meet the first two) and for commands written down elsewhere. Every option is `--lower-case-with-dashes` now:
+`-ProjectPath` is `--project-path`. A list is one word, `1,8,32`. Only what is not just that is named here.
+
+| Before | Now |
+|---|---|
+| `Install-LiberaRuntimeForUnreal.ps1 -ProjectPath <project> [-Update] [-Link]` | `python Install-LiberaRuntimeForUnreal.py --project-path <project> [--update] [--link]` on every system; needs Python 3.11 or later. The plugin folders of a release are copied and need none |
+| `Runtime/tools/Invoke-LiveGameSession.ps1 -EndpointDirectory`, `New-LiveGameSessionRoot.ps1 -Path <folder>` | `python .../Invoke-LiveGameSession.py --endpoint-directory`, `python .../New-LiveGameSessionRoot.py <folder>` |
+| `Tools/Invoke-LocalVerification.ps1 -SkipDotNetTests -SkipRuntimeTests` | `python Tests/Verify-Packages.py` |
+| `Tools/Invoke-LocalVerification.ps1 -IncludeEngines ...` | `python Tools/Select-Tests.py --run --include-engines ...` |
+| `Tools/Measure-VmBaseline.ps1 -OutDir` | `python Tools/Measure-VmBaseline.py --output-directory` |
+| `Tools/Invoke-WithEngineLock.ps1 ... -Command "<text>"` | `python Tools/Invoke-WithEngineLock.py ... -- <program> <arguments>` |
+| `review-preflight.ps1`, `.sh` | `python review-preflight.py` |
 
 ## Stage 7: the Unreal installer
 

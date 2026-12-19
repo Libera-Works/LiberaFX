@@ -7,8 +7,7 @@ An evidence-driven Agent Skill for independent, repeatable reviews of the LIBERA
 - `SKILL.md` — entry point and mandatory review workflow
 - `references/` — review dimensions, domain vocabulary, parity, lifecycle, QA, and adversarial protocols
 - `templates/review-report.md` — consistent report structure
-- `scripts/review-preflight.sh` — read-only Git/repository state capture
-- `scripts/review-preflight.ps1` — the same capture for PowerShell 7+ (Windows)
+- `scripts/review-preflight.py` — read-only Git/repository state capture
 
 ## Install for Codex
 
