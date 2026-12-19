@@ -217,7 +217,7 @@ void vertex() { LIBERA_SPRITE_VERTEX }
 void fragment() {
     int drawn = LiberaInstance();
     int index = libera_sorted ? int(texelFetch(libera_slots, ivec2(drawn % 1024, drawn / 1024), 0).r + 0.5) : drawn;
-    ParticleMaterialValues p = ParticleMaterialValues(particle_value(index, 0), particle_value(index, 1),
+    ParticleMaterialValues p = ParticleMaterialValues(particle_value(index, 0), LiberaColor(),
         particle_value(index, 2), particle_value(index, 3), particle_value(index, 4), particle_value(index, 5),
         float(index % max(particle_source_count, 1)), libera_rect_current, libera_rect_next, libera_times,
         LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);

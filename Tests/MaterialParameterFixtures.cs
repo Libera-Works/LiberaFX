@@ -19,6 +19,9 @@ namespace LiberaFx.Tests;
 //   plain-{cpu,gpu}-{sprite,model}.lfxp        the same effects without material parameters (the cost of not using them)
 //   glow-{cpu,gpu}-model.lfxp                  models that pass studio.params/Glow alone: their first channel is 32, so every
 //                                              one of LIBERA FX's own parameters must show its default
+//   color-{cpu,gpu}-{sprite,model}.lfxp        a Procedural Material whose colour is its Particle Color, on red particles that
+//                                              the Render Graph draws white: white where the node gives the draw's colour after
+//                                              the Render Graph (the rule), red where it gives the particle's own
 //   metaball.lfxp                              a GPU metaball with an Engine Material: a renderer that cannot pass parameters
 //   project.lfxsettings                        the project's list: Heat 32 (nothing passes it: an instance holds its default
 //                                              (0.25, 0.5, 0.75, 1)), Glow 36, Rim 40 with the default (0.5, 1, 0, 1)
@@ -62,6 +65,9 @@ internal static class MaterialParameterFixtures
         foreach (var renderer in new[] { "cpu-model", "gpu-model" })
             File.WriteAllBytes(Path.Combine(directory, $"glow-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(With(Project, () => SpawnableGroupPackage.Compile(Graph(renderer, "studio.params/Glow")))));
+        foreach (var renderer in Renderers)
+            File.WriteAllBytes(Path.Combine(directory, $"color-{renderer}.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleColorGraph(renderer))));
         File.WriteAllBytes(Path.Combine(directory, "metaball.lfxp"), EffectBinary.Compile(MetaballRendererTests.GpuEngineMaterialSample()));
         Console.WriteLine($"Material parameter fixtures written to {directory}.");
     }
@@ -99,6 +105,43 @@ internal static class MaterialParameterFixtures
         return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
     }
 
+    private static GraphSnapshot ParticleColorGraph(string renderer)
+    {
+        var model = renderer.EndsWith("model", StringComparison.Ordinal);
+        var (system, materialPin, modelPin) = renderer.StartsWith("gpu", StringComparison.Ordinal)
+            ? Gpu(model, "", red: 1) : Cpu(model, "", red: 1);
+        Func<GraphNodeKind, bool> card = renderer.StartsWith("gpu", StringComparison.Ordinal) ? GpuRenderGraph.IsRenderer : CpuParticleSchema.IsRenderer;
+        system = Changed(system, card, White);
+        var material = Node("ProceduralMaterial", Parameter("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(
+            new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(37, 0)], OutputRegister = 1 })));
+        var owner = Node("OwnerMatrix");
+        var nodes = new List<GraphNodeSnapshot> { owner, material, system };
+        var edges = new List<GraphConnectionSnapshot> { new(owner.Id, system.Id, "drawMatrix", "value"), new(material.Id, system.Id, materialPin, "value") };
+        if (modelPin is not null)
+        {
+            var shape = Node("ProceduralModel");
+            nodes.Add(shape);
+            edges.Add(new(shape.Id, system.Id, modelPin, "value"));
+        }
+        return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
+    }
+
+    private static GraphNodeSnapshot White(GraphNodeSnapshot renderer)
+    {
+        renderer = RenderGraphSchema.WithDefault(renderer);
+        var graph = renderer.ChildGraph!;
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var white = Node("Color", Parameter("value", "color", new double[] { 1, 1, 1, 1 }));
+        return renderer with
+        {
+            ChildGraph = graph with
+            {
+                Nodes = [.. graph.Nodes, white],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "color"), new(white.Id, output.Id, "color", null)]
+            }
+        };
+    }
+
     // Glow from the particle's place in its effect (positions in a Render Graph are the effect's own).
     private static GraphNodeSnapshot Parameterized(GraphNodeSnapshot renderer, string names)
     {
@@ -125,7 +168,7 @@ internal static class MaterialParameterFixtures
         };
     }
 
-    private static (GraphNodeSnapshot System, string Material, string? Model) Gpu(bool model, string names)
+    private static (GraphNodeSnapshot System, string Material, string? Model) Gpu(bool model, string names, int red = 0)
     {
         var program = new GpuEditorState().Program;
         var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
@@ -137,12 +180,12 @@ internal static class MaterialParameterFixtures
                 Flow = [.. program.Flow.Select(item => item.Id == flow.Id ? item with { Resource = null } : item)],
                 Kernels =
                 [
-                    GpuDsl.Compile("""
+                    GpuDsl.Compile($"""
                         @Position = float3(0, 0, 0);
                         @Velocity = float3(0, 1, 0);
                         @Lifetime = 4;
                         @Size = float2(0.4, 0.4);
-                        @Color = float4(0, 0, 0, 1);
+                        @Color = float4({red}, 0, 0, 1);
                         """, "spawn", KernelStage.Spawn),
                     GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update)
                 ]
@@ -159,7 +202,7 @@ internal static class MaterialParameterFixtures
         return (Changed(gpu, GpuRenderGraph.IsRenderer, node => Parameterized(node, names)), materialPin, modelPin);
     }
 
-    private static (GraphNodeSnapshot System, string Material, string? Model) Cpu(bool model, string names)
+    private static (GraphNodeSnapshot System, string Material, string? Model) Cpu(bool model, string names, int red = 0)
     {
         var child = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind);
         var input = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial");
@@ -179,14 +222,14 @@ internal static class MaterialParameterFixtures
         {
             Name = "Parameters", ChildGraph = child
         };
-        system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleSpawn", stage => stage with { ChildGraph = Spawn(stage.ChildGraph!) });
+        system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleSpawn", stage => stage with { ChildGraph = Spawn(stage.ChildGraph!, red) });
         system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleUpdate", stage => Changed(stage,
             kind => CpuParticleSchema.Name(kind) == "CpuParticleIntegrateMotion",
             motion => motion with { Parameters = [Parameter("acceleration", "vector3", new double[] { 0, 0, 0 })] }));
         return (Changed(system, CpuParticleSchema.IsRenderer, node => Parameterized(node, names)), CpuParticleSchema.PortId(input.Id), modelPin);
     }
 
-    private static GraphSnapshot Spawn(GraphSnapshot stage)
+    private static GraphSnapshot Spawn(GraphSnapshot stage, int red)
     {
         var output = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         (string Pin, GraphNodeSnapshot Node)[] values =
@@ -195,7 +238,7 @@ internal static class MaterialParameterFixtures
             ("velocity", Node("FloatX3", Parameter("value", "vector3", new double[] { 0, 1, 0 }))),
             ("life", Node("Float", Parameter("value", "float", 4d))),
             ("size", Node("FloatX2", Parameter("value", "vector2", new double[] { 0.4, 0.4 }))),
-            ("color", Node("Color", Parameter("value", "color", new double[] { 0, 0, 0, 1 })))
+            ("color", Node("Color", Parameter("value", "color", new double[] { red, 0, 0, 1 })))
         ];
         return stage with
         {

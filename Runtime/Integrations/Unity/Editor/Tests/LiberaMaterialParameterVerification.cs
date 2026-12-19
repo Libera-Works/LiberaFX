@@ -54,6 +54,7 @@ namespace LiberaFx.Unity.Editor
             internal string route; // a CPU model's: "expanded" or "cpu"
             internal bool plain;   // no parameters: every value is its default
             internal bool glowOnly; // a model that passes Glow alone: its first channel is 32
+            internal bool color;   // a Procedural Material that shows its Particle Color: white, the colour after the Render Graph (the particles are red)
             internal string pick;  // the URP sub graph's entry
         }
 
@@ -73,6 +74,10 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "CPU model without parameters", package = "plain-cpu-model", shader = "Mesh", route = "expanded", plain = true },
             new Case { name = "GPU sprite without parameters", package = "plain-gpu-sprite", shader = "Sprite", plain = true },
             new Case { name = "GPU model without parameters", package = "plain-gpu-model", shader = "Instances", plain = true },
+            new Case { name = "Particle Color, CPU sprite", package = "color-cpu-sprite", shader = "Sprite", color = true },
+            new Case { name = "Particle Color, CPU sprite, CPU path", package = "color-cpu-sprite", shader = "Sprite", gpuChain = false, color = true },
+            new Case { name = "Particle Color, GPU sprite", package = "color-gpu-sprite", shader = "Sprite", color = true },
+            new Case { name = "Particle Color, GPU model", package = "color-gpu-model", shader = "Instances", color = true },
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
@@ -375,6 +380,11 @@ ENDCG } } }
         {
             var components = effects.Select(owner => owner.GetComponent<LiberaFxSpawnableComponent>()).ToArray();
             foreach (var component in components) Check(string.IsNullOrEmpty(component.LastError), item.name + ": " + component.LastError);
+            if (item.color)
+            {
+                Pixels(item, 0, (at, color) => Near(color, 1, 1, 1));
+                return;
+            }
             var model = item.route != null;
             var sprite = item.package.EndsWith("sprite", StringComparison.Ordinal);
             var gpu = item.package.Contains("gpu");
@@ -464,7 +474,7 @@ ENDCG } } }
             report += item.name + ", mode " + mode + ": " + lit + " pixels, " + values.Count + " values, " + wrong + " wrong " + first + "\n";
             Check(lit > 4 * 2 * 100 && columns.Count >= 4, item.name + ", mode " + mode + ": the four effects draw (" + lit + " pixels, " + columns.Count + " columns)");
             Check(wrong == 0, item.name + ", mode " + mode + ": " + wrong + " of " + lit + " pixels show other values, the first " + first);
-            if (!item.plain && (mode == 0 && item.shader != "Gone" || mode == 1 && !item.glowOnly))
+            if (!item.plain && !item.color && (mode == 0 && item.shader != "Gone" || mode == 1 && !item.glowOnly))
                 Check(values.Count >= 8, item.name + ", mode " + mode + ": particles show their own values (" + values.Count + ")");
         }
 

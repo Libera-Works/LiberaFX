@@ -53,7 +53,6 @@ struct LiberaSpriteVaryings
     nointerpolation float4 next : TEXCOORD2;
     nointerpolation float4 times : TEXCOORD3;
     nointerpolation float4 standard : TEXCOORD4;
-    nointerpolation float4 particleColor : TEXCOORD5;
     nointerpolation float4 custom0 : TEXCOORD6;
     nointerpolation float4 custom1 : TEXCOORD7;
     nointerpolation float4 custom2 : TEXCOORD8;
@@ -81,7 +80,6 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
     o.next = LiberaFlipbookNext();
     o.times = float4(LiberaFlipbookBlend(), LiberaFramePosition(), LiberaFrameCount(), LiberaPhase());
     o.standard = float4(LiberaNormalizedAge(), LiberaAge(), LiberaLifetime(), LiberaRandom());
-    o.particleColor = o.color;
     o.custom0 = o.custom1 = o.custom2 = o.custom3 = float4(0, 0, 0, 0);
     o.particleIndex = float2(0, _LocalTime);
 #if defined(UNITY_PROCEDURAL_INSTANCING_ENABLED)
@@ -91,7 +89,6 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
 #if defined(LIBERA_GPU_SPRITE)
         uint slot = _LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[instance] : instance / max(_LiberaSpriteParts, 1u);
         LiberaParticle p = _LiberaParticles[_LiberaParticleBase + slot]; // #278 pool slot
-        o.particleColor = p.color;
         o.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
         o.particleIndex.x = float(slot);
 #else
@@ -112,7 +109,7 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
     if (_UsePixelProgram == 0) return _MainTex.Sample(sampler_MainTex, uv);
     ParticleMaterialValues particle;
     particle.standard = i.standard;
-    particle.color = i.particleColor;
+    particle.color = i.color; // after the Render Graph, as in every engine (#300)
     particle.custom0 = i.custom0;
     particle.custom1 = i.custom1;
     particle.custom2 = i.custom2;

@@ -6,7 +6,8 @@ extends SceneTree
 # older than the one before it, so a pixel says whose value it shows; Rim
 # is in the Render Output with nothing wired to it, Heat is in the project's list only: both show their defaults. Also the
 # Libera Parameter node in a Visual Shader, the parameters a project lacks, a material that cannot show any, and effects
-# that use none of it. Fixtures: Tests/MaterialParameterFixtures.cs.
+# that use none of it. And the Particle Color of a Procedural Material: the colour the draw has after its Render Graph, for
+# every renderer. Fixtures: Tests/MaterialParameterFixtures.cs.
 
 const MATERIAL := "/Game/LiberaTests/M_Parameters"
 const CUBE := "/Engine/BasicShapes/Cube.Cube"
@@ -115,6 +116,14 @@ func run() -> void:
 				hook("_test_set_cpu_sprites_on_gpu", false)
 				await sheet_defaults(renderer, " (CPU instances)")
 				hook("_test_set_cpu_sprites_on_gpu", true)
+	for renderer in ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"]:
+		if compatibility: # its Procedural Materials need a RenderingDevice
+			continue
+		await particle_color(renderer, "")
+		if renderer.begins_with("cpu"):
+			hook("_test_set_cpu_sprites_on_gpu", false)
+			await particle_color(renderer, " (CPU instances)")
+			hook("_test_set_cpu_sprites_on_gpu", true)
 	await not_an_effect(material)
 	await unknown_choice()
 	await refused(material)
@@ -235,6 +244,30 @@ func behind(what: String, players: Array) -> void:
 			value(image, what + ", the other camera: Rim", -PLACES[index], y + 0.05, Vector3(0.5, 1.0, 0.0))
 			value(image, what + ", the other camera: ParticleTime", -PLACES[index], y - 0.14, Vector3(y / 4.0, y / 4.0, 0.5))
 	viewport.queue_free()
+
+
+# Red particles that their Render Graph draws white, with a Procedural Material that shows its Particle Color: white.
+func particle_color(renderer: String, how: String) -> void:
+	var what := "color-" + renderer + how
+	var players: Array = await start("color-" + renderer, StandardMaterial3D.new())
+	if players.is_empty():
+		return
+	await step(players, 90)
+	var image := await picture(what.replace(" ", "_").replace("(", "").replace(")", ""))
+	var lit := 0
+	var other := 0
+	for y in range(0, image.get_height(), 2):
+		for x in range(0, image.get_width(), 2):
+			var shown := image.get_pixel(x, y)
+			if shown.r < 0.5:
+				continue
+			lit += 1
+			if shown.g < 0.9 or shown.b < 0.9:
+				other += 1
+	print("OBS %s: %d lit pixels, %d not white" % [what, lit, other])
+	check(lit > 400, "%s draws (%d pixels)" % [what, lit])
+	check(other == 0, "%s: Particle Color is the colour after the Render Graph (%d of %d pixels are not)" % [what, other, lit])
+	await finish(players)
 
 
 # A model without parameters, with the project's Glow alone (its first channel is 32) and with ParticleTime too.

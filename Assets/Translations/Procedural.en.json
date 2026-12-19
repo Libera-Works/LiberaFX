@@ -318,7 +318,7 @@
   "Procedural.PixelDesc.ParticleAge": "Reads particle age in seconds.",
   "Procedural.PixelDesc.ParticleLife": "Reads particle lifetime in seconds.",
   "Procedural.PixelDesc.ParticleSeed": "Reads per-particle random seed.",
-  "Procedural.PixelDesc.ParticleColor": "Reads per-particle vertex color.",
+  "Procedural.PixelDesc.ParticleColor": "The colour this draw has after its Render Graph: the particle's own colour, unless the Render Graph changes it.",
   "Procedural.PixelDesc.ParticleParam": "Reads a custom particle parameter.",
   "Procedural.PixelDesc.FlipbookUV": "Computes flipbook cell UV coordinates.",
   "Procedural.PixelDesc.ComposeVector2": "Packs two scalars into a Vector2.",

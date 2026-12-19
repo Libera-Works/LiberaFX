@@ -71,8 +71,9 @@ struct FProjectFile
 };
 
 // What a test material shows as its emissive colour.
-enum class EShow { Glow, Defaults, Heat, Time, GlowInVertexStage, Flipbook };
-const TCHAR* const kLbShown[]{TEXT("glow"), TEXT("defaults"), TEXT("heat"), TEXT("time"), TEXT("custom node"), TEXT("flipbook defaults")};
+enum class EShow { Glow, Defaults, Heat, Time, GlowInVertexStage, Flipbook, ParticleColor };
+const TCHAR* const kLbShown[]{TEXT("glow"), TEXT("defaults"), TEXT("heat"), TEXT("time"), TEXT("custom node"), TEXT("flipbook defaults"),
+    TEXT("particle color")};
 
 UMaterialExpressionLiberaParameter* AddNode(UMaterial* material, const TCHAR* name)
 {
@@ -308,7 +309,8 @@ void CheckPixels(FAutomationTestBase& test, const FShown& shown, EShow show, dou
             tolerance = FVector(0.004, half / 8 + 0.02, 0.004);
             break;
         case EShow::Defaults: expected = FVector(0.5, 1, 0.75); break;
-        case EShow::Flipbook: expected = FVector(1, 1, 1); break;
+        case EShow::Flipbook:
+        case EShow::ParticleColor: expected = FVector(1, 1, 1); break;
         case EShow::Heat: expected = FVector(0.25, 0.5, 0.75); break;
         case EShow::Time:
             // Rises at 1 m/s and lives 4 s: age / lifetime is the height over the effect / 4.
@@ -440,6 +442,33 @@ bool FLiberaMaterialParameterPixelTest::RunTest(const FString&)
             TestEqual(TEXT("The CPU sprites of four effects are one batch"), plain.Batches, 1);
             TestEqual(TEXT("with every effect in it"), plain.Members, kLbEffects);
         }
+    }
+    return !HasAnyErrors();
+}
+
+// The Particle Color of a Procedural Material is the colour the draw has after its Render Graph: red particles that the
+// Render Graph draws white show white.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaParticleColorPixelTest, "Libera.Render.MaterialParameters.ParticleColor",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaParticleColorPixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto unused = TStrongObjectPtr<UMaterial>(NewMaterial());
+    const TPair<const TCHAR*, const TCHAR*> cases[]{{TEXT("cpu-sprite"), nullptr}, {TEXT("cpu-sprite"), TEXT("Libera.CpuSprites.Gpu")},
+        {TEXT("cpu-model"), nullptr}, {TEXT("gpu-sprite"), nullptr}, {TEXT("gpu-model"), nullptr}};
+    for (const auto& item : cases)
+    {
+        auto* cvar = item.Value ? IConsoleManager::Get().FindConsoleVariable(item.Value) : nullptr;
+        const auto previous = cvar ? cvar->GetInt() : 0;
+        if (cvar) cvar->Set(0, ECVF_SetByCode);
+        ON_SCOPE_EXIT { if (cvar) cvar->Set(previous, ECVF_SetByCode); };
+        auto shown = FShown{};
+        const auto name = FString(item.Key) + (cvar ? TEXT(" on the CPU path") : TEXT("")) + TEXT(", particle color");
+        if (Show(*this, FPaths::Combine(directory, FString(TEXT("color-")) + item.Key + TEXT(".lfxp")), unused.Get(), *name, shown))
+            CheckPixels(*this, shown, EShow::ParticleColor, 0.5, *name);
     }
     return !HasAnyErrors();
 }
