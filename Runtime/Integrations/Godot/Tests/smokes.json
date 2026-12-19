@@ -1,7 +1,7 @@
 {
   "$comment": [
     "Godot smoke manifest. One entry per test script in this folder; run each as: godot --path <project> --rendering-method <renderer> [--headless when window is false] --script res://<key>.gd -- <args>.",
-    "files[].from is relative to the fixtures root written by .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh; repoFiles[].from is repo-relative; every to is relative to res://.",
+    "files[].from is relative to the fixtures root written by .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py; repoFiles[].from is repo-relative; every to is relative to res://.",
     "Extensions: directory=true on a file entry copies the folder's contents into to ('.' = res:// root). extension=false stages the smoke in a project without the GDExtension. testHooks=true means the smoke calls _test_* methods, so the extension must be built with LIBERAFX_GODOT_TEST_HOOKS.",
     "Every entry also needs the extension staged at res://liberafx.gdextension (with its bin folder) unless its $comment says otherwise; the addon sources live in Runtime/Integrations/Godot.",
     "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}, {godot} (the Godot executable), {dll} (the staged GDExtension).",

@@ -5356,7 +5356,7 @@
     {"kind": "dotnet", "name": "--inspector-plugins-tampered-check", "reason": "child process spawned by --inspector-plugins"},
     {"kind": "dotnet", "name": "--inspector-plugins-disabled-check", "reason": "child process spawned by --inspector-plugins"},
     {"kind": "dotnet", "name": "--inspector-plugins-missing-check", "reason": "child process spawned by --inspector-plugins"},
-    {"kind": "dotnet", "name": "--crash-report-extension", "reason": "run by a full .NET pass only (run-dotnet-suites.sh builds the crash provider it needs)"},
+    {"kind": "dotnet", "name": "--crash-report-extension", "reason": "run by a full .NET pass only (run-dotnet-suites.py builds the crash provider it needs)"},
     {"kind": "dotnet", "name": "--editor-appearance-audit", "reason": "manual screenshot review capture"},
     {"kind": "dotnet", "name": "--field-ui-review", "reason": "run by a full .NET pass only (screenshot review capture)"},
     {"kind": "dotnet", "name": "--matrix-ui-review", "reason": "run by a full .NET pass only (screenshot review capture)"},

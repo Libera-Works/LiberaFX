@@ -42,6 +42,6 @@ Attributes and every engine run the result as they run those nodes. Lowered node
   writes `program.lfxp` and `checks.txt`.
 - Native `liberafx_two_point_transform_tests` runs that fixture through the production VM
   (`liberafx_solar_system_matrix_tests`, tolerance 1e-5 for binary32) when `LIBERAFX_RUNTIME_FIXTURE_ROOT` holds
-  `two-point/` (`regen-fixtures.sh`).
+  `two-point/` (`regen-fixtures.py`).
 - `ReferenceBeam` places its Cylinders with the node, so the reference-effect checks in Unreal, Unity and Godot cover
   it in engines.

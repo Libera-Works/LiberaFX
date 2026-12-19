@@ -1,7 +1,7 @@
 {
   "$comment": [
     "#279: the images the three engines draw of one scene, compared after a full engine run by Tools/Compare-EngineCaptures.py.",
-    "tests: each engine's capture folder under <work>/captures/<engine>/ (run-ue-tests.ps1: the test path; run-unity-verifications.ps1: Class.Method; run-godot-smokes.ps1: <smoke>.<renderer>).",
+    "tests: each engine's capture folder under <work>/captures/<engine>/ (run-ue-tests.py: the test path; run-unity-verifications.py: Class.Method; run-godot-smokes.py: <smoke>.<renderer>).",
     "images: the capture names the tests use in every engine (LiberaTestCapture). notes: how the engines' settings differ for that image, printed with its rows.",
     "threshold: a pixel differs when its largest channel difference is above this many 8-bit steps. The comparison only reports: it never fails a run.",
     "Capture settings are listed in docs/design/visual-checks.md (Three-engine image comparison)."

@@ -32,7 +32,17 @@ def started_at(pid: int) -> datetime.datetime | None:
 
 def parents() -> dict[int, int]:
     """Every process id with that of its parent."""
-    return _windows_parents() if WINDOWS else _mac_parents() if MAC else _linux_parents()
+    return {pid: parent for pid, (parent, _) in (_windows_list() if WINDOWS else _mac_list() if MAC else _linux_list()).items()}
+
+
+def names() -> dict[int, str]:
+    """Every process id with the name of its program."""
+    return {pid: name for pid, (_, name) in (_windows_list() if WINDOWS else _mac_list() if MAC else _linux_list()).items()}
+
+
+def cpu_seconds(pid: int) -> float:
+    """The processor time the process has used so far, 0 when it is gone."""
+    return _windows_cpu(pid) if WINDOWS else _mac_cpu(pid) if MAC else _linux_cpu(pid)
 
 
 def tree(root: int) -> list[int]:
@@ -62,6 +72,11 @@ def stop_tree(root: int) -> None:
     """Ends a process and everything under it, leaves first, so that no child is orphaned before it is stopped."""
     for pid in reversed(tree(root)):
         stop(pid)
+
+
+def program_name(name: str) -> str:
+    """The file name of a program we build, on this system."""
+    return f'{name}.exe' if WINDOWS else name
 
 
 def wait_gone(pid: int, seconds: float) -> bool:
@@ -118,7 +133,22 @@ def _windows_start(pid: int) -> float | None:
         api.CloseHandle(handle)
 
 
-def _windows_parents() -> dict[int, int]:
+def _windows_cpu(pid: int) -> float:
+    from ctypes import wintypes
+    api = _kernel32()
+    handle = api.OpenProcess(0x1000, False, pid)   # query limited information
+    if not handle:
+        return 0.0
+    try:
+        created, ended, kernel, user = (wintypes.FILETIME() for _ in range(4))
+        if not api.GetProcessTimes(handle, created, ended, kernel, user):
+            return 0.0
+        return sum((part.dwHighDateTime << 32) + part.dwLowDateTime for part in (kernel, user)) / 1e7
+    finally:
+        api.CloseHandle(handle)
+
+
+def _windows_list() -> dict[int, tuple[int, str]]:
     from ctypes import wintypes
 
     class ProcessEntry(ctypes.Structure):
@@ -134,7 +164,7 @@ def _windows_parents() -> dict[int, int]:
         found = {}
         more = api.Process32FirstW(snapshot, ctypes.byref(entry))
         while more:
-            found[entry.pid] = entry.parent
+            found[entry.pid] = entry.parent, entry.name
             more = api.Process32NextW(snapshot, ctypes.byref(entry))
         return found
     finally:
@@ -158,13 +188,22 @@ def _linux_start(pid: int) -> float | None:
         return None
 
 
-def _linux_parents() -> dict[int, int]:
+def _linux_cpu(pid: int) -> float:
+    try:
+        fields = _linux_stat(Path(f'/proc/{pid}/stat').read_text(errors='replace'))
+        return (int(fields[11]) + int(fields[12])) / os.sysconf('SC_CLK_TCK')
+    except (OSError, IndexError):
+        return 0.0
+
+
+def _linux_list() -> dict[int, tuple[int, str]]:
     found = {}
     for folder in Path('/proc').iterdir():
         if folder.name.isdigit():
             try:
-                found[int(folder.name)] = int(_linux_stat((folder / 'stat').read_text(errors='replace'))[1])
-            except (OSError, IndexError):
+                text = (folder / 'stat').read_text(errors='replace')
+                found[int(folder.name)] = int(_linux_stat(text)[1]), text[text.index('(') + 1:text.rindex(')')]
+            except (OSError, IndexError, ValueError):
                 pass   # ended meanwhile
     return found
 
@@ -181,6 +220,11 @@ def _mac_start(pid: int) -> float | None:
     return time.mktime(time.strptime(' '.join(fields[1:6]), '%a %b %d %H:%M:%S %Y'))
 
 
-def _mac_parents() -> dict[int, int]:
-    rows = (line.split() for line in _mac_ps('-axo', 'pid=,ppid=').splitlines())
-    return {int(row[0]): int(row[1]) for row in rows if len(row) == 2}
+def _mac_cpu(pid: int) -> float:
+    text = _mac_ps('-o', 'time=', '-p', str(pid)).strip()   # [hours:]minutes:seconds
+    return sum(float(part) * 60 ** place for place, part in enumerate(reversed(text.split(':')))) if text else 0.0
+
+
+def _mac_list() -> dict[int, tuple[int, str]]:
+    rows = (line.split(maxsplit=2) for line in _mac_ps('-axo', 'pid=,ppid=,comm=').splitlines())
+    return {int(row[0]): (int(row[1]), Path(row[2]).name) for row in rows if len(row) == 3}

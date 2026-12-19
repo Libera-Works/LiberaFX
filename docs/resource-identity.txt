@@ -158,7 +158,7 @@ needs the Unity integration and its native runtime, a D3D11 graphics device, and
 LiberaFxBindings.asset. The test removes the generated fixture and keeps the local log and
 framebuffer captures in the output directory. This exercises the WSS bridge and runtime,
 not the manual Resource Identity tab workflow. The Unity verification runner
-(run-unity-verifications.ps1) runs it in every Unity pass as the "driver" entry
+(run-unity-verifications.py) runs it in every Unity pass as the "driver" entry
 LiberaFxResourceIdentityVerification.RunMappedPackageWssBatch.
 
 The Unity editor client opens TLS itself with SslStream and runs the WebSocket over it:

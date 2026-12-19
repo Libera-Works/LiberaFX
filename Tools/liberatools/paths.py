@@ -3,6 +3,7 @@ import tempfile
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
+SKIP_ALLOWLIST = 'Tools/test-skip-allowlist.json'
 WORKSPACE = Path('G:/libera_agent_test_work_space')   # the test machine's workspace; absent elsewhere
 
 

@@ -105,10 +105,10 @@ run `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletal
 with a graphics device. It generates its own skinned mesh and animation and
 writes `source-batch-skeletal-*.png` into the isolated project.
 
-For Unreal, `regen-fixtures.sh` sets `LIBERAFX_UNREAL_TEST_BONE_PATH` (default
+For Unreal, `regen-fixtures.py` sets `LIBERAFX_UNREAL_TEST_BONE_PATH` (default
 `Root/pelvis/thigh_r/calf_r/foot_r`,
 a child bone of the engine's tutorial mannequin; SOURCE key and bone path total at most 63 bytes) and writes
-`UnrealAnimatedSkeletalSpaces.lfxp`. `run-ue-tests.ps1` runs
+`UnrealAnimatedSkeletalSpaces.lfxp`. `run-ue-tests.py` runs
 `Libera.Runtime.SkeletalPose.AnimatedPackage` with `-LiberaSkeletalFixture`
 pointing to it, `-LiberaSkeletalBone` set to the same bone path, and
 `-LiberaSkeletalMesh` / `-LiberaSkeletalAnimation` set to the engine content

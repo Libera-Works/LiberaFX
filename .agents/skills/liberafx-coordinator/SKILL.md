@@ -182,7 +182,7 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 
 | File | Resolution |
 |---|---|
-| `run-ue-tests.ps1` fixture-argument line | Keep main's line and append the branch's new `-Libera...Fixtures=` arguments (union). |
+| `run-ue-tests.py`, table `FIXTURES` | Keep main's entries and add the branch's new ones (union). |
 | Unity `LiberaFxNativeDescriptions.cs` `ValidateLayout()` sizes | Take each struct's size from the branch that changed it (both ABI changes stay). Then re-run engines. |
 | Unity components (`LiberaFxSpawnableComponent.cs`) | Keep both sides' new serialized fields. |
 | `node-reference.md`, `feature-graph.md` | Take either side, then regenerate (`python Tools/Generate-NodeReference.py`, `python Tools/Write-FeatureGraph.py`). |

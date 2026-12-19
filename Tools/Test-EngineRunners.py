@@ -1,0 +1,423 @@
+"""Checks the test suite runners (.agents/skills/liberafx-local-test-suites/scripts/*.py, #315) without an engine: a small program
+stands in for Godot, Unity, the Unreal editor and the .NET test program. It writes down how it was called and passes, fails,
+crashes, skips or hangs as the case says."""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+from liberatools import engine_run, files, paths, processes, unity_project
+
+SCRIPTS = paths.REPOSITORY / '.agents/skills/liberafx-local-test-suites/scripts'
+TEST_PROGRAM = processes.program_name('CommentImageSmokeTests')
+failures: list[str] = []
+real_start = engine_run.start
+
+FAKE = r'''
+import json, os, re, sys, time
+from pathlib import Path
+folder, words = Path(sys.argv[1]), sys.argv[2:]
+with open(folder / f'call-{time.time_ns()}-{os.getpid()}.json', 'w', encoding='utf-8') as file:
+    json.dump({'words': words, 'env': {k: v for k, v in os.environ.items() if k.startswith('LIBERAFX_')}}, file)
+case = next((case for case in json.loads((folder / 'cases.json').read_text()) if re.search(case['when'], ' '.join(words))), {})
+log = next((words[i + 1] for i, word in enumerate(words) if word == '-logFile'), None)
+log = log or next((word[8:] for word in words if word.startswith('-abslog=')), None)
+out = '\n'.join(case.get('out', ['fine']))
+if not case.get('silent'):
+    Path(log).write_text(out) if log else print(out, flush=True)
+if case.get('err'):
+    print(case['err'], file=sys.stderr, flush=True)
+captures = os.environ.get('LIBERAFX_TEST_CAPTURE_DIR')
+if captures and case.get('image'):
+    (Path(captures) / 'a.png').write_text('x')
+time.sleep(case.get('sleep', 0))
+os._exit(case.get('exit', 0))
+'''
+
+
+def check(condition: bool, message: str) -> None:
+    if not condition:
+        failures.append(message)
+
+
+def write(path: Path, text: str = '') -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding='utf-8')
+    return path
+
+
+def load(script: str):
+    spec = importlib.util.spec_from_file_location(script.replace('-', '_'), SCRIPTS / f'{script}.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Bench:
+    """One runner under test with its own folder, lock folder and stand-in program."""
+
+    def __init__(self, folder: Path, script: str, cases: list[dict]):
+        self.folder, self.script, self.calls_folder = folder, script, folder / 'calls'
+        self.calls_folder.mkdir(parents=True)
+        self.play(cases)
+        self.fake = write(folder / 'fake.py', FAKE)
+
+    def play(self, cases: list[dict]) -> None:
+        write(self.calls_folder / 'cases.json', json.dumps(cases))
+
+    def run(self, *arguments, **variables) -> tuple[int, str]:
+        module, text = load(self.script), io.StringIO()
+
+        def start(command: list[str], **options) -> subprocess.Popen:
+            return real_start([sys.executable, str(self.fake), str(self.calls_folder), *command], **options)
+        settings = {'LIBERAFX_LOCK_DIR': str(self.folder / 'locks'), 'LIBERAFX_TEST_TIMINGS': str(self.folder / 'timings'),
+                    'LIBERAFX_REQUIRE_NO_SKIPS': '', 'LIBERAFX_TEST_CAPTURES': '', **variables}
+        with (mock.patch.object(engine_run, 'start', start), mock.patch.object(engine_run, 'open_output', lambda: None),
+              mock.patch.dict(os.environ, settings), mock.patch.object(sys, 'argv', [self.script, *map(str, arguments)]),
+              contextlib.redirect_stdout(text), contextlib.redirect_stderr(text)):
+            # The locks of the run that started this test are not this runner's.
+            for name in [name for name in os.environ if name.startswith('LIBERAFX_ENGINE_LOCK_OWNER_') or name == 'LIBERAFX_LOCK_WAIT_LOG']:
+                del os.environ[name]
+            code = module.main()
+        return code, text.getvalue()
+
+    def calls(self) -> list[dict]:
+        return [json.loads(file.read_text(encoding='utf-8')) for file in sorted(self.calls_folder.glob('call-*.json'))]
+
+    def call(self, text: str) -> dict:
+        found = [call for call in self.calls() if text in ' '.join(call['words'])]
+        check(len(found) == 1, f'{self.script}: {text} ran {len(found)} times, expected once')
+        return found[0] if found else {'words': [''], 'env': {}}
+
+    def locks_free(self) -> bool:
+        return not list((self.folder / 'locks').glob('*.lock'))
+
+
+def results(folder: Path, key: str) -> dict[str, dict]:
+    rows = json.loads((folder / 'results.json').read_text(encoding='utf-8'))
+    return {f"{row[key]} {row.get('Renderer', '')}".strip(): row for row in rows}
+
+
+def expect(title: str, rows: dict[str, dict], wanted: dict[str, tuple[str, str]]) -> None:
+    """wanted: test -> (result, a pattern its detail matches)."""
+    check(set(rows) == set(wanted), f'{title}: the results are {sorted(rows)}')
+    for name, (result, detail) in wanted.items():
+        row = rows.get(name, {'Result': 'none', 'Detail': ''})
+        check(row['Result'] == result and re.search(detail, row['Detail']) is not None,
+              f"{title}: {name} is {row['Result']} ({row['Detail']}), expected {result} ({detail})")
+
+
+# --- Godot -----------------------------------------------------------------------------------------------------------
+GODOT_SMOKES = {
+    'good': {'window': True, 'renderers': ['mobile', 'forward_plus'], 'd3d12': ['forward_plus'],
+             'files': [{'from': 'a.lfxp', 'to': 'in/a.lfxp'}, {'from': 'set', 'to': '.', 'directory': True}],
+             'env': {'LIBERAFX_X': '{fixtures}|{artifacts}'}, 'args': ['{project}']},
+    'bad': {}, 'crash': {'realTime': True}, 'skipped': {}, 'wrong': {}, 'slow': {'timeoutSeconds': 1},
+    'lost': {'window': True, 'd3d12': ['mobile']}, 'missing': {'files': [{'from': 'none.lfxp', 'to': 'x'}]},
+    'plain': {'extension': False, 'timed': True}, 'editor': {'driver': ['--drive', '{godot}']}, 'manual': {'manual': True}}
+
+
+def godot_repository(root: Path) -> Path:
+    folder = root / 'repo/Runtime/Integrations/Godot'
+    write(folder / 'Tests/smokes.json', json.dumps({'smokes': GODOT_SMOKES}))
+    for name in ('Tests/project.godot', 'Tests/good.gd', 'liberafx.gdextension', 'icon.png', 'plugin.cfg', 'liberafx_player.gd', 'shaders/a.glsl'):
+        write(folder / name)
+    return root / 'repo'
+
+
+def godot(root: Path) -> None:
+    repo, output, fixtures = godot_repository(root), root / 'out', root / 'fixtures'
+    extension = 'liberafx_godot.dll' if processes.WINDOWS else 'libliberafx_godot.dylib' if processes.MAC else 'libliberafx_godot.so'
+    os.utime(write(root / 'build/old' / extension, 'old'), (1, 1))
+    write(root / 'build/new' / extension, 'new')
+    write(fixtures / 'a.lfxp')
+    write(fixtures / 'set/b.lfxp')
+    program = write(root / 'bin' / TEST_PROGRAM)
+    bench = Bench(root / 'bench', 'run-godot-smokes', [
+        {'when': 'd3d12.*good.gd', 'out': ['Vulkan 1.3 - Forward+ - Using Device #0: X']},
+        {'when': 'd3d12.*lost.gd', 'out': ['D3D12 12_0 - Mobile - Using Device #0: X'], 'err': 'device 0x887A0005'},
+        {'when': 'bad.gd', 'exit': 4, 'out': ['the reason'], 'image': True},
+        {'when': 'crash.gd', 'exit': -1073741819 if processes.WINDOWS else 3},
+        {'when': 'skipped.gd', 'out': ['LIBERA-SKIP {gpu:sm5} no sm5']},
+        {'when': 'wrong.gd', 'err': 'SCRIPT ERROR: parse', 'sleep': 60},
+        {'when': 'slow.gd', 'sleep': 60},
+        {'when': '.', 'image': True}])
+    arguments = ['--godot-exe', root / 'Godot', '--build-dir', root / 'build', '--fixtures', fixtures, '--test-bin', program.parent,
+                 '--repo', repo, '--output', output]
+    code, text = bench.run(*arguments, LIBERAFX_REQUIRE_NO_SKIPS='1', LIBERAFX_TEST_CAPTURES=str(root / 'captures'))
+    check(code == 1, 'Godot: a run with failures ends with 1')
+    expect('Godot', results(output, 'Smoke'), {
+        'good mobile': ('PASS', '^$'), 'good forward_plus': ('PASS', '^$'),
+        'good forward_plus.d3d12': ('SKIP', '^{gpu:d3d12} .*ran with: Vulkan'),
+        'bad mobile': ('FAIL', '^exit 4; .*bad.mobile.log$'), 'crash mobile': ('FAIL', '0xC0000005' if processes.WINDOWS else 'exit 3'),
+        'skipped mobile': ('FAIL', 'allowlist.json does not allow it: {gpu:sm5} no sm5'),
+        'wrong mobile': ('FAIL', '^script error'), 'slow mobile': ('FAIL', '^timeout after 1s'),
+        'lost mobile': ('PASS', '^$'), 'lost mobile.d3d12': ('FAIL', 'device lost'), 'missing -': ('FAIL', 'fixture missing: none.lfxp'),
+        'plain mobile': ('PASS', '^$'), 'editor driver': ('PASS', '^$')})
+    ended = {name: row['Seconds'] for name, row in results(output, 'Smoke').items() if name in ('wrong mobile', 'slow mobile')}
+    check(all(seconds < 30 for seconds in ended.values()), f'Godot: a script error and the time limit end the process: {ended}')
+    check('     the reason' in text and re.search(r'Godot smokes: 5 passed, 7 failed, 1 skipped', text) is not None,
+          f'Godot: the output shows the end of a failed log and the counts: {text[-300:]}')
+    good = bench.call('--rendering-method forward_plus --fixed-fps 60 --script res://good.gd')
+    check(good['words'] == [str(root / 'Godot'), '--path', str(output / 'project'), '--rendering-method', 'forward_plus', '--fixed-fps', '60',
+                            '--script', 'res://good.gd', '--', str(output / 'project')], f"Godot arguments: {good['words']}")
+    check(good['env'].get('LIBERAFX_X') == f"{fixtures}|{output / 'artifacts/good'}", 'Godot: the variables are expanded')
+    crash, plain, driver = bench.call('crash.gd'), bench.call('plain.gd'), bench.call('--drive')
+    check('--headless' in crash['words'] and '--fixed-fps' not in crash['words'], 'Godot: headless without a window, real time when asked')
+    check(str(output / 'project-plain') in plain['words'] and 'LIBERAFX_TEST_CAPTURE_DIR' not in plain['env'],
+          'Godot: a timed smoke never captures, one without the extension has its own project')
+    check(driver['words'] == [str(program), '--drive', str(root / 'Godot')] and 'LIBERAFX_DATA_ROOT' in driver['env'],
+          f"Godot: the driver's arguments and data root: {driver['words']}")
+    check((output / 'project/bin' / extension).read_text() == 'new' and (output / 'project/in/a.lfxp').is_file() and (output / 'project/b.lfxp').is_file(),
+          'Godot: the newest extension and the fixtures are staged')
+    captured = {folder.name for folder in (root / 'captures/godot').iterdir()}
+    check('FAIL_bad.mobile' in captured and 'good.mobile' in captured and 'skipped.mobile' not in captured, f'Godot: captures {captured}')
+    check(bench.locks_free(), 'Godot: the lock is free again')
+    code, text = bench.run(*arguments, '--smokes', 'good, plain', '--renderers', 'mobile')
+    check(code == 0 and set(results(output, 'Smoke')) == {'good mobile', 'plain mobile'}, f'Godot: named smokes and renderers only: {text[-300:]}')
+    code, text = bench.run(*arguments, '--smokes', 'good', '--rendering-driver', 'd3d12')
+    check(code == 0 and {name: row['Result'] for name, row in results(output, 'Smoke').items()} == {'good mobile.d3d12': 'SKIP', 'good forward_plus.d3d12': 'SKIP'},
+          f'Godot: a run with Direct3D 12 only, skipped where Godot used Vulkan: {text[-300:]}')
+    code, text = bench.run(*arguments, '--smokes', 'goood')
+    check(code == 1 and 'Not in smokes.json: goood' in text, 'Godot: an unknown smoke is refused')
+
+
+# --- Unity -----------------------------------------------------------------------------------------------------------
+UNITY_VERIFICATIONS = {
+    'N.Good.Run': {'draws': True, 'quit': True, 'env': {'LIBERAFX_ID': '{json:a.json:list.1.id}', 'LIBERAFX_P': '{project}'}},
+    'N.Second.Run': {'after': 'N.Good.Run'}, 'N.Bad.Run': {}, 'N.AfterBad.Run': {'after': 'N.Bad.Run'},
+    'N.Fresh.Run': {'freshProject': True, 'projectFiles': [{'from': 'a.json', 'to': 'Assets/a.json'}]}, 'N.Skip.Run': {},
+    'N.Slow.Run': {'timeoutSeconds': 1}, 'N.Compile.Run': {'timeoutSeconds': 1}, 'N.Driver.Run': {'driver': '--drive'}, 'N.Manual.Run': {'manual': True}}
+
+
+def unity_files(root: Path) -> Path:
+    for name, text in {'Assets/a.txt': 'a', 'Packages/manifest.json': '{"dependencies": {}}', 'Library/db': 'warm', 'capture.png': 'x',
+                       'ProjectSettings/ProjectVersion.txt': 'm_EditorVersion: 7000.0.1f1\n',
+                       'ProjectSettings/ProjectSettings.asset': '  m_ActiveColorSpace: 0\n'}.items():
+        write(root / 'project' / name, text)
+    return root / 'project'
+
+
+def unity(root: Path) -> None:
+    repo, project, output = root / 'repo', unity_files(root), root / 'out'
+    write(repo / 'Runtime/Integrations/Unity/Editor/Tests/verifications.json', json.dumps({'verifications': UNITY_VERIFICATIONS}))
+    write(root / 'fixtures/a.json', '{"list": [0, {"id": "seven"}]}')
+    program = write(root / 'bin' / TEST_PROGRAM)
+    bench = Bench(root / 'bench', 'run-unity-verifications', [
+        {'when': 'LiberaShaderWarmup', 'out': ['LIBERA-WARMUP done: 12 kernels']},
+        {'when': 'N.Bad.Run', 'exit': 2, 'out': ['x', 'An Exception here'], 'image': True},
+        {'when': 'N.Skip.Run', 'out': ['LIBERA-SKIP {gpu:rt} none']},
+        {'when': 'N.Slow.Run', 'sleep': 60},
+        {'when': 'N.Compile.Run', 'sleep': 60, 'out': ['Compiling shader X']}])
+    arguments = ['--unity-exe', root / 'Unity', '--unity-project', project, '--fixtures', root / 'fixtures', '--test-bin', program.parent,
+                 '--repo', repo, '--output', output]
+    code, text = bench.run(*arguments, LIBERAFX_TEST_CAPTURES=str(root / 'captures'))
+    check(code == 1, 'Unity: a run with failures ends with 1')
+    expect('Unity', results(output, 'Method'), {
+        '(shader warm-up)': ('PASS', '12 kernels'), 'N.Good.Run': ('PASS', '^$'), 'N.Second.Run': ('PASS', '^$'), 'N.Bad.Run': ('FAIL', '^exit 2; '),
+        'N.AfterBad.Run': ('FAIL', 'needs N.Bad.Run to pass first'), 'N.Fresh.Run': ('PASS', '^$'), 'N.Skip.Run': ('SKIP', '^{gpu:rt} none$'),
+        'N.Slow.Run': ('FAIL', '^timeout after 1s'), 'N.Compile.Run': ('FAIL', '^timeout while compiling shaders after 1s'), 'N.Driver.Run': ('PASS', '^$')})
+    check('     An Exception here' in text, 'Unity: the output shows why a verification failed')
+    good, bad, fresh = bench.call('N.Good.Run'), bench.call('N.Bad.Run'), output / 'projects/Fresh.Run'
+    check(good['words'][:4] == [str(root / 'Unity'), '-batchmode', '-projectPath', str(project)] and good['words'][-1] == '-quit'
+          and '-enable-builtin-rp-fallback' in good['words'], f"Unity arguments: {good['words']}")
+    check('-quit' not in bad['words'] and '-enable-builtin-rp-fallback' not in bad['words'], 'Unity: -quit and the built-in pipeline only where asked')
+    check(good['env'].get('LIBERAFX_ID') == 'seven' and good['env'].get('LIBERAFX_P') == str(project), f"Unity: the variables: {good['env']}")
+    check(str(fresh) in bench.call('N.Fresh.Run')['words'] and (fresh / 'Library/db').is_file() and (fresh / 'Assets/a.json').is_file()
+          and not (fresh / 'capture.png').exists(), 'Unity: a fresh project has the project folders only')
+    check(bench.call('--drive')['env'].get('LIBERAFX_UNITY_EDITOR') == str(root / 'Unity'), 'Unity: the driver knows the editor')
+    check((root / 'captures/unity/FAIL_Bad.Run/a.png').is_file(), 'Unity: the captures of a failed verification')
+    times = json.loads((bench.folder / 'timings/unity-verifications.json').read_text())
+    check('N.Bad.Run' not in times and '(shader warm-up)' not in times, f'Unity: only passed verifications are timed: {times}')
+    check(bench.locks_free(), 'Unity: the lock is free again')
+    # A project that came from a template, whose import logs errors.
+    write(project / '.libera-template.json', json.dumps({'template': str(root / 'templates/stamp')}))
+    (root / 'templates').mkdir()
+    bench.play([{'when': 'LiberaShaderWarmup', 'out': ['Failed to add object of type X']}])
+    code, text = bench.run(*arguments, '--methods', 'N.Second.Run')
+    check(code == 0 and list(results(output, 'Method')) == ['(shader warm-up)', 'N.Good.Run', 'N.Second.Run'],
+          f'Unity: the entry it runs after comes along, first: {text[-300:]}')
+    check((root / 'templates/broken-stamp.txt').is_file() and not (project / 'Library').exists(),
+          'Unity: a warm-up with import errors marks the template broken and drops the Library')
+
+
+def unity_shards(root: Path) -> None:
+    """How the entries are split; the children themselves are the same script with one worker."""
+    module = load('run-unity-verifications')
+    runner = object.__new__(module.Runner)
+    runner.entries = {'A': {}, 'B': {'after': 'A'}, 'C': {}, 'D': {'driver': '--x'}, 'E': {'driver': '--y'}}
+    runner.wanted, runner.options = list(runner.entries), mock.Mock(workers=3)
+    runner.timings = object.__new__(module.Timings)
+    runner.timings.seconds = {'A': 50, 'B': 5, 'C': 30}
+    check(runner.shards() == [['A', 'B'], ['C'], ['D', 'E']], f'Unity: three shards are {runner.shards()}')
+    runner.options.workers = 2
+    check(runner.shards() == [['A', 'B'], ['C', 'D', 'E']], f'Unity: two shards are {runner.shards()}')
+    runner.options.workers = 1
+    check(len(runner.shards()) == 1, 'Unity: one worker needs no shards')
+
+
+def unity_staging(root: Path) -> None:
+    repo, project = root / 'repo', unity_files(root)
+    source, target = repo / 'Runtime/Integrations/Unity', project / 'Assets/LiberaFx'
+    for name in ('Runtime/A.cs', 'Runtime/A.cs.meta', 'X.csproj', 'package.json', 'Tests/bin/t.dll'):
+        write(source / name, name)
+    for name in ('Runtime/Gone.cs', 'Runtime/Gone.cs.meta', 'Runtime.meta', 'Dead/x.cs'):
+        write(target / name, 'old')
+    with contextlib.redirect_stdout(io.StringIO()) as text:
+        unity_project.stage_package(repo, project, write(root / 'some.lib', 'native'))
+    staged = {path.relative_to(target).as_posix() for path in target.rglob('*') if path.is_file()}
+    check(staged == {'Runtime/A.cs', 'Runtime/A.cs.meta', 'Runtime.meta'}, f'Unity staging: the package is {staged}')
+    check(not (target / 'Dead').exists() and 'removed empty folder Dead' in text.getvalue(), 'Unity staging: an empty stale folder goes')
+    manifest = json.loads((project / 'Packages/manifest.json').read_text())
+    check(manifest['dependencies'].get('com.unity.splines') == '2.9.2', 'Unity staging: the packages are added')
+    check('m_ActiveColorSpace: 1' in (project / 'ProjectSettings/ProjectSettings.asset').read_text(), 'Unity staging: Linear colour space')
+    check(len(list((project / 'Assets/Plugins/x86_64').glob('*liberafx_native.*'))) == 1, 'Unity staging: the native library has its fixed name')
+
+
+# --- Unreal ----------------------------------------------------------------------------------------------------------
+def unreal_log(tests: dict[str, str], *more: str) -> list[str]:
+    lines = [f'L: Found {len(tests)} automation tests']
+    for name, result in tests.items():
+        lines += [f'L: Test Started. Name={{n}} Path={{{name}}}', f'L: Test Completed. Result={{{result}}} Name={{n}} Path={{{name}}}']
+    return [*lines, *more]
+
+
+def unreal(root: Path) -> None:
+    project, fixtures, output = write(root / 'a b/T.uproject'), root / 'fixtures', root / 'out'
+    arguments = ['--project', project, '--fixtures', fixtures, '--output', output, '--engine', root / 'UE']
+    bench = Bench(root / 'bench', 'run-ue-tests', [
+        {'when': 'LiberaTwoStep=write', 'out': unreal_log({'Libera.A': 'Success', 'Libera.W': 'Success'})},
+        {'when': 'LiberaTwoStep=read', 'out': unreal_log({'Libera.A': 'Success'})},
+        {'when': '.', 'out': unreal_log({'Libera.A': 'Success', 'Libera.W': 'Success', 'Libera.S': 'Success'},
+                                        'L: LIBERA-SKIP [Libera.A] {two-step:write+read} later', 'L: LIBERA-SKIP [Libera.W] {two-step:write} later',
+                                        'L: LIBERA-SKIP [Libera.S] {gpu:sm6} none')}])
+    code, text = bench.run(*arguments, '--', '-LiberaMore=1')
+    check(code == 0 and 'Success: 3 of 3 (ue.log)' in text and 'Skipped: 1' in text and 'SKIP Libera.S {gpu:sm6} none' in text, f'Unreal: a good run passes: {text}')
+    words = [call['words'] for call in bench.calls()]
+    check(len(words) == 3, f'Unreal: {len(words)} editors, expected the main run and two steps')
+    main_run = words[0]
+    for word in (str(project), '-LiberaMore=1', '-RenderOffscreen', f"-LiberaRibbonFixture={fixtures / 'rhi/Ribbon.lfxp'}", f"-abslog={output / 'ue.log'}",
+                 f'-LiberaResourceProject={project}', '-ExecCmds=Automation RunTests StartsWith:Libera; Quit'):
+        check(word in main_run, f'Unreal: the argument {word} is missing')
+    if len(words) == 3:
+        check(words[1][-1] == '-ExecCmds=Automation RunTests Libera.A+Libera.W; Quit' and words[2][-1] == '-ExecCmds=Automation RunTests Libera.A; Quit'
+              and (output / 'two-step/user').is_dir(), 'Unreal: the two steps run the tests that wait for them')
+    code, text = bench.run(*arguments, LIBERAFX_REQUIRE_NO_SKIPS='1')
+    check(code == 1 and 'FAIL: Libera.S skipped ({gpu:sm6})' in text and 'Libera.W skipped' not in text, 'Unreal: a skip outside the allowlist fails')
+    bench.play([{'when': '.', 'exit': 3, 'out': unreal_log({'Libera.A': 'Fail'})}])
+    code, text = bench.run(*arguments, '--filter', 'Libera.A')
+    check(code == 1 and 'FAIL: Libera.A failed. (log: ' in text and 'The editor exited with code 3.' in text, f'Unreal: a failed test fails the run: {text}')
+    bench.play([{'when': '.', 'out': unreal_log({'Libera.A': 'Success'})}])
+    code, text = bench.run(*arguments, '--filter', 'Libera.A')
+    check(code == 0, f'Unreal: one good test passes: {text}')
+    bench.play([{'when': '.', 'silent': True}])
+    code, text = bench.run(*arguments, '--filter', 'Libera.A')
+    check(code == 1 and 'never started its tests' in text, f'Unreal: an editor that writes no log is not judged by the last one: {text}')
+    bench.play([{'when': '.', 'out': []}])
+    code, text = bench.run(*arguments, '--filter', 'Benchmark.X')
+    check(code == 1 and 'never started its tests' in text, 'Unreal: a run without tests fails')
+    check("'measure' taken" in text and "'unreal' taken" in text and bench.locks_free(), f'Unreal: benchmarks take the measuring lock too, and both are free again: {text}')
+
+
+def link_folder(link: Path, target: Path) -> None:
+    if processes.WINDOWS:
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def unreal_staging(root: Path) -> None:
+    repo, project = root / 'repo', write(root / 'p/T.uproject')
+    source, target = repo / 'Runtime/Integrations/Unreal/LiberaRuntimeForUnreal', root / 'p/Plugins/LiberaRuntimeForUnreal'
+    write(source / 'LiberaRuntimeForUnreal.uplugin', 'plugin')
+    write(source / 'Source/a.cpp', 'new')
+    write(target / 'Binaries/keep.dll')
+    write(target / 'Source/gone.cpp')
+    bench = Bench(root / 'bench', 'stage-ue-plugin', [])
+    code, text = bench.run('--repo', repo, '--unreal-project', project)
+    staged = {path.relative_to(target).as_posix() for path in target.rglob('*') if path.is_file()}
+    check(code == 0 and staged == {'LiberaRuntimeForUnreal.uplugin', 'Source/a.cpp', 'Binaries/keep.dll', '.libera-core-source-path'}, f'Unreal staging: {staged} {text}')
+    check((target / '.libera-core-source-path').read_text() == str(repo / 'Runtime'), 'Unreal staging: the path of the sources')
+    copy, times = target / 'Source/a.cpp', (source / 'Source/a.cpp').stat()
+    write(copy, 'NEW')   # same size and time as the source: a second staging has no reason to touch it
+    os.utime(copy, ns=(times.st_atime_ns, times.st_mtime_ns))
+    write(source / 'Source/b.cpp')
+    bench.run('--repo', repo, '--unreal-project', project)
+    check((target / 'Source/b.cpp').is_file() and copy.read_text() == 'NEW', 'Unreal staging: an unchanged file stays as it is (incremental builds)')
+    files.remove_tree(target)
+    link_folder(target, source)
+    try:
+        code, text = bench.run('--repo', repo, '--unreal-project', project)
+        check(code == 1 and 'is a link' in text and (source / 'Source/a.cpp').is_file(), 'Unreal staging: a linked plugin is refused')
+    finally:
+        os.rmdir(target) if processes.WINDOWS else target.unlink()
+
+
+# --- .NET suites and fixtures ----------------------------------------------------------------------------------------
+def dotnet(root: Path) -> None:
+    program, output = write(root / 'bin' / TEST_PROGRAM), root / 'out'
+    bench = Bench(root / 'bench', 'run-dotnet-suites', [{'when': '--sequence', 'exit': 5}, {'when': '--budget', 'out': ['LIBERA-SKIP {tool:dxc} none']}])
+    variables = {'LIBERAFX_TEST_BIN': str(program.parent), 'LIBERAFX_PREVIEW_NATIVE_LIBRARY': 'native', 'LIBERAFX_NATIVE_TEST_LIBRARY': '',
+                 'LIBERAFX_CONVERTER_EXE': 'converter', 'LIBERAFX_DOTNET_JOBS': ''}
+    code, text = bench.run(output, '--sequence', '--budget', '--authored-quality', '--language-startup', '--shader-sdk', '--no-such-switch', **variables)
+    summary = (output / 'summary.txt').read_text().splitlines()
+    check(code == 1 and sorted(summary) == ['0 --authored-quality', '0 --budget', '0 --language-startup', '0 --shader-sdk', '1 --no-such-switch', '5 --sequence'],
+          f'.NET: the summary is {summary}')
+    check(re.search(r'failures:\n5 --sequence\n1 --no-such-switch\n$', text) is not None and 'skipped checks: 1\nbudget LIBERA-SKIP' in text, f'.NET: the end of the output: {text}')
+    calls = bench.calls()
+    check(sum('--sequence' in call['words'] for call in calls) == 2 and (output / 'sequence.parallel.log').is_file(), '.NET: a suite that failed in parallel runs again alone')
+    check([call['words'][2] for call in calls if '--language-startup' in call['words']] == ['ja', 'invalid', 'unsupported', 'save-failure'], '.NET: one process per startup fixture')
+    quality = bench.call('--authored-quality')
+    check(quality['words'][2:] == [str(output / 'data/authored-quality/output')] and quality['env'].get('LIBERAFX_DATA_ROOT') == str(output / 'data/authored-quality')
+          and quality['env'].get('LIBERAFX_NATIVE_TEST_LIBRARY') == 'native', f'.NET: a suite has its own folders: {quality}')
+    timed = {line.split()[1] for line in (output / 'times.txt').read_text().splitlines()}
+    check(timed == {'--authored-quality', '--language-startup', '--shader-sdk', '--budget', '--sequence'}, f'.NET: times.txt has {timed}')
+    code, text = bench.run(output, '--budget', **variables)
+    check(code == 0 and re.search(r'(?m)^failures:\s*\r?\nnone\s*$', text) is not None, f'.NET: a good run says so: {text}')
+    module = load('run-dotnet-suites')
+    suites = module.every_suite(module.known_switches())
+    check({'--budget', '--viewer-discovery', '--live-game-editor-ui'} <= suites and not {'--shader-sdk', '--all-documentation', '--real-rhi-fixtures', '--engine-parity'} & suites,
+          '.NET: a full run has the suites, not the writers and engine checks')
+
+
+def fixture_writers(root: Path) -> None:
+    program, output = write(root / 'bin' / TEST_PROGRAM), root / 'out'
+    bench = Bench(root / 'bench', 'regen-fixtures', [{'when': '--fluid-2d-fixtures', 'exit': 9}, {'when': '.', 'out': ['done', '   at System.X']}])
+    write(output / 'stale.txt')
+    variables = {'LIBERAFX_TEST_BIN': str(program.parent), 'LIBERAFX_DATA_ROOT': str(root / 'data'), 'LIBERAFX_UNREAL_TEST_BONE_PATH': ''}
+    code, text = bench.run(output, **variables)
+    check(code == 1 and '1 step(s) failed' in text and '  - --fluid-2d-fixtures f2d (exit 9)' in text, f'Fixtures: the failed step is named: {text[-400:]}')
+    check(not (output / 'stale.txt').exists() and 'at System' not in text, 'Fixtures: the folder is new, stack lines are not shown')
+    check(bench.call(f"--direct-draw-fixture {output / 'direct-ribbon.lfxp'}")['words'][-1] == 'ribbon', 'Fixtures: further arguments')
+    check(bench.call('--source-batch-contracts')['env'].get('LIBERAFX_UNREAL_TEST_BONE_PATH') == 'Root/pelvis/thigh_r/calf_r/foot_r'
+          and bench.call('--game-io')['env'].get('LIBERAFX_INSTANCE_GAMEIO_FIXTURES') == str(output / 'gameio'), 'Fixtures: the folder variables')
+    check(len(bench.calls()) == len(list((output / '_logs').iterdir())) > 60, 'Fixtures: a log per step')
+
+
+def main() -> int:
+    root = Path(tempfile.mkdtemp(prefix='liberafx-runners-', dir=paths.scratch_root()))
+    try:
+        for case in (godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers):
+            (root / case.__name__).mkdir()
+            case(root / case.__name__)
+    finally:
+        files.remove_tree(root, ignore_errors=True)
+    for failure in failures:
+        print(f'FAIL: {failure}')
+    if not failures:
+        print('OK: the runners of the engine, .NET and fixture suites, with a stand-in for every program they start.')
+    return 1 if failures else 0
+
+
+if __name__ == '__main__':
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors='backslashreplace')
+    sys.exit(main())

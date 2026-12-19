@@ -14,7 +14,7 @@ namespace LiberaFx.Unity.Editor
     /// #151 fix 2b (docs/design/cpu-particle-speed.md): a CPU Sprite Renderer with a GPU program draws through the GPU
     /// sprite chain. For each fixture the same live particles are drawn once on the GPU path and once on the CPU path
     /// and every quad instance (axes, position, normal direction, colour) and channels 4-19 must match within float
-    /// tolerance. Fixtures (LIBERAFX_CPU_SPRITE_GPU_FIXTURES = the regen-fixtures.sh root): the comparison fountain
+    /// tolerance. Fixtures (LIBERAFX_CPU_SPRITE_GPU_FIXTURES = the regen-fixtures.py root): the comparison fountain
     /// (Procedural Material), a CPU sprite composition (atlas flipbook, parts), a Direct Draw sprite and the
     /// CameraDustAhead sample (Normalized Age from CustomData). Then the fountain's per-frame time on both paths
     /// (TIMING lines). Exits the Editor (0 = pass).

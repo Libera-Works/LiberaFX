@@ -195,7 +195,7 @@ public interface IShaderBackend
 - **ブランチの片側だけで使う値をサンプル関数で選ばない。** 例：Unity のスプライトのフリップブックは、ピクセルプログラムを使わない側なので、テクスチャを直接読む（インタープリターを通さない）。
 - HLSL / GLSL の三項演算子は両側を評価するので、片側だけが正しい添字のバッファー読み取りは `if` に分ける。
 
-測り方：生成された Unity の `.compute` / シェーダーを Windows SDK の `fxc.exe /T cs_5_0 /O3`（ピクセルは `ps_5_0`）で単体でコンパイルし、時間と命令数を見る。エンジンでの数字は `run-unity-verifications.ps1` のウォームアップのログ（`LIBERA-WARMUP` の行）。
+測り方：生成された Unity の `.compute` / シェーダーを Windows SDK の `fxc.exe /T cs_5_0 /O3`（ピクセルは `ps_5_0`）で単体でコンパイルし、時間と命令数を見る。エンジンでの数字は `run-unity-verifications.py` のウォームアップのログ（`LIBERA-WARMUP` の行）。
 
 **FXC と DXC。** Unity は `#pragma use_dxc` がないシェーダーを D3D11 / D3D12 とも FXC でコンパイルする（Unreal は SM6 で DXC）。同じ生成コードを Windows SDK の `dxc.exe -O3`（`cs_6_0` / `ps_6_0`）で測ると、直す前のコードでも数秒だった（Sprite 1.7 秒、Fluid 2D `ApplyForces` 5.5 秒、`Simulate` 3.5 秒）。遅かったのは FXC で、上の決まりはその FXC で数秒にするためのもの。`#pragma use_dxc` は使わない（2026-12-15 に Unity 6.3 で確認）:
 

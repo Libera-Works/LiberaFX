@@ -4,7 +4,7 @@ Engine comparison (#144): Unity Particle System (Shuriken) fountain vs the LIBER
 1. Writes the fixtures (Tests --engine-comparison-fixtures): the sample package, its simulation variants and
    engine-fountain-spec.json, the values the Shuriken fountain is built from.
 2. Copies a prepared Unity project (Library included, so nothing reimports) to <WorkRoot>\unity, stages the
-   LIBERA FX package and the native DLL (stage-unity.ps1), and adds Tools\Benchmarks\Unity as
+   LIBERA FX package and the native DLL (stage-unity.py), and adds Tools\Benchmarks\Unity as
    Assets\LiberaFxBenchmarks.
 3. Runs LiberaFx.Benchmarks.Editor.LiberaShurikenComparison.Capture and/or .Timing in batch mode. Results:
    <WorkRoot>\results\unity-fountain-comparison.csv, unity-fountain-notes.txt, unity-fountain-frame180.png.
@@ -28,6 +28,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $NativeDll) { $NativeDll = Join-Path $repo 'Runtime\build-native\Release\liberafx_native.dll' }
+$python = if ($IsWindows) { 'python' } else { 'python3' }
 $env:LIBERAFX_PREVIEW_LOOPBACK_ONLY = '1'
 New-Item -ItemType Directory -Force $WorkRoot | Out-Null
 $fixtures = Join-Path $WorkRoot 'fixtures'
@@ -49,8 +50,8 @@ if (-not $SkipStage) {
         robocopy $TemplateProject $project /E /XD Temp Logs UserSettings /NFL /NDL /NJH /NJS | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
     }
-    & (Join-Path $repo '.agents\skills\liberafx-local-test-suites\scripts\stage-unity.ps1') -Repo $repo -UnityProject $project -NativeDll $NativeDll
-    if ($LASTEXITCODE) { throw 'stage-unity.ps1 failed.' }
+    & $python (Join-Path $repo '.agents/skills/liberafx-local-test-suites/scripts/stage-unity.py') --repo $repo --unity-project $project --native-dll $NativeDll
+    if ($LASTEXITCODE) { throw 'stage-unity.py failed.' }
     robocopy (Join-Path $PSScriptRoot 'Unity') (Join-Path $project 'Assets\LiberaFxBenchmarks') /E /PURGE /XF *.meta /NFL /NDL /NJH /NJS | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
 }
@@ -59,7 +60,6 @@ New-Item -ItemType Directory -Force $results | Out-Null
 $env:LIBERAFX_COMPARISON_FIXTURES = $fixtures
 $env:LIBERAFX_COMPARISON_OUTPUT = $results
 # Timings need a quiet machine (#269): wait until no other engine or build job runs, and keep new ones out until the end.
-$python = if ($IsWindows) { 'python' } else { 'python3' }
 $bridge = Join-Path $repo 'Tools/LiberaToolsBridge.py'
 $env:LIBERAFX_ENGINE_LOCK_OWNER_MEASURE = & $python $bridge lock-enter measure --owner-pid $PID --purpose 'Unity fountain comparison (timings)'
 if ($LASTEXITCODE) { throw 'No engine lock (the message is above).' }

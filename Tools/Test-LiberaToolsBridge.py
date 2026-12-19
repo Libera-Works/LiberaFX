@@ -1,7 +1,6 @@
-"""Checks what the scripts that are still PowerShell get from Tools/LiberaToolsBridge.py: captures, skips and a read Unreal log,
+"""Checks what the scripts that are still PowerShell get from Tools/LiberaToolsBridge.py: the captures, refused skips and a read Unreal log,
 as they read them. Without PowerShell nobody uses the bridge, and nothing is checked. The other commands: lock-* in
-Test-EngineLockSlots.py (case bridge) and Test-EngineLockCancel.py, no-crash-dialogs in Test-CrashDialogs.py, the Unity
-templates in Test-UnityLibraryTemplate.py."""
+Test-EngineLockSlots.py (case bridge) and Test-EngineLockCancel.py, no-crash-dialogs in Test-CrashDialogs.py."""
 import os
 import shutil
 import subprocess
@@ -25,23 +24,7 @@ SCRIPT = r'''
 param($python, $bridge, $work)
 $ErrorActionPreference = 'Stop'
 function Assert($Condition, $What) { if (-not $Condition) { throw "expected: $What" } }
-$env:LIBERAFX_TEST_CAPTURE_DIR = 'before'; $env:LIBERAFX_TEST_CAPTURES = $null
-$env:LIBERAFX_TEST_CAPTURE_DIR = & $python $bridge capture-open unity --test 'A.Run'
-Assert (-not $env:LIBERAFX_TEST_CAPTURE_DIR) 'with captures off no folder is given to the engine'
-$env:LIBERAFX_TEST_CAPTURES = "$work/captures"
-$folder = & $python $bridge capture-open unity --test 'A:Run'
-Assert (Test-Path "$work/captures/unity/A_Run") 'the capture folder is created'
-Set-Content "$folder/a.png" x
-& $python $bridge capture-complete $folder $(if ($false) { '--failed' })
-Assert (Test-Path $folder) 'a passed test keeps its folder'
-& $python $bridge capture-complete $folder $(if ($true) { '--failed' })
-Assert (Test-Path "$work/captures/unity/FAIL_A_Run") 'a failed one is renamed'
-$unreal = & $python $bridge capture-open unreal
-[void](New-Item -ItemType Directory "$unreal/Libera.C"); Set-Content "$unreal/Libera.C/a.png" x
-& $python $bridge capture-complete-all unreal --failed @(@())
-Assert (Test-Path "$unreal/Libera.C") 'no failed test'
-& $python $bridge capture-complete-all unreal --failed @('Libera.B', 'Libera.C')
-Assert (Test-Path "$unreal/FAIL_Libera.C") 'the failed test of a whole run'
+foreach ($folder in 'unity/A', 'unreal/FAIL_Libera.C') { [void](New-Item -ItemType Directory "$work/captures/$folder"); Set-Content "$work/captures/$folder/a.png" x }
 $rows = @(& $python $bridge capture-summary "$work/captures" | ConvertFrom-Json)
 Assert ($rows.Count -eq 2 -and $rows[0].Engine -eq 'unity' -and $rows[1].Images -eq 1 -and $rows[1].Failed -eq 1) "the summary: $rows"
 Assert (@(& $python $bridge capture-summary "$work/none" | ConvertFrom-Json).Count -eq 0) 'no captures, no rows'
@@ -54,11 +37,8 @@ Assert (($outcome.Problems -join "`n") -eq "Libera.C failed.`nThe editor exited 
 Assert ($outcome.Skipped[0].Reason -eq ('no ' + [char]0x708E + ' here')) 'text survives the code page of the console'
 $missing = & $python $bridge ue-log "$work/no.log" | ConvertFrom-Json
 Assert ($missing.Requested -eq -1 -and @($missing.Problems).Count -eq 1) 'a log that was not written is a failed run'
-$skip = & $python $bridge skips $log --test X | ConvertFrom-Json | Select-Object -First 1
-Assert ($skip.Test -eq 'Libera.B' -and $skip.Condition -eq 'gpu:sm5') "the skip: $skip"
-Assert ($null -eq (& $python $bridge skips "$work/no.log" --test X | ConvertFrom-Json | Select-Object -First 1)) 'no log, no skip'
 
-# As the runners ask: rows of their results in, the places of the refused ones out.
+# Rows in, the places of the refused ones out.
 $skips = @([pscustomobject]@{ Smoke = 'a'; Condition = 'argument:x' })
 $ask = { ConvertTo-Json -Compress @($skips | Select-Object @{ n = 'Test'; e = 'Smoke' }, Condition) | & $python $bridge unallowed-skips godot | ConvertFrom-Json }
 $env:LIBERAFX_REQUIRE_NO_SKIPS = $null
@@ -70,12 +50,6 @@ if ($allowed) { $skips = @([pscustomobject]@{ Smoke = $allowed.test.TrimEnd('*')
 $skips += [pscustomobject]@{ Smoke = 'manifest' }
 Assert ((@(& $ask | Where-Object { $null -ne $_ }) -join ',') -eq $(if ($allowed) { '1,2' } else { '0,1' })) 'allowed ones are left out, a row without a condition is refused'
 
-Assert ((& $python $bridge crash-note -1073741819) -eq 'crashed: exception 0xC0000005 (access violation)') 'a negative exit code'
-Assert (-not (& $python $bridge crash-note 1)) 'no crash'
-Assert (@(& $python $bridge unity-packages --editor '6000.0.99f1' | ConvertFrom-Json)[0].Name -eq 'com.unity.splines') 'the packages'
-Set-Content "$work/warmup.log" 'Failed to add object of type X'
-$check = & $python $bridge unity-check-warmup "$work/warmup.log" --project $work | ConvertFrom-Json
-Assert (-not $check.Template -and $check.Error) 'a project that was not seeded has no template to mark'
 $null = & $python $bridge lock-enter blender --owner-pid $PID --purpose x 2>&1
 Assert ($LASTEXITCODE -eq 1) 'an error ends with 1'
 '''

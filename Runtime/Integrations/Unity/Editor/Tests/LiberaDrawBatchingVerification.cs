@@ -16,7 +16,7 @@ namespace LiberaFx.Unity.Editor
     /// the batch uploads) and compositions (default material, atlas flipbook, parts) play in play mode (fixed 60 fps
     /// game time). Checks: the shared simulation draws batches holding every fountain and composition; the picture with
     /// batching on equals the picture of the same particles with batching off (time stopped: each effect alone), and the
-    /// batches return when it is switched on again. Fixtures: LIBERAFX_DRAW_BATCHING_FIXTURES = the regen-fixtures.sh root.
+    /// batches return when it is switched on again. Fixtures: LIBERAFX_DRAW_BATCHING_FIXTURES = the regen-fixtures.py root.
     /// Run LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]

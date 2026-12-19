@@ -664,19 +664,6 @@ function Expand-Arguments([object[]] $Run, [hashtable] $Values, [string] $Suite)
 
 function ConvertTo-ForwardSlash([string] $Path) { if ($Path) { $Path -replace '\\', '/' } else { $Path } }
 
-function Resolve-Bash {
-    if ($IsWindows) {
-        $git = Get-Command git -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($git) {
-            $root = Split-Path (Split-Path $git.Source)
-            foreach ($candidate in @((Join-Path $root 'bin\bash.exe'), (Join-Path $root 'usr\bin\bash.exe'))) {
-                if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
-            }
-        }
-    }
-    'bash'
-}
-
 $placeholderParameters = @{
     ueProject = '-UnrealProject'; ueProjectName = '-UnrealProject'; ueEngineRoot = '-UnrealEngineRoot'
     godotExe = '-GodotExe'; godotBuildDir = '-GodotBuildDir'; unityExe = '-UnityExe'; unityProject = '-UnityProject'
@@ -703,7 +690,7 @@ function New-Placeholders {
     $values = @{
         repo = $repository; work = $work; bin = Join-Path $work 'bin'; nativeBuild = $nativeBuild; native = $native
         fixtures = if ($Fixtures) { [IO.Path]::GetFullPath($Fixtures) } else { Join-Path $work 'fixtures' }
-        bash = Resolve-Bash; python = $python; pwsh = (Get-Process -Id $PID).Path
+        python = $python; pwsh = (Get-Process -Id $PID).Path
         ueEngineRoot = $UnrealEngineRoot; ueProject = $UnrealProject
         ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
         godotExe = $GodotExe; godotBuildDir = $GodotBuildDir; unityExe = $UnityExe; unityProject = $UnityProject
@@ -735,7 +722,7 @@ function Expand-Text([string] $Text, [hashtable] $Values, [string] $Suite) {
 # --- Listing -------------------------------------------------------------------------------
 $display = @{ repo = '.'; work = '<work>'; bin = '<work>/bin'; nativeBuild = '<work>/native'; native = '<native-dll>'
     fixtures = if ($Fixtures) { ConvertTo-ForwardSlash $Fixtures } else { '<work>/fixtures' }
-    bash = 'bash'; python = 'python'; pwsh = 'pwsh'; ueEngineRoot = (ConvertTo-ForwardSlash $UnrealEngineRoot)
+    python = 'python'; pwsh = 'pwsh'; ueEngineRoot = (ConvertTo-ForwardSlash $UnrealEngineRoot)
     ueProject = (ConvertTo-ForwardSlash $UnrealProject); ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
     godotExe = (ConvertTo-ForwardSlash $GodotExe); godotBuildDir = (ConvertTo-ForwardSlash $GodotBuildDir)
     unityExe = (ConvertTo-ForwardSlash $UnityExe); unityProject = (ConvertTo-ForwardSlash $UnityProject)
@@ -1044,7 +1031,7 @@ foreach ($suite in $selected) {
     }
 }
 foreach ($suite in @($skipReason.Keys)) { $willRun[$suite] = $false }
-# regen-fixtures.sh deletes its output folder first, so a regeneration never writes into -Fixtures.
+# regen-fixtures.py deletes its output folder first, so a regeneration never writes into -Fixtures.
 if ($willRun['fixtures-regen'] -and $Fixtures) {
     $values.fixtures = ConvertTo-ForwardSlash (Join-Path $values.work 'fixtures')
     Write-Host "Fixtures are regenerated, so -Fixtures is ignored; using $($values.fixtures)" -ForegroundColor Yellow

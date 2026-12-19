@@ -11,7 +11,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
-// #279: saves an image an automation test read back as PNG, only in a full engine run. run-ue-tests.ps1 sets
+// #279: saves an image an automation test read back as PNG, only in a full engine run. run-ue-tests.py sets
 // LIBERAFX_TEST_CAPTURE_DIR (from Select-Tests -Run -IncludeEngines); unset, every call returns at once and the test
 // runs exactly as before. Files go to <dir>/<test path>/<name>.png: the first image of a name, and <name>_last.png,
 // overwritten by every later one (a polling loop keeps two images, the last being the one a failure saw). Benchmark

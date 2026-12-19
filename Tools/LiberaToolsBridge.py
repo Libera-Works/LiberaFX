@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 
-from liberatools import crash_dialogs, engine_lock, test_captures, test_skips, ue_automation_log, unity_template
+from liberatools import crash_dialogs, engine_lock, test_captures, test_skips, ue_automation_log
 
 
 def say(text: str) -> None:
@@ -42,29 +42,8 @@ def no_crash_dialogs(options) -> None:
     crash_dialogs.disable_crash_dialogs(options.pid)
 
 
-def crash_note(options) -> None:
-    print(crash_dialogs.crash_note(options.exit_code))
-
-
-def capture_open(options) -> None:
-    """Prints the folder, an empty line when captures are off."""
-    print(test_captures.open_capture(options.engine, options.test) or '')
-
-
-def capture_complete(options) -> None:
-    test_captures.complete_capture(options.folder, options.failed)
-
-
-def capture_complete_all(options) -> None:
-    test_captures.complete_all(options.engine, options.failed)
-
-
 def capture_summary(options) -> None:
     show(test_captures.capture_summary(options.root))
-
-
-def skips(options) -> None:
-    show(skip_rows(test_skips.find_skips(test_skips.read_log(options.log), options.test) if options.log.is_file() else []))
 
 
 def unallowed_skips(options) -> None:
@@ -81,21 +60,6 @@ def ue_log(options) -> None:
     show({**row, 'Completed': len(outcome.completed), 'Skipped': skip_rows(outcome.skipped)})
 
 
-def unity_seed(options) -> None:
-    unity_template.seed_project(options.unity_exe, options.repo, options.project, options.native_dll, options.rebuild, options.max_age_days)
-
-
-def unity_packages(options) -> None:
-    show([{'Name': name, 'Version': version} for name, version in unity_template.added_packages(options.editor).items()])
-
-
-def unity_check_warmup(options) -> None:
-    """After a warm-up: when the project came from a template and its import logged errors, marks the template broken."""
-    errors = unity_template.import_errors(options.log)
-    template = unity_template.mark_broken(options.project, errors) if errors else ''
-    show({'Template': template, 'Error': errors[0] if errors else ''})
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(required=True)
@@ -106,24 +70,14 @@ def main() -> int:
         for names, settings in arguments:
             sub.add_argument(*names.split(), **settings)
     owner = ('--owner-pid', {'type': int, 'required': True})
-    engine, test, log = ('engine', {}), ('--test', {'default': ''}), ('log', {'type': Path})
-    project, exit_code = ('--project', {'type': Path, 'required': True}), {'type': int, 'default': 0}
+    engine = ('engine', {})
     command('lock-enter', lock_enter, engine, owner, ('--purpose', {'required': True}))
     command('lock-exit', lock_exit, engine, owner)
     command('lock-stop-waiters', lock_stop_waiters, ('pid', {'type': int, 'nargs': '+'}))
     command('no-crash-dialogs', no_crash_dialogs, ('--pid', {'type': int, 'required': True}))
-    command('crash-note', crash_note, ('exit_code', {'type': int}))
-    command('capture-open', capture_open, engine, test)
-    command('capture-complete', capture_complete, ('folder', {'type': Path}), ('--failed', {'action': 'store_true'}))
-    command('capture-complete-all', capture_complete_all, engine, ('--failed', {'nargs': '*', 'default': []}))
     command('capture-summary', capture_summary, ('root', {'type': Path}))
-    command('skips', skips, log, test)
     command('unallowed-skips', unallowed_skips, engine)
-    command('ue-log', ue_log, log, ('--exit-code', exit_code))
-    command('unity-seed', unity_seed, project, ('--unity-exe', {'type': Path, 'required': True}), ('--repo', {'type': Path, 'required': True}),
-            ('--native-dll', {'default': ''}), ('--rebuild', {'action': 'store_true'}), ('--max-age-days', {'type': float, 'default': 7}))
-    command('unity-packages', unity_packages, ('--editor', {'default': ''}))
-    command('unity-check-warmup', unity_check_warmup, project, log)
+    command('ue-log', ue_log, ('log', {'type': Path}), ('--exit-code', {'type': int, 'default': 0}))
     options = parser.parse_args()
     try:
         options.run(options)

@@ -10,7 +10,7 @@
 #include "Misc/Paths.h"
 
 // #280 loud skips: a test that cannot run its body logs "LIBERA-SKIP [<test>] {<condition>} <reason>" as a warning and
-// returns. run-ue-tests.ps1 lists every skip by name (test_skips.py), and a Select-Tests engine run fails on a skip
+// returns. run-ue-tests.py lists every skip by name (test_skips.py), and a Select-Tests engine run fails on a skip
 // that Tools/test-skip-allowlist.json does not name. Never return success without running the body any other way.
 // Use: if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaFooFixture="), path)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaFooFixture"));
 namespace LiberaTestSkip
@@ -22,13 +22,13 @@ namespace LiberaTestSkip
         return true;
     }
 
-    // A fixture argument the runner did not pass (run-ue-tests.ps1 passes every fixture argument).
+    // A fixture argument the runner did not pass (run-ue-tests.py passes every fixture argument).
     inline bool MissingArgument(FAutomationTestBase& test, const TCHAR* argument)
     {
         return Skip(test, FString(TEXT("argument:")) + argument, FString::Printf(TEXT("needs -%s=<path>"), argument));
     }
 
-    // A check that only means something across an editor restart (#280): run-ue-tests.ps1 runs it in two fresh editor
+    // A check that only means something across an editor restart (#280): run-ue-tests.py runs it in two fresh editor
     // processes after the main run, step "write" then step "read", both with -LiberaTwoStepWorkRoot=<dir> under its
     // output. In the main run the test skips with {two-step:<step>}; the runner lists that skip and runs the step.
     inline bool TwoStep(FAutomationTestBase& test, const TCHAR* step)

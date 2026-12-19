@@ -50,7 +50,7 @@
 //    the built-in surface (unlit vertex colour) into the slot, never into the scene; the same checks as the sprites.
 //  - #132 In Use: with the Distortion slot switched to clearMode InUse, the Engine Material sprites' Add draws
 //    accumulate in the view's kept texture across captures; after Stop the slot is cleared once and the composite stops.
-// Fixtures: `CommentImageSmokeTests --render-target-fixtures <dir>` (run-ue-tests.ps1: -LiberaRenderTargetFixtures);
+// Fixtures: `CommentImageSmokeTests --render-target-fixtures <dir>` (run-ue-tests.py: -LiberaRenderTargetFixtures);
 // -LiberaRenderTargetOutput=<dir> saves the captures and slot textures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRenderTargetTest, "Libera.Runtime.RenderTargets",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

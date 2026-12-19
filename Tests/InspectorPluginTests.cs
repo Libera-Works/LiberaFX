@@ -370,7 +370,7 @@ internal static class InspectorPluginTests
         var hsv = Environment.GetEnvironmentVariable("LIBERAFX_INSPECTOR_HSV_PACKAGE");
         if (string.IsNullOrEmpty(rgb) || string.IsNullOrEmpty(hsv))
             throw new InvalidOperationException("Set absolute LIBERAFX_INSPECTOR_RGB_PACKAGE and LIBERAFX_INSPECTOR_HSV_PACKAGE to builds of " +
-                "Samples/Inspector.ColorRgb and Samples/Inspector.ColorHsv (run-dotnet-suites.sh builds them).");
+                "Samples/Inspector.ColorRgb and Samples/Inspector.ColorHsv (run-dotnet-suites.py builds them).");
         foreach (var package in new[] { rgb, hsv })
             if (!Path.IsPathFullyQualified(package) || !File.Exists(Path.Combine(package, "liberafx-inspector.json")))
                 throw new ArgumentException($"An absolute independently built sample package is required: {package}");

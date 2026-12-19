@@ -12,9 +12,12 @@ Tools/liberatools/        the shared logic, one package, no command line of its 
   files.py                copy and delete big trees, read-only, long paths (a branch per system)
   crash_dialogs.py        no Windows crash dialog; the name of a crash     (a branch per system)
   engine_lock.py          slots, the measure lock, stale locks
+  engine_run.py           what the runners share: which tests, a process with a time limit, results  (stage 2)
+  unity_project.py        the Unity project: editor version, packages, staging the package           (stage 2)
   test_captures.py, test_skips.py, ue_automation_log.py, unity_template.py
 Tools/<Verb-Name>.py      thin commands; they keep the name of the script they replace
 Tools/Test-<Name>.py      the checks, also under their old names
+.agents/skills/liberafx-local-test-suites/scripts/<name>.py   the suite runners and staging commands  (stage 2)
 Tools/LiberaToolsBridge.py  for the scripts that are still PowerShell; deleted with the last of them
 ```
 
@@ -60,6 +63,27 @@ stage deletes the bridge commands nobody calls any more.
 steps under one lock are separated by `--then`; a step runs only when the one before ended with 0. A timing in the local CI is still written as
 PowerShell text (`measure -Run`); the CI starts `pwsh -Command` itself until stage 4.
 
+## Stage 2: the suite runners
+
+`regen-fixtures`, `run-dotnet-suites`, `run-godot-smokes`, `run-ue-tests`, `run-unity-verifications`, `stage-unity` and `stage-ue-plugin` keep
+their names and places; options are `--lower-case` (`-TestBin` is `--test-bin`). The files others read keep their form: `results.json` (Godot,
+Unity), `dotnet-results/summary.txt` and `times.txt`, the Unreal logs, and the lines the suites' patterns look for.
+
+- Every process of a runner starts in `engine_run.start`. `Tools/Test-EngineRunners.py` puts a small program in its place and checks the arguments,
+  variables, results, exit codes, time limits and staged files without an engine.
+- More arguments for the Unreal editor stand after `--`. Unreal puts the quotes around values with spaces back itself, so a plain argument list is enough.
+- Trees are copied in Python on every system: `files.copy_tree` for a whole new copy, `files.sync_tree` where only what changed may be touched
+  (a staged package or plugin, so that imports and builds stay incremental).
+- Changed on purpose: `run-dotnet-suites` ends with 1 when a suite failed (it ended with 0 and only said so); `run-ue-tests` deletes the log of an
+  earlier run first, so an editor that never started cannot pass by it.
+- `LiberaShaderWarmup.cs` still names the old runner in a comment: its text is part of the Unity template's hash, so correct it with its next real change.
+- Still PowerShell, called by these scripts or the suites: `CreateRibbonSmokeFixture.ps1` and `RunGpuCanonical.ps1` (stage 5).
+
+## Noted for stage 4
+
+A running CI runner keeps its own scripts in memory but loads others from the checkout that a landing moves forward, so a landing that changes or
+deletes the CI's own files breaks it. The runner has to notice that its files changed and start itself again between two candidates, with a test.
+
 ## The lock and older checkouts
 
 Old checkouts and a running local CI use `EngineLock.psm1` for some time. The folder, the file names, the fields of the record (`pid`,
@@ -72,4 +96,5 @@ id), and a stale file is read once more directly before it is deleted, because a
 
 ## Linux and macOS
 
-The branches for process start times, process trees, the Unity Hub folder and signals are written but have run on Windows only.
+The branches for process start times, processor time, process trees, the Unity Hub folder, signals, and the names of libraries, programs and the Unreal
+editor are written but have run on Windows only.

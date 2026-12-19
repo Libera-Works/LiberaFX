@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from liberatools import files, paths, processes, unity_template as templates
+from liberatools import files, paths, processes, unity_project, unity_template as templates
 
 # An editor with no Hub install: the package list is the splines package alone, so the test runs on any machine.
 EDITOR = '6000.0.99f1'
@@ -34,7 +34,7 @@ def run(root: Path) -> None:
     check(templates.editor_version(Path('C:/Program Files/Unity/Hub/Editor/6000.3.30f1/Editor/Unity.exe')) == '6000.3.30f1', 'Editor version from a Hub path.')
     check(templates.editor_version(Path(sys.executable)) == '', 'A program that is no Unity has no editor version.')
     if processes.WINDOWS:
-        version = templates._product_version(Path(sys.executable))
+        version = unity_project._product_version(Path(sys.executable))
         check(version.startswith('3.'), f'The product version in a program file is read ({version}).')
     template, reason = templates.find_template(EDITOR)
     check(template is None and reason == 'no template yet', f'Reason without a template: {reason}')

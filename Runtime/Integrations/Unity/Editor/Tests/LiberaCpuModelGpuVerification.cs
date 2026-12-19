@@ -15,7 +15,7 @@ namespace LiberaFx.Unity.Editor
     /// vertex, and the custom UV (the last free channel) must carry the CPU path's _LiberaCustomData, 4 values as they
     /// are. (2) Mirrors: Direct Draw cubes placed with a mirroring Draw Matrix or Render Graph scale draw outside-in (a
     /// two-sided material colours front faces red, back faces green). Fixtures: LIBERAFX_CPU_MODEL_GPU_FIXTURES = the
-    /// regen-fixtures.sh root. Exits the Editor (0 = pass).
+    /// regen-fixtures.py root. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaCpuModelGpuVerification
     {

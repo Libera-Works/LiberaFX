@@ -1,11 +1,17 @@
 """Big folder trees: copying and deleting them on every system, with read-only files and long paths."""
 import concurrent.futures
+import fnmatch
 import os
 import shutil
 import stat
 from pathlib import Path
 
 from .processes import WINDOWS
+
+
+def full_path(text: str) -> Path:
+    """An argument as an absolute path with this system's separators, without .. (the engines' own paths are compared with it)."""
+    return Path(os.path.abspath(text))
 
 
 def long_path(path: Path) -> str:
@@ -60,3 +66,46 @@ def copy_tree(source: Path, target: Path, skip: tuple[str, ...] = (), workers: i
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         for _ in pool.map(copy, files, chunksize=64):
             pass   # raises what a copy raised
+
+
+def sync_tree(source: Path, target: Path, skip_folders: tuple[str, ...] = (), skip_files: tuple[str, ...] = (), purge: bool = False) -> None:
+    """Brings the target up to date with the source: copies only what differs in size or time, so that a build or an import of
+    the target stays incremental. purge also deletes what the source does not have. Folders and files whose name (or pattern)
+    is in skip_* are left alone on both sides."""
+    start, end = long_path(source), long_path(target)
+
+    def skipped(name: str, patterns: tuple[str, ...]) -> bool:
+        return any(fnmatch.fnmatch(name, pattern) for pattern in patterns)
+
+    def sync(here: str, there: str) -> None:
+        os.makedirs(there, exist_ok=True)
+        wanted = {os.path.normcase(item.name): item for item in os.scandir(here)
+                  if not skipped(item.name, skip_folders if item.is_dir() else skip_files)}
+        present = {os.path.normcase(item.name): item for item in os.scandir(there)}
+        for key, old in present.items():
+            new = wanted.get(key)
+            if new and new.is_dir() == old.is_dir() or not new and not purge or skipped(old.name, skip_folders if old.is_dir() else skip_files):
+                continue
+            remove_tree(Path(old.path)) if old.is_dir() else remove_file(old.path)
+            removed.add(old.path)
+        for key, new in wanted.items():
+            copy = os.path.join(there, new.name)
+            if new.is_dir():
+                sync(new.path, copy)
+                continue
+            old, now = present.get(key), new.stat()
+            if old and old.path not in removed:
+                before = old.stat()
+                if before.st_size == now.st_size and abs(before.st_mtime_ns - now.st_mtime_ns) < 1000:
+                    continue
+                os.chmod(old.path, stat.S_IRUSR | stat.S_IWUSR)
+            shutil.copyfile(new.path, copy)
+            os.utime(copy, ns=(now.st_atime_ns, now.st_mtime_ns))
+    removed: set[str] = set()
+    sync(start, end)
+
+
+def remove_file(path: Path | str) -> None:
+    """Deletes a file, a read-only one too."""
+    os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+    os.remove(path)

@@ -223,7 +223,7 @@ The Unreal side is the `LiberaEngineComparison` plugin (`Tools/Benchmarks/Unreal
 - `Benchmark.LiberaComparison.Niagara.CreateAssets` (`-LiberaComparisonSpawnRates=<1k rate>,<10k rate>`, from `engine-fountain-spec.json`): saves `/Game/LiberaComparison/NS_LiberaFountain_*` into the project.
 - `Benchmark.LiberaComparison.Fountain.Timing`, `.Lifecycle`, `.Instances` and `.Capture` (`-LiberaComparisonFixtures=<Tests --engine-comparison-fixtures output>`, `-LiberaComparisonOutput=<dir>`): need the assets above; write CSVs and the side-by-side picture.
 
-They are measurements, not correctness checks, so the automatic Unreal run leaves them out: `run-ue-tests.ps1` and `Tools/Select-Tests.ps1` filter with `StartsWith:Libera`, which matches `Libera.*` only. The engine behaviour they touch is covered by the `Libera.*` tests.
+They are measurements, not correctness checks, so the automatic Unreal run leaves them out: `run-ue-tests.py` and `Tools/Select-Tests.ps1` filter with `StartsWith:Libera`, which matches `Libera.*` only. The engine behaviour they touch is covered by the `Libera.*` tests.
 
 ### Unity: Particle System (Shuriken)
 
@@ -234,7 +234,7 @@ pwsh -NoProfile -File Tools/Benchmarks/Run-UnityFountainComparison.ps1 -WorkRoot
   -UnityExe "<Unity 6000.3>\Editor\Unity.exe" -TemplateProject <prepared URP project> [-Mode capture|timing|both]
 ```
 
-The script writes the fixtures, copies the prepared project (with its Library), stages the package and the native DLL with `stage-unity.ps1`, and adds `Tools/Benchmarks/Unity` as `Assets/LiberaFxBenchmarks`. It then runs `LiberaFx.Benchmarks.Editor.LiberaShurikenComparison.Capture` and `.Timing` in batch mode with `-force-d3d11`. `LIBERAFX_COMPARISON_QUICK=1` shrinks every loop into a functional smoke whose numbers are not results.
+The script writes the fixtures, copies the prepared project (with its Library), stages the package and the native DLL with `stage-unity.py`, and adds `Tools/Benchmarks/Unity` as `Assets/LiberaFxBenchmarks`. It then runs `LiberaFx.Benchmarks.Editor.LiberaShurikenComparison.Capture` and `.Timing` in batch mode with `-force-d3d11`. `LIBERAFX_COMPARISON_QUICK=1` shrinks every loop into a functional smoke whose numbers are not results.
 
 Module mapping (sample node → Shuriken):
 
@@ -1005,7 +1005,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     summaries were re-recorded; a few CPU samples keep 2-4 more particles at t = 2-3 s). A Signal timeline key exactly
     on a frame boundary can fire one step later, because its Delay seconds are binary32 (`float(2/60)` is 1.7 ns after
     `2/60`). Open question for stage 5: convert key times to ticks at lowering, or compare elapsed time as float.
-  - .NET: 119 smoke suites pass (full `run-dotnet-suites.sh`), including `--past-assets`.
+  - .NET: 119 smoke suites pass (full `run-dotnet-suites.py`), including `--past-assets`.
   - Speed (quick run, 1 host, 10k particles, machine busy with another build): CpuFountain interpreter 7.8 ms against
     10.5 ms before; automatic mode is the same 7.8 ms because the batch path is off (0.38 ms before, stage 4).
     CpuMatrix 15.0 ms against 54.0 ms (41.5 ms quiet) before.

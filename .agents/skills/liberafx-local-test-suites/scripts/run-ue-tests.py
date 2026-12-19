@@ -1,0 +1,239 @@
+"""Runs the Unreal automation of LIBERA FX with every fixture argument mapped. Fixtures come from regen-fixtures.
+
+  python run-ue-tests.py --project <project>.uproject --fixtures <regen-fixtures output> --output <work folder>
+      [--engine <Unreal folder>] [--filter StartsWith:Libera] [--debug-preview engine|text] [-- <more editor arguments>]
+
+The default filter "StartsWith:Libera" (Unreal appends the dot) is every product test, Libera.*. A plain filter is a
+case-insensitive substring match, so a bare "Libera" also picked up the manual LiberaComparison.* benchmarks (when that
+plugin is junctioned in) and unrelated engine tests whose names contain "deliberate".
+Exit code 0 only when the log shows every matched test completed, none failed and the editor did not crash
+(Tools/liberatools/ue_automation_log.py), so Select-Tests and batch runs cannot pass a crashed run."""
+import argparse
+import dataclasses
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
+from liberatools import crash_dialogs, engine_lock, engine_run, files, processes, test_captures, test_skips, ue_automation_log
+from liberatools.engine_run import Exit
+
+DEFAULT_ENGINE = 'C:/Program Files/Epic Games/UE_5.9' if processes.WINDOWS else None
+EDITOR = 'Win64/UnrealEditor-Cmd.exe' if processes.WINDOWS else 'Mac/UnrealEditor-Cmd' if processes.MAC else 'Linux/UnrealEditor-Cmd'
+
+# Every fixture argument, with its file or folder in the output of regen-fixtures.
+FIXTURES = {
+    'LiberaParticleSpriteFixtures': 'particle-sprite',
+    'LiberaOpaqueBatchFixture': 'rhi/OpaqueBatch.lfxp',
+    'LiberaRibbonFixture': 'rhi/Ribbon.lfxp',
+    'LiberaCpuParticleFixture': 'cpu/cpu-particles-render.lfxp',
+    'LiberaDebugTextFixture': 'preview/text-preview.lfxp',   # LiveDisconnect; so one run covers it and EngineAssetPreview
+    'LiberaDebugDistributionFixture': 'preview/distribution.lfxp',
+    'LiberaDebuggerFixture': 'lifecycle',
+    'LiberaLifecycleFixture': 'lifecycle',
+    'LiberaQualityFixture': 'quality',
+    'LiberaLiveFixture': 'live',
+    'LiberaModelDrawFixture': 'model-draw',
+    'LiberaProceduralFixtures': 'procedural',
+    'LiberaParticleMaterialFixtures': 'pm',
+    'LiberaInstanceGameIoFixture': 'gameio/InstanceGameIo.lfxp',
+    'LiberaSignalValueFixture': 'gameio/SignalValueGameIo.lfxp',
+    'LiberaGpuModelFixture': 'gpu-model.lfxp',
+    'LiberaGpuParticleSortFixture': 'gpu-particle-sort.json',
+    'LiberaGpuProceduralModelFixture': 'gpu-procedural-model.lfxp',
+    'LiberaDrivenModelMaterialFixture': 'driven-gpu-model.lfxp',
+    'LiberaDirectModelFixture': 'direct-model.lfxp',
+    'LiberaDirectRibbonFixture': 'direct-ribbon.lfxp',
+    'LiberaCpuSpriteParityPackage': 'comparison/engine-fountain-sim-1k.lfxp',
+    'LiberaMetaballFixtures': 'metaball',
+    'LiberaGpuConstraintFixtures': 'gpu-constraint',
+    'LiberaFluidFixtures': 'f2d',
+    'LiberaFluidSamples': 'samples',
+    'LiberaThreadFixture': 'batch',
+    'LiberaWorldFieldFixtures': 'wf',
+    'LiberaUnitsFixtures': 'units',
+    'LiberaPostProcessFixtures': 'pp',
+    'LiberaRenderTargetFixtures': 'rt',
+    'LiberaDrawOrderFixtures': 'draw-order',
+    'LiberaEffectNodeFixtures': 'effect-node',
+    'LiberaEmitterDeltaFixtures': 'emitter-delta',
+    'LiberaGpuModulesFixtures': 'gpu-modules',
+    'LiberaMovingHomeFixtures': 'moving-home',
+    'LiberaSpawnTimingFixtures': 'spawn-timing',
+    'LiberaFinishFixtures': 'finish',
+    'LiberaFixedStepFixtures': 'fixed-step',
+    'LiberaSharedChandelierFixtures': 'shared-chandelier',
+    'LiberaEngineContentFixtures': 'engine-content',
+    'LiberaReferenceFixtures': 'samples',
+    'LiberaSceneDepthFixtures': 'sd',
+    'LiberaTopologyFixtures': 'topo',
+    'LiberaPointSetFixtures': 'point-set',
+    'LiberaMorphColorFixtures': 'morph',
+    'LiberaVisualCheckFixtures': 'visual-check',
+    # #280: tests that skipped (and so never ran) because no run passed their fixture.
+    'LiberaBillboardFixture': 'billboard/moving-camera.lfxp',
+    'LiberaSignalTimelineFixtures': 'timeline',
+    'LiberaSpawnableFixture': 'fireworks/Fireworks.lfxp',
+    'LiberaSpawnableGameIoFixture': 'adapter/GameIo.lfxp',
+    'LiberaSpawnableGpuFixture': 'spawnable/spawnable.gpu.lfxp',
+    'LiberaSpawnableRootGpuFixture': 'adapter/RootGpu.lfxp',
+    'LiberaFluid3DSamples': 'samples',
+    'LiberaSharedFixture': 'cpu/cpu-particles-render.lfxp',
+    'LiberaSkeletalFixture': 'skeletal/UnrealAnimatedSkeletalSpaces.lfxp',
+}
+# Where tests write, in the work folder.
+OUTPUTS = {
+    'LiberaRealRenderOutput': 'rr',
+    'LiberaLiveSessionRoot': 'live',
+    'LiberaProceduralOutput': 'proc',
+    'LiberaParticleMaterialOutput': 'pm',
+    'LiberaMetaballOutput': 'metaball',
+    'LiberaVisualCheckOutput': 'visual',
+}
+# The engine's tutorial mannequin and its walk clip; regen-fixtures binds the skeletal fixture to the same bone path.
+MANNEQUIN = {
+    'LiberaSkeletalMesh': '/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP',
+    'LiberaSkeletalAnimation': '/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd.Tutorial_Walk_Fwd',
+    'LiberaSkeletalBone': 'Root/pelvis/thigh_r/calf_r/foot_r',
+}
+
+
+@dataclasses.dataclass
+class Run:
+    log: Path
+    ended: Exit
+    outcome: ue_automation_log.Outcome
+
+
+def editor_arguments(options: argparse.Namespace) -> list[str]:
+    def values(table: dict[str, object]) -> list[str]:
+        return [f'-{name}={value}' for name, value in table.items()]
+    return [
+        str(options.project), *(['-d3d12'] if processes.WINDOWS else []), '-unattended', '-nopause', '-nosplash',
+        # -RenderOffscreen: Slate renders into offscreen textures and makes no OS windows, so a run never takes the focus or
+        # the mouse from the person at the machine (Libera.Editor.Preview.* opens and raises a preview tab window). The editor
+        # still renders and reads back pixels. bThrottleCPUWhenNotForeground=False: the editor is never in the foreground
+        # here, so it must not slow its ticks down for that.
+        '-RenderOffscreen',
+        '-ini:EditorPerProjectUserSettings:[/Script/UnrealEd.EditorPerformanceSettings]:bThrottleCPUWhenNotForeground=False',
+        *values({name: options.fixtures / place for name, place in FIXTURES.items()}),
+        *values({'LiberaDebugFixture': options.fixtures / f'preview/{options.debug_preview}-preview.lfxp'}),
+        *values({name: options.output / place for name, place in OUTPUTS.items()}),
+        *values(MANNEQUIN),
+        # DrawOrder, RenderViews and LodViews (incl. #236 off cards, #231 GPU Stop) check real pixels on the real RHI; without
+        # it they skip that part, so the runner always passes it.
+        '-LiberaDrawOrderPixels',
+        # The project is the dedicated verification copy, so Libera.Editor.Resources.Identity may register it or keep the
+        # identity it was copied with (the adapter never decides that on its own).
+        '-LiberaInitializeResourceProject',
+        *values({'LiberaResourceProject': options.project, 'LiberaModelDrawVerificationProject': options.project}),
+        *options.extra]
+
+
+def run_editor(options: argparse.Namespace, tests: str, log: Path, more: list[str]) -> Run:
+    """One editor process with the tests that match. Unreal puts the quotes back that its own parser needs around a value
+    with spaces."""
+    command = [str(options.engine / 'Engine/Binaries' / EDITOR), *editor_arguments(options), f'-abslog={log}', *more,
+               f'-ExecCmds=Automation RunTests {tests}; Quit']
+    # #279: in a full engine run the tests' read-back images go to <captures>/unreal/<test path> (LiberaTestCapture.h adds the
+    # test; Benchmark tests never capture).
+    captures = engine_run.capture_variable(test_captures.open_capture(options.capture_name))
+    log.unlink(missing_ok=True)   # an editor that cannot start must not be judged by the log of an earlier run
+    ended = engine_run.wait(engine_run.start(command, env=engine_run.environment(captures)), 0)
+    lines = test_skips.read_log(log) if log.is_file() else []
+    return Run(log, ended, ue_automation_log.read_automation_log(lines, ended.code))
+
+
+def two_step_runs(options: argparse.Namespace, first: Run) -> list[Run]:
+    """#280: a check that must survive an editor restart (a saved package reloads, an editor setting persists) skips in the
+    main run with {two-step:write|read|write+read}. Step "write" runs those tests in a fresh editor with an empty work root,
+    step "read" in another one reading what it left. Both use -UserDir under the work root, so the editor config they write is
+    the work root's, never the project's."""
+    waiting = [skip for skip in first.outcome.skipped if is_two_step(skip)]
+    if not waiting:
+        return []
+    work = engine_run.new_folder(options.output / 'two-step')
+    (work / 'user').mkdir()
+    runs = []
+    for step in ('write', 'read'):
+        tests = [skip.test for skip in waiting if step in skip.condition.partition(':')[2].split('+')]
+        if not tests:
+            continue
+        more = [f'-LiberaTwoStepWorkRoot={work}', f'-LiberaTwoStep={step}', f"-UserDir={work / 'user'}"]
+        if step == 'read':
+            more += ['-LiberaGpuExpectedMaterial=builtin:default-sprite-additive', '-LiberaGpuExpectedSizeScale=100']
+        runs.append(run_editor(options, '+'.join(tests), options.output / f'ue-two-step-{step}.log', more))
+    return runs
+
+
+def is_two_step(skip: test_skips.Skip) -> bool:
+    return skip.condition.lower().startswith('two-step:')
+
+
+def report(run: Run, main_run: bool) -> list[str]:
+    """Prints what the run did and returns what is wrong with it."""
+    outcome = run.outcome
+    print(f"Success: {outcome.passed} of {outcome.requested if outcome.requested >= 0 else '?'} ({run.log.name})")
+    for line in test_skips.read_log(run.log) if run.log.is_file() else []:
+        if 'Result={Fail}' in line:
+            print(line)
+    # #280: every skip by name; a Select-Tests engine run (LIBERAFX_REQUIRE_NO_SKIPS=1) fails on one the allowlist lacks.
+    # A two-step skip in the main run is not one: the steps ran it, and their own runs count.
+    skipped = [skip for skip in outcome.skipped if not (main_run and is_two_step(skip))]
+    print(f'Skipped: {len(skipped)}')
+    for skip in skipped:
+        print(f'SKIP {skip.test} {{{skip.condition}}} {skip.reason}')
+    problems = outcome.problems + [
+        f'{skip.test} skipped ({{{skip.condition}}}) and Tools/test-skip-allowlist.json does not allow it.'
+        for skip in test_skips.unallowed_skips('unreal', skipped)]
+    crash = crash_dialogs.crash_note(run.ended.code)
+    if problems and crash:
+        problems.insert(0, f'the editor {crash}')
+    return [f'{problem} (log: {run.log})' for problem in problems]
+
+
+def run_all(options: argparse.Namespace) -> int:
+    for place in OUTPUTS.values():
+        (options.output / place).mkdir(parents=True, exist_ok=True)
+    first = run_editor(options, options.filter, options.log or options.output / 'ue.log', [])
+    runs = [first, *two_step_runs(options, first)]
+    failed = [test for run in runs for test in [*run.outcome.failed, run.outcome.crash_test] if test]
+    test_captures.complete_all(options.capture_name, failed)
+    problems = [problem for run in runs for problem in report(run, run is first)]
+    for problem in problems:
+        print(f'FAIL: {problem}')
+    return 1 if problems else 0
+
+
+def main() -> int:
+    words = sys.argv[1:]
+    cut = words.index('--') if '--' in words else len(words)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--project', type=files.full_path, required=True)
+    parser.add_argument('--fixtures', type=files.full_path, required=True)
+    parser.add_argument('--output', type=files.full_path, required=True)
+    parser.add_argument('--engine', type=files.full_path, default=DEFAULT_ENGINE, required=DEFAULT_ENGINE is None)
+    parser.add_argument('--filter', default='StartsWith:Libera')
+    parser.add_argument('--log', type=files.full_path, help='default: <output>/ue.log')
+    parser.add_argument('--debug-preview', choices=['engine', 'text'], default='engine')
+    # #279: the folder under LIBERAFX_TEST_CAPTURES (set by Select-Tests for full engine runs) for this engine version.
+    parser.add_argument('--capture-name', default='unreal')
+    options = parser.parse_args(words[:cut])
+    options.extra = words[cut + 1:]
+    engine_run.open_output()
+    crash_dialogs.disable_crash_dialogs()   # a crashed engine exits at once instead of waiting on the Windows crash dialog
+    locks = engine_lock.EngineLocks()
+    try:
+        # Benchmark.* tests report timings: they need a quiet machine (#269), so take the measuring lock first.
+        if 'benchmark' in options.filter.lower():
+            locks.enter('measure', f'Unreal benchmarks ({options.filter})')
+        with locks.held('unreal', 'Unreal automation run'):
+            return run_all(options)
+    except (OSError, engine_lock.LockTimeout) as error:
+        print(error, file=sys.stderr)
+        return 1
+    finally:
+        locks.exit('measure')
+
+
+if __name__ == '__main__':
+    sys.exit(main())

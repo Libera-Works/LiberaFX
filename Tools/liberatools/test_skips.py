@@ -47,7 +47,7 @@ def find_skips(lines: Iterable[str], test: str = '') -> list[Skip]:
 
 
 def read_allowlist(path: Path | None = None) -> list[dict]:
-    path = path or paths.REPOSITORY / 'Tools/test-skip-allowlist.json'
+    path = path or paths.REPOSITORY / paths.SKIP_ALLOWLIST
     return json.loads(path.read_text(encoding='utf-8-sig')).get('skips', []) if path.is_file() else []
 
 

@@ -15,7 +15,7 @@ namespace LiberaFx.Unity.Editor
     /// bytes read back per chain do not grow with the particles (before #307 every instance was read back: 64 bytes per
     /// particle, a committed D3D12 resource each time). The picture equals the one with batching off. One effect only one
     /// of the cameras sees is built every frame, whichever camera it is. Fixtures: LIBERAFX_SPLIT_SCREEN_FIXTURES = the
-    /// regen-fixtures.sh root. Run LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run (no -quit); it exits the Editor.
+    /// regen-fixtures.py root. Run LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaSplitScreenVerification

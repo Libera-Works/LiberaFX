@@ -100,7 +100,7 @@ does not falsely claim rollback of a command the game may already have applied.
 Disconnect/closing this window never sends destroy or stops game playback.
 
 Focused actual UI/isolated-loopback check (does not launch either engine): the
-.NET suite switch --live-game-editor-ui <artifacts directory> (run-dotnet-suites.sh
+.NET suite switch --live-game-editor-ui <artifacts directory> (run-dotnet-suites.py
 runs it), or standalone:
   $env:LIBERAFX_DATA_ROOT = "$files\app-data"
   dotnet run --project Samples\LiveGameEditorChecks\LiveGameEditorChecks.csproj `

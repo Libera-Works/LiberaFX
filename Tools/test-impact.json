@@ -4,7 +4,7 @@
     "Every changed path is matched against every rule (union). A path that no rule matches selects @all (fail safe).",
     "A rule with an empty suite list marks a known path that no automated suite covers.",
     "Globs: ** spans folders, * stays inside one folder, ? is one character; matched against the repo-relative path, case-insensitive.",
-    "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {bash} {python} {pwsh}",
+    "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {python} {pwsh}",
     "{ueEngineRoot} {ueProject} {ueProjectName} {godotExe} {godotBuildDir} {unityExe} {unityProject}."
   ],
   "tiers": [
@@ -40,7 +40,7 @@
       "setup": ["dotnet-bin", "native-build"],
       "steps": [
         {
-          "run": ["{bash}", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.sh", "{work}/dotnet-results", "{dotnetSwitches...}"],
+          "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.py", "{work}/dotnet-results", "{dotnetSwitches...}"],
           "env": { "LIBERAFX_TEST_BIN": "{bin}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
           "passPattern": "^failures:\\s*\\r?\\nnone\\s*$"
         }
@@ -86,7 +86,7 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the engine lock, also beside the old PowerShell module of older checkouts, and the other shared Python tools (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294)",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294)",
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
@@ -99,6 +99,7 @@
         { "run": ["{python}", "Tools/Test-UeAutomationLog.py"] },
         { "run": ["{python}", "Tools/Test-TestCaptures.py"] },
         { "run": ["{python}", "Tools/Test-LiberaToolsBridge.py"] },
+        { "run": ["{python}", "Tools/Test-EngineRunners.py"] },
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
@@ -132,7 +133,7 @@
       "setup": ["dotnet-bin", "native-build"],
       "steps": [
         {
-          "run": ["{bash}", ".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh", "{fixtures}"],
+          "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py", "{fixtures}"],
           "env": { "LIBERAFX_TEST_BIN": "{bin}", "LIBERAFX_DATA_ROOT": "{data}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
           "expect": [
             "{fixtures}/particle-sprite", "{fixtures}/rhi", "{fixtures}/cpu", "{fixtures}/procedural", "{fixtures}/topo",
@@ -202,9 +203,7 @@
       "steps": [
         { "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "unreal", "--purpose", "Unreal plugin build (Select-Tests)", "--", "{ueEngineRoot}/Engine/Build/BatchFiles/Build.bat", "{ueProjectName}Editor", "Win64", "Development", "-Project={ueProject}", "-WaitMutex"] },
         {
-          "$comment": "-Command, because -File would read the -Extra value as a parameter name. The text-preview fixture lets one run cover LiveDisconnect too.",
-          "run": ["{pwsh}", "-NoProfile", "-Command",
-                  "& '.agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1' -Project '{ueProject}' -Fixtures '{fixtures}' -Output '{work}/ue-out' -Engine '{ueEngineRoot}' -Filter '{ueFilter}' -Extra '-LiberaDebugTextFixture={fixtures}/preview/text-preview.lfxp'"],
+          "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.py", "--project", "{ueProject}", "--fixtures", "{fixtures}", "--output", "{work}/ue-out", "--engine", "{ueEngineRoot}", "--filter", "{ueFilter}"],
           "failPattern": "Result=\\{Fail\\}|^Success: 0\\s*$"
         }
       ]
@@ -216,11 +215,10 @@
       "title": "The unreal suite on UE 5.8, in its own project with a copy of the plugin (pre-release: -AllEngineVersions -Unreal58Project; #246)",
       "requires": ["fixtures-regen"],
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.ps1", "-Repo", "{repo}", "-UnrealProject", "{ueFiveEightProject}"] },
+        { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.py", "--repo", "{repo}", "--unreal-project", "{ueFiveEightProject}"] },
         { "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "unreal", "--purpose", "Unreal 5.8 plugin build (Select-Tests)", "--", "{ueFiveEightRoot}/Engine/Build/BatchFiles/Build.bat", "{ueFiveEightProjectName}Editor", "Win64", "Development", "-Project={ueFiveEightProject}", "-WaitMutex"] },
         {
-          "run": ["{pwsh}", "-NoProfile", "-Command",
-                  "& '.agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1' -Project '{ueFiveEightProject}' -Fixtures '{fixtures}' -Output '{work}/ue-out-5.8' -Engine '{ueFiveEightRoot}' -Filter '{ueFilter}' -CaptureName 'unreal-5.8' -Extra '-LiberaDebugTextFixture={fixtures}/preview/text-preview.lfxp'"],
+          "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.py", "--project", "{ueFiveEightProject}", "--fixtures", "{fixtures}", "--output", "{work}/ue-out-5.8", "--engine", "{ueFiveEightRoot}", "--filter", "{ueFilter}", "--capture-name", "unreal-5.8"],
           "failPattern": "Result=\\{Fail\\}|^Success: 0\\s*$"
         }
       ]
@@ -239,7 +237,7 @@
         },
         { "run": ["{pwsh}", "-NoProfile", "-Command", "if (Test-Path -LiteralPath '{work}/godot-canonical') { Remove-Item -LiteralPath '{work}/godot-canonical' -Recurse -Force }"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-canonical", "-GodotExecutable", "{godotExe}"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.ps1", "-GodotExe", "{godotExe}", "-BuildDir", "{godotBuildDir}", "-Fixtures", "{fixtures}", "-Output", "{work}/godot", "-Smokes", "{godotSmokes}", "-TestBin", "{bin}"] }
+        { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.py", "--godot-exe", "{godotExe}", "--build-dir", "{godotBuildDir}", "--fixtures", "{fixtures}", "--output", "{work}/godot", "--smokes", "{godotSmokes}", "--test-bin", "{bin}"] }
       ]
     },
     "unity": {
@@ -250,8 +248,8 @@
       "requires": ["fixtures-regen"],
       "setup": ["native-build"],
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unityProject}", "-NativeDll", "{native}", "-UnityExe", "{unityExe}"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "-UnityExe", "{unityExe}", "-UnityProject", "{unityProject}", "-Fixtures", "{fixtures}", "-Output", "{work}/unity", "-Methods", "{unityMethods}", "-TestBin", "{bin}"] }
+        { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.py", "--repo", "{repo}", "--unity-project", "{unityProject}", "--native-dll", "{native}", "--unity-exe", "{unityExe}"] },
+        { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py", "--unity-exe", "{unityExe}", "--unity-project", "{unityProject}", "--fixtures", "{fixtures}", "--output", "{work}/unity", "--methods", "{unityMethods}", "--test-bin", "{bin}"] }
       ]
     },
     "unity-7": {
@@ -262,8 +260,8 @@
       "requires": ["fixtures-regen"],
       "setup": ["native-build"],
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unitySevenProject}", "-NativeDll", "{native}", "-UnityExe", "{unitySevenExe}"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "-UnityExe", "{unitySevenExe}", "-UnityProject", "{unitySevenProject}", "-Fixtures", "{fixtures}", "-Output", "{work}/unity-7", "-CaptureName", "unity-7", "-Methods", "{unityMethods}", "-TestBin", "{bin}"] }
+        { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.py", "--repo", "{repo}", "--unity-project", "{unitySevenProject}", "--native-dll", "{native}", "--unity-exe", "{unitySevenExe}"] },
+        { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py", "--unity-exe", "{unitySevenExe}", "--unity-project", "{unitySevenProject}", "--fixtures", "{fixtures}", "--output", "{work}/unity-7", "--capture-name", "unity-7", "--methods", "{unityMethods}", "--test-bin", "{bin}"] }
       ]
     }
   },
@@ -462,23 +460,33 @@
       "suites": ["unity-interop"]
     },
     {
+      "name": "What the test suite runners share (#315)",
+      "globs": ["Tools/liberatools/engine_run.py"],
+      "suites": ["dotnet-smoke", "fixtures-regen", "unreal", "godot", "unity"]
+    },
+    {
+      "name": "The check of the test suite runners (#315)",
+      "globs": ["Tools/Test-EngineRunners.py", "Tools/liberatools/engine_run.py", ".agents/skills/liberafx-local-test-suites/scripts/*.py"],
+      "suites": ["docs-links"]
+    },
+    {
       "name": "Local test runners",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.sh"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.py"],
       "suites": ["dotnet-smoke"]
     },
     {
       "name": "Fixture regeneration runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py"],
       "suites": ["fixtures-regen"]
     },
     {
       "name": "Godot smoke runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.ps1"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.py"],
       "suites": ["godot"]
     },
     {
       "name": "Unreal test runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.ps1", "Tools/liberatools/ue_automation_log.py", "Tools/liberatools/test_skips.py", "Tools/test-skip-allowlist.json", "Tools/Test-UeAutomationLog.py"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.py", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.py", "Tools/liberatools/ue_automation_log.py", "Tools/liberatools/test_skips.py", "Tools/test-skip-allowlist.json", "Tools/Test-UeAutomationLog.py"],
       "suites": ["unreal", "docs-links"]
     },
     {
@@ -493,7 +501,7 @@
     },
     {
       "name": "Unity staging runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "Tools/liberatools/unity_template.py", "Tools/liberatools/files.py", "Tools/Test-UnityLibraryTemplate.py", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "Runtime/Integrations/Unity/Editor/Tests/verifications.json"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.py", "Tools/liberatools/unity_template.py", "Tools/liberatools/unity_project.py", "Tools/liberatools/files.py", "Tools/Test-UnityLibraryTemplate.py", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py", "Runtime/Integrations/Unity/Editor/Tests/verifications.json"],
       "suites": ["unity", "docs-links"]
     },
     {

@@ -66,6 +66,10 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
+      # The fixture writer (#315) needs Python 3.12; the Windows image's own default is older.
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
       - name: Verify MCP operations and state after each transition
         shell: pwsh
         run: |
@@ -100,7 +104,7 @@ jobs:
           $env:LIBERAFX_TEST_BIN = $bin
           $env:LIBERAFX_PREVIEW_NATIVE_LIBRARY = Join-Path $plain 'Release/liberafx_native.dll'
           $env:LIBERAFX_NATIVE_TEST_LIBRARY = $env:LIBERAFX_PREVIEW_NATIVE_LIBRARY
-          bash .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh ($fixtureRoot -replace '\\', '/')
+          python .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py $fixtureRoot
           Remove-Item Env:LIBERAFX_PREVIEW_NATIVE_LIBRARY, Env:LIBERAFX_NATIVE_TEST_LIBRARY
           # Instrument only this disposable test build; exported SDKs remain normal Release builds.
           cmake -S Runtime -B $build -DLIBERAFX_BUILD_TESTS=ON -DLIBERAFX_BUILD_INTEROP=ON "-DLIBERAFX_RUNTIME_FIXTURE_ROOT=$fixtureRoot" '-DCMAKE_CXX_FLAGS=/fsanitize=address /Zi /EHsc' '-DCMAKE_EXE_LINKER_FLAGS=/DEBUG /INCREMENTAL:NO'

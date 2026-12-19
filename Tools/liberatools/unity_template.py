@@ -16,7 +16,6 @@ hash match. Then the staged package is an ordinary edit.
 A template is rebuilt when it is missing, built by another recipe (the packages staging adds), too old, or marked broken: the
 warm-up of a seeded copy that logs an import error marks it (import_errors), and its build is rejected when its own logs show
 one."""
-import ctypes
 import datetime
 import hashlib
 import json
@@ -28,11 +27,11 @@ from pathlib import Path
 
 from . import engine_lock, files, paths, processes
 from .test_skips import read_log
+from .unity_project import added_packages, batch_arguments, editor_version, read_json, stage_package, write_json
 
 RECIPE = 2   # bump when the build steps below change (2: Linear colour space, #282)
 MARKER = '.libera-template.json'
-URP = 'com.unity.render-pipelines.universal'
-_VERSION = r'\d{4}\.\d+\.\d+[abfpx]\d+'
+WARMUP_METHOD = 'LiberaFx.Unity.Editor.LiberaShaderWarmup.Run'
 _IMPORT_ERRORS = re.compile('|'.join((
     'Failed to add object of type', 'Incorrect path', 'asset database (is )?corrupt', 'ArtifactDB.*(corrupt|failed to open)',
     'Failed to load the artifact')), re.IGNORECASE)
@@ -46,14 +45,6 @@ def template_root() -> Path:
     return Path(given) if given else paths.workspace_or_temp('.unity-templates', 'liberafx-unity-templates')
 
 
-def _read_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding='utf-8-sig'))
-
-
-def _write_json(path: Path, value: dict) -> None:
-    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-
-
 def _now_text() -> str:
     return datetime.datetime.now().astimezone().isoformat()
 
@@ -62,53 +53,7 @@ def _age(text: str) -> datetime.timedelta:
     return datetime.datetime.now().astimezone() - datetime.datetime.fromisoformat(text).astimezone()
 
 
-# --- The editor and its packages ---------------------------------------------------------------------------------
-def _product_version(program: Path) -> str:
-    """The product version in a Windows program's file properties."""
-    if not processes.WINDOWS:
-        return ''
-    version = ctypes.WinDLL('version')
-    size = version.GetFileVersionInfoSizeW(str(program), None)
-    data = ctypes.create_string_buffer(size or 1)
-    value, length = ctypes.c_void_p(), ctypes.c_uint()
-    if not size or not version.GetFileVersionInfoW(str(program), 0, size, data):
-        return ''
-    if not version.VerQueryValueW(data, r'\VarFileInfo\Translation', ctypes.byref(value), ctypes.byref(length)) or length.value < 4:
-        return ''
-    language, page = ctypes.cast(value, ctypes.POINTER(ctypes.c_ushort))[:2]
-    name = rf'\StringFileInfo\{language:04x}{page:04x}\ProductVersion'
-    if not version.VerQueryValueW(data, name, ctypes.byref(value), ctypes.byref(length)) or not length.value:
-        return ''
-    return ctypes.wstring_at(value)
-
-
-def editor_version(unity_exe: Path) -> str:
-    """From the Hub path (.../Editor/6000.3.30f1/Editor/Unity.exe), else the program's product version, else ''."""
-    if match := re.search(rf'[\\/]({_VERSION})[\\/]', str(unity_exe)):
-        return match[1]
-    match = re.match(_VERSION, _product_version(unity_exe))
-    return match[0] if match else ''
-
-
-def _built_in_packages(editor: str) -> Path:
-    """Where a Unity installed by the Hub keeps the packages it brings along."""
-    inside = 'Resources/PackageManager/BuiltInPackages'
-    if processes.WINDOWS:
-        return Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'Unity/Hub/Editor' / editor / 'Editor/Data' / inside
-    if processes.MAC:
-        return Path('/Applications/Unity/Hub/Editor') / editor / 'Unity.app/Contents' / inside
-    return Path.home() / 'Unity/Hub/Editor' / editor / 'Editor/Data' / inside
-
-
-def added_packages(editor: str) -> dict[str, str]:
-    """The packages the verifications need beyond a new project's defaults (stage-unity says why)."""
-    packages = {'com.unity.splines': '2.9.2'}
-    urp = _built_in_packages(editor) / URP / 'package.json'
-    if editor and urp.is_file():
-        packages[URP] = _read_json(urp)['version']
-    return packages
-
-
+# --- What a template depends on -----------------------------------------------------------------------------------
 def _hash_manifest(manifest: dict) -> str:
     """Hash of the manifest's dependencies (sorted), so formatting does not matter."""
     lines = [f'{name}={version}' for name, version in sorted(manifest.get('dependencies', {}).items(), key=lambda item: item[0].lower())]
@@ -118,12 +63,12 @@ def _hash_manifest(manifest: dict) -> str:
 
 
 def manifest_hash(path: Path) -> str:
-    return _hash_manifest(_read_json(path)) if path.is_file() else ''
+    return _hash_manifest(read_json(path)) if path.is_file() else ''
 
 
 def manifest_hash_after_staging(path: Path, editor: str) -> str:
     """The hash once staging has added its packages (entries already there are kept)."""
-    manifest = _read_json(path)
+    manifest = read_json(path)
     manifest['dependencies'] = {**added_packages(editor), **manifest.get('dependencies', {})}
     return _hash_manifest(manifest)
 
@@ -150,7 +95,7 @@ def find_template(editor: str, max_age_days: float = 7) -> tuple[dict | None, st
     path = folder / stamp
     if not (path / 'template.json').is_file():
         return None, f'template {stamp} is incomplete'
-    info = _read_json(path / 'template.json')
+    info = read_json(path / 'template.json')
     broken = folder / f'broken-{stamp}.txt'
     if broken.is_file():
         why = f'is marked broken: {broken.read_text(encoding="utf-8-sig").strip()}'
@@ -181,17 +126,6 @@ def _run_unity(unity_exe: Path, arguments: list[str], log: Path, timeout_seconds
         raise RuntimeError(f'Unity exited with {code}; see {log}')
 
 
-def _stage(repo: Path, project: Path, native_dll: str) -> None:
-    """Stages the package without a template. PowerShell until stage 2 of #315 ports the script."""
-    script = paths.REPOSITORY / '.agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1'
-    command = ['pwsh', '-NoProfile', '-File', str(script), '-Repo', str(repo), '-UnityProject', str(project), '-Template', 'none']
-    if native_dll:
-        command += ['-NativeDll', native_dll]
-    code = subprocess.run(command).returncode
-    if code:
-        raise RuntimeError(f'stage-unity.ps1 failed with {code}')
-
-
 def build_template(unity_exe: Path, repo: Path, native_dll: str = '', warmup_timeout_seconds: float = 7200) -> dict:
     """A new project, the package staged into it, the shader warm-up run to the end, then made read-only. Holds every Unity
     slot (#269): a template is what other Unity runs copy, so nothing else runs Unity while it is built."""
@@ -216,11 +150,8 @@ def _build(unity_exe: Path, editor: str, repo: Path, native_dll: str, warmup_tim
     try:
         _run_unity(unity_exe, ['-batchmode', '-quit', '-createProject', str(build)], logs / 'create.log', 1800)
         created = time.monotonic() - begin
-        _stage(repo, build, native_dll)
-        warmup = ['-batchmode', '-projectPath', str(build), '-force-d3d11', '-executeMethod', 'LiberaFx.Unity.Editor.LiberaShaderWarmup.Run']
-        if int(editor.split('.')[0]) >= 7000:
-            warmup.append('-enable-builtin-rp-fallback')
-        _run_unity(unity_exe, warmup, logs / 'warmup.log', warmup_timeout_seconds)
+        stage_package(repo, build, Path(native_dll) if native_dll else None)
+        _run_unity(unity_exe, batch_arguments(build, WARMUP_METHOD, int(editor.split('.')[0]), draws=True), logs / 'warmup.log', warmup_timeout_seconds)
         errors = import_errors(logs / 'create.log') + import_errors(logs / 'warmup.log')
         if errors:
             raise RuntimeError(f"the template's own import logged errors: {' | '.join(errors)}")
@@ -229,7 +160,7 @@ def _build(unity_exe: Path, editor: str, repo: Path, native_dll: str, warmup_tim
         done = re.findall('LIBERA-WARMUP done: (.*)', '\n'.join(read_log(logs / 'warmup.log')))
         commit = subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
         seconds = round(time.monotonic() - begin)
-        _write_json(build / 'template.json', {
+        write_json(build / 'template.json', {
             'editorVersion': editor, 'recipe': recipe_hash(editor), 'manifestHash': manifest_hash(build / 'Packages/manifest.json'),
             'built': _now_text(), 'repoCommit': commit, 'createSeconds': round(created), 'totalSeconds': seconds,
             'warmup': done[-1] if done else ''})
@@ -258,7 +189,7 @@ def copy_template(template: dict, project: Path) -> None:
     failed with "Scripts have compiler errors" (DirectoryNotFoundException under .building, no CS errors). Unity rebuilds Bee
     from the copied script assemblies; the imported assets and the shader cache are kept."""
     files.copy_tree(Path(template['path']), project, skip=('template.json', 'Library/Bee'))
-    _write_json(project / MARKER, {'template': template['path'], 'editorVersion': template['editorVersion'], 'seeded': _now_text()})
+    write_json(project / MARKER, {'template': template['path'], 'editorVersion': template['editorVersion'], 'seeded': _now_text()})
 
 
 def mark_broken(project: Path, errors: list[str]) -> str:
@@ -267,7 +198,7 @@ def mark_broken(project: Path, errors: list[str]) -> str:
     marker = project / MARKER
     if not marker.is_file():
         return ''
-    template = Path(_read_json(marker)['template'])
+    template = Path(read_json(marker)['template'])
     (template.parent / f'broken-{template.name}.txt').write_text('\n'.join([f'{_now_text()} {project}', *errors]) + '\n', encoding='utf-8')
     marker.unlink()
     return str(template)

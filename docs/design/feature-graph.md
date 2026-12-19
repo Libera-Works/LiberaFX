@@ -2071,7 +2071,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--inspector-plugins-tampered-check` | child process spawned by --inspector-plugins |
 | dotnet | `--inspector-plugins-disabled-check` | child process spawned by --inspector-plugins |
 | dotnet | `--inspector-plugins-missing-check` | child process spawned by --inspector-plugins |
-| dotnet | `--crash-report-extension` | run by a full .NET pass only (run-dotnet-suites.sh builds the crash provider it needs) |
+| dotnet | `--crash-report-extension` | run by a full .NET pass only (run-dotnet-suites.py builds the crash provider it needs) |
 | dotnet | `--editor-appearance-audit` | manual screenshot review capture |
 | dotnet | `--field-ui-review` | run by a full .NET pass only (screenshot review capture) |
 | dotnet | `--matrix-ui-review` | run by a full .NET pass only (screenshot review capture) |

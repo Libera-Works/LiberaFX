@@ -1,5 +1,5 @@
 extends RefCounted
-## #279: saves an image a smoke read back as PNG, only in a full engine run. run-godot-smokes.ps1 sets
+## #279: saves an image a smoke read back as PNG, only in a full engine run. run-godot-smokes.py sets
 ## LIBERAFX_TEST_CAPTURE_DIR to captures/godot/<smoke>.<renderer> (from Select-Tests -Run -IncludeEngines) and leaves it
 ## unset for timed smokes; unset, save() returns the image at once and the smoke runs exactly as before.
 ## Use: load("res://liberafx_test_capture.gd").save(image, "name"); it returns the image, so it can wrap an expression.

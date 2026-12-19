@@ -50,7 +50,7 @@
 //  - #226 the sort row at effect y = 20, seen from +z: each sorted particle pair (Exact, Cells, Buckets; CPU and GPU)
 //    shows its near blue sprite over the far red one, the unsorted pairs the other way round.
 //  - #240 the same row: CPU and GPU sprites of Size 1.5 both draw 1.5 m wide.
-// Fixtures: `CommentImageSmokeTests --visual-check-fixtures <dir>` (run-ue-tests.ps1: -LiberaVisualCheckFixtures);
+// Fixtures: `CommentImageSmokeTests --visual-check-fixtures <dir>` (run-ue-tests.py: -LiberaVisualCheckFixtures);
 // -LiberaVisualCheckOutput=<dir> saves the captures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaVisualDecalSoftTest, "Libera.Runtime.VisualDecalSoft",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
