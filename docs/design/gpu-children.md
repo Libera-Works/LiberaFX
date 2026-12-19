@@ -307,7 +307,7 @@ The mean difference of the paired runs (± 2 standard errors): one child −0.01
 Where the 4.4 ms of sparse 60 went: the vertices of
 the dead instances were only 0.15 ms (the viewport's GPU time 0.37 → 0.05 ms); the unread copy of 983,040 slots 1.6 ms;
 the instance rows and sprite channels of dead slots most of the remaining 0.9 ms. What is left is the simulation and the
-Render Graph, which still run over every slot.
+Render Graph, which still run over every slot (#309, plan: `gpu-live-particles.md`).
 
 ## 7. Tests
 
