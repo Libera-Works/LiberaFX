@@ -49,6 +49,7 @@ WRITERS = [
     ['--fluid-2d-fixtures', 'f2d'],
     ['--model-draw', 'model-draw'],
     ['--gpu-model-fixture', 'gpu-model.lfxp'],
+    ['--material-parameter-fixtures', 'material-parameters'],
     ['--gpu-particle-sort-fixture', 'gpu-particle-sort.json'],
     ['--gpu-procedural-model-fixture', 'gpu-procedural-model.lfxp'],
     ['--driven-model-material-fixture', 'driven-gpu-model.lfxp'],

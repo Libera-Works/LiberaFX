@@ -1,0 +1,275 @@
+using System.Text;
+using System.Text.Json;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Materials;
+using LiberaFx.Services.Settings;
+
+namespace LiberaFx.Tests;
+
+// #300 stage 6 (docs/design/shared-materials.md): one effect per renderer that passes material parameters, shared by the
+// engine checks. --material-parameter-fixtures DIR writes
+//   parameters-{cpu,gpu}-{sprite,model}.lfxp   a particle a second rises at 1 m/s from the owner for 4 s; its material, the Engine
+//                                              Material MaterialPath, gets studio.params/Glow = (world x / 8 + 0.5,
+//                                              world y / 8, 0, 0.75) and studio.params/Rim unconnected (its default). The
+//                                              models ask for libera.params/ParticleTime too; a sprite always has it.
+//   plain-{cpu,gpu}-{sprite,model}.lfxp        the same effects without material parameters (the cost of not using them)
+//   project.lfxsettings                        the project's list: Heat 32 (nothing passes it: an instance holds its default
+//                                              (0.25, 0.5, 0.75, 1)), Glow 36, Rim 40 with the default (0.5, 1, 0, 1)
+//   unreal/, unity/, godot/                    the project's shader files, as LiberaFxConverter parameters writes them
+// World x and y are effect space (metres, Y up), so effects of one template at different places show different values.
+internal static class MaterialParameterFixtures
+{
+    public const string MaterialPath = "/Game/LiberaTests/M_Parameters";
+    public static readonly string[] Renderers = ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"];
+
+    public static MaterialParameterList Project { get; } = new MaterialParameterList("studio", [])
+        .Append(new("Heat", "Heat haze", ["a", "b", "c", "d"], [0.25f, 0.5f, 0.75f, 1]))
+        .Append(new("Glow", "Edge glow", ["red", "green", "blue", "strength"]))
+        .Append(new("Rim", "Rim light", ["width", "power"], [0.5f, 1, 0, 1]));
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException("Material parameter fixtures: " + message);
+    }
+
+    internal static T With<T>(MaterialParameterList list, Func<T> action)
+    {
+        var saved = MaterialParameterList.Current;
+        MaterialParameterList.Current = list;
+        try { return action(); }
+        finally { MaterialParameterList.Current = saved; }
+    }
+
+    public static void Write(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        ProjectSettingsFile.Save(Path.Combine(directory, "project.lfxsettings"),
+            ProjectSettings.Empty with { Owner = Project.Owner, MaterialParameters = Project.Parameters });
+        foreach (var engine in Enum.GetValues<MaterialParameterEngine>())
+            MaterialParameterFiles.Write(Project, engine, Path.Combine(directory, engine.ToString().ToLowerInvariant()), verify: false);
+        foreach (var renderer in Renderers)
+        {
+            File.WriteAllBytes(Path.Combine(directory, $"parameters-{renderer}.lfxp"), SpawnableGroupPackageBinary.Serialize(Package(renderer, true)));
+            File.WriteAllBytes(Path.Combine(directory, $"plain-{renderer}.lfxp"), SpawnableGroupPackageBinary.Serialize(Package(renderer, false)));
+        }
+        Console.WriteLine($"Material parameter fixtures written to {directory}.");
+    }
+
+    internal static SpawnableGroupPackage Package(string renderer, bool parameters) =>
+        With(Project, () => SpawnableGroupPackage.Compile(Graph(renderer, parameters)));
+
+    /// <summary>The renderer's package entry (cpuParticles[0] or rendererBindings[0]).</summary>
+    internal static JsonElement Entry(string renderer, bool parameters)
+    {
+        var package = Package(renderer, parameters);
+        return renderer.StartsWith("gpu", StringComparison.Ordinal)
+            ? JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0]
+            : JsonDocument.Parse(Encoding.UTF8.GetString(package.RootRenderConfiguration)).RootElement.GetProperty("cpuParticles")[0];
+    }
+
+    internal static GraphSnapshot Graph(string renderer, bool parameters)
+    {
+        var model = renderer.EndsWith("model", StringComparison.Ordinal);
+        var names = !parameters ? "" : (model ? "libera.params/ParticleTime, " : "") + "studio.params/Glow, studio.params/Rim";
+        var (system, materialPin, modelPin) = renderer.StartsWith("gpu", StringComparison.Ordinal) ? Gpu(model, names) : Cpu(model, names);
+        var owner = Node("OwnerMatrix");
+        var material = Node("EngineMaterial", Parameter("materialSchema", "string",
+            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, MaterialPath, "M_Parameters", [])])));
+        var nodes = new List<GraphNodeSnapshot> { owner, material, system };
+        var edges = new List<GraphConnectionSnapshot> { new(owner.Id, system.Id, "drawMatrix", "value"), new(material.Id, system.Id, materialPin, "value") };
+        if (modelPin is not null)
+        {
+            var cube = Node("EngineModel", Parameter("assetPath", "string", DirectDrawTests.Cube));
+            nodes.Add(cube);
+            edges.Add(new(cube.Id, system.Id, modelPin, "value"));
+        }
+        return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
+    }
+
+    // Glow from the particle's place in the world.
+    private static GraphNodeSnapshot Parameterized(GraphNodeSnapshot renderer, string names)
+    {
+        if (names.Length == 0) return renderer;
+        renderer = RenderGraphSchema.WithDefault(renderer);
+        var graph = renderer.ChildGraph!;
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var particle = Node(RenderGraphSchema.ParticleKind);
+        var lanes = Node("BreakVector3");
+        var x = Node("Multiply", Parameter("b", "float", 0.125));
+        var centred = Node("Add", Parameter("b", "float", 0.5));
+        var y = Node("Multiply", Parameter("b", "float", 0.125));
+        var glow = Node("ComposeVector4", Parameter("a", "float", 0.75));
+        return renderer with
+        {
+            ChildGraph = graph with
+            {
+                Nodes = [.. graph.Nodes.Select(node => node.Id != output.Id ? node : node with
+                    { Parameters = [.. node.Parameters!, Parameter(MaterialParameterPins.Parameter, "string", names)] }), particle, lanes, x, centred, y, glow],
+                Connections = [.. graph.Connections, new(particle.Id, lanes.Id, "a", "position"), new(lanes.Id, x.Id, "a", "x"),
+                    new(x.Id, centred.Id, "a", null), new(lanes.Id, y.Id, "a", "y"), new(centred.Id, glow.Id, "r", null),
+                    new(y.Id, glow.Id, "g", null), new(glow.Id, output.Id, MaterialParameterPins.PinId("studio.params/Glow"), "value")]
+            }
+        };
+    }
+
+    private static (GraphNodeSnapshot System, string Material, string? Model) Gpu(bool model, string names)
+    {
+        var program = new GpuEditorState().Program;
+        var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
+        var state = new GpuEditorState() with
+        {
+            Program = program with
+            {
+                Capacity = 8, InitialBurst = null, SpawnRate = 1,
+                Flow = [.. program.Flow.Select(item => item.Id == flow.Id ? item with { Resource = null } : item)],
+                Kernels =
+                [
+                    GpuDsl.Compile("""
+                        @Position = float3(0, 0, 0);
+                        @Velocity = float3(0, 1, 0);
+                        @Lifetime = 4;
+                        @Size = float2(0.4, 0.4);
+                        @Color = float4(0, 0, 0, 1);
+                        """, "spawn", KernelStage.Spawn),
+                    GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update)
+                ]
+            }
+        };
+        state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: model ? GpuSpriteRenderer.Model : GpuSpriteRenderer.Sprite);
+        var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
+        var id = Guid.NewGuid();
+        var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "Parameters", 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
+            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 1, 0)], [])));
+        (gpu, var materialPin) = GpuRenderGraph.RendererPin(gpu);
+        var modelPin = model ? GpuRenderGraph.RendererPin(gpu, RendererInputs.ModelPort).Pin : null;
+        return (Changed(gpu, GpuRenderGraph.IsRenderer, node => Parameterized(node, names)), materialPin, modelPin);
+    }
+
+    private static (GraphNodeSnapshot System, string Material, string? Model) Cpu(bool model, string names)
+    {
+        var child = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind);
+        var input = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial");
+        string? modelPin = null;
+        if (model)
+        {
+            // The Direct Draw's Model card with its two pins in place of the particle's sprite card.
+            var card = DirectDrawSchema.CreateModelChild(out modelPin, out _);
+            input = card.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial");
+            child = child with
+            {
+                Nodes = [.. child.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) is "CpuParticleSpawn" or "CpuParticleUpdate"), .. card.Nodes],
+                Connections = card.Connections
+            };
+        }
+        var system = Node("CpuParticle", Parameter("rate", "float", 1d), Parameter("burst", "int", 0), Parameter("capacity", "int", 8)) with
+        {
+            Name = "Parameters", ChildGraph = child
+        };
+        system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleSpawn", stage => stage with { ChildGraph = Spawn(stage.ChildGraph!) });
+        system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleUpdate", stage => Changed(stage,
+            kind => CpuParticleSchema.Name(kind) == "CpuParticleIntegrateMotion",
+            motion => motion with { Parameters = [Parameter("acceleration", "vector3", new double[] { 0, 0, 0 })] }));
+        return (Changed(system, CpuParticleSchema.IsRenderer, node => Parameterized(node, names)), CpuParticleSchema.PortId(input.Id), modelPin);
+    }
+
+    private static GraphSnapshot Spawn(GraphSnapshot stage)
+    {
+        var output = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        (string Pin, GraphNodeSnapshot Node)[] values =
+        [
+            ("position", Node("FloatX3", Parameter("value", "vector3", new double[] { 0, 0, 0 }))),
+            ("velocity", Node("FloatX3", Parameter("value", "vector3", new double[] { 0, 1, 0 }))),
+            ("life", Node("Float", Parameter("value", "float", 4d))),
+            ("size", Node("FloatX2", Parameter("value", "vector2", new double[] { 0.4, 0.4 }))),
+            ("color", Node("Color", Parameter("value", "color", new double[] { 0, 0, 0, 1 })))
+        ];
+        return stage with
+        {
+            Nodes = [.. stage.Nodes, .. values.Select(item => item.Node)],
+            Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != output.Id || values.All(item => item.Pin != edge.TargetPortId)),
+                .. values.Select(item => new GraphConnectionSnapshot(item.Node.Id, output.Id, item.Pin, null))]
+        };
+    }
+
+    private static GraphNodeSnapshot Changed(GraphNodeSnapshot owner, Func<GraphNodeKind, bool> which, Func<GraphNodeSnapshot, GraphNodeSnapshot> change) =>
+        owner with { ChildGraph = owner.ChildGraph! with { Nodes = owner.ChildGraph.Nodes.Select(node => which(node.Kind) ? change(node) : node).ToArray() } };
+
+    private static GraphNodeDefinition Definition(string name) =>
+        GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == name);
+
+    private static NodeParameterSnapshot Parameter(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
+
+    private static GraphNodeSnapshot Node(string name, params NodeParameterSnapshot[] parameters)
+    {
+        var definition = Definition(name);
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: parameters.Length == 0 ? null : parameters);
+    }
+
+    // .NET side: the package entries, the pins and what is refused.
+    public static void Run()
+    {
+        foreach (var renderer in Renderers)
+        {
+            var entry = Entry(renderer, true);
+            var list = entry.GetProperty("materialParameters").EnumerateArray().ToArray();
+            var model = renderer.EndsWith("model", StringComparison.Ordinal);
+            var names = list.Select(item => item.GetProperty("name").GetString()).ToArray();
+            Require(names.SequenceEqual((model ? new[] { "libera.params/ParticleTime" } : []).Concat(["studio.params/Heat", "studio.params/Glow", "studio.params/Rim"])),
+                renderer + ": " + string.Join(", ", names));
+            Require(list[^3].GetProperty("channel").GetInt32() == 32 && !list[^3].TryGetProperty("offset", out _) &&
+                list[^3].GetProperty("default")[1].GetSingle() == 0.5f, renderer + ": a lower parameter nothing passes holds its default");
+            Require(list[^2].GetProperty("channel").GetInt32() == 36 && list[^1].GetProperty("channel").GetInt32() == 40, renderer + ": channels follow the list");
+            var start = model ? 19 : 15;
+            Require(list.Where(item => item.TryGetProperty("offset", out _)).Select(item => item.GetProperty("offset").GetInt32())
+                .SequenceEqual(model ? [start, start + 4, start + 8] : [start, start + 4]), renderer + ": the parameters follow the contract's outputs");
+            if (renderer.StartsWith("cpu", StringComparison.Ordinal))
+                Require(entry.TryGetProperty("gpuRenderGraph", out var gpu) && gpu.GetProperty("stride").GetInt32() == (model ? 31 : 23),
+                    renderer + ": the GPU chain's output row has the parameters too" + (entry.TryGetProperty("gpuRenderFallback", out var why) ? ": " + why : ""));
+            Require(!Entry(renderer, false).TryGetProperty("materialParameters", out _), renderer + ": nothing is written without parameters");
+        }
+        // Refusals name the parameter.
+        Refused(MaterialParameterList.Current with { Owner = "other" }, "cpu-sprite", "studio.params/Glow");
+        Refused(Project.Retire("Glow"), "gpu-model", "studio.params/Glow");
+        var sprite = Renamed("cpu-sprite", "libera.params/ParticleTime");
+        Refused(Project, sprite, "always gets 'libera.params/ParticleTime'");
+        Refused(Project, Renamed("cpu-model", "libera.params/FlipbookTime"), "only a Sprite Renderer");
+        Refused(Project, Renamed("cpu-model", "studio.params/Rim, studio.params/Rim"), "twice");
+        // The pin of a name the list lacks stays in the editor, so its wire does too.
+        var output = Renamed("cpu-sprite", "studio.params/Gone").Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).SelectMany(node => node.ChildGraph?.Nodes ?? [])
+            .Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        Require(RenderGraphSchema.Effective(GraphNodeDefinition.Find(output.Kind)!, output.Parameters).InputPorts.Any(port => port.Id == "param_Gone"),
+            "an unknown name keeps its pin");
+        Require(LiberaMaterialParameters.Items.Select(item => item.Channel).SequenceEqual([0, 4, 8, 12, 16]), "LIBERA FX's own list is channels 0-19");
+    }
+
+    private static GraphSnapshot Renamed(string renderer, string names)
+    {
+        var graph = With(Project, () => Graph(renderer, true));
+        GraphNodeSnapshot Change(GraphNodeSnapshot node) => node.Kind.Value == RenderGraphSchema.OutputKind
+            ? node with { Parameters = node.Parameters!.Select(item => item.Id == MaterialParameterPins.Parameter ? Parameter(item.Id, "string", names) : item).ToArray() }
+            : node.ChildGraph is { } child
+                ? node with { ChildGraph = child with { Nodes = child.Nodes.Select(Change).ToArray(), Connections = child.Connections.Where(edge => edge.TargetPortId != "param_Glow").ToArray() } }
+                : node;
+        return graph with { Nodes = graph.Nodes.Select(Change).ToArray() };
+    }
+
+    private static void Refused(MaterialParameterList list, string renderer, string part) =>
+        Refused(list, With(Project, () => Graph(renderer, true)), part);
+
+    private static void Refused(MaterialParameterList list, GraphSnapshot graph, string part)
+    {
+        try { With(list, () => SpawnableGroupPackage.Compile(graph)); }
+        catch (Exception error) when (error is InvalidDataException || error.InnerException is InvalidDataException)
+        {
+            Require(error.ToString().Contains(part, StringComparison.Ordinal), $"the refusal names '{part}': {error.Message}");
+            return;
+        }
+        Require(false, $"compiling must be refused ({part})");
+    }
+}

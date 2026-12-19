@@ -21,7 +21,8 @@ public static class GpuRenderKernel
         GpuOp.Smoothstep, GpuOp.Dot, GpuOp.Cross, GpuOp.Distance, GpuOp.Saturate, GpuOp.GreaterThan, GpuOp.LessThan, GpuOp.Ease,
         GpuOp.DecomposeTransform, // #182 opcode 66, the row form of Decompose Transform
         GpuOp.FSin, GpuOp.FCos, GpuOp.FTan, GpuOp.FExp, GpuOp.FLog, GpuOp.FAtan2, GpuOp.FPow, // #144
-        GpuOp.FCurve // #270: a CPU sprite's F-Curve table (CurveLut)
+        GpuOp.FCurve, // #270: a CPU sprite's F-Curve table (CurveLut)
+        GpuOp.Random // Render Particle Seed (#213)
     ];
 
     private static readonly HashSet<string> Uniforms =

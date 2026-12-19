@@ -302,6 +302,19 @@ internal static class Program
             LiberaFx.Tests.ParticleSortTests.WriteFixture(gpuSortPath);
             return;
         }
+        if (args is ["--material-parameter-fixtures", var materialParameterPath])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.MaterialParameterFixtures.Write(materialParameterPath);
+            return;
+        }
+        if (args is ["--material-parameters"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.MaterialParameterFixtures.Run();
+            Console.WriteLine("PASS material parameters (pins, package entries, refusals)");
+            return;
+        }
         if (args is ["--gpu-model-fixture", var gpuModelPath])
         {
             InitializeIsolatedUi();
