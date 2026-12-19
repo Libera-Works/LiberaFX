@@ -57,6 +57,22 @@ class Operators(unittest.TestCase):
         self.entry("Add")["maxInputs"] = 5
         self.refused("an instruction has 4 operands")
 
+    def test_render_nodes(self):
+        nodes = {"Smoothstep": {"inputPorts": [{"id": "a"}, {"id": "b"}, {"id": "c"}]}, "Sin": {"inputPorts": [{"id": "a"}]}}
+
+        def check(*entries):
+            found = gpu_operators.operators(self.gpu, {"schemaVersion": 1, "operators": [
+                {**item, "renderNodes": [entry for name, entry in entries if name == item["id"]]} for item in self.pack["operators"]]})
+            return gpu_operators.render_nodes(found, nodes)
+
+        order = {"node": "Smoothstep", "inputs": ["b", "c", "a"]}
+        self.assertEqual(check(("Sin", "Sin"), ("Smoothstep", order)), [("Sin", "Sin", ["a"]), ("Smoothstep", "Smoothstep", ["b", "c", "a"])])
+        for text, entries in [("no such node", [("Sin", "Sine")]), ("input ports are a", [("Sin", {"node": "Sin", "inputs": ["x"]})]),
+                              ("3 inputs do not fit", [("Sin", "Smoothstep")]), ("two operators", [("Sin", "Sin"), ("Cos", "Sin")])]:
+            with self.subTest(text), self.assertRaises(gpu_operators.Problem) as caught:
+                check(*entries)
+            self.assertIn(text, str(caught.exception))
+
     def test_wrong_data(self):
         changes = [("unknown typo", lambda item: item.update(typo=1)), ("unknown type", lambda item: item["inputs"][0].update(type="float")),
                    ("default needs", lambda item: item["inputs"][0].update(default=[0, 1])),

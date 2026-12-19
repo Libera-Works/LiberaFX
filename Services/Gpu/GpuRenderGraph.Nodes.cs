@@ -38,6 +38,14 @@ public static partial class GpuRenderGraph
                 : builder.Constant(expected, Default(port, Width(expected)));
             public string Input(string port) => Input(port, type);
 
+            /// <summary>The type of an input port; one that names none has the node's.</summary>
+            public GpuType InputType(string port)
+            {
+                foreach (var input in definition.InputPorts ?? [])
+                    if (input.Id == port) return input.PortType is { } own && own != definition.PortType ? PortType(own, node.Name) : type;
+                return type;
+            }
+
             public void Output(string value, string? port = null)
             {
                 values[(node.Id, port ?? "")] = value;
@@ -55,11 +63,13 @@ public static partial class GpuRenderGraph
             public string Emit(GpuType result, GpuOp op, params string[] inputs) => builder.Emit(op, result, inputs);
         }
 
-        /// <summary>An operator of the node's type over these input ports.</summary>
-        private static Action<Translation> Operator(GpuOp op, params string[] ports) =>
-            t => t.Output(t.Emit(op, ports.Select(t.Input).ToArray()));
-        private static Action<Translation> Unary(GpuOp op) => Operator(op, "a");
-        private static Action<Translation> Binary(GpuOp op) => Operator(op, "a", "b");
+        /// <summary>One operator over these input ports, each in the port's own type.</summary>
+        private static Action<Translation> Operator(GpuOp op, string[] ports) => t =>
+        {
+            var inputs = new string[ports.Length];
+            for (var index = 0; index < ports.Length; index++) inputs[index] = t.Input(ports[index], t.InputType(ports[index]));
+            t.Output(t.Emit(op, inputs));
+        };
         private static Action<Translation> Constant(double value) => t => t.Output(t.Scalar(value));
         /// <summary>Scales by a constant (Degrees to Radians and back).</summary>
         private static Action<Translation> Scale(double factor) => t => t.Output(t.Emit(GpuOp.Mul, t.Input("a"), t.Scalar(factor)));
@@ -82,52 +92,8 @@ public static partial class GpuRenderGraph
             {
                 foreach (var name in names) table.Add(name, translate);
             }
-            void PerWidth(string name, Action<Translation> translate) =>
-                Add(translate, name, name + "Vector2", name + "Vector3", name + "Vector4");
-            // BreakVector3 and so on: the vector's width is the last digit of the name.
-            void VectorOnly(string name, Func<GpuType, Action<Translation>> translate)
-            {
-                for (var width = 2; width <= 4; width++) table.Add($"{name}Vector{width}", translate(Vector(width)));
-            }
-
-            // One operator per node.
-            PerWidth("Add", Binary(GpuOp.Add));
-            PerWidth("Subtract", Binary(GpuOp.Sub));
-            PerWidth("Multiply", Binary(GpuOp.Mul));
-            PerWidth("Divide", Binary(GpuOp.Div));
-            PerWidth("Min", Binary(GpuOp.Min));
-            PerWidth("Max", Binary(GpuOp.Max));
-            PerWidth("Abs", Unary(GpuOp.Abs));
-            Add(Binary(GpuOp.Pow), "Pow");
-            Add(Binary(GpuOp.Mod), "Modulo");
-            Add(Unary(GpuOp.Sin), "Sin");
-            Add(Unary(GpuOp.Cos), "Cos");
-            // #144 Fast math: the FSin family, GPU opcodes 70-76 (LiberaMath.lsl LiberaMathF*).
-            Add(Unary(GpuOp.FSin), "FSin");
-            Add(Unary(GpuOp.FCos), "FCos");
-            Add(Unary(GpuOp.FTan), "FTan");
-            Add(Unary(GpuOp.FExp), "FExp");
-            Add(Unary(GpuOp.FLog), "FLog");
-            Add(Binary(GpuOp.FAtan2), "FAtan2");
-            Add(Binary(GpuOp.FPow), "FPow");
-            Add(Unary(GpuOp.Ceil), "Ceil");
-            Add(Unary(GpuOp.Round), "Round");
-            Add(Unary(GpuOp.Frac), "Fraction");
-            Add(Unary(GpuOp.Sign), "Sign");
-            Add(Unary(GpuOp.Sqrt), "Sqrt");
-            Add(Unary(GpuOp.Exp), "Exp");
-            Add(Unary(GpuOp.Log), "Log");
-            Add(Unary(GpuOp.Saturate), "Saturate");
-            Add(Operator(GpuOp.Smoothstep, "b", "c", "a"), "Smoothstep");
-            Add(Operator(GpuOp.Clamp, "a", "b", "c"), "Clamp");
-            PerWidth("Lerp", t => t.Output(t.Emit(GpuOp.Lerp, t.Input("a"), t.Input("b"), t.Input("c", GpuType.Float))));
-            VectorOnly("Normalize", _ => Unary(GpuOp.Normalize));
-            VectorOnly("Length", vector => t => t.Output(t.Emit(GpuType.Float, GpuOp.Length, t.Input("a", vector))));
-            VectorOnly("Dot", vector => t => t.Output(t.Emit(GpuType.Float, GpuOp.Dot, t.Input("a", vector), t.Input("b", vector))));
-            Add(t => t.Output(t.Emit(GpuType.Float3, GpuOp.Cross, t.Input("a", GpuType.Float3), t.Input("b", GpuType.Float3))), "CrossVector3");
-            Add(t => t.Output(t.Emit(GpuType.Float4, GpuOp.Compose, new[] { "r", "g", "b", "a" }.Select(port => t.Input(port, GpuType.Float)).ToArray())),
-                "ComposeVector4");
-
+            // A node that is one operator: "renderNodes" in Converter/Gpu.Nodes/operators.json. Below: the nodes that are more.
+            foreach (var (name, op, ports) in GpuOperationRegistry.RenderNodes()) Add(Operator(op, ports), name);
             Add(Constants, "Float", "FloatX2", "FloatX3", "FloatX4", "Color");
             Add(Constant(Math.PI), "PI");
             Add(Constant(2 * Math.PI), "TwoPI");
@@ -175,12 +141,16 @@ public static partial class GpuRenderGraph
                     t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: uniform), port);
             }), "FinishState");
 
-            VectorOnly("Break", vector => t =>
+            for (var width = 2; width <= 4; width++)
             {
-                var value = t.Input("a", vector);
-                string[] ports = ["x", "y", "z", "w"];
-                for (var lane = 0; lane < Width(vector); lane++) t.Output(t.Builder.Component(value, lane), ports[lane]);
-            });
+                var vector = Vector(width);
+                Add(t =>
+                {
+                    var value = t.Input("a", vector);
+                    string[] ports = ["x", "y", "z", "w"];
+                    for (var lane = 0; lane < Width(vector); lane++) t.Output(t.Builder.Component(value, lane), ports[lane]);
+                }, $"BreakVector{width}");
+            }
             Add(t => t.Output(t.Builder.Coerce(t.Input("a", GpuType.Float), t.Type)), "ScalarToVector2", "ScalarToVector3", "ScalarToVector4");
             Add(t => t.Output(t.Builder.Coerce(t.Input("a", Vector(t.Name[6] - '0')), t.Type, t.Default("fill", 1)[0])),
                 "Vector2ToVector3", "Vector2ToVector4", "Vector3ToVector4");

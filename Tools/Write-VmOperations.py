@@ -331,10 +331,17 @@ def render_gpu_csharp() -> str:
     return "\n".join(lines)
 
 
+def node_definitions() -> dict[str, dict]:
+    """LIBERA FX's node definitions by kind."""
+    nodes = [json.loads(path.read_text(encoding="utf-8-sig")) for path in sorted((ROOT / "Assets" / "Nodes").rglob("*.json"))]
+    return {node["kind"]: node for node in nodes if isinstance(node, dict) and node.get("namespace") == "LiberaFx"}
+
+
 def render_gpu_operators() -> str:
     gpu = json.loads(SOURCE.read_text(encoding="utf-8"))["gpuInstructions"]
     try:
-        return gpu_operators.render_csharp(gpu, json.loads(GPU_OPERATORS.read_text(encoding="utf-8")), GPU_PACK)
+        return gpu_operators.render_csharp(gpu, json.loads(GPU_OPERATORS.read_text(encoding="utf-8")), GPU_PACK,
+                                           node_definitions())
     except gpu_operators.Problem as problem:
         raise SystemExit(str(problem)) from None
 

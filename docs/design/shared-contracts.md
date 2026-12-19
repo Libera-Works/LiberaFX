@@ -429,6 +429,10 @@ The CPU side stays on the custom node ABI.
   (Matrix: identity; one number fills every component). An unknown field is an error.
 - `outputs` is given only where the type does not follow from the inputs. The type policies read it, so Curl Noise and FBM share one
   policy without naming either.
+- `renderNodes` (#319) names the Render Graph nodes that are exactly this operator, as a node kind, or `{ "node", "inputs" }` when
+  the operator takes the node's input ports in another order. A node that is several operators is one entry in
+  `Services/Gpu/GpuRenderGraph.Nodes.cs`. A new operator therefore needs no change in a switch of the Render Graph. The link is
+  here and not in the node's own JSON, so the format that projects write for their nodes does not change before #320.
 - **The JSON is not read at run time.** `Tools/Write-VmOperations.py` (`Tools/liberatools/gpu_operators.py`) turns it and the numbers
   into `Converter/Gpu/GpuOperators.generated.cs`: the `GpuOp` enum, the descriptors and every full name as a constant. Reading the
   file at start added about 10 ms to a start in a prototype; the generated table costs the same as the old C# table. The
@@ -516,7 +520,7 @@ as shaders built offline.
 | Stage | Content | Engine runs |
 |---|---|---|
 | P1 | Contract assembly, the `converter` target in the extension host (editor and CLI), `packs.lock.json`. `libera.nodes.gpu` is built in the repo and registered through the interface | no (no shader change) |
-| P2 | Move today's built-ins into the pack: the `GpuOperationRegistry` data → `operators.json`; Goal, Collide, Scalability, Decompose, CurveLut and the resource operators → handlers; the node-kind switches (`GpuRenderGraph.cs`, 65 cases; `EffectLengthMeasurement.cs`, 16) → lookups by full name. Instruction numbers do not change | one run per engine (packets must be identical: compare the regenerated fixtures byte for byte first) |
+| P2 | Move today's built-ins into the pack: the `GpuOperationRegistry` data → `operators.json`; Goal, Collide, Scalability, Decompose, CurveLut and the resource operators → handlers; the node-kind switches (`GpuRenderGraph.cs`; `EffectLengthMeasurement.cs`, since #290 `GpuLifetimeBound.cs`) → lookups. Instruction numbers do not change. **Data and lookups are done (#318, #319)**: the lookups go by `GpuOp` and node kind, which the generator ties to the full names, so nothing looks up a string per operator. Handlers are left | one run per engine (packets must be identical: compare the regenerated fixtures byte for byte first) |
 | P3 | Project interpreter variants: `.lsl` composition, numbering from 1024, the table hash in packets and the engine check, engine output folders | yes, three engines |
 | P4 | CPU twins: `cpu: "graph"` in Converter/Cpu, `cpu/` C++ through the custom node ABI, "GPU only" in the editor preview | yes |
 | P5 | A sample project pack, `docs/extension-sdk.txt`, a site page (EN and JA), MCP descriptions, operator skill | no |
