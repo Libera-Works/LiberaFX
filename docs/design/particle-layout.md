@@ -1,0 +1,404 @@
+# Declared GPU particle layout (#225 part B, #291 stage 1b)
+
+Status: plan, 2026-12-20. Nothing here is built. Section 10 lists the questions the user must answer.
+
+This note replaces two older plans where they differ:
+- "Part B: the declared particle layout" and the LGPK note in [vm-typed-values.md](vm-typed-values.md);
+- the `Assets/Gpu/Layout.json` sketch in [shared-contracts.md](shared-contracts.md) §3.2.
+
+Stage 1 puts a pointer to this note in both. Related: [gpu-children.md](gpu-children.md) (pools, batches),
+[gpu-backends.md](../gpu-backends.md), [limits-and-costs.md](limits-and-costs.md).
+
+## 1. In short
+
+- Today every GPU particle is 80 bytes, plus a second buffer (`CustomData`) for named attributes. The 80 bytes are
+  written by hand in C++, C#, 13 shader files, three engines and about 90 test files.
+- First we make one definition file and generate the rest from it, with **no change of bytes**. Then we change the bytes.
+- New record: rows of 16 bytes. Two rows are always there. Two more (velocity and rotation, colour) are there only when
+  the effect uses them. Named attributes follow in the same buffer. `Custom0..2` become normal named attributes.
+- The 16 GPU programs of the bundled samples go from 80 to 64 bytes a particle when they have no named attributes.
+  All together: 9.77 to 7.95 MiB (-19 %). If values that nobody reads are also dropped: 6.19 MiB (-37 %).
+- **A declared layout alone does not save much.** Nearly every program writes colour, size and velocity, so few rows
+  can go. The first 16 bytes come from removing the Alive word and the three Custom words. The next 16 come from dropping
+  values nobody reads.
+- No speed was measured yet. The memory numbers are calculated from real packages.
+
+## 2. What knows the record today
+
+Found by searching the code at 9384f0e4e (`80`, `+ 68`, `seedAlive`, `LiberaParticle`, `Custom0..2`, `CustomData`,
+`customFloatStride`, `kLbParticleStride`). **H** = a copy kept by hand. **G** = generated or uses a shared name.
+
+The record: `positionAge` (float4), `velocityLifetime` (float4), `color` (float4), `sizeRotation` (float4: size x, y,
+rotation, Custom0), `seedAlive` (uint4: seed, alive, Custom1, Custom2). Alive is the word at byte 68.
+
+### 2.1 Definition and generator
+
+| Place | What it holds | |
+|---|---|---|
+| `Assets/Vm/Operations.json`, `Tools/Write-VmOperations.py` (l. 213-220) | the instruction numbers; stride 80 is a constant in the script and part of the table hash | source |
+| `Runtime/include/liberafx/gpu/LbGpuInstructions.generated.h` | `kLbGpuTableParticleStride`, the hash | G |
+| `Converter/Gpu/GpuInstructionOpcode.generated.cs` | numbers, hash | G |
+| The interpreter shaders (`GpuInterpreterCore.lsl`, `GpuParticle.lsl`, `GpuRenderGraphEval.lsl`, `GpuTopologyCustom.lsl`) | instruction numbers as bare literals; the generator only checks that they exist | H, checked |
+
+### 2.2 Core (C++)
+
+| Place | What it holds | |
+|---|---|---|
+| `include/liberafx/gpu/LbGpuParticleLayout.h` | stride, 12 attribute slots and types, storage size, presentation stride, FieldMappings row numbers | H (the main copy) |
+| `LbInteropGpuLayout.h/.cpp` | the same over the C ABI | uses the main copy |
+| `LbGpuPayloadProgram.cpp` (l. 365), `LbGpuPayloadPacket.cpp`, `LbGpuPayloadOperators.cpp` (l. 16), `LbGpuPayloadTopology.cpp`, `LbGpuPayloadDetail.h`, `LbInteropGpuPayload.h/.cpp` | refuse another stride than 80; LGPK word 52 = custom stride; slot numbers of read and write instructions | H in parts |
+| `LbGpuPointSetSource.h/.cpp` | a C++ `Particle` struct, `sizeof == 80` | H |
+| `LbTopologyCompute.h`, `LbRibbonTopologyCompute.cpp` | CPU particles written as GPU records | H |
+| `LbCpuSpriteGpu.h`, `RenderGraph/LbCpuSpriteGpu.cpp`, `LbInteropCpuSpriteGpu.h/.cpp` | 20 words for each CPU sprite; the Custom1 word carries the instance random value | H |
+| `gpu/LbGpuVerificationTopology.h`, `gpu/LbGpuVerificationInterop.h` | many `* 80 + 68` | H |
+| `LbGpuBatch.h/.cpp` | reads packet words to choose the batch | no bytes of the record |
+
+**CPU particles** (`Runtime/Core/CpuParticles/LbCpuParticlesInternal.h`, `ParticleStorage`) are separate columns (one array
+for each value), with numbered custom channels. They do not use the GPU record. The only link is the upload above.
+
+### 2.3 Converter and editor (C#)
+
+| Place | What it holds | |
+|---|---|---|
+| `Converter/Gpu/Model.cs` | struct `LiberaGpuParticle`, `ParticleAbi.Stride`, the attribute list with Custom0..2, `ComputeExtendedLayout` (packs named attributes by name) | H |
+| `Converter/Gpu/RegisterBytecode.cs` | slot enum; slot of a named attribute = 12 + its word | H |
+| `Converter/Gpu/GpuCompiler.cs` (l. 157-166) | every program must declare all 12 fixed attributes | H |
+| `Converter/Gpu/CompiledGpuProgram.cs`, `GpuConstraints.cs` | metadata: stride, custom stride, named attribute offsets | uses `ParticleAbi` |
+| `Services/Gpu/GpuRenderGraph.cs` (l. 578) | Render Particle Custom reads only Custom0..2 on GPU | H |
+| `Services/Gpu/GpuRenderGraph.CpuSprite.cs`, `GpuPointSetSources.cs` (l. 214), `Services/Preview/GpuBatchReport.cs` (l. 18) | literal 80 or the fixed list | H |
+| `Models/Graph/ParticleMaterialBindings.cs`, `Views/Graph/ParticleMaterialBindingsView.cs` | material links to Custom0..2 and `GpuCustom:<key>` | H |
+| `Views/Gpu/GpuWorkspaceView.Inspector.cs`, `.StageNodes.cs`, `Assets/Translations/Gpu.*.json` | names and lists in the editor | H |
+| `Services/Mcp/GpuParticleMcpTools.cs` | gives out `ParticleAbi.Attributes` | uses `ParticleAbi` |
+
+### 2.4 Shaders (`Runtime/Shared/Shaders`)
+
+- **Their own copy of the struct (H), 13 files:** `GpuShared/GpuInterpreterCore.lsl`, and the modules `GpuConstraint`,
+  `GpuFieldGather`, `GpuFieldReduce`, `GpuLiveInstances` (Godot only), `GpuMetaball`, `GpuModelInstances`,
+  `GpuParticleBlend`, `GpuParticleSort`, `GpuPointSetParticles`, `GpuRecordedReceipt`, `GpuSpriteInstances`, `GpuTopology`.
+- **Use the interpreter's struct:** `GpuParticle`, `GpuRenderGraph`, `GpuRenderGraphBatch`, `GpuTopologyCustom`,
+  `GpuTopologyRender`.
+- **Bind `CustomData`:** `GpuParticle`, `GpuRenderGraph`, `GpuRenderGraphBatch`, `GpuConstraint`, `GpuFieldGather`, and the
+  material snippets `unreal-material-before.ush` and `unreal-material-custom.ush`.
+- **Also know custom0:** `RenderTargetSprite/snippets/unity-shade.hlsl`.
+- `GpuConstraint` writes Velocity itself (`FinishMain`) and its own named words, always of its own particle.
+
+### 2.5 Engines
+
+| Engine | Buffers, pools, blending, sorting, statistics | Draw side | |
+|---|---|---|---|
+| Unreal | literal 80 in `LiberaGpuBatchDispatch`, `LiberaGpuEffectAssetValidation`, `LiberaGpuEffectRuntimePointSets`, `LiberaGpuEffectRuntimeVerification`, `LiberaGpuParticleBlend`, `LiberaGpuParticleDispatch`, `LiberaGpuPool`, `LiberaGpuSelectedVerification`, `LiberaGpuState`, `LiberaSpawnableComponentStatistics`; custom stride in `LiberaGpuConstraints` | hand-written `LiberaGpuBillboard.usf` (reads custom0), `LiberaGpuModelSceneWriter.usf` | H |
+| Unity | literal 80 and the C# struct in `LiberaGpuParticleRuntime` (and `.Blend`, `.PointSets`, `.Pool`, `.Selected`, `.Sort`), `LiberaGpuParticleResources`, `LiberaGpuPool`, `LiberaGpuInterpreterProbe`, `LiberaGpuVerificationHost`, `LiberaFxCpuSpriteGpu`, `LiberaFxTopologyCompute` | `LiberaSpritePass.hlsl`, `LiberaRenderTargetSprite.shader`, `LiberaGpuParticleCustom.hlsl` | H |
+| Godot | the Core constant `kLbParticleStride` almost everywhere; literals left in `LiberaFxGodotGpuSelected.cpp` and `LiberaFxGodotGpuTestHooks.cpp` | a texture with 5 texels a particle, then the named words: `LgpkPublish.glsl.inc`, `LgpkBillboard.gdshader.inc`, `LgpkParticleCustom.gdshader.inc`, `LiberaFxGodotGpuSprites.cpp` | G / H |
+
+### 2.6 Readbacks, events, tests, samples, docs
+
+- **Events (#212, #175):** the `Events` buffer holds two whole records for each slot. Alive = 1 marks a copy as used, also
+  for a particle that just died.
+- **Tests that decode bytes:** 7 native files, about 15 .NET files, 18 Godot smokes, 20 Unreal test files, and 29 files in
+  the Unity `Editor` folder that use the C# struct.
+- **Samples:** 21 `Assets/Samples` and 18 `Tests/PastAssets` projects list Custom0..2 (every GPU program must, §2.3). Only
+  `GpuGlowTrails` uses one (Custom0 = the particle id).
+- **Docs:** `gpu-backends.md`, `gpu-resource-plan.md`, `particle-material.md`, `ENGINE_PARITY_MATRIX.md`,
+  `design/gpu-children.md`, `design/topology-backend.md`, `site/custom-engine.md`, `site/render-graph.md` (and Japanese),
+  `Runtime/Integrations/*/USAGE.txt`, `GPU-USAGE.txt`, `PREPARED-PLAYBACK-CONTRACT.txt`.
+
+## 3. The new record
+
+### 3.1 Rows
+
+`Particles` becomes a buffer of 16-byte rows (`uint4`). A particle is a whole number of rows:
+
+```
+row index = (ParticleBase + particle) × rows per particle + row
+```
+
+| Row | Holds | There when |
+|---|---|---|
+| 0 | Position x y z, Age | always |
+| 1 | Lifetime, Seed, Size x y | always |
+| V | Velocity x y z, Rotation | Velocity or Rotation is stored |
+| C | Color | Color is stored |
+| then | named attributes | any is stored and did not fit in a free lane |
+
+- Smallest record 32 bytes; all fixed attributes 64 bytes. Today it is 80.
+- The fixed attributes have fixed places inside their row. A shader needs no table of offsets for them.
+- `uint4` and not `float4`, because a float load may change the bits of an id or a NaN.
+
+**The layout word.** One `uint` says all a kernel needs: rows per particle, and one flag each for row V, row C, and for
+Velocity, Rotation, Size stored. The interpreters read it from the packet header (word 52, today the custom stride). Other
+kernels get it as one constant. This replaces the 16-word block at the front of the buffer in the old plan: that block
+costs one more memory read in every thread and does not fit well with pools.
+
+| Kernel | Where the word goes |
+|---|---|
+| GpuParticle | packet header; its 128 bytes of push constants in Godot are full |
+| GpuTopology | one more row in `PointRows`; its 128 bytes are full too |
+| GpuConstraint | takes the place of `CustomStride` |
+| GpuLiveInstances | takes the place of `Unused` |
+| others | a new constant (there is room) |
+
+### 3.2 What is declared, what is stored
+
+- **Always there:** Position, Age, Lifetime, Seed, Alive. The particle id is not stored; it stays calculated from the slot
+  and the spawn count, as now.
+- **A program declares** only its named attributes (name and type, as now). It no longer has to list the fixed ones.
+- **Stored** = a Spawn stage, an Update stage **or the constraint pass** writes it. The old plan missed the constraint pass,
+  which writes Velocity.
+- **Not stored** = every reader gets the spawn default: Velocity 0, Color 1, Size 1, Rotation 0, named 0. This is the same
+  value as today, because nobody ever changed it.
+- The converter decides this and writes it into the packet. Core works it out again from the write instructions and refuses a
+  package that does not match.
+
+### 3.3 Alive has no word of its own
+
+A living particle always has a Lifetime above 0; else the step kills it. So the record stores Lifetime for a living particle
+and 0 for a dead one. Cleared memory is dead, as today. Inside a step, Alive stays a normal local value, so graphs that write
+it work as before. Without this, the record would be 80 bytes again and stage 4 would save nothing.
+
+Places that need care:
+- **An event copy of a particle that dies** with a Lifetime of 0 or less, or not finite: store Lifetime 1 and Age 0, and test
+  that the event reader sees the same values as today.
+- **CPU particles uploaded** for sprites and topology: the upload must write a Lifetime above 0 for a living particle. To be
+  checked: which readers use the uploaded Lifetime as a value.
+- **Verification code** that compares the word with exactly 1.
+
+### 3.4 Named attributes, and Custom0..2
+
+- They join the record and the `CustomData` buffer and its binding go away. This gives one buffer less in `GpuParticle`.
+- Order: largest first, then attribute id. A value first takes a free lane (for example the last one of row V when there is no
+  Rotation), else a new row. A value never crosses a row.
+- The converter writes the final word number into each instruction. Nothing is looked up while the effect runs.
+- `Custom0..2` are no longer special. A project that lists them now simply has three named attributes with these names. They
+  cost nothing until something writes them.
+- The attributes of the constraint solver (links, rest lengths, last position, id) are reserved words in the same record.
+  Link words stay one block, so `offset + link` still works.
+
+**Limit:** 32 rows (512 bytes) a particle, `gpu-particle-stride` in `Assets/Limits/Limits.json`. The old plan said 256, but an
+existing test program has 83 named words (412 bytes today, 400 in the new layout). See question 2.
+
+### 3.5 How the readers find their values
+
+One generated file, `GpuShared/GpuLayout.generated.lsl`, gives functions: load row 0, load row 1, load velocity (or its
+default), load a named value, store a row. No shader writes a row number or a byte offset itself.
+
+| Reader | What it needs |
+|---|---|
+| Particle and Render Graph interpreters | keep their local struct of today; only load and store change, so the cost of an instruction does not change. A Render Graph loads only rows that its packet reads |
+| Sprite and model instances, metaballs, Unreal billboard, Unity sprite pass | rows 0 and 1, plus V and C if stored |
+| Materials with named attributes | the word number from the material binding |
+| Constraints (#193) | row 0, Velocity, its reserved words. A project shader (#326) includes the generated file |
+| Topology, Field gather and reduce, Point Set publish, sort | rows 0 and 1; V, C or one named value only when asked for |
+| Blending (fixed step) | all rows, but it blends only the fixed values, as today |
+| Events (#212) | two records of the same layout for each slot |
+| Live list (#309) | row 1 only (Lifetime) |
+| Godot materials | still read a texture with today's shape (5 texels, then named words). The publish pass unpacks the record, so the Godot materials change little |
+
+### 3.6 Pools, batches, CPU
+
+- **Pools (#278)** are keyed by the program content. The layout comes from the program, so all slots of one pool have the
+  same layout. Two programs with different layouts never share a pool; today two different programs do not share one either.
+- **Batches of GPU systems (#274)** are batches inside a pool, so they need nothing new.
+- **Batches of CPU sprites (#265)** mix effects in one buffer. They use one fixed upload layout: all four rows and one named
+  word (the instance random value). That is 80 bytes as now.
+- **CPU particles** keep their columns. The CPU and GPU sides share names, types and defaults, not bytes.
+
+### 3.7 Other layouts we looked at
+
+| Idea | Why not |
+|---|---|
+| Keep 80 bytes, only make it declared | no gain: the samples would be 80 to 144 bytes |
+| Offsets for every attribute, packed without fixed places | same 64 bytes, but each read needs a table |
+| A buffer of single words | simple, but four loads where one is enough. Not measured |
+| 16-bit colour and size | saves 8 to 12 bytes, but changes results. It could come later as an option; not part of this work |
+| One column for each row inside a slot (all row 0, then all row 1) | may be faster for kernels that read only rows 0 and 1, slower for drawing. Measure it in stage 7; the generated functions hide the choice |
+
+## 4. Cost
+
+### 4.1 Memory
+
+Calculated with a script from the packages of the bundled samples (GPU programs only). "Today" is 80 plus `CustomData`.
+"New" is stage 5. "Only read" also drops values that nobody reads (stage 6).
+
+| Sample (program) | Particles | Today | New | Only read |
+|---|---:|---:|---:|---:|
+| GpuCurl100k | 100,000 | 80 | 64 | 48 |
+| GpuCurlTurbulence | 4,096 | 80 | 64 | 48 |
+| GpuCameraSnowFollow | 4,096 | 80 | 64 | 64 |
+| GpuCameraDustAhead | 2,048 | 80 | 64 | 64 |
+| GpuFluidVelocity | 2,048 | 80 | 64 | 48 |
+| GpuCollideDebris | 1,024 | 80 | 64 | 64 |
+| GpuCollideSplash | 256 | 80 | 64 | 64 |
+| GpuFireworks (sparks) | 512 | 80 | 64 | 48 |
+| GpuFireworks (rockets) | 64 | 80 | 64 | 64 |
+| GpuGlowTrails (sparks) | 1,024 | 80 | 64 | 64 |
+| GpuGlowTrails (heads, Custom0) | 16 | 80 | 64 | 64 |
+| GpuStandardModules | 16 | 80 | 64 | 64 |
+| GpuDecalSplats | 16 | 80 | 64 | 64 |
+| GpuDriftHome (Home) | 512 | 92 | 80 | 80 |
+| GpuPointSetMorph (Home, Target) | 4,096 | 104 | 96 | 80 |
+| GpuLogoMorph (4 named) | 4,096 | 136 | 128 | 112 |
+| **All, at full capacity** | | **9.77 MiB** | **7.95 MiB (-19 %)** | **6.19 MiB (-37 %)** |
+
+GpuCurl100k is 78 % of this total. "Only read" counts what the Spawn, Update and Render Graph packets read. It does not
+count fixed readers such as topology, metaballs, Fields and material links, so some values in that column can be too low.
+
+A rope or cloth with the solver's 21 words (no tension, no rest scale, no rotation): 164 to 144 bytes, calculated by hand.
+
+### 4.2 Speed: what should get faster
+
+Not measured. These are only the bytes that move.
+- A live particle in one Update: 80 read + 80 written today, 64 + 64 new, 48 + 48 with "only read" (named values extra).
+- A dead slot in Update: the whole record today (the code loads it, then tests Alive; a compiler may load less), one row of 16 bytes new. This helps
+  pools with many empty slots until the live list (#309) comes, and the list itself.
+- A named Float4: four loads today, one new.
+- Pool clears, copies and blending move fewer bytes, and there is one buffer less to copy and bind.
+
+### 4.3 Speed: where it could get slower
+
+| Risk | How we avoid it |
+|---|---|
+| A kernel loads whole rows but needs one value (sort and the live list need only Position or Lifetime) | load one row at a time; never load "the particle" outside the interpreter |
+| Effects with many named attributes: the fixed values are further apart in memory, so a draw or sort touches more memory | no draw kernel loads named rows it does not need. If measuring still shows a loss, use columns (§3.7) |
+| Writing one lane of a row needs a read first | the packing puts large values in full rows; the interpreter holds rows V and 1 already. Only small named values and the solver's link words need it; write those grouped by row |
+| A test for "row V stored?" in each kernel | the flag is the same for the whole dispatch, so it is a cheap branch, not one for each particle |
+| The solver reads and writes many named words in each pass | keep its words in full rows: links 2 rows, rest lengths 2 rows, last position and id 1 row |
+| Longer shader compile (the interpreter is already large) | the load and store functions are called from one place each; measure FXC time before and after |
+
+**Rule for landing stages 4 and 5: no measured case gets slower.** A case that does is fixed or reported to the user with
+numbers before it lands.
+
+### 4.4 What to measure, and how
+
+- **Cases:** GpuCurl100k (memory speed); 64 copies of one small effect (pools); the sparse case with many dead slots from
+  #309; a rope and a cloth (solver); GpuLogoMorph (many named values); sprites with sorting on.
+- **Value:** GPU ms per frame after warm-up, for simulation, Render Graph and drawing apart, where the engine can show them.
+- **How:** stage 0 makes the baseline. Then old and new builds in turns, at least two rounds, on Unreal, Unity and Godot,
+  under the measure lock (`Tools/LocalCi.ps1 measure`), with nothing else running.
+- **Same result:** for each case, compare the logical values (position, age, ... by name) of old and new bit for bit, at a
+  fixed time step.
+
+## 5. One definition, generated copies
+
+**Source:** `Assets/Gpu/Layout.json` (JSON with comments, like the other definitions). It holds the rows, the fixed attributes
+(name, type, row, lane, default, slot number), the bits of the layout word, the limit, packet header word numbers and the
+instruction size.
+
+**Generator:** `Tools/Write-GpuLayout.py`, with `--check`, in the style of `Write-VmOperations.py`; shared parts go to
+`Tools/liberatools`. Generated files are committed.
+
+| Output | Contents |
+|---|---|
+| `Runtime/include/liberafx/gpu/LbGpuLayout.generated.h` | constants, struct, offsets; used by Core, Unreal and Godot |
+| `Runtime/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | struct, load and store functions |
+| `Runtime/Shared/Shaders/GpuShared/GpuInstructions.generated.lsl` | instruction names, from `Operations.json`; made by `Write-VmOperations.py` |
+| `Converter/Gpu/GpuLayout.generated.cs` | the fixed attributes, slots, struct |
+| `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the same for the Unity package |
+
+The engine shaders are then generated from the `.lsl` as now.
+
+**Stays by hand:**
+
+| Part | Check in CI |
+|---|---|
+| C ABI (`LbInteropGpuLayout.h`) | `static_assert` against the generated header |
+| The packing rule for named attributes: the converter packs, Core checks | a native test compares both for every sample and a list of edge cases |
+| CPU upload structs | `static_assert`; native test reads them with the generated reader |
+| `LiberaGpuBillboard.usf`, `LiberaGpuModelSceneWriter.usf`, Unity sprite pass | include the generated shader file |
+| Tests that decode bytes | one read helper for each engine, over the generated constants |
+| New literals | the generator's `--check` scans Core, engine code and shaders for the old struct name and `* 80`, with a short list of allowed places |
+
+**Table hash.** The instruction table hash of #294 covers the number 80. It will cover the text of the layout definition
+instead. The rows of one program are in its packet (word 52), not in the hash.
+
+## 6. Formats and existing projects
+
+Before the first release we keep every format at version 1 and have no readers for older forms
+([format-versions.md](format-versions.md)).
+
+- **Packages (`.lfxp`) and GPU files:** must be converted again in stages 3, 4 and 5; engine projects import them again. The
+  table hash refuses an old package with a clear message. Stages 1 and 2 change no package.
+- **Projects (`.lfxproj`):** open without a change. The listed fixed attributes are ignored if the type is right;
+  `Custom0..2` in the list become named attributes with the same name, and graphs already read them by name. This is the
+  normal rule for named attributes, not a reader for an old form.
+- **The one thing to fix by hand** could be the Render Particle Custom node in a GPU Render Graph, which stores a slot number
+  (question 1). No bundled sample or past asset has that node (searched by its type id).
+- **Past assets:** the 18 frozen GPU projects are not edited. Their `expected.json` holds the package
+  size and hash (in its `info` part), which change; recording them again follows the rules of [past-assets.md](past-assets.md).
+- **Custom engines** that read the buffer themselves must use the new header and the C ABI function. We write this in the
+  release notes and in `site/custom-engine.md`.
+
+## 7. Stages
+
+Each stage can land alone, with all tests passing on Unreal, Unity and Godot.
+
+| Stage | Content | Bytes change | Needs an answer |
+|---|---|---|---|
+| **0** | Baseline: the cases of §4.4 as repeatable runs, numbers for today's code | no | no |
+| **1** | `Layout.json` with **today's 80 bytes**, generator, instruction names in shaders; every struct copy and literal 80 / 68 in product code uses the generated names. This is #291 stage 1b | no | no |
+| **2** | All shaders read and write through the generated functions; one read helper for each engine's tests and readbacks | no | no |
+| **3** | Custom0..2 become named attributes (converter, editor, materials, Render Particle Custom, MCP, docs). Their three words stay unused in the record | packages | 1 |
+| **4** | The new rows: 64 bytes or less, Alive without a word, optional rows, the layout word. Named attributes still in `CustomData` | yes | no |
+| **5** | Named attributes join the record; `CustomData` goes away; solver, Fields, materials | yes | 2 |
+| **6** | Values nobody reads are not stored, if stage 0 and 4 numbers show it is worth it | yes | 3 |
+| **7** | Final timings, the column test (§3.7), limits page, docs in English and Japanese, operator skill | no | no |
+
+Stages 0, 1 and 2 can start now. Stage 4 needs stage 3, because it removes the words of Custom0..2.
+
+How we know a stage is right:
+- Stages 1 and 2: the buffers are equal byte for byte to the code before (existing readback tests), and
+  `shaders --verify` passes. The compiled shader of stage 1 should not change; compare it.
+- Stages 3 to 6: the logical values are equal bit for bit (§4.4), and the picture tests pass.
+
+Stages 4 and 5 touch all three engines at once, because the shaders are shared. To keep them small, stage 2 must be complete:
+then stage 4 changes the definition, the generated functions, buffer sizes, the event copies and the CPU uploads.
+
+## 8. Work in flight
+
+| Work | Files we both change | Order |
+|---|---|---|
+| `feat/309-spawn-range` (stage 1 of #309; not in batch/13) | `GpuParticle.lsl` and `.shader.json` with their generated files, `LbGpuBatch`, GPU dispatch and pool files in Unreal, Unity and Godot | it lands first; our stages 1 and 2 start on top of it |
+| #309 stage 2 (live list) and stage 3 (Render Graph) | the same kernels; a new module that reads Alive of every slot | best after our stage 2, so it uses the generated functions and stage 4 does not touch it. If it lands earlier, we change one reader |
+| `feat/318-operator-table` (not in batch/13) | `Operations.json`, `Write-VmOperations.py`, `Converter/Gpu/Model.cs`, `GpuRenderGraph.cs` (moved to a second file), `shared-contracts.md` | it lands first; our stage 1 changes the same generator |
+| #308 (`fix/unreal-compiling-material-308`) | none: it changes Unreal material refresh and tests. `test-features.json` only | any order |
+| #320, #293, #326 (node packs, project shaders) | they use the definition | after stage 1; a project shader that reads particles after stage 2 |
+| #277 | not checked | coordinator decided: after this work |
+
+Stage 0 and the new files of stage 1 (definition, generator, outputs) meet no one. The replacement part of stage 1 waits for
+the two branches above.
+
+## 9. Not checked
+
+- No engine was run and nothing was timed. Every speed sentence is an expectation.
+- The "only read" column does not know the fixed readers (§4.1).
+- How uploaded CPU particles with a Lifetime of 0 or less behave today.
+- Whether the shader SDK can write one lane of a `uint4` row in all three engines. The plan does not need it; it would save the
+  read before a small write.
+- Godot kernels with more than 128 bytes of constants: we suppose they use a uniform buffer.
+- The Debugger and Live Game views, and private copies of the record in other repositories or user code.
+- The search looked for the names and numbers listed in §2. A place that uses another form (for example `20` words or
+  `0x50`) could be missing; the byte-for-byte tests of stage 1 and the scan in §5 are there to find it.
+
+## 10. Questions for the user
+
+**1. The Render Particle Custom node on GPU particles: how does it choose a value?**
+Today it has a number, 0 to 2. After this work there are only named attributes.
+- A. The node gets a list of the particle's named attributes, and you choose by name. An old node with number 0 reads the
+  attribute called `Custom0`, if the particle has it; else it shows an error. CPU particles keep their numbers.
+- B. Keep the number: it always reads `Custom0`, `Custom1` or `Custom2`.
+- C. Remove it from GPU Render Graphs and use another node for named attributes.
+- *Recommended: A.* It can read every attribute, also colours and vectors, and old graphs still work.
+
+**2. How large may one particle be?**
+- A. 512 bytes. An effect with about 110 named numbers still works.
+- B. 256 bytes, as the old plan said. This protects against slow effects, but refuses some that work today.
+- C. No limit except the total memory limit of 256 MiB for each system.
+- *Recommended: A.* Nothing that we know of today would be refused, and it still stops mistakes.
+
+**3. May we leave out values that nobody reads?** (stage 6 only)
+Example: GpuCurl100k calculates a velocity but no node, renderer or material uses it later. Leaving it out saves 16 of 64 bytes
+for 100,000 particles.
+- A. Yes, always. The effect looks the same. Debug views and code that reads the buffer show the default value (0) for it, with
+  a note "not stored".
+- B. Yes, but only in exported packages; the editor preview stores everything.
+- C. No.
+- *Recommended: A,* if the timings show a gain. B means the preview and the game do not run the same thing.
