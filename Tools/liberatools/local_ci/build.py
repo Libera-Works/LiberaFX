@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from .. import files, processes
@@ -166,8 +167,10 @@ def connect_unreal(ci: Ci) -> None:
     """The project sees the plugin of the CI's worktree through a link, so a checkout is all it takes to change the sources."""
     if not ci.config.unrealProject:
         raise CannotRun('There is no Unreal project for the CI yet: run LocalCi.py prepare --unreal-source <project>.uproject once.')
-    script = ci.worktree / 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1'
-    command = ['pwsh', '-NoProfile', '-File', str(script), '-ProjectPath', str(Path(ci.config.unrealProject).parent), '-Link']
+    script, project = ci.worktree / 'Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.py', str(Path(ci.config.unrealProject).parent)
+    command = [sys.executable, '-B', str(script), '--project-path', project, '--link']
+    if not script.is_file():   # a commit from before #315 stage 7
+        command = ['pwsh', '-NoProfile', '-File', str(script.with_suffix('.ps1')), '-ProjectPath', project, '-Link']
     done = subprocess.run(command, capture_output=True, text=True, errors='replace', **processes.hidden_window())
     if done.returncode:
         raise CannotRun(f'Linking the plugin into {ci.config.unrealProject} failed: {(done.stdout + done.stderr).strip()[-500:]}')
