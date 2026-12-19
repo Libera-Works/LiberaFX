@@ -1,7 +1,8 @@
 """Runs the Unreal automation of LIBERA FX with every fixture argument mapped. Fixtures come from regen-fixtures.
 
   python run-ue-tests.py --project <project>.uproject --fixtures <regen-fixtures output> --output <work folder>
-      [--engine <Unreal folder>] [--filter StartsWith:Libera] [--debug-preview engine|text] [-- <more editor arguments>]
+      [--engine <Unreal folder>] [--filter StartsWith:Libera] [--debug-preview engine|text] [--not-timing]
+      [-- <more editor arguments>]
 
 The default filter "StartsWith:Libera" (Unreal appends the dot) is every product test, Libera.*. A plain filter is a
 case-insensitive substring match, so a bare "Libera" also picked up the manual LiberaComparison.* benchmarks (when that
@@ -217,6 +218,9 @@ def main() -> int:
     parser.add_argument('--debug-preview', choices=['engine', 'text'], default='engine')
     # #279: the folder under LIBERAFX_TEST_CAPTURES (set by Select-Tests for full engine runs) for this engine version.
     parser.add_argument('--capture-name', default='unreal')
+    # #306: a Benchmark.* test run for its pass/fail only (a crash stress run): its ms are ignored, so it takes the Unreal
+    # lock like any other test and does not wait for a quiet machine.
+    parser.add_argument('--not-timing', action='store_true', help='a Benchmark test without the measuring lock')
     options = parser.parse_args(words[:cut])
     options.extra = words[cut + 1:]
     engine_run.open_output()
@@ -224,7 +228,7 @@ def main() -> int:
     locks = engine_lock.EngineLocks()
     try:
         # Benchmark.* tests report timings: they need a quiet machine (#269), so take the measuring lock first.
-        if 'benchmark' in options.filter.lower():
+        if 'benchmark' in options.filter.lower() and not options.not_timing:
             locks.enter('measure', f'Unreal benchmarks ({options.filter})')
         with locks.held('unreal', 'Unreal automation run'):
             return run_all(options)

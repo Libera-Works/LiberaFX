@@ -337,6 +337,8 @@ def unreal(root: Path) -> None:
     code, text = bench.run(*arguments, '--filter', 'Benchmark.X')
     check(code == 1 and 'never started its tests' in text, 'Unreal: a run without tests fails')
     check("'measure' taken" in text and "'unreal' taken" in text and bench.locks_free(), f'Unreal: benchmarks take the measuring lock too, and both are free again: {text}')
+    code, text = bench.run(*arguments, '--filter', 'Benchmark.X', '--not-timing')
+    check("'measure' taken" not in text and "'unreal' taken" in text and bench.locks_free(), f'Unreal: --not-timing leaves the measuring lock alone: {text}')
 
 
 def link_folder(link: Path, target: Path) -> None:

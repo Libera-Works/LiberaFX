@@ -6,6 +6,7 @@ hardly ever crashed, so each run plays the package six times. Not part of the au
 so each run takes the Unreal lock and not the measuring lock.
 
   python Tools/Stress-UnrealReadbacks.py --project <own .uproject> --package <fixtures>/samples/CpuGlowTrails.lfxp --output <folder>
+      [--runs 20] [--views 2] [--repeats 6] [-- <more editor arguments>]
 """
 import argparse
 import re
@@ -13,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-RUNNER = Path(__file__).resolve().parent.parent / ".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1"
+RUNNER = Path(__file__).resolve().parent.parent / ".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.py"
 CRASH = re.compile(r"appError called: [^\[]*|Unhandled Exception: .*")
 
 
@@ -26,6 +27,8 @@ def crash_line(log: Path) -> str:
 
 
 def main() -> int:
+    words = sys.argv[1:]
+    cut = words.index("--") if "--" in words else len(words)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--package", type=Path, required=True)
@@ -33,8 +36,7 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--views", type=int, choices=(1, 2), default=2)
     parser.add_argument("--repeats", type=int, default=6)
-    parser.add_argument("--extra", default="", help="more arguments for the editor, as one string")
-    options = parser.parse_args()
+    options = parser.parse_args(words[:cut])
     if options.runs < 1 or options.repeats < 1:
         parser.error("--runs and --repeats are at least 1")
     package = options.package.resolve()
@@ -48,15 +50,14 @@ def main() -> int:
         folder.mkdir(parents=True, exist_ok=True)
         log = folder / "ue.log"
         log.unlink(missing_ok=True)  # an old log must not stand in for an editor that did not start
-        # The leading space keeps pwsh from reading "-Name=..." as a parameter of the runner.
-        extra = (f' -LiberaPerViewPackage="{package}" -LiberaPerViewViews={options.views}'
-                 f" -LiberaPerViewRepeats={options.repeats} {options.extra}").rstrip()
         with (folder / "run.txt").open("wb") as text:
             # Its own process: the lock is released after each run.
             code = subprocess.run(
-                ["pwsh", "-NoProfile", "-File", str(RUNNER), "-Project", str(options.project.resolve()),
-                 "-Fixtures", str(package.parent), "-Output", str(folder),
-                 "-Filter", "Libera.Runtime.Benchmark.PerView", "-NotTiming", "-Extra", extra],
+                [sys.executable, str(RUNNER), "--project", str(options.project.resolve()),
+                 "--fixtures", str(package.parent), "--output", str(folder),
+                 "--filter", "Libera.Runtime.Benchmark.PerView", "--not-timing", "--",
+                 f"-LiberaPerViewPackage={package}", f"-LiberaPerViewViews={options.views}",
+                 f"-LiberaPerViewRepeats={options.repeats}", *words[cut + 1:]],
                 stdout=text, stderr=subprocess.STDOUT).returncode
         if not log.is_file():
             sys.exit(f"run {run}: the editor did not start, see {folder / 'run.txt'}")
