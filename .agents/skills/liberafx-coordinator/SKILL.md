@@ -50,8 +50,12 @@ The main session never waits for everything to finish. The parts that used to st
 
 ### 1.4 Issue labels and order (user, 2026-12-14 and later)
 
-- Every open issue has exactly one label: **今やる** (now), **RC前** (before RC: format or ABI work) or **リリース後** (after release: ideas and extensions). Label each new issue when you create it.
+- Every open issue has exactly one label: **今やる** (now), **RC前** (before RC: format or ABI work), **RC中** (during RC) or **リリース後** (after release: ideas and extensions). Label each new issue when you create it.
 - Take work from 今やる; when it runs out, continue straight into RC前 without asking. Issues labelled after-RC may be done earlier when they do not break formats (2026-12-13).
+- **RC中 (user, 2026-12-20).** Work for the RC period, which has several releases: each RC release takes what is finished.
+  It is no condition for starting RC. **RC前** is for wrong results, crashes, features the user wants before RC, and what would break users' files or the ABI
+  when changed later. Faster or more convenient is RC中 or リリース後, unless it is the most common use (#336). Judge a newly
+  found issue by this, so that RC前 does not grow without end. Take RC中 after RC前.
 - **Roots first (user, 2026-12-19).** 今やる still comes before RC前. Inside each label, take the issue that others build on, or whose change would make their work be done again, before the ones that depend on it. A 今やる issue that only waits (a failure that has not come back, an answer from the user) holds nothing up: go on to RC前 issues whose prerequisites are in. Judge prerequisites by the code and the design document's stage table, not by the issue's check boxes or comments, which lag behind.
 - **The particle record is one piece of work**: #225 part B (declared layout) and #291 stage 1b (the layout generated from one definition) rewrite the same shaders and readers, so one agent does them together, before #309, #277 and #293.
 - When reporting progress, quote the 今やる count, not the total.
