@@ -97,13 +97,13 @@ internal static class StatisticsTests
         Require(!report.Lines().Any(line => line.Contains("interpreter")), "a batched effect shows no interpreter line");
         var fountainJson = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(report));
         Require(fountainJson.Contains("\"update\":{\"path\":\"batch\""), "MCP reports the batch path: " + fountainJson);
-        // A sample on the interpreter names its reason in the panel and in MCP (Constraint Rope: the solver's Signal node in Update).
-        var events = EffectStatisticsMeasurement.Measure(LoadSample("CpuConstraintRope"), library, 1);
+        // A stage on the interpreter names its reason in the panel and in MCP: And in the fountain's Update.
+        var events = EffectStatisticsMeasurement.Measure(WithSignalAnd(root), library, 1);
         var interpreted = events.Systems.SelectMany(system => new[] { system.Spawn, system.Update })
             .Where(path => path is { Batched: false, Fallback: not CpuBatchFallback.NotRun }).ToArray();
         Require(interpreted.Length > 0 && interpreted.All(path => path!.InterpretedRuns > 0 && CpuBatchFallbackText.Describe(path.Fallback).Length > 0),
             "an interpreted stage reports its reason: " + string.Join("; ", events.Lines()));
-        Require(events.Lines().Any(line => line.Contains("Update: interpreter (reason: a Signal node")), "the panel names the reason");
+        Require(events.Lines().Any(line => line.Contains("Update: interpreter (reason: a Logical node")), "the panel names the reason");
         var eventsJson = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(events));
         Require(eventsJson.Contains("\"path\":\"interpreter\"") && eventsJson.Contains("\"reasonText\":\""), "MCP names the reason");
         Console.WriteLine("Statistics paths: " + string.Join("; ", events.Lines().Where(line => line.Contains(": "))));
@@ -162,6 +162,18 @@ internal static class StatisticsTests
         RenderTargets.ResetCurrent();
         return ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
     }
+
+    private static GraphSnapshot WithSignalAnd(GraphSnapshot graph) => graph with
+    {
+        Nodes = graph.Nodes.Select(node =>
+        {
+            if (node.ChildGraph is not { } child) return node;
+            if (CpuParticleSchema.Name(node.Kind) != "CpuParticleUpdate") return node with { ChildGraph = WithSignalAnd(child) };
+            var and = GraphNodeDefinition.All.Single(item => item.TypeName == GraphLogicalSchema.SignalAndKind);
+            return node with { ChildGraph = child with { Nodes = [.. child.Nodes,
+                new(Guid.NewGuid(), and.Kind, and.Name, 0, 0, and.PortType, and.PortCategory)] } };
+        }).ToArray()
+    };
 
     private static GraphSnapshot SetCapacity(GraphSnapshot graph, int capacity) => graph with
     {

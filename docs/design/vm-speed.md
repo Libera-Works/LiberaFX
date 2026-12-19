@@ -571,7 +571,7 @@ In order of benefit:
 | --- | --- | --- | --- | --- |
 | 1 | **Built 2026-12-19** ([cpu-particle-speed.md](cpu-particle-speed.md), "Part 2, second step"): Compare nodes and their Signals on the batch path, with a mask per block; Emit Event as a command (#151) | 80–90 % of the Update stage of effects with collision or condition events | middle | per-particle node state that the interpreter replay can also read |
 | 2 | Enum Select and branch guards with masks, the branch clocks per particle (#151) | the same factor for graphs with branches; no sample has one in a particle stage | middle | 1 (masks and state) |
-| 3 | The constraint Signal (#151); flows that branch, merge or reach a node twice came with 1 | at most 23 % of the cloth's frame, 50 % of the rope's | small | none |
+| 3 | **Built 2026-12-19** (same document): the constraint Signal (#151); flows that branch, merge or reach a node twice came with 1 | at most 23 % of the cloth's frame, 50 % of the rope's | small | none |
 | 4 | Constant and frame steps once per simulation step instead of once per block (#270 B, #151) | 4–5 % of the fountains' frame, 2–7 % of the value time of small effects | small | none; a failing step fails every block, so the interpreter replays in order |
 | 5 | The interpreter in blocks of 32 (#151) | only for what 1–3 leave: Game I/O outputs, nodes with their own state, steps that receive events | large | 1–3; decide then |
 | 6 | Skipping sections whose inputs did not change (#270 B) | mostly taken by the steady nodes of #297 | middle | a measurement of an idle root first |

@@ -558,6 +558,7 @@ auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& 
     case 0x28:
         if (blockEvents) deferEmittedEvent(*blockEvents, slot);
         return Result::Ok;
+    case 0xC1: return readConstraint(plan, command, slot, lane, blockEvents);
     default:
     {
         // Set Custom and the Location write: the particle callback itself, with the packed inputs.
@@ -592,7 +593,7 @@ auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& 
 // changed, when a write would fail: the caller then runs the block particle by particle and reports the same error
 // at the same particle.
 auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
-    std::size_t first, std::vector<std::uint32_t>* deaths) noexcept -> bool
+    std::size_t first, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept -> bool
 {
     auto& data = particleData;
     const std::size_t stride = plan.width;
@@ -602,7 +603,11 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
     for (const auto* entry = commands; entry != commandsEnd; ++entry)
     {
         const auto& command = *entry;
-        if (command.operation < 0x20 || command.operation > 0x26) return false;
+        if (command.operation < 0x20 || command.operation > 0x26)
+        {
+            if (command.operation == 0xC1 && checkConstraints(plan, command, particles, size, first)) continue;
+            return false;
+        }
         const auto* in = plan.column(plan.inputs[command.firstInput]) + first;
         auto bad = 0u;
         switch (command.operation)
@@ -677,6 +682,7 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
             }
             break;
         case 0x26: for (auto p = std::size_t{}; p < size; ++p) data.age[particles[p]] = in[p]; break;
+        case 0xC1: static_cast<void>(readConstraint(plan, command, particles[size - 1], first + size - 1, blockEvents)); break;
         default: break;
         }
     }
@@ -754,7 +760,7 @@ auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* part
     std::size_t size, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept -> Result
 {
     const auto begin = plan.masks.empty() ? std::size_t{} : runCompareCommands(plan, particles, first, size, blockEvents);
-    if (begin == plan.generated && runColumnCommands(plan, particles + first, size, first, deaths)) return Result::Ok;
+    if (begin == plan.generated && runColumnCommands(plan, particles + first, size, first, deaths, blockEvents)) return Result::Ok;
     for (auto p = first; p < first + size; ++p)
     {
         const auto slot = particles[p];

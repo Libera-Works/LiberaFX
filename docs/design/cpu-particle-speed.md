@@ -794,6 +794,34 @@ ms per frame, one lane, under the measure lock (five runs each, before and after
 
 With eight lanes `CpuEvents-dense` takes 0.071 ms (three runs, before the last clean-up of the code).
 
+### The Constraint Solver's Signal (2026-12-19)
+
+The solver node only records its settings (op 0xC1); the solve runs after every particle. A command checks them for each
+particle and keeps the last particle's, in slot order, per lane (`BatchEvents::constraint`); the caller hands them to the
+solver lane by lane, so the solve sees what the interpreter would leave. In a block whose commands run column by column
+only a value that differs from the particle before is checked again. `CpuConstraintCloth` and `constraint-rope` are in
+the batch test.
+
+ms per frame under the measure lock: 15 rounds in which the builds run back to back for each package, in rotated order;
+medians, and the median of the ratios within a round. A second copy of the old build reads within 0.7 % of the first (1.6 %
+for `HitFlash`).
+
+| Package | Lanes | Before | After | |
+| --- | --- | --- | --- | --- |
+| CpuConstraintRope | 1 | 0.0252 | 0.0139 | −45.2 % |
+| CpuConstraintCloth | 1 | 0.3932 | 0.3103 | −20.7 % |
+| CpuFountain | 1 | 0.0159 | 0.0158 | 0.0 % |
+| ReferenceFire | 1 | 0.0360 | 0.0367 | +1.7 % |
+| ReferenceBeam | 1 | 0.0152 | 0.0153 | +0.7 % |
+| ReferenceAura | 1 | 0.0260 | 0.0262 | +0.8 % |
+| HitFlash | 1 | 0.0062 | 0.0062 | −1.6 % |
+| CpuDriftHome | 1 | 0.1591 | 0.1597 | −0.1 % |
+| CpuFountain-10000 | 1 | 0.0927 | 0.0934 | +1.2 % |
+| engine-fountain-template | 1 | 0.3219 | 0.3223 | +0.7 % |
+| engine-fountain-template | 8 | 0.1694 | 0.1714 | +0.7 % |
+
+The solver's code stays out of `runColumnCommands`: inside it, effects without a solver took 2–4 % longer.
+
 Still on the interpreter: the other Logical nodes (their state also changes while Signals run), Enum Select, branch
-guards and branch clocks, the Constraint Solver's Signal, Game I/O outputs, stateful custom nodes. The order of work is in
+guards and branch clocks, Game I/O outputs, stateful custom nodes. The order of work is in
 [vm-speed.md](vm-speed.md), "What is left".

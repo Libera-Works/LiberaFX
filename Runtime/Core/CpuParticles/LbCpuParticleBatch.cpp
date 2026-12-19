@@ -39,11 +39,11 @@ inline auto singleThreadOperation(std::uint32_t operation) noexcept -> bool
     return operation >= 0x67 && operation <= 0x69;
 }
 
-// Particle Signal operations the batch runs as commands: the attribute setters, Particle Move, Set Custom, Emit Event
-// and the Location write. The entry (operation 5) only starts the chain.
+// Particle Signal operations the batch runs as commands: the attribute setters, Particle Move, Set Custom, Emit Event,
+// the Location write and the Constraint Solver's settings. The entry (operation 5) only starts the chain.
 inline auto commandOperation(std::uint32_t operation) noexcept -> bool
 {
-    return (operation >= 0x20 && operation <= 0x28) || operation == 0x98;
+    return (operation >= 0x20 && operation <= 0x28) || operation == 0x98 || operation == 0xC1;
 }
 
 auto particleCallback(const CustomNodeDescriptor* descriptor, const System& system) noexcept -> const Callback*
@@ -643,6 +643,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         {
             for (auto p = 0u; p < size; ++p) commit(particles[p]);
             droppedEvents += spawnEvents.extra;
+            if (spawnEvents.constraintSlot != UINT32_MAX) constraints.apply(spawnEvents.constraint);
         }
         count -= static_cast<std::uint32_t>(size);
     }

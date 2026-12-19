@@ -123,8 +123,8 @@ internal static class ParticleBenchmarkFixtures
                     File.WriteAllBytes(Path.Combine(directory, "CpuCompare-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                             CompareVariant(mode == "late-error" ? graph : shortLived, mode), options: referenceOptions)));
-                // ... and with Emit Event, read by a second system's Event Points.
-                foreach (var name in new[] { "CpuCollideRain", "CpuEventRainSplash" })
+                // ... and with Emit Event, read by a second system's Event Points; the Constraint Solver's settings.
+                foreach (var name in new[] { "CpuCollideRain", "CpuEventRainSplash", "CpuConstraintCloth" })
                     File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
                 // 12,000 drops from one height hit the ground in the same step: more events than a system keeps.

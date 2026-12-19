@@ -197,6 +197,17 @@ struct EventPoint final {
     LiberaProceduralModelVertex vertex;
     std::uint8_t kind = 0;
 };
+// The Constraint Solver's settings (constraint-domain.md) and, for a particle system, the Point Sets its links come from.
+struct ConstraintSettings final {
+    std::uint32_t iterations = 8, substeps = 1;
+    double compliance = 0, bendCompliance = 0.001, damping = 0.01, breakStretch = 0;
+    // Collide Plane inside the iterations: points with dot(normal, x) < offset are pushed onto it (normal 0 = none).
+    double plane[4] = {};
+};
+struct ConstraintRequest final {
+    ConstraintSettings settings;
+    std::uint32_t stretchSource = UINT32_MAX, bendSource = UINT32_MAX, stretchCount = 0, bendCount = 0;
+};
 // #151: Emit Event points of a block, in slot order, kept until the caller records them in the interpreter's order.
 struct BatchEvents final {
     struct Point final {
@@ -205,7 +216,11 @@ struct BatchEvents final {
     };
     std::vector<Point> points;  // at most kLbMaxEventPoints (reserved by the caller)
     std::uint64_t extra = 0;    // events past that, after every kept one: they cannot fit
-    void clear() noexcept { points.clear(); extra = 0; }
+    // The Constraint Solver's settings (op 0xC1) from the last particle, in slot order, that reached it; the caller hands
+    // them to the solver after the lanes before this one.
+    ConstraintRequest constraint;
+    std::uint32_t constraintSlot = UINT32_MAX; // UINT32_MAX: no particle did
+    void clear() noexcept { points.clear(); extra = 0; constraintSlot = UINT32_MAX; }
 };
 // Particle slots are allocated in chunks of this many (storage columns grow geometrically, per-slot VMs by chunk).
 inline constexpr std::uint32_t kLbSlotChunk = 64;
@@ -404,12 +419,6 @@ struct ConstraintLinkState final {
     double rest = -1; // kUncaptured until both ends are alive
     std::uint8_t bend = 0, broken = 0;
 };
-struct ConstraintSettings final {
-    std::uint32_t iterations = 8, substeps = 1;
-    double compliance = 0, bendCompliance = 0.001, damping = 0.01, breakStretch = 0;
-    // Collide Plane inside the iterations: points with dot(normal, x) < offset are pushed onto it (normal 0 = none).
-    double plane[4] = {};
-};
 struct ConstraintCore final {
     static constexpr std::uint32_t kMaxLinksPerPoint = 16;
     static constexpr std::size_t kMaxLinks = 262144;
@@ -463,8 +472,11 @@ struct ConstraintSolver final {
     // Reserves the channels and their start values. InvalidBinary when the package has too few channels.
     auto bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result;
     // Op 0xC1: {stretch source, bend source (-1 none), stretch sets + 256 × bend sets, base}, {iterations, substeps, compliance, bendCompliance},
-    // {damping, breakStretch, 0, 0}, {plane normal x, y, z, offset}. Records the settings for this step's solve.
+    // {damping, breakStretch, 0, 0}, {plane normal x, y, z, offset}. Records the settings for this step's solve: the last
+    // particle's count. read checks the records alone (several lanes may), apply records them.
     auto configure(const double* inputs) noexcept -> Result;
+    auto read(const double* inputs, ConstraintRequest& out) const noexcept -> Result;
+    void apply(const ConstraintRequest& request) noexcept;
     // Start of a step, before Update: PrevPosition = Position of every active particle.
     void begin(ParticleStorage& storage, std::size_t capacity) noexcept;
     // After Update and Spawn: reads the links (`library`, may be null), solves, then rewrites positions, velocities
@@ -849,8 +861,12 @@ struct System final {
         const HostQualitySnapshot& quality) noexcept;
     Result runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,
         std::size_t lane, BatchEvents* blockEvents) noexcept;
+    Result readConstraint(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot, std::size_t lane,
+        BatchEvents* blockEvents) const noexcept;
+    bool checkConstraints(const ParticleBatchPlan& plan, const BatchCommand& command, const std::uint32_t* particles,
+        std::size_t size, std::size_t first) const noexcept;
     bool runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
-        std::size_t first, std::vector<std::uint32_t>* deaths) noexcept;
+        std::size_t first, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept;
     std::size_t runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
         std::size_t size, BatchEvents* blockEvents) noexcept;
     Result runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,

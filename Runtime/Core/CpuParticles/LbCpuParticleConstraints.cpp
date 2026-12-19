@@ -319,6 +319,24 @@ auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount)
 
 auto ConstraintSolver::configure(const double* inputs) noexcept -> Result
 {
+    auto request = ConstraintRequest{};
+    const auto status = read(inputs, request);
+    if (status == Result::Ok) apply(request);
+    return status;
+}
+
+void ConstraintSolver::apply(const ConstraintRequest& request) noexcept
+{
+    core.settings = request.settings;
+    stretchSource = request.stretchSource;
+    bendSource = request.bendSource;
+    stretchCount = request.stretchCount;
+    bendCount = request.bendCount;
+    requested = true;
+}
+
+auto ConstraintSolver::read(const double* inputs, ConstraintRequest& out) const noexcept -> Result
+{
     using constraint_solver_detail::whole;
     // Four four-lane records: layout, solve, response, collide.
     const auto sources = whole(inputs[0], 0, 0xFFFFFFFE) && (inputs[1] == -1 || whole(inputs[1], 0, 0xFFFFFFFE)) &&
@@ -336,12 +354,11 @@ auto ConstraintSolver::configure(const double* inputs) noexcept -> Result
     settings.breakStretch = inputs[9];
     for (auto lane = 0u; lane < 4; ++lane) settings.plane[lane] = inputs[12 + lane];
     if (!constraint_solver_detail::finiteSettings(settings)) return Result::InvalidArgument;
-    core.settings = settings;
-    stretchSource = static_cast<std::uint32_t>(inputs[0]);
-    bendSource = inputs[1] < 0 ? kNoSource : static_cast<std::uint32_t>(inputs[1]);
-    stretchCount = counts % 256;
-    bendCount = counts / 256;
-    requested = true;
+    out.settings = settings;
+    out.stretchSource = static_cast<std::uint32_t>(inputs[0]);
+    out.bendSource = inputs[1] < 0 ? kNoSource : static_cast<std::uint32_t>(inputs[1]);
+    out.stretchCount = counts % 256;
+    out.bendCount = counts / 256;
     return Result::Ok;
 }
 
@@ -411,5 +428,45 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
         }
     }
     return Result::Ok;
+}
+
+// The solver's settings on the batch path (#151). Here and not beside the other commands, whose loops get slower code with
+// this in them.
+// The Constraint Solver's settings from one particle: checked here, kept for the caller (the last particle's count).
+auto System::readConstraint(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot, std::size_t lane,
+    BatchEvents* blockEvents) const noexcept -> Result
+{
+    double records[16];
+    for (auto input = 0u; input < 4; ++input)
+        for (auto word = 0u; word < 4; ++word)
+            records[input * 4 + word] = plan.column(plan.inputs[command.firstInput + input] + word)[lane];
+    auto request = ConstraintRequest{};
+    const auto status = constraints.read(records, request);
+    // A Spawn block's births send theirs before their first Update's, block by block: keep the slot order.
+    if (status == Result::Ok && blockEvents && (blockEvents->constraintSlot == UINT32_MAX || slot >= blockEvents->constraintSlot))
+    {
+        blockEvents->constraint = request;
+        blockEvents->constraintSlot = slot;
+    }
+    return status;
+}
+
+// Whether the settings of particles[0, size) (lanes from `first`) are all valid. They are the same for every particle as a
+// rule, so only a value that differs from the one before is read again.
+auto System::checkConstraints(const ParticleBatchPlan& plan, const BatchCommand& command, const std::uint32_t* particles,
+    std::size_t size, std::size_t first) const noexcept -> bool
+{
+    const auto same = [&](std::size_t p) noexcept {
+        for (auto input = 0u; input < 4; ++input)
+            for (auto word = 0u; word < 4; ++word)
+            {
+                const auto* column = plan.column(plan.inputs[command.firstInput + input] + word) + first;
+                if (std::memcmp(column + p, column + p - 1, sizeof(float)) != 0) return false;
+            }
+        return true;
+    };
+    for (auto p = std::size_t{}; p < size; ++p)
+        if ((p == 0 || !same(p)) && readConstraint(plan, command, particles[p], first + p, nullptr) != Result::Ok) return false;
+    return true;
 }
 }
