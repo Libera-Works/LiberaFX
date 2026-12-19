@@ -15,6 +15,7 @@ namespace liberafx::cpu_particle_batch_kernels_detail {
 using namespace vfx_runtime_detail;
 using cpu_particle_detail::ParticleBatchPlan;
 using cpu_particle_detail::BatchStep;
+using cpu_particle_detail::BatchGate;
 using cpu_particle_detail::kLbNoMask;
 using cpu_particle_detail::ParticleStorage;
 using vm::LbVmOp;
@@ -198,6 +199,123 @@ void compare(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStora
     }
     const auto* previous = data.conditions[step.auxCount - 1].data();
     for (auto p = std::size_t{}; p < size; ++p) mask[p] = previous[particles[p]] != 0 ? 0.0f : out[p];
+}
+
+// #151: a gate's number and working columns at the start of the step.
+void startGate(ParticleBatchPlan& plan, const BatchGate& gate, const ParticleStorage& data, const std::uint32_t* particles,
+    std::size_t size) noexcept
+{
+    auto* number = plan.column(gate.number);
+    auto* first = plan.column(gate.working);
+    std::fill_n(number, size, 0.0f);
+    std::fill_n(first, size, 0.0f);
+    std::fill_n(plan.column(gate.working + 1), size, 0.0f);
+    if (gate.state == kLbNoMask) return;
+    const auto* stored = data.logical[gate.state].data();
+    if (gate.settings.kind != GateKind::And)
+        for (auto p = std::size_t{}; p < size; ++p) number[p] = static_cast<float>(stored[particles[p]]);
+    if (gate.settings.kind != GateKind::Counter)
+        for (auto p = std::size_t{}; p < size; ++p) first[p] = static_cast<float>(stored[particles[p]]);
+}
+
+// #151: one Signal at a gate: the node's onSignal (LbLogicalNodes.cpp) for every particle it reaches.
+auto signalGate(ParticleBatchPlan& plan, const BatchStep& step, const ParticleStorage& data, const std::uint32_t* particles,
+    std::size_t size, const HostQualitySnapshot& quality) noexcept -> Result
+{
+    const auto& arrival = plan.gateSignals[step.aux];
+    const auto& gate = plan.gates[arrival.gate];
+    const auto* sent = arrival.sent == kLbNoMask ? nullptr : plan.column(arrival.sent);
+    auto* number = plan.column(step.output);
+    auto* first = plan.column(gate.working);
+    auto* second = plan.column(gate.working + 1);
+    auto* emitted = gate.settings.branches != 0 ? plan.column(arrival.masks) : nullptr;
+    std::copy_n(plan.column(arrival.before), size, number);
+    for (auto branch = 0u; branch < gate.settings.branches; ++branch) std::fill_n(plan.column(arrival.masks + branch), size, 0.0f);
+    const auto each = [&](auto&& arrive) noexcept {
+        for (auto p = std::size_t{}; p < size; ++p)
+            if (sent == nullptr || sent[p] != 0) arrive(p);
+    };
+    switch (gate.settings.kind)
+    {
+    case GateKind::And:
+    case GateKind::AndUpdate:
+    case GateKind::Or:
+    {
+        if (arrival.slot == 2)
+        {
+            each([&](std::size_t p) noexcept { first[p] = number[p] = 0; });
+            break;
+        }
+        const auto either = gate.settings.kind == GateKind::Or;
+        const auto bit = arrival.slot + 1u;
+        each([&](std::size_t p) noexcept {
+            if (second[p] != 0) return; // once per step; what comes later is not remembered
+            const auto arrived = either ? 3u : static_cast<std::uint32_t>(first[p]) | bit;
+            first[p] = arrived == 3 ? 0.0f : static_cast<float>(arrived);
+            if (arrived == 3) number[p] = second[p] = emitted[p] = 1;
+        });
+        break;
+    }
+    case GateKind::Pulse:
+    case GateKind::Latch:
+        each([&](std::size_t p) noexcept { first[p] = number[p] = arrival.slot == 0 ? 1.0f : 0.0f; });
+        break;
+    case GateKind::Counter:
+    {
+        if (arrival.slot == 1)
+        {
+            each([&](std::size_t p) noexcept {
+                first[p] = 1;
+                second[p] = number[p] = 0;
+            });
+            break;
+        }
+        const auto* stored = gate.state == kLbNoMask ? nullptr : data.logical[gate.state].data();
+        auto full = false;
+        each([&](std::size_t p) noexcept {
+            const auto count = (stored == nullptr || first[p] != 0 ? 0.0 : stored[particles[p]]) + static_cast<double>(second[p]);
+            full |= count >= kLbGateCounterLimit;
+            second[p] += 1;
+            number[p] = static_cast<float>(count + 1);
+        });
+        if (full) return Result::CounterOverflow;
+        break;
+    }
+    case GateKind::Quality:
+    {
+        if (sent != nullptr && std::all_of(sent, sent + size, [](float value) { return value == 0; })) break;
+        auto passes = false;
+        const auto status = compareHostQuality(quality, static_cast<QualityComparison>(gate.settings.comparison),
+            static_cast<HostQualityTier>(gate.settings.tier), passes);
+        if (status != Result::Ok) return status;
+        auto* taken = plan.column(arrival.masks + (passes ? 0u : 1u));
+        each([&](std::size_t p) noexcept {
+            first[p] = number[p] = passes ? 1.0f : 0.0f;
+            taken[p] = 1;
+        });
+        break;
+    }
+    }
+    return Result::Ok;
+}
+
+// #151: what the gates keep after the step, once the block's values hold.
+void storeGates(const ParticleBatchPlan& plan, ParticleStorage& data, const std::uint32_t* particles, std::size_t firstLane,
+    std::size_t size) noexcept
+{
+    for (const auto& gate : plan.gates)
+    {
+        if (gate.state == kLbNoMask) continue;
+        auto* stored = data.logical[gate.state].data();
+        const auto* first = plan.column(gate.working) + firstLane;
+        const auto* second = plan.column(gate.working + 1) + firstLane;
+        const auto counter = gate.settings.kind == GateKind::Counter;
+        for (auto p = std::size_t{}; p < size; ++p)
+        {
+            auto& value = stored[particles[firstLane + p]];
+            value = !counter ? first[p] : (first[p] != 0 ? 0.0 : value) + static_cast<double>(second[p]);
+        }
+    }
 }
 } // namespace liberafx::cpu_particle_batch_kernels_detail
 
@@ -528,6 +646,8 @@ auto System::runBatchSteps(ParticleBatchPlan& plan, std::size_t firstStep, std::
             break;
         }
         case BatchStepKind::Compare: compare(plan, step, data, particles, size); break;
+        case BatchStepKind::Gate: startGate(plan, plan.gates[step.aux], data, particles, size); break;
+        case BatchStepKind::GateSignal: status = signalGate(plan, step, data, particles, size, quality); break;
         case BatchStepKind::Call:
         case BatchStepKind::CallBatch: status = callBatchStep(plan, step, particles, size, time, quality); break;
         }
@@ -746,7 +866,8 @@ inline auto masked(const ParticleBatchPlan& plan, const BatchCommand& command, s
     return command.mask != kLbNoMask && plan.column(command.mask)[p] == 0;
 }
 
-// What a plan with Compare nodes does before a block's commands. Returns the first command left to run for the block.
+// What a plan with Compare nodes or gates does before a block's commands. Returns the first command left to run for the
+// block.
 auto System::runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
     std::size_t size, BatchEvents* blockEvents) noexcept -> std::size_t
 {
@@ -758,6 +879,7 @@ auto System::runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* pa
         const auto* now = plan.column(plan.conditionColumns[index]) + first;
         for (auto p = std::size_t{}; p < size; ++p) last[particles[first + p]] = now[p] != 0 ? 1 : 0;
     }
+    storeGates(plan, particleData, particles, first, size);
     auto sends = false;
     for (const auto mask : plan.masks)
     {
@@ -793,8 +915,10 @@ auto System::runCompareCommands(ParticleBatchPlan& plan, const std::uint32_t* pa
 auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
     std::size_t size, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept -> Result
 {
-    const auto begin = plan.masks.empty() ? std::size_t{} : runCompareCommands(plan, particles, first, size, blockEvents);
-    if (begin == plan.generated && runColumnCommands(plan, particles + first, size, first, deaths, blockEvents)) return Result::Ok;
+    const auto begin = plan.masks.empty() && plan.gates.empty() ? std::size_t{}
+        : runCompareCommands(plan, particles, first, size, blockEvents);
+    if (begin == plan.generated && !plan.entryMasked &&
+        runColumnCommands(plan, particles + first, size, first, deaths, blockEvents)) return Result::Ok;
     for (auto p = first; p < first + size; ++p)
     {
         const auto slot = particles[p];

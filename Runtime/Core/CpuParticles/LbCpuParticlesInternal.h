@@ -94,6 +94,8 @@ struct ParticleStorage final {
     std::vector<std::uint8_t> active;
     // #151: the last condition of the batched Update's Compare nodes (ParticleBatchPlan::conditionNodes).
     std::vector<std::vector<std::uint8_t>> conditions;
+    // #151: what the batched Update's gates keep (ParticleBatchPlan::gates, gateState).
+    std::vector<std::vector<double>> logical;
     std::size_t slots = 0;
     // May throw std::bad_alloc.
     void initialize(std::size_t slotCount, std::size_t customCount = 0)
@@ -114,6 +116,7 @@ struct ParticleStorage final {
         age.resize(slotCount); life.resize(slotCount, 2); realStart.resize(slotCount);
         id.resize(slotCount); active.resize(slotCount);
         for (auto& condition : conditions) { condition.resize(slotCount); }
+        for (auto& state : logical) { state.resize(slotCount); }
         slots = slotCount;
     }
     void reset(std::uint32_t slot, std::uint64_t identity, double realTime) noexcept
@@ -124,6 +127,7 @@ struct ParticleStorage final {
         for (auto& channel : size) { channel[slot] = 1; }
         for (auto channel = std::size_t{}; channel < custom.size(); ++channel) { custom[channel][slot] = customDefaults[channel]; }
         for (auto& condition : conditions) { condition[slot] = 0; }
+        for (auto& state : logical) { state[slot] = 0; }
         id[slot] = identity; age[slot] = 0; life[slot] = 2;
         realStart[slot] = realTime; active[slot] = 0;
     }
@@ -147,6 +151,7 @@ struct ParticleStorage final {
         for (const auto& channel : size) add(channel);
         for (const auto& channel : custom) add(channel);
         for (const auto& condition : conditions) add(condition);
+        for (const auto& state : logical) add(state);
         add(age); add(life); add(realStart); add(id); add(active);
         return total;
     }

@@ -68,7 +68,8 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         if (anySelection) continue; // --any: compare whichever stages the planner selects
         if (system->updateBatch.enabled != expectBatch)
         {
-            throw std::runtime_error(std::string(path) + ": unexpected update batch selection");
+            throw std::runtime_error(std::string(path) + ": unexpected update batch selection: " +
+                cpuBatchFallbackName(system->stages[1].planFallback));
         }
         require(system->spawnBatch.enabled == (expectBatch && expectSpawn), "The intended birth execution path was not selected.");
         if (expectBatch && expectSpawn) require(!system->slotVms && system->sharedSpawn && system->sharedUpdate,
@@ -256,6 +257,10 @@ int runAll(int argc, char** argv)
                 // #151: the failing block's replay on the shared VM knows which Compare nodes already fired.
                 if (++index >= argc-1) throw std::runtime_error("Supply the Compare error fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,4);
+            } else if (mode == "--count-error") {
+                // #151: the replay knows the counts kept so far: the third Signal of particle 40 fails.
+                if (++index >= argc-1) throw std::runtime_error("Supply the count error fixture.");
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,2);
             } else if (mode == "--moving") {
                 // A batched Spawn that reads the Emitter Matrix, with the owner moving every frame.
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");

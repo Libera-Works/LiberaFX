@@ -97,8 +97,8 @@ internal static class StatisticsTests
         Require(!report.Lines().Any(line => line.Contains("interpreter")), "a batched effect shows no interpreter line");
         var fountainJson = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(report));
         Require(fountainJson.Contains("\"update\":{\"path\":\"batch\""), "MCP reports the batch path: " + fountainJson);
-        // A stage on the interpreter names its reason in the panel and in MCP: And in the fountain's Update.
-        var events = EffectStatisticsMeasurement.Measure(WithSignalAnd(root), library, 1);
+        // A stage on the interpreter names its reason in the panel and in MCP: Loop Clock in the fountain's Update.
+        var events = EffectStatisticsMeasurement.Measure(WithLoopClock(root), library, 1);
         var interpreted = events.Systems.SelectMany(system => new[] { system.Spawn, system.Update })
             .Where(path => path is { Batched: false, Fallback: not CpuBatchFallback.NotRun }).ToArray();
         Require(interpreted.Length > 0 && interpreted.All(path => path!.InterpretedRuns > 0 && CpuBatchFallbackText.Describe(path.Fallback).Length > 0),
@@ -163,15 +163,15 @@ internal static class StatisticsTests
         return ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
     }
 
-    private static GraphSnapshot WithSignalAnd(GraphSnapshot graph) => graph with
+    private static GraphSnapshot WithLoopClock(GraphSnapshot graph) => graph with
     {
         Nodes = graph.Nodes.Select(node =>
         {
             if (node.ChildGraph is not { } child) return node;
-            if (CpuParticleSchema.Name(node.Kind) != "CpuParticleUpdate") return node with { ChildGraph = WithSignalAnd(child) };
-            var and = GraphNodeDefinition.All.Single(item => item.TypeName == GraphLogicalSchema.SignalAndKind);
+            if (CpuParticleSchema.Name(node.Kind) != "CpuParticleUpdate") return node with { ChildGraph = WithLoopClock(child) };
+            var clock = GraphNodeDefinition.All.Single(item => item.TypeName == "LoopClock");
             return node with { ChildGraph = child with { Nodes = [.. child.Nodes,
-                new(Guid.NewGuid(), and.Kind, and.Name, 0, 0, and.PortType, and.PortCategory)] } };
+                new(Guid.NewGuid(), clock.Kind, clock.Name, 0, 0, clock.PortType, clock.PortCategory)] } };
         }).ToArray()
     };
 

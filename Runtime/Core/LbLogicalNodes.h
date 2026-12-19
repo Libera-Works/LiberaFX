@@ -20,4 +20,34 @@ LIBERA_RUNTIME_CORE_API bool compareSettings(const LogicalNodeDescriptor* descri
 LIBERA_RUNTIME_CORE_API bool comparePrevious(const void* state) noexcept;
 LIBERA_RUNTIME_CORE_API void setComparePrevious(void* state, bool condition) noexcept;
 
+// #151: the Logical nodes whose state changes while Signals run, for the CPU particle batch path.
+enum class GateKind : std::uint8_t {
+    And,        // slots 0 a, 1 b, 2 reset. The inputs that arrived (bits 0 and 1) are kept between updates.
+    AndUpdate,  // the same within one update
+    Or,         // slots 0 a, 1 b, 2 reset
+    Pulse,      // Signal to Number: slots 0 signal, 1 reset
+    Latch,
+    Counter,
+    Quality     // Quality Branch: slot 0; branch 0 when the host's quality passes, else branch 1
+};
+struct GateSettings final {
+    GateKind kind = GateKind::Or;
+    std::uint8_t signalInputs = 0, branches = 0;
+    std::uint8_t comparison = 0, tier = 0; // Quality
+    // Whether an update leaves something for the next one (gateState).
+    auto keepsState() const noexcept -> bool
+    {
+        return kind != GateKind::AndUpdate && kind != GateKind::Or && kind != GateKind::Pulse;
+    }
+};
+// The count at which Signal to Number refuses another Signal.
+inline constexpr double kLbGateCounterLimit = 9007199254740991.0;
+// False when `descriptor` is none of them or would refuse the configuration.
+LIBERA_RUNTIME_CORE_API bool gateSettings(const LogicalNodeDescriptor* descriptor, std::uint32_t configuration,
+    GateSettings& out) noexcept;
+// What the node's VM state keeps between updates: the inputs of And, the latch, the count, the last quality result.
+LIBERA_RUNTIME_CORE_API double gateState(GateKind kind, const void* state) noexcept;
+// Only for kinds that keep state.
+LIBERA_RUNTIME_CORE_API void setGateState(GateKind kind, void* state, double value) noexcept;
+
 }

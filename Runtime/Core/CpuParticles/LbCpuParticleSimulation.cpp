@@ -89,10 +89,16 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
     }
     // #151: a shared VM has no memory of its particles: their Compare nodes' last conditions come from the columns the
     // batch path keeps (a particle's Spawn runs once, from false) and go back after the update.
-    const auto& conditionNodes = (stageIndex == 1 ? updateBatch : spawnBatch).conditionNodes;
+    const auto& plan = stageIndex == 1 ? updateBatch : spawnBatch;
+    const auto& conditionNodes = plan.conditionNodes;
     for (auto index = std::size_t{}; index < conditionNodes.size(); ++index)
         setComparePrevious(vfx_runtime_detail::InstanceAccess::state(instance, conditionNodes[index]),
             stageIndex == 1 && particleData.conditions[index][slot] != 0);
+    // The gates' state likewise, read back after the Signals.
+    for (const auto& gate : plan.gates)
+        if (gate.settings.keepsState())
+            setGateState(gate.settings.kind, vfx_runtime_detail::InstanceAccess::state(instance, gate.node),
+                gate.state != kLbNoMask ? particleData.logical[gate.state][slot] : 0.0);
     if (result == Result::Ok)
     {
         result = instance.updateAsync(particleData.age[slot], enqueueInline, nullptr);
@@ -124,6 +130,10 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
             ? instance.dispatchSignal(sharedUpdateEntry, particleData.age[slot], 10000)
             : instance.dispatchSignal(stage.entry.data(), particleData.age[slot], 10000);
     }
+    for (const auto& gate : plan.gates)
+        if (gate.state != kLbNoMask)
+            particleData.logical[gate.state][slot] = gateState(gate.settings.kind,
+                vfx_runtime_detail::InstanceAccess::state(instance, gate.node));
     if (result == Result::Ok)
     {
         result = collect(instance, stageIndex, time);

@@ -515,6 +515,54 @@ auto setComparePrevious(void* state, bool condition) noexcept -> void
     static_cast<CompareState*>(state)->previousCondition = condition;
 }
 
+auto gateSettings(const LogicalNodeDescriptor* descriptor, std::uint32_t configuration, GateSettings& out) noexcept -> bool
+{
+    if (descriptor == nullptr) return false;
+    out = {};
+    out.signalInputs = descriptor->signalInputCount;
+    out.branches = descriptor->signalBranchCount;
+    if (descriptor->onSignal == onAndSignal)
+    {
+        out.kind = configuration == accumulateMode ? GateKind::And : GateKind::AndUpdate;
+        return configuration <= accumulateMode;
+    }
+    if (descriptor->onSignal == onOrSignal) return configuration == 0;
+    if (descriptor->onSignal == onSignalToNumber)
+    {
+        out.kind = configuration == counterMode ? GateKind::Counter : configuration == latchMode ? GateKind::Latch : GateKind::Pulse;
+        return configuration <= counterMode;
+    }
+    if (descriptor->onSignal != onQualitySignal) return false;
+    out.kind = GateKind::Quality;
+    out.comparison = static_cast<std::uint8_t>(configuration & 0xffu);
+    out.tier = static_cast<std::uint8_t>((configuration >> 8u) & 0xffu);
+    return (configuration & 0xffff0000u) == 0;
+}
+
+auto gateState(GateKind kind, const void* state) noexcept -> double
+{
+    switch (kind)
+    {
+    case GateKind::And: return static_cast<double>(static_cast<const GateState*>(state)->accumulatedMask);
+    case GateKind::Latch: return static_cast<const SignalToNumberState*>(state)->latched ? 1.0 : 0.0;
+    case GateKind::Counter: return static_cast<double>(static_cast<const SignalToNumberState*>(state)->count);
+    case GateKind::Quality: return static_cast<const SignalValueState*>(state)->value[0];
+    default: return 0;
+    }
+}
+
+auto setGateState(GateKind kind, void* state, double value) noexcept -> void
+{
+    switch (kind)
+    {
+    case GateKind::And: static_cast<GateState*>(state)->accumulatedMask = static_cast<std::uint64_t>(value); break;
+    case GateKind::Latch: static_cast<SignalToNumberState*>(state)->latched = value != 0; break;
+    case GateKind::Counter: static_cast<SignalToNumberState*>(state)->count = static_cast<std::uint64_t>(value); break;
+    case GateKind::Quality: static_cast<SignalValueState*>(state)->value[0] = value; break;
+    default: break;
+    }
+}
+
 auto logicalNodes(std::size_t& count) noexcept -> const LogicalNodeDescriptor*
 {
     count = descriptors.size();

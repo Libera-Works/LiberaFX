@@ -3,8 +3,8 @@
 Status: stage 0 (baseline) measured 2026-12-15; on 2026-12-16 part 1 (why a stage runs on the interpreter), part 3 (one
 system on several threads) and the first step of part 2 (Spawn Index, World Field, Collide Scene Depth and Nearby
 Particles on the batch path) are done. Compare, Emit Event, the constraint solver's
-Signal and Enum Select followed on 2026-12-19. Next: the other Logical nodes, interpreter blocks of 32 particles. Every stage reports against the
-baseline below.
+Signal and Enum Select followed on 2026-12-19; the owner's phase, And, Or, Signal to Number, Quality Branch and Sequence
+on 2026-12-20. Every stage reports against the baseline below.
 
 ## Stage 0: baseline against Niagara's Fountain template
 
@@ -755,7 +755,7 @@ last query, so a plan with it runs on one lane (`ParticleBatchPlan::threadSafe`)
 tolerates its failure. Quick run: about 8.5 ns per VM instruction against 3.9 ns direct.
 
 The birth fixtures changed with it: `CpuBirth-unsupported` now uses a Logical node (Compare) to keep Spawn on the
-interpreter (since the next step And: Compare runs on the batch path), and `CpuBirth-neighbor` checks Nearby Particles
+interpreter (Loop Clock by now: Compare and And run on the batch path), and `CpuBirth-neighbor` checks Nearby Particles
 in a batched Spawn.
 
 ## Part 2, second step: Compare with its Signals, Emit Event (2026-12-19)
@@ -877,7 +877,7 @@ It is one value for the step, so on the batch path the two nodes are steps that 
 An Enum Select that Current Phase drives still keeps its stage on the interpreter: its branch can change from step to step,
 and the plan holds one set of branches. `CpuPhase` plays the three phases at the root and in a Spawnable instance.
 
-### And, Or, Signal to Number, Quality Branch
+### And, Or, Signal to Number, Quality Branch (2026-12-20)
 
 A Compare node changes only when the values are computed. These four change while the Signals run: what an arriving Signal
 does depends on what arrived before it, in the same step or (for some) in earlier ones, and each has a number output that
@@ -903,13 +903,22 @@ on the stored state, never on what a command writes. So it is worked out with th
   one could fail. For a particle the Signal did not reach the new columns hold the old values.
 - **State** lives in a column per node (`ParticleStorage::logical`, doubles for the counter), cleared at birth, written
   when the block's values held, and loaded into and read back from the stage's shared VM by `System::run`, so the ordered
-  replay and the steps that receive events agree with it. A Spawn stage runs once, from nothing.
+  replay agrees with it. A Spawn stage runs once, from nothing.
+- **Sequence.** A Signal output has one destination, so a graph needs a Sequence to send one Signal to a node and to a
+  command. It compiles to Core's node that only hands a Signal on; the plan follows it and makes no command. Before this,
+  a Sequence kept its stage on the interpreter (`SignalFlow`).
 
 **What stays a fallback** (`Logical`): Loop Clock (it samples a clock with its own errors, and its state is large), Signal
 Capture (the value travels with the Signal, so one arrival's later commands read another value than the next one's), the
 Temporal nodes (they keep whole values from earlier steps). Also a step that depends on such a number and that the
 interpreter would not compute again (it reports an error there), and a flow past the limits of 256 arrivals, 256 commands,
-4,096 columns or the program's Signal queue. An entry flow with such masks runs its commands particle by particle.
+4,096 columns or the program's Signal queue. An entry flow with such masks runs its commands particle by particle. One rare
+case with the default compile (value words reused): a Compare node's Signal sets the age, a curve without an input samples it, and the stage's own
+flow reaches one of these nodes; the interpreter then samples that curve again at the new age.
+
+The fixtures `CpuLogical-*` compare the path with the interpreter on 1, 2 and 8 lanes: all modes, Resets within and between
+steps, gates behind gates, numbers read before and after a Signal of the same step, the same graphs from the default compile,
+and an error that only the kept count brings about. No timings were taken yet.
 
 Still on the interpreter: the Logical nodes named above, an Enum Select that Current
 Phase drives, Branch Time, Game I/O outputs, stateful custom nodes. The order of work is in

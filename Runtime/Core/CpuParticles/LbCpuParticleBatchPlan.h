@@ -5,6 +5,7 @@
 // the interpreter's bits. Values run instruction by instruction for the block, then the Signal commands run per
 // particle in dispatch order. Any value error replays the block in the interpreter, which decides the first error.
 #include "liberafx/LbVfxRuntime.h"
+#include "../LbLogicalNodes.h"
 
 #include <cstdint>
 #include <cstring>
@@ -33,7 +34,9 @@ enum class BatchStepKind : std::uint8_t {
     Call,          // a stateless custom parameter node called per particle (also particle operations with `current`)
     CallBatch,     // a custom node's functionBatch entry over the block
     OwnerPhase,    // #316 the phase of the system's owner (op 0: Current Phase, 1: Phase Time)
-    Compare        // #151 a Compare node (op = its operation, aux = mask column or kLbNoMask, auxCount = condition + 1)
+    Compare,       // #151 a Compare node (op = its operation, aux = mask column or kLbNoMask, auxCount = condition + 1)
+    Gate,          // #151 a gate's number and working columns from its stored state (aux = gate)
+    GateSignal     // #151 a Signal that reaches a gate (aux = gateSignals): the new number, the masks of what it sends
 };
 
 // #270 (docs/design/vm-speed.md B): how often a step's result can change, from its inputs: a value made only from
@@ -56,9 +59,9 @@ struct BatchStep final {
     std::uint32_t table = 0xffffffffu; // #270: a Curve's CLUT table, or none (its keys)
 };
 
-// Signal commands, in dispatch order: first those Compare nodes send (#151: run for the particles whose `mask` column is
-// not 0), then the stage entry's. Operations are the particle Signal operations (0x20 position .. 0x27 custom, 0x28 Emit
-// Event, 0x98 location write, 0xC1 the Constraint Solver's settings).
+// Signal commands, in dispatch order: first those Compare nodes send, then the stage entry's. #151: one with a `mask`
+// column runs for the particles whose mask is not 0. Operations are the particle Signal operations (0x20 position .. 0x27
+// custom, 0x28 Emit Event, 0x98 location write, 0xC1 the Constraint Solver's settings).
 struct BatchCommand final {
     std::uint8_t operation = 0;
     std::uint32_t node = 0;
@@ -73,6 +76,25 @@ struct BatchCommand final {
 struct BatchUniform final {
     std::uint32_t column = 0;
     std::uint32_t word = 0;
+};
+
+// #151: a Logical node whose state changes while Signals run (And, Or, Signal to Number, Quality Branch). The Gate step
+// fills its working columns and the GateSignal steps change them in place, in dispatch order. And, Or: the inputs that
+// arrived (bits) and whether it has sent in this step; Latch, Quality: the number; Counter: whether a Reset arrived, and the
+// Signals since. `state`: ParticleStorage::logical in Update, or none.
+struct BatchGate final {
+    std::uint32_t node = 0;
+    GateSettings settings{};
+    std::uint32_t number = 0;   // the column of its number before any Signal
+    std::uint32_t working = 0;  // two columns
+    std::uint32_t state = kLbNoMask;
+};
+struct BatchGateSignal final {
+    std::uint32_t gate = 0;
+    std::uint8_t slot = 0;
+    std::uint32_t sent = kLbNoMask; // the mask of the particles it reaches, or all
+    std::uint32_t before = 0;       // the number's column before it
+    std::uint32_t masks = 0;        // a column per branch: the particles the gate then sends for
 };
 
 struct ParticleBatchPlan final {
@@ -99,6 +121,9 @@ struct ParticleBatchPlan final {
     bool generatedFirst = false;
     std::vector<std::uint32_t> masks;
     std::uint32_t emits = 0;               // Emit Event commands
+    std::vector<BatchGate> gates;
+    std::vector<BatchGateSignal> gateSignals;
+    bool entryMasked = false;              // a gate decides about a command of the entry's
     // #151: program nodes of the Compare nodes that remember their last condition. Update keeps it in
     // ParticleStorage::conditions, from the output columns `conditionColumns`; a Spawn stage runs once, from false.
     std::vector<std::uint32_t> conditionNodes, conditionColumns;

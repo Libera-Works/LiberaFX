@@ -238,8 +238,8 @@ internal static class ParticleBenchmarkFixtures
                     { Parameters = [new("value", "float", JsonSerializer.SerializeToElement(0d))] }).ToList();
                 else Add("Divide", ("a", "float", 1d), ("b", "float", 0d));
             }
-            // A Logical node whose state changes while Signals run (And) keeps Spawn on the interpreter; Update stays batched.
-            if (spawn && mode == "unsupported") Add(GraphLogicalSchema.SignalAndKind);
+            // Loop Clock keeps Spawn on the interpreter; Update stays batched.
+            if (spawn && mode == "unsupported") Add("LoopClock");
             // #151 part 2: Nearby Particles runs on the batch path (one thread: its index builds lazily).
             if (spawn && mode == "neighbor") Add("CpuParticleNeighborScalar", ("radius", "float", .5));
             return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
