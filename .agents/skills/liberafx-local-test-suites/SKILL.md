@@ -13,6 +13,16 @@ Use isolated projects under the test workspace **`G:\libera_agent_test_work_spac
 
 **Delegate test runs to a lighter model** (decided 2026-12-12, to save usage): when the work is running engine tests or test suites and summarising the results — Unreal, Unity and Godot automation, full .NET or ctest passes, fixture regeneration, benchmark sweeps — hand it to a sub-agent on a lighter, cheaper model than the one doing the design and implementation. Give it the exact commands, paths, known-failure lists and what to report. Keep design, root-cause analysis of new failures and non-trivial fixes on the main model; if the light model finds a failure that is not on the known list, it reports it rather than attempting a deep fix.
 
+## Scripts are Python (user, 2026-12-19)
+
+The main logic of every test, tool and build script is **one Python script that runs on Windows, Linux and macOS**, because the work is done
+on several systems. No new `.ps1`, `.sh` or `.bat`; the existing ones are ported step by step (issue "スクリプトを Python に統一").
+
+- Python 3.12, standard library only; paths with `pathlib`, child processes with argument lists, never through a shell.
+- What exists on one system only (job objects, junctions, Windows crash dialogs) goes into small functions with a branch per system, not into separate scripts.
+- Port a script whole and delete the old one in the same change, callers, CI and docs included: never two versions of one logic.
+- Small fixes to a script that is not ported yet stay in its language.
+
 ## Pieces and order
 
 1. **Native runtime.** The release build that only produces `liberafx_native.dll` has tests off. For ctest targets, configure `Runtime/` once with `-DLIBERAFX_BUILD_TESTS=ON -DLIBERAFX_RUNTIME_FIXTURE_ROOT=<regen-fixtures.sh output>`; without the fixture root the fixture-bound tests skip (exit 77) or are not registered at all. Example target: `liberafx_live_package_tests <fixtures>/live`.
