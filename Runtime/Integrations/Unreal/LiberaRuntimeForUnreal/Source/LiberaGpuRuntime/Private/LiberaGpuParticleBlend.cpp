@@ -96,6 +96,7 @@ void ULiberaGpuEffectRuntime::SetRenderBlend(float alpha)
     });
 }
 
+#if !UE_BUILD_SHIPPING
 bool ULiberaGpuEffectRuntime::ReadRenderBlendForTest(int32 count, TArray<uint8>& previous, TArray<uint8>& drawn,
     bool& blended, FString& report)
 {
@@ -132,3 +133,4 @@ bool ULiberaGpuEffectRuntime::ReadRenderBlendForTest(int32 count, TArray<uint8>&
     if (!copied) report = TEXT("The previous or drawn particles could not be read back.");
     return copied;
 }
+#endif

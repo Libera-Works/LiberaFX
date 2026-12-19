@@ -2,7 +2,6 @@
 #include "LiberaGpuState.h"
 #include "RenderTargetPool.h"
 
-#if !UE_BUILD_SHIPPING
 bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback)
 {
     if (RHIGetInterfaceType() != ERHIInterfaceType::D3D12)
@@ -23,8 +22,6 @@ bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemo
     }
     return true;
 }
-
-#endif
 
 #if !UE_BUILD_SHIPPING
 bool ULiberaGpuEffectRuntime::SetSceneDepthForTest(const TArray<float>& depth, int32 width, int32 height,

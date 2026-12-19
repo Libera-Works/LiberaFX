@@ -529,9 +529,8 @@ inline void LiberaStoreSelected(FLiberaGpuState& state, std::shared_ptr<const FL
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
 }
 
-#if !UE_BUILD_SHIPPING
+// In every build: GetNativeDraws reads drawn models back.
 bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback);
-#endif
 
 #if WITH_DEV_AUTOMATION_TESTS
 auto ReadLiberaGpuSelectedDiagnostic(FRHICommandListImmediate& commands,
