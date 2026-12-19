@@ -149,6 +149,9 @@ public:
     // Waits for the queued frames and reads count x parts instances (16 floats) and their channels (16 floats).
     auto readInstances(const godot::RID& multiMesh, std::uint32_t count, std::vector<float>& instances,
         std::vector<float>& channels) -> bool;
+    // #310: waits for the queued frames and their downloads; the reach the GPU measured last (negative: no instance drawn)
+    // and Core's (cpuSpriteGpuReach) of instances against the same position box. False when nothing was measured.
+    auto readReach(const std::vector<float>& instances, double& measured, double& reference) -> bool;
 #endif
 
     struct State;

@@ -348,6 +348,9 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
         cpu.insert(cpu.end(), renderable.mirrorBuffer.ptr(), renderable.mirrorBuffer.ptr() + std::size_t{mirrored} * 16);
     auto cpuChannels = renderable.channels;
     gpu_detail::setCpuSpritesOnGpu(true);
+    auto reach = 0.0, reachReference = 0.0;
+    // #310: with the downloads of the frames before finished, the GPU draw below measures its own instances.
+    if (renderable.gpuSprites) renderable.gpuSprites->readReach({}, reach, reachReference);
     if (result == Result::Ok) result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
     gpu_detail::setCpuSpritesOnGpu(previous);
     if (result != Result::Ok) return result;
@@ -361,6 +364,7 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
         out["read"] = false;
         return Result::NotReady;
     }
+    auto reachInstances = gpu;
     if (model)
     {
         // Both paths' members as placements relative to the anchor (the instance's basis and kMirror applied), ordered
@@ -374,6 +378,17 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
             return Result::NotReady;
         }
         const auto shown = [](const float* m) { return std::any_of(m, m + 12, [](float value) { return value != 0.0f; }); };
+        // #310: the reach counts the mirrored members too, where they are drawn (kMirror: row 0 negated).
+        auto gpuMirrored = std::int64_t{};
+        for (auto member = std::size_t{}; member < total; ++member)
+            if (const auto* m = gpuMirror.data() + member * 16; shown(m))
+            {
+                auto* plainRows = reachInstances.data() + member * 16;
+                std::copy(m, m + 16, plainRows);
+                for (auto lane = 0; lane < 4; ++lane) plainRows[lane] = -plainRows[lane];
+                ++gpuMirrored;
+            }
+        out["gpu_mirrored"] = gpuMirrored;
         using Member = std::array<float, 16>;
         // basis * (mirror ? kMirror : I) * m, colour kept.
         const auto place = [](const float* m, const godot::Basis& basis, bool mirror) {
@@ -416,6 +431,9 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
         for (const auto& member : cpuMembers) cpu.insert(cpu.end(), member.begin(), member.end());
         for (const auto& member : gpuMembers) gpu.insert(gpu.end(), member.begin(), member.end());
     }
+    out["reach_measured"] = renderable.gpuSprites->readReach(reachInstances, reach, reachReference);
+    out["reach"] = reach;
+    out["reach_reference"] = reachReference;
     // The CPU quads in the GPU instance's space (both sit at the anchor; the CPU instance adds the draw basis).
     // (A model's members are already placements relative to the anchor, above.)
     const auto basis = model ? godot::Basis{} : cpuPlaced.basis;

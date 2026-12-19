@@ -333,10 +333,13 @@ around the wrong place, `engine_content_attach_smoke` and `Libera.Runtime.Engine
 - Each frame Core (`cpuSpriteGpuPositionBox`) takes the box of the CPU positions through the engine's instance rows
   (the Draw Matrix when drawn, then effect space to the instance: Godot's MultiMesh space, Unreal's host space around the
   effect origin). No lag: an owner's moves and the particles' own motion apply in the frame they happen.
-- The sprites reach past their positions by their size, rotation and composition parts. That reach is measured from
-  an asynchronous download of the drawn instances (at most two in flight, never waited for) against the position box of
-  the frame they drew (`cpuSpriteGpuReach`); the margin is the larger of the last two, grown by 25 %
-  (`CpuSpriteGpuReachTracker`). Sizes change slowly, so a frame or two of lag there stays inside the margin.
+- The sprites reach past their positions by their size, rotation and composition parts. That reach is measured on the
+  GPU, against the position box of the frame the instances drew: the shared kernel `gpu-instance-reach` (#307, #310; the
+  rule of Core's `cpuSpriteGpuReach`) reduces all drawn instances to one number right after they are written, and only
+  those 4 bytes are downloaded, asynchronously (at most two in flight, never waited for; with none free the frame is not
+  measured). Never download the instances: they are 64 bytes each, for every draw and frame. The margin is the larger of
+  the last two, grown by 25 % (`CpuSpriteGpuReachTracker`). Sizes change slowly, so a frame or two of lag there stays
+  inside the margin.
 - Before the first download, the compiler's `sizeSource` stands in: when the Size output is exactly the particle size
   times the Draw scale (Render Particle Size) or a constant (`sizeConstant`), and the sprite has one quad, the reach is
   half the largest drawn diagonal times the largest axis scale into the instance's space (`cpuSpriteGpuSizeReach`). This
@@ -362,14 +365,14 @@ texture; when sorted, the material reads each instance's particle from the drawn
 - On the CPU path: sprites under a Render Texture target (slot or layer), a singular Draw Matrix, the Compatibility
   renderer and headless runs (no RenderingDevice), and `LIBERAFX_CPU_SPRITES_GPU=0`.
 - Bounds: see "Bounds" below.
-- **Download order** (#312): the drawn instances are downloaded at the start of the next frame, before that frame writes
-  the buffer, never between the write and the draw. A buffer that a frame reads in two ways without a write in between (a
+- **Download order** (#312): the drawn instances are never downloaded (#310). The reach kernel reads them in the compute
+  list that writes them, for models before the mirror pass takes the mirrored members away, and only its own word is
+  downloaded. A buffer that a frame reads in two ways without a write in between (a
   copy, then a draw) can lose the device on Direct3D 12: Godot 4.8 takes a barrier's "before" stages only from commands
   that wrote the buffer, its Direct3D 12 driver then falls back to "before: anything" with an exact "after", and Direct3D
   12 refuses that barrier ("Close failed with error 0x80070057"). On Mobile nothing else shared the barrier, so every
   CPU sprite lost the device there. The same order before a compute pass is valid only when that pass also waits for another
-  write (ours do). So a new download comes before the frame's write, or after the last use. The measured reach arrives one
-  frame later than before; the estimate and the 25 % margin cover that.
+  write. So a new download of a drawn buffer comes before the frame's write, or after the last use.
 - Settled on the way: without a timeline Godot's CPU path wrote the rect channels as 0; it now writes (0, 0, 1, 1) like
   Unreal, Unity and the kernel (materials draw both the same). The GPU procedural sprite shader named a variable
   `instance`, a Godot shading keyword, which failed to compile (render_target_smoke's distortion case logged it).
@@ -402,9 +405,8 @@ it when the draw has a program (`LiberaFxCpuParticleRenderInstance.Gpu.cs`). The
 kernel's rows are effect world to Unity world), as on the CPU path. Procedural Material sprites keep the CPU path's
 material values; sorted, they are per particle and the sprite pass reads each instance's by the drawn slot
 (`_LiberaSpriteSlots`, `_LiberaSpriteSorted`, now declared for CPU sprites too; the CPU path binds a one-entry stand-in).
-Bounds as in "Bounds": the position box in Unity world, and the reach. A small kernel (`LiberaInstanceReach.compute`,
-Core's `cpuSpriteGpuReach` rule) reduces the drawn instances to one number, and `AsyncGPUReadback` reads those 4 bytes (at
-most two in flight). Never read the instances back whole: on D3D12 Unity makes a new committed resource for each large
+Bounds as in "Bounds": the position box in Unity world, and the reach: `gpu-instance-reach` and an
+`AsyncGPUReadback` of its 4 bytes. Never read the instances back whole: on D3D12 Unity makes a new committed resource for each large
 read-back, about 0.5 ms of the main thread per draw and frame for 1,000 particles (#307).
 
 - On the CPU path: sprites under a Render Texture target, devices without compute shaders, a timeline the GPU cannot

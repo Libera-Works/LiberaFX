@@ -721,6 +721,49 @@
       ]
     },
     {
+      "module": "gpu-instance-reach",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuInstanceReach.usf",
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "LiberaGpuReachInstances",
+          "slot": -1
+        },
+        {
+          "name": "Reach",
+          "engineName": "LiberaGpuReachReach",
+          "slot": -1
+        },
+        {
+          "name": "InstanceCount",
+          "engineName": "LiberaGpuReachInstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "BoxMin",
+          "engineName": "LiberaGpuReachBoxMin",
+          "slot": -1
+        },
+        {
+          "name": "BoxMax",
+          "engineName": "LiberaGpuReachBoxMax",
+          "slot": -1
+        },
+        {
+          "name": "MeshCentre",
+          "engineName": "LiberaGpuReachMeshCentre",
+          "slot": -1
+        },
+        {
+          "name": "MeshExtent",
+          "engineName": "LiberaGpuReachMeshExtent",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-metaball",
       "moduleVersion": 2,
       "profile": "compute",

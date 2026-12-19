@@ -290,6 +290,21 @@ auto CpuSpriteGpu::readInstances(const RID& multiMesh, std::uint32_t count, std:
     }, error);
     return result == Result::Ok;
 }
+
+auto CpuSpriteGpu::readReach(const std::vector<float>& instances, double& measured, double& reference) -> bool
+{
+    auto& state = *state_;
+    auto error = String{};
+    return runAndWait([&]() -> Result {
+        if (!state.device || !state.reachWord.is_valid()) return Result::NotReady;
+        // A read that waits for the GPU also runs the callbacks of the downloads in flight.
+        measured = decodeReach(state.device->buffer_get_data(state.reachWord, 0, 4));
+        if (!state.reachPositions.valid) return Result::NotReady;
+        reference = liberafx::cpuSpriteGpuReach(instances.data(), instances.size() / 16, state.config.meshCentre.data(),
+            state.config.meshExtent.data(), state.reachPositions);
+        return Result::Ok;
+    }, error) == Result::Ok;
+}
 #endif
 
 } // namespace gpu_detail

@@ -683,6 +683,52 @@
       ]
     },
     {
+      "module": "gpu-instance-reach",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuInstanceReach.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuInstanceReach.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": 0
+        },
+        {
+          "name": "Reach",
+          "engineName": "_Reach",
+          "slot": 1
+        },
+        {
+          "name": "InstanceCount",
+          "engineName": "pc.InstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "BoxMin",
+          "engineName": "pc.BoxMin",
+          "slot": -1
+        },
+        {
+          "name": "BoxMax",
+          "engineName": "pc.BoxMax",
+          "slot": -1
+        },
+        {
+          "name": "MeshCentre",
+          "engineName": "pc.MeshCentre",
+          "slot": -1
+        },
+        {
+          "name": "MeshExtent",
+          "engineName": "pc.MeshExtent",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-live-instances",
       "moduleVersion": 1,
       "profile": "compute",

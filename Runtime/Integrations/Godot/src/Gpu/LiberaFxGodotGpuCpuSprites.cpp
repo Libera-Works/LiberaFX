@@ -115,11 +115,21 @@ void setCpuSpritesOnGpu(bool enabled)
 
 namespace cpu_sprite_gpu_detail {
 
-// How far the downloaded instances (rows 0-2 of each Transform3D: axes and origin, in the instance's space) reach past
-// the CPU position box of the frame they drew.
-class BoundsCallable final : public CallableCustom {
+// #310: the word gpu-instance-reach left: 0 when no instance was drawn, else the bits of the reach + 1.
+auto decodeReach(const PackedByteArray& bytes) -> double
+{
+    auto word = std::uint32_t{};
+    if (bytes.size() >= 4) std::memcpy(&word, bytes.ptr(), 4);
+    if (word == 0) return -1.0;
+    --word;
+    auto reach = 0.0f;
+    std::memcpy(&reach, &word, 4);
+    return reach;
+}
+
+class ReachCallable final : public CallableCustom {
 public:
-    BoundsCallable(const std::shared_ptr<CpuSpriteGpu::State>& state, std::uint32_t slot) : state_(state), slot_(slot) {}
+    explicit ReachCallable(const std::shared_ptr<CpuSpriteGpu::State>& state) : state_(state) {}
     uint32_t hash() const override { return static_cast<uint32_t>(reinterpret_cast<std::uintptr_t>(this)); }
     String get_as_text() const override { return "LiberaFX CPU sprite bounds readback"; }
     CompareEqualFunc get_compare_equal_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a == b; }; }
@@ -136,53 +146,78 @@ public:
         error.error = GDEXTENSION_CALL_OK;
         const auto state = state_.lock();
         if (!state) return;
-        auto positions = liberafx::CpuSpriteGpuBox{};
-        {
-            std::lock_guard<std::mutex> guard(state->lock);
-            positions = state->pendingPositions[slot_];
-        }
-        auto reach = -1.0;
-        if (count >= 1 && arguments[0]->get_type() == Variant::PACKED_BYTE_ARRAY)
-        {
-            const auto bytes = PackedByteArray(*arguments[0]);
-            // As the CPU path measures: a sprite's quad spans +-0.5 along its X and Y columns, a model its mesh box.
-            reach = liberafx::cpuSpriteGpuReach(reinterpret_cast<const float*>(bytes.ptr()),
-                static_cast<std::size_t>(bytes.size()) / kLbInstanceBytes, state->config.meshCentre.data(),
-                state->config.meshExtent.data(), positions);
-        }
+        const auto reach = count >= 1 && arguments[0]->get_type() == Variant::PACKED_BYTE_ARRAY
+            ? decodeReach(PackedByteArray(*arguments[0])) : -1.0;
         std::lock_guard<std::mutex> guard(state->lock);
-        state->pending[slot_] = false;
+        --state->pending;
         state->reach.add(reach);
     }
 
 private:
     std::weak_ptr<CpuSpriteGpu::State> state_;
-    std::uint32_t slot_;
 };
 
 } // namespace cpu_sprite_gpu_detail
 
-void CpuSpriteGpu::State::measure(const RID& buffer, const std::shared_ptr<State>& self)
+auto CpuSpriteGpu::State::beginReach(const RID& buffer, const CpuSpriteGpuFrame& frame) -> bool
 {
-    const auto last = std::exchange(drawn, Drawn{});
-    if (last.instances == 0 || last.buffer != buffer) return;
-    auto slot = -1;
+    if (!frame.positions.valid) return false;
     {
         std::lock_guard<std::mutex> guard(lock);
-        for (auto index = 0u; index < pending.size() && slot < 0; ++index)
-            if (!pending[index])
-            {
-                pending[index] = true;
-                pendingPositions[index] = last.positions;
-                slot = static_cast<int>(index);
-            }
+        if (pending >= 2) return false; // every download in flight: skip, never wait
     }
-    if (slot < 0) return; // every download in flight: skip, never wait
-    if (device->buffer_get_data_async(buffer, Callable(memnew(BoundsCallable(self, static_cast<std::uint32_t>(slot)))), 0,
-            last.instances * kLbInstanceBytes) != OK)
+    if (buffer != reachBuffer || !reachUniforms.is_valid() || !device->uniform_set_is_valid(reachUniforms))
+    {
+        freeRid(*device, reachUniforms, true);
+        // gpu-instance-reach: 0 Instances, 1 Reach; the constants are push constants.
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, buffer));
+        bindings.append(storageUniform(1, reachWord));
+        reachUniforms = device->uniform_set_create(bindings, pipelines->reachShader, 0);
+        reachBuffer = reachUniforms.is_valid() ? buffer : RID{};
+        if (!reachUniforms.is_valid()) return false;
+    }
+    auto zero = PackedByteArray{};
+    zero.resize(4);
+    zero.fill(0);
+    return device->buffer_update(reachWord, 0, 4, zero) == OK;
+}
+
+void CpuSpriteGpu::State::recordReach(std::int64_t list, std::uint32_t instances, const liberafx::CpuSpriteGpuBox& positions)
+{
+    // std430: InstanceCount, padding, BoxMin, BoxMax, MeshCentre, MeshExtent (a sprite's quad is 0 +- (0.5, 0.5, 0)).
+    auto push = PackedByteArray{};
+    push.resize(80);
+    push.fill(0);
+    auto* data = push.ptrw();
+    putWord(data, instances);
+    for (auto axis = 0u; axis < 3; ++axis)
+    {
+        putFloat(data + 16 + axis * 4, static_cast<float>(positions.min[axis]));
+        putFloat(data + 32 + axis * 4, static_cast<float>(positions.max[axis]));
+        putFloat(data + 48 + axis * 4, static_cast<float>(config.meshCentre[axis]));
+        putFloat(data + 64 + axis * 4, static_cast<float>(config.meshExtent[axis]));
+    }
+    device->compute_list_add_barrier(list);
+    device->compute_list_bind_compute_pipeline(list, pipelines->reachPipeline);
+    device->compute_list_bind_uniform_set(list, reachUniforms, 0);
+    device->compute_list_set_push_constant(list, push, 80);
+    device->compute_list_dispatch(list, (instances + 63) / 64, 1, 1);
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    reachPositions = positions;
+#endif
+}
+
+void CpuSpriteGpu::State::readReach(const std::shared_ptr<State>& self)
+{
     {
         std::lock_guard<std::mutex> guard(lock);
-        pending[slot] = false;
+        ++pending;
+    }
+    if (device->buffer_get_data_async(reachWord, Callable(memnew(ReachCallable(self))), 0, 4) != OK)
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        --pending;
     }
 }
 
@@ -197,7 +232,6 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     const auto buffer = server->multimesh_get_buffer_rd_rid(multiMesh);
     const auto mirror = config.model && mirrorMultiMesh.is_valid() ? server->multimesh_get_buffer_rd_rid(mirrorMultiMesh) : RID{};
     if (!buffer.is_valid() || (config.model ? !mirror.is_valid() || !bindModel(buffer, mirror) : !bindInstances(buffer))) return;
-    measure(buffer, self); // the last frame's instances, before anything of this frame writes them
     const auto batch = !frame.members.empty();
     if (batch)
     {
@@ -335,6 +369,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     push.resize(16);
     push.fill(0);
     putWord(push.ptrw(), instances);
+    const auto measures = beginReach(buffer, frame);
     auto list = device->compute_list_begin();
     if (list < 0) return;
     device->compute_list_bind_compute_pipeline(list, pipelines->spritePipeline);
@@ -348,9 +383,10 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         device->compute_list_set_push_constant(list, push, 16);
         device->compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
     }
+    if (measures) recordReach(list, instances, frame.positions);
     device->compute_list_end();
+    if (measures) readReach(self);
     recordParameters(frame, sortedFrame);
-    if (frame.positions.valid) drawn = {buffer, instances, frame.positions};
 }
 
 void CpuSpriteGpu::State::recordParameters(const CpuSpriteGpuFrame& frame, bool sortedFrame)
@@ -439,22 +475,24 @@ void CpuSpriteGpu::State::recordModel(const RID& buffer, const RID& mirror, cons
     push.resize(16);
     push.fill(0);
     putWord(push.ptrw(), count);
+    const auto measures = beginReach(buffer, frame);
     const auto list = device->compute_list_begin();
     if (list < 0) return;
     device->compute_list_bind_compute_pipeline(list, pipelines->modelPipeline);
     device->compute_list_bind_uniform_set(list, modelUniforms, 0);
     device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
+    if (measures) recordReach(list, count, frame.positions); // before the mirror pass takes the mirrored members away
     device->compute_list_add_barrier(list);
     device->compute_list_bind_compute_pipeline(list, pipelines->mirrorPipeline);
     device->compute_list_bind_uniform_set(list, mirrorUniforms, 0);
     device->compute_list_set_push_constant(list, push, 16);
     device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
     device->compute_list_end();
+    if (measures) readReach(self);
     recordParameters(frame, sortedFrame);
     if (!mirrorPending.exchange(true) &&
         device->buffer_get_data_async(mirrorSeen, Callable(memnew(cpu_sprite_gpu_detail::MirrorCallable(self))), 0, 16) != OK)
         mirrorPending = false;
-    if (frame.positions.valid) drawn = {buffer, count, frame.positions};
 }
 
 

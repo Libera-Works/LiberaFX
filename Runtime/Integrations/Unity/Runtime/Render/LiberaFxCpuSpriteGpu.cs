@@ -500,8 +500,8 @@ namespace LiberaFx.Unity
             measuredBox = box;
             if (reachShader == null)
             {
-                reachShader = Load("LiberaInstanceReach", "Reach");
-                reachKernel = reachShader.FindKernel("Reach");
+                reachShader = Load("LiberaGpuInstanceReach", "Measure");
+                reachKernel = reachShader.FindKernel("Measure");
                 reachWords = new ComputeBuffer(1, 4);
             }
             static Vector4 Lanes(double* value) => new Vector4((float)value[0], (float)value[1], (float)value[2], 0);

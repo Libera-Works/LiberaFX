@@ -8,6 +8,7 @@
 #include "LiberaFxGodotGpuBatchUploads.h"
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotMaterialParameters.h"
+#include "Shaders/LiberaGpuInstanceReach.h"
 #include "Shaders/LiberaGpuRenderGraphBatch.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbParticleSort.h"
@@ -88,6 +89,7 @@ struct Pipelines final {
     // #265: copies a batch's particle values (float4 words) into its values texture (6 texels a value, 256 a row).
     RID valuesShader, valuesPipeline;
     RID modelShader, modelPipeline, mirrorShader, mirrorPipeline; // #285 stage 2, created with the first model
+    RID reachShader, reachPipeline; // #310: gpu-instance-reach
     GpuParticleSortPipelines sort;
 
     auto createValues(String& error) -> Result
@@ -122,6 +124,7 @@ void main() {
         auto result = compute(kLbRenderGraphSource, "Render Graph", renderShader, renderPipeline, error);
         if (result == Result::Ok) result = compute(kLbSpriteInstancesSource, "instance shader", spriteShader, spritePipeline, error);
         if (result == Result::Ok) result = compute(kLbSpriteChannelsSource, "channel shader", channelShader, channelPipeline, error);
+        if (result == Result::Ok) result = compute(liberafx::gpu::shaders::kLbGpuInstanceReach, "reach shader", reachShader, reachPipeline, error);
         return result;
     }
 
@@ -136,6 +139,7 @@ void main() {
 };
 
 // Render-thread work queue and resource helpers (LiberaFxGodotGpuCpuSprites.cpp).
+auto decodeReach(const PackedByteArray& bytes) -> double;
 auto taskLock() -> std::mutex&;
 auto taskList() -> std::deque<std::function<void()>>&;
 void drainTasks();
@@ -160,6 +164,7 @@ struct CpuSpriteGpu::State final {
     RID timeline, spriteCustom, channels, spriteParameters, spriteUniforms, channelUniforms, boundBuffer;
     // #285 stage 2, models: the model-instances parameters and bindings, the mirror pass's bindings and its seen word.
     RID modelParameters, modelUniforms, mirrorUniforms, mirrorSeen, boundMirror;
+    RID reachWord, reachUniforms, reachBuffer; // #310: the reduced reach, its bindings and the instance buffer they name
     std::atomic<bool> mirrorPending{false}, mirrorRead{false}, mirrored{false};
     GpuParticleSortResources sort;
     GpuParameterPass parameterPass; // #300
@@ -173,15 +178,14 @@ struct CpuSpriteGpu::State final {
     std::uint32_t valuesCapacity = 0;
     // Main thread: the textures the material reads.
     Ref<Texture2DRD> channelTexture, slotTexture, valuesTexture;
-    // Auto bounds (cpu-particle-speed.md, "Bounds"): the downloads in flight, each with the CPU position box of the
-    // frame it drew, and how far the drawn sprites reached past it (written by the download callback).
+    // Auto bounds (cpu-particle-speed.md, "Bounds"): the 4-byte downloads in flight (at most two) and how far the drawn
+    // instances reached past their frame's CPU position box (written by the download callback).
     mutable std::mutex lock;
-    std::array<bool, 2> pending{};
-    std::array<liberafx::CpuSpriteGpuBox, 2> pendingPositions{};
+    std::uint32_t pending = 0;
     liberafx::CpuSpriteGpuReachTracker reach;
-    // Render thread: the instances the last frame wrote, not downloaded yet.
-    struct Drawn { RID buffer; std::uint32_t instances = 0; liberafx::CpuSpriteGpuBox positions; };
-    Drawn drawn;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    liberafx::CpuSpriteGpuBox reachPositions; // render thread: the box the word in reachWord was measured against
+#endif
 
     auto parts() const -> std::uint32_t { return std::max(1u, config.parts); }
     auto sorted() const -> bool { return config.sortMode > 0 && config.sortMode < 5; }
@@ -190,11 +194,13 @@ struct CpuSpriteGpu::State final {
     {
         if (!device) return;
         releaseParameterPass(*device, parameterPass);
-        for (auto* set : {&renderUniforms, &spriteUniforms, &channelUniforms, &batchUniforms, &modelUniforms, &mirrorUniforms})
+        for (auto* set : {&renderUniforms, &spriteUniforms, &channelUniforms, &batchUniforms, &modelUniforms, &mirrorUniforms,
+                 &reachUniforms})
             freeRid(*device, *set, true);
         freeRid(*device, segmentOf);
         boundBuffer = RID{};
         boundMirror = RID{};
+        reachBuffer = RID{};
         for (auto& set : sort.uniforms) freeRid(*device, set, true);
         for (auto* rid : {&particles, &custom, &registers, &outputs, &spriteCustom, &channels, &sort.order, &sort.drawnSlots,
                  &sort.slotImage, &sort.plan, &sort.digits, &sort.counts})
@@ -207,7 +213,7 @@ struct CpuSpriteGpu::State final {
         releaseSized();
         if (device)
         {
-            for (auto* rid : {&packet, &renderParameters, &timeline, &spriteParameters, &segments, &modelParameters, &mirrorSeen})
+            for (auto* rid : {&packet, &renderParameters, &timeline, &spriteParameters, &segments, &modelParameters, &mirrorSeen, &reachWord})
                 freeRid(*device, *rid);
             releaseValues();
         }
@@ -330,12 +336,14 @@ struct CpuSpriteGpu::State final {
             records.fill(0);
             if (!config.timeline.empty()) std::memcpy(records.ptrw(), config.timeline.data(), config.timeline.size() * 4);
             timeline = device->storage_buffer_create(static_cast<std::uint32_t>(records.size()), records);
+            reachWord = storage(*device, 4);
             if (config.model)
             {
                 modelParameters = device->uniform_buffer_create(kLbModelParameterBytes);
                 mirrorSeen = storage(*device, 16);
             }
             if (!packet.is_valid() || !renderParameters.is_valid() || !spriteParameters.is_valid() || !timeline.is_valid() ||
+                !reachWord.is_valid() ||
                 (config.model && (!modelParameters.is_valid() || !mirrorSeen.is_valid())))
                 return fail(error, "Could not allocate the CPU sprite GPU program", Result::InsufficientWork);
         }
@@ -481,10 +489,14 @@ struct CpuSpriteGpu::State final {
     void recordModel(const RID& buffer, const RID& mirror, const CpuSpriteGpuFrame& frame, bool sortedFrame,
         const std::shared_ptr<State>& self);
     void recordParameters(const CpuSpriteGpuFrame& frame, bool sortedFrame); // #300, after the instances
-    // #312: queues the download of the last frame's instances (drawn), before this frame writes the buffer. Never between
-    // this frame's write and its draw: on Direct3D 12 Godot's device is lost when a buffer is read in two ways (a copy,
-    // then a draw) with no write in between (docs/design/cpu-particle-speed.md, "Download order").
-    void measure(const RID& buffer, const std::shared_ptr<State>& self);
+    // #310: the reach of the instances the pass before in this open compute list wrote, reduced to one word. beginReach
+    // (before the list) clears the word and says whether a download is free; recordReach adds the pass; readReach (after
+    // the list) queues the 4-byte download. The instance buffer itself is never downloaded: on Direct3D 12 Godot's device is
+    // lost when a buffer is read in two ways (a copy, then a draw) with no write in between (#312,
+    // docs/design/cpu-particle-speed.md, "Download order").
+    auto beginReach(const RID& buffer, const CpuSpriteGpuFrame& frame) -> bool;
+    void recordReach(std::int64_t list, std::uint32_t instances, const liberafx::CpuSpriteGpuBox& positions);
+    void readReach(const std::shared_ptr<State>& self);
 };
 
 } // namespace gpu_detail

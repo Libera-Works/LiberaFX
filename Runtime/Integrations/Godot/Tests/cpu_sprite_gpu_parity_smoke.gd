@@ -7,6 +7,8 @@ extends SceneTree
 # a Direct Draw sprite and the CameraDustAhead sample (its program reads Normalized Age from CustomData, attribute 12).
 # #285 stage 2: a CPU Model Renderer (the Direct Draw model, a bound cube) takes the same chain with the model-instances
 # kernel (the MultiMesh route); its Transform3D and colour equal the CPU path's, and the statistics name the route.
+# #310: the reach the GPU reduces to one number for the Auto bounds equals Core's over the same instances, also when the
+# mirror pass moved members to the mirrored MultiMesh (the mirrored Render Graph model).
 # Needs a RenderingDevice (a real window, Mobile or Forward+).
 const ATLAS := "/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas"
 var failures := 0
@@ -41,15 +43,17 @@ func run() -> void:
 	for entry in [["engine-fountain-sim-1k", 91], ["cpu-composition", 18], ["direct-sprite", 91], ["CameraDustAhead", 91]]:
 		await exercise(entry[0], entry[1])
 	await exercise("direct-model", 31, true)
+	var mirrored: Dictionary = await exercise("model-mirrored-render", 5, true)
+	check(int(mirrored.get("gpu_mirrored", 0)) > 0, "model-mirrored-render: the mirror pass moved a member (%s)" % mirrored)
 	if failures == 0:
 		print("PASS: CPU sprites and models on the GPU chain match the CPU path")
 	quit(0 if failures == 0 else 1)
 
 
-func exercise(name: String, frames: int, model := false) -> void:
+func exercise(name: String, frames: int, model := false) -> Dictionary:
 	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % name)
 	if not check(not bytes.is_empty(), "%s: fixture is missing" % name):
-		return
+		return {}
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	root.add_child(player)
 	# The composition's default material plays its atlas (sprite_smoke binds it the same way).
@@ -58,16 +62,17 @@ func exercise(name: String, frames: int, model := false) -> void:
 		player.set_texture_binding(ATLAS, ImageTexture.create_from_image(atlas))
 	if model:
 		player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
+		player.set_mesh_binding("/Game/Tests/Transparent", BoxMesh.new())
 	if not check(player.play_package(bytes) == 0, "%s: plays" % name):
 		player.queue_free()
-		return
+		return {}
 	player.set_process(false)
 	# Fill the effect for a while, one 1/60 s step per frame.
 	for step in range(frames):
 		if player.advance(1.0 / 60.0) != 0:
 			check(false, "%s: advances" % name)
 			player.queue_free()
-			return
+			return {}
 		await process_frame
 	var parity: Dictionary = player._test_cpu_model_parity() if model else player._test_cpu_sprite_parity()
 	print("OBS %s: %s" % [name, parity])
@@ -80,6 +85,12 @@ func exercise(name: String, frames: int, model := false) -> void:
 		check(int(parity.get("instances", 0)) > 0, "%s: instances to compare" % name)
 		check(int(parity.get("failures", -1)) == 0,
 				"%s: GPU instances match the CPU path (%s)" % [name, parity.get("first_failure", "")])
+		var reach := float(parity.get("reach", -1.0))
+		var reference := float(parity.get("reach_reference", -1.0))
+		check(bool(parity.get("reach_measured", false)) and reference >= 0.0 and
+				absf(reach - reference) <= 1e-4 * maxf(1.0, reference),
+				"%s: the GPU's reach %f is Core's %f" % [name, reach, reference])
 	player.stop()
 	player.queue_free()
 	await process_frame
+	return parity
