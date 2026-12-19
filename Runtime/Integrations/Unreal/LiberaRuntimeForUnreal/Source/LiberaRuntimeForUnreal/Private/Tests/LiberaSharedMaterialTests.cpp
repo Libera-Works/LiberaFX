@@ -4,9 +4,11 @@
 #include "Render/LiberaSharedMaterials.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
+#include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSharedMaterialTest, "Libera.Render.SharedMaterials",
