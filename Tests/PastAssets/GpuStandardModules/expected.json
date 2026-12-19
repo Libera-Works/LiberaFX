@@ -22,8 +22,8 @@
     }
   },
   "info": {
-    "packageBytes": 187749,
-    "packageSha256": "4347ee0489076631a148c9f21876934126f52577e974f1ef9479ebc776d36299"
+    "packageBytes": 195490,
+    "packageSha256": "1e0c4d842a8f0a19cd3b0c9ded5621747c28f4e143e645e337958edbdca956fd"
   },
   "play": {
     "step": "1/60",
@@ -111,7 +111,7 @@
       },
       {
         "time": 3,
-        "rootFinished": true,
+        "rootFinished": false,
         "instances": [],
         "particles": [
           {

@@ -20,33 +20,33 @@
     }
   },
   "info": {
-    "packageBytes": 96971,
-    "packageSha256": "2f9280f32eff9942d20b228b5b7e633fb8ae70285add6c34771a0940fdac6f63"
+    "packageBytes": 101778,
+    "packageSha256": "e44c1f6aeacc586d0e5d8eb8d15f837ab5f99dfc4006d29f655127b7ed71886a"
   },
   "play": {
     "step": "1/60",
     "checkpoints": [
       {
         "time": 0.5,
-        "rootFinished": true,
+        "rootFinished": false,
         "instances": [],
         "particles": []
       },
       {
         "time": 1,
-        "rootFinished": true,
+        "rootFinished": false,
         "instances": [],
         "particles": []
       },
       {
         "time": 2,
-        "rootFinished": true,
+        "rootFinished": false,
         "instances": [],
         "particles": []
       },
       {
         "time": 3,
-        "rootFinished": true,
+        "rootFinished": false,
         "instances": [],
         "particles": []
       }
