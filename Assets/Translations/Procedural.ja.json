@@ -161,6 +161,7 @@
   "Procedural.Parameter.Distance": "距離",
   "Procedural.Parameter.Thickness": "厚み",
   "Procedural.Parameter.Offset": "内外の配分",
+  "Procedural.ImageOffset": "オフセット",
   "Procedural.Parameter.Strength": "強度",
   "Procedural.Parameter.FadeDistance": "フェードの距離 (m)",
   "Procedural.Parameter.FadeStart": "フェードの開始 (m)",
