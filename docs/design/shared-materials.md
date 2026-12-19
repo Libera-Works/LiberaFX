@@ -341,21 +341,25 @@ Only Unity merges more draws so far: in Unreal and Godot the time-reading sprite
 *Before* is the batch without named parameters, *without* the same effects after it, *with* the effects that pass parameters,
 read by their material. An effect that passes none must cost what it did.
 
-| Effects of one template | Godot: before / without | Godot: with | Unity: before / without | Unity: with* |
-|---|---|---|---|---|
-| 200 CPU sprites | 2.488 / 2.479 | 2.58 | 2.25 / 2.25 | 2.9 (2.6) |
-| 200 CPU models | 3.965 / 3.936 | 4.50 | 13.86 / 13.79 | 16.8 (15.0) |
-| GPU sprites (Godot 100, Unity 200) | 1.123 / 1.122 | 1.31 | 16.54 / 16.48 | 19.0 (16.3) |
-| GPU models (Godot 100, Unity 200) | 1.012 / 1.010 | 1.19 | 25.46 / 25.41 | 29.5 (25.5) |
-| 10 GPU sprites | 0.412 / 0.425 | 0.42 | | |
-| 10 GPU models | 0.421 / 0.414 | 0.44 | | |
+| Effects of one template | Godot: before / without | Godot: with | Unity: before / without | Unity: with* | Unreal: before / without | Unreal: with |
+|---|---|---|---|---|---|---|
+| 200 CPU sprites | 2.488 / 2.479 | 2.58 | 2.25 / 2.25 | 2.9 (2.6) | 4.662 / 4.686 | 4.88 |
+| 200 CPU models | 3.965 / 3.936 | 4.50 | 13.86 / 13.79 | 16.8 (15.0) | 16.055 / 16.065 | 18.60 |
+| GPU sprites (Godot 100, Unity 200, Unreal 50) | 1.123 / 1.122 | 1.31 | 16.54 / 16.48 | 19.0 (16.3) | 3.850 / 3.842 | 4.14 |
+| GPU models (Godot 100, Unity 200, Unreal 50) | 1.012 / 1.010 | 1.19 | 25.46 / 25.41 | 29.5 (25.5) | 4.197 / 4.265 | 4.56 |
+| 10 GPU sprites | 0.412 / 0.425 | 0.42 | | | | |
+| 10 GPU models | 0.421 / 0.414 | 0.44 | | | | |
 
 \* A noisier series of its own; in brackets the same effects without parameters in that series.
 
 - Godot: 12 processes per build in the order before, after, after, before; at least 1.5 s of warm-up, then 3 x 1000 frames (CPU effects
   3 x 300). The largest increase, 0.013 ms for 10 GPU sprites, is one standard error of the difference; with ten times the effects
   it is 0.001 ms. The *with* column is from a second series whose own values without parameters were 2.52, 4.00, 1.15, 1.02, 0.43, 0.44.
-- Unreal: not measured in this series yet; the numbers follow.
+- Unreal: 8 processes per build in the order before, after, after, before, then reversed, after one warm-up process each; 270 frames
+  of warm-up, then 240 frames. No difference exceeds 1.3 standard errors (GPU models, 0.07 ms). The *with* column is from a series of
+  4 processes whose own values without parameters were 4.75, 16.36, 3.93, 4.24. Draw calls are equal with and without.
+- In that Unreal series the CPU models without parameters looked 0.22 ms (1.4%) slower than before. Only the new build played the
+  effects with parameters in between. With the same cases in both builds (`-LiberaMaterialParameterPlain`) the difference is 0.01 ms.
 - An earlier Godot series showed effects without parameters slower (10 GPU sprites 0.69 → 0.87 ms). It always ran the new build first
   and warmed up for 240 frames, a fifth of a second. With a balanced order and a longer warm-up the difference is gone.
 

@@ -5,7 +5,7 @@
 // Reports only: one untimed process first (a fresh build is slow), then a quiet machine (the measure lock) and a real RHI.
 //   -LiberaMaterialParameterFixtures=<regen output>/material-parameters
 //   -LiberaMaterialParameterPlain  only the plain cases. Use it on both builds of such a comparison: the older one skips the
-//                                  parameter cases, and what a process has drawn before changes the time of the next case.
+//                                  parameter cases, and the CPU models after them then looked 1.4% slower in the newer one.
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
