@@ -55,9 +55,15 @@ A pinned particle still runs its own Update, so you can animate it. To keep it s
 
 The advanced pin **RestScale** beside it scales the rest length of a particle's links: a link uses the mean of its two ends. 1 is the default, 0.5 on every particle halves the links, and a negative value counts as 0. Write it in Update to tighten or loosen a rope over time.
 
-### 4. Add the Constraint Solver to Update
+### 4. Put a Constraint Solver into the particle's Constraint
 
-Add **Constraint Solver** to Update and wire **Then** of the last node in the chain (usually **Particle Stage Output**) into its **Solve** pin. It runs after every particle has finished Update, corrects the positions, and sets each linked particle's velocity from how far it moved in the step. A particle without live links keeps the position and velocity its Update gave it.
+In the particle's Flow, open the **Constraint** card between **Update** and **Topology** with **Edit Graph**, and add a **Constraint Solver**. Pick the ◆ topology under **Stretch links**.
+
+![The Flow of a CPU particle with its Constraint card, and the opened Constraint: three Constraint Shapes above the Constraint Solver](images/diagrams/constraint-cards-en.png)
+
+The cards in there run from top to bottom: [Constraint Shapes](#constraint-shapes) above, the one Constraint Solver at the bottom. There is nothing to wire from Update, and no math goes in there; write `InvMass` and `RestScale` in Spawn or Update. A Constraint graph without a Constraint Solver does nothing.
+
+The Constraint always runs, once a step, after every particle has finished Update. It corrects the positions, and sets each linked particle's velocity from how far it moved in the step. A particle without live links keeps the position and velocity its Update gave it.
 
 | Setting | Meaning |
 | --- | --- |
@@ -101,7 +107,7 @@ A floor or a ball in Update acts before the links are solved, so a link can pull
 
 | Where | How |
 | --- | --- |
-| CPU particles | Put **Constraint Shape** into the Update chain, for example between **Particle Stage Output** and **Constraint Solver** (wire **Then** into **Signal**). |
+| CPU particles | Open the particle's **Constraint** and put **Constraint Shape** above the **Constraint Solver**. Drag from a card's bottom dot to the card below. |
 | Point Set | Put **Constraint Shape** into the chain of the Point Set, before or after **Constrain Points**. |
 | GPU particles | Press **Add shape** in the [Constraints section](gpu-particles.md#gpu-constraints). |
 
@@ -131,7 +137,7 @@ With **Break Stretch** above 1, a Ribbon that draws the ◆ topology of **Stretc
 
 ## Limits
 
-- One Constraint Solver per CPU particle system, in Update only; one Constrain Points card per Point Set.
+- One Constraint Solver per CPU particle system, in its Constraint graph; one Constrain Points card per Point Set.
 - One Constraint has at most 8 Constraint Shapes. Each is tested for every linked point in every iteration.
 - Each point has at most 16 links; links past that (and past 262144 in all) are ignored.
 - Cost grows with points × links × iterations × substeps. A few hundred points at 16 iterations are cheap. When a rope with Compliance 0 stretches, raise Iterations or Substeps.

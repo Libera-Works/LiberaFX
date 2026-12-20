@@ -15,7 +15,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed partial class LiberaFxMcpTools
 {
     [McpServerTool(Name = "libera_graph_particle_capabilities", ReadOnly = true, OpenWorld = false)]
-    [Description("Explain how particle lines (topologies) are authored now: the Topology Graph of each CPU/GPU Particle, the World Topology graph, its node kinds and how ◆ names are drawn. trailChain describes the legacy per-particle Trail/Chain draft parameter, which has no authoring, compilation or playback path.")]
+    [Description("Explain how particle lines (topologies) and Constraints are authored now: the Topology Graph of each CPU/GPU Particle, the World Topology graph, its node kinds and how ◆ names are drawn, and the Constraint graph of each CPU Particle. trailChain describes the legacy per-particle Trail/Chain draft parameter, which has no authoring, compilation or playback path.")]
     public static string ParticleCapabilities() =>
         JsonSerializer.Serialize(new
         {
@@ -33,6 +33,12 @@ public sealed partial class LiberaFxMcpTools
                 wiring = "Create the nodes with libera_graph_create_node or libera_graph_apply_plan and connect Source -> rules -> Topology Output through their '" + TopologyLayer.DrawPort + "' ports. The graph flows top to bottom. Set the Topology Output's '" + TopologyLayer.OutputParameter + "' parameter: that is the ◆ name.",
                 pointSets = "A World Topology Source that names a Point Set joins its points with a rule; " + TopologyLayer.PointOrderKind.Value + " (Point Set sources only) joins them in the set's own order, one strip for each strip of a Sort Points card (PointSetSort, between the Attribute Graph source and its Point Set Output). Such a topology needs no particle system: a Direct Draw's Direct Ribbon Renderer draws it, built once while the set does not change and moved by the Direct Draw's Matrix. Its closed parameter makes every strip a ring (a last point at the first one's place is the seam). An effect whose root holds only Direct Draws has no end of its own: it keeps playing until stopped, with AutoDestroyWhenIdle on or off.",
                 draw = "Draw a ◆ name with a Ribbon renderer card: " + RibbonRendererSchema.CpuKindName + " in a CPU Particle, " + RibbonRendererSchema.GpuKindName + " in a GPU Particle, or a Direct Draw's Direct Ribbon Renderer (" + RibbonRendererSchema.CpuKindName + " in the Direct Draw) in the Effect Graph; set the card's '" + TopologyLayer.DrawParameter + "' parameter. One Draw Matrix per point, the drawer's: a particle's own card uses that system's Draw Matrix; a Direct Draw uses only its own (a particle ◆ arrives in the system's simulation space, so wire the system's Draw Matrix to the Direct Draw to match; particles emitted from Owner Matrix are already in the world, leave it unconnected). Read the node list for each rule's parameters."
+            },
+            constraintGraph = new
+            {
+                where = "Each CPU Particle's child graph can hold a ParticleConstraintLayer container (its Constraint graph), shown between Update and Topology. Open it with libera_graph_enter nodeId \"constraint\" from inside the particle; it is created when missing. It runs once after Update, for all particles together.",
+                nodeKinds = new[] { "CpuParticleConstraintShape", "CpuParticleConstraintSolver" },
+                wiring = "The cards flow top to bottom: up to 8 Constraint Shapes, each connected to the 'shapes' port of the next card, down to the one Constraint Solver. Nothing is wired from Update. InvMass and RestScale are pins of Particle Stage Output in Spawn or Update. GPU particles have a Constraints section on the program instead."
             },
             legacyDrafts = new
             {

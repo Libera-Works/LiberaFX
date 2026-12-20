@@ -2443,7 +2443,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2454,7 +2454,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Color`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2465,7 +2465,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2476,7 +2476,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Int32`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2487,7 +2487,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Matrix`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="node-groupinputsignal"></span>
 #### Group 入力 (Signal)
@@ -2496,7 +2496,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="node-groupinputvector2"></span>
 #### Group 入力 (Vector2)
@@ -2505,7 +2505,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX2`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2516,7 +2516,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2527,7 +2527,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2538,7 +2538,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2549,7 +2549,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Color`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2560,7 +2560,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2571,7 +2571,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Int32`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2582,7 +2582,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="node-groupoutputsignal"></span>
 #### Group 出力 (Signal)
@@ -2591,7 +2591,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="node-groupoutputvector2"></span>
 #### Group 出力 (Vector2)
@@ -2600,7 +2600,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX2`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2611,7 +2611,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2622,7 +2622,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -3197,11 +3197,11 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleconstraintshape"></span>
 #### Constraint Shape（拘束の形）
 
-`CpuParticleConstraintShape` — このシステムの Constraint Solver のパーティクルを押さえる形を 1 つ置きます。平面、球、箱から選びます。Update チェーンのどこに置いてもよく、Signal はそのまま次へ渡します。形ごとにノードを 1 つ置き、最大 8 つです。形はソルバーの毎回の反復の中で、つながりのあとにチェーンの順に働くので、つながりに引かれて粒が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 粒は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 粒は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値はパーティクルの空間で、単位は m です。固定した粒と、つながりのない粒は押さえません。Constraint Solver の Collide radius と Collide friction は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: ロープの下に球を置くと、ロープが球に掛かります。
+`CpuParticleConstraintShape` — このシステムの Constraint Solver のパーティクルを押さえる形を 1 つ置きます。平面、球、箱から選びます。パーティクルの Constraint の中で、Constraint Solver の上に置き、上から下へつなぎます。形ごとにカードを 1 枚置き、最大 8 枚です。形はソルバーの毎回の反復の中で、つながりのあとに上のカードから順に働くので、つながりに引かれて粒が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 粒は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 粒は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値はパーティクルの空間で、単位は m です。固定した粒と、つながりのない粒は押さえません。Constraint Solver の Collide radius と Collide friction は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: ロープの下に球を置くと、ロープが球に掛かります。
 
-- **入力:** Signal `signal`: `Signal`
-- **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **入力:** 形 `shapes`: `Constraint`
+- **出力:** 定義上の既定ピン: `Constraint`
+- **使える場所:** パーティクルの Constraint
 - **設定と既定値:**
   - 形 `shape` (`string`): `"plane"`
   - 法線 `normal` (`vector3`): `[0, 1, 0]`
@@ -3214,11 +3214,11 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、ゴムひも、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは自分では作りません。Stretch links でこのパーティクルの ◆ トポロジー（Topology Graph で、たとえば Source → Chain → Topology Output）を選ぶと、そのトポロジーがつないだ粒の組がすべてつながりになります。Bend links（任意）で 2 つ目のトポロジーを選ぶと、そのつながりは柔らかく（Bend Compliance）なり、形が折れ曲がりにくくなります（例: Custom Topology で Link To = Index + 2）。つながりは前のフレームの終わりに作られたトポロジーを読むので、生まれた粒は 2 フレーム目からつながります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。RestScale（同じカードの詳細ピン、既定 1）は粒のつながりの静止長の倍率で、両端の平均が使われます。1 より小さいと縮み、負の値は 0 と同じです。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは Compliance で決まり、0 で伸びず、大きいほど伸びます。Iterations と Substeps は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、両方の粒が生きている間は切れたままです。Update チェーンに Constraint Shape ノード（平面、球、箱、最大 8 つ）を置くと、同じ反復の中でつながった粒を押さえるので、つながりに引かれて突き抜けません。Collide radius はどの形からもその距離だけ離し、Collide friction（0〜1）は形の上の滑りを弱めます。Tension（Particle Stage Input の詳細ピン）で、粒のいちばん伸びたつながりが静止長からどれだけ離れているか（0.1 = 10%）を読めます。パーティクルシステムに 1 つ、Update でのみ使えます。
+`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、ゴムひも、布にします。パーティクルの Constraint（パーティクルの流れで、更新と Topology の間のカード）のいちばん下に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは自分では作りません。Stretch links でこのパーティクルの ◆ トポロジー（Topology Graph で、たとえば Source → Chain → Topology Output）を選ぶと、そのトポロジーがつないだ粒の組がすべてつながりになります。Bend links（任意）で 2 つ目のトポロジーを選ぶと、そのつながりは柔らかく（Bend Compliance）なり、形が折れ曲がりにくくなります（例: Custom Topology で Link To = Index + 2）。つながりは前のフレームの終わりに作られたトポロジーを読むので、生まれた粒は 2 フレーム目からつながります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。RestScale（同じカードの詳細ピン、既定 1）は粒のつながりの静止長の倍率で、両端の平均が使われます。1 より小さいと縮み、負の値は 0 と同じです。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは Compliance で決まり、0 で伸びず、大きいほど伸びます。Iterations と Substeps は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、両方の粒が生きている間は切れたままです。上に Constraint Shape カード（平面、球、箱、最大 8 枚）を並べると、同じ反復の中でつながった粒を押さえるので、つながりに引かれて突き抜けません。Collide radius はどの形からもその距離だけ離し、Collide friction（0〜1）は形の上の滑りを弱めます。Tension（Particle Stage Input の詳細ピン）で、粒のいちばん伸びたつながりが静止長からどれだけ離れているか（0.1 = 10%）を読めます。パーティクルシステムに 1 つです。InvMass と RestScale は Spawn か Update で書きます。
 
-- **入力:** Solve `signal`: `Signal`
-- **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **入力:** 形 `shapes`: `Constraint`
+- **出力:** 定義上の既定ピン: `ConstraintSolver`
+- **使える場所:** パーティクルの Constraint
 - **設定と既定値:**
   - Stretch links（伸びのつながり） `stretchTopology` (`string`): `""`
   - Bend links（曲げのつながり） `bendTopology` (`string`): `""`
@@ -4345,7 +4345,7 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Name `name` (`string`): `"Var"`
 
@@ -4356,7 +4356,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Name `name` (`string`): `""`
 
@@ -4367,7 +4367,7 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="family-group-noise"></span>
 ### ノイズ

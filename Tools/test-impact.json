@@ -119,7 +119,7 @@
         { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
         { "run": ["{python}", "Tools/Write-VmOperations.py", "--check"] },
         { "run": ["{python}", "Tools/Test-ConvertProceduralGraphs.py"] },
-        { "run": ["{python}", "Tools/Test-ConvertConstraintPlanes.py"] },
+        { "run": ["{python}", "Tools/Test-ConvertConstraints.py"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] }
       ]
@@ -558,8 +558,8 @@
       "suites": ["docs-links"]
     },
     {
-      "name": "Constraint plane conversion tool (#193)",
-      "globs": ["Tools/Convert-ConstraintPlanes.py", "Tools/Test-ConvertConstraintPlanes.py"],
+      "name": "Constraint conversion tool (#193)",
+      "globs": ["Tools/Convert-Constraints.py", "Tools/Test-ConvertConstraints.py"],
       "suites": ["docs-links"]
     },
     {

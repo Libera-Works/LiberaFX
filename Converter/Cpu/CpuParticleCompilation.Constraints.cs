@@ -40,10 +40,9 @@ public static partial class CpuParticleCompilation
 
     private static bool IsConstraintSolver(GraphNodeSnapshot node) => CpuParticleSchema.Name(node.Kind) == ConstraintSolverKind;
 
-    /// <summary>The Constraint Solver in a CPU particle system's stages, or null.</summary>
-    internal static GraphNodeSnapshot? FindConstraintSolver(GraphNodeSnapshot node) =>
-        node.ChildGraph is not { } graph ? null
-            : graph.Nodes.FirstOrDefault(IsConstraintSolver) ?? graph.Nodes.Select(FindConstraintSolver).FirstOrDefault(found => found is not null);
+    /// <summary>The Constraint Solver in a CPU particle system's Constraint graph, or null.</summary>
+    internal static GraphNodeSnapshot? FindConstraintSolver(GraphNodeSnapshot system) =>
+        GraphLayers.ParticleConstraint(system)?.ChildGraph?.Nodes.FirstOrDefault(IsConstraintSolver);
 
     /// <summary>Whether the system's Constraint Solver links with ◆ <paramref name="topology"/> and can break its links.</summary>
     internal static bool ConstraintTears(GraphNodeSnapshot system, string topology) =>
@@ -96,33 +95,6 @@ public static partial class CpuParticleCompilation
             .Select(branch => (ConstraintPointSetName(name, branch), name, branch))).ToArray();
     }
 
-    /// <summary>
-    /// Checks the Constraint Solver placement and parameters on the flattened Spawn and Update graphs:
-    /// Update only, at most one per system, wired into the Update chain, and InvMass, RestScale or Tension only with a solver.
-    /// </summary>
-    internal static void ValidateConstraints(GraphSnapshot spawn, GraphSnapshot update)
-    {
-        if (spawn.Nodes.Any(IsConstraintSolver))
-            throw new InvalidDataException("Constraint Solver runs in Update only. Move it to the end of the Update stage's chain.");
-        if (spawn.Nodes.FirstOrDefault(IsConstraintShape) is { } early)
-            throw new InvalidDataException($"'{early.Name}' belongs to the Constraint Solver, which runs in Update. Move it into the Update chain.");
-        var solvers = update.Nodes.Where(IsConstraintSolver).ToArray();
-        if (solvers.Length > 1)
-            throw new InvalidDataException("A CPU particle system has one Constraint Solver. Remove the extra ones from Update.");
-        if (solvers.Length == 0)
-        {
-            if (update.Nodes.FirstOrDefault(IsConstraintShape) is { } lone)
-                throw new InvalidDataException($"'{lone.Name}' belongs to a Constraint Solver. Add a Constraint Solver at the end of the Update chain, or remove the shape.");
-            if (UsesConstraintChannel(spawn) || UsesConstraintChannel(update))
-                throw new InvalidDataException("InvMass, RestScale and Tension belong to the Constraint Solver. Add a Constraint Solver at the end of the Update chain, or disconnect them.");
-            return;
-        }
-        var solver = solvers[0];
-        if (!HasInput(update, solver, "signal"))
-            throw new InvalidDataException("Connect the Constraint Solver into the Update chain: wire Then of the last Update node (usually Particle Stage Output) to Solve.");
-        _ = ConstraintSettings(solver);
-    }
-
     private readonly record struct ConstraintSetup(string Stretch, string Bend, int Iterations, int Substeps,
         double Compliance, double BendCompliance, double Damping, double BreakStretch, double CollideRadius, double CollideFriction);
 
@@ -163,37 +135,61 @@ public static partial class CpuParticleCompilation
     }
 
     /// <summary>
-    /// Takes the Constraint Shape nodes out of the Update graph (each hands its Signal on) and records them, in the order the
-    /// Signal reaches them, as the shapes of the system's solver. Every node of a CPU stage runs for every particle: a shape
-    /// is a constant of the system wherever it sits in the chain.
+    /// The particle's Constraint graph (#193): its solver goes behind the Update stage, where the runtime takes its settings
+    /// (op 0xC1) before it solves the whole system, and the Constraint Shapes above it become the solver's list, top to bottom.
+    /// Without a solver there is no Constraint, and nothing may use its channels.
     /// </summary>
-    private static GraphSnapshot LowerConstraintShapes(GraphSnapshot update, string system,
+    private static GraphSnapshot LowerConstraintLayer(GraphNodeSnapshot system, GraphSnapshot spawn, GraphSnapshot update,
         Dictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>> solverShapes)
     {
-        if (!update.Nodes.Any(IsConstraintShape)) return update;
-        var order = new List<GraphNodeSnapshot>();
-        var seen = new HashSet<Guid>();
+        var layer = GraphLayers.ParticleConstraint(system)?.ChildGraph ?? new GraphSnapshot([], []);
+        var solvers = layer.Nodes.Where(IsConstraintSolver).ToArray();
+        if (solvers.Length > 1)
+            throw new InvalidDataException($"The Constraint of '{system.Name}' has one Constraint Solver. Remove the extra ones.");
+        if (solvers.Length == 0)
+        {
+            if (layer.Nodes.FirstOrDefault(IsConstraintShape) is { } lone)
+                throw new InvalidDataException($"'{lone.Name}' belongs to a Constraint Solver. Add a Constraint Solver below it in the Constraint of '{system.Name}', or remove the shape.");
+            if (UsesConstraintChannel(spawn) || UsesConstraintChannel(update))
+                throw new InvalidDataException($"InvMass, RestScale and Tension belong to the Constraint Solver. Add a Constraint Solver to the Constraint of '{system.Name}', or disconnect them.");
+            return update;
+        }
+        var solver = solvers[0];
+        var setup = ConstraintSettings(solver);
+        var nodes = layer.Nodes.ToDictionary(node => node.Id);
+        var shapes = new List<GraphNodeSnapshot>();
+        for (var below = solver.Id; layer.Connections.FirstOrDefault(edge => edge.TargetNodeId == below) is { } edge &&
+             nodes.TryGetValue(edge.SourceNodeId, out var above) && IsConstraintShape(above) && !shapes.Contains(above); below = above.Id)
+            shapes.Insert(0, above);
+        if (layer.Nodes.FirstOrDefault(node => IsConstraintShape(node) && !shapes.Contains(node)) is { } loose)
+            throw new InvalidDataException($"Connect '{loose.Name}' in the Constraint of '{system.Name}': the cards run from shape to shape down to the Constraint Solver.");
+        if (shapes.Count > 0)
+            solverShapes[ConstraintPointSetName(setup.Stretch, 0)] =
+                PointSetConstraintCompilation.ReadShapes(shapes, $"the Constraint Solver of '{system.Name}'");
+        return update with
+        {
+            Nodes = [.. update.Nodes, solver],
+            Connections = [.. update.Connections, new GraphConnectionSnapshot(UpdateEnd(system, update), solver.Id, "signal", "then")]
+        };
+    }
+
+    // The last Particle Stage Output that Update's Stage Event reaches, or the event itself. A stage has no branches: a node
+    // whose Signal arrives runs for every particle, so the solver gets its settings wherever it hangs.
+    private static Guid UpdateEnd(GraphNodeSnapshot system, GraphSnapshot update)
+    {
+        var start = update.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent")
+            ?? throw new InvalidDataException($"The Constraint of '{system.Name}' needs the Update event in its Update stage.");
         var nodes = update.Nodes.ToDictionary(node => node.Id);
-        void Visit(Guid id)
+        var end = start.Id;
+        var seen = new HashSet<Guid> { start.Id };
+        var open = new Queue<Guid>(seen);
+        while (open.TryDequeue(out var id))
         {
-            if (!seen.Add(id)) return;
-            if (IsConstraintShape(nodes[id])) order.Add(nodes[id]);
-            foreach (var edge in update.Connections.Where(edge => edge.SourceNodeId == id && edge.TargetPortId == "signal")) Visit(edge.TargetNodeId);
+            if (CpuParticleSchema.Name(nodes[id].Kind) == "CpuParticleAttributesOutput") end = id;
+            foreach (var edge in update.Connections.Where(edge => edge.SourceNodeId == id && edge.TargetPortId == "signal"))
+                if (seen.Add(edge.TargetNodeId)) open.Enqueue(edge.TargetNodeId);
         }
-        foreach (var entry in update.Nodes.Where(node => !IsConstraintShape(node) && !HasInput(update, node, "signal"))) Visit(entry.Id);
-        if (update.Nodes.FirstOrDefault(node => IsConstraintShape(node) && !seen.Contains(node.Id)) is { } loose)
-            throw new InvalidDataException($"Connect '{loose.Name}' into the Update chain: wire Then of an Update node to its Signal.");
-        var solver = update.Nodes.Single(IsConstraintSolver);
-        solverShapes[ConstraintPointSetName(ParameterText(solver, "stretchTopology", "").Trim(), 0)] =
-            PointSetConstraintCompilation.ReadShapes(order, $"the Constraint Solver of '{system}'");
-        var connections = update.Connections.ToList();
-        foreach (var shape in order)
-        {
-            var arriving = connections.Where(edge => edge.TargetNodeId == shape.Id).ToArray();
-            connections = [.. connections.Where(edge => edge.TargetNodeId != shape.Id).SelectMany(edge => edge.SourceNodeId != shape.Id ? [edge]
-                : arriving.Select(before => edge with { SourceNodeId = before.SourceNodeId, SourcePortId = before.SourcePortId }))];
-        }
-        return update with { Nodes = update.Nodes.Where(node => !IsConstraintShape(node)).ToArray(), Connections = connections };
+        return end;
     }
 
     // The table index of the first hidden set that builds ◆ topology and their count (one a merged branch), each checked

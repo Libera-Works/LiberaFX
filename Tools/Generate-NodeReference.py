@@ -21,7 +21,7 @@ PLACE_NAMES = {
     "cpuRender": ("CPU Render Graph", "CPU Render Graph"), "gpuRender": ("GPU Render Graph", "GPU Render Graph"),
     "customTopology": ("Custom Topology", "Custom Topology"), "pointAttributes": ("Point Attributes", "Point Attributes"),
     "field": ("World Field", "World Field"), "topology": ("Topology", "Topology"), "attribute": ("Attribute", "Attribute"),
-    "localField": ("Local Field", "Local Field"),
+    "localField": ("Local Field", "Local Field"), "constraint": ("particle's Constraint", "パーティクルの Constraint"),
     "proceduralTexture": ("Procedural Texture", "Procedural Texture"),
     "proceduralMaterial": ("Procedural Material", "Procedural Material"),
     "proceduralModel": ("Procedural Model", "Procedural Model"),
@@ -36,8 +36,8 @@ INTERNAL_KINDS = {"FinishStateActive", "FinishStateTime", "FinishStateProgress",
                   "CpuParticleReadByIdBool", "CpuParticlePathScalar", "CpuParticlePathBool",
                   # Unreleased until its Break-segment semantics pass review.
                   "CpuParticlePathPosition",
-                  # Graph containers of the file's cards and a particle's Topology Graph, not placeable nodes.
-                  "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleTopologyLayer", "LocalFieldLayer",
+                  # Graph containers of the file's cards and a particle's Topology and Constraint graphs, not placeable nodes.
+                  "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleTopologyLayer", "ParticleConstraintLayer", "LocalFieldLayer",
                   "LocalTopologyLayer"}
 
 OPERATIONS = {

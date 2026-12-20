@@ -18,7 +18,7 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Views.Graph;
 
-// World Field, World Topology, the Attribute Graph (#106) and a particle's Topology Graph shown as
+// World Field, World Topology, the Attribute Graph (#106) and a particle's Topology and Constraint graphs shown as
 // nodes that flow from top to bottom: sources at the top, what they feed below. It is a view of the
 // current graph level; every edit goes through the workspace (undo, Inspector). Node positions are
 // not used: the flow is laid out from the wires, so older graphs need no conversion.
@@ -226,10 +226,12 @@ public sealed partial class LayerFlowView : UserControl
         var text = LocalizationService.Shared;
         _title.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.ParticleTopology")
             : graph.IsLocalTopologyGraph ? text.Get("LocalTopology.GraphTitle", graph.CurrentLocalTopologyScope?.Name ?? "")
+            : graph.IsConstraintLayer ? text.Get("Layers.ParticleConstraint")
             : graph.IsLocalFieldLayer ? text.Get("LocalField.GraphTitle", graph.CurrentLocalFieldScope?.Name ?? "")
             : graph.IsFieldLayer ? text.Get("Layers.Field") : graph.IsAttributeLayer ? text.Get("Layers.Attribute") : text.Get("Layers.Topology");
         _hint.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.FlowHint.ParticleTopology")
             : graph.IsLocalTopologyGraph ? text.Get("Layers.FlowHint.LocalTopology")
+            : graph.IsConstraintLayer ? text.Get("Layers.FlowHint.ParticleConstraint")
             : graph.IsLocalFieldLayer ? text.Get("Layers.FlowHint.LocalField")
             : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : graph.IsAttributeLayer ? text.Get("Layers.FlowHint.Attribute")
             : text.Get("Layers.FlowHint.Topology");
@@ -365,10 +367,11 @@ public sealed partial class LayerFlowView : UserControl
         return host;
     }
 
-    // Topology nodes send points on their main output; Topology Output and Field collectors end a chain.
+    // Topology nodes and Constraint Shapes send on their main output; Topology Output, the Constraint Solver and Field
+    // collectors end a chain.
     private static bool HasOutput(GraphNodeViewModel node) =>
         node.Definition.OutputPorts is { Count: > 0 } ||
-        node.Definition.PortType == "Topology" && node.Definition.Kind != TopologyLayer.OutputKind;
+        node.Definition.PortType is "Topology" or "Constraint" && node.Definition.Kind != TopologyLayer.OutputKind;
 
     private Control Handle(double x, double y, bool input, GraphNodeViewModel node, GraphWorkspaceViewModel graph)
     {
@@ -511,6 +514,15 @@ public sealed partial class LayerFlowView : UserControl
         if (graph.IsParticleTopologyGraph && node.Definition.Kind == TopologyLayer.SourceKind)
             return LocalizationService.Shared.Get("Layers.FlowThisParticle");
         var parts = new List<string>();
+        // A Constraint card (#193): the links the solver holds, or the kind of a shape.
+        if (graph.IsConstraintLayer)
+        {
+            string Text(string id) => node.Parameters?.FirstOrDefault(item => item.Id == id)?.Value is
+                { ValueKind: JsonValueKind.String } value ? value.GetString()?.Trim() ?? "" : "";
+            if (node.Definition.InputPorts is not null && node.Definition.PortType == "Constraint")
+                return LocalizationService.Shared.Get("Constraint.Shape." + Text("shape") switch { "sphere" => "Sphere", "box" => "Box", _ => "Plane" });
+            return string.Join(", ", new[] { "stretchTopology", "bendTopology" }.Select(Text).Where(name => name.Length > 0).Select(name => "◆ " + name));
+        }
         foreach (var id in new[] { "fieldName", "name", "source" })
             if (node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.String } value &&
                 value.GetString() is { Length: > 0 } text)

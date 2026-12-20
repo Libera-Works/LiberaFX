@@ -8,7 +8,7 @@ lang: en
 
 > **Audience:** Effect Artists & Designers — author particle emission, motion, and look with full CPU node access.
 
-Use **CPU Particle** to give each particle an initial position, motion, lifetime and look with ordinary graph nodes. Double-click the node to open its Flow and work down the cards: **Emission → Spawn → Update → Topology → Renderers**.
+Use **CPU Particle** to give each particle an initial position, motion, lifetime and look with ordinary graph nodes. Double-click the node to open its Flow and work down the cards: **Emission → Spawn → Update → Constraint → Topology → Renderers**.
 
 For a guided example, start with [Make a fountain](first-fountain.md). This page explains each stage and the settings you can change.
 
@@ -34,7 +34,7 @@ Select **CPU Particle** to set **Particle capacity**, **Seed**, **Event queue si
 
 Double-click the particle to open its Flow. Each card opens the graph or settings for one stage. The order is fixed; inside each stage you wire nodes freely. **Flow notes** keeps comments for the particle.
 
-[![CPU Particle Flow with Emission, Spawn, Update and Topology cards](images/editor/cpu-particles-stages-en.png)](images/editor/cpu-particles-stages-en.png)
+[![CPU Particle Flow with Emission, Spawn, Update, Constraint and Topology cards](images/editor/cpu-particles-stages-en.png)](images/editor/cpu-particles-stages-en.png)
 
 ### 3. Spawn: set initial values once
 
@@ -231,7 +231,7 @@ Each particle can remember a **Target**, a **Target Color** and its **Home** (th
 
 ## Constraints
 
-A **Constraint Solver** at the end of the Update chain links particles by the order they are born (Chain or Grid) and keeps the distances between them, so a line becomes a rope and a sheet becomes cloth. **InvMass** (an advanced pin of Particle Stage Output and Input) pins particles: 0 holds a particle in place. See [Constraints](constraints.md).
+The particle's **Constraint** card, between Update and Topology, opens a small graph of its own. A **Constraint Solver** in it keeps the distances between the particles that a ◆ topology links, so a line becomes a rope and a sheet becomes cloth. **InvMass** (an advanced pin of Particle Stage Output and Input) pins particles: 0 holds a particle in place. **Constraint Shape** cards above the solver are a floor, a ball or a box it keeps the particles out of. See [Constraints](constraints.md).
 
 ## Draw particles as a ribbon
 

@@ -297,7 +297,7 @@ new kind of control.) Where the card sits:
 | Place | How |
 | --- | --- |
 | Attribute Graph | In the chain of the Point Set, between its source and Point Set Output, as Point Attributes. The wire says which Point Set it belongs to. |
-| CPU Update | A node in the Signal chain that hands the Signal on; it belongs to the system's one Constraint Solver. Its values are constants of the system, so a shape in Spawn, outside the chain or without a solver is a compile error. (A stage has no If branches.) |
+| CPU particle | In the particle's own **Constraint graph**, above the Constraint Solver (see below). |
 | GPU particle | An **Add shape** button in the Constraints section, one card a shape in the style of that section. |
 
 | Field | Default | Meaning (as on the Collide nodes, `collide-shapes.md`) |
@@ -312,6 +312,22 @@ new kind of control.) Where the card sits:
 - Pins never move, and only points with a live link are held.
 - Order in an iteration: links, then the shapes in the order of their cards. The last one wins where two disagree.
 - No **Bounce**: the shapes only correct positions (§2). A bounce belongs to the Collide node in Update.
+
+**The particle's Constraint graph.** The user decided on 2026-12-20, when they saw the shapes as nodes in the Signal chain of
+Update: no math node ever goes between the Constraint cards, so they are cards that run from top to bottom, as in Topology.
+It replaces the "node in the Signal chain" of choice 10.
+
+- A CPU particle has a hidden container `ParticleConstraintLayer` in its child graph, like `ParticleTopologyLayer`. Its Flow
+  shows it as a card between Update and Topology, which is the order of the step (§2). It opens in the card flow of the
+  layers: Constraint Shapes above, the one Constraint Solver at the bottom, joined by the port type `Constraint`.
+- The graph holds nothing else (node place and graph layer `constraint`). InvMass and RestScale stay in Spawn and Update,
+  because math belongs there. No solver in the graph = no Constraint; a shape without a solver is a compile error.
+- It is made when it is first opened. A Constraint always runs. (That is not new: a stage has no If branches.)
+- The compiler puts the solver behind the last Particle Stage Output of Update (`LowerConstraintLayer`), so a package has the
+  same bytes as with the solver in Update, and the engines did not change.
+- Point Sets keep Constrain Points and its shapes in the Attribute Graph, which flows from top to bottom already. GPU particles
+  keep their Constraints section with Add shape.
+- `Tools/Convert-Constraints.py` moves the cards of saved projects. It refuses a card that Update's event does not reach.
 
 **Choice 9 - Radius and Friction.** Decided: (a). The Constraint card gets **Collide radius** (m, 0) and **Collide
 friction** (0 to 1, 0) once for all its shapes. Radius keeps a thick rope's surface out of the ball, not only its middle
@@ -388,7 +404,7 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
   set of a particle solver's first Stretch links, and in the GPU package. `pushOut` (CPU) and `GpuConstraint.lsl` use
   the contact of the Collide nodes; a point that is far from a ball or box is skipped before the contact. The CPU and
   the GPU kernels agree within 0.1 mm on every shape (`liberafx_constraint_parity_tests`). The Collide Plane fields are gone:
-  `Tools/Convert-ConstraintPlanes.py` moves them into a card. Tests `liberafx_constrained_points_tests`, `--constraints`,
+  `Tools/Convert-Constraints.py` moves them into a card. Tests `liberafx_constrained_points_tests`, `--constraints`,
   `--constrain-points`, `--gpu-constraints`, and `gpu-constraint-ball` in the engines.
 - 2026-12-20: the shared chain (§11.2). The shared point registry gives a set its `point_set::Chains`: the points that
   exist, chain after chain (name, publisher, the id's high half) in the publisher's order, and a key a point that no other
@@ -400,6 +416,7 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
   moves, so the chains stay in the world. The Field is table suffix 3 (suffix 1, then the Field's row and strength);
   without one the bytes are unchanged. Sample `DirectSharedChains`; tests `liberafx_constrained_points_tests`,
   `--shared-chains`, and in the engines `Libera.Runtime.SharedChains`, `LiberaSharedChainsVerification` and `shared_chains_smoke` (three lamps, one moves, one goes).
+- 2026-12-20: the particle's Constraint graph (§12). Tests `--constraints`, `--node-availability`, `Test-ConvertConstraints.py`.
 - Not planned: a topology without a Constraint that leaves removed shared points out at once (choice 6 is about Constrain
   Points only). It would change what effects draw today, so it is a question of its own.
 

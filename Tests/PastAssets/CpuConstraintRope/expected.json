@@ -2,8 +2,8 @@
   "asset": "CpuConstraintRope",
   "load": {
     "problems": [],
-    "nodes": 51,
-    "connections": 48,
+    "nodes": 52,
+    "connections": 47,
     "historyEntries": 1
   },
   "compile": {
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 22850,
-    "packageSha256": "9670de5590bc7704b289549a2232c0be3804200b5ad227c2cd6cc9ccdfb097ad"
+    "packageBytes": 23435,
+    "packageSha256": "420607cc5440a74fb06ac44a76c9dbbd622dcb586d8948288e18c6df43c3397d"
   },
   "play": {
     "step": "1/60",

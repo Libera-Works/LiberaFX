@@ -136,7 +136,7 @@ See [GPU Particle Authoring](gpu-particles.md) for screenshots of both kernel ed
 | Pool / capacity / batch | A pool reserves storage for a maximum number of live particles. A batch groups particle drawing work; creating many individual Draw nodes is not the same as a particle system. |
 | Event queue | Notifications queued from a particle stage to the game or engine without blocking particle calculation. |
 | Target / Home / Spring / Arrive | A particle's stored goal (Target, Target Color) and birth position (Home). Spring pulls toward a goal like a damped spring; Arrive lands on it at a set time. See [Goals](particle-goals.md). |
-| Constraint Solver / InvMass | The CPU particle node that keeps the distances of particles a ◆ topology links (Stretch and optional Bend links): ropes, chains, cloth. GPU particles have the same solver as a Constraints card. InvMass (inverse mass, default 1) scales how much a particle moves; 0 pins it. See [Constraints](constraints.md). |
+| Constraint Solver / InvMass | The card at the bottom of a CPU particle's Constraint graph. It keeps the distances of particles a ◆ topology links (Stretch and optional Bend links): ropes, chains, cloth. GPU particles have the same solver as a Constraints card. InvMass (inverse mass, default 1) scales how much a particle moves; 0 pins it. See [Constraints](constraints.md). |
 
 See [CPU Particle Authoring](cpu-particles.md) for the current supported nodes,
 interaction rules and limits.

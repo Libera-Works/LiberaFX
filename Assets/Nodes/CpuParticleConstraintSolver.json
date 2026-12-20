@@ -8,14 +8,11 @@
   "displayNameKey": "Constraint.Node.Solver",
   "group": "CPU Particles",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
-  "portType": "Signal",
-  "portCategory": "Signal",
-  "places": { "cpuStage": "usable" },
+  "portType": "ConstraintSolver",
+  "portCategory": "Parameter",
+  "places": { "constraint": "usable" },
   "inputPorts": [
-    { "id": "signal", "name": "Solve", "displayNameKey": "Constraint.Port.Solve", "portType": "Signal", "category": "Signal" }
-  ],
-  "outputPorts": [
-    { "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }
+    { "id": "shapes", "name": "Shapes", "displayNameKey": "Constraint.Port.Shapes", "portType": "Constraint" }
   ],
   "parameters": [
     { "id": "stretchTopology", "name": "Stretch links", "displayNameKey": "Constraint.Parameter.StretchTopology", "type": "string", "defaultValue": "",

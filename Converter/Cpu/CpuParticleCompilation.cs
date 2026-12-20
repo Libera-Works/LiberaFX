@@ -186,9 +186,7 @@ public static partial class CpuParticleCompilation
                 }
                 return (Stage: stage, StageGraph: stageGraph, Entry: entry, Flattened: flattened);
             }).ToArray();
-            // Constraint Solver (#108): Update only, one per system, wired into the chain; InvMass needs it.
-            ValidateConstraints(stageGraphs[0].Flattened, stageGraphs[1].Flattened);
-            stageGraphs[1].Flattened = LowerConstraintShapes(stageGraphs[1].Flattened, system.Name, solverShapes);
+            stageGraphs[1].Flattened = LowerConstraintLayer(system, stageGraphs[0].Flattened, stageGraphs[1].Flattened, solverShapes);
             // Particle Goal: Home records the Spawn position when a stage reads it and Spawn does not write it.
             var recordHome = stageGraphs.Any(item => GoalReadsHome(item.Flattened)) && !GoalWritesHome(stageGraphs[0].Flattened);
             // #102 Source Color likewise records the colour Spawn leaves.

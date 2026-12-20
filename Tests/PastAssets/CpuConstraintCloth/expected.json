@@ -2,8 +2,8 @@
   "asset": "CpuConstraintCloth",
   "load": {
     "problems": [],
-    "nodes": 87,
-    "connections": 89,
+    "nodes": 88,
+    "connections": 88,
     "historyEntries": 1
   },
   "compile": {
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 25701,
-    "packageSha256": "f704cf8c7afb984a918f504ac0bcf0154273f5a0b38810ae13f1834101306302"
+    "packageBytes": 26268,
+    "packageSha256": "044e04edf18b35416fd130212b8af73de8463774969a93de151854d08e39e521"
   },
   "play": {
     "step": "1/60",

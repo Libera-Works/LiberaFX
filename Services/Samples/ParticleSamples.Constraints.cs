@@ -100,7 +100,7 @@ public static partial class ParticleSamples
         return spawn.Graph;
     }
 
-    // Update: gravity (and the cloth's wind) scaled by InvMass, integrated, then the Constraint Solver.
+    // Update: gravity (and the cloth's wind) scaled by InvMass, integrated.
     private static GraphSnapshot ConstraintUpdate(bool rope)
     {
         var update = new Builder();
@@ -144,20 +144,40 @@ public static partial class ParticleSamples
         update.Wire(tick, output, "signal", "then");
         update.Wire(motion, output, "position", "position");
         update.Wire(motion, output, "velocity", "velocity");
-        var solver = rope
-            ? update.Add("CpuParticleConstraintSolver", "Rope solver", ("stretchTopology", "string", RopeLinks),
-                ("iterations", "int", 16), ("substeps", "int", 2), ("damping", "float", .005))
-            : update.Add("CpuParticleConstraintSolver", "Cloth solver", ("stretchTopology", "string", ClothLinks),
+        return update.Graph;
+    }
+
+    // The particle's Constraint graph: one solver, no shapes.
+    private static GraphSnapshot ConstraintCards(bool rope)
+    {
+        var cards = new Builder();
+        if (rope)
+            cards.Add("CpuParticleConstraintSolver", "Rope solver", ("stretchTopology", "string", RopeLinks),
+                ("iterations", "int", 16), ("substeps", "int", 2), ("damping", "float", .005));
+        else
+            cards.Add("CpuParticleConstraintSolver", "Cloth solver", ("stretchTopology", "string", ClothLinks),
                 ("bendTopology", "string", ClothBend), ("iterations", "int", 16), ("substeps", "int", 2),
                 ("bendCompliance", "float", .0005), ("damping", "float", .02));
-        update.Wire(output, solver, "signal", "then");
-        return update.Graph;
+        return cards.Graph;
+    }
+
+    /// <summary>#193: gives a CPU particle a Constraint graph with these cards.</summary>
+    private static GraphNodeSnapshot WithConstraintCards(GraphNodeSnapshot particle, GraphSnapshot cards)
+    {
+        var owner = GraphLayers.EnsureParticleConstraint(particle, out var container);
+        return owner with
+        {
+            ChildGraph = owner.ChildGraph! with
+            {
+                Nodes = owner.ChildGraph.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = cards } : node).ToArray()
+            }
+        };
     }
 
     // The particle's Topology Graph: the rope's Chain (also drawn by a Ribbon renderer), or the cloth's Custom Topologies.
     private static GraphSnapshot WithConstraintTopologies(GraphSnapshot graph, Guid particleId, bool rope)
     {
-        var particle = graph.Nodes.Single(node => node.Id == particleId);
+        var particle = WithConstraintCards(graph.Nodes.Single(node => node.Id == particleId), ConstraintCards(rope));
         var withTopology = WithLinkTopologies(particle, rope ? [(RopeLinks, 0)] : [(ClothLinks, 1), (ClothBend, 2)], 0, ClothWidth);
         var child = withTopology.ChildGraph!;
         var nodes = child.Nodes.ToList();

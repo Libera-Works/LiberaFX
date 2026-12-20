@@ -9,7 +9,7 @@ translation_url: /cpu-particles/
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 通常ノードをフルに使って表現力の高いパーティクルを組みます。
 
-**CPU Particle** では、通常のグラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。ノードをダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Topology → 描画** の順にカードを進めます。
+**CPU Particle** では、通常のグラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。ノードをダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Constraint → Topology → 描画** の順にカードを進めます。
 
 手順を追って作るなら、まず[最初の噴水を作る](first-fountain.md)から始めてください。このページでは各ステージと変更できる設定を説明します。
 
@@ -35,7 +35,7 @@ translation_url: /cpu-particles/
 
 パーティクルをダブルクリックすると Flow が開きます。各カードから、そのステージのグラフや設定を開きます。順番は固定で、ステージの中は自由にノードをつなげます。**Flow のメモ** にはパーティクルについてのコメントを残せます。
 
-[![Emission・生成・更新・Topology のカードが並ぶ CPU パーティクル Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
+[![Emission・生成・更新・Constraint・Topology のカードが並ぶ CPU パーティクル Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
 
 ### 3. 生成：生まれたときに一度だけ値を決める
 
@@ -236,7 +236,7 @@ Update に **平面に衝突**、**球に衝突**、**箱に衝突** を置く�
 
 ## Constraint
 
-Update チェーンの最後に置く **Constraint Solver** は、粒を生まれた順番（Chain か Grid）でつなぎ、粒どうしの距離を保ちます。一列の粒はロープに、面の粒は布になります。**InvMass**（Particle Stage Output / Input の詳細ピン）で粒を固定できます。0 にした粒はその場にとどまります。[Constraint](constraints.md) を参照してください。
+更新と Topology の間にある **Constraint** カードは、小さな専用のグラフを開きます。そこに置く **Constraint Solver** は、◆ トポロジーがつないだ粒どうしの距離を保ちます。一列の粒はロープに、面の粒は布になります。**InvMass**（Particle Stage Output / Input の詳細ピン）で粒を固定できます。0 にした粒はその場にとどまります。Constraint Solver の上に **Constraint Shape** を並べると、床・球・箱が粒を押さえます。[Constraint](constraints.md) を参照してください。
 
 ## パーティクルをリボンで描く
 

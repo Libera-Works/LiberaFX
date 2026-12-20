@@ -1025,54 +1025,6 @@
                   "GroupOverrides": null,
                   "SignalKeys": null,
                   "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "3ea1d9e5-f06d-41b8-a499-8ea21c03803b",
-                  "Kind": "CpuParticleConstraintSolver",
-                  "Name": "Cloth solver",
-                  "X": 4800,
-                  "Y": 0,
-                  "PortType": "Signal",
-                  "PortCategory": "Signal",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "stretchTopology",
-                      "Type": "string",
-                      "Value": "Cloth links"
-                    },
-                    {
-                      "Id": "bendTopology",
-                      "Type": "string",
-                      "Value": "Cloth bend"
-                    },
-                    {
-                      "Id": "iterations",
-                      "Type": "int",
-                      "Value": 16
-                    },
-                    {
-                      "Id": "substeps",
-                      "Type": "int",
-                      "Value": 2
-                    },
-                    {
-                      "Id": "bendCompliance",
-                      "Type": "float",
-                      "Value": 0.0005
-                    },
-                    {
-                      "Id": "damping",
-                      "Type": "float",
-                      "Value": 0.02
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
                 }
               ],
               "Connections": [
@@ -1195,12 +1147,6 @@
                   "TargetNodeId": "8817c84e-ba93-4b8f-9174-8c74858b88ec",
                   "TargetPortId": "velocity",
                   "SourcePortId": "velocity"
-                },
-                {
-                  "SourceNodeId": "8817c84e-ba93-4b8f-9174-8c74858b88ec",
-                  "TargetNodeId": "3ea1d9e5-f06d-41b8-a499-8ea21c03803b",
-                  "TargetPortId": "signal",
-                  "SourcePortId": "then"
                 }
               ],
               "ExposedItems": null,
@@ -2395,6 +2341,74 @@
             "GroupOverrides": null,
             "SignalKeys": null,
             "KindDomain": "Cpu"
+          },
+          {
+            "Id": "03b6d567-320e-c347-6ead-53f87717f164",
+            "Kind": "ParticleConstraintLayer",
+            "Name": "Constraint",
+            "X": 0,
+            "Y": 0,
+            "PortType": "Float",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "3ea1d9e5-f06d-41b8-a499-8ea21c03803b",
+                  "Kind": "CpuParticleConstraintSolver",
+                  "Name": "Cloth solver",
+                  "X": 4800,
+                  "Y": 0,
+                  "PortType": "ConstraintSolver",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "stretchTopology",
+                      "Type": "string",
+                      "Value": "Cloth links"
+                    },
+                    {
+                      "Id": "bendTopology",
+                      "Type": "string",
+                      "Value": "Cloth bend"
+                    },
+                    {
+                      "Id": "iterations",
+                      "Type": "int",
+                      "Value": 16
+                    },
+                    {
+                      "Id": "substeps",
+                      "Type": "int",
+                      "Value": 2
+                    },
+                    {
+                      "Id": "bendCompliance",
+                      "Type": "float",
+                      "Value": 0.0005
+                    },
+                    {
+                      "Id": "damping",
+                      "Type": "float",
+                      "Value": 0.02
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": []
+            },
+            "Parameters": null,
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
           }
         ],
         "Connections": [
@@ -3575,54 +3589,6 @@
                           "GroupOverrides": null,
                           "SignalKeys": null,
                           "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "3ea1d9e5-f06d-41b8-a499-8ea21c03803b",
-                          "Kind": "CpuParticleConstraintSolver",
-                          "Name": "Cloth solver",
-                          "X": 4800,
-                          "Y": 0,
-                          "PortType": "Signal",
-                          "PortCategory": "Signal",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "stretchTopology",
-                              "Type": "string",
-                              "Value": "Cloth links"
-                            },
-                            {
-                              "Id": "bendTopology",
-                              "Type": "string",
-                              "Value": "Cloth bend"
-                            },
-                            {
-                              "Id": "iterations",
-                              "Type": "int",
-                              "Value": 16
-                            },
-                            {
-                              "Id": "substeps",
-                              "Type": "int",
-                              "Value": 2
-                            },
-                            {
-                              "Id": "bendCompliance",
-                              "Type": "float",
-                              "Value": 0.0005
-                            },
-                            {
-                              "Id": "damping",
-                              "Type": "float",
-                              "Value": 0.02
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
                         }
                       ],
                       "Connections": [
@@ -3745,12 +3711,6 @@
                           "TargetNodeId": "8817c84e-ba93-4b8f-9174-8c74858b88ec",
                           "TargetPortId": "velocity",
                           "SourcePortId": "velocity"
-                        },
-                        {
-                          "SourceNodeId": "8817c84e-ba93-4b8f-9174-8c74858b88ec",
-                          "TargetNodeId": "3ea1d9e5-f06d-41b8-a499-8ea21c03803b",
-                          "TargetPortId": "signal",
-                          "SourcePortId": "then"
                         }
                       ],
                       "ExposedItems": null,
@@ -4945,6 +4905,74 @@
                     "GroupOverrides": null,
                     "SignalKeys": null,
                     "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "03b6d567-320e-c347-6ead-53f87717f164",
+                    "Kind": "ParticleConstraintLayer",
+                    "Name": "Constraint",
+                    "X": 0,
+                    "Y": 0,
+                    "PortType": "Float",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "3ea1d9e5-f06d-41b8-a499-8ea21c03803b",
+                          "Kind": "CpuParticleConstraintSolver",
+                          "Name": "Cloth solver",
+                          "X": 4800,
+                          "Y": 0,
+                          "PortType": "ConstraintSolver",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "stretchTopology",
+                              "Type": "string",
+                              "Value": "Cloth links"
+                            },
+                            {
+                              "Id": "bendTopology",
+                              "Type": "string",
+                              "Value": "Cloth bend"
+                            },
+                            {
+                              "Id": "iterations",
+                              "Type": "int",
+                              "Value": 16
+                            },
+                            {
+                              "Id": "substeps",
+                              "Type": "int",
+                              "Value": 2
+                            },
+                            {
+                              "Id": "bendCompliance",
+                              "Type": "float",
+                              "Value": 0.0005
+                            },
+                            {
+                              "Id": "damping",
+                              "Type": "float",
+                              "Value": 0.02
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": []
+                    },
+                    "Parameters": null,
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
                   }
                 ],
                 "Connections": [

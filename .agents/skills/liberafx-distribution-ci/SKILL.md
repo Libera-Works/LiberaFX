@@ -35,7 +35,7 @@ description: Build, verify or publish LIBERA FX releases and prereleases, mainta
 5. Create a **draft prerelease**, not a stable release, with a new `v<version>` tag targeting the run's full source SHA. Upload the final assets and checksum file, and each `Tools/Convert-*.py` that this release's notes tell users to run (next release: `Convert-ProceduralGraphs.py`, #114 and #342), then independently verify the draft's prerelease flag, target, asset names, sizes and server-side digests before publishing (`python Tools/Check-Release.py draft`; it only reads). After publication resolve the tag to the same SHA. If a release or tag already exists, stop and inspect it instead of overwriting it.
 6. Publish the release-specific bilingual Pages notes below. Commit and push only this task's files; the documentation commit may follow the release source commit. Confirm the Documentation workflow and the actual English and Japanese published pages: the root names the new version and its release-notes page exists. Report any unfinished step explicitly.
 
-Scripts of step 5 for the next release, besides the one named there: `Convert-ConstraintPlanes.py` (#193); it needs `Convert-ProceduralGraphs.py` beside it.
+Scripts of step 5 for the next release, besides the one named there: `Convert-Constraints.py` (#193); it needs `Convert-ProceduralGraphs.py` beside it.
 
 ### GitHub prerelease body template
 

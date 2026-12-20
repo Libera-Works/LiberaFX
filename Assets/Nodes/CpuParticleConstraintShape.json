@@ -8,14 +8,11 @@
   "displayNameKey": "Constraint.Node.Shape",
   "group": "CPU Particles",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
-  "portType": "Signal",
-  "portCategory": "Signal",
-  "places": { "cpuStage": "usable" },
+  "portType": "Constraint",
+  "portCategory": "Parameter",
+  "places": { "constraint": "usable" },
   "inputPorts": [
-    { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" }
-  ],
-  "outputPorts": [
-    { "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }
+    { "id": "shapes", "name": "Shapes", "displayNameKey": "Constraint.Port.Shapes", "portType": "Constraint" }
   ],
   "parameters": [
     { "id": "shape", "name": "Shape", "displayNameKey": "Constraint.Shape.Shape", "type": "string", "defaultValue": "plane",

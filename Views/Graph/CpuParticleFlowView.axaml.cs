@@ -13,9 +13,9 @@ namespace LiberaFx.Views.Graph;
 
 public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title,
     string Detail, string ButtonText, bool HasPredecessor, bool IsSelected,
-    bool IsDraw = false, bool CanRemove = false, string RemoveText = "", bool IsTopology = false)
+    bool IsDraw = false, bool CanRemove = false, string RemoveText = "", bool IsTopology = false, bool IsConstraint = false)
 {
-    public bool CanActivate => Node is not null || IsTopology;
+    public bool CanActivate => Node is not null || IsTopology || IsConstraint;
     /// <summary>A Target card (post-process.md §1.2): the renderers after it draw into its buffer.</summary>
     public bool IsTarget { get; init; }
     /// <summary>The Target's render target slot; null for the Framebuffer.</summary>
@@ -145,16 +145,23 @@ public partial class CpuParticleFlowView : UserControl
             Stage(graph.Nodes.FirstOrDefault(item => CpuParticleSchema.Name(item.Definition.Kind) == "CpuParticleUpdate"),
                 $"3. {text.Get("Cpu.Flow.Update")}", text.Get("Cpu.Flow.UpdateDetail"), text.Get("Cpu.Flow.OpenStage"), true)
         };
-        // 4. Topology: the particle's own Topology Graph (Trail / Chain / Radial from this particle).
+        // 4. Constraint (#193): the shapes and the solver that run after Update, before the Topology is built.
+        // 5. Topology: the particle's own Topology Graph (Trail / Chain / Radial from this particle).
         var particlePath = graph.CurrentGraphPath;
         if (!direct)
         {
             var topologyNames = particlePath.Count > 0 ? graph.ParticleTopologyNames(particlePath[^1]) : [];
-            items.Add(new(null, $"4. {text.Get("Particle.Topology.Title")}",
+            var (solver, shapes) = particlePath.Count > 0 ? graph.ParticleConstraint(particlePath[^1]) : default;
+            var links = solver is null ? "" : string.Join(", ", new[] { "stretchTopology", "bendTopology" }
+                .Select(id => TopologyLayer.Text(solver, id)).Where(name => name.Length > 0).Select(name => "◆ " + name));
+            items.Add(new(null, $"4. {text.Get("Particle.Constraint.Title")}",
+                solver is null ? text.Get("Particle.Constraint.Empty") : text.Get("Particle.Constraint.Summary", links.Length > 0 ? links : "—", shapes),
+                text.Get("Layers.EditGraph"), true, false, IsConstraint: true));
+            items.Add(new(null, $"5. {text.Get("Particle.Topology.Title")}",
                 topologyNames.Count == 0 ? text.Get("Particle.Topology.Empty") : text.Get("Particle.Topology.Names", string.Join(", ", topologyNames.Select(name => "◆ " + name))),
                 text.Get("Layers.EditGraph"), true, false, IsTopology: true));
         }
-        var first = direct ? 1 : 5;
+        var first = direct ? 1 : 6;
         var draws = graph.Nodes.Where(item => CpuParticleSchema.IsRenderer(item.Definition.Kind) ||
             RibbonRendererSchema.Is(item.Definition.Kind)).ToArray();
         // Renderer cards under their Target cards (post-process.md §1.2): the Framebuffer first, then each Render
@@ -391,11 +398,12 @@ public partial class CpuParticleFlowView : UserControl
 
     private void OnStageClick(object? sender, RoutedEventArgs e)
     {
-        if (_graph is { } owner && sender is Button { Tag: CpuParticleFlowStage { IsTopology: true } } &&
+        if (_graph is { } owner && sender is Button { Tag: CpuParticleFlowStage { IsTopology: var topology, IsConstraint: var constraint } } && (topology || constraint) &&
             owner.CurrentGraphPath is { Count: > 0 } path)
         {
             var parent = path.Take(path.Count - 1).ToArray();
-            owner.RunAuthoringAction(() => owner.Document.EnterParticleTopology(parent, path[^1]));
+            owner.RunAuthoringAction(() => _ = constraint ? owner.Document.EnterParticleConstraint(parent, path[^1])
+                : owner.Document.EnterParticleTopology(parent, path[^1]));
             owner.Document.ActivateEditingWorkspace();
             return;
         }

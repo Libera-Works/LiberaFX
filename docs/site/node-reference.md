@@ -2443,7 +2443,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Bool`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2454,7 +2454,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Color`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2465,7 +2465,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2476,7 +2476,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2487,7 +2487,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Matrix`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="node-groupinputsignal"></span>
 #### Group Input (Signal)
@@ -2496,7 +2496,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Signal`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="node-groupinputvector2"></span>
 #### Group Input (Vector2)
@@ -2505,7 +2505,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX2`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2516,7 +2516,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2527,7 +2527,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2538,7 +2538,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2549,7 +2549,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Color`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2560,7 +2560,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2571,7 +2571,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Int32`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2582,7 +2582,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="node-groupoutputsignal"></span>
 #### Group Output (Signal)
@@ -2591,7 +2591,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="node-groupoutputvector2"></span>
 #### Group Output (Vector2)
@@ -2600,7 +2600,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX2`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2611,7 +2611,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX3`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2622,7 +2622,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX4`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -3197,11 +3197,11 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleconstraintshape"></span>
 #### Constraint Shape
 
-`CpuParticleConstraintShape` — One shape that holds the particles of this system's Constraint Solver: a Plane, a Sphere or a Box. Put it anywhere into the Update chain; it only hands the Signal on. Add a node for each shape, at most 8. The shapes work inside every iteration of the solver, after the links and in the order of the chain, so a link cannot pull a particle through them; where two disagree, the last one wins. Plane: particles stay on the side the Normal points to, Offset metres along it. Sphere and Box: particles stay out of it, or in it with Inside. A Box lies along the axes. Values are in the particles' space, in metres. Pinned particles and particles without a link are not held. Collide radius and Collide friction on the Constraint Solver count for all its shapes. To bounce loose particles, use the Collide nodes instead. Example: a Sphere below a rope, and the rope lies over the ball.
+`CpuParticleConstraintShape` — One shape that holds the particles of this system's Constraint Solver: a Plane, a Sphere or a Box. Put it above the Constraint Solver in the particle's Constraint and connect the cards downwards. Add a card for each shape, at most 8. The shapes work inside every iteration of the solver, after the links and from the top card down, so a link cannot pull a particle through them; where two disagree, the last one wins. Plane: particles stay on the side the Normal points to, Offset metres along it. Sphere and Box: particles stay out of it, or in it with Inside. A Box lies along the axes. Values are in the particles' space, in metres. Pinned particles and particles without a link are not held. Collide radius and Collide friction on the Constraint Solver count for all its shapes. To bounce loose particles, use the Collide nodes instead. Example: a Sphere below a rope, and the rope lies over the ball.
 
-- **Inputs:** Signal `signal`: `Signal`
-- **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Inputs:** Shapes `shapes`: `Constraint`
+- **Outputs:** Implicit definition port: `Constraint`
+- **Usable in:** particle's Constraint
 - **Settings and defaults:**
   - Shape `shape` (`string`): `"plane"`
   - Normal `normal` (`vector3`): `[0, 1, 0]`
@@ -3214,11 +3214,11 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — Holds particles together as ropes, chains, rubber bands and cloth. Place it at the end of the Update chain (after Particle Stage Output); after every particle has run Update, it pulls linked particles back to the distance they had when both were first alive. It does not make links itself: Stretch links picks a ◆ topology of this particle (its Topology Graph, for example Source → Chain → Topology Output), and every pair of particles that topology joins is a link. Bend links (optional) picks a second topology whose links are softer (Bend Compliance), for example Custom Topology with Link To = Index + 2, so the shape resists folding. Links are read as the topology was built at the end of the previous frame, so a newborn particle links from its second frame. InvMass (Particle Stage Output, advanced) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. RestScale (the same card, advanced, default 1) scales the rest length of the particle's links, the mean of both ends: below 1 tightens them, and a negative value counts as 0. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link when it stretches past that ratio; it stays broken while both particles live. Constraint Shape nodes in the Update chain (Plane, Sphere or Box, at most 8) hold linked particles inside the same iterations, so a link cannot pull them through; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Tension (Particle Stage Input, advanced) reads how far each particle's most stretched link is from its rest length (0.1 = 10%). One per particle system; Update only.
+`CpuParticleConstraintSolver` — Holds particles together as ropes, chains, rubber bands and cloth. It is the last card of the particle's Constraint (the card between Update and Topology in the particle's flow); after every particle has run Update, it pulls linked particles back to the distance they had when both were first alive. It does not make links itself: Stretch links picks a ◆ topology of this particle (its Topology Graph, for example Source → Chain → Topology Output), and every pair of particles that topology joins is a link. Bend links (optional) picks a second topology whose links are softer (Bend Compliance), for example Custom Topology with Link To = Index + 2, so the shape resists folding. Links are read as the topology was built at the end of the previous frame, so a newborn particle links from its second frame. InvMass (Particle Stage Output, advanced) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. RestScale (the same card, advanced, default 1) scales the rest length of the particle's links, the mean of both ends: below 1 tightens them, and a negative value counts as 0. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link when it stretches past that ratio; it stays broken while both particles live. Constraint Shape cards above it (Plane, Sphere or Box, at most 8) hold linked particles inside the same iterations, so a link cannot pull them through; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Tension (Particle Stage Input, advanced) reads how far each particle's most stretched link is from its rest length (0.1 = 10%). One per particle system; InvMass and RestScale are written in Spawn or Update.
 
-- **Inputs:** Solve `signal`: `Signal`
-- **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Inputs:** Shapes `shapes`: `Constraint`
+- **Outputs:** Implicit definition port: `ConstraintSolver`
+- **Usable in:** particle's Constraint
 - **Settings and defaults:**
   - Stretch links `stretchTopology` (`string`): `""`
   - Bend links `bendTopology` (`string`): `""`
@@ -4345,7 +4345,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Name `name` (`string`): `"Var"`
 
@@ -4356,7 +4356,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -4367,7 +4367,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="family-group-noise"></span>
 ### Noise

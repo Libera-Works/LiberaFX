@@ -767,9 +767,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   follows), not by Fields, and Spring toward it: scattered particles rejoin
   the path they would have followed (samples `CpuDriftHome`, `GpuDriftHome`).
 - Ropes, chains and cloth (CPU particles): put a **Constraint Solver**
-  (`CpuParticleConstraintSolver`) at the end of the Update chain (wire the last
-  node's Then, usually Particle Stage Output, into its `signal`/Solve pin; one
-  per system, Update only). It builds no links: `stretchTopology` names a ◆
+  (`CpuParticleConstraintSolver`, one per system) into the particle's
+  Constraint graph: `libera_graph_enter` with nodeId `"constraint"` from
+  inside the CPU Particle opens it (created when missing). It runs once after
+  Update for all particles; nothing is wired to it from Update, and the graph
+  holds no math. Without a solver there is no Constraint. It builds no links: `stretchTopology` names a ◆
   topology over this system's particles (its Topology Graph: Source → Chain /
   Custom Topology (Link To) / Spatial … → Topology Output; Merge combines
   rules; Trail and Radial are refused) and every pair it joins is a link;
@@ -777,8 +779,8 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   are read from the topology of the previous frame. Also `iterations` 1–32,
   `substeps` 1–8, `compliance` (0 = rigid), `damping` 0–1, `breakStretch`
   (0 = never, else > 1). **Constraint Shape** nodes
-  (`CpuParticleConstraintShape`, `shape` plane/sphere/box, at most 8) anywhere
-  in the Update chain hold linked particles inside the iterations; the solver's
+  (`CpuParticleConstraintShape`, `shape` plane/sphere/box, at most 8) go above
+  it, connected from card to card down to the solver (`shapes` pin). They hold linked particles inside the iterations; the solver's
   `collideRadius` and `collideFriction` count for all of them (Point Sets:
   `PointSetConstraintShape` in the Constrain Points chain). Rest lengths are captured the first step a link is
   used, so lay the particles out in Spawn (Burst = count, Rate 0). Pin with the

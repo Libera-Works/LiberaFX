@@ -93,7 +93,7 @@
   "Cpu.Texture.White": "白い四角",
   "Cpu.Texture.RadialGlow": "グロー玉",
   "Cpu.Flow.Title": "CPU パーティクル Flow",
-  "Cpu.Flow.Summary": "Emission → 生成 → 更新 → Topology → 描画 の固定の順番です。各カードから通常のグラフやインスペクターを開きます。",
+  "Cpu.Flow.Summary": "Emission → 生成 → 更新 → Constraint → Topology → 描画 の固定の順番です。各カードから通常のグラフやインスペクターを開きます。",
   "Cpu.Flow.Spawn": "生成",
   "Cpu.Flow.SpawnDetail": "パーティクルが生まれたときに1回実行します。初期位置・速度・色・サイズ・寿命を設定します。",
   "Cpu.Flow.Update": "更新",

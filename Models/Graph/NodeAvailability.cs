@@ -53,6 +53,7 @@ public static class NodeAvailability
         if (owner == GraphLayers.LocalFieldKind) return NodePlace.LocalField;
         if (owner == GraphLayers.TopologyKind || owner == GraphLayers.ParticleTopologyKind || owner == GraphLayers.LocalTopologyKind) return NodePlace.Topology;
         if (owner == GraphLayers.AttributeKind) return NodePlace.Attribute;
+        if (owner == GraphLayers.ParticleConstraintKind) return NodePlace.Constraint;
         if (owner == GraphNodeKind.GraphGroup) return parent;
         if (owner == GraphNodeKind.SpawnableGroup) return NodePlace.Spawnable;
         if (ParticleEmission.IsStage(owner)) return NodePlace.Emission;
@@ -137,6 +138,7 @@ public static class NodeAvailability
         NodePlace.Topology => "a Topology Graph",
         NodePlace.Attribute => "the Attribute Graph",
         NodePlace.LocalField => "a Local Field graph",
+        NodePlace.Constraint => "a particle's Constraint graph",
         NodePlace.ProceduralTexture => "a Procedural Texture's graph",
         NodePlace.ProceduralMaterial => "a Procedural Material's graph",
         NodePlace.ProceduralModel => "a Procedural Model's graph",
@@ -206,7 +208,9 @@ public static class NodeAvailability
     private static string Hint(NodeAvailabilityProblem problem) =>
         GameIoSchema.IsNode(problem.Node.Kind) && !GameIoSchema.IsInstanceNode(problem.Node.Kind) && problem.Place != NodePlace.Effect
             ? " Use Spawn Input/Output for template data, or place named Game I/O at the effect root."
-            : "";
+            : CpuParticleSchema.IsConstraintCard(problem.Node.Kind)
+                ? " It belongs in the Constraint graph of its CPU particle, the card between Update and Topology."
+                : "";
 
     /// <summary>Compile check: every node of the document is usable where it is. Throws for the first that is not.</summary>
     public static void RequireUsable(GraphSnapshot root)

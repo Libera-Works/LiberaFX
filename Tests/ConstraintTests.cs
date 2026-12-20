@@ -1,10 +1,12 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
+using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
@@ -24,6 +26,7 @@ public static class ConstraintTests
     {
         VerifyChannelLayout();
         VerifyCompileErrors();
+        VerifyConstraintGraph();
         VerifyRuntime();
         VerifyBrokenLinks();
         Console.WriteLine("Constraint Solver checks passed.");
@@ -90,49 +93,64 @@ public static class ConstraintTests
         Reject(WithShapes(Rope(), full), "'Floor 9': a Constraint has at most 8 shapes");
         Reject(EditSolver(Rope(), ("collideRadius", "float", -1d)), "Collide radius");
         Reject(EditSolver(Rope(), ("collideFriction", "float", 1.5)), "Collide friction");
-        // A shape needs a solver, the Update stage and a place in its chain.
-        Reject(EditStage(Rope(), "CpuParticleSpawn", stage => stage with { Nodes = [.. stage.Nodes, Shape("plane")] }), "Move it into the Update chain");
-        Reject(EditStage(Rope(), "CpuParticleUpdate", stage => stage with { Nodes = [.. stage.Nodes, Shape("plane")] }), "into the Update chain");
-        Reject(EditStage(WithShapes(Rope(), Shape("plane")), "CpuParticleUpdate", stage =>
-        {
-            var solver = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
-            return stage with { Nodes = [.. stage.Nodes.Where(node => node.Id != solver.Id)], Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != solver.Id)] };
-        }), "belongs to a Constraint Solver");
+        // The cards live in the particle's Constraint graph only; a shape needs a solver below it and a wire down to it.
+        foreach (var stageName in new[] { "CpuParticleSpawn", "CpuParticleUpdate" })
+            foreach (var card in new[] { Shape("plane"), Node(CpuParticleCompilation.ConstraintSolverKind) })
+                Reject(EditStage(Rope(), stageName, stage => stage with { Nodes = [.. stage.Nodes, card] }), "It belongs in the Constraint graph of its CPU particle");
+        Reject(EditCards(Rope(), cards => cards with { Nodes = [.. cards.Nodes, Shape("plane") with { Name = "Loose" }] }), "Connect 'Loose'");
+        Reject(EditCards(Rope(), cards => cards with { Nodes = [.. cards.Nodes, Node("Float")] }), "is not usable in a particle's Constraint graph");
+        Reject(EditCards(WithShapes(Rope(), Shape("plane")), cards => new([.. cards.Nodes.Where(node => node.Kind.Value != CpuParticleCompilation.ConstraintSolverKind)], [])),
+            "belongs to a Constraint Solver");
         Reject(EditSolver(Rope(), ("iterations", "int", 0)), "Iterations");
         Reject(EditSolver(Rope(), ("substeps", "int", 9)), "Substeps");
         Reject(EditSolver(Rope(), ("damping", "float", 1.5)), "Damping");
         Reject(EditSolver(Rope(), ("compliance", "float", -1d)), "Compliance");
         Reject(EditSolver(Rope(), ("breakStretch", "float", .5)), "Break Stretch");
+        // A project from before the Constraint graph says how to convert it.
+        var saved = EditStage(Rope(), "CpuParticleUpdate", stage => stage with { Nodes = [.. stage.Nodes,
+            Node(CpuParticleCompilation.ConstraintSolverKind) with { PortType = "Signal", PortCategory = GraphPortCategory.Signal }] });
+        try { GraphValidator.ValidateDocument(saved); Require(false, "A solver saved in Update is not read."); }
+        catch (InvalidDataException error) { Require(error.Message.Contains("Tools/Convert-Constraints.py", StringComparison.Ordinal), error.Message); }
         // Two solvers in one system.
-        Reject(EditStage(Rope(), "CpuParticleUpdate", stage =>
-        {
-            var first = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
-            var second = Node(CpuParticleCompilation.ConstraintSolverKind);
-            return stage with { Nodes = [.. stage.Nodes, second], Connections = [.. stage.Connections, new(first.Id, second.Id, "signal", "then")] };
-        }), "one Constraint Solver");
-        // A solver in Spawn.
-        Reject(EditStage(Rope(), "CpuParticleSpawn", stage =>
-        {
-            var output = Single(stage, "CpuParticleAttributesOutput");
-            var solver = Node(CpuParticleCompilation.ConstraintSolverKind);
-            return stage with { Nodes = [.. stage.Nodes, solver], Connections = [.. stage.Connections, new(output.Id, solver.Id, "signal", "then")] };
-        }), "Update only");
-        // A solver outside the chain.
-        Reject(EditStage(Rope(), "CpuParticleUpdate", stage =>
-        {
-            var solver = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
-            return stage with { Connections = stage.Connections.Where(edge => edge.TargetNodeId != solver.Id).ToArray() };
-        }), "Connect the Constraint Solver");
+        Reject(EditCards(Rope(), cards => cards with { Nodes = [.. cards.Nodes, Node(CpuParticleCompilation.ConstraintSolverKind)] }), "one Constraint Solver");
+        // An empty Constraint graph is no Constraint.
+        var plain = CpuParticleCompilationTests.Fixture();
+        var opened = plain with { Nodes = plain.Nodes.Select(node => CpuParticleSchema.IsContainer(node.Kind) ? GraphLayers.EnsureParticleConstraint(node, out _) : node).ToArray() };
+        Require(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(plain)).SequenceEqual(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(opened))),
+            "A Constraint graph without a solver leaves the package as it is without the graph.");
         // InvMass with no solver.
-        Reject(EditStage(Rope(), "CpuParticleUpdate", stage =>
-        {
-            var solver = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
-            return stage with
-            {
-                Nodes = stage.Nodes.Where(node => node.Id != solver.Id).ToArray(),
-                Connections = stage.Connections.Where(edge => edge.TargetNodeId != solver.Id).ToArray()
-            };
-        }), "InvMass, RestScale and Tension belong to the Constraint Solver");
+        Reject(EditCards(Rope(), _ => new([], [])), "InvMass, RestScale and Tension belong to the Constraint Solver");
+    }
+
+    // The particle's Constraint graph in the editor: created when it is opened, a top-to-bottom flow that holds only its own
+    // cards, one undo step, also by MCP.
+    private static void VerifyConstraintGraph()
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(WithoutLayer(Rope()));
+        var particle = workspace.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Definition.Kind)).Id;
+        Require(workspace.ParticleConstraint(particle) is (null, 0), "Without the graph there is no solver.");
+        Require(workspace.EnterParticleConstraint([], particle) && workspace.IsConstraintLayer && workspace.IsLayerFlow &&
+            !workspace.IsParticleTopologyGraph && workspace.CurrentPlace == NodePlace.Constraint && workspace.Nodes.Count == 0, "The Constraint graph opens as an empty card flow.");
+        Require(workspace.AvailableNodeDefinitions.Where(item => item.Layers.SequenceEqual(["constraint"])).Select(item => item.TypeName).Order(StringComparer.Ordinal)
+            .SequenceEqual(["CpuParticleConstraintShape", "CpuParticleConstraintSolver"]), "Only the Constraint Shape and the Constraint Solver belong to it.");
+        RequireThrows(() => workspace.CreateNode(new GraphNodeKind("Float")), "Math does not go into the Constraint graph.");
+        var shape = workspace.CreateNode(new GraphNodeKind("CpuParticleConstraintShape"));
+        var solver = workspace.CreateNode(new GraphNodeKind(CpuParticleCompilation.ConstraintSolverKind));
+        Require(workspace.TryConnectNodes(shape, solver, out var error, targetPortId: "shapes"), "A shape connects down to the solver: " + error);
+        Require(workspace.ParticleConstraint(particle) is ({ } found, 1) && found.Id == solver.Id, "The flow card reads the solver and the shapes.");
+        workspace.NavigateToGraph(0);
+        Require(workspace.EnterGraph(workspace.Nodes.Single(node => node.Id == particle)) &&
+            workspace.Nodes.All(node => !GraphLayers.IsHidden(node.Definition.Kind)), "The particle's own level does not show the container as a node.");
+        RequireThrows(() => workspace.CreateNode(new GraphNodeKind(CpuParticleCompilation.ConstraintSolverKind)), "A solver does not go beside the stages.");
+        Require(workspace.EnterCurrentParticleConstraint() && workspace.IsConstraintLayer && workspace.Nodes.Count == 2, "MCP opens it from inside the particle.");
+    }
+
+    private static void RequireThrows(Action action, string message)
+    {
+        try { action(); }
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or ArgumentException) { return; }
+        throw new InvalidOperationException(message);
     }
 
     // ---- native runtime ----
@@ -411,10 +429,9 @@ public static class ConstraintTests
         var update = Node("CpuParticleAttributesOutput");
         var solver = Node(CpuParticleCompilation.ConstraintSolverKind, ("stretchTopology", "string", RopeTopology),
             ("iterations", "int", 32), ("substeps", "int", 2), ("breakStretch", "float", breakStretch));
-        var updateGraph = new GraphSnapshot([tick, attributes, mass, gravity, motion, update, solver],
+        var updateGraph = new GraphSnapshot([tick, attributes, mass, gravity, motion, update],
         [
             new(tick.Id, update.Id, "signal", "then"),
-            new(update.Id, solver.Id, "signal", "then"),
             new(attributes.Id, mass.Id, "a", "invMass"), new(mass.Id, gravity.Id, "b"),
             new(gravity.Id, motion.Id, "acceleration"),
             new(attributes.Id, motion.Id, "position", "position"), new(attributes.Id, motion.Id, "velocity", "velocity"),
@@ -435,6 +452,14 @@ public static class ConstraintTests
         var system = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType, definition.PortCategory,
             ChildGraph: child,
             Parameters: [Parameter("rate", "float", 0d), Parameter("burst", "int", RopeParticles), Parameter("capacity", "int", 16)]);
+        system = GraphLayers.EnsureParticleConstraint(system, out var cards);
+        system = system with
+        {
+            ChildGraph = system.ChildGraph! with
+            {
+                Nodes = system.ChildGraph.Nodes.Select(node => node.Id == cards.Id ? cards with { ChildGraph = new([solver], []) } : node).ToArray()
+            }
+        };
         // The links: the particle's Topology Graph joins it in birth order (Chain) as ◆ RopeTopology.
         system = GraphLayers.EnsureParticleTopology(system, out var container);
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
@@ -465,7 +490,7 @@ public static class ConstraintTests
         });
 
     private static GraphSnapshot EditSolver(GraphSnapshot graph, params (string Id, string Type, object Value)[] values) =>
-        EditStage(graph, "CpuParticleUpdate", stage => stage with
+        EditCards(graph, stage => stage with
         {
             Nodes = stage.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) != CpuParticleCompilation.ConstraintSolverKind ? node : node with
             {
@@ -476,20 +501,24 @@ public static class ConstraintTests
     private static GraphNodeSnapshot Shape(string shape, params (string Id, string Type, object Value)[] values) =>
         Node("CpuParticleConstraintShape", [("shape", "string", shape), .. values]);
 
-    // The shapes in this order between the Update output and the solver.
+    // The shapes in this order, top to bottom, above the solver.
     private static GraphSnapshot WithShapes(GraphSnapshot graph, params GraphNodeSnapshot[] shapes) =>
-        EditStage(graph, "CpuParticleUpdate", stage =>
+        EditCards(graph, cards =>
         {
-            var solver = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
-            var arriving = stage.Connections.Single(edge => edge.TargetNodeId == solver.Id);
-            var chain = shapes.Append(solver).ToArray();
-            return stage with
-            {
-                Nodes = [.. stage.Nodes, .. shapes],
-                Connections = [.. stage.Connections.Where(edge => edge != arriving), arriving with { TargetNodeId = chain[0].Id },
-                    .. chain.Skip(1).Select((node, index) => new GraphConnectionSnapshot(chain[index].Id, node.Id, "signal", "then"))]
-            };
+            var chain = shapes.Append(Single(cards, CpuParticleCompilation.ConstraintSolverKind)).ToArray();
+            return new GraphSnapshot(chain, [.. chain.Skip(1).Select((node, index) => new GraphConnectionSnapshot(chain[index].Id, node.Id, "shapes"))]);
         });
+
+    private static GraphSnapshot EditCards(GraphSnapshot graph, Func<GraphSnapshot, GraphSnapshot> edit) =>
+        EditStage(graph, GraphLayers.ParticleConstraintLayerKind, edit);
+
+    private static GraphSnapshot WithoutLayer(GraphSnapshot graph) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => node.ChildGraph is not { } child ? node : node with
+        {
+            ChildGraph = child with { Nodes = child.Nodes.Where(item => item.Kind != GraphLayers.ParticleConstraintKind).ToArray() }
+        }).ToArray()
+    };
 
     private static double BoxGap(double[] position, double[] center, double[] half) =>
         Math.Sqrt(Enumerable.Range(0, 3).Sum(axis => Math.Pow(Math.Max(Math.Abs(position[axis] - center[axis]) - half[axis], 0), 2)));

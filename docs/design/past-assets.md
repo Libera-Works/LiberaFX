@@ -76,6 +76,12 @@ only the setting of the cards went away. GpuGlowTrails had additive cards withou
 additive Procedural Material, with three more renderer input nodes and four wires. That is the only recorded summary that
 changed (node and connection counts, one procedural resource); its `expected.json` was written by `--past-assets-update`.
 
+**A particle's Constraint graph (2026-12-20, #193).** CpuConstraintRope and CpuConstraintCloth were converted once with
+`python Tools/Convert-Constraints.py`. The Constraint Solver left the Update stage for the particle's own Constraint graph, and
+no reader for the older place is kept. `asset.json` stayed. In `expected.json` only the counts of nodes (one more: the
+container) and connections (one fewer: the Signal wire) changed, and the uncompared package size and hash, which were out of
+date. Every recorded particle count and position stayed, and the compiled packages have the same bytes as before the move.
+
 ## What one run does
 
 For each folder, `--past-assets`:

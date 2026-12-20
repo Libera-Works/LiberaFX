@@ -57,7 +57,13 @@ Spawn の **Particle Stage Output** の詳細ピンを開き、**InvMass**（質
 
 ### 4. Update に Constraint Solver を置く
 
-Update に **Constraint Solver** を置き、チェーンの最後のノード（ふつうは **Particle Stage Output**）の **Then** を **Solve** ピンにつなぎます。全粒の Update が終わった後に動き、位置を補正し、そのステップで動いた量から速度を決めます。生きたつながりのない粒は Update で決まった位置と速度のままです。
+パーティクルの Flow で、**更新** と **Topology** の間にある **Constraint** カードの **グラフを編集** を押し、**Constraint Solver** を追加します。**Stretch links** で ◆ トポロジーを選びます。
+
+![Constraint カードのある CPU パーティクルの Flow と、開いた Constraint。3 枚の Constraint Shape の下に Constraint Solver がある](../images/diagrams/constraint-cards-ja.png)
+
+中のカードは上から下へ並びます。上に [Constraint Shape](#constraint-shapes)、いちばん下に Constraint Solver を 1 つ置きます。Update からつなぐ線はなく、数学のノードも入りません。`InvMass` と `RestScale` は Spawn か Update で書きます。Constraint Solver のない Constraint は何もしません。
+
+Constraint は、全粒の Update が終わった後に、ステップごとに必ず 1 回動きます。位置を補正し、そのステップで動いた量から速度を決めます。生きたつながりのない粒は Update で決まった位置と速度のままです。
 
 | 設定 | 意味 |
 | --- | --- |
@@ -101,7 +107,7 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 
 | 場所 | 置き方 |
 | --- | --- |
-| CPU パーティクル | Update のチェーンに **Constraint Shape** を置きます。例：**Particle Stage Output** と **Constraint Solver** の間（**Then** を **Signal** へつなぐ）。 |
+| CPU パーティクル | パーティクルの **Constraint** を開き、**Constraint Solver** の上に **Constraint Shape** を置きます。カードの下の点から下のカードへドラッグしてつなぎます。 |
 | Point Set | Point Set のチェーンで、**Constrain Points** の前か後ろに **Constraint Shape** を置きます。 |
 | GPU パーティクル | [Constraints セクション](gpu-particles.md#gpu-constraints)の **形を追加** を押します。 |
 
@@ -131,7 +137,7 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 
 ## 制限
 
-- Constraint Solver は CPU パーティクルシステムに 1 つ、Update でのみ。Constrain Points は Point Set に 1 つ。
+- Constraint Solver は CPU パーティクルシステムに 1 つ、その Constraint の中に置きます。Constrain Points は Point Set に 1 つ。
 - 1 つの Constraint に置ける Constraint Shape は 8 つまで。どの形も、つながった点ごとに毎反復で調べます。
 - 1 点のつながりは最大 16 本。それを超えるつながり（全体で 262144 本を超えるもの）は無視されます。
 - 処理量は 点数 × つながり × Iterations × Substeps で増えます。数百点で 16 回なら軽い処理です。Compliance 0 のロープが伸びるときは Iterations か Substeps を上げます。

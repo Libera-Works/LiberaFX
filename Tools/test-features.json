@@ -2013,8 +2013,8 @@
         "Assets/Nodes/PointSetConstraintShape.json",
         "Assets/Nodes/CpuParticleConstraintShape.json",
         "Converter/Gpu/ConstraintShapes.cs",
-        "Tools/Convert-ConstraintPlanes.py",
-        "Tools/Test-ConvertConstraintPlanes.py",
+        "Tools/Convert-Constraints.py",
+        "Tools/Test-ConvertConstraints.py",
         "Converter/Gpu/GpuConstraints.cs",
         "Converter/Gpu/GpuConstraintSamples.cs",
         "Services/Gpu/GpuConstraintLinks.cs",
@@ -2039,6 +2039,7 @@
         "Assets/Nodes/CpuParticleConstraintRuntime.json",
         "Assets/Nodes/CpuParticleConstraintRuntimeScaled.json",
         "Assets/Nodes/CpuParticleConstraintSolver.json",
+        "Assets/Nodes/ParticleConstraintLayer.json",
         "Assets/Nodes/CpuParticleSpring.json"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles"],

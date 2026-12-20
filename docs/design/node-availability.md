@@ -27,7 +27,7 @@ Code: `Models/Graph/NodePlaces.cs` (format), `Models/Graph/NodeAvailability.cs` 
 | `effect` | The Effect Graph (root) and Graph Groups in it |
 | `spawnable` | A Spawnable Group's graph (its own scope) |
 | `emission` | A particle's Emission graph |
-| `particle` | A CPU/GPU Particle's, Fluid's or Direct Draw's own level: stages, renderers, Input Material/Model, Emission, Ribbon, Topology Graph |
+| `particle` | A CPU/GPU Particle's, Fluid's or Direct Draw's own level: stages, renderers, Input Material/Model, Emission, Ribbon, Topology Graph, Constraint graph |
 | `cpuStage` | A CPU particle Spawn or Update stage |
 | `gpuStage` | A GPU particle kernel. Reserved: GPU kernels use the GPU operation palette, no node definition is usable there yet |
 | `cpuRender` | A CPU Render Graph: CPU particle renderers, Direct Draw, Ribbon renderer |
@@ -38,6 +38,7 @@ Code: `Models/Graph/NodePlaces.cs` (format), `Models/Graph/NodeAvailability.cs` 
 | `topology` | The World Topology graph and a particle's Topology Graph |
 | `attribute` | The Attribute graph |
 | `localField` | A scope's Local Field graph (#120): the hidden `LocalFieldLayer` container in the Effect Graph root or a Spawnable Group |
+| `constraint` | A CPU particle's Constraint graph (#193): the hidden `ParticleConstraintLayer` container in the particle; Constraint Shapes above the Constraint Solver |
 | `topology` (Local Topology) | A scope's Local Topology graph (#202): the hidden `LocalTopologyLayer` container in the Effect Graph root or a Spawnable Group; its children use the topology place |
 | `proceduralTexture` | A Procedural Texture's graph of image nodes (#114, [procedural-nodes.md](procedural-nodes.md)) |
 | `proceduralMaterial` | A Procedural Material's graph: also the image nodes that read particles, sprites and the scene |
@@ -46,7 +47,7 @@ The place of a graph is found by walking the owners from the root (`NodeAvailabi
 its parent's place; a Spawnable Group opens `spawnable`; a CPU/GPU Particle, Fluid or Direct Draw opens `particle`;
 Emission opens `emission`; a CPU stage `cpuStage`; a renderer with a Render Graph `cpuRender` or `gpuRender` (its
 `rendererTarget`); Custom Topology `customTopology`; Point Attributes `pointAttributes`; the layer containers `field`,
-`topology` and `attribute`; a Local Field graph container `localField`; a
+`topology` and `attribute`; a Local Field graph container `localField`; a particle's Constraint container `constraint`; a
 Procedural Texture or Material `proceduralTexture` or `proceduralMaterial`. Any other owner keeps its parent's place.
 
 ## 2. JSON format

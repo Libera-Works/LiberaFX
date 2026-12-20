@@ -22,7 +22,7 @@ ASSETS = ROOT / "Assets"
 PAGES = ("render-graph.md",)
 
 PLACES = ("effect", "spawnable", "emission", "particle", "cpuStage", "gpuStage", "cpuRender", "gpuRender",
-          "customTopology", "pointAttributes", "field", "topology", "attribute", "localField",
+          "customTopology", "pointAttributes", "field", "topology", "attribute", "localField", "constraint",
           "proceduralTexture", "proceduralMaterial", "proceduralModel")
 DEFAULT_PLACES = ("effect", "spawnable", "emission", "cpuStage", "cpuRender", "customTopology", "pointAttributes")
 USES = ("usable", "lowered", "unusable")

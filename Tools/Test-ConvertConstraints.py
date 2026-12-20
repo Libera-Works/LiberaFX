@@ -1,4 +1,4 @@
-"""Tests Tools/Convert-ConstraintPlanes.py on temporary copies (#193)."""
+"""Tests Tools/Convert-Constraints.py on temporary copies (#193)."""
 import copy
 import json
 import pathlib
@@ -9,9 +9,10 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TOOL = ROOT / "Tools/Convert-ConstraintPlanes.py"
+TOOL = ROOT / "Tools/Convert-Constraints.py"
 PLANE = [{"Id": "collidePlane", "Type": "bool", "Value": True}, {"Id": "planeNormal", "Type": "vector3", "Value": [0, 2, 0]},
          {"Id": "planeOffset", "Type": "float", "Value": -0.5}]
+SOLVER, SHAPE = "CpuParticleConstraintSolver", "CpuParticleConstraintShape"
 OLD = {"collidePlane", "planeNormal", "planeOffset"}
 
 
@@ -77,7 +78,7 @@ class Convert(unittest.TestCase):
         return found
 
     def test_solver_of_cpu_particles(self):
-        path = self.write("a.lfxproj", sample("CpuConstraintRope", "CpuParticleConstraintSolver"), b"\xef\xbb\xbf")
+        path = self.write("a.lfxproj", sample("CpuConstraintRope", SOLVER), b"\xef\xbb\xbf")
         before = path.read_bytes()
         self.assertEqual(run("--dry-run", self.folder).returncode, 0)
         self.assertEqual(path.read_bytes(), before)
@@ -85,11 +86,77 @@ class Convert(unittest.TestCase):
         data = path.read_bytes()
         self.assertTrue(data.startswith(b"\xef\xbb\xbf"))
         self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
-        for edges, card, shape in self.chain(document, "CpuParticleConstraintSolver", "CpuParticleConstraintShape"):
-            into, = (edge for edge in edges if edge["TargetNodeId"] == card)
-            self.assertEqual((into["SourceNodeId"], into["SourcePortId"], into["TargetPortId"]), (shape, "then", "signal"))
-            first, = (edge for edge in edges if edge["TargetNodeId"] == shape)
-            self.assertEqual((first["SourcePortId"], first["TargetPortId"]), ("then", "signal"))
+        for edges, card, shape in self.chain(document, SOLVER, SHAPE):
+            self.assertEqual(edges, [{"SourceNodeId": shape, "TargetNodeId": card, "TargetPortId": "shapes", "SourcePortId": None}])
+
+    def old(self, shapes=0, behind=False):
+        """The rope as it was saved before the Constraint graph: its cards in the Signal chain of Update. `behind`: the
+        last card hands the Signal on to one more node."""
+        document = sample("CpuConstraintRope", SOLVER, [])
+        for graph in walk(document):
+            layer = next((node for node in graph.get("Nodes") or [] if node.get("Kind") == "ParticleConstraintLayer"), None)
+            if layer is None:
+                continue
+            graph["Nodes"].remove(layer)
+            update, = (node["ChildGraph"] for node in graph["Nodes"] if node["Kind"] == "CpuParticleUpdate")
+            solver = {**layer["ChildGraph"]["Nodes"][-1], "PortType": "Signal", "PortCategory": "Signal"}
+            cards = [{**solver, "Id": f"00000000-0000-4000-8000-00000000000{number}", "Kind": SHAPE, "Name": f"Shape {number}",
+                      "Parameters": [{"Id": "offset", "Type": "float", "Value": number}]} for number in range(shapes)] + [solver]
+            if behind:
+                cards.append({**solver, "Id": "00000000-0000-4000-8000-00000000000a", "Kind": "CpuParticleSetAge", "Name": "Behind"})
+            at = next(node["Id"] for node in update["Nodes"] if node["Kind"] == "CpuParticleAttributesOutput")
+            for card in cards:
+                update["Nodes"].append(card)
+                update["Connections"].append({"SourceNodeId": at, "TargetNodeId": card["Id"], "TargetPortId": "signal", "SourcePortId": "then"})
+                at = card["Id"]
+        return document
+
+    def test_cards_of_update_move_into_the_constraint_graph(self):
+        # The bundled rope, back in its old form, becomes the bundled rope but for the container's own id.
+        def plain(document):
+            for graph in walk(document):
+                for node in graph.get("Nodes") or []:
+                    if node.get("Kind") == "ParticleConstraintLayer":
+                        node["Id"] = "layer"
+                if graph.get("Nodes"):
+                    graph["Nodes"].sort(key=lambda node: node["Id"])
+            return document
+        path = self.write("a.lfxproj", self.old())
+        self.assertEqual(plain(self.convert(path)), plain(sample("CpuConstraintRope", SOLVER, [])))
+        for indent in (2, None):
+            document = self.convert(self.write("a.lfxproj", self.old(3, behind=True), indent=indent))
+            layers = [node["ChildGraph"] for node in walk(document) if node.get("Kind") == "ParticleConstraintLayer"]
+            self.assertEqual(len(layers), 2)  # The document and its edit history.
+            for layer in layers:
+                self.assertEqual([node["Name"] for node in layer["Nodes"]], ["Shape 0", "Shape 1", "Shape 2", "Rope solver"])
+                self.assertEqual([(edge["SourceNodeId"], edge["TargetNodeId"]) for edge in layer["Connections"]],
+                                 [(above["Id"], below["Id"]) for above, below in zip(layer["Nodes"], layer["Nodes"][1:])])
+            for update in (node["ChildGraph"] for node in walk(document) if node.get("Kind") == "CpuParticleUpdate"):
+                names = {node["Id"]: node["Kind"] for node in update["Nodes"]}
+                self.assertFalse({SOLVER, SHAPE} & set(names.values()))
+                last, = (edge for edge in update["Connections"] if names[edge["TargetNodeId"]] == "CpuParticleSetAge")
+                self.assertEqual((names[last["SourceNodeId"]], last["SourcePortId"]), ("CpuParticleAttributesOutput", "then"))
+
+    def test_a_card_that_does_not_always_run_is_refused(self):
+        def port(update, solver):
+            next(edge for edge in update["Connections"] if edge["TargetNodeId"] == solver["Id"])["SourcePortId"] = "true"
+
+        def loose(update, solver):
+            update["Connections"] = [edge for edge in update["Connections"] if edge["TargetNodeId"] != solver["Id"]]
+
+        def grouped(update, solver):
+            update["Nodes"].remove(solver)
+            loose(update, solver)
+            update["Nodes"].append({**solver, "Id": "00000000-0000-4000-8000-00000000000b", "Kind": "GraphGroup", "Name": "Group",
+                                    "ChildGraph": {"Nodes": [solver], "Connections": []}})
+        for change in (port, loose, grouped):
+            document = self.old()
+            for update in [node["ChildGraph"] for node in walk(document) if node.get("Kind") == "CpuParticleUpdate"]:
+                change(update, next(node for node in update["Nodes"] if node["Kind"] == SOLVER))
+            path = self.write("a.lfxproj", document)
+            before, result = path.read_bytes(), run(path)
+            self.assertEqual((result.returncode, path.read_bytes()), (1, before), change.__name__)
+            self.assertIn("'Rope solver'", result.stderr)
 
     def test_constrain_points(self):
         for indent in (2, None):

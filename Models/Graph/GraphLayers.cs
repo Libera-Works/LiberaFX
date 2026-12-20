@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace LiberaFx.Models.Graph;
 
-public enum GraphLayer { Effect, Field, Topology, Attribute, LocalField }
+public enum GraphLayer { Effect, Field, Topology, Attribute, LocalField, Constraint }
 
 // One .lfxproj holds four graphs (world-layers.md §1.5, point-sets-attributes.md): the
 // Effect Graph is the document root; the Field, Topology and Attribute graphs are the
@@ -27,6 +27,13 @@ public static class GraphLayers
     public const string ParticleTopologyLayerKind = "ParticleTopologyLayer";
     public static readonly GraphNodeKind ParticleTopologyKind = new(ParticleTopologyLayerKind);
     public static readonly Guid ParticleTopologyLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c03");
+    // A CPU particle's Constraint graph (#193, constraint-domain.md §12): a hidden container directly inside the particle's
+    // child graph. Its cards run from the Constraint Shapes down to the one Constraint Solver; compilation puts the solver
+    // behind the Update stage (CpuParticleCompilation.LowerConstraintLayer). It holds no values that change: InvMass and
+    // RestScale are written in Spawn and Update.
+    public const string ParticleConstraintLayerKind = "ParticleConstraintLayer";
+    public static readonly GraphNodeKind ParticleConstraintKind = new(ParticleConstraintLayerKind);
+    public static readonly Guid ParticleConstraintLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c07");
     // A scope's Local Field graph (#120, field-kinds.md §10): a hidden container directly in the Effect Graph root or
     // in a Spawnable Group's graph. Its Field nodes (the World Field kinds marked "localField") are read only inside
     // the effect, by this scope and its descendants; compilation turns them into rows of the Field table.
@@ -51,8 +58,11 @@ public static class GraphLayers
         node.Kind.Value is "PointSetSample" or "PointSetRead" or "CpuParticleConstraintSolver" or "PointSetReadAttribute" or "PointSetInfo" or "PointSetCurveSample" or "PointSetCurveFollow" or "PointSetCount" || node.ChildGraph is { } child && ContainsPointSets(child));
 
     public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind || kind == AttributeKind;
-    // Containers no canvas shows: the root layers and particle Topology Graphs.
-    public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || kind == ParticleTopologyKind || kind == LocalFieldKind || kind == LocalTopologyKind;
+    // Containers no canvas shows: the root layers, and a particle's Topology and Constraint graphs.
+    public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || IsParticleGraph(kind) || kind == LocalFieldKind || kind == LocalTopologyKind;
+
+    /// <summary>A particle's own container (its Topology or Constraint graph): directly inside the particle.</summary>
+    public static bool IsParticleGraph(GraphNodeKind kind) => kind == ParticleTopologyKind || kind == ParticleConstraintKind;
 
     /// <summary>A scope container (Local Field or Local Topology graph): directly in the Effect Graph root or a Spawnable Group.</summary>
     public static bool IsScopeContainer(GraphNodeKind kind) => kind == LocalFieldKind || kind == LocalTopologyKind;
@@ -114,6 +124,9 @@ public static class GraphLayers
     public static GraphNodeSnapshot? ParticleTopology(GraphNodeSnapshot particle) =>
         particle.ChildGraph?.Nodes.FirstOrDefault(node => node.Kind == ParticleTopologyKind);
 
+    public static GraphNodeSnapshot? ParticleConstraint(GraphNodeSnapshot particle) =>
+        particle.ChildGraph?.Nodes.FirstOrDefault(node => node.Kind == ParticleConstraintKind);
+
     // Node tags anywhere also need the layered format (older editors reject the parameter type).
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node => IsHidden(node.Kind) ||
         node.Parameters?.Any(parameter => parameter.Type == TagsParameterType) == true ||
@@ -133,6 +146,7 @@ public static class GraphLayers
         GraphLayer.Topology => "topology",
         GraphLayer.Attribute => "attribute",
         GraphLayer.LocalField => "localField",
+        GraphLayer.Constraint => "constraint",
         _ => "effect"
     };
 
@@ -149,6 +163,7 @@ public static class GraphLayers
             if (node is null) return GraphLayer.Effect;
             if (node.Kind == FieldKind) return GraphLayer.Field;
             if (node.Kind == LocalFieldKind) return GraphLayer.LocalField;
+            if (node.Kind == ParticleConstraintKind) return GraphLayer.Constraint;
             // A Local Topology graph (#202) is a topology card flow like World Topology.
             if (node.Kind == LocalTopologyKind)
                 return path.SkipWhile(item => item != id).Skip(1).Any(inner => FindRule(node.ChildGraph, inner))
@@ -259,6 +274,22 @@ public static class GraphLayers
         return particle with { ChildGraph = child with { Nodes = [.. child.Nodes, container] } };
     }
 
+    /// <summary>Adds an empty Constraint graph to a CPU particle when it has none yet. Without a Constraint Solver it does nothing.</summary>
+    public static GraphNodeSnapshot EnsureParticleConstraint(GraphNodeSnapshot particle, out GraphNodeSnapshot container)
+    {
+        if (!CpuParticleSchema.IsContainer(particle.Kind)) throw new InvalidOperationException("Only CPU particles have a Constraint graph.");
+        if (ParticleConstraint(particle) is { } existing)
+        {
+            container = existing;
+            return particle;
+        }
+        var definition = GraphNodeDefinition.Find(ParticleConstraintKind)!;
+        container = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType,
+            definition.PortCategory, ChildGraph: new GraphSnapshot([], []));
+        var child = particle.ChildGraph ?? new GraphSnapshot([], []);
+        return particle with { ChildGraph = child with { Nodes = [.. child.Nodes, container] } };
+    }
+
     public static IReadOnlyList<string> ReadTags(GraphNodeSnapshot? node) =>
         node?.Parameters?.FirstOrDefault(parameter => parameter.Id == TagsParameterId) is { } parameter &&
         parameter.Value.ValueKind == JsonValueKind.Array
@@ -318,6 +349,16 @@ public static class GraphLayers
                     CheckScope(node.ChildGraph, GraphLayer.Topology, node);
                     continue;
                 }
+                if (node.Kind == ParticleConstraintKind)
+                {
+                    if (layer != GraphLayer.Effect || owner is null || !CpuParticleSchema.IsContainer(owner.Kind))
+                        throw new InvalidDataException("A particle's Constraint graph belongs directly inside a CPU particle.");
+                    if (scope.Nodes.Count(item => item.Kind == ParticleConstraintKind) > 1)
+                        throw new InvalidDataException("A particle has at most one Constraint graph.");
+                    if (node.ChildGraph is null) throw new InvalidDataException("A particle's Constraint graph container has no graph.");
+                    CheckScope(node.ChildGraph, GraphLayer.Constraint, node);
+                    continue;
+                }
                 if (node.Kind == LocalFieldKind)
                 {
                     if (layer != GraphLayer.Effect || owner is null || owner.Kind != GraphNodeKind.SpawnableGroup)
@@ -351,6 +392,8 @@ public static class GraphLayers
             if (IsLayer(node.Kind)) return;
             if (node.Kind == ParticleTopologyKind)
                 throw new InvalidDataException("A particle's Topology Graph belongs directly inside a CPU or GPU particle.");
+            if (node.Kind == ParticleConstraintKind)
+                throw new InvalidDataException("A particle's Constraint graph belongs directly inside a CPU particle.");
             if (node.Kind == LocalTopologyKind)
             {
                 if (layer != GraphLayer.Effect) throw new InvalidDataException("A Local Topology graph belongs directly in the Effect Graph root or in a Spawnable Group.");
@@ -365,7 +408,9 @@ public static class GraphLayers
             // (LocalFieldLowering). Where it may be authored is the node places' job (NodeAvailability).
             if (layer == GraphLayer.Effect && LocalFieldScopes.IsProvider(node.Kind)) return;
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !Allows(definition, layer))
-                throw new InvalidDataException($"'{definition.Name}' cannot be placed in the {Name(layer)} graph.");
+                throw new InvalidDataException(CpuParticleSchema.IsConstraintCard(node.Kind)
+                    ? $"'{definition.Name}' belongs in the Constraint graph of its CPU particle."
+                    : $"'{definition.Name}' cannot be placed in the {Name(layer)} graph.");
         }
     }
 
@@ -379,8 +424,9 @@ public static class GraphLayers
             GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The World Field graph holds fields and their sources.",
             GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The World Topology graph holds point sources and connection rules.",
             GraphLayer.Attribute => $"'{definition.Name}' belongs in the Effect Graph. The Attribute Graph holds Point Sets and their sources.",
+            GraphLayer.Constraint => $"'{definition.Name}' cannot be placed in a particle's Constraint graph. It holds Constraint Shapes and the Constraint Solver; math belongs in Spawn and Update.",
             GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF, Derived and Particle Fields, fluids, Flow Map Fields and Owner Matrix.",
-            _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : definition.Layers.Contains("localField") ? "Local Field" : "Attribute")} graph."
+            _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : definition.Layers.Contains("localField") ? "Local Field" : definition.Layers.Contains("constraint") ? "particle's Constraint" : "Attribute")} graph."
         };
     }
 }

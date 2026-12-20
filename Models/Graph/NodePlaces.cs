@@ -37,6 +37,8 @@ public enum NodePlace
     Attribute,
     /// <summary>A scope's Local Field graph (#120): Field kinds read only inside the effect, without tags.</summary>
     LocalField,
+    /// <summary>A CPU particle's Constraint graph (#193): Constraint Shapes above the Constraint Solver.</summary>
+    Constraint,
     /// <summary>A Procedural Texture's graph of image nodes (#114).</summary>
     ProceduralTexture,
     /// <summary>A Procedural Material's graph of image nodes: also those that read particles, sprites and the scene.</summary>
@@ -77,12 +79,12 @@ public sealed class NodePlaces
         place is NodePlace.CpuRender or NodePlace.GpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes or
             NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial or NodePlace.ProceduralModel;
 
-    public static bool IsEffectLayer(NodePlace place) => place is not (NodePlace.Field or NodePlace.Topology or NodePlace.Attribute or NodePlace.LocalField);
+    public static bool IsEffectLayer(NodePlace place) => place is not (NodePlace.Field or NodePlace.Topology or NodePlace.Attribute or NodePlace.LocalField or NodePlace.Constraint);
 
     public static NodePlaces Default { get; } = new(Every.ToDictionary(place => place,
         place => DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable));
     public static NodePlaces All { get; } = new(Every.ToDictionary(place => place, _ => PlaceUse.Usable));
-    /// <summary>Every node canvas of the Effect layer, not the World Field, Topology or Attribute flows (Reroutes, group boundaries).</summary>
+    /// <summary>Every node canvas of the Effect layer, not the World Field, Topology, Attribute or Constraint flows (Reroutes, group boundaries).</summary>
     public static NodePlaces EffectLayer { get; } = new(Every.ToDictionary(place => place,
         place => IsEffectLayer(place) ? PlaceUse.Usable : PlaceUse.Unusable));
 
@@ -97,7 +99,8 @@ public sealed class NodePlaces
             IsUsable(NodePlace.Field) ? "field" : null,
             IsUsable(NodePlace.Topology) ? "topology" : null,
             IsUsable(NodePlace.Attribute) ? "attribute" : null,
-            IsUsable(NodePlace.LocalField) ? "localField" : null
+            IsUsable(NodePlace.LocalField) ? "localField" : null,
+            IsUsable(NodePlace.Constraint) ? "constraint" : null
         }.OfType<string>().ToArray());
     }
 
@@ -105,7 +108,7 @@ public sealed class NodePlaces
     public bool IsUsable(NodePlace place) => Use(place) != PlaceUse.Unusable;
     public IEnumerable<NodePlace> Usable => Every.Where(IsUsable);
 
-    /// <summary>The graph layers (effect, field, topology, attribute, localField) some place of this node belongs to.</summary>
+    /// <summary>The graph layers (effect, field, topology, attribute, localField, constraint) some place of this node belongs to.</summary>
     public IReadOnlyList<string> Layers { get; }
 
     public static string Id(NodePlace place) => place switch
