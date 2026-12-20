@@ -378,9 +378,10 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         return placed;
     // #151 fix 2b: on the GPU sprite chain the instance sits at the anchor with an identity basis; the kernel writes
     // host-space quads relative to it (effectToInstance), as the GPU Sprite Renderer's node does. #344: so do the quads
-    // the CPU writes: a mirroring basis on the instance would cull one-sided quads (Compatibility).
+    // the CPU writes: a mirroring basis on the instance would cull one-sided quads (Compatibility). A model the CPU writes
+    // sits in the draw space; one the GPU chain writes has the Draw Matrix in its rows already.
     const auto onGpu = cpuSpriteOnGpu(draw, renderable);
-    const auto instanceTransform = !draw.model ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
+    const auto instanceTransform = !draw.model || onGpu ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
     godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), instanceTransform);
     if (renderable.fadeKey == 0) // #249: a group's copy gets its group's cameras from updateCpuParticles
     {

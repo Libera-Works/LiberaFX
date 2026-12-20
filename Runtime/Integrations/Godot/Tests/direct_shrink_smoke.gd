@@ -56,14 +56,14 @@ func run() -> void:
 		if not check(result == 0, "The effect goes on at %.2f s (result %d)" % [frame / 30.0, result]):
 			return
 		await process_frame
-		if frame != 2 and frame != 75:
+		if frame != 2 and frame != 15 and frame != 75: # halfway, half size: a model placed twice by its matrix is elsewhere
 			continue
 		await RenderingServer.frame_post_draw
 		if DisplayServer.get_name() == "headless":
 			continue
 		var image := view.get_texture().get_image()
 		var shown := [image.get_pixelv(Vector2i(gone)).r > 0.5, image.get_pixelv(Vector2i(flat)).r > 0.5]
-		if not check(shown == ([true, true] if frame == 2 else [false, true]),
+		if not check(shown == ([true, true] if frame < 75 else [false, true]),
 				"The shrinking and the flattening model at %.2f s: %s" % [frame / 30.0, shown]):
 			return
 	player.stop()
