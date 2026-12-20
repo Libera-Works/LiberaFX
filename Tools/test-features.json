@@ -3490,8 +3490,11 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Tests/LiberaGpuParticleSpriteTests.inl",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaParticleSpriteTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaCpuSpriteAlphaCandidateTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLitSpriteTests.cpp",
         "Runtime/Integrations/Godot/Tests/sprite_smoke.gd",
         "Runtime/Integrations/Godot/Tests/sprite_flipbook_material_smoke.gd",
+        "Runtime/Integrations/Godot/Tests/lit_sprite_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaLitSpriteVerification.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFxParticleSpriteCameraVerification.cs",
         "Assets/Nodes/CpuParticleSpriteDraw.json",
         "Assets/Nodes/GpuParticleSpriteRenderer.json"
@@ -3503,6 +3506,7 @@
         "ctest": ["liberafx_particle_sprite_tests"],
         "unreal": [
           "Libera.GPU.Render.ParticleSpriteAnimation",
+          "Libera.Render.LitSprites",
           "Libera.Runtime.ParticleSpriteAnimation",
           "Libera.Runtime.Scene.SpriteAtlasSampling",
           "Libera.Runtime.Rendering.CpuSpriteNativePrimitive",
@@ -3511,8 +3515,8 @@
           "Libera.Runtime.EngineContent.SocketAttach",
           "Libera.Runtime.VisibilitySkip"
         ],
-        "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "cpu_sprite_gpu_parity_smoke", "draw_batching_smoke", "engine_content_attach_smoke", "bounds_smoke", "visibility_skip_smoke"],
-        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run", "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
+        "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "lit_sprite_smoke", "cpu_sprite_gpu_parity_smoke", "draw_batching_smoke", "engine_content_attach_smoke", "bounds_smoke", "visibility_skip_smoke"],
+        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaLitSpriteVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run", "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--particle-sprite"],

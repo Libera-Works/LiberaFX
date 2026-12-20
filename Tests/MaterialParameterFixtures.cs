@@ -76,6 +76,8 @@ internal static partial class MaterialParameterFixtures
             File.WriteAllBytes(Path.Combine(directory, $"values-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ValuesGraph(renderer))));
         WriteSurfaces(directory);
+        File.WriteAllBytes(Path.Combine(directory, "plain-direct-sprite.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(DirectSprite())));
         File.WriteAllBytes(Path.Combine(directory, "metaball.lfxp"), EffectBinary.Compile(MetaballRendererTests.GpuEngineMaterialSample()));
         Console.WriteLine($"Material parameter fixtures written to {directory}.");
     }
@@ -111,6 +113,19 @@ internal static partial class MaterialParameterFixtures
             edges.Add(new(cube.Id, system.Id, modelPin, "value"));
         }
         return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
+    }
+
+    /// <summary>A Direct Draw sprite of one metre with the Engine Material (#344: lit beside the particles' sprites).</summary>
+    private static GraphSnapshot DirectSprite()
+    {
+        var owner = Node("OwnerMatrix");
+        var material = Node("EngineMaterial", Parameter("materialSchema", "string",
+            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, MaterialPath, "M_Parameters", [])])));
+        var child = DirectDrawSchema.CreateChild();
+        var pin = CpuParticleSchema.PortId(child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial").Id);
+        var draw = Node("DirectDraw") with { ChildGraph = child };
+        return new GraphSnapshot([owner, material, draw], [new(owner.Id, draw.Id, "drawMatrix", "value"), new(material.Id, draw.Id, pin, "value")])
+            { AutoDestroyWhenIdle = false };
     }
 
     private static GraphSnapshot ParticleColorGraph(string renderer) => RendererGraph(renderer,

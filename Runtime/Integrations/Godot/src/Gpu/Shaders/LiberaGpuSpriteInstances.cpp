@@ -22,7 +22,7 @@ struct LiberaParticle
 #endif
 // GPU sprites as quad model instances (docs/design/sprite-materials.md). The sprite Render Graph
 // gives, in effect world space, a position, right and up axes, a size and a color; the engine draws
-// a built-in unit quad (corners at +-0.5 in model x/y, normal +z) with the sprite's material, so
+// a built-in unit quad (corners at +-0.5 in model x/y) with the sprite's material, so
 // M = [right * size.x, up * size.y, normalize(cross(right, up)), position]. A composition draws each
 // part as its own instance (Parts instances per particle slot), placed and sized by its timeline: the part turns as
 // a rigid rectangle (the CPU Sprite Renderer's rule; #151 fixed a shear of non-square sprites).

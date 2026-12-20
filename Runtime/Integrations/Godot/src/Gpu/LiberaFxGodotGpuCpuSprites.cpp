@@ -347,7 +347,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     }
     // gpu-sprite-instances Parameters: Capacity, OutputStride, Slots (position, right, up), MoreSlots (size, color, the
     // CPU flag), SpriteInfo (parts, frame blending, has a timeline, sorted), Rows 0-2 (effect world to the instance's
-    // space) and 3-5 (identity).
+    // space) and 3-5 (the quad's own axes: its Z toward the viewer).
     auto sprite = PackedByteArray{};
     sprite.resize(kLbSpriteParameterBytes);
     sprite.fill(0);
@@ -363,7 +363,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     putWord(data + 56, config.timeline.empty() ? 0u : 1u);
     putWord(data + 60, sortedFrame ? 1u : 0u);
     for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, frame.instanceRows[index]);
-    for (auto row = 0u; row < 3; ++row) putFloat(data + 112 + (row * 4 + row) * 4, 1.0f);
+    for (auto row = 0u; row < 3; ++row) putFloat(data + 112 + (row * 4 + row) * 4, row == 2 ? sprites::quadNormalSign(frame.instanceRows.data()) : 1.0f);
     device->buffer_update(spriteParameters, 0, kLbSpriteParameterBytes, sprite);
     auto push = PackedByteArray{};
     push.resize(16);

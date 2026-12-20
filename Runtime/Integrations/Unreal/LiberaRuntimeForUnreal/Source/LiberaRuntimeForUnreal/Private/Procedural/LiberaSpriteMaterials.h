@@ -11,7 +11,7 @@ class UStaticMesh;
 // the editor generates any that are missing, like the procedural material masters.
 namespace LiberaSpriteMaterials
 {
-// The built-in quad: corners at +-0.5 in local x/y, normal +z, uv (0,0) at the top-left corner (-0.5, +0.5).
+// The built-in quad: corners at +-0.5 in local x/y, normal -z (the side it shows, #344), uv (0,0) at the top-left corner (-0.5, +0.5).
 UStaticMesh* Quad(FString& error);
 // MF_LiberaColor: the instance colour (channels 0-3).
 UMaterialFunction* ColorFunction(FString& error);

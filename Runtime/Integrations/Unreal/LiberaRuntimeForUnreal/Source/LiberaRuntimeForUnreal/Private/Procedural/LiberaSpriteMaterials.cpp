@@ -221,7 +221,8 @@ UStaticMesh* Quad(FString& error)
         attributes.GetVertexPositions()[vertex] = corners[corner];
         const auto instance = description.CreateVertexInstance(vertex);
         attributes.GetVertexInstanceUVs().Set(instance, 0, uvs[corner]);
-        attributes.GetVertexInstanceNormals()[instance] = FVector3f::UnitZ();
+        // #344: an instance's third axis is right x up, which points away from the viewer in Unreal's left-handed space.
+        attributes.GetVertexInstanceNormals()[instance] = -FVector3f::UnitZ();
         attributes.GetVertexInstanceTangents()[instance] = FVector3f::UnitX();
         attributes.GetVertexInstanceBinormalSigns()[instance] = 1;
         attributes.GetVertexInstanceColors()[instance] = FVector4f::One();

@@ -376,9 +376,10 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
         return placed;
     // #151 fix 2b: on the GPU sprite chain the instance sits at the anchor with an identity basis; the kernel writes
-    // host-space quads relative to it (effectToInstance), as the GPU Sprite Renderer's node does.
+    // host-space quads relative to it (effectToInstance), as the GPU Sprite Renderer's node does. #344: so do the quads
+    // the CPU writes: a mirroring basis on the instance would cull one-sided quads (Compatibility).
     const auto onGpu = drawLinearInvertible && cpuSpriteOnGpu(draw, renderable);
-    const auto instanceTransform = onGpu ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
+    const auto instanceTransform = !draw.model ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
     godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), instanceTransform);
     if (renderable.fadeKey == 0) // #249: a group's copy gets its group's cameras from updateCpuParticles
     {
@@ -834,7 +835,12 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
                 for (auto lane = 0u; lane < sprites::kLbChannelFloats; ++lane)
                     channels[lane] = std::isfinite(lanes[lane]) ? static_cast<float>(lanes[lane]) : 0.0f;
             }
-            const auto axisZ = unsized(right.cross(up));
+            // #344: in host space, the third axis (the quad's normal) toward the viewer, as right and up appear there.
+            const auto& toHost = placement.instance.basis;
+            const auto axisZ = toHost.xform(right).cross(toHost.xform(up)).normalized();
+            axisX = toHost.xform(axisX);
+            axisY = toHost.xform(axisY);
+            origin = toHost.xform(origin);
             const auto values = std::array<double, 16>{axisX.x, axisY.x, axisZ.x, origin.x,
                                                        axisX.y, axisY.y, axisZ.y, origin.y,
                                                        axisX.z, axisY.z, axisZ.z, origin.z,

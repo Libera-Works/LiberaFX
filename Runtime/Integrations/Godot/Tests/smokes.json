@@ -1936,6 +1936,33 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
+    "lit_sprite_smoke": {
+      "$comment": "#344: CPU, GPU and Direct Draw sprites with a lit Engine Material are as bright as an engine quad that faces the camera, and dark when the light is behind.",
+      "files": [
+        {
+          "from": "material-parameters/plain-cpu-sprite.lfxp",
+          "to": "plain-cpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-gpu-sprite.lfxp",
+          "to": "plain-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/plain-direct-sprite.lfxp",
+          "to": "plain-direct-sprite.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120
+    },
     "material_parameter_smoke": {
       "$comment": "#300: four effects of one template per renderer draw with one material whose shader reads named parameters (text shader and the Libera Parameter node); every particle shows its own values and the defaults; unknown parameters are refused by name, materials that show none are said once, plain effects use nothing.",
       "files": [

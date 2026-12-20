@@ -86,6 +86,14 @@
       "manual": true,
       "$comment": "#300 timing: 200 effects of one template per renderer, without and with material parameters, ms per frame in material-parameter-timing.txt (timings only under the measure lock)."
     },
+    "LiberaFx.Unity.Editor.LiberaLitSpriteVerification.Run": {
+      "env": {
+        "LIBERAFX_MATERIAL_PARAMETER_FIXTURES": "{fixtures}/material-parameters"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#344: CPU (GPU chain and CPU path), GPU and Direct Draw sprites with a lit Engine Material are as bright as an engine quad that faces the camera, and dark when the light is behind."
+    },
     "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run": {
       "env": {
         "LIBERAFX_UNITS_FIXTURES": "{fixtures}/units"

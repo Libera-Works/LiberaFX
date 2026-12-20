@@ -18,6 +18,8 @@ The GPU Model Renderer, by contrast, already draws engine-native instances with 
 
     M = [right * size.x, up * size.y, normalize(cross(right, up)), position]
 
+The quad's normal points at the viewer, so a lit material is lit from the viewer's side, as on a quad of the engine (#344). `cross(right, up)` alone gives that only in a right-handed space: in Unreal and Unity, which are left-handed, the built-in quad's own normal is therefore -Z; in Godot, where the effect's coordinate basis mirrors, the third axis is turned back when the instance is written. A CPU sprite's instances in Godot are host-space rows, as the GPU's are: the instance carries no mirroring basis, which would cull one-sided quads in Compatibility. Tests: `Libera.Render.LitSprites` (Unreal), `lit_sprite_smoke` (Godot), `LiberaLitSpriteVerification` (Unity).
+
 This uses the same instance kernel, the same engine paths and the same material helpers as models. Sprites then sort, light and composite as engine translucency or opaque geometry, rather than drawing after tonemapping.
 
 ## Custom-data channels

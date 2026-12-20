@@ -81,6 +81,15 @@ auto includeText() -> godot::String;
 // Drops the cached built-in shaders (extension unload, before the RenderingServer goes away).
 void releaseShaders();
 
+// #344: the third axis gpu-sprite-instances gives a quad is right x up of the effect's space. A coordinate basis that
+// mirrors (left-handed effect to right-handed Godot) turns it away from the viewer, and QuadMesh's normal is +Z: the
+// host mesh's Z is taken backwards then. rows: the kernel's Rows 0-2 (effect world to the instance's space).
+inline auto quadNormalSign(const float* rows) -> float
+{
+    const auto determinant = rows[0] * (rows[5] * rows[10] - rows[6] * rows[9]) - rows[1] * (rows[4] * rows[10] - rows[6] * rows[8]) +
+        rows[2] * (rows[4] * rows[9] - rows[5] * rows[8]);
+    return determinant < 0 ? -1.0f : 1.0f;
+}
 auto channelRows(std::uint32_t count) -> std::uint32_t;
 // Uploads count instances of channels 4-19 into texture (created or resized as needed).
 auto uploadChannels(const float* values, std::uint32_t count, godot::PackedByteArray& scratch,
