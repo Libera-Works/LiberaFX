@@ -28,6 +28,24 @@ auto find(std::vector<Binding>& bindings, const Id& id) -> typename std::vector<
     return std::find_if(bindings.begin(), bindings.end(), [&](const Binding& binding) { return binding.id == id; });
 }
 
+// #341: TopologyDraw::valueRows of the scope's GPU ribbons with a Procedural Material, from the configuration's resources.
+auto ribbonValueRows(Reader& reader, const json::Value& render, ScopePayload& scope) -> bool
+{
+    auto resources = draw::RenderDescription{};
+    auto parsed = false;
+    for (auto& program : scope.programs)
+        for (auto& draw : program.topologyDraws)
+        {
+            if (!draw.proceduralMaterial) continue;
+            if (!parsed && !draw::detail::procedural(reader, render, resources)) return false;
+            parsed = true;
+            if (const auto* resource = draw::findProcedural(resources, *draw.proceduralMaterial))
+                draw.valueRows = libera_procedural_pixel_particle_rows(resource->definition.operations.data(),
+                    static_cast<std::uint32_t>(resource->definition.operations.size()));
+        }
+    return true;
+}
+
 struct RowBinding final {
     Id id{};
     std::vector<Id> rows;
@@ -327,6 +345,7 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
         }
         scope.programs.push_back(std::move(program));
     }
+    if (!ribbonValueRows(reader, render, scope)) return false;
     if (!bindings.rates.empty()) return reader.fail("gpuSpawnRates", "a spawn rate binding names no GPU particle program");
     if (!bindings.discontinuity.empty()) return reader.fail("gpuDiscontinuity", "a binding names no GPU particle program");
     if (!bindings.bursts.empty()) return reader.fail("gpuBurstTriggers", "a burst trigger names no GPU particle program");

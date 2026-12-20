@@ -8,9 +8,3 @@ float4 LiberaRibbonStandard(float4 a, float4 b, float t) { return float4(lerp(a.
 float4 LiberaRibbonCustom(float4 a, float4 b, float t) { return lerp(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
 float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
-
-// The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
-float4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
-{
-    return float4(lifetime > 0.0 ? clamp(age / lifetime, 0.0, 1.0) : 0.0, age, lifetime, LiberaParticleRandom(seed));
-}

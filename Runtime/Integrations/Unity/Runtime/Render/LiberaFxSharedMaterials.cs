@@ -55,9 +55,9 @@ namespace LiberaFx.Unity
 
         /// <summary>The LiberaProcedural shaders' material: the blend, cull, emission and LOD Fade use of a Procedural
         /// Material, or (null) the defaults.</summary>
-        internal static Material Procedural(Shader shader, LiberaFxProceduralResource pixels) => pixels == null
-            ? Of(shader, "Libera FX Procedural Material", null)
-            : Blended(Of(shader, "Libera FX Procedural Material", null, Blend(pixels.definition,
+        internal static Material Procedural(Shader shader, LiberaFxProceduralResource pixels, string keyword = null) => pixels == null
+            ? Of(shader, "Libera FX Procedural Material", keyword)
+            : Blended(Of(shader, "Libera FX Procedural Material", keyword, Blend(pixels.definition,
                 new Constant("_Cull", pixels.definition.doubleSided ? 0 : 2), new Constant("_Emission", pixels.definition.emission),
                 LiberaFxLodFade.ReadsConstant(pixels.ReadsLodFade))), pixels.definition);
 

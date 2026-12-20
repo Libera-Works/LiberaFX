@@ -197,6 +197,12 @@ float4 LiberaRibbonStandard(float4 a, float4 b, float t) { return float4(lerp(a.
 float4 LiberaRibbonCustom(float4 a, float4 b, float t) { return lerp(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
 float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
+#define LIBERA_IMPORT_RIBBONPARTICLEROWS
+// #341: the value rows a GPU ribbon's strip point gets of its particle (RibbonMaterialValues.lsl reads them in the pixel).
+// After Random.lsl. No bindings. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
 float4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)

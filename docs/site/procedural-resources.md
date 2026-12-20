@@ -45,8 +45,8 @@ This editor capture shows how to select a step and edit its settings. It shows t
    **TextureSample** operations in the material. Connect the material output
    to a renderer's **Material** pin: every Sprite, Model, Metaball and Ribbon
    renderer has one, CPU, GPU and Direct alike (a Decal renderer takes only an
-   Engine Material). A GPU Ribbon Renderer puts the material's texture on its
-   strip. Renderers take
+   Engine Material). On a ribbon the material reads
+   the joined particles' values: see [A Procedural Material on a ribbon](ribbon-renderer.md#procedural-material). Renderers take
    textures only through a material: a Procedural Texture never connects to a
    renderer directly.
 
@@ -215,7 +215,7 @@ drawn in. It returns three channels: **fade** (1 = fully shown), **progress** (0
 * A draw whose material has LOD Fade keeps drawing through the transition window; other draws switch at once.
 * Each view has its own value: with split screen, one player can see the draw fade while another sees it fully. The
   particles are simulated once for all of them.
-* It is 1, 1, 0 (fully shown) in the editor's preview, in texture bakes, on ribbons (a ribbon draws the baked texture),
+* It is 1, 1, 0 (fully shown) in the editor's preview, in texture bakes, on ribbons in Godot and Unreal (there a ribbon draws the baked texture),
   on decals and under a [render target](render-targets.md).
 
 ## Map the RGBA output

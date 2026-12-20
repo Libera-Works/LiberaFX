@@ -1,0 +1,42 @@
+// The particle of a LiberaProcedural.shader draw: a ribbon's segment (LIBERA_RIBBON_VALUES, #341), else the one particle of
+// the draw (LiberaModelParticle.hlsl). Included after LiberaPixelProgram.hlsl.
+#ifndef LIBERA_DRAW_PARTICLE_INCLUDED
+#define LIBERA_DRAW_PARTICLE_INCLUDED
+#include "LiberaModelParticle.hlsl"
+float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
+// color: the one this draw has after its Render Graph (#337); view: LiberaSceneView.
+ParticleMaterialValues LiberaDrawParticle(float2 segment, float4 color, float4 view)
+{
+    ParticleMaterialValues particle;
+    particle.color = color;
+    particle.custom3 = float4(0, 0, 0, 0);
+    particle.index = 0;
+    particle.spriteCurrent = particle.spriteNext = particle.spriteTime = float4(0, 0, 0, 0);
+    particle.view = view;
+    particle.lodFade = _LiberaLodFade;
+#if defined(LIBERA_RIBBON_VALUES)
+    LiberaRibbonSegment(segment);
+    particle.standard = LiberaRibbonStandard(LiberaRibbonValue(0u, 0u), LiberaRibbonValue(1u, 0u), liberaRibbonPlace);
+    float4 custom[4];
+    uint first = uint(_LiberaRibbonLayout.z), count = uint(_LiberaRibbonLayout.w);
+    [unroll] for (uint value = 0u; value < 4u; ++value)
+    {
+        custom[value] = float4(0, 0, 0, 0);
+        if (value < count)
+            custom[value] = LiberaRibbonCustom(LiberaRibbonValue(0u, first + value), LiberaRibbonValue(1u, first + value), liberaRibbonPlace);
+    }
+    particle.custom0 = custom[0];
+    particle.custom1 = custom[1];
+    particle.custom2 = custom[2];
+    particle.custom3 = custom[3];
+#else
+    LiberaModelParticle(particle.standard, particle.custom0, particle.custom1, particle.custom2); // a CPU model: one particle per draw
+#endif
+    return particle;
+}
+// The colour of the Procedural Material on this draw.
+float4 LiberaDrawProgram(float2 uv, ParticleMaterialValues particle)
+{
+    return EvaluatePixel(float2(LiberaRibbonRepeatU(uv.x, _LiberaRibbonRepeat), uv.y), particle);
+}
+#endif

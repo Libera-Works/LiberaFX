@@ -39,7 +39,8 @@ namespace LiberaFx.Unity
         internal Material material { get; private set; }
 
         internal LiberaFxMetaballMaterialInstance(LiberaFxPreparedMetaballMaterial prepared,
-            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, uint, Texture> resolveGenerated)
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, uint, Texture> resolveGenerated,
+            bool ribbon = false)
         {
             this.prepared = prepared ?? throw new ArgumentNullException(nameof(prepared));
             generated = new Texture[prepared.generatedTextures.Length];
@@ -58,10 +59,11 @@ namespace LiberaFx.Unity
             {
                 if (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out procedural) ||
                     procedural.definition?.kind != "ProceduralMaterial")
-                    throw new InvalidOperationException("Metaball procedural material is outside this resource scope.");
+                    throw new InvalidOperationException((ribbon ? "GPU ribbon" : "Metaball") + " procedural material is outside this resource scope.");
                 var shader = Resources.Load<Shader>("LiberaProcedural");
                 if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
-                material = LiberaFxSharedMaterials.Procedural(shader, procedural);
+                material = ribbon ? LiberaFxRibbonValues.Material(shader, procedural) : LiberaFxSharedMaterials.Procedural(shader, procedural);
+                ParticleRows = ribbon ? procedural.ParticleRows : 0;
                 return;
             }
             var lit = Resources.Load<Shader>("LiberaMetaball");
@@ -69,6 +71,9 @@ namespace LiberaFx.Unity
                 throw new NotSupportedException("Metaballs require the Libera FX metaball shader (Resources/LiberaMetaball.shader).");
             material = LiberaFxSharedMaterials.Of(lit, "Libera FX Metaball Default Material", null);
         }
+
+        /// <summary>#341: the value rows a GPU ribbon's points need for its Procedural Material (0: it reads none).</summary>
+        internal uint ParticleRows { get; }
 
         internal int PropertyCount => prepared.texturePropertyIds.Length + prepared.parameterPropertyIds.Length + generated.Length +
             (procedural != null ? 1 : 0);

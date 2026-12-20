@@ -13,6 +13,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxRibbonDescription
     {
         internal uint facing;
+        internal uint uvMode; // LIBERA_RIBBON_UV_*
         internal uint viewDependent; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0: one strip for every camera
         internal byte[] renderConfiguration;
         internal uint draw;
@@ -163,6 +164,10 @@ namespace LiberaFx.Unity
         private LiberaFxTopologyCompute topologyCompute;
         private uint lastTopologyFallback;
         private Material ownedMaterial;
+        // #341: the Procedural Material the strip's pixels run, and the particle values when it reads them.
+        private readonly LiberaFxProceduralResource look;
+        private readonly LiberaFxRibbonValueTable values;
+        private readonly List<Vector2> segments = new List<Vector2>();
         private bool disposed;
 
         internal LiberaFxRibbonRenderer(Transform parent, LiberaFxPreparedRibbon definition,
@@ -203,29 +208,18 @@ namespace LiberaFx.Unity
                     {
                         throw new InvalidOperationException("Procedural draw shader is unavailable.");
                     }
-                    LiberaFxProceduralResource look = null; // refused below when the scope does not have it
-                    if (!string.IsNullOrEmpty(definition.proceduralMaterial))
-                    {
-                        proceduralResources?.TryGetValue(definition.proceduralMaterial, out look);
-                    }
-                    createdMaterial = LiberaFxSharedMaterials.Procedural(shader, look); // #300
-                    activeMaterial = createdMaterial;
-                }
-                var activeTexture = generatedTexture ? generatedTexture : definition.texture;
-                if (!string.IsNullOrEmpty(definition.proceduralMaterial))
-                {
-                    if (proceduralResources == null ||
-                        !proceduralResources.TryGetValue(definition.proceduralMaterial, out var producer) ||
-                        producer.definition.kind != "ProceduralMaterial")
+                    if (!string.IsNullOrEmpty(definition.proceduralMaterial) &&
+                        (proceduralResources == null || !proceduralResources.TryGetValue(definition.proceduralMaterial, out look) ||
+                            look.definition.kind != "ProceduralMaterial"))
                     {
                         throw new InvalidOperationException("Ribbon procedural material is outside this resource scope.");
                     }
-                    if (!generatedTexture)
-                    {
-                        activeTexture = producer.texture ? producer.texture : activeTexture;
-                    }
+                    createdMaterial = look != null ? LiberaFxRibbonValues.Material(shader, look)
+                        : LiberaFxSharedMaterials.Procedural(shader, null); // #300
+                    activeMaterial = createdMaterial;
                 }
-                else if (!string.IsNullOrEmpty(definition.proceduralTexture))
+                var activeTexture = generatedTexture ? generatedTexture : definition.texture;
+                if (!string.IsNullOrEmpty(definition.proceduralTexture))
                 {
                     if (proceduralResources == null ||
                         !proceduralResources.TryGetValue(definition.proceduralTexture, out var producer) ||
@@ -238,7 +232,7 @@ namespace LiberaFx.Unity
                         activeTexture = producer.texture;
                     }
                 }
-                var propertyCapacity = 4 + definition.textureParameters.Length + materialParameterPropertyIds.Length;
+                var propertyCapacity = 8 + definition.textureParameters.Length + materialParameterPropertyIds.Length;
                 propertyState = new LiberaFxDrawPropertyState(propertyCapacity);
                 if (!string.IsNullOrEmpty(definition.textureProperty) && activeMaterial != null &&
                     activeMaterial.HasProperty(definition.textureProperty))
@@ -248,6 +242,15 @@ namespace LiberaFx.Unity
                 if (definition.useProceduralShader)
                 {
                     propertyState.SetVector(Shader.PropertyToID("_Color"), Vector4.one);
+                }
+                if (look != null)
+                {
+                    propertyState.SetFloat(LiberaFxRibbonValues.RepeatId, LiberaFxRibbonValues.Repeat(definition.description.uvMode));
+                    if (look.ParticleRows != 0)
+                    {
+                        NativeInstance.Check(NativeRibbonValues.libera_ribbon_adapter_set_particle_values(adapter, 1));
+                        values = new LiberaFxRibbonValueTable();
+                    }
                 }
                 foreach (var texParam in definition.textureParameters)
                 {
@@ -297,6 +300,8 @@ namespace LiberaFx.Unity
                     propertyState.SetVector(materialParameterPropertyIds[index], matValue);
                 }
             }
+            if (look != null) propertyState.SetFragment(look); // this frame's program, before any submission
+            values?.Begin();
             // Ribbon points are in effect world; effect world is the host world under the coordinate
             // basis, relative to O (#144 stage 5), never the owner's rotation (an unconnected Draw Matrix is identity).
             var effectToWorld = host.EffectToHostMatrix();
@@ -337,13 +342,14 @@ namespace LiberaFx.Unity
                 EndViews(1, effectToWorld);
                 return;
             }
-            Fill(mesh, nativeVertices, nativeIndices, counts);
+            Fill(mesh, nativeVertices, nativeIndices, counts, NativeRibbonValues.OwnStrip);
             submission.layer = parent.gameObject.layer;
             submission.SetMatrix(effectToWorld);
             submission.effectToWorld = effectToWorld;
             submission.enabled = true;
             statistics?.GeometryUpload(vertices.Count);
             EndViews(views, effectToWorld);
+            values?.Upload(propertyState);
         }
 
         /// <summary>
@@ -380,7 +386,7 @@ namespace LiberaFx.Unity
             return camera;
         }
 
-        private void Fill(Mesh target, SpriteVertex* nativeVertices, uint* nativeIndices, LiberaFxRibbonCounts counts)
+        private void Fill(Mesh target, SpriteVertex* nativeVertices, uint* nativeIndices, LiberaFxRibbonCounts counts, uint strip)
         {
             vertices.Clear();
             uv.Clear();
@@ -401,9 +407,24 @@ namespace LiberaFx.Unity
             target.SetVertices(vertices);
             target.SetUVs(0, uv);
             target.SetColors(colors);
+            if (values != null && ReadSegments(strip, counts)) target.SetUVs(1, segments);
             target.SetTriangles(indices, 0);
             target.RecalculateNormals();
             target.RecalculateBounds();
+        }
+
+        // #341: the rows of the strip just built into the table, and where each of its vertices reads them.
+        private bool ReadSegments(uint strip, LiberaFxRibbonCounts counts)
+        {
+            var native = new NativeRibbonParticleValues { structSize = (uint)sizeof(NativeRibbonParticleValues) };
+            NativeInstance.Check(NativeRibbonValues.libera_ribbon_adapter_particle_values(adapter, strip, ref native));
+            if (native.rowCount == 0) return false; // a ribbon of no particles: every value is 0
+            if (native.vertexCount != counts.vertices) throw new InvalidOperationException("Ribbon particle values do not match the strip.");
+            var first = values.Add(native);
+            segments.Clear();
+            for (var index = 0; index < native.vertexCount; index++)
+                segments.Add(new Vector2(first + native.vertexRows[2 * index], native.vertexRows[2 * index + 1]));
+            return true;
         }
 
         private void ConfigureTopology(NativeInstance.NativeSpawnableHostBase host)
@@ -507,6 +528,7 @@ namespace LiberaFx.Unity
             adapter = IntPtr.Zero;
             topologyCompute?.Dispose();
             topologyCompute = null;
+            values?.Dispose();
             submission?.Dispose();
             DisposeViews();
             DestroyOwned(mesh);

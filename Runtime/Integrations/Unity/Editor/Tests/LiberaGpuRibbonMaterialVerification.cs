@@ -10,7 +10,7 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #181: a GPU Ribbon Renderer takes its look through the Material pin on the GPU Particle. With an Engine Material
     /// (Unlit/Color red, bound to /Game/LiberaTests/M_RibbonSurface) the strips the GPU builds are expanded
-    /// into a surface drawn with it; with a Procedural Material the strip pass samples its texture. A camera render of
+    /// into a surface drawn with it; with a Procedural Material the same surface runs its program (#341). A camera render of
     /// each must show it (red for the Engine Material). Same contract as Unreal's Libera.Editor.GpuRibbonMaterial and
     /// Godot's gpu_ribbon_material_smoke.gd.
     /// Fixtures: dotnet run --project Tests -- --topology-fixtures DIR (gpu-ribbon-engine / gpu-ribbon-procedural and
@@ -97,13 +97,12 @@ namespace LiberaFx.Unity.Editor
                 var engine = name.EndsWith("engine", StringComparison.Ordinal);
                 var topologies = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>()
                     .SelectMany(gpu => Enumerable.Range(0, gpu.TopologyCount).Select(gpu.Topology)).ToArray();
-                // The Engine Material draws the strips as a surface; the Procedural Material keeps the strip pass.
-                Require(topologies.Length == 1 && (topologies[0].Surface != null) == engine,
-                    name + (engine ? " draws its ribbon as an Engine Material surface" : " draws strips") + $" ({topologies.Length} GPU topologies).");
+                Require(topologies.Length == 1 && topologies[0].Surface != null,
+                    name + $" draws its ribbon as a surface with its material ({topologies.Length} GPU topologies).");
                 var (lit, redPixels) = Coverage();
                 report += $"{name}: lit={lit} red={redPixels}\n";
                 if (engine) Require(redPixels > 50, name + ": the Engine Material draws the ribbon surface: " + report);
-                else Require(lit > 50, name + ": the Procedural Material's strips are visible: " + report);
+                else Require(lit > 50, name + ": the Procedural Material's ribbon is visible: " + report);
                 UnityEngine.Object.Destroy(effect.gameObject);
                 if (++current < lines.Length)
                 {

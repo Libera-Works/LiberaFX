@@ -625,20 +625,6 @@ auto scene(Reader& reader, const json::Value& item, const std::string& path, boo
     return true;
 }
 
-// #341: whether a pixel program reads values of the particle besides its colour, which a ribbon's vertices carry.
-auto readsParticleValues(const procedural_adapter::Definition& material) -> bool
-{
-    return std::any_of(material.operations.begin(), material.operations.end(), [](const LiberaProceduralPixelOperation& op) {
-        if (op.kind >= LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBERA_PIXEL_PARTICLE_SEED) return true;
-        if (op.kind != LIBERA_PIXEL_PARTICLE_PARAM) return false;
-        if (op.values[3] != 1) return true; // a Custom slot of its own
-        const auto width = std::clamp(static_cast<int>(op.values[2]), 1, 4);
-        for (auto lane = 0; lane < width; ++lane) // linked: 0-3 standard, 4-7 colour, 8 and up Custom
-            if (op.values[4 + lane] < 4 || op.values[4 + lane] >= 8) return true;
-        return false;
-    });
-}
-
 // Every procedural reference of a draw names a resource of this configuration, of the matching kind.
 auto proceduralReferences(Reader& reader, RenderDescription& description) -> bool
 {
@@ -660,8 +646,9 @@ auto proceduralReferences(Reader& reader, RenderDescription& description) -> boo
             return false;
         if (draw.ribbon && draw.proceduralMaterial)
         {
+            const auto& operations = findProcedural(description, *draw.proceduralMaterial)->definition.operations;
             draw.ribbon->particleValues = draw.ribbon->particles && !draw.ribbon->pointSet &&
-                readsParticleValues(findProcedural(description, *draw.proceduralMaterial)->definition);
+                libera_procedural_pixel_particle_rows(operations.data(), static_cast<std::uint32_t>(operations.size())) != 0;
             draw.ribbon->materialSlots = draw.materialCustomSlots;
         }
     }

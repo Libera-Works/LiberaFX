@@ -8,7 +8,7 @@ using LiberaFx.Services.Sprite;
 namespace LiberaFx.Tests;
 
 // #181: a GPU Ribbon Renderer takes its look through its Material pin on the GPU Particle: nothing (the built-in strip),
-// one Engine Material (the strips drawn as a surface with it) or a Procedural Material (the strip samples its texture).
+// one Engine Material (the strips drawn as a surface with it) or a Procedural Material (it runs in the strip's pixels, #341).
 public static partial class TopologyLayerTests
 {
     /// <summary>The Unreal fixture's Engine Material for a GPU ribbon surface (LiberaGpuTopologyTests).</summary>

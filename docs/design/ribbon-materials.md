@@ -74,7 +74,7 @@ One mechanism for CPU, GPU and Direct ribbons in every engine:
 - **The pixel** reads rows `row` and `row + 1` and calls the shared function, the only place the rule of §3 is written:
 
 ```
-// Runtime/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl
+// Runtime/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl, part of the procedural pixel program of every engine
 float4 LiberaRibbonStandard(float4 a, float4 b, float t);   // lerp, but w (Random) = a.w
 float4 LiberaRibbonCustom(float4 a, float4 b, float t);     // lerp
 float  LiberaRibbonRepeatU(float u, float repeat);          // §5
@@ -84,7 +84,8 @@ float  LiberaRibbonRepeatU(float u, float repeat);          // §5
 their own per quad. A CPU strip gets four instead of two per point **only when the table exists**.
 
 **A plain ribbon pays nothing.** Core finds out from the material's operations, when it reads the draw's description, whether
-they read a particle value (`ribbon_adapter::Definition::particleValues`); the package needs no field for it. Without a Procedural Material, or with one that reads only colour, UV, time, view and LOD Fade, there is no
+they read a particle value (`ribbon_adapter::Definition::particleValues`; `libera_procedural_pixel_particle_rows` says how many rows a
+GPU point needs); the package needs no field for it. Without a Procedural Material, or with one that reads only colour, UV, time, view and LOD Fade, there is no
 table, no read of the particles' values, no larger vertex and no larger history; the pixel does not load a row.
 
 Alternatives that were not taken: the values themselves in the vertices (Unreal has room for 14 floats after the UV, and its
@@ -169,7 +170,7 @@ Ribbons follow the material in every cell. The bold cells are gaps of sprites an
 |---|---|---|
 | Core | table, rows and unshared vertices in the topology and adapter, C calls, `particleValues`, tests | 600 |
 | Converter | material parameters linked to particle values on CPU and GPU Ribbon cards, which no ribbon compiles today; lands after the engines, because a baked ribbon would show a linked parameter as 0 instead of its default | 60 |
-| Shared shaders | `RibbonMaterialValues.lsl`, rows in `GpuTopology` / `GpuTopologyCustom`, `uv0.zw` in `GpuTopologySurface` | 150 |
+| Shared shaders | `RibbonMaterialValues.lsl`, `RibbonParticleRows.lsl` (a GPU particle's row), rows in `GpuTopology` / `GpuTopologyCustom`, `uv0.zw` in `GpuTopologySurface` | 150 |
 | Unity | `LiberaProcedural.shader` gets a ribbon variant (both pipelines) that reads the table; CPU ribbon uploads it; GPU ribbon goes through `LiberaGpuTopologySurface`; `SetTexture` path removed | 300 |
 | Godot | a ribbon shader from the procedural material shader; CPU ribbon mesh with `UV2` and the table as a texture; GPU ribbon through `attachTopologySurface`; `setTexture` / `applyProceduralSettings` / `topology_texture` path removed | 350 |
 | Unreal | `M_Procedural_Particle_*` (made for ribbons, used by none) become `M_Procedural_Ribbon_*`: exact colour from UV2/UV3, `row` and `t` from UV1; CPU upload; GPU surface with the copy kernel; `GetResourceTexture` use removed. Four masters saved by Unreal 5.8 | 450 |

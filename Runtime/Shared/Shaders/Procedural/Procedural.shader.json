@@ -6,8 +6,8 @@
   "prefix": "LiberaProcedural",
   "source": "Procedural.lsl",
   // The interpreter is PixelInterpreter.lsl (also imported by RenderTargetSprite for Godot); builtin:distortion-ring's
-  // ring (pixel operation 47) is the Distortion module's LiberaDistortionRing.
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../Distortion/Distortion.lsl", "PixelInterpreter.lsl", "Surface.lsl" ],
+  // ring (pixel operation 47) is the Distortion module's LiberaDistortionRing. RibbonMaterialValues.lsl: on a ribbon (#341).
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../Distortion/Distortion.lsl", "PixelInterpreter.lsl", "Surface.lsl", "../GpuShared/RibbonMaterialValues.lsl" ],
   "resources": [
     { "name": "Operations", "kind": "buffer", "type": "PixelOperation" },
     { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },

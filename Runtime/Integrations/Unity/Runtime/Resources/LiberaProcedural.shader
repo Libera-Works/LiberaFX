@@ -29,29 +29,25 @@ Shader "Libera/Procedural"
             float4 _Color;
             float _Emission;
             CBUFFER_END
+            #include "LiberaRibbonValues.hlsl"
             #include "LiberaPixelProgram.hlsl"
-            #include "LiberaModelParticle.hlsl"
+            #include "LiberaDrawParticle.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
-            float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
-            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
-            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
+            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; nointerpolation float row : TEXCOORD2; float place : TEXCOORD3; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
                 output.view = TransformWorldToView(TransformObjectToWorld(input.position.xyz));
-                output.uv = input.uv; output.color = input.color * _Color; return output;
+                output.uv = input.uv; output.color = input.color * _Color;
+                output.row = input.segment.x; output.place = input.segment.y; return output;
             }
             half4 frag(Pixel input) : SV_Target
             {
-                ParticleMaterialValues particle;
-                LiberaModelParticle(particle.standard,particle.custom0,particle.custom1,particle.custom2); // a CPU model: one particle per draw
-                particle.custom3=float4(0,0,0,0);
-                particle.color=input.color; // the colour this draw has after its Render Graph (#337)
-                particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
-                particle.view=LiberaSceneView(input.position,input.view);
-                particle.lodFade=_LiberaLodFade;
-                float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
+                ParticleMaterialValues particle = LiberaDrawParticle(float2(input.row, input.place), input.color,
+                    LiberaSceneView(input.position, input.view));
+                float4 value=(_UsePixelProgram!=0?LiberaDrawProgram(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
                 return half4(value.rgb * _Emission, LiberaSurfaceAlpha(value.a));
             }
             // #343: the opaque scene's depth and normals, before it is shaded; only an opaque or masked material is there.
@@ -65,6 +61,7 @@ Shader "Libera/Procedural"
             #pragma target 4.5
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local _ LIBERA_RIBBON_VALUES
             ENDHLSL
         }
         Pass
@@ -75,6 +72,7 @@ Shader "Libera/Procedural"
             #pragma target 4.5
             #pragma vertex vert
             #pragma fragment depth
+            #pragma multi_compile_local _ LIBERA_RIBBON_VALUES
             ENDHLSL
         }
         Pass
@@ -85,6 +83,7 @@ Shader "Libera/Procedural"
             #pragma target 4.5
             #pragma vertex vert
             #pragma fragment normals
+            #pragma multi_compile_local _ LIBERA_RIBBON_VALUES
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
             ENDHLSL
         }
@@ -101,6 +100,7 @@ Shader "Libera/Procedural"
             #pragma target 4.5
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local _ LIBERA_RIBBON_VALUES
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
@@ -108,30 +108,25 @@ Shader "Libera/Procedural"
             float4 _Color;
             float _Emission;
             CBUFFER_END
+            #include "LiberaRibbonValues.hlsl"
             #include "LiberaPixelProgram.hlsl"
-            #include "LiberaModelParticle.hlsl"
+            #include "LiberaDrawParticle.hlsl"
             #include "LiberaSurface.hlsl"
             int _UsePixelProgram;
-            float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
-            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
-            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
+            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; nointerpolation float row : TEXCOORD2; float place : TEXCOORD3; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
                 output.view = float3(0, 0, 0);
-                output.uv = input.uv; output.color = input.color * _Color; return output;
+                output.uv = input.uv; output.color = input.color * _Color;
+                output.row = input.segment.x; output.place = input.segment.y; return output;
             }
             half4 frag(Pixel input) : SV_Target
             {
-                ParticleMaterialValues particle;
-                LiberaModelParticle(particle.standard,particle.custom0,particle.custom1,particle.custom2); // a CPU model: one particle per draw
-                particle.custom3=float4(0,0,0,0);
-                particle.color=input.color; // the colour this draw has after its Render Graph (#337)
-                particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 // HDRP is not a supported target (soft-particles.md): no scene depth, nothing fades.
-                particle.view=float4(65504.0,65504.0,0,0);
-                particle.lodFade=_LiberaLodFade;
-                float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
+                ParticleMaterialValues particle = LiberaDrawParticle(float2(input.row, input.place), input.color, float4(65504.0, 65504.0, 0, 0));
+                float4 value=(_UsePixelProgram!=0?LiberaDrawProgram(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
                 return half4(value.rgb * _Emission, LiberaSurfaceAlpha(value.a));
             }
             ENDHLSL
@@ -147,33 +142,30 @@ Shader "Libera/Procedural"
             #pragma target 4.5
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local _ LIBERA_RIBBON_VALUES
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _Color;
             float _Emission;
+            #include "LiberaRibbonValues.hlsl"
             #include "LiberaPixelProgram.hlsl"
-            #include "LiberaModelParticle.hlsl"
+            #include "LiberaDrawParticle.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
-            float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
-            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
-            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
+            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; nointerpolation float row : TEXCOORD2; float place : TEXCOORD3; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position=UnityObjectToClipPos(input.position);
                 output.view=UnityObjectToViewPos(input.position);
-                output.uv=input.uv; output.color=input.color*_Color; return output;
+                output.uv = input.uv; output.color = input.color * _Color;
+                output.row = input.segment.x; output.place = input.segment.y; return output;
             }
             half4 frag(Pixel input) : SV_Target
             {
-                ParticleMaterialValues particle;
-                LiberaModelParticle(particle.standard,particle.custom0,particle.custom1,particle.custom2); // a CPU model: one particle per draw
-                particle.custom3=float4(0,0,0,0);
-                particle.color=input.color; // the colour this draw has after its Render Graph (#337)
-                particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
-                particle.view=LiberaSceneView(input.position,input.view);
-                particle.lodFade=_LiberaLodFade;
-                float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
+                ParticleMaterialValues particle = LiberaDrawParticle(float2(input.row, input.place), input.color,
+                    LiberaSceneView(input.position, input.view));
+                float4 value=(_UsePixelProgram!=0?LiberaDrawProgram(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
                 return float4(value.rgb*_Emission,LiberaSurfaceAlpha(value.a));
             }
             ENDCG

@@ -48,6 +48,7 @@ namespace LiberaFx.Unity
         internal IReadOnlyList<LiberaFxCpuParticleRenderInstance> CpuRenderersForDiagnostics => cpuParticleRenderers;
         private readonly List<LiberaFxDebugDrawInstance> debugDraws = new List<LiberaFxDebugDrawInstance>();
         private readonly Dictionary<string, LiberaFxProceduralResource> proceduralResources = new Dictionary<string, LiberaFxProceduralResource>(StringComparer.Ordinal);
+        internal IEnumerable<LiberaFxProceduralResource> ProceduralResourcesForDiagnostics => proceduralResources.Values;
         private readonly List<LiberaFxProceduralResource> proceduralOrder = new List<LiberaFxProceduralResource>();
         private readonly List<LiberaGpuParticleRuntime> gpuPrograms = new List<LiberaGpuParticleRuntime>();
         private readonly List<LiberaFluid2DInstance> fluidPrograms = new List<LiberaFluid2DInstance>();

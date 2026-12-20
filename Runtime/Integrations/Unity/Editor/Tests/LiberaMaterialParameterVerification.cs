@@ -56,6 +56,7 @@ namespace LiberaFx.Unity.Editor
             internal bool glowOnly; // a model that passes Glow alone: its first channel is 32
             internal bool values;  // #337 a Procedural Material that shows (normalized age, random, Custom 0 = 0.5) of its particle
             internal bool color;   // a Procedural Material that shows its Particle Color: white, the colour after the Render Graph (the particles are red)
+            internal bool ribbon;  // #341 values, color or tile on a ribbon (LiberaRibbonMaterialCases.cs)
             internal Surface surface; // #342 how its material blends (LiberaMaterialSurfaceCases.cs)
             internal bool urp, deferred;
             internal string pick;  // the URP sub graph's entry
@@ -91,7 +92,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        }.Concat(SurfaceCases()).ToArray();
+        }.Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -382,6 +383,13 @@ ENDCG } } }
                 BeginSurface(item);
                 return;
             }
+            if (item.ribbon)
+            {
+                var none = Bindings(item.package, Cube(false), null);
+                start = index => Play(item.package, none, new Vector3(places[index], 0, 0));
+                start(0);
+                return;
+            }
             var path = Folder + "/" + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
             Require(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader), path + " compiles: " +
@@ -402,6 +410,11 @@ ENDCG } } }
             if (item.surface != Surface.None)
             {
                 VerifySurface(item);
+                return;
+            }
+            if (item.ribbon)
+            {
+                VerifyRibbon(item, components);
                 return;
             }
             if (item.color)
@@ -510,7 +523,7 @@ ENDCG } } }
             var shapes = item.name.EndsWith("metaball", StringComparison.Ordinal) ? 1 : 2; // a metaball joins its effect's particles
             Check(lit > 4 * shapes * 100 && columns.Count >= 4, item.name + ", mode " + mode + ": the four effects draw (" + lit + " pixels, " + columns.Count + " columns)");
             Check(wrong == 0, item.name + ", mode " + mode + ": " + wrong + " of " + lit + " pixels show other values, the first " + first);
-            if (!item.plain && !item.color && !item.values && (mode == 0 && item.shader != "Gone" || mode == 1 && !item.glowOnly))
+            if (!item.plain && !item.color && !item.values && !item.ribbon && (mode == 0 && item.shader != "Gone" || mode == 1 && !item.glowOnly))
                 Check(values.Count >= 8, item.name + ", mode " + mode + ": particles show their own values (" + values.Count + ")");
         }
 

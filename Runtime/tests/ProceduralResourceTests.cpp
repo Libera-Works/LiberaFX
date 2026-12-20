@@ -172,6 +172,27 @@ static void particlePixels()
     op.values[2] = 4;
     auto usesTime = uint32_t{};
     LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    // #341 the rows a ribbon's pixel needs: 0 none, 1 the standard values, 2 Custom too.
+    const auto rows = [&op] { return libera_procedural_pixel_particle_rows(&op, 1); };
+    op = {};
+    LIBERAFX_CHECK(libera_procedural_pixel_particle_rows(nullptr, 0) == 0 && rows() == 0);
+    op.kind = LIBERA_PIXEL_PARTICLE_COLOR;
+    LIBERAFX_CHECK(rows() == 0);
+    for (auto kind = static_cast<unsigned>(LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE); kind <= LIBERA_PIXEL_PARTICLE_SEED; ++kind)
+    {
+        op.kind = kind;
+        LIBERAFX_CHECK(rows() == 1);
+    }
+    op.kind = LIBERA_PIXEL_PARTICLE_PARAM; op.values[2] = 2;
+    LIBERAFX_CHECK(rows() == 2);
+    op.values[3] = 2;
+    LIBERAFX_CHECK(rows() == 0);
+    op.values[3] = 1; op.values[4] = 4; op.values[5] = 7; op.values[6] = 9; // the third lane is past its width
+    LIBERAFX_CHECK(rows() == 0);
+    op.values[5] = 3;
+    LIBERAFX_CHECK(rows() == 1);
+    op.values[5] = 8;
+    LIBERAFX_CHECK(rows() == 2);
     auto ops = std::array<LiberaProceduralPixelOperation, 2>{};
     program.operationCount = program.outputRegister = 2;
     ops[0].kind = LIBERA_PIXEL_PARTICLE_AGE;

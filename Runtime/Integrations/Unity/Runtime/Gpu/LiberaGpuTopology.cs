@@ -107,8 +107,7 @@ namespace LiberaFx.Unity
 
         readonly LiberaGpuTopologyDrawPayload draw;
         internal bool Direct => draw.direct; // #286
-        // #181: the strip's texture (a Procedural Material's, else white) or, with an Engine Material, the surface it draws.
-        Texture texture;
+        // #181 / #341: with a material the surface it draws; null: the plain strip (GpuTopologyDraw).
         readonly LiberaGpuTopologySurface surface;
         readonly ComputeShader build;
         readonly int trailKernel, neighborsKernel, seedKernel, relaxKernel, buildKernel, argsKernel;
@@ -124,6 +123,7 @@ namespace LiberaFx.Unity
         GraphicsBuffer history, meta, points, segments, counters, args, pointRows;
         readonly Vector4[] pointRowValues = new Vector4[3];
         int capacity;
+        uint pointCapacity;
         // #92: the Ribbon renderer's own Draw Matrix (effect space; identity unconnected) and, per build,
         // simulation space -> effect world (OwnDraw x the system's Draw Matrix). Topologies live in effect world.
         internal Matrix4x4 OwnDraw = Matrix4x4.identity;
@@ -138,12 +138,10 @@ namespace LiberaFx.Unity
         internal Material Material => surface?.Material ?? material;
         internal LiberaGpuTopologySurface Surface => surface;
 
-        // surfaceMaterial: an Engine Material's instance (this topology then owns it and draws as a surface), else null. destinationBlend: the strip shader's.
-        internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, Texture texture, LiberaFxMetaballMaterialInstance surfaceMaterial = null,
-            BlendMode destinationBlend = BlendMode.OneMinusSrcAlpha)
+        // surfaceMaterial: the instance of the material on the Material pin (this topology then owns it and draws as a surface), else null.
+        internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, LiberaFxMetaballMaterialInstance surfaceMaterial = null)
         {
             this.draw = draw ?? throw new ArgumentNullException(nameof(draw));
-            this.texture = texture ? texture : Texture2D.whiteTexture;
             if (surfaceMaterial != null) surface = new LiberaGpuTopologySurface((int)draw.surfaceVertices, surfaceMaterial);
             var source = Resources.Load<ComputeShader>("LiberaGpuTopology");
             var shader = Shader.Find("Hidden/LiberaFx/GpuTopologyDraw");
@@ -166,9 +164,9 @@ namespace LiberaFx.Unity
                 customBuildKernel = customShader.FindKernel("Build");
             }
             if (draw.RenderWords != null) renderPass = new LiberaGpuTopologyRenderPass(draw.RenderWords, draw.RenderRegisters);
-            // Blend "dynamic": SrcAlpha onto destinationBlend for colour and alpha; a slot draw sets the
-            // slot's blend on its copy (LiberaFxRenderTargetBlending).
-            var destination = (float)destinationBlend;
+            // Blend "dynamic": a ribbon without a material draws as alpha (#342); a slot draw sets the slot's blend on its
+            // copy (LiberaFxRenderTargetBlending).
+            const float destination = (float)BlendMode.OneMinusSrcAlpha;
             material = LiberaFxSharedMaterials.Of(shader, "Libera FX GPU Topology", null, // #300
                 new LiberaFxSharedMaterials.Constant(BlendOpId, (float)BlendOp.Add),
                 new LiberaFxSharedMaterials.Constant(SrcBlendId, (float)BlendMode.SrcAlpha),
@@ -176,6 +174,9 @@ namespace LiberaFx.Unity
                 new LiberaFxSharedMaterials.Constant(SrcBlendAlphaId, (float)BlendMode.SrcAlpha),
                 new LiberaFxSharedMaterials.Constant(DstBlendAlphaId, destination));
         }
+
+        // #341: the rows behind every point and trail point for the Procedural Material (GpuShared/RibbonMaterialValues.lsl).
+        uint ValueRows => surface?.ValueRows ?? 0u;
 
         internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
 
@@ -196,18 +197,19 @@ namespace LiberaFx.Unity
             var trail = draw.Rule == 1;
             var neighbours = draw.Neighbours;
             var trailPoints = trail ? (uint)draw.trailPoints : neighbours ? (uint)draw.maxNeighbors : 1u;
-            var pointCapacity = Math.Max(draw.PointCapacity(particleCapacity), 2u);
+            pointCapacity = Math.Max(draw.PointCapacity(particleCapacity), 2u);
+            var valueRows = (int)ValueRows;
             var reset = 0;
             if (meta == null || capacity != particleCapacity)
             {
                 Release();
                 capacity = particleCapacity;
-                // Trail: TrailPoints x 3 vectors per slot. Neighbour rules: 16 vectors of neighbour slots and 2 colours.
-                history = Structured(trail ? particleCapacity * (int)trailPoints * 3 : neighbours ? particleCapacity * 18 : 1, 16);
+                // Trail: TrailPoints x 3 vectors per slot, then the value rows of every trail point. Neighbour rules: 16 vectors of neighbour slots and 2 colours.
+                history = Structured(trail ? particleCapacity * (int)trailPoints * (3 + valueRows) : neighbours ? particleCapacity * 18 : 1, 16);
                 meta = Structured(trail || neighbours ? particleCapacity : 1, 16);
                 meta.SetData(new uint[meta.count * 4]);
                 points = new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopySource,
-                    Math.Max((int)pointCapacity * 3, 1), 16); // #258: copied for other camera groups
+                    Math.Max((int)pointCapacity * (3 + valueRows), 1), 16); // #258: copied for other camera groups
                 segments = Structured((int)pointCapacity, 4);
                 // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters;
                 // CopyBuffer needs the arguments buffer as large as the counters.
@@ -234,7 +236,7 @@ namespace LiberaFx.Unity
             build.SetInt(PointCapacityId, (int)pointCapacity);
             build.SetInt(SegmentCapacityId, (int)pointCapacity);
             build.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
-            build.SetInt(PlanesId, (int)draw.BuildPlanes);
+            build.SetInt(PlanesId, (int)draw.BuildPlanes | valueRows << 9);
             build.SetInt(UvModeId, (int)draw.uvMode);
             build.SetInt(ResetId, reset);
             build.SetFloat(TimeId, time);
@@ -283,8 +285,9 @@ namespace LiberaFx.Unity
             customShader.SetInt(PointCapacityId, (int)pointCapacity);
             customShader.SetInt(SegmentCapacityId, (int)pointCapacity);
             customShader.SetInt(OutputStrideId, (int)custom.stride);
-            // Layout.w: bit 0 wrap, bit 1 identify (#193 link topologies: lane y of each point's third vector = its source slot).
-            customShader.SetInts(LayoutId, (int)custom.linkTo, (int)custom.width, (int)custom.color, (custom.wrap ? 1 : 0) | (draw.links != 0 ? 2 : 0));
+            // Layout.w: bit 0 wrap, bit 1 identify (#193 link topologies: lane y of each point's third vector = its source slot),
+            // bits 2-3 the value rows (#341).
+            customShader.SetInts(LayoutId, (int)custom.linkTo, (int)custom.width, (int)custom.color, (custom.wrap ? 1 : 0) | (draw.links != 0 ? 2 : 0) | (int)ValueRows << 2);
             customShader.SetInt(UvModeId, (int)draw.uvMode);
             customShader.SetInt(InputCountId, custom.InputCount);
             customShader.SetFloat(WidthScaleId, (float)draw.width);
@@ -328,7 +331,7 @@ namespace LiberaFx.Unity
             LiberaFxLodFade.Apply(surface != null ? surface.Properties : properties, Material, camera, Sort, owner); // #285
             if (surface != null)
             {
-                surface.Build(points, segments, counters, camera, effectToWorld, draw);
+                surface.Build(PointsFor(camera), pointCapacity, segments, counters, camera, effectToWorld, draw);
                 surface.Draw(camera, layer, bounds, drawMaterial);
                 return;
             }
@@ -339,8 +342,6 @@ namespace LiberaFx.Unity
         }
 
         internal bool Built => built;
-        // #181: a Procedural Material's texture this frame (null: white).
-        internal void SetTexture(Texture value) => texture = value ? value : Texture2D.whiteTexture;
         internal bool PublishOnly => draw.publishOnly;
         internal uint Links => draw.links;
         /// <summary>#254: no camera's band draws this ribbon this step (set before Build).</summary>
@@ -349,7 +350,7 @@ namespace LiberaFx.Unity
         internal GraphicsBuffer PointsBuffer => points;
         internal GraphicsBuffer SegmentsBuffer => segments;
         internal GraphicsBuffer CountersBuffer => counters;
-        internal uint PointCapacity => points == null ? 0u : (uint)(points.count / 3);
+        internal uint PointCapacity => points == null ? 0u : pointCapacity;
 
         /// <summary>
         /// Under a Render Texture target (#132): the indirect draw into the bound slot texture with drawMaterial (the
@@ -360,7 +361,7 @@ namespace LiberaFx.Unity
             if (!built || !camera) return;
             if (surface != null)
             {
-                surface.Build(points, segments, counters, camera, effectToWorld, draw);
+                surface.Build(PointsFor(camera), pointCapacity, segments, counters, camera, effectToWorld, draw);
                 surface.Record(commands, drawMaterial);
                 return;
             }
@@ -373,7 +374,7 @@ namespace LiberaFx.Unity
             properties.SetBuffer(PointsId, PointsFor(camera)); // #258: the camera's group's copy
             properties.SetBuffer(SegmentsId, segments);
             properties.SetBuffer(CountersId, counters);
-            properties.SetTexture(TextureId, texture);
+            properties.SetTexture(TextureId, Texture2D.whiteTexture);
             properties.SetMatrix(SimToHostId, effectToWorld);
             properties.SetMatrix(ViewProjectionId, viewProjection);
             properties.SetVector(PreViewTranslationId, Vector4.zero);
@@ -401,13 +402,13 @@ namespace LiberaFx.Unity
             pointValues = Array.Empty<Vector4>();
             if (!built) return false;
             counters.GetData(counterValues, 0, 0, counterValues.Length);
-            var shown = Math.Min(Math.Min((int)counterValues[0], maxPoints), points.count / 3);
+            var shown = Math.Min(Math.Min((int)counterValues[0], maxPoints), (int)pointCapacity);
             pointValues = new Vector4[shown * 3];
             if (shown > 0) points.GetData(pointValues, 0, 0, shown * 3);
             return true;
         }
 
-        /// <summary>Tests only (#140): the whole point buffer (12 floats a point), the segment buffer and the counters.</summary>
+        /// <summary>Tests only (#140): the whole point buffer (12 floats a point, value rows behind them), the segment buffer and the counters.</summary>
         internal bool ReadBuffersForTest(out float[] pointValues, out uint[] segmentValues, out uint[] counterValues)
         {
             pointValues = Array.Empty<float>();

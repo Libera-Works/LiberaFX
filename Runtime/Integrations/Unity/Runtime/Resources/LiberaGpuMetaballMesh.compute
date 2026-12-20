@@ -5,7 +5,7 @@
 // Mesh's raw vertex buffer (48 bytes: float3 position, float3 normal, float4 color, float2 uv0), reversing
 // each triangle's winding when the effect-to-Unity basis mirrors (_FlipWinding 1), or, for a GPU ribbon surface
 // (_FlipWinding 2, #181), wherever the triangle's front (clockwise in Unity) does not face the side its vertex normal
-// points to. WriteArgs turns the SDK's DrawArgs into
+// points to; _SegmentUv 1 (#341) adds the ribbon's segment, uv0.zw, as uv1 (56 bytes a vertex). WriteArgs turns the SDK's DrawArgs into
 // RenderMeshIndirect's IndirectDrawIndexedArgs (the mesh's index buffer is 0, 1, 2, ...).
 
 struct LiberaMetaballVertex
@@ -31,6 +31,7 @@ RWByteAddressBuffer _MeshVertices;
 RWStructuredBuffer<LiberaIndexedArgs> _MeshArgs;
 uint _MaxVertices;
 uint _FlipWinding;
+uint _SegmentUv;
 
 [numthreads(64,1,1)]
 void CopyVertices(uint3 id : SV_DispatchThreadID)
@@ -49,11 +50,12 @@ void CopyVertices(uint3 id : SV_DispatchThreadID)
     }
     uint source = flip && corner != 0u ? (corner == 1u ? i + 1u : i - 1u) : i;
     LiberaMetaballVertex v = _Vertices[source];
-    uint o = i * 48u;
+    uint o = i * (_SegmentUv != 0u ? 56u : 48u);
     _MeshVertices.Store3(o, asuint(v.position.xyz));
     _MeshVertices.Store3(o + 12u, asuint(v.normal.xyz));
     _MeshVertices.Store4(o + 24u, asuint(v.color));
     _MeshVertices.Store2(o + 40u, asuint(v.uv0.xy));
+    if (_SegmentUv != 0u) _MeshVertices.Store2(o + 48u, asuint(v.uv0.zw));
 }
 
 [numthreads(1,1,1)]

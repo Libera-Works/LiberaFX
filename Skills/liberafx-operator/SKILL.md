@@ -971,7 +971,7 @@ and refreshes the graph context before the next shared message.
   vertex-coloured ribbon. GPU cards: a GPU Model Renderer pairs an Engine Model with an Engine
   Material (or none: the model's own) and a Procedural Model with a Procedural Material (or none:
   white); mixed pairs fail the build. A GPU ribbon (GPU Ribbon Renderer, or a Direct Ribbon
-  Renderer on a GPU particle topology) puts a Procedural Material's texture on its strip, and with
+  Renderer on a GPU particle topology) with a Procedural Material or
   an Engine Material (exactly one) draws the strips as a camera-facing surface like a GPU Metaball
   (Godot: the material must include `libera_metaball.gdshaderinc` and call
   `LIBERA_METABALL_VERTEX`, else the built-in strip draws with a warning). Only the material decides blending: a

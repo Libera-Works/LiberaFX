@@ -254,6 +254,12 @@ vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xy
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
 float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
+#define LIBERA_IMPORT_RIBBONPARTICLEROWS
+// #341: the value rows a GPU ribbon's strip point gets of its particle (RibbonMaterialValues.lsl reads them in the pixel).
+// After Random.lsl. No bindings. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
 vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
@@ -453,15 +459,15 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-    float y = n.y;
+)LFX"
+R"LFX(    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-)LFX"
-R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -760,13 +766,13 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
         uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
-        bool committed = meta.y > 1u;
+)LFX"
+R"LFX(        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-)LFX"
-R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -1067,7 +1073,8 @@ void BuildMain(uvec3 id)
     if (rule == 1u)
     {
         meta = _Meta[slot];
-        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+)LFX"
+R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -1075,8 +1082,7 @@ void BuildMain(uvec3 id)
     }
     else
     {
-)LFX"
-R"LFX(        // A chain starts where the previous live slot does not link to this one.
+        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -1569,6 +1575,12 @@ vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xy
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
 float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
+#define LIBERA_IMPORT_RIBBONPARTICLEROWS
+// #341: the value rows a GPU ribbon's strip point gets of its particle (RibbonMaterialValues.lsl reads them in the pixel).
+// After Random.lsl. No bindings. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
 vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
@@ -1768,15 +1780,15 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-    float y = n.y;
+)LFX"
+R"LFX(    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-)LFX"
-R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -2075,13 +2087,13 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
         uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
-        bool committed = meta.y > 1u;
+)LFX"
+R"LFX(        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-)LFX"
-R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -2382,7 +2394,8 @@ void BuildMain(uvec3 id)
     if (rule == 1u)
     {
         meta = _Meta[slot];
-        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+)LFX"
+R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -2390,8 +2403,7 @@ void BuildMain(uvec3 id)
     }
     else
     {
-)LFX"
-R"LFX(        // A chain starts where the previous live slot does not link to this one.
+        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -2884,6 +2896,12 @@ vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xy
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
 float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
+#define LIBERA_IMPORT_RIBBONPARTICLEROWS
+// #341: the value rows a GPU ribbon's strip point gets of its particle (RibbonMaterialValues.lsl reads them in the pixel).
+// After Random.lsl. No bindings. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
 vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
@@ -3083,15 +3101,15 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-    float y = n.y;
+)LFX"
+R"LFX(    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-)LFX"
-R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -3390,13 +3408,13 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
         uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
-        bool committed = meta.y > 1u;
+)LFX"
+R"LFX(        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-)LFX"
-R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -3697,7 +3715,8 @@ void BuildMain(uvec3 id)
     if (rule == 1u)
     {
         meta = _Meta[slot];
-        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+)LFX"
+R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -3705,8 +3724,7 @@ void BuildMain(uvec3 id)
     }
     else
     {
-)LFX"
-R"LFX(        // A chain starts where the previous live slot does not link to this one.
+        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -4199,6 +4217,12 @@ vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xy
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
 float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
+#define LIBERA_IMPORT_RIBBONPARTICLEROWS
+// #341: the value rows a GPU ribbon's strip point gets of its particle (RibbonMaterialValues.lsl reads them in the pixel).
+// After Random.lsl. No bindings. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
 vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
@@ -4398,15 +4422,15 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-    float y = n.y;
+)LFX"
+R"LFX(    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-)LFX"
-R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -4705,13 +4729,13 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
         uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
-        bool committed = meta.y > 1u;
+)LFX"
+R"LFX(        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-)LFX"
-R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -5012,7 +5036,8 @@ void BuildMain(uvec3 id)
     if (rule == 1u)
     {
         meta = _Meta[slot];
-        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+)LFX"
+R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -5020,8 +5045,7 @@ void BuildMain(uvec3 id)
     }
     else
     {
-)LFX"
-R"LFX(        // A chain starts where the previous live slot does not link to this one.
+        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -5514,6 +5538,12 @@ vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xy
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
 float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
+#define LIBERA_IMPORT_RIBBONPARTICLEROWS
+// #341: the value rows a GPU ribbon's strip point gets of its particle (RibbonMaterialValues.lsl reads them in the pixel).
+// After Random.lsl. No bindings. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
 vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
@@ -5713,15 +5743,15 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-    float y = n.y;
+)LFX"
+R"LFX(    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-)LFX"
-R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -6020,13 +6050,13 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
         uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
-        bool committed = meta.y > 1u;
+)LFX"
+R"LFX(        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-)LFX"
-R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -6327,7 +6357,8 @@ void BuildMain(uvec3 id)
     if (rule == 1u)
     {
         meta = _Meta[slot];
-        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+)LFX"
+R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -6335,8 +6366,7 @@ void BuildMain(uvec3 id)
     }
     else
     {
-)LFX"
-R"LFX(        // A chain starts where the previous live slot does not link to this one.
+        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -6829,6 +6859,12 @@ vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xy
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
 float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
+#define LIBERA_IMPORT_RIBBONPARTICLEROWS
+// #341: the value rows a GPU ribbon's strip point gets of its particle (RibbonMaterialValues.lsl reads them in the pixel).
+// After Random.lsl. No bindings. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
 vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
@@ -7028,15 +7064,15 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     if (!(sum > 0.000000000001)) return 0u;
     vec3 n = normal / sum;
     float x = n.x;
-    float y = n.y;
+)LFX"
+R"LFX(    float y = n.y;
     if (n.z < 0.0)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-)LFX"
-R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -7335,13 +7371,13 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
     for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
     {
         uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
-        bool committed = meta.y > 1u;
+)LFX"
+R"LFX(        bool committed = meta.y > 1u;
         bool head = (meta.w & 1u) != 0u;
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-)LFX"
-R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -7642,7 +7678,8 @@ void BuildMain(uvec3 id)
     if (rule == 1u)
     {
         meta = _Meta[slot];
-        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+)LFX"
+R"LFX(        count = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
     }
     else if (rule == 2u)
     {
@@ -7650,8 +7687,7 @@ void BuildMain(uvec3 id)
     }
     else
     {
-)LFX"
-R"LFX(        // A chain starts where the previous live slot does not link to this one.
+        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;

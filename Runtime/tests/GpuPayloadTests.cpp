@@ -566,6 +566,38 @@ void rendererRules()
         require(read(plain, plainPayload) == Result::Ok && !plainPayload.programs[0].topologyDraws[0].surface());
     }
     {
+        // #341: the value rows a GPU ribbon's Procedural Material needs, from the configuration's proceduralResources.
+        const auto material = std::string("55555555-5555-5555-5555-555555555555");
+        const auto rows = [&](std::uint32_t kind) {
+            auto bytes = std::vector<std::uint8_t>(48 + sizeof(LiberaProceduralPixelOperation));
+            const std::uint32_t header[] = {0x31584650u, 1, 2, 16, 0, 1};
+            std::memcpy(bytes.data(), header, sizeof(header));
+            const auto emission = 1.0f;
+            std::memcpy(bytes.data() + 24, &emission, sizeof(emission));
+            const auto program = LiberaProceduralPixelProgram{1, 1, 1, LIBERA_PIXEL_DOMAIN_MATERIAL};
+            std::memcpy(bytes.data() + 32, &program, sizeof(program));
+            auto operation = LiberaProceduralPixelOperation{};
+            operation.kind = kind;
+            operation.values[2] = 1; // a Particle Param of one component, from its own Custom slot
+            std::memcpy(bytes.data() + 48, &operation, sizeof(operation));
+            auto own = withPrograms(R"("material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)",
+                R"("material":"builtin:procedural-material","proceduralMaterial":")" + material + R"(",)");
+            auto inputs = std::string{};
+            for (const auto* id : {"a", "b", "c"})
+                inputs += std::string(inputs.empty() ? "" : ",") + R"({"id":")" + id +
+                    R"(","width":4,"sourceNodeId":null,"sourceComponent":0,"defaults":[0,0,0,0]})";
+            own.render.pop_back();
+            own.render += R"(,"proceduralVersion":1,"proceduralResources":[{"nodeId":")" + material +
+                R"(","kind":"ProceduralMaterial","definition":")" + base64(bytes) + R"(","inputs":[)" + inputs + R"(],"textures":[]}]})";
+            auto payload = ScopePayload{};
+            auto error = draw::DescribeError{};
+            if (read(own, payload, &error) != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+            require(!payload.programs.empty() && payload.programs[0].topologyDraws[0].proceduralMaterial);
+            return payload.programs[0].topologyDraws[0].valueRows;
+        };
+        require(rows(LIBERA_PIXEL_CONSTANT) == 0 && rows(LIBERA_PIXEL_PARTICLE_SEED) == 1 && rows(LIBERA_PIXEL_PARTICLE_PARAM) == 2);
+    }
+    {
         // #285: a ribbon's "viewDependent" (absent = 0) passes through; only whole ViewDependence bits are accepted.
         auto viewed = ScopePayload{};
         require(read(withPrograms(R"("filterLength":0}])", R"("filterLength":0,"viewDependent":9}])"), viewed) == Result::Ok &&

@@ -76,6 +76,10 @@ namespace LiberaFx.Unity
         internal static extern int libera_procedural_adapter_pixel(IntPtr adapter, out LiberaPixelProgram* program,
             out LiberaPixelOperation* operations, out uint operationCount);
 
+        /// <summary>#341: the value rows a GPU ribbon's points need for this pixel program: 0 none, 1 standard, 2 Custom too.</summary>
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern uint libera_procedural_pixel_particle_rows(LiberaPixelOperation* operations, uint operationCount);
+
         internal static void Check(int result, string call)
         {
             if (result != 0) throw new InvalidOperationException("Procedural " + call + " failed: " + (NativeResult)result);

@@ -94,6 +94,11 @@ LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_v
     const LiberaProceduralPixelOperation* operations, uint32_t operationCount,
     uint32_t* usesTime);
 
+/* #341: the particle values a pixel program reads besides the colour, counted as a GPU ribbon's value rows
+   (Runtime/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl): 0 none, 1 standard, 2 Custom as well. */
+LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_particle_rows(
+    const LiberaProceduralPixelOperation* operations, uint32_t operationCount);
+
 LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample(
     const LiberaProceduralPixelProgram* program,
     const LiberaProceduralPixelOperation* operations, uint32_t operationCount,

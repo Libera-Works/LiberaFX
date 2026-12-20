@@ -135,6 +135,9 @@ namespace LiberaFx.Unity
                     SharedCompute();
                     operationBuffer = new ComputeBuffer(operations.Length, 64, ComputeBufferType.Structured);
                     operationBuffer.SetData(operations);
+                    fixed (LiberaPixelOperation* program = operations)
+                        ParticleRows = LiberaProceduralNative.libera_procedural_pixel_particle_rows(program, (uint)operations.Length);
+                    if (definition.kind != "ProceduralTexture") return; // every draw runs a material's program in its pixels (#341)
                     texture = new RenderTexture(definition.resolution, definition.resolution, 0, RenderTextureFormat.ARGBHalf,
                         RenderTextureReadWrite.Linear) { name = "Libera FX " + definition.kind, enableRandomWrite = true,
                         wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, useMipMap = false };
@@ -198,6 +201,11 @@ namespace LiberaFx.Unity
             {
                 ReadOperations();
                 operationBuffer.SetData(operations);
+                ++revision;
+            }
+            previousTime = time;
+            if (changed && texture)
+            {
                 var compute = SharedCompute();
                 compute.SetBuffer(sharedKernel, OperationsId, operationBuffer); compute.SetTexture(sharedKernel, OutputId, texture);
                 compute.SetInt(OperationCountId, operations.Length); compute.SetInt(OutputRegisterId, (int)outputRegister);
@@ -206,9 +214,7 @@ namespace LiberaFx.Unity
                     compute.SetTexture(sharedKernel, TextureIds[slot], fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
                 compute.SetFloat(LocalTimeId, (float)time);
                 compute.Dispatch(sharedKernel, (texture.width + 7) / 8, (texture.height + 7) / 8, 1);
-                ++revision;
             }
-            previousTime = time;
         }
         private static readonly int MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit"),
             UsePixelProgramId = Shader.PropertyToID("_UsePixelProgram"), EmissionId = Shader.PropertyToID("_Emission");
@@ -219,7 +225,7 @@ namespace LiberaFx.Unity
             Shader.PropertyToID("_Texture2"), Shader.PropertyToID("_Texture3") };
         /// <summary>#265 draw batching: what BindFragment puts in a draw's property block (the pixel program with this frame's
         /// values, its output, emission and textures by identity), without the local time: sprites whose keys agree draw
-        /// alike, each instance with its own time (#300). Its own output texture is not read by a draw that runs it.</summary>
+        /// alike, each instance with its own time (#300).</summary>
         internal unsafe ulong FragmentKey()
         {
             var hash = 1469598103934665603UL;
@@ -243,11 +249,13 @@ namespace LiberaFx.Unity
         {
             var textures = string.Join(",", Array.ConvertAll(fragmentTextures, t => t ? t.GetHashCode().ToString() : "0"));
             return "ops=" + (operations?.Length ?? 0) + " out=" + outputRegister + " time=" + previousTime + " tex=" + textures +
-                " main=" + (texture ? texture.GetHashCode() : 0) + " shared=" + (sharedKey != null);
+                " shared=" + (sharedKey != null);
         }
 
         internal float FragmentTime => double.IsNaN(previousTime) ? 0 : (float)previousTime;
         internal int OperationCount => operations.Length;
+        /// <summary>#341: the particle values the pixel program reads, as libera_procedural_pixel_particle_rows counts them.</summary>
+        internal uint ParticleRows { get; private set; }
 
         /// <summary>#285: the pixel program has an LOD Fade; a constant of the program, so of the shared material (#300).</summary>
         internal bool ReadsLodFade

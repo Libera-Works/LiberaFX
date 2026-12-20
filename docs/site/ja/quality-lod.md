@@ -78,7 +78,7 @@ LIBERA FX はエンジンごとにヘルパーを用意しています。描画�
 - **Unity：** シェーダーに既定値 (0, 0, 0, 0) の隠し Vector プロパティ `_LiberaLodFade` を足し、`Runtime/LiberaParams/LodFade.hlsl` を include して `LiberaLodFade(_LiberaLodFade)` を呼びます。Shader Graph では、参照名が `_LiberaLodFade` の Vector4 プロパティを足し、サブグラフ **LodFade**（*Create Node › LIBERA FX*）につなぎます。
 - **Godot：** `#include "res://addons/liberafx/shaders/params/lodfade.gdshaderinc"` と書き、`fragment()` で `LiberaLodFade()` を呼びます（`.x` がフェード）。このシェーダーで描くインスタンスは、Godot のインスタンス uniform 用のバッファーを 1 つずつ使います。
 
-描画先（Render Target）の下とデカールでは、値はいつも「すべて見えている」です。リボンがフェードするのはエンジンのマテリアルのときだけです。Procedural Material のリボンは、ベイクしたテクスチャで描くためです。
+描画先（Render Target）の下とデカールでは、値はいつも「すべて見えている」です。Godot と Unreal では、リボンがフェードするのはエンジンのマテリアルのときだけです。この 2 つの Procedural Material のリボンは、まだベイクしたテクスチャで描くためです。
 
 ## バジェット (任意) {#budget}
 

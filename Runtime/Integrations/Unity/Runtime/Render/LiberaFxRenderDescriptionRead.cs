@@ -320,7 +320,7 @@ namespace LiberaFx.Unity
                 // Core builds the strip (libera_ribbon_adapter_create from this description and draw index).
                 ribbon = new LiberaFxRibbonDescription
                 {
-                    facing = native.facing, viewDependent = info.viewDependent, renderConfiguration = renderConfiguration, draw = draw.index
+                    facing = native.facing, uvMode = native.uvMode, viewDependent = info.viewDependent, renderConfiguration = renderConfiguration, draw = draw.index
                 }
             };
         }

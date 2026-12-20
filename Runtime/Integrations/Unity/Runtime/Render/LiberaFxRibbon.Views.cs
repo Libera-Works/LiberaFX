@@ -109,7 +109,7 @@ namespace LiberaFx.Unity
                     shown.enabled = false;
                     continue;
                 }
-                Fill(target, nativeVertices, nativeIndices, counts);
+                Fill(target, nativeVertices, nativeIndices, counts, (uint)(view - 1));
                 shown.layer = parent.gameObject.layer;
                 shown.SetMatrix(effectToWorld);
                 shown.effectToWorld = effectToWorld;

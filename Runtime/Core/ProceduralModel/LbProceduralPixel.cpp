@@ -48,6 +48,26 @@ static auto fractal(float x, float y, const LiberaProceduralPixelOperation& op, 
 }
 }
 
+extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_particle_rows(
+    const LiberaProceduralPixelOperation* operations, uint32_t count)
+{
+    auto rows = 0u;
+    for (auto index = 0u; operations && index < count; ++index)
+    {
+        const auto& op = operations[index];
+        if (op.kind >= LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBERA_PIXEL_PARTICLE_SEED) rows = std::max(rows, 1u);
+        if (op.kind != LIBERA_PIXEL_PARTICLE_PARAM || op.values[3] == 2) continue; // 2: 0 everywhere
+        if (op.values[3] != 1) return 2; // a Custom slot of its own
+        const auto width = std::clamp(static_cast<int>(op.values[2]), 1, 4);
+        for (auto lane = 0; lane < width; ++lane) // linked: 0-3 standard, 4-7 colour, 8 and up Custom
+        {
+            if (op.values[4 + lane] >= 8) return 2;
+            if (op.values[4 + lane] < 4) rows = 1;
+        }
+    }
+    return rows;
+}
+
 extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
     const LiberaProceduralPixelProgram* program, const LiberaProceduralPixelOperation* operations,
     uint32_t count, uint32_t* usesTime)
