@@ -4178,13 +4178,7 @@
               "AssetId": null,
               "EndWhenIdle": false
             },
-            "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              }
-            ],
+            "Parameters": [],
             "GroupAsset": null,
             "IsPolymorphic": false,
             "GroupOverrides": null,
@@ -8865,13 +8859,7 @@
               "AssetId": null,
               "EndWhenIdle": false
             },
-            "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              }
-            ],
+            "Parameters": [],
             "GroupAsset": null,
             "IsPolymorphic": false,
             "GroupOverrides": null,
@@ -13212,13 +13200,7 @@
                       "AssetId": null,
                       "EndWhenIdle": false
                     },
-                    "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      }
-                    ],
+                    "Parameters": [],
                     "GroupAsset": null,
                     "IsPolymorphic": false,
                     "GroupOverrides": null,
@@ -17908,13 +17890,7 @@
                       "AssetId": null,
                       "EndWhenIdle": false
                     },
-                    "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      }
-                    ],
+                    "Parameters": [],
                     "GroupAsset": null,
                     "IsPolymorphic": false,
                     "GroupOverrides": null,

@@ -5108,13 +5108,7 @@
               "AssetId": null,
               "EndWhenIdle": false
             },
-            "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Additive"
-              }
-            ],
+            "Parameters": [],
             "GroupAsset": null,
             "IsPolymorphic": false,
             "GroupOverrides": null,
@@ -5179,7 +5173,13 @@
       "Y": 840,
       "Curve": null,
       "ChildGraph": null,
-      "Parameters": [],
+      "Parameters": [
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        }
+      ],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -8867,13 +8867,7 @@
               "AssetId": null,
               "EndWhenIdle": false
             },
-            "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Additive"
-              }
-            ],
+            "Parameters": [],
             "GroupAsset": null,
             "IsPolymorphic": false,
             "GroupOverrides": null,
@@ -8938,7 +8932,13 @@
       "Y": 1050,
       "Curve": null,
       "ChildGraph": null,
-      "Parameters": [],
+      "Parameters": [
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        }
+      ],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -12804,13 +12804,7 @@
               "AssetId": null,
               "EndWhenIdle": false
             },
-            "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Additive"
-              }
-            ],
+            "Parameters": [],
             "GroupAsset": null,
             "IsPolymorphic": false,
             "GroupOverrides": null,
@@ -12875,7 +12869,13 @@
       "Y": 1260,
       "Curve": null,
       "ChildGraph": null,
-      "Parameters": [],
+      "Parameters": [
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        }
+      ],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -18249,13 +18249,7 @@
                       "AssetId": null,
                       "EndWhenIdle": false
                     },
-                    "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Additive"
-                      }
-                    ],
+                    "Parameters": [],
                     "GroupAsset": null,
                     "IsPolymorphic": false,
                     "GroupOverrides": null,
@@ -18326,7 +18320,13 @@
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,
-              "Parameters": [],
+              "Parameters": [
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                }
+              ],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,
@@ -22017,13 +22017,7 @@
                       "AssetId": null,
                       "EndWhenIdle": false
                     },
-                    "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Additive"
-                      }
-                    ],
+                    "Parameters": [],
                     "GroupAsset": null,
                     "IsPolymorphic": false,
                     "GroupOverrides": null,
@@ -22094,7 +22088,13 @@
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,
-              "Parameters": [],
+              "Parameters": [
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                }
+              ],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,
@@ -25963,13 +25963,7 @@
                       "AssetId": null,
                       "EndWhenIdle": false
                     },
-                    "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Additive"
-                      }
-                    ],
+                    "Parameters": [],
                     "GroupAsset": null,
                     "IsPolymorphic": false,
                     "GroupOverrides": null,
@@ -26040,7 +26034,13 @@
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,
-              "Parameters": [],
+              "Parameters": [
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                }
+              ],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,

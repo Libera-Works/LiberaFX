@@ -705,11 +705,6 @@
             },
             "Parameters": [
               {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              },
-              {
                 "Id": "renderTarget",
                 "Type": "string",
                 "Value": "Distortion"
@@ -1804,11 +1799,6 @@
                       "SortGroups": null
                     },
                     "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      },
                       {
                         "Id": "renderTarget",
                         "Type": "string",

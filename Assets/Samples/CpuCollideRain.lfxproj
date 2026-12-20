@@ -986,11 +986,6 @@
                 "Id": "textureSource",
                 "Type": "enum:ab42721e-d2c3-43e9-a96d-c80000000001",
                 "Value": 0
-              },
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Additive"
               }
             ],
             "GroupAsset": null,
@@ -1052,7 +1047,13 @@
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
-      "Parameters": [],
+      "Parameters": [
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        }
+      ],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -1988,11 +1989,6 @@
                 "Id": "textureSource",
                 "Type": "enum:ab42721e-d2c3-43e9-a96d-c80000000001",
                 "Value": 0
-              },
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Additive"
               }
             ],
             "GroupAsset": null,
@@ -2054,7 +2050,13 @@
       "Y": 210,
       "Curve": null,
       "ChildGraph": null,
-      "Parameters": [],
+      "Parameters": [
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        }
+      ],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -3200,11 +3202,6 @@
                         "Id": "textureSource",
                         "Type": "enum:ab42721e-d2c3-43e9-a96d-c80000000001",
                         "Value": 0
-                      },
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Additive"
                       }
                     ],
                     "GroupAsset": null,
@@ -3272,7 +3269,13 @@
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,
-              "Parameters": [],
+              "Parameters": [
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                }
+              ],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,
@@ -4211,11 +4214,6 @@
                         "Id": "textureSource",
                         "Type": "enum:ab42721e-d2c3-43e9-a96d-c80000000001",
                         "Value": 0
-                      },
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Additive"
                       }
                     ],
                     "GroupAsset": null,
@@ -4283,7 +4281,13 @@
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,
-              "Parameters": [],
+              "Parameters": [
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                }
+              ],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,
