@@ -34,4 +34,10 @@ The general rules for domains (one job each, connected only through explicit dat
 ## Constraint and later domains
 
 - Constraint only corrects positions; links come from Topology (no Chain/Grid inside the solver) (#193, 2026-12-14).
+- **Constraint, the open parts** (#193, 2026-12-20, `docs/design/constraint-domain.md` §11, §12):
+  - Broken links: a fourth Events value **Broken links** on the Event Points card, not a card of its own; the topology starts a new strip there, so a ribbon tears (CPU first).
+  - Shared chains: Constrain Points gets **Field** and **Field Strength**; each Point Source in the level is one chain; a destroyed source's chain disappears from lines and links in that frame.
+  - World or Local follows the points: shared points = World, this effect's own = Local. The triangle's Constraint tile shows the number and an Edit button into the Attribute Graph; no Constraint graph of its own. Other effects cannot read a World Constraint's result: left out on purpose, an issue of its own if wanted.
+  - Collide shapes: a small **Constraint Shape** card (Plane, Sphere or Box), at most 8 a Constraint (one shared constant); the Constraint card stays one per Point Set / system and has one **Collide radius** and one **Collide friction** for all shapes, both 0 at first. The old Collide Plane fields move into the card by the conversion script.
+  - **RestScale** is a pin beside InvMass on CPU particles too; a negative value counts as 0 everywhere.
 - **Motion graphics** (#138, after RC): no rewrite — cloners = Point Sets + renderer cards, effectors = Attribute card flow, falloffs = Fields; add Effector nodes, range/order selectors, per-index time offsets, Trim and a stateless (time-only) evaluation mode.

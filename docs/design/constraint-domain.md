@@ -1,7 +1,7 @@
 # Constraint as a domain (#193)
 
 Status: contract written 2026-12-15 (stage A). Stage B (CPU) and stage C (GPU, three engines) are done but for the
-three parts planned in §11 (2026-12-20, its choices still open); progress is recorded at the end. The stage 1 solver (#108, `constraints.md`) stays the algorithm; this note
+three parts planned in §11 (decided 2026-12-20); progress is recorded at the end. The stage 1 solver (#108, `constraints.md`) stays the algorithm; this note
 changes **where its inputs come from and what it gives**, so Constraint works on points from any source and
 holds none of another domain's jobs (`.agents/skills/liberafx-new-feature`).
 
@@ -176,16 +176,16 @@ Built so far: Collide Plane. Sphere and Box in the iterations are not built.
 
 ## 11. Plan for the open parts (2026-12-20)
 
-Three parts are left of #193. **Choice** marks what the user sees and has not decided yet; the first option is the
-recommended one. Nothing that depends on an open choice is built before the answer.
+Three parts are left of #193. The user decided every choice on 2026-12-20; the option that was not taken is kept beside
+the one that was.
 
 ### 11.1 Link broke: an event when a link breaks
 
 The contract (§2 Gives) already promises an Event Point per broken link. A spark or a snap sound where a rope tears is
 then an ordinary Event Points reader.
 
-**Choice 1 - how the event is picked.**
-- (a, recommended) The **Event Points** card gets a fourth Events value, **Broken links**. The card's source list also
+**Choice 1 - how the event is picked.** Decided: (a).
+- (a) The **Event Points** card gets a fourth Events value, **Broken links**. The card's source list also
   offers the Point Sets that have Constrain Points, for this value only. "Deaths and Emit Event" keeps its meaning.
 - (b) A new card **Broken Links** in the Attribute Graph. Clearer name, but a second card that does what Event Points does.
 
@@ -194,9 +194,9 @@ link; Normal = the direction from the end with the lower id to the other; Color 
 was stretched, as Tension; a random number); UV1 = (rest length; 0). The two point ids are Float attributes `PointA` and
 `PointB`: the point's place in its strip for a Point Set, the spawn number for a particle (exact up to 16,777,216).
 
-**Choice 3 - the line that is drawn over a broken link.** Today the topology does not know of the break: a snapped
+**Choice 3 - the line that is drawn over a broken link.** Decided: (a). Today the topology does not know of the break: a snapped
 rope's ribbon still spans the gap.
-- (a, recommended) The Constraint hands its broken links to the topologies it takes links from, and those start a new
+- (a) The Constraint hands its broken links to the topologies it takes links from, and those start a new
   strip there, so the ribbon tears where the link broke. One frame late, like every later stage. CPU first.
 - (b) Leave the line; the author hides it by other means.
 
@@ -217,21 +217,21 @@ rope's ribbon still spans the gap.
 Every chandelier in the level gives its chain's points to one shared name; one effect owns them all, lets the wind move
 them and draws them. Missing today: Constrain Points refuses shared points, and it knows only a constant Gravity.
 
-**Choice 4 - how the wind gets in.**
-- (a, recommended) Constrain Points gets **Field** (none, or a ◇ World Field) and **Field Strength** (1). The Field is read
+**Choice 4 - how the wind gets in.** Decided: (a).
+- (a) Constrain Points gets **Field** (none, or a ◇ World Field) and **Field Strength** (1). The Field is read
   at each owned point where it was at the start of the frame, times Strength, and added to Gravity.
 - (b) A Field pin fed by nodes, so the author can do math on the value. More freedom, but the card needs a graph of its
   own that runs per point and frame; it can be added later without changing (a).
 
 Point Attributes cannot carry the wind: they are worked out when the set is built, not every frame.
 
-**Choice 5 - what makes one chain end and the next begin.**
-- (a, recommended) Each Point Source in the level is one chain, in the order of its points. A Point Source whose ids have
+**Choice 5 - what makes one chain end and the next begin.** Decided: (a).
+- (a) Each Point Source in the level is one chain, in the order of its points. A Point Source whose ids have
   a strip number in the high half gives several chains.
 - (b) A registered attribute (for example `Chain`) names the chain. Works across sources, one more thing to set up.
 
-**Choice 6 - a chandelier is destroyed.**
-- (a, recommended) Its chain disappears from lines and links in that frame. The points still read `Alive` 0 for the 120
+**Choice 6 - a chandelier is destroyed.** Decided: (a).
+- (a) Its chain disappears from lines and links in that frame. The points still read `Alive` 0 for the 120
   advances of grace, so a reader can fade something else out.
 - (b) The chain hangs where it was until the grace ends.
 
@@ -249,14 +249,17 @@ Point Attributes cannot carry the wind: they are worked out when the set is buil
 
 ### 11.3 Constraint in the World and Local triangles
 
-**Choice 7 - what World and Local mean for a Constraint.**
-- (a, recommended) The points decide: a Constraint on shared points is **World**, one on this effect's own points is
+**Choice 7 - what World and Local mean for a Constraint.** Decided: (a).
+- (a) The points decide: a Constraint on shared points is **World**, one on this effect's own points is
   **Local**. One effect then sways every chandelier's chains, as §6's example asks. No new runtime.
 - (b) Build §6 in full: the shared world owns the Constraint and publishes its result to every effect. It needs effects to
   publish their own points first (`shared-point-sets.md` §9), so it would be an issue of its own. (a) does not block it.
 
-**Choice 8 - where the Constraint is edited.**
-- (a, recommended) Constrain Points stays in the Attribute Graph, where the points are. The triangle's Constraint tile shows
+**Left out on purpose:** the result of a World Constraint cannot be read by other effects. Only the effect that holds the
+card sees the constrained points. If it is wanted, it is an issue of its own, after effects can publish points.
+
+**Choice 8 - where the Constraint is edited.** Decided: (a).
+- (a) Constrain Points stays in the Attribute Graph, where the points are. The triangle's Constraint tile shows
   how many there are and an **Edit** button that opens the Attribute Graph on the card (a list when there are several).
 - (b) A Constraint graph of its own in World and in Local, like Field and Topology. More alike, but a graph that holds one
   card, and every existing project moves.
@@ -278,49 +281,55 @@ of the tile and its button.
 4. The shared chain: shared points in Constrain Points (choices 5, 6), then the Field (choice 4), then the sample.
 5. Broken links on the GPU, three engines.
 
-Sphere and Box shapes inside the iterations (§5): §12.
+6. Collide shapes inside the iterations (§12).
 
-## 12. Sphere and Box inside the iterations: the card's fields (2026-12-20)
+## 12. Collide shapes inside the iterations (2026-12-20)
 
-§5 promises the shapes "with the same parameters as the Collide nodes". Plane, the one that exists, has less than the
-Collide node of the same name, so part of the card follows and part is a choice. Nothing is built before the choices.
+§5 promises the shapes "with the same parameters as the Collide nodes". The user decided on 2026-12-20 how they are set.
 
-**Follows, no question.** On Constrain Points, the Constraint Solver and the GPU particle's Constraints card, after Collide
-Plane, with everything off at first so that no project changes:
+**Choice 10 - how many shapes.** Decided: **a small card of its own for one shape**, the **Constraint Shape** card, placed
+as often as needed, at most 8 a Constraint. Constrain Points stays one a Point Set and the Constraint Solver one a system.
+(One of each shape as fields of the Constraint card lost: two balls would be impossible. A list inside the card lost: a
+new kind of control.) Where the card sits:
+
+| Place | How |
+| --- | --- |
+| Attribute Graph | In the chain of the Point Set, between its source and Point Set Output, as Point Attributes. The wire says which Point Set it belongs to. |
+| CPU Update | A node in the Signal chain that hands the Signal on; it belongs to the system's one Constraint Solver. Its values are constants of the system, so a shape in an If branch, in Spawn or without a solver is a compile error. |
+| GPU particle | An **Add shape** button in the Constraints section, one card a shape in the style of that section. |
 
 | Field | Default | Meaning (as on the Collide nodes, `collide-shapes.md`) |
 | --- | --- | --- |
-| **Collide Sphere** | off | Turns the shape on, like Collide Plane. |
-| **Sphere center**, **Sphere radius** (m) | (0, 0, 0), 0.5 | In the points' space, as Plane. |
-| **Sphere inside** | off | Off: points stay outside the ball. On: points stay in it. |
-| **Collide Box** | off | Turns the shape on. |
-| **Box center**, **Box half size** (m) | (0, 0, 0), (0.5, 0.5, 0.5) | Aligned with the axes of the points' space; a negative size counts as 0. |
-| **Box inside** | off | As Sphere inside. A point in a solid box leaves through the nearest face (ties x, then y, then z). |
+| **Shape** | Plane | Plane, Sphere or Box. |
+| **Normal**, **Offset** (m) | (0, 1, 0), 0 | Plane: points stay on the side the normal points to. |
+| **Center**, **Radius** (m) | (0, 0, 0), 0.5 | Sphere, in the points' space. |
+| **Center**, **Half size** (m) | (0, 0, 0), (0.5, 0.5, 0.5) | Box, aligned with the axes of the points' space; a negative size counts as 0. |
+| **Inside** | off | Sphere and Box. Off: points stay outside. On: points stay in it. A point in a solid box leaves through the nearest face (ties x, then y, then z). |
 
 - A point touches as on the Collide nodes: the same normal and the same distance, then it is pushed along the normal.
-- Pins never move, and only points with a live link are held, as with Plane.
-- Order in an iteration: links, then Plane, Sphere, Box. The last shape wins where two disagree.
-- Plane keeps its **Plane offset**; Sphere and Box have a centre, so they need none.
+- Pins never move, and only points with a live link are held.
+- Order in an iteration: links, then the shapes in the order of their cards. The last one wins where two disagree.
 - No **Bounce**: the shapes only correct positions (§2). A bounce belongs to the Collide node in Update.
 
-**Choice 9 - Radius and Friction.** The Collide nodes have both; the Constraint's Plane has neither.
-- (a, recommended) Add **Collide radius** (m, 0) and **Collide friction** (0 to 1, 0) once for all three shapes. Radius keeps
-  a thick rope's surface out of the ball, not only its middle line. Friction keeps a cloth on a ball; without it, it slides
-  off. At 0 both do nothing, so today's Plane stays as it is.
-- (b) Neither: the shape fields above only. Less to set, but a cloth cannot rest on a ball.
+**Choice 9 - Radius and Friction.** Decided: (a). The Constraint card gets **Collide radius** (m, 0) and **Collide
+friction** (0 to 1, 0) once for all its shapes. Radius keeps a thick rope's surface out of the ball, not only its middle
+line. Friction keeps a cloth on a ball. At 0 both do nothing. The Collide nodes take friction once a step, so here it is
+taken once a substep, from the sliding part of the point's motion in that substep, after the last iteration:
+share = 1 - (1 - friction)^(1 / Substeps). A step then loses the same share at any Substeps and any number of Iterations.
 
-Friction, if chosen: the Collide nodes take the share once a step, so here it is taken once a substep, from the sliding
-part of the point's motion in that substep, after the last iteration: share = 1 - (1 - friction)^(1 / Substeps). A step then
-loses the same share at any Substeps and any number of Iterations.
+**Limit.** At most 8 shapes a Constraint: one shared constant, so that raising it is one change. The compile error names
+the limit and the card. The limit is about time, not room: every shape is tested for every point in every iteration.
+Measured for the Plane on the CPU (10,000 points, 8 iterations, a shared machine): the solve takes about 2.4 ms and the
+Plane adds 0 to 4 %. Sphere, Box and the GPU are measured when they are built.
 
-**Choice 10 - how many shapes.**
-- (a, recommended) One Plane, one Sphere and one Box a card, each with its own switch.
-- (b) A list of shapes. Two balls become possible, but it is a new kind of control on all three cards.
+**The Collide Plane fields go away.** The conversion script moves them into a Constraint Shape card, so that there is one
+way to set a plane. No shipped sample and no past asset uses them.
 
-**Build, after the answers.** CPU: `ConstraintCore` and its two suffix / op layouts, with the contact taken from the one
-function the Collide nodes use. GPU: the same contact in `GpuConstraint.lsl`. Its constants fill 112 of the 128 bytes that
-Godot's push constants allow, and the shapes need 48 or more, so they go into a small buffer in all three engines. Tests:
-each shape inside and outside, a pin in a shape, CPU against GPU, one rope over a ball in three engines.
+**Build.** CPU: `ConstraintCore` and its two suffix / op layouts, with the contact taken from the one function the Collide
+nodes use. GPU: the same contact in `GpuConstraint.lsl`. Its constants fill 112 of the 128 bytes that Godot's push
+constants allow, and a shape needs 32, so the shapes go into a small buffer in all three engines. The buffer is made and
+bound only when a Constraint has a shape: one without costs nothing more. Tests: each shape inside and outside, two balls,
+a pin in a shape, the limit, CPU against GPU, one rope over a ball in three engines.
 
 ### RestScale on CPU particles
 
