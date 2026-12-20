@@ -98,8 +98,14 @@ namespace LiberaFx.Unity.Editor
                     Require(Math.Abs(particle.ColorA - 1) < 1e-6, "Four particles at one origin reduce to one point: " + report);
                     Require(Math.Abs(particle.ColorB - 2) < 0.01, "The point is about 2 away: " + report);
                     Require(Math.Abs(particle.ColorG - 1) < 1e-6, "It is inside: " + report);
-                    File.WriteAllText(ResultPath, report + "PASS: Unity GPU particles reach the World Field through AsyncGPUReadback like Unreal\n");
-                    Finish(null);
+                    // The Fields of an effect may grow while it plays: the buffer is made anew with more room.
+                    var gpu = effects[1].GetComponentInChildren<LiberaGpuParticleRuntime>();
+                    Require(gpu != null, "The second effect runs its GPU system.");
+                    foreach (var words in new[] { 1000, 5000 }) gpu.SetWorldFieldData(new uint[words], words);
+                    grown = gpu;
+                    grownFrame = Time.frameCount;
+                    passed = report + "PASS: Unity GPU particles reach the World Field through AsyncGPUReadback like Unreal\n";
+                    EditorApplication.update += PlayOn;
                     return;
                 }
                 var waited = EditorApplication.timeSinceStartup - startRealtime;
@@ -110,6 +116,26 @@ namespace LiberaFx.Unity.Editor
                 EditorApplication.update -= Check;
                 Finish(error);
             }
+        }
+
+        static LiberaGpuParticleRuntime grown;
+        static int grownFrame;
+        static string passed;
+
+        // The GPU system goes on with the larger buffer.
+        static void PlayOn()
+        {
+            if (Time.frameCount < grownFrame + 5) return;
+            EditorApplication.update -= PlayOn;
+            try
+            {
+                foreach (var effect in effects)
+                    Require(string.IsNullOrEmpty(effect.LastError), effect.name + " has no error after the World Field grew: " + effect.LastError);
+                Require(grown && grown.IsConfigured && grown.IsRunning, "The GPU system runs on after the World Field grew.");
+                File.WriteAllText(ResultPath, passed);
+                Finish(null);
+            }
+            catch (Exception error) { Finish(error); }
         }
 
         static void Set(object target, string name, object value) =>

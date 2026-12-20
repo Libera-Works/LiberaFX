@@ -469,8 +469,10 @@ namespace LiberaFx.Unity
                 upload = (int)words[WorldFieldGpuWrittenWord];
             if (worldFieldData == null || worldFieldData.count < count)
             {
+                var size = Math.Max(1024, Math.Max(count, worldFieldData != null ? worldFieldData.count * 2 : 0)); // a released buffer has no count
                 worldFieldData?.Release();
-                worldFieldData = new ComputeBuffer(Math.Max(1024, Math.Max(count, worldFieldData != null ? worldFieldData.count * 2 : 0)), 4);
+                worldFieldData = null; // also when the new one cannot be made
+                worldFieldData = new ComputeBuffer(size, 4);
                 upload = count;
             }
             worldFieldData.SetData(words, 0, 0, upload);
