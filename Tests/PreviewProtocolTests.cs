@@ -88,11 +88,9 @@ internal static partial class PreviewProtocolTests
             foreach (var proc in beamScene.RootElement.GetProperty("proceduralResources").EnumerateArray())
             {
                 var procKind = proc.GetProperty("kind").GetString();
-                var stages = procKind == "ProceduralModel"
-                    ? proc.GetProperty("recipe").GetProperty("modifiers").GetArrayLength()
-                    : proc.GetProperty("recipe").GetProperty("operations").GetArrayLength();
-                var blocks = procKind == "ProceduralModel" ? 4 : 3;
-                if (proc.GetProperty("inputs").GetArrayLength() != stages * blocks)
+                // A model lists only its connected inputs (none here); a texture or material three blocks for each operation.
+                var blocks = procKind == "ProceduralModel" ? 0 : 3 * proc.GetProperty("recipe").GetProperty("operations").GetArrayLength();
+                if (proc.GetProperty("inputs").GetArrayLength() != blocks)
                     throw new InvalidOperationException($"Procedural resource {procKind} input block count mismatch.");
             }
         }
