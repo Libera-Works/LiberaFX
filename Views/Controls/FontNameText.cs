@@ -18,10 +18,26 @@ public sealed class FontNameText : TextBlock
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
 
+    public FontNameText()
+    {
+        AttachedToVisualTree += (_, _) =>
+        {
+            LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
+            Refresh();
+        };
+        DetachedFromVisualTree += (_, _) => LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => Refresh();
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != FontNameProperty && change.Property != FallbackProperty) return;
+        if (change.Property == FontNameProperty || change.Property == FallbackProperty) Refresh();
+    }
+
+    private void Refresh()
+    {
         var name = FontName ?? "";
         Text = name.Length == 0 ? Fallback ?? LocalizationService.Shared.Get("Editor.FontDefault") : name;
         if (name.Length == 0) ClearValue(FontFamilyProperty);

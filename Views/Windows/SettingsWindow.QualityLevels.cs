@@ -26,12 +26,14 @@ public partial class SettingsWindow
         for (var index = 0; index < tiers.Count; index++)
         {
             var name = new TextBox { Name = "QualityTierName" + index, Text = tiers[index].Name, Width = 160 };
-            var used = new CheckBox { Name = "QualityTierUsed" + index, Content = text.Get("QualityLod.Settings.Used"), IsChecked = tiers[index].Used };
+            var used = new CheckBox { Name = "QualityTierUsed" + index, IsChecked = tiers[index].Used };
             var isDefault = new RadioButton
             {
-                Name = "QualityTierDefault" + index, GroupName = "QualityDefaultTier", Content = text.Get("QualityLod.Settings.Default"),
+                Name = "QualityTierDefault" + index, GroupName = "QualityDefaultTier",
                 IsChecked = index == profile.Settings.EffectiveDefaultQualityTier
             };
+            Localize(used, ContentProperty, "QualityLod.Settings.Used");
+            Localize(isDefault, ContentProperty, "QualityLod.Settings.Default");
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             row.Children.Add(new TextBlock { Text = index.ToString(CultureInfo.InvariantCulture), Width = 16, VerticalAlignment = VerticalAlignment.Center });
             row.Children.Add(name);
@@ -48,16 +50,22 @@ public partial class SettingsWindow
         BudgetGroupsBox.Text = string.Join(", ", profile.Settings.EffectiveBudgetGroups); // #233
     }
 
+    // Follows a change of the language while the window is open, with what is typed left alone.
+    private static void Localize(Control control, Avalonia.AvaloniaProperty property, string key) =>
+        control.Bind(property, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Text." + key));
+
     private void AddLodPresetRow(LodPreset preset)
     {
-        var text = LocalizationService.Shared;
-        var name = new TextBox { Text = preset.Name, Width = 160, Watermark = text.Get("QualityLod.Settings.PresetName") };
+        var name = new TextBox { Text = preset.Name, Width = 160 };
         var bands = new TextBox
         {
             Text = string.Join(", ", preset.Bands.Select(band => band.ToString("0.###", CultureInfo.InvariantCulture))),
-            Width = 220, Watermark = text.Get("QualityLod.Settings.PresetBands")
+            Width = 220
         };
-        var remove = new Button { Content = text.Get("QualityLod.Settings.Remove") };
+        Localize(name, TextBox.WatermarkProperty, "QualityLod.Settings.PresetName");
+        Localize(bands, TextBox.WatermarkProperty, "QualityLod.Settings.PresetBands");
+        var remove = new Button();
+        Localize(remove, ContentProperty, "QualityLod.Settings.Remove");
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { name, bands, remove } };
         var entry = (preset.Id, name, bands, (Control)row);
         remove.Click += (_, _) =>

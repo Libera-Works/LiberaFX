@@ -31,12 +31,16 @@ public partial class SettingsWindow
 
     private void LoadNodePacks(TeamProfile profile)
     {
-        var text = LocalizationService.Shared;
-        NodePacksProject.Text = text.Get("NodePacks.Settings.Project", profile.Name);
         NodePacksFolder.Text = profile.NodeDirectory;
         // What is being typed stays when only the folder changed.
         if (!NodePacksOwner.IsKeyboardFocusWithin) NodePacksOwner.Text = profile.Settings.Owner;
         NodePacksOwner.IsEnabled = SaveNodePacksOwnerButton.IsEnabled = TeamProfilesService.OwnerUsers(profile, profile.Settings).Count == 0;
+        ShowNodePacks(profile);
+    }
+
+    private void ShowNodePacks(TeamProfile profile)
+    {
+        NodePacksProject.Text = LocalizationService.Shared.Get("NodePacks.Settings.Project", profile.Name);
         NodePackRows.Children.Clear();
         foreach (var found in ProjectNodePacks.Found) NodePackRows.Children.Add(NodePackCard(found));
         NodePacksNone.IsVisible = profile.NodeDirectory.Length > 0 && NodePackRows.Children.Count == 0;

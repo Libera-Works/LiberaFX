@@ -151,7 +151,7 @@ in use.
 | Clear RGBA | The value the slot is cleared to (`r, g, b, a`). |
 | Clear | **EveryFrame** (default): cleared at the start of every view. **InUse**: kept between frames while any effect draws into the slot; when none does, cleared and its consumer stopped. |
 | Depth test | Fragments behind the scene are discarded, so the effect sits in the world. |
-| Consumer | The post-process that reads the slot, for example `builtin:distortion-composite`, or none. |
+| Consumer | The post-process that reads the slot, **Distortion composite** (`builtin:distortion-composite`) or **(none)**. |
 
 The game owns the textures, not the effect: it registers one texture per slot
 name and picks the format and size (RG8, RG16F, half size). A slot without a

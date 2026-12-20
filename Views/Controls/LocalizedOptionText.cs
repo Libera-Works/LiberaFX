@@ -9,6 +9,8 @@ public sealed class LocalizedOptionText : TextBlock
     public static readonly StyledProperty<object?> ValueProperty =
         AvaloniaProperty.Register<LocalizedOptionText, object?>(nameof(Value));
 
+    /// <summary>Where the names of the values are in the translations.</summary>
+    public string KeyPrefix { get; init; } = "Editor.Option.";
     public object? Value { get => GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
@@ -34,7 +36,7 @@ public sealed class LocalizedOptionText : TextBlock
     private void RefreshText()
     {
         var value = Value?.ToString() ?? string.Empty;
-        var key = "Editor.Option." + value;
+        var key = KeyPrefix + value;
         var translated = LocalizationService.Shared.Get(key);
         Text = translated == key ? value : translated;
     }

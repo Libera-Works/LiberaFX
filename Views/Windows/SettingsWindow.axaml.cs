@@ -26,7 +26,26 @@ public partial class SettingsWindow : Window
             ObserveNodePacks((DataContext as MainViewModel)?.NodeDefinitions);
             RefreshProjectSelection();
         };
-        Closed += (_, _) => DataContext = null;
+        Opened += (_, _) => LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
+        Closed += (_, _) =>
+        {
+            LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
+            DataContext = null;
+        };
+    }
+
+    // The texts with a name or path in them, and the lists without fields. Everything else follows the language by itself.
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (DataContext is not MainViewModel model) return;
+        var project = model.TeamProfiles.Active;
+        var text = LocalizationService.Shared;
+        ShowProjectSettingsFile(model);
+        RenderTargetsProject.Text = text.Get("RenderTarget.Settings.Project", project.Name);
+        MaterialParametersProject.Text = text.Get("MaterialParameters.Settings.Project", project.Name);
+        ShowMaterialParameterRows(project.Settings.EffectiveMaterialParameters);
+        QualityLevelsProject.Text = text.Get("QualityLod.Settings.Project", project.Name);
+        ShowNodePacks(project);
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e)

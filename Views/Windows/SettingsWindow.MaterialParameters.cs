@@ -15,11 +15,14 @@ public partial class SettingsWindow
     {
         var list = profile.Settings.EffectiveMaterialParameters;
         MaterialParametersProject.Text = LocalizationService.Shared.Get("MaterialParameters.Settings.Project", profile.Name);
-        MaterialParameterRows.Child = new MaterialParametersView(list, retire: name => SaveMaterialParameters(list => list.Retire(name)));
+        ShowMaterialParameterRows(list);
         MaterialParameterOwner.Text = list.Owner;
         MaterialParameterOwner.IsEnabled = list.Parameters.Count == 0;
         AddMaterialParameterButton.IsEnabled = list.Parameters.Count < MaterialParameterList.Maximum;
     }
+
+    private void ShowMaterialParameterRows(MaterialParameterList list) =>
+        MaterialParameterRows.Child = new MaterialParametersView(list, retire: name => SaveMaterialParameters(list => list.Retire(name)));
 
     private void OnAddMaterialParameterClick(object? sender, RoutedEventArgs e)
     {

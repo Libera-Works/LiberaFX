@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -150,6 +151,7 @@ internal static class SettingsFontsTests
                     Dispatcher.UIThread.RunJobs();
                     Capture(settings, directory, $"{name}-{id}");
                 }
+                FollowsLanguage(settings, model);
                 (settings.Width, settings.Height) = (settings.MinWidth, settings.MinHeight);
                 Dispatcher.UIThread.RunJobs();
                 Require(page.Extent.Width <= page.Viewport.Width + 0.5, "At the smallest size nothing of the page is cut off at the side.");
@@ -161,6 +163,13 @@ internal static class SettingsFontsTests
                 Require(end > 0 && end <= page.Viewport.Height, $"The end of the page can be reached at the smallest size ({end}, {page.Viewport.Height}).");
                 Capture(settings, directory, $"settings-appearance-small-end-{id}");
                 page.Offset = default;
+                var targets = settings.FindControl<TabItem>("RenderTargetsTab")!;
+                tabs.SelectedItem = targets;
+                Dispatcher.UIThread.RunJobs();
+                var list = settings.FindControl<StackPanel>("RenderTargetRows")!;
+                Require(list.GetVisualDescendants().OfType<Control>().Where(item => item is TextBox or ComboBox or CheckBox or Button).All(item =>
+                    item.TranslatePoint(new(item.Bounds.Width, 0), list)!.Value.X <= list.Bounds.Width + 0.5), "A slot's fields fit at the smallest size.");
+                tabs.SelectedItem = appearance;
                 (settings.Width, settings.Height) = (width, height);
                 Dispatcher.UIThread.RunJobs();
             }
@@ -171,6 +180,37 @@ internal static class SettingsFontsTests
             tabs.SelectedItem = appearance;
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    // The window stays open while the language changes: the rows made in code follow, what is typed stays, and the saved values are the same.
+    private static void FollowsLanguage(SettingsWindow settings, MainViewModel model)
+    {
+        var text = LocalizationService.Shared;
+        settings.FindControl<TabControl>("SettingsTabs")!.SelectedItem = settings.FindControl<TabItem>("RenderTargetsTab");
+        Dispatcher.UIThread.RunJobs();
+        var rows = settings.FindControl<StackPanel>("RenderTargetRows")!;
+        string[] shown = [.. rows.GetVisualDescendants().OfType<TextBlock>().Where(item => item.IsEffectivelyVisible).Select(item => item.Text ?? "")];
+        foreach (var key in new[] { "Settings.Name", "Settings.Blend", "Settings.DepthTest", "Settings.Consumer", "Settings.Clear", "Settings.ClearMode", "Settings.ChannelLabel",
+                     "Settings.Signed", "Settings.Remove", "Blend.Add", "ClearMode.EveryFrame", "Consumer.builtin:distortion-composite" })
+            Require(shown.Contains(text.Get("RenderTarget." + key)) && text.Get("RenderTarget." + key) != "RenderTarget." + key, $"{key} is not shown in {text.SelectedLanguage.Id}: {string.Join(" | ", shown)}");
+        foreach (var (name, key) in new[] { ("RenderTargetsProject", "RenderTarget"), ("MaterialParametersProject", "MaterialParameters"), ("NodePacksProject", "NodePacks"), ("QualityLevelsProject", "QualityLod") })
+            Require(settings.FindControl<TextBlock>(name)!.Text == text.Get(key + ".Settings.Project", model.TeamProfiles.Active.Name), name + " follows the language.");
+        Require(Equals(settings.GetLogicalDescendants().OfType<CheckBox>().Single(item => item.Name == "QualityTierUsed0").Content, text.Get("QualityLod.Settings.Used")), "So do the quality tiers.");
+
+        var name1 = rows.GetVisualDescendants().OfType<TextBox>().First();
+        var before = model.TeamProfiles.Active.EffectiveRenderTargetSlots;
+        name1.Text = "Typed";
+        var language = model.Localization.SelectedLanguage;
+        model.Localization.SelectedLanguage = model.Localization.Languages.First(item => item != language);
+        model.Localization.SelectedLanguage = language;
+        Dispatcher.UIThread.RunJobs();
+        Require(rows.GetVisualDescendants().OfType<TextBox>().First().Text == "Typed", "A change of the language keeps what is typed.");
+        name1.Text = before[0].Name;
+        settings.FindControl<Button>("SaveRenderTargetsButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Require(RenderTargets.SerializeSlots(model.TeamProfiles.Active.EffectiveRenderTargetSlots) == RenderTargets.SerializeSlots(before), "The saved values do not depend on the language.");
+        settings.FindControl<TabControl>("SettingsTabs")!.SelectedItem = settings.FindControl<TabItem>("AppearanceTab");
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static void Capture(Window window, string? directory, string name)
