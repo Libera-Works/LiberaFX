@@ -71,6 +71,14 @@ namespace LiberaFx.Unity.Editor
 
         internal static RenderPipelineAsset SavedUrp() => AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(UrpPath);
 
+        // URP's Deferred rendering path, until the next CreateUrp.
+        internal static void UseDeferred()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<ScriptableObject>(RendererPath);
+            var mode = data.GetType().GetProperty("renderingMode");
+            mode.SetValue(data, Enum.Parse(mode.PropertyType, "Deferred"));
+        }
+
         internal static void UsePipeline(RenderPipelineAsset pipeline)
         {
             GraphicsSettings.defaultRenderPipeline = pipeline;

@@ -57,7 +57,7 @@ namespace LiberaFx.Unity.Editor
             internal bool values;  // #337 a Procedural Material that shows (normalized age, random, Custom 0 = 0.5) of its particle
             internal bool color;   // a Procedural Material that shows its Particle Color: white, the colour after the Render Graph (the particles are red)
             internal Surface surface; // #342 how its material blends (LiberaMaterialSurfaceCases.cs)
-            internal bool urp;
+            internal bool urp, deferred;
             internal string pick;  // the URP sub graph's entry
         }
 
@@ -374,6 +374,7 @@ ENDCG } } }
                 Require(urp != null, "The sub graph check needs URP: " + SessionState.GetString(UrpNote, ""));
                 LiberaVisualScene.UsePipeline(urp);
             }
+            if (item.deferred) LiberaVisualScene.UseDeferred();
             LiberaFxCpuSpriteGpu.Enabled = item.gpuChain;
             baseMaterials = LiberaFxSharedMaterials.Count;
             if (item.surface != Surface.None)

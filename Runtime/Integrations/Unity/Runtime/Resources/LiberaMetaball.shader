@@ -19,7 +19,7 @@ Shader "Libera/Metaball"
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" "RenderType"="Opaque" }
         Pass
         {
-            Tags { "LightMode"="UniversalForward" }
+            Tags { "LightMode"="UniversalForwardOnly" } // also drawn under Deferred, which has no UniversalForward pass for opaque
             Cull Back ZWrite On BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
             HLSLPROGRAM
             #pragma target 4.5
