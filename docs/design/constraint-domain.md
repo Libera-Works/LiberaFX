@@ -34,7 +34,7 @@ links (Topology does), add forces (Update and Field do), or draw (renderers do).
 | **Points** | the point source of the linked topology: a CPU / GPU particle system, a Point Set (Attribute graph), a shared Point Set (#201), the points a Field remembers | which points move | no source → the Constraint does nothing |
 | **Links** | one or more **◆ topology names** (Topology domain), each with a class: **Stretch** or **Bend** (its own compliance) | which points must keep their distance | no link → the point keeps the position its source gave it |
 | **InvMass** | Attribute `InvMass` (Float) of the points; particles write it in Spawn as before | 0 or less (or not finite) pins the point; otherwise its weight | 1 for every point |
-| **Rest length** | Attribute `RestScale` (optional, Float) | multiplies the captured rest length (1 = as captured); lets a ring shrink or a rope tighten | 1 |
+| **Rest length** | Attribute `RestScale` (optional, Float) | multiplies the captured rest length (1 = as captured); lets a ring shrink or a rope tighten; a negative value counts as 0 | 1 |
 | **Acceleration** | an explicit vector input (a constant, or a Field's value at the point read through a Field pin) — **only for points the Constraint owns** (§4) | the motion of owned points between steps | 0 (owned points only move by the links and their pinned anchors) |
 | **Settings** | the Constraint's own constants | Iterations 1–32, Substeps 1–8, Compliance, Bend Compliance, Damping 0–1, Break Stretch (0 off, > 1) | stage 1 defaults |
 
@@ -189,12 +189,10 @@ then an ordinary Event Points reader.
   offers the Point Sets that have Constrain Points, for this value only. "Deaths and Emit Event" keeps its meaning.
 - (b) A new card **Broken Links** in the Attribute Graph. Clearer name, but a second card that does what Event Points does.
 
-**Choice 2 - what one event point carries.**
-- (a, recommended) Position = the middle of the link; Normal = the direction from the end with the lower id to the other;
-  Color = the mean of both ends; UV0 = (how far it was stretched, as Tension; a random number); UV1 = (rest length; 0).
-  The two point ids are Float attributes `PointA` and `PointB`: the point's place in its strip for a Point Set, the
-  spawn number for a particle (exact up to 16,777,216).
-- (b) The same without the ids (§2 is then changed). Nothing can be looked up from the ids today except by Point Set Sample.
+**Decided (2026-12-20, follows from §2) - what one event point carries** (was choice 2). Position = the middle of the
+link; Normal = the direction from the end with the lower id to the other; Color = the mean of both ends; UV0 = (how far it
+was stretched, as Tension; a random number); UV1 = (rest length; 0). The two point ids are Float attributes `PointA` and
+`PointB`: the point's place in its strip for a Point Set, the spawn number for a particle (exact up to 16,777,216).
 
 **Choice 3 - the line that is drawn over a broken link.** Today the topology does not know of the break: a snapped
 rope's ribbon still spans the gap.
@@ -280,8 +278,57 @@ of the tile and its button.
 4. The shared chain: shared points in Constrain Points (choices 5, 6), then the Field (choice 4), then the sample.
 5. Broken links on the GPU, three engines.
 
-Seen on the way, not planned here: a negative `RestScale` counts as 0 on owned points but as 1 on GPU particles; Sphere
-and Box shapes inside the iterations (§5) are not built.
+Sphere and Box shapes inside the iterations (§5): §12.
+
+## 12. Sphere and Box inside the iterations: the card's fields (2026-12-20)
+
+§5 promises the shapes "with the same parameters as the Collide nodes". Plane, the one that exists, has less than the
+Collide node of the same name, so part of the card follows and part is a choice. Nothing is built before the choices.
+
+**Follows, no question.** On Constrain Points, the Constraint Solver and the GPU particle's Constraints card, after Collide
+Plane, with everything off at first so that no project changes:
+
+| Field | Default | Meaning (as on the Collide nodes, `collide-shapes.md`) |
+| --- | --- | --- |
+| **Collide Sphere** | off | Turns the shape on, like Collide Plane. |
+| **Sphere center**, **Sphere radius** (m) | (0, 0, 0), 0.5 | In the points' space, as Plane. |
+| **Sphere inside** | off | Off: points stay outside the ball. On: points stay in it. |
+| **Collide Box** | off | Turns the shape on. |
+| **Box center**, **Box half size** (m) | (0, 0, 0), (0.5, 0.5, 0.5) | Aligned with the axes of the points' space; a negative size counts as 0. |
+| **Box inside** | off | As Sphere inside. A point in a solid box leaves through the nearest face (ties x, then y, then z). |
+
+- A point touches as on the Collide nodes: the same normal and the same distance, then it is pushed along the normal.
+- Pins never move, and only points with a live link are held, as with Plane.
+- Order in an iteration: links, then Plane, Sphere, Box. The last shape wins where two disagree.
+- Plane keeps its **Plane offset**; Sphere and Box have a centre, so they need none.
+- No **Bounce**: the shapes only correct positions (§2). A bounce belongs to the Collide node in Update.
+
+**Choice 9 - Radius and Friction.** The Collide nodes have both; the Constraint's Plane has neither.
+- (a, recommended) Add **Collide radius** (m, 0) and **Collide friction** (0 to 1, 0) once for all three shapes. Radius keeps
+  a thick rope's surface out of the ball, not only its middle line. Friction keeps a cloth on a ball; without it, it slides
+  off. At 0 both do nothing, so today's Plane stays as it is.
+- (b) Neither: the shape fields above only. Less to set, but a cloth cannot rest on a ball.
+
+Friction, if chosen: the Collide nodes take the share once a step, so here it is taken once a substep, from the sliding
+part of the point's motion in that substep, after the last iteration: share = 1 - (1 - friction)^(1 / Substeps). A step then
+loses the same share at any Substeps and any number of Iterations.
+
+**Choice 10 - how many shapes.**
+- (a, recommended) One Plane, one Sphere and one Box a card, each with its own switch.
+- (b) A list of shapes. Two balls become possible, but it is a new kind of control on all three cards.
+
+**Build, after the answers.** CPU: `ConstraintCore` and its two suffix / op layouts, with the contact taken from the one
+function the Collide nodes use. GPU: the same contact in `GpuConstraint.lsl`. Its constants fill 112 of the 128 bytes that
+Godot's push constants allow, and the shapes need 48 or more, so they go into a small buffer in all three engines. Tests:
+each shape inside and outside, a pin in a shape, CPU against GPU, one rope over a ball in three engines.
+
+### RestScale on CPU particles
+
+**Choice 11.** §2 lists RestScale for every point. Point Sets and GPU particles have it; the CPU Constraint Solver never
+got it, so there is nothing to clamp there.
+- (a, recommended) Add a **RestScale** pin to Particle Stage Output beside InvMass, with the same meaning. An effect that
+  does not use it compiles to the same bytes.
+- (b) Leave it out and say in §2 that CPU particles have no RestScale.
 
 ## Progress
 
@@ -306,6 +353,8 @@ and Box shapes inside the iterations (§5) are not built.
   puts all of it back as loading left it. (2) In a frame where the game sent new points, that frame's readers saw them
   unconstrained; they now see the Constraint's last result until it has run. Tests `liberafx_constrained_points_tests`,
   `liberafx_constraint_tests` (a pool's second life).
+- 2026-12-20: a negative `RestScale` counts as 0 on GPU particles too (it counted as 1); CPU particles have none (§12).
+  `liberafx_point_set_reuse_tests`: Particle Points, Event Points and a GPU source's CPU copy in a pool's second life.
 
 ### Stage C plan (landable)
 
