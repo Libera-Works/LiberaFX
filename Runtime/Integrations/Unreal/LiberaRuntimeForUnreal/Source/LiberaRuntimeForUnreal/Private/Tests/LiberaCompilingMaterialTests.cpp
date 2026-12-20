@@ -1,7 +1,7 @@
 // #308: an effect played while its material still compiles shows the engine's default material, and must show its own as
 // soon as that is compiled, without being played again and without any update of the primitive. Each kind of scene
-// primitive an effect draws with (instanced: sprites and models on either path; one mesh: direct draws; mesh sections:
-// ribbons and surfaces) is registered with a new material, drawn while that compiles, and drawn again after.
+// primitive an effect draws with (instanced: sprites and models on either path; mesh sections: ribbons and
+// surfaces) is registered with a new material, drawn while that compiles, and drawn again after.
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "LiberaNativeRenderRhiTestSupport.h"
 #include "LiberaTestSkip.h"
@@ -37,7 +37,6 @@ struct FCase
     bool bGreenWhileCompiling = false;
     TStrongObjectPtr<UMaterialInterface> Material;
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Instanced;
-    TUniquePtr<FLiberaNativeMeshPrimitive> Mesh;
     TUniquePtr<FLiberaNativeRibbonPrimitive> Ribbon;
     TArray<FDynamicMeshVertex> Vertices;
     TArray<uint32> Indices;
@@ -75,8 +74,8 @@ bool FLiberaCompilingMaterialTest::RunTest(const FString&)
     owner->RegisterComponent();
 
     FCase cases[]{{TEXT("instanced, opaque"), BLEND_Opaque, false}, {TEXT("instanced, opaque, material instance"), BLEND_Opaque, true},
-        {TEXT("instanced, translucent, material instance"), BLEND_Translucent, true}, {TEXT("one mesh, opaque"), BLEND_Opaque, false},
-        {TEXT("one mesh, translucent"), BLEND_Translucent, false}, {TEXT("mesh sections, opaque"), BLEND_Opaque, false}};
+        {TEXT("instanced, translucent, material instance"), BLEND_Translucent, true},
+        {TEXT("mesh sections, opaque"), BLEND_Opaque, false}};
     constexpr auto count = int32(UE_ARRAY_COUNT(cases));
     // The camera looks along +Y from 400 away with a 90 degree view: 400 to each side, -X on the right.
     const auto column = [](int32 index) { return (index - (count - 1) * 0.5) * 120.0; };
@@ -93,11 +92,6 @@ bool FLiberaCompilingMaterialTest::RunTest(const FString&)
         {
             item.Instanced = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             created = item.Instanced->CreateWithInstances(*owner, cube, materials, {place}, {FLinearColor::White}, FTransform::Identity);
-        }
-        else if (index < 5)
-        {
-            item.Mesh = MakeUnique<FLiberaNativeMeshPrimitive>();
-            created = item.Mesh->Create(*owner, cube, materials, place, 0, FGuid::NewGuid(), FGuid::NewGuid(), 0);
         }
         else
         {
@@ -145,7 +139,6 @@ bool FLiberaCompilingMaterialTest::RunTest(const FString&)
     {
         item.Upload.Wait();
         item.Instanced.Reset();
-        item.Mesh.Reset();
         item.Ribbon.Reset();
     }
     const TStrongObjectPtr<UMaterial> later(NewMaterial(BLEND_Opaque));

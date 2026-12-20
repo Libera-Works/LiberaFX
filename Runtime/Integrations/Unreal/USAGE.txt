@@ -413,25 +413,21 @@ Effect package playback
   fixtures, including an unsupported non-executable snapshot case.
   RealRhiAcceptance renders through SceneCapture readback on a real D3D11 or
   D3D12 RHI (the plugin uses the RHI only, so one build serves both). It checks
-  an instanced opaque batch (two Cube draws in one primitive), CPU Sprite
-  vertex-colour RGB/alpha through the Render Graph sprite primitive, and a
-  fixed-up Ribbon with red/green vertex colours. Each target must be clear
-  after Stop, and every isolated world is torn down. A one-sided Plane
-  lifetime variant runs three create/render/remove/clear cycles, including a
-  mirrored transform. Synthetic materials are fully compiled before capture.
+  two opaque models (Cube; and one-sided Planes under a mirrored owner, which show
+  only their upper side), CPU Sprites with a red half-alpha tint, sprites of a
+  nested Spawnable whose scopes have ended, and a fixed-up Ribbon with red/green
+  vertex colours. Each target must be clear after Stop, and every isolated world
+  is torn down. Synthetic materials are fully compiled before capture.
   The Ribbon fixture lies in XY in host units, so the test uses identity effect
   axes and captures it from above.
-  Generate the opaque and Ribbon packages with --real-rhi-fixtures
-  <new-isolated-directory> on the managed smoke executable (OpaqueBatch.lfxp,
-  Ribbon.lfxp). Run "Automation RunTests Libera.Runtime.Rendering.RealRhiAcceptance"
-  with -d3d11 or -d3d12, -LiberaOpaqueBatchFixture=<OpaqueBatch.lfxp>,
-  -LiberaCpuParticleFixture=<cpu-particles-render.lfxp>, optionally
-  -LiberaRhiCpuTinted, -LiberaRibbonFixture=<Ribbon.lfxp>, and optionally
-  -LiberaRealRenderOutput=<absolute-isolated-output-directory>.
-  --cpu-particle-fixture <new-isolated-directory> on the managed smoke executable
-  emits both the ordinary CPU fixture and this authored tinted/half-alpha variant.
-  -LiberaRhiPrimitiveLifetimeOnly selects the one-sided lifetime variant without
-  package fixtures. -LiberaRhiCpuSpriteOnly selects the CPU fixture alone.
+  Run "Automation RunTests Libera.Runtime.Rendering.RealRhiAcceptance" with -d3d11
+  or -d3d12 and the packages that CommentImageSmokeTests writes:
+  -LiberaOpaqueBatchFixture=<OpaqueBatch.lfxp> and -LiberaRibbonFixture=<Ribbon.lfxp>
+  (--real-rhi-fixtures <new directory>), -LiberaCpuParticleFixture=
+  <cpu-particles-render.lfxp> (--cpu-particle-fixture <new directory>),
+  -LiberaNestedCpuFixture=<nested-cpu-only-retention.lfxp>
+  (--spawnable-hierarchy-extra-fixtures <new directory>), and optionally
+  -LiberaRealRenderOutput=<absolute output directory> for the pictures.
   These checks do not certify every transparent scene, history mode, platform,
   RHI, engine version, packaged game or console SDK. Renderer migration is newer
   source than the published 2026.11.22 archives.
@@ -672,12 +668,9 @@ CPU particle Sprite billboards
   reads a child queue; the original call remains root-only.
   CPU Sprite rendering supports nested Spawnables. Life Time stops emission,
   but particles and descendants retain their scope and renderer until done.
-  Rebuild the complete plugin for format 5. To exercise the compiler-produced
-  nested-cpu-only-retention fixture with real D3D11 or D3D12 pixels, run
-  Libera.Runtime.Rendering.RealRhiAcceptance with -LiberaRhiCpuSpriteOnly
-  -LiberaRhiNestedCpuSprite -LiberaCpuParticleFixture=<absolute fixture path>.
-  This checks rendering after both parent/child deadlines, natural retirement,
-  resource cleanup and restart through `ULiberaEffectComponent`.
+  Rebuild the complete plugin for format 5. Libera.Runtime.Rendering.RealRhiAcceptance
+  checks with real pixels that they render after both parent/child deadlines, retire
+  naturally, release their resources and start again.
 
 Development: water, combustion and generated fields
 --------------------------------------------------

@@ -280,7 +280,6 @@ its own material copy, so child values cannot change a sibling, the root,
 or the original Godot resource. Unsupported material-layer associations or
 sprite material overrides are rejected rather than ignored.
 
-SpriteComposition draw order must fit Godot's render-priority range 0–127.
 Other render node kinds and debug draw are rejected. CPU-only packages
 without render payloads remain supported.
 
@@ -566,9 +565,9 @@ Sprite Composition smoke test:
    pixels.
 
 Existing Windows x86-64 Godot 4.7.2 smokes cover package Game I/O, SpriteDraw and SpriteAnimation. The migration smokes exercise root/child
-Direct Draw model and material fixture admission through direct instances, plus
-SpriteComposition playback and direct-instance counts. They do not assert
-shader uniform values, sprite UVs, transforms, or rendered pixels. The Vulkan
+Direct Draw model and material fixture admission through direct instances.
+sprite_smoke.gd checks rendered pixels of CPU and GPU sprites: the atlas cell of
+each time and the place, size, turn and order of a composition's parts. The Vulkan
 GPU scope smoke checks Matrix placement in the framebuffer, FlowMap sampling
 and emitter retirement; the GPU renderer was not changed or rerun for this
 migration. Exported games, a sprite-specific child fixture and other Godot

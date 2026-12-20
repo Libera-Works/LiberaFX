@@ -63,7 +63,6 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/Package.h"
 #include "liberafx/LbSceneBindings.h"
-#include "LiberaSpriteCompositionRender.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include <algorithm>
 #include "liberafx/LbRenderMath.h"

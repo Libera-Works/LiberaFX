@@ -47,97 +47,10 @@
 
 namespace LiberaNativeRenderRhiTests
 {
-auto RunNativeMeshPrimitiveLifetimeAcceptance(FAutomationTestBase& test,
-    const FString& outputDirectory) -> bool
-{
-    auto* world = CreateWorld(test, TEXT("LiberaRhiNativeMeshLifetimeWorld"));
-    if (!world)
-    {
-        return false;
-    }
-    ON_SCOPE_EXIT
-    {
-        DestroyWorld(world);
-        FlushRenderingCommands();
-    };
-
-    auto* actor = world->SpawnActor<AActor>();
-    if (!test.TestNotNull(TEXT("Native mesh lifetime actor"), actor))
-    {
-        return false;
-    }
-    auto* root = NewObject<USceneComponent>(actor);
-    actor->SetRootComponent(root);
-    root->RegisterComponent();
-    auto* owner = NewObject<ULiberaSpawnableComponent>(actor);
-    actor->AddInstanceComponent(owner);
-    owner->RegisterComponent();
-    auto* mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
-    auto* material = UMaterial::GetDefaultMaterial(MD_Surface);
-    if (!test.TestNotNull(TEXT("Native mesh lifetime owner"), owner) ||
-        !test.TestNotNull(TEXT("Native mesh lifetime fixture"), mesh) ||
-        !test.TestNotNull(TEXT("Native mesh lifetime material"), material))
-    {
-        return false;
-    }
-    auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
-    materials.Add(material);
-    auto capture = CreateCapture(*world, FVector::ZeroVector, 350.0);
-    if (!test.TestNotNull(TEXT("Native mesh lifetime scene capture"), capture.Component))
-    {
-        return false;
-    }
-
-    auto pixels = TArray<FColor>{};
-    for (auto cycle = 0; cycle < 3; ++cycle)
-    {
-        auto primitive = MakeUnique<FLiberaNativeMeshPrimitive>();
-        const auto transform = FTransform(FQuat(FVector::XAxisVector, UE_HALF_PI),
-            FVector::ZeroVector, FVector(cycle == 1 ? -1.0 : 1.0, 1.0, 1.0));
-        if (!test.TestTrue(TEXT("One ordinary Draw registers one native mesh primitive"),
-            primitive->Create(*owner, mesh, MakeArrayView(materials), transform,
-                0, FGuid::NewGuid(), FGuid::NewGuid(), 0)))
-        {
-            return false;
-        }
-        if (!test.TestTrue(TEXT("Native mesh primitive renders active pixels"),
-                CapturePixels(*world, capture, pixels)) ||
-            !test.TestTrue(TEXT("Native mesh active capture is non-clear"),
-                HasAnyBrightPixels(pixels)))
-        {
-            return false;
-        }
-        if (cycle == 0 && !test.TestTrue(TEXT("Native mesh active pixels are saved"),
-            SavePixels(outputDirectory, TEXT("single-draw-active.png"), pixels)))
-        {
-            return false;
-        }
-
-        primitive->Remove();
-        FlushRenderingCommands();
-        if (!test.TestFalse(TEXT("Removed descriptor no longer exposes its scene proxy"),
-            primitive->HasSceneProxy()) ||
-            !test.TestTrue(TEXT("Native mesh post-Stop capture is readable"),
-                CapturePixels(*world, capture, pixels, false)) ||
-            !test.TestTrue(TEXT("Native mesh post-Stop capture is clear"),
-                !HasAnyBrightPixels(pixels)))
-        {
-            return false;
-        }
-        if (cycle == 0 && !test.TestTrue(TEXT("Native mesh stopped pixels are saved"),
-            SavePixels(outputDirectory, TEXT("single-draw-stopped.png"), pixels)))
-        {
-            return false;
-        }
-        primitive.Reset();
-        UE_LOG(LogTemp, Warning,
-            TEXT("Libera RHI acceptance: ordinary native mesh Stop cycle %d completed"), cycle + 1);
-    }
-    return true;
-}
-
+// Two models in one instanced primitive each. Mirrored: one-sided planes under an owner mirrored in X, which must still show
+// their upper side and only that one.
 auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
-    const FString& outputDirectory) -> bool
+    const FString& outputDirectory, bool mirrored) -> bool
 {
     auto bytes = TArray<uint8>{};
     if (!test.TestTrue(TEXT("Opaque instancing package loads"),
@@ -170,12 +83,12 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
         return false;
     }
     component->Package = package;
-    const auto mirrorDrawTransforms = FParse::Param(FCommandLine::Get(), TEXT("LiberaRhiMirrorOpaque"));
-    if (mirrorDrawTransforms)
+    if (mirrored)
     {
         root->SetRelativeScale3D(FVector(-1.0, 1.0, 1.0));
     }
-    auto* sourceMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    auto* sourceMesh = LoadObject<UStaticMesh>(nullptr, mirrored ? TEXT("/Engine/BasicShapes/Plane.Plane")
+        : TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (!test.TestNotNull(TEXT("Engine primitive fixture mesh"), sourceMesh))
     {
         return false;
@@ -205,18 +118,23 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
     }
     const auto center = combinedBounds.IsValid ? combinedBounds.GetCenter() : FVector::ZeroVector;
     const auto radius = combinedBounds.IsValid ? combinedBounds.GetExtent().Size() : 100.0;
-    auto capture = CreateCapture(*world, center, FMath::Max(300.0, radius * 4.0));
+    const auto distance = FMath::Max(300.0, radius * 4.0);
+    auto capture = CreateCapture(*world, center, distance);
     if (!test.TestNotNull(TEXT("Opaque scene capture"), capture.Component))
     {
         component->Stop();
         return false;
+    }
+    if (mirrored)
+    {
+        capture.Actor->SetActorLocationAndRotation(center + FVector(0, 0, distance), FRotator(-90, 0, 0));
     }
     auto logical = 0, primitives = 0, batches = 0;
     auto cpuBatches = 0, liveCpuParticles = 0, capacity = 0;
     auto submittedBytes = uint64{};
     component->GetNativeRenderSubmissionStats(logical, primitives, batches,
         cpuBatches, liveCpuParticles, capacity, submittedBytes);
-    // Two Direct Draw Model cards: one instanced native primitive each, mirrored or not.
+    // Two Direct Draw Model cards: one instanced native primitive each.
     if (!test.TestTrue(TEXT("Direct Draw models submit one native primitive each"),
         cpuBatches == 2 && primitives == 2 && batches == 0 && submittedBytes > 0))
     {
@@ -233,10 +151,21 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
     if (!test.TestTrue(TEXT("Rendered opaque instances produce non-clear pixels"),
         HasAnyBrightPixels(pixels)) ||
         !test.TestTrue(TEXT("Opaque render evidence is saved in the isolated directory"),
-            SavePixels(outputDirectory, TEXT("opaque-active.png"), pixels)))
+            SavePixels(outputDirectory, mirrored ? TEXT("opaque-mirrored-active.png") : TEXT("opaque-active.png"), pixels)))
     {
         component->Stop();
         return false;
+    }
+    if (mirrored)
+    {
+        auto below = CreateCapture(*world, center, distance);
+        below.Actor->SetActorLocationAndRotation(center - FVector(0, 0, distance), FRotator(90, 0, 0));
+        if (!test.TestTrue(TEXT("The mirrored planes are captured from below"), CapturePixels(*world, below, pixels)) ||
+            !test.TestFalse(TEXT("A mirrored plane does not show its lower side"), HasAnyBrightPixels(pixels)))
+        {
+            component->Stop();
+            return false;
+        }
     }
     UE_LOG(LogTemp, Warning, TEXT("Libera RHI acceptance: opaque active capture completed"));
     component->Stop();
@@ -252,7 +181,7 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
         !test.TestTrue(TEXT("Opaque Stop/flush removes the rendered pixels"),
             !HasAnyBrightPixels(pixels)) ||
         !test.TestTrue(TEXT("Opaque stopped evidence is saved"),
-            SavePixels(outputDirectory, TEXT("opaque-stopped.png"), pixels)))
+            SavePixels(outputDirectory, mirrored ? TEXT("opaque-mirrored-stopped.png") : TEXT("opaque-stopped.png"), pixels)))
     {
         return false;
     }
@@ -260,10 +189,11 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
     return true;
 }
 
+// Sprites of one CPU emitter, red with half alpha. Nested: three particles in a child of a child, whose scopes have ended
+// while the particles still live; they draw until the particles die, and the effect starts again after that.
 auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
-    const FString& outputDirectory) -> bool
+    const FString& outputDirectory, bool nested) -> bool
 {
-    const auto nested = FParse::Param(FCommandLine::Get(), TEXT("LiberaRhiNestedCpuSprite"));
     auto bytes = TArray<uint8>{};
     if (!test.TestTrue(TEXT("CPU Sprite package loads"),
         FFileHelper::LoadFileToArray(bytes, *fixture)))
@@ -333,7 +263,24 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
         texture->RemoveFromRoot();
         return false;
     }
-    auto capture = CreateCapture(*world, FVector::ZeroVector, 500.0);
+    auto center = FVector::ZeroVector;
+    auto distance = 500.0;
+    if (nested)
+    {
+        // After three seconds the particles have flown away: look at where they are.
+        auto drawn = TArray<FLiberaNativePrimitiveSortInfo>{};
+        component->GetNativePrimitiveSortInfo(drawn);
+        if (!test.TestEqual(TEXT("The nested sprites are one primitive"), drawn.Num(), 1))
+        {
+            component->Stop();
+            texture->RemoveFromRoot();
+            return false;
+        }
+        center = drawn[0].SceneBounds.Origin;
+        distance = FMath::Max(distance, drawn[0].SceneBounds.SphereRadius * 1.5);
+        test.AddInfo(FString::Printf(TEXT("Nested sprites: centre %s, radius %.0f"), *center.ToString(), drawn[0].SceneBounds.SphereRadius));
+    }
+    auto capture = CreateCapture(*world, center, distance);
     if (!test.TestNotNull(TEXT("CPU Sprite scene capture"), capture.Component))
     {
         component->Stop();
@@ -363,7 +310,7 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
         texture->RemoveFromRoot();
         return false;
     }
-    SavePixels(outputDirectory, TEXT("cpu-sprite-active.png"), pixels);
+    SavePixels(outputDirectory, nested ? TEXT("cpu-sprite-nested-active.png") : TEXT("cpu-sprite-active.png"), pixels);
     if (!test.TestTrue(TEXT("Per-instance RGB and alpha produce visible CPU Sprite pixels"),
         HasAnyBrightPixels(pixels)))
     {
@@ -371,7 +318,7 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
         texture->RemoveFromRoot();
         return false;
     }
-    if (FParse::Param(FCommandLine::Get(), TEXT("LiberaRhiCpuTinted")))
+    if (!nested)
     {
         auto maxRed = uint8{};
         for (const auto& pixel : pixels)
@@ -431,7 +378,7 @@ auto RunCpuSpriteAcceptance(FAutomationTestBase& test, const FString& fixture,
         !test.TestTrue(TEXT("CPU Sprite Stop/flush removes all rendered pixels"),
             !HasAnyBrightPixels(pixels)) ||
         !test.TestTrue(TEXT("CPU Sprite stopped evidence is saved"),
-            SavePixels(outputDirectory, TEXT("cpu-sprite-stopped.png"), pixels)))
+            SavePixels(outputDirectory, nested ? TEXT("cpu-sprite-nested-stopped.png") : TEXT("cpu-sprite-stopped.png"), pixels)))
     {
         texture->RemoveFromRoot();
         return false;
@@ -601,6 +548,7 @@ bool FLiberaNativeRenderRhiAcceptanceTest::RunTest(const FString&)
 {
     auto opaqueFixture = FString{};
     auto cpuFixture = FString{};
+    auto nestedFixture = FString{};
     auto ribbonFixture = FString{};
     auto outputDirectory = FString{};
     FParse::Value(FCommandLine::Get(), TEXT("LiberaRealRenderOutput="), outputDirectory);
@@ -616,42 +564,23 @@ bool FLiberaNativeRenderRhiAcceptanceTest::RunTest(const FString&)
     {
         return false;
     }
-    if (FParse::Param(FCommandLine::Get(), TEXT("LiberaRhiPrimitiveLifetimeOnly")))
-    {
-        return LiberaNativeRenderRhiTests::RunNativeMeshPrimitiveLifetimeAcceptance(
-            *this, outputDirectory);
-    }
-    if (FParse::Param(FCommandLine::Get(), TEXT("LiberaRhiCpuSpriteOnly")))
-    {
-        if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaCpuParticleFixture="), cpuFixture))
-        {
-            AddError(TEXT("Supply an isolated CPU Sprite fixture."));
-            return false;
-        }
-        return LiberaNativeRenderRhiTests::RunCpuSpriteAcceptance(*this, cpuFixture,
-            outputDirectory);
-    }
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaOpaqueBatchFixture="), opaqueFixture) ||
         !FParse::Value(FCommandLine::Get(), TEXT("LiberaCpuParticleFixture="), cpuFixture) ||
+        !FParse::Value(FCommandLine::Get(), TEXT("LiberaNestedCpuFixture="), nestedFixture) ||
         !FParse::Value(FCommandLine::Get(), TEXT("LiberaRibbonFixture="), ribbonFixture))
     {
-        AddError(TEXT("Supply isolated opaque, CPU Sprite and fixed-point Ribbon fixtures."));
+        AddError(TEXT("Supply isolated opaque, CPU Sprite, nested CPU Sprite and fixed-point Ribbon fixtures."));
         return false;
     }
-    if (!LiberaNativeRenderRhiTests::RunOpaqueAcceptance(*this, opaqueFixture, outputDirectory))
-    {
-        return false;
-    }
-    if (FParse::Param(FCommandLine::Get(), TEXT("LiberaRhiOnlyOrdinary")))
-    {
-        return true;
-    }
-    if (!LiberaNativeRenderRhiTests::RunCpuSpriteAcceptance(*this, cpuFixture, outputDirectory))
-    {
-        return false;
-    }
-    return LiberaNativeRenderRhiTests::RunRibbonAcceptance(*this,
-        ribbonFixture, outputDirectory);
+    // Every part runs, so that one failure does not hide the next.
+    using namespace LiberaNativeRenderRhiTests;
+    auto passed = true;
+    passed &= RunOpaqueAcceptance(*this, opaqueFixture, outputDirectory, false);
+    passed &= RunOpaqueAcceptance(*this, opaqueFixture, outputDirectory, true);
+    passed &= RunCpuSpriteAcceptance(*this, cpuFixture, outputDirectory, false);
+    passed &= RunCpuSpriteAcceptance(*this, nestedFixture, outputDirectory, true);
+    passed &= RunRibbonAcceptance(*this, ribbonFixture, outputDirectory);
+    return passed;
 }
 
 

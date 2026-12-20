@@ -46,6 +46,9 @@ public static class LiberaFxParticleSpriteCameraVerification
     static double elapsed, deadline;
     static string report = "";
     static int[] second;
+    static readonly string[] Colours = { "red", "blue", "gold" };
+    // The last picture: the rectangle that each colour fills, in metres (+Y up).
+    static readonly Rect[] boxes = new Rect[3];
     static int heldDraws, heldDispatches;
     static uint heldFrame;
     static uint GpuFrame => gpu.Length == 0 ? 0 : (uint)typeof(LiberaGpuParticleRuntime).GetField("frame", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(gpu[0]);
@@ -143,6 +146,7 @@ public static class LiberaFxParticleSpriteCameraVerification
         var owner = new GameObject(name);
         owner.SetActive(false);
         effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+        effect.SkipUnseenDraws = false; // many steps between two pictures: the last one must be drawn
         Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure " + name);
         owner.SetActive(true);
         Require(effect.Play() == NativeResult.Ok, "Play " + name);
@@ -172,28 +176,54 @@ public static class LiberaFxParticleSpriteCameraVerification
         LiberaFx.Unity.Editor.LiberaTestCapture.Save(image, "image");
         RenderTexture.active = previous;
         var counts = new int[3];
-        foreach (var c in image.GetPixels32())
+        var pixels = image.GetPixels32();
+        for (var i = 0; i < pixels.Length; i++)
         {
+            var c = pixels[i];
             if (c.r > 38 && c.g < c.r * .3 && c.b < c.r * .3)
             {
-                counts[0]++;
+                Add(0, i);
             }
 
             if (c.b > 38 && c.r < c.b * .3 && c.g < c.b * .3)
             {
-                counts[1]++;
+                Add(1, i);
             }
 
             if (c.r > 38 && c.g > 38 && c.b < Math.Min(c.r, c.g) * .3)
             {
-                counts[2]++;
+                Add(2, i);
             }
+        }
+
+        void Add(int colour, int pixel)
+        {
+            const float Step = 3f / 512;
+            var corner = new Vector2(pixel % 512 * Step - 1.5f, pixel / 512 * Step - 1.5f);
+            var box = boxes[colour];
+            boxes[colour] = counts[colour]++ == 0 ? new Rect(corner, new Vector2(Step, Step)) : Rect.MinMaxRect(
+                Math.Min(box.xMin, corner.x), Math.Min(box.yMin, corner.y),
+                Math.Max(box.xMax, corner.x + Step), Math.Max(box.yMax, corner.y + Step));
         }
 
         Debug.Log(Names[item] + " phase=" + phase + " pixels=" + string.Join(",", counts));
         File.WriteAllBytes(Path.Combine(Output, Names[item] + "-" + phase + ".png"), image.EncodeToPNG());
         UnityEngine.Object.Destroy(image);
         return counts;
+    }
+
+    // The part of this colour fills its authored rectangle: its place, size and turn. Returns how much of it is seen.
+    static double Filled(int[] pixels, int colour, Rect expected)
+    {
+        var seen = boxes[colour];
+        var label = Names[item] + " phase " + phase + ": the " + Colours[colour] + " part";
+        // Two frames of movement and one pixel.
+        const float Tolerance = .04f;
+        Require(pixels[colour] > 0, label + " is not shown");
+        Require(Math.Abs(seen.xMin - expected.xMin) < Tolerance && Math.Abs(seen.yMin - expected.yMin) < Tolerance &&
+            Math.Abs(seen.xMax - expected.xMax) < Tolerance && Math.Abs(seen.yMax - expected.yMax) < Tolerance,
+            label + " fills " + seen.ToString("F3") + ", expected " + expected.ToString("F3"));
+        return pixels[colour] * (3.0 / 512) * (3.0 / 512) / (seen.width * seen.height);
     }
 
     static void Tick()
@@ -209,7 +239,9 @@ public static class LiberaFxParticleSpriteCameraVerification
                     Require(pixels[0] > 20, "Initial red cell " + Names[item]);
                     if (Names[item].EndsWith("composition"))
                     {
-                        Require(pixels[2] > 20, "Gold part");
+                        var red = Filled(pixels, 0, Rect.MinMaxRect(-.15f, -.1f, .15f, .1f));
+                        var gold = Filled(pixels, 2, Rect.MinMaxRect(-.35f, -.05f, -.05f, .25f));
+                        Require(red < .9, $"The front part hides a piece of the back part (red fills {red:F2} of its rectangle, gold {gold:F2})");
                     }
 
                     heldDraws = gpu.Length == 0 ? 0 : gpu[0].DrawCount;
@@ -235,6 +267,13 @@ public static class LiberaFxParticleSpriteCameraVerification
                 else if (phase == 1)
                 {
                     Require(pixels[1] > 20, "Blue frame " + Names[item]);
+                    if (Names[item].EndsWith("composition"))
+                    {
+                        Require(pixels[0] < 20, "The back part's red cell is over");
+                        Filled(pixels, 1, Rect.MinMaxRect(-.1f, -.2f, .1f, .2f));
+                        Filled(pixels, 2, Rect.MinMaxRect(.125f, -.25f, .275f, .05f));
+                    }
+
                     second = pixels;
                     heldDispatches = gpu.Length == 0 ? 0 : gpu[0].DispatchCount;
                     heldFrame = GpuFrame;

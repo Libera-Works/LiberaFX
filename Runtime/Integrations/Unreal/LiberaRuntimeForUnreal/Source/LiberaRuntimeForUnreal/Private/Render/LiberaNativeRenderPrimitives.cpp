@@ -128,40 +128,6 @@ private:
     std::atomic<bool> bOwnerVisible = true;
 };
 
-class FLiberaStaticMeshSceneProxy final : public FStaticMeshSceneProxy
-{
-public:
-    explicit FLiberaStaticMeshSceneProxy(const FStaticMeshSceneProxyDesc& description)
-        : FStaticMeshSceneProxy(description, false)
-    {
-    }
-
-    virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* view) const override
-    {
-        auto relevance = FStaticMeshSceneProxy::GetViewRelevance(view);
-        if (!bOwnerVisible.load(std::memory_order_relaxed) || !LiberaRenderViews::Draws(*view, ViewToken) ||
-            !LiberaRenderViews::Draws(*view, LodToken) || !DrawsVariant(*view, Views, FadeToken))
-        {
-            relevance.bDrawRelevance = false;
-            relevance.bShadowRelevance = false;
-        }
-        return relevance;
-    }
-
-    void SetOwnerVisible(bool visible)
-    {
-        bOwnerVisible.store(visible, std::memory_order_relaxed);
-    }
-
-    FPrimitiveComponentId ViewToken;
-    FPrimitiveComponentId LodToken; // #146/#185
-    FPrimitiveComponentId FadeToken; // #249
-    FLiberaViewFilter Views; // #285, render thread once the proxy is added
-
-private:
-    std::atomic<bool> bOwnerVisible = true;
-};
-
 struct FLiberaNativeInstancedMeshPrimitive::FImpl
 {
     int32 CustomStride = 4;
@@ -569,100 +535,6 @@ FLiberaNativeInstancedMeshPrimitive::~FLiberaNativeInstancedMeshPrimitive()
     }
 }
 
-bool FLiberaNativeMeshPrimitive::Create(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
-    TArrayView<TObjectPtr<UMaterialInterface>> materials, const FTransform& worldTransform,
-    int32 translucentSortPriority, FGuid drawId, FGuid containerId, int64 instanceId)
-{
-    check(IsInGameThread());
-    auto* actor = owner.GetOwner();
-    auto* world = actor ? actor->GetWorld() : nullptr;
-    if (!actor || !world || !world->Scene || !mesh || !mesh->GetRenderData())
-    {
-        return false;
-    }
-    if (!mesh->GetRenderData()->IsInitialized())
-    {
-        mesh->InitResources();
-    }
-
-    auto proxyDesc = FStaticMeshSceneProxyDesc{};
-    proxyDesc.StaticMesh = mesh;
-    proxyDesc.OverrideMaterials = materials;
-    proxyDesc.Scene = world->Scene;
-    proxyDesc.World = world;
-    proxyDesc.Owner = actor;
-    proxyDesc.Component = &owner;
-    proxyDesc.CustomPrimitiveData = &CustomPrimitiveData;
-    proxyDesc.FeatureLevel = world->Scene->GetFeatureLevel();
-    proxyDesc.Mobility = EComponentMobility::Movable;
-    proxyDesc.CastShadow = false;
-    proxyDesc.bCastDynamicShadow = false;
-    proxyDesc.bCastStaticShadow = false;
-    proxyDesc.bIsVisible = true;
-    proxyDesc.bRenderInMainPass = true;
-    LiberaNativeRenderPrimitives::SetSortKeys(proxyDesc, Placement);
-    if (Placement.Priority == 0) proxyDesc.TranslucencySortPriority = translucentSortPriority;
-    LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
-    Scene = world->Scene;
-    OwnerObject.Reset(&owner);
-    MeshObject.Reset(mesh);
-    MaterialObjects.Reset(materials.Num());
-    for (const auto& material : materials)
-    {
-        MaterialObjects.Emplace(material.Get());
-    }
-    DrawId = drawId;
-    ContainerId = containerId;
-    InstanceId = instanceId;
-    LocalBounds = mesh->GetBounds();
-    LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
-        CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
-    auto* meshProxy = new FLiberaStaticMeshSceneProxy(proxyDesc);
-    meshProxy->ViewToken = Placement.ViewToken;
-    meshProxy->LodToken = Placement.LodToken;
-    meshProxy->FadeToken = Placement.FadeToken;
-    meshProxy->Views = Placement.Views;
-    SceneData.SceneProxy = meshProxy;
-    Scene->AddPrimitive(&SceneDesc);
-    bAdded = true;
-    MaterialRefresh.Start(*meshProxy, proxyDesc);
-    SlotHandle = LiberaNativeRenderTargets::RegisterStatic(world, Placement, SceneData.SceneProxy);
-    return true;
-}
-
-void FLiberaNativeMeshPrimitive::SetTransform(const FTransform& worldTransform)
-{
-    check(IsInGameThread());
-    WorldTransform = worldTransform;
-    SceneDesc.RenderMatrix = worldTransform.ToMatrixWithScale();
-    SceneDesc.AttachmentRootPosition = worldTransform.GetLocation();
-    WorldBounds = LocalBounds.TransformBy(worldTransform);
-    if (Placement.ChangesBounds())
-        LiberaNativeRenderPrimitives::ApplyPlacement(SceneDesc, Placement, OwnerObject.Get(), WorldBounds, LocalBounds,
-            SceneDesc.RenderMatrix);
-    else
-        SceneDesc.Bounds = WorldBounds;
-    SubmittedBytes = sizeof(FMatrix) + sizeof(FVector) + sizeof(FBoxSphereBounds) * 2;
-    if (bAdded && Scene)
-    {
-        Scene->UpdatePrimitiveTransform(&SceneDesc);
-    }
-}
-
-void FLiberaNativeMeshPrimitive::SetVisible(bool visible)
-{
-    check(IsInGameThread());
-    if (auto* proxy = static_cast<FLiberaStaticMeshSceneProxy*>(SceneDesc.GetSceneProxy()))
-    {
-        proxy->SetOwnerVisible(visible);
-    }
-}
-
-bool FLiberaNativeMeshPrimitive::HasSceneProxy() const
-{
-    return SceneDesc.GetSceneProxy() != nullptr;
-}
-
 void FLiberaNativeInstancedMeshPrimitive::SetViews(const FLiberaViewFilter& views)
 {
     SetProxyViews<FLiberaInstancedStaticMeshSceneProxy>(Impl->SceneDesc, Placement, views);
@@ -671,40 +543,4 @@ void FLiberaNativeInstancedMeshPrimitive::SetViews(const FLiberaViewFilter& view
 void FLiberaNativeInstancedMeshPrimitive::SetLodFade(const FVector3f& stored)
 {
     SetLodFadeData(Impl->SceneDesc, Impl->CustomPrimitiveData, Impl->Scene, stored);
-}
-
-float FLiberaNativeMeshPrimitive::GetLastDrawnTime() const
-{
-    return LiberaNativeRenderPrimitives::LastDrawnTime(SceneData);
-}
-
-bool FLiberaNativeMeshPrimitive::GetSortInfo(FLiberaPrimitiveSortInfo& info) const
-{
-    return bAdded && LiberaNativeRenderPrimitives::SortInfo(SceneDesc, WorldBounds, info);
-}
-
-void FLiberaNativeMeshPrimitive::Remove()
-{
-    check(IsInGameThread());
-    if (bAdded && Scene)
-    {
-        SlotHandle.Reset();
-        MaterialRefresh.Stop();
-        Scene->RemovePrimitive(&SceneDesc);
-        Scene->ReleasePrimitive(&SceneDesc);
-        bAdded = false;
-        bRemovalPending = true;
-        RemovalFence.BeginFence();
-    }
-}
-
-FLiberaNativeMeshPrimitive::~FLiberaNativeMeshPrimitive()
-{
-    check(IsInGameThread());
-    Remove();
-    if (bRemovalPending)
-    {
-        RemovalFence.Wait();
-    }
-    // FScene owns the proxy until its deferred primitive-scene update deletes it.
 }

@@ -29,6 +29,7 @@ FIXTURES = {
     'LiberaOpaqueBatchFixture': 'rhi/OpaqueBatch.lfxp',
     'LiberaRibbonFixture': 'rhi/Ribbon.lfxp',
     'LiberaCpuParticleFixture': 'cpu/cpu-particles-render.lfxp',
+    'LiberaNestedCpuFixture': 'hier-extra/nested-cpu-only-retention.lfxp',
     'LiberaDebugTextFixture': 'preview/text-preview.lfxp',   # LiveDisconnect; so one run covers it and EngineAssetPreview
     'LiberaDebugDistributionFixture': 'preview/distribution.lfxp',
     'LiberaDebuggerFixture': 'lifecycle',

@@ -40,12 +40,8 @@ including captured inputs, IDs and seeds. Forward skipped frames run all missing
 and connection teardown dispose native programs/pools; reset does not emit Destroy.
 
 The same instructions are visible as a prominent graph Comment in the sample.
-Tests --fireworks-native-preview <absolute isolated folder> exports individual
-frame-000 .. frame-004 UE CpuRootFixture directories with `.lfxp` package data,
-render-config.json and expected.json. Internal instruction data stays embedded. Their actual native lifecycles yield
-1/1/12/12/0 renderers at 0/1/2/2.5/3.5 seconds. UE-owned standalone package,
+The native lifecycles yield 1/1/12/12/0 renderers at 0/1/2/2.5/3.5 seconds
+(CommentImageSmokeTests --fireworks-lifecycle). UE-owned standalone package,
 life and generator execution remain unsupported; this does not settle broader
 Life Time policies beyond the documented single-positive captured node contract.
-The exporter reads the delivered Assets/Samples/Fireworks.lfxproj; use the
-absolute LIBERAFX_FIREWORKS_SAMPLE variable to select that file explicitly.
 Mixed GPU/lifecycle graphs fail explicitly; ordinary GPU preview remains separate.

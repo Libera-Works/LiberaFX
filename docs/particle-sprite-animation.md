@@ -65,15 +65,16 @@ output directory. Launch Unity with `-batchmode -force-d3d11` and
 `LIBERA_PARTICLE_SPRITE_PIPELINE=builtin` for Built-In; leave it unset for the
 isolated SRP. The check exits after five cases: CPU/GPU sequence and composition,
 plus an ordinary billboard with authored animation disabled. It tests actual
-camera pixels, layer exclusion, retained zero-delta output without extra compute,
+camera pixels, the rectangle and the order of a composition's parts at two times, layer exclusion, retained zero-delta output without extra compute,
 Stop clear and replay. It does not inject GPU draws from the test pipeline.
 
 Unreal automation accepts the same fixture directory with
 `-LiberaParticleSpriteFixtures=<directory>`:
 
-- `Libera.Runtime.ParticleSpriteAnimation`: CPU package loading, explicit atlas and
-  material bindings, scene updates, Stop and replay. This is scene application
-  evidence, not a CPU framebuffer comparison.
+- `Libera.Runtime.ParticleSpriteAnimation`: the four CPU and GPU packages drawn through
+  the component. At two fixed times each atlas cell's colour fills its part's rectangle
+  (place, size, turn), and a composition's front part lies over its back part; then Stop
+  and replay.
 - `Libera.GPU.Render.ParticleSpriteAnimation`: actual billboard raster pass with
   imported renderer data, red/blue frame selection, transformed gold composition
   part, and a clear framebuffer when all parts are hidden.

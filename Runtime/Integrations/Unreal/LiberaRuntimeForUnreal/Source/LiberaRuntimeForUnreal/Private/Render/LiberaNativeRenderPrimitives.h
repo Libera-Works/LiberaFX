@@ -108,47 +108,6 @@ private:
     TUniquePtr<FImpl> Impl;
 };
 
-class FLiberaNativeMeshPrimitive final
-{
-public:
-    bool Create(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
-        TArrayView<TObjectPtr<UMaterialInterface>> materials, const FTransform& worldTransform,
-        int32 translucentSortPriority, FGuid drawId, FGuid containerId, int64 instanceId);
-    void SetTransform(const FTransform& worldTransform);
-    void SetVisible(bool visible);
-    void Remove();
-    bool HasSceneProxy() const;
-    bool GetSortInfo(FLiberaPrimitiveSortInfo& info) const;
-    // #135: the world time of the last frame a view drew this primitive (frustum and occlusion passed; negative =
-    // never); written by the renderer, read on the game thread.
-    float GetLastDrawnTime() const;
-    ~FLiberaNativeMeshPrimitive();
-
-    FTransform WorldTransform = FTransform::Identity;
-    FBoxSphereBounds WorldBounds;
-    FLiberaDrawPlacement Placement;
-    uint64 SubmittedBytes = 0;
-    FGuid DrawId;
-    FGuid ContainerId;
-    int64 InstanceId = 0;
-
-private:
-    FPrimitiveSceneDesc SceneDesc;
-    FPrimitiveSceneInfoData SceneData;
-    FCustomPrimitiveData CustomPrimitiveData;
-    FBoxSphereBounds LocalBounds;
-    FSceneInterface* Scene = nullptr;
-    FRenderCommandFence RemovalFence;
-    TStrongObjectPtr<UObject> OwnerObject;
-    TStrongObjectPtr<UStaticMesh> MeshObject;
-    TArray<TStrongObjectPtr<UMaterialInterface>> MaterialObjects;
-    FLiberaCompiledMaterialRefresh MaterialRefresh; // #308
-    // #132: the slot entry under a Render Texture target (LiberaNativeRenderTargets.h).
-    TUniquePtr<FLiberaRenderTargetHandle> SlotHandle;
-    bool bAdded = false;
-    bool bRemovalPending = false;
-};
-
 // #223 a ribbon vertex carries its exact (HDR) colour in two float UV channels: UV2 = (r, g), UV3 = (b, a). UV0 is the
 // ribbon UV; UV1 (#341) the value row its segment starts at and the place along it, for a Procedural Material; the 8-bit vertex colour is the same colour clamped to [0,1]. M_LiberaRibbon reads UV2 and UV3.
 constexpr int32 kLbRibbonColorUV = 2;
