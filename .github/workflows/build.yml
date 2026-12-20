@@ -325,6 +325,18 @@ jobs:
               /bin/sh -c 'test -x "$1"' sh (Join-Path $editor 'LiberaFx')
               tar -czf (Join-Path $artifacts "LiberaFX-$env:BUILD_VERSION-linux-x64.tar.gz") -C $package Editor Converter build-info.json LICENSE THIRD-PARTY-NOTICES.txt dotnet-runtime-THIRD-PARTY-NOTICES.txt aspnetcore-runtime-THIRD-PARTY-NOTICES.txt
           }
+      # #338: after the archives are made, so a start cannot change what is released.
+      - name: Start the packaged editor
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux)
+              # A display, and the X11 and font libraries every Linux desktop has.
+              sudo apt-get update -q && sudo apt-get install -y -q xvfb libfontconfig1 libice6 libsm6 libxcursor1 libxi6 libxrandr2
+              xvfb-run -a python Tools/Test-PackagedEditor.py "$RUNNER_TEMP/editor-package/Editor" ;;
+            macOS) python Tools/Test-PackagedEditor.py "$RUNNER_TEMP/editor-package/LIBERA FX.app/Contents/MacOS" ;;
+            *) python Tools/Test-PackagedEditor.py "$RUNNER_TEMP/editor-package/Editor" ;;
+          esac
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'workflow_dispatch'
         with:

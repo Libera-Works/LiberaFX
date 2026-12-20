@@ -84,6 +84,10 @@ composite ReadyToRun image (`LiberaFx.r2r.dll`, `LiberaFxConverter.r2r.dll`, #33
 together, so replace a program as a whole, never a single `.dll`. Debug symbols of third-party libraries are not in the
 package. `python Tools/Check-DesktopPackage.py <Editor> <Converter>` checks a published or unpacked package.
 
+Each packaging job then starts its own editor once, on Windows, macOS and Linux (under `xvfb-run`):
+`python Tools/Test-PackagedEditor.py <Editor>` waits until the main window shows a graph and fails, with the editor's
+output, when it ends or shows none in time (#338). It runs beside an editor that is already open.
+
 ### Distribution tracks
 
 LIBERA FX engine integrations follow two distribution tracks:
