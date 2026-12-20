@@ -68,7 +68,8 @@ A domain is self-contained and meets the others only through explicit data (doma
 
 ## 5. Order shown on the triangle
 
-Field (frame start, what the step reads) → the effect step → Topology (after the step) → Constraint (#193, later).
+Field (frame start, what the step reads) → the effect step → Constraint (#193) → Topology (after the step).
+The Constraint comes before Topology: [constraint-domain.md](constraint-domain.md) §2 fixes that order.
 A Field that reads a topology (Derived Field, From = Topology) therefore reads the previous frame's lines.
 
 ## 6. Tests

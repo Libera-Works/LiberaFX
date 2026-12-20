@@ -5,6 +5,10 @@
 add_executable(liberafx_constraint_parity_tests tests/ConstraintParityTests.cpp)
 target_link_libraries(liberafx_constraint_parity_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_constraint_parity_tests COMMAND liberafx_constraint_parity_tests)
+# Constrain Points (#193) on a world of its own: what readers see when the game sends new points, and a reused world.
+add_executable(liberafx_constrained_points_tests tests/ConstrainedPointsTests.cpp)
+target_link_libraries(liberafx_constrained_points_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_constrained_points_tests COMMAND liberafx_constrained_points_tests)
 if(LIBERAFX_BUILD_INTEROP)
     add_executable(liberafx_constraint_tests tests/ConstraintTests.cpp)
     target_link_libraries(liberafx_constraint_tests PRIVATE liberafx_native)

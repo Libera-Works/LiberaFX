@@ -49,6 +49,25 @@ auto ConstrainedPoints::read(const std::uint8_t*& cursor, std::size_t& left) -> 
         invMassColumn >= -1 && restScaleColumn >= -1 && tensionColumn >= -1;
 }
 
+void ConstrainedPoints::hold(PointSetSource& source) noexcept
+{
+    if (!output || source.set == output) return;
+    input = std::move(source.set);
+    source.set = output;
+}
+
+void ConstrainedPoints::restart(PointSetSource& source) noexcept
+{
+    if (output && source.set == output) source.set = input;
+    input.reset();
+    output.reset();
+    position.clear();
+    velocity.clear();
+    core.restart();
+    lastTime = 0;
+    started = false;
+}
+
 auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& library, double time) noexcept -> Result
 {
     using constrained_points_detail::userValue;

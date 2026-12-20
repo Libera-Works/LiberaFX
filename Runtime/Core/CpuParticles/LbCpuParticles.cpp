@@ -474,6 +474,9 @@ auto CpuParticleWorld::publishPointSetCounts(Instance& root) noexcept -> Result
         // Engine meshes arrive between steps; refresh at the last time only swaps in new host meshes.
         if (library.lastTime >= 0)
             if (const auto result = library.refresh(library.lastTime); result != Result::Ok) return result;
+        // #193: the points the host just gave are the Constraint's next input, not what this frame's readers see.
+        for (auto& source : library.sources)
+            if (source->constrained) source->constrained->hold(*source);
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     auto& counts = library.counts;
@@ -1438,8 +1441,17 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
     clear();
     impl_->budgetStopped = false; // #233
-    // #152: the emission totals restart, so do the events counted so far.
-    for (auto& source : impl_->pointSets.sources) source->eventTotal = 0;
+    // The Point Sets start over too: the events counted so far (#152: the emission totals restart), the points particles
+    // and topologies filled, and what a Constraint held (#193).
+    if (impl_->hasPointSets)
+    {
+        try
+        {
+            if (const auto status = impl_->pointSets.restart(); status != Result::Ok) return status;
+            if (impl_->pointSets.gpu) impl_->rebuildGpuData();
+        }
+        catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+    }
     for (auto& pointer : impl_->systems) {
         auto& system=*pointer;
         for (auto& chunk : system.slotChunks) for (auto stage=0u;stage<2;++stage) {
@@ -1477,8 +1489,9 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.droppedSpawns=system.droppedEvents=system.droppedSignals=0;
         // Spawn IDs restart at 1, so the Break lineage must restart too.
         if (system.pathIndex) system.pathIndex->resetLineage();
-        // Constraint links name spawn ids, which restart too; rest lengths live on the particles.
+        // Constraint links name spawn ids, which restart too: a new particle 2 has no link of the old one.
         system.constraints.requested=false;
+        system.constraints.core.restart();
         system.spawnBatch.enabled=static_cast<bool>(system.sharedSpawn);
         system.updateBatch.enabled=static_cast<bool>(system.sharedUpdate);
     }

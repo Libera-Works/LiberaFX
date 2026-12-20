@@ -495,8 +495,26 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (const auto status = readEntry(kind, cursor, left, cursor, left); status != Result::Ok) return status;
     }
-    for (const auto& source : sources) hasConstrained = hasConstrained || source->constrained != nullptr;
+    for (const auto& source : sources) {
+        hasConstrained = hasConstrained || source->constrained != nullptr;
+        if (source->particles || source->topology || source->gpuSource) source->unfilled = source->set;
+    }
     return left == 0 ? refresh(0) : Result::InvalidBinary;
+}
+
+auto PointSetLibrary::restart() -> Result {
+    for (auto& source : sources) {
+        source->eventTotal = 0;
+        if (source->constrained) source->constrained->restart(*source);
+        if (source->topology) libera_ribbon_topology_reset(source->topology);
+        if (!source->unfilled) continue;
+        source->set = source->unfilled;
+        source->raw.reset();
+    }
+    ++revision;
+    // An animated model has the shape of the last life's end: the one at time 0 again.
+    lastTime = -1;
+    return refresh(0);
 }
 
 auto PointSetLibrary::refresh(double time) -> Result {

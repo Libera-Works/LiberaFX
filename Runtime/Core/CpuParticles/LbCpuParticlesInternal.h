@@ -454,6 +454,13 @@ struct ConstraintCore final {
     // Past kMaxLinks the rest are ignored (counted).
     void setLinks(const std::array<std::uint64_t, 2>* pairs, std::size_t pairCount, bool bend) noexcept;
     void clearLinks() noexcept { incoming.clear(); }
+    // Forgets every link's state (rest length, broken): the points' ids start over.
+    void restart() noexcept
+    {
+        incoming.clear();
+        state.clear();
+        ignored = broke = 0;
+    }
     // Prepares `points` points; the caller fills ids, start, end and weight for 0 .. points - 1.
     auto resize(std::size_t points) noexcept -> bool;
     // Merges the links into the state, captures rest lengths from the end positions, solves and fills read
@@ -511,6 +518,12 @@ struct ConstrainedPoints final {
     auto read(const std::uint8_t*& cursor, std::size_t& left) -> bool;
     // After the library's refresh at `time`: takes a rebuilt source set as the new input, steps and replaces source.set.
     auto step(PointSetSource& source, const PointSetLibrary& library, double time) noexcept -> Result;
+    // The host replaced the source's set between two advances: keeps it as the next step's input and gives readers the
+    // constrained points of the last step until then.
+    void hold(PointSetSource& source) noexcept;
+    // A new life of the world (pool reuse): the source's own points again, and no position, velocity, rest length or
+    // broken link of the last life.
+    void restart(PointSetSource& source) noexcept;
 };
 struct System;
 struct Callback final {
@@ -584,6 +597,9 @@ struct PointSetSource final {
     // it again (PointSetLibrary::refresh, textureRevision = the host's texture revision last applied).
     bool engineTextures = false;
     std::shared_ptr<const point_set::PointSet> raw;
+    // The empty set a source starts with when the advances fill it (particles, events, topologies, GPU read-backs), so
+    // a reused world starts with it again (PointSetLibrary::restart). Null for every other source.
+    std::shared_ptr<const point_set::PointSet> unfilled;
     std::uint64_t textureRevision = 0;
     // Runs the Point Attributes rule, sorts and weighs `set` (when the source has them) and makes it the source's set.
     Result adopt(std::shared_ptr<point_set::PointSet> built, const point_rule::Textures* textures)
@@ -630,6 +646,8 @@ struct PointSetLibrary final {
     bool hasConstrained = false; // #193: a source has Constrain Points
     // #193: steps every Constrain Points source after refresh and before the topologies are built.
     Result constrain(double time) noexcept;
+    // Pool reuse: every set, topology, constraint and count as load left them. Meshes and points of the host stay.
+    Result restart();
     const std::shared_ptr<const PointSetMeshes>* meshes = nullptr;
     // #102 the host's Engine Textures (null before the host gives its slot).
     const point_rule::Textures* textures() const noexcept { return meshes && *meshes ? &(*meshes)->textures : nullptr; }

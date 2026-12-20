@@ -24,15 +24,27 @@ struct Fixture {
     std::array<std::uint8_t, 16> id{};
 };
 
-Fixture open(const std::filesystem::path& directory, const char* name)
+std::vector<std::uint8_t> package(const std::filesystem::path& directory, const char* name)
 {
     auto file = std::ifstream(directory / (std::string(name) + ".lfxp"), std::ios::binary);
     LIBERAFX_CHECK(file.good());
-    const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), {});
-    auto idFile = std::ifstream(directory / (std::string(name) + ".id"), std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+std::array<std::uint8_t, 16> systemId(const std::filesystem::path& directory, const char* name)
+{
+    auto file = std::ifstream(directory / (std::string(name) + ".id"), std::ios::binary);
+    auto id = std::array<std::uint8_t, 16>{};
+    file.read(reinterpret_cast<char*>(id.data()), id.size());
+    LIBERAFX_CHECK(file.gcount() == 16);
+    return id;
+}
+
+Fixture open(const std::filesystem::path& directory, const char* name)
+{
+    const auto bytes = package(directory, name);
     auto fixture = Fixture{};
-    idFile.read(reinterpret_cast<char*>(fixture.id.data()), fixture.id.size());
-    LIBERAFX_CHECK(idFile.gcount() == 16);
+    fixture.id = systemId(directory, name);
     LIBERAFX_CHECK(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 64 * 1024 * 1024, 1024, 10000, &fixture.host) == LIBERA_OK);
     LIBERAFX_CHECK(libera_spawnable_host_advance(fixture.host, 0, 0) == LIBERA_OK);
     return fixture;
@@ -96,6 +108,29 @@ void verifyBreak(const std::filesystem::path& directory)
     for (const auto value : positions[1]) LIBERAFX_CHECK(value == 0);
     LIBERAFX_CHECK(libera_spawnable_host_release(fixture.host) == LIBERA_OK);
 }
+
+// An effect from a pool plays like a new one however the last one ended: spawn ids start over, so a link that broke (or
+// the rest length it had) in the last life must not meet the new particles of the same ids.
+void verifyReuse(const std::filesystem::path& directory, const char* name)
+{
+    const auto bytes = package(directory, name);
+    // One host, so the second life gets the first one's.
+    auto options = LiberaSpawnableHostPoolOptions{1, 1, 1024, 10000, 8, 0, 64 * 1024 * 1024, 1};
+    auto pool = LiberaSpawnableHostPoolHandle{};
+    LIBERAFX_CHECK(libera_spawnable_host_pool_create(bytes.data(), bytes.size(), &options, &pool) == LIBERA_OK);
+    auto lives = std::array<std::vector<Positions>, 2>{};
+    for (auto& life : lives) {
+        auto fixture = Fixture{};
+        fixture.id = systemId(directory, name);
+        LIBERAFX_CHECK(libera_spawnable_host_pool_acquire(pool, &fixture.host) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_spawnable_host_advance(fixture.host, 0, 0) == LIBERA_OK);
+        for (auto frame = 1; frame <= 30; ++frame) life.push_back(step(fixture, frame));
+        LIBERAFX_CHECK(life.back().size() == kParticles);
+        LIBERAFX_CHECK(libera_spawnable_host_release(fixture.host) == LIBERA_OK);
+    }
+    LIBERAFX_CHECK(lives[0] == lives[1]);
+    LIBERAFX_CHECK(libera_spawnable_host_pool_release(pool) == LIBERA_OK);
+}
 }
 
 int main(int argc, char** argv)
@@ -107,6 +142,8 @@ int main(int argc, char** argv)
     const auto directory = std::filesystem::path(argv[1]);
     verifyRope(directory);
     verifyBreak(directory);
+    verifyReuse(directory, "constraint-rope");
+    verifyReuse(directory, "constraint-break");
     std::cout << "Constraint Solver runtime checks passed.\n";
     return 0;
 }

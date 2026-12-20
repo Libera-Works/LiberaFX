@@ -1,7 +1,7 @@
 # Constraint as a domain (#193)
 
-Status: contract written 2026-12-15 (stage A). Stage B (CPU) and stage C (GPU, three engines) follow; their
-progress is recorded at the end. The stage 1 solver (#108, `constraints.md`) stays the algorithm; this note
+Status: contract written 2026-12-15 (stage A). Stage B (CPU) and stage C (GPU, three engines) are done but for the
+three parts planned in §11 (2026-12-20, its choices still open); progress is recorded at the end. The stage 1 solver (#108, `constraints.md`) stays the algorithm; this note
 changes **where its inputs come from and what it gives**, so Constraint works on points from any source and
 holds none of another domain's jobs (`.agents/skills/liberafx-new-feature`).
 
@@ -110,6 +110,7 @@ The Collide nodes stay in Update (they are particle forces and responses). For p
 last iteration of every substep re-applies the **pins** (InvMass 0 → source position) and the **collision
 shapes the Constraint lists** (Plane / Sphere / Box with the same parameters as the Collide nodes), so a link
 cannot pull a point through a wall. The shapes are explicit inputs of the Constraint (not read from Update).
+Built so far: Collide Plane. Sphere and Box in the iterations are not built.
 
 ## 6. World and Local (#202)
 
@@ -173,6 +174,115 @@ cannot pull a point through a wall. The shapes are explicit inputs of the Constr
 - **C (GPU + engines):** GPU topology link buffer, GPU solver reading it (the pattern table removed from
   `GpuConstraint.lsl`), parity test, three engines.
 
+## 11. Plan for the open parts (2026-12-20)
+
+Three parts are left of #193. **Choice** marks what the user sees and has not decided yet; the first option is the
+recommended one. Nothing that depends on an open choice is built before the answer.
+
+### 11.1 Link broke: an event when a link breaks
+
+The contract (§2 Gives) already promises an Event Point per broken link. A spark or a snap sound where a rope tears is
+then an ordinary Event Points reader.
+
+**Choice 1 - how the event is picked.**
+- (a, recommended) The **Event Points** card gets a fourth Events value, **Broken links**. The card's source list also
+  offers the Point Sets that have Constrain Points, for this value only. "Deaths and Emit Event" keeps its meaning.
+- (b) A new card **Broken Links** in the Attribute Graph. Clearer name, but a second card that does what Event Points does.
+
+**Choice 2 - what one event point carries.**
+- (a, recommended) Position = the middle of the link; Normal = the direction from the end with the lower id to the other;
+  Color = the mean of both ends; UV0 = (how far it was stretched, as Tension; a random number); UV1 = (rest length; 0).
+  The two point ids are Float attributes `PointA` and `PointB`: the point's place in its strip for a Point Set, the
+  spawn number for a particle (exact up to 16,777,216).
+- (b) The same without the ids (§2 is then changed). Nothing can be looked up from the ids today except by Point Set Sample.
+
+**Choice 3 - the line that is drawn over a broken link.** Today the topology does not know of the break: a snapped
+rope's ribbon still spans the gap.
+- (a, recommended) The Constraint hands its broken links to the topologies it takes links from, and those start a new
+  strip there, so the ribbon tears where the link broke. One frame late, like every later stage. CPU first.
+- (b) Leave the line; the author hides it by other means.
+
+| | |
+| --- | --- |
+| Order in a frame | The link breaks in the Constraint of frame N; event readers see it in frame N + 1, like a death. |
+| Repeats | One event per link. A broken link stays broken while both ends live, so it cannot fire twice. |
+| Order of events | By id pair, not by the iteration that found them: the same on every platform. |
+| CPU | `ConstraintCore` records the pairs of this step; the event recorder writes them. Nothing runs when no card asks. |
+| GPU | Second landing. The end with the lower id owns the link and writes the event into the system's event buffer, which grows by 8 events a particle when the card asks for links. Event Spawn (#212) stays not combinable with Constraints. |
+| Limit | 4096 events a system or Point Set a frame, as today; later ones are dropped and counted. |
+| Errors | Broken links on a source without a Constraint, or with Break Stretch 0: compile error naming both cards. |
+| Engines | CPU: none (Core). GPU: the buffer size and one more binding in each engine. |
+| Tests | Native: one event a link, order, cap, reuse; CPU against GPU on one rope. .NET: card, errors, unchanged bytes when unused. Three engines: the GPU rope that breaks. |
+
+### 11.2 A chain on shared points that a World Field's wind moves
+
+Every chandelier in the level gives its chain's points to one shared name; one effect owns them all, lets the wind move
+them and draws them. Missing today: Constrain Points refuses shared points, and it knows only a constant Gravity.
+
+**Choice 4 - how the wind gets in.**
+- (a, recommended) Constrain Points gets **Field** (none, or a ◇ World Field) and **Field Strength** (1). The Field is read
+  at each owned point where it was at the start of the frame, times Strength, and added to Gravity.
+- (b) A Field pin fed by nodes, so the author can do math on the value. More freedom, but the card needs a graph of its
+  own that runs per point and frame; it can be added later without changing (a).
+
+Point Attributes cannot carry the wind: they are worked out when the set is built, not every frame.
+
+**Choice 5 - what makes one chain end and the next begin.**
+- (a, recommended) Each Point Source in the level is one chain, in the order of its points. A Point Source whose ids have
+  a strip number in the high half gives several chains.
+- (b) A registered attribute (for example `Chain`) names the chain. Works across sources, one more thing to set up.
+
+**Choice 6 - a chandelier is destroyed.**
+- (a, recommended) Its chain disappears from lines and links in that frame. The points still read `Alive` 0 for the 120
+  advances of grace, so a reader can fade something else out.
+- (b) The chain hangs where it was until the grace ends.
+
+| | |
+| --- | --- |
+| Order in a frame | Shared points in → Fields as of the frame start → Constraint → Topology → draw (§2). |
+| State | A point's position and velocity follow the point, not its slot: a slot used again by a new point starts afresh. The published order may change; the chain does not jump. |
+| Pins | `InvMass` as a registered attribute of the shared name: 0 at the hook, which then follows the chandelier. |
+| Limit | 65,536 points, 262,144 links, 16 links a point (§7); a longer shared name is cut and counted as today. |
+| Errors | A ◇ name that does not exist, or a Field with no force (colour only): compile error naming the card. |
+| GPU | Not in this part: GPU particles have no shared points to own. |
+| Engines | None in the runtime (Core); each gets one test scene. |
+| Tests | Native: wind moves the chain, pins follow, remove and add, slot reuse, results independent of publish order. .NET: card and errors. Three engines: the sample with two chandeliers, one removed. |
+| Sample | `CpuSharedChains`: two or more chandeliers, one World Field, one effect. |
+
+### 11.3 Constraint in the World and Local triangles
+
+**Choice 7 - what World and Local mean for a Constraint.**
+- (a, recommended) The points decide: a Constraint on shared points is **World**, one on this effect's own points is
+  **Local**. One effect then sways every chandelier's chains, as §6's example asks. No new runtime.
+- (b) Build §6 in full: the shared world owns the Constraint and publishes its result to every effect. It needs effects to
+  publish their own points first (`shared-point-sets.md` §9), so it would be an issue of its own. (a) does not block it.
+
+**Choice 8 - where the Constraint is edited.**
+- (a, recommended) Constrain Points stays in the Attribute Graph, where the points are. The triangle's Constraint tile shows
+  how many there are and an **Edit** button that opens the Attribute Graph on the card (a list when there are several).
+- (b) A Constraint graph of its own in World and in Local, like Field and Topology. More alike, but a graph that holds one
+  card, and every existing project moves.
+
+Follows from earlier decisions, no question:
+- Arrows Field → Constraint, Topology → Constraint and Constraint → Topology; only used ones are strong (#245).
+- A Constraint Solver inside a particle is not listed at the root, as a particle's Topology Graph is not (#202).
+- The small order text reads Field → the effect step → Constraint → Topology (§2).
+- The Attribute Graph belongs to the root scope, so only the root's Local triangle can show a Constraint.
+
+Editor only: no engine, package or runtime change. Tests: .NET `RootFlow` (counts, arrows, World or Local) and a UI check
+of the tile and its button.
+
+### 11.4 Order of work, each part lands alone
+
+1. Reused worlds and new points (done, see Progress): no choice, wrong results today.
+2. The triangle (choices 7, 8). Editor only.
+3. Broken links on the CPU (choices 1, 2), then the torn line (choice 3).
+4. The shared chain: shared points in Constrain Points (choices 5, 6), then the Field (choice 4), then the sample.
+5. Broken links on the GPU, three engines.
+
+Seen on the way, not planned here: a negative `RestScale` counts as 0 on owned points but as 1 on GPU particles; Sphere
+and Box shapes inside the iterations (§5) are not built.
+
 ## Progress
 
 - 2026-12-15: stage A written.
@@ -190,6 +300,12 @@ cannot pull a point through a wall. The shapes are explicit inputs of the Constr
   Points, GPU (stage C).
 - 2026-12-15: stage B made landable: full .NET suite, past assets re-frozen (rope, cloth) and DirectRubberBand frozen,
   Unreal build + automation, Unity and Godot (77 smokes) green.
+- 2026-12-20: §11 planned. Two faults fixed on the CPU: (1) a world reused for a new instance (a prepared pool, or a
+  Spawnable whose instance ended) kept the last life's Constraint state, so a rubber band began sagged and broken links
+  stayed broken; its Particle, Event and Topology Points also began with the last life's points. `resetForPoolReuse` now
+  puts all of it back as loading left it. (2) In a frame where the game sent new points, that frame's readers saw them
+  unconstrained; they now see the Constraint's last result until it has run. Tests `liberafx_constrained_points_tests`,
+  `liberafx_constraint_tests` (a pool's second life).
 
 ### Stage C plan (landable)
 
