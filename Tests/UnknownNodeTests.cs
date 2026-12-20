@@ -199,7 +199,13 @@ internal static class UnknownNodeTests
             workspace.History.Undo();
             vm.ArrangeNodes();
             _ = vm.CompatibleInputs("slower");
-            _ = vm.Text;
+            foreach (var text in new[] { vm.Text, "@Rotation = 1;" })
+            {
+                var state = GpuParticleEditorService.Apply(workspace, particle, [new() { Action = "text", KernelId = "update", Text = text }]);
+                Require(state.Drafts["update"].Diagnostics.Any(item => item.NodeId == "pulse" && item.Message.Contains("would delete")) &&
+                    state.Drafts["update"].Text == text, "Applying a text keeps the node, and the text as a draft.");
+                workspace.History.Undo();
+            }
             Dispatcher.UIThread.RunJobs();
             Require(Compact(Saved(Reopened(), particle)) == original, "Undo and Arrange keep it.");
         }

@@ -777,6 +777,9 @@ public static class GpuParticleEditorService
             var text = edit.Text ?? "";
             try
             {
+                // #320: the text has no word for such a node, so applying it would delete what is being kept.
+                if (k.Nodes.FirstOrDefault(item => GpuOperatorNames.IsMissing(item.Op)) is { } kept)
+                    throw new GpuValidationException([new("MissingOperator", $"The text is not applied: it would delete node '{kept.Id}'. {GpuOperatorNames.MissingProblem(kept.Op)}", k.Id, kept.Id)]);
                 DslLoweringOptions? maps = null;
                 try
                 {

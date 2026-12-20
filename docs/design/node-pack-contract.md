@@ -226,7 +226,8 @@ How A is built:
   with the same band as an unknown effect node and shows no settings, since nobody knows what they mean. The log says it once on opening.
 - `GpuCompiler.Validate` reports `MissingOperator`; `UnknownNodes.RequireNone` stops the conversion and lists all of them (the text
   shows eight). It looks only when this process has read such a name, so other conversions pay nothing.
-- The text view of a kernel with such a node stays empty: the language has no word for it.
+- The text view of a kernel with such a node stays empty: the language has no word for it. A text is not applied to it (it stays a
+  draft with the reason), because that would delete the node.
 - A saved node may have at most 64 inputs and 64 values.
 
 The messages (editor: on the node and in its diagnostics; command line: the same text and a failed exit code). The second and the
