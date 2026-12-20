@@ -216,6 +216,19 @@ def conflict_at_submit(world: World) -> None:
     world.is_state(conflict=first)
 
 
+def conflict_of_stacked_work(world: World) -> None:
+    """The queue: one that has nothing to do with it, the one it conflicts with, the one it is stacked on."""
+    world.change('apart', {'features/a.txt': BETTER})
+    world.change('rival', {'features/b.txt': 'rival\n'})
+    world.change('base', {'shared.txt': 'first\ntwo\nthree\n'})
+    world.change('top', {'shared.txt': 'second\ntwo\nthree\n', 'features/b.txt': BETTER}, 'base')
+    apart, rival, base = map(world.submit, ('apart', 'rival', 'base'))
+    refused = world.ci('submit', '--commit', 'top', '--batch', BATCH)
+    check(refused.code == 1 and f'CONFLICT with waiting request {rival} (rival' in refused.text and 'features/b.txt' in refused.text,
+          f'of {apart}, {rival} and {base} it names {rival} and the file: {refused.text}')
+    check('shared.txt' not in refused.text, f'the file of the request below is no conflict: {refused.text}')
+
+
 def green_lands_after_review(world: World) -> None:
     world.change('one', {'features/a.txt': BETTER})
     two = world.change('two', {'features/b.txt': BETTER})
@@ -828,7 +841,7 @@ def the_scripts_change(world: World) -> None:
 
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
-    conflict_at_submit, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, a_file_in_no_feature, the_check_breaks,
+    conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, a_file_in_no_feature, the_check_breaks,
     a_gap_that_shows_late, retest_affected_only, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing,

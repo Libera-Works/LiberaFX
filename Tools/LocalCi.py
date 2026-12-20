@@ -105,15 +105,17 @@ def refuse_conflicts(ci: Ci, new: dict, stacked: list[dict]) -> None:
             if found.request is new:
                 return f'{found.why}. Nothing was queued.'
         return ''
-    if why := conflict([below for below in stacked if below['state'] in ('waiting', 'testing')]):
+    below_it = [below['id'] for below in stacked if below['state'] in ('waiting', 'testing')]
+    if why := conflict([below for below in stacked if below['id'] in below_it]):
         raise Refused(f'CONFLICT with {tip.text}: {why} Rebase and hand in again.')
     before = [other for other in ci.requests('waiting', 'testing')
               if other['kind'] == 'land' and other['branch'] == new['branch'] and not ci.taken_back(other['id'])]
     if not conflict(before):
         return
-    # The first request it does not go with is the one to talk about.
+    # The first request it does not go with is the one to talk about. The ones it is stacked on are there from the start: without
+    # them its own commits fit nowhere, and the first request of the queue would get the blame.
     for count, other in enumerate(before, 1):
-        if why := conflict(before[:count]):
+        if other['id'] not in below_it and (why := conflict([each for place, each in enumerate(before) if place < count or each['id'] in below_it])):
             raise Refused(f"CONFLICT with waiting request {other['id']} ({other['by']} {other['note']}): {why} "
                           f"Stack this work on commit {git.short(other['commit'])}, or hand it in after that one has landed.")
 
