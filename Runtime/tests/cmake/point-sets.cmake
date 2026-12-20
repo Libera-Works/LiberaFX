@@ -9,3 +9,15 @@ add_test(NAME liberafx_point_set_basis_tests COMMAND liberafx_point_set_basis_te
 add_executable(liberafx_gpu_point_set_tests tests/GpuPointSetSourceTests.cpp)
 target_link_libraries(liberafx_gpu_point_set_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_point_set_tests COMMAND liberafx_gpu_point_set_tests)
+# The Point Sets of an effect from a pool (#193).
+add_executable(liberafx_point_set_reuse_tests tests/PointSetReuseTests.cpp)
+target_link_libraries(liberafx_point_set_reuse_tests PRIVATE liberafx_native)
+target_compile_features(liberafx_point_set_reuse_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_point_set_reuse_tests COMMAND liberafx_point_set_reuse_tests
+        "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/point-set")
+else()
+    add_test(NAME liberafx_point_set_reuse_tests COMMAND liberafx_point_set_reuse_tests)
+endif()
+set_tests_properties(liberafx_point_set_reuse_tests PROPERTIES SKIP_RETURN_CODE 77)
+liberafx_fixture_tests(liberafx_point_set_reuse_tests)
