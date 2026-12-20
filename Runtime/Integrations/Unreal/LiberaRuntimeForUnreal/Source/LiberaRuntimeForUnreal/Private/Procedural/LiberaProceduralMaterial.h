@@ -6,7 +6,10 @@ class UTexture2D;
 namespace LiberaProceduralMaterial
 {
     UTexture2D* WhiteTexture();
-UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool particle = false);
+// The master of a surface without particles (metaballs), or of a ribbon: its vertices carry UV1 = (value row, place along the
+// segment) and UV2, UV3 = the exact colour, its parameter RibbonValueTexels the texels of a row of ParticleValues (0: the
+// material reads none), RibbonRepeat 1 for the Tile U mappings (docs/design/ribbon-materials.md, LiberaRibbonMaterial.ush).
+UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon = false);
 // The master of a sprite quad instance (docs/design/sprite-materials.md): particle colour, age, lifetime,
 // random and index come from the instance custom data (0-3, 16, 18, 19, 20); the custom attribute blocks
 // from the ParticleValues texture when ParticleValuesEnabled is 1 (CPU particles with material links). A model's custom

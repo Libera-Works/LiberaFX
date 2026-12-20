@@ -44,6 +44,7 @@
 #include "ShaderCompiler.h"
 #include "ShaderCore.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectIterator.h"
 
 #if WITH_EDITOR
 namespace LiberaMaterialParameterPixels
@@ -163,11 +164,19 @@ UMaterial* Material(EShow show)
     return material;
 }
 
+int32 ProceduralTextures()
+{
+    auto count = 0;
+    for (TObjectIterator<UTextureRenderTarget2D> texture; texture; ++texture) count += texture->GetOuter() == GetTransientPackage();
+    return count;
+}
+
 struct FShown
 {
     TArray<FFloat16Color> Pixels;
     int32 CustomDataFloats = 0, Batches = 0, Members = 0, Materials = 0;
     uint64 ParameterDispatches = 0;
+    int32 Textures = 0; // made by the effects for evaluated procedural textures (FLiberaProceduralGpu)
     FMatrix HostToEffect = FMatrix::Identity;
 };
 
@@ -177,7 +186,7 @@ const FVector kLbPlaces[kLbEffects]{{0, -300, 0}, {0, -100, 40}, {0, 120, -30}, 
 constexpr double kLbDistance = 1600, kLbCentreHeight = 150;
 
 bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown,
-    TFunction<void(UWorld*)> stage = {})
+    TFunction<void(UWorld*)> stage = {}, int32 frames = 165)
 {
     auto bytes = TArray<uint8>{};
     auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
@@ -202,6 +211,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     if (stage) stage(world);
     CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
     const auto materialsBefore = LiberaSharedMaterials::Count();
+    const auto texturesBefore = ProceduralTextures();
     const auto dispatchesBefore = LiberaGpuInstanceParameterDispatches();
     auto effects = TArray<ULiberaSpawnableComponent*>{};
     ON_SCOPE_EXIT { for (auto* effect : effects) effect->Stop(); FlushRenderingCommands(); };
@@ -260,7 +270,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         world->SendAllEndOfFrameUpdates();
         FlushRenderingCommands();
     };
-    for (auto frame = 0; frame < 165; ++frame)
+    for (auto frame = 0; frame < frames; ++frame)
     {
         step(1.0f / 60);
         if (frame % 20 == 0) view->CaptureScene();
@@ -273,6 +283,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         view->CaptureScene();
         FlushRenderingCommands();
     }
+    shown.Textures = ProceduralTextures() - texturesBefore;
     shown.ParameterDispatches = LiberaGpuInstanceParameterDispatches() - dispatchesBefore;
     shown.HostToEffect = effects[0]->EffectToHostMatrix().Inverse();
     test.TestTrue(*FString::Printf(TEXT("%s: the effects started at the world's origin"), name), effects[1]->EffectOriginHost().IsNearlyZero());
@@ -281,7 +292,9 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     {
         auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
         effect->GetNativePrimitiveSortInfo(primitives);
-        if (!stage) test.TestEqual(*FString::Printf(TEXT("%s: one primitive draws an effect"), name), primitives.Num(), 1);
+        // A particle ribbon's effect has a Sprite card of size zero too.
+        const auto ribbon = FString(name).StartsWith(TEXT("ribbon")) && !FString(name).Contains(TEXT("direct"));
+        if (!stage) test.TestEqual(*FString::Printf(TEXT("%s: primitives that draw an effect"), name), primitives.Num(), ribbon ? 2 : 1);
         for (const auto& primitive : primitives) shown.CustomDataFloats = FMath::Max(shown.CustomDataFloats, primitive.CustomDataFloats);
     }
     const auto read = target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(shown.Pixels) &&
@@ -567,6 +580,99 @@ bool FLiberaParticleValuesPixelTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+// #341: a Procedural Material on a ribbon runs in the strip's pixels and reads the particles the ribbon joins: normalized age and
+// Custom 0 change evenly between two particles, the random value is one per segment, a trail keeps the values its points were laid
+// with, Particle Color is the strip's colour, and Tile shows U from 0 to 1 in every repeat. No texture is made for the material.
+// Fixtures: Tests/MaterialParameterFixtures.Ribbons.cs.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRibbonMaterialPixelTest, "Libera.Render.MaterialParameters.Ribbons",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto unused = TStrongObjectPtr<UMaterial>(NewMaterial());
+    const auto extent = kLbDistance * FMath::Tan(FMath::DegreesToRadians(15.0));
+    for (const auto* package : {TEXT("values-cpu-chain"), TEXT("values-gpu-chain"), TEXT("values-cpu-trail"), TEXT("values-gpu-trail"),
+             TEXT("color-cpu-trail"), TEXT("color-gpu-trail"), TEXT("tile-cpu-chain"), TEXT("tile-gpu-chain"), TEXT("tile-direct-ribbon")})
+    {
+        auto shown = FShown{};
+        const auto name = FString(TEXT("ribbon ")) + package;
+        if (!Show(*this, FPaths::Combine(directory, FString(package) + TEXT(".lfxp")), unused.Get(), *name, shown, {}, 225)) continue; // three particles live
+        TestEqual(*(name + TEXT(": no texture is made for the material")), shown.Textures, 0);
+        const auto color = name.Contains(TEXT("color")), tile = name.Contains(TEXT("tile"));
+        const auto trail = name.Contains(TEXT("trail")), direct = name.Contains(TEXT("direct"));
+        auto lit = 0, wrong = 0;
+        auto first = FString{};
+        auto randoms = TMap<TPair<int32, int32>, float>{}; // of each segment between two particles, or of each trail
+        TMap<int32, float> along[kLbEffects]; // pixel along the ribbon -> U near its middle
+        for (auto index = 0; index < shown.Pixels.Num(); ++index)
+        {
+            const auto& pixel = shown.Pixels[index];
+            const auto value = FVector(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat());
+            if (value.X + value.Y + value.Z < 0.02) continue;
+            ++lit;
+            const auto right = ((index % kLbSize + 0.5) / kLbSize * 2 - 1) * extent;
+            const auto up = kLbCentreHeight + (1 - (index / kLbSize + 0.5) / kLbSize * 2) * extent;
+            auto effect = 0;
+            for (auto candidate = 1; candidate < kLbEffects; ++candidate)
+                if (FMath::Abs(kLbPlaces[candidate].Y + (direct ? 50 : 0) - right) < FMath::Abs(kLbPlaces[effect].Y + (direct ? 50 : 0) - right)) effect = candidate;
+            const auto height = (up - kLbPlaces[effect].Z) / 100; // metres over the effect
+            auto good = true;
+            if (color) good = value.Equals(FVector(1, 1, 1), 0.004);
+            else if (tile)
+            {
+                good = value.X > -0.001 && value.X < 1.001 && value.Y > -0.001 && value.Y < 1.001 && FMath::Abs(value.Z) < 0.005;
+                const auto across = direct ? height : (right - kLbPlaces[effect].Y) / 100;
+                if (FMath::Abs(across) < 0.018) along[effect].FindOrAdd(direct ? index % kLbSize : index / kLbSize) = value.X;
+            }
+            else
+            {
+                const auto birth = 3.75 - height; // of the particle that is, or would be, at this height
+                const auto shownBirth = value.Z * 10;
+                good = FMath::Abs(value.X * 4 - height) < 0.04 &&
+                    (trail ? FMath::Abs(shownBirth - FMath::RoundToDouble(shownBirth)) < 0.06 : FMath::Abs(shownBirth - birth) < 0.06);
+                // At a particle: the one or the other segment.
+                if (good && (trail || FMath::Abs(birth - FMath::RoundToDouble(birth)) > 0.08))
+                {
+                    const auto piece = trail ? FMath::RoundToInt32(shownBirth) : FMath::FloorToInt32(birth);
+                    good = FMath::Abs(value.Y - randoms.FindOrAdd({effect, piece}, float(value.Y))) < 0.002;
+                }
+            }
+            if (!good && wrong++ == 0)
+                first = FString::Printf(TEXT("pixel %d, %d (%.3f m high) shows %s"), index % kLbSize, index / kLbSize, height, *value.ToString());
+        }
+        AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d wrong"), *name, lit, wrong));
+        TestTrue(*FString::Printf(TEXT("%s: the ribbons are drawn (%d pixels)"), *name, lit), lit > 300);
+        TestEqual(*FString::Printf(TEXT("%s: every pixel shows its place's values (%s)"), *name, *first), wrong, 0);
+        if (!color && !tile)
+        {
+            auto distinct = TSet<int32>{};
+            for (const auto& item : randoms) distinct.Add(FMath::RoundToInt32(item.Value * 500));
+            TestTrue(*FString::Printf(TEXT("%s: each segment has the random value of a particle (%d)"), *name, distinct.Num()), distinct.Num() >= (trail ? 3 : 2));
+        }
+        for (auto effect = 0; effect < kLbEffects && tile; ++effect)
+        {
+            auto& row = along[effect];
+            row.KeySort(TLess<int32>());
+            auto values = TArray<float>{};
+            row.GenerateValueArray(values);
+            const auto step = extent * 2 / kLbSize / 25; // of U, a pixel
+            auto wraps = 0, uneven = 0;
+            for (auto index = 1; index < values.Num(); ++index)
+            {
+                const auto change = FMath::Abs(values[index] - values[index - 1]);
+                if (change > 0.5f) ++wraps;
+                else if (FMath::Abs(change - step) > 0.006) ++uneven;
+            }
+            TestTrue(*FString::Printf(TEXT("%s: U repeats every 0.25 m (effect %d: %d pixels, %d repeats, %d uneven steps)"), *name, effect, values.Num(),
+                wraps, uneven), wraps >= 3 && wraps >= FMath::FloorToInt32(values.Num() * step) - 1 && uneven <= 2);
+        }
+    }
+    return !HasAnyErrors();
+}
+
 // #342: only the material decides how a draw blends. Every renderer draws green with an opaque, a masked, an alpha and an
 // additive Engine Material, and with a Procedural Material of each blend (#343), between a blue backdrop and a red plane that
 // adds its colour after everything else. Opaque and masked hide the plane (they write depth), the others show it through; a
@@ -603,11 +709,9 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
             const auto text = FString(renderer);
             const auto closed = text.EndsWith(TEXT("model")) || text.EndsWith(TEXT("metaball"));
             if (!kind.Open && !text.EndsWith(TEXT("model"))) continue;
-            // Until #341 the procedural ribbons are textured strips: the GPU's is drawn in a pass a scene colour capture does
-            // not see, the CPU's always blends as alpha.
-            if (text.EndsWith(TEXT("ribbon")) && kind.Package[0]) continue;
             if (closed && !kind.Closed) continue;
             const auto cut = kind.Name == FString(TEXT("procedural cut"));
+            if (cut && text.EndsWith(TEXT("ribbon"))) continue; // no fixture: masked covers them
             const auto width = text.StartsWith(TEXT("direct")) ? 100.0f : 40.0f; // a sprite's
             const auto name = text + TEXT(", ") + kind.Name;
             auto shown = FShown{};
@@ -634,6 +738,7 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
                 if (wrong++ == 0) first = FString::Printf(TEXT("pixel %d, %d shows %s"), index % kLbSize, index / kLbSize, *value.ToString());
             }
             AddInfo(FString::Printf(TEXT("%s: %d pixels, %d wrong"), *name, drawn, wrong));
+            TestEqual(*(name + TEXT(": no texture is made for a material")), shown.Textures, 0); // #341
             TestTrue(*FString::Printf(TEXT("%s: the effects draw (%d pixels)"), *name, drawn), drawn > 20);
             // #343: opacity rises with U; pixels below the cutoff 0.25 are left out, the others are there.
             auto seen = 0;

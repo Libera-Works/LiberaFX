@@ -131,7 +131,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             // #285: a ribbon that depends on the view has one strip per view while several views draw it, else one per LOD
             // Fade its views see when its material reads it (quality-lod.md §8.2.9). A slot is one texture for every view.
             // #254: a ribbon no view draws keeps its Trail history and topology but builds no strip.
-            const auto materialFades = lodEntry != liberafx::levels::kLbNoLevels && lod && plane->ReadsLodFade();
+            const auto materialFades = lodEntry != liberafx::levels::kLbNoLevels && lod && (planeDef.proceduralMaterial.IsEmpty()
+                ? plane->ReadsLodFade() : instance->Procedural && instance->Procedural->ReadsLodFade(planeDef.proceduralMaterial));
             if (materialFades) LiberaLodViews::MarkFades(lod, lodEntry);
             const auto builds = ShouldBuildDraw(*instance, planeDef.nodeId, 8u | (uint32(planeIndex) << 8), -1000.0f, true,
                 lodEntry);
@@ -159,17 +160,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 const LiberaDrawViews::FScopedView view(views, 0);
                 if (!readCamera(ribbonCamera)) return false;
             }
-            if (instance->Procedural &&
-                (!planeDef.proceduralMaterial.IsEmpty() || !planeDef.proceduralTexture.IsEmpty()))
-            {
-                const auto& procId = !planeDef.proceduralMaterial.IsEmpty()
-                    ? planeDef.proceduralMaterial
-                    : planeDef.proceduralTexture;
-                if (auto* procTexture = instance->Procedural->GetResourceTexture(procId))
-                {
-                    plane->SetTexture(procTexture, FName(TEXT("Texture")));
-                }
-            }
+            if (instance->Procedural && !planeDef.proceduralMaterial.IsEmpty())
+                instance->Procedural->BindMaterial(planeDef.proceduralMaterial, plane->Material());
+            else if (instance->Procedural && !planeDef.proceduralTexture.IsEmpty())
+                if (auto* procedural = instance->Procedural->GetResourceTexture(planeDef.proceduralTexture))
+                    plane->SetTexture(procedural, FName(TEXT("Texture")));
             plane->Finish = finish;
             if (!plane->Update(time - instance->Started, transform, ribbonCamera,
                 [this, &instance](const uint8* source, double* output, uint8& width) -> LiberaResult
@@ -209,6 +204,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                         : Owner.ReadCpuParticleBatch(instance->Container, scopeId, plane->ParticleSystem(), first, snapshots, nullptr, capacity, count);
                     written = static_cast<uint32>(count);
                     return static_cast<LiberaResult>(result);
+                },
+                [this, &instance, &planeDef](uint32 first, float* output, uint32 capacity, uint32& written) -> LiberaResult
+                {
+                    return static_cast<LiberaResult>(Owner.ReadRibbonParticleValues(instance->Container,
+                        instance->Container.IsValid() ? instance->Id : 0, planeDef.native, first, output, capacity, written));
                 },
                 [this, &instance, &plane](std::vector<uint64_t>& pairs) -> LiberaResult
                 {

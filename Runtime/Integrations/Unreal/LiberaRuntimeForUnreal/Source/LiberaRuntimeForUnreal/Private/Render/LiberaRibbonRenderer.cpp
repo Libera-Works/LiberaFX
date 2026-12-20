@@ -98,9 +98,9 @@ bool FLiberaRibbonRenderer::Create(ULiberaSpawnableComponent& owner,
     const auto hasParameter = parameters.ContainsByPredicate([textureParameter](const FMaterialParameterInfo& item) {
         return item.Name == textureParameter && item.Association == GlobalParameter && item.Index == INDEX_NONE;
     });
-    const bool hasHostMaterial = !definition.hostMaterialPath.IsEmpty();
+    const bool hasOwnMaterial = !definition.hostMaterialPath.IsEmpty() || !definition.proceduralMaterial.IsEmpty();
     if (!material || !liberafx::ribbon_adapter::validate(definition.native) ||
-        (!hasHostMaterial && (!texture || textureParameter.IsNone() || !hasParameter)))
+        (!hasOwnMaterial && (!texture || textureParameter.IsNone() || !hasParameter)))
     {
         error = TEXT("Ribbon requires a compatible material and texture binding.");
         return false;
@@ -116,7 +116,16 @@ bool FLiberaRibbonRenderer::Create(ULiberaSpawnableComponent& owner,
     {
         dynamic->SetTextureParameterValue(textureParameter, texture);
     }
+    if (!definition.proceduralMaterial.IsEmpty())
+    {
+        const auto mode = definition.native.options.uvMode;
+        dynamic->SetScalarParameterValue(TEXT("RibbonRepeat"),
+            mode == LIBERA_RIBBON_UV_TILE || mode == LIBERA_RIBBON_UV_TILE_WORLD ? 1.0f : 0.0f);
+        dynamic->SetScalarParameterValue(TEXT("RibbonValueTexels"),
+            renderer->Valued() ? float(sizeof(LiberaParticleMaterialValues) / sizeof(FVector4f)) : 0.0f);
+    }
     renderer->materialInstance_.Reset(dynamic);
+    renderer->values_.Material = dynamic;
     // #88: the host's topology backend; ComputeOnly runs a CPU particle topology on the GPU topology kernels.
     if (definition.native.particles && owner.GetTopologyBackendInUse() == ELiberaTopologyBackend::ComputeOnly)
     {
@@ -218,11 +227,26 @@ bool FLiberaRibbonRenderer::UpdateGroups(ULiberaSpawnableComponent& owner, const
         }
         const auto* vertices = perView ? variant.Mesh.vertices.data() : geometry_.vertices().data();
         const auto* indices = perView ? variant.Mesh.indices.data() : geometry_.indices().data();
+        const auto& rows = perView ? variant.Mesh.material : geometry_.materialRows();
         if (!Upload(*variant.Primitive, variant.Buffers, variant.Next, vertices, indices,
-                perView ? variant.Mesh.counts : geometry_.counts(), worldTransform, error))
+                perView ? variant.Mesh.counts : geometry_.counts(), worldTransform, error, rows, perView && Valued() ? values_.Add(rows) : 0))
             return false;
     }
+    if (Valued() && !LiberaCpuParticleRendering::UploadMaterialValues(values_))
+    {
+        error = TEXT("Could not store the Ribbon's particle values.");
+        return false;
+    }
     return true;
+}
+
+int32 FLiberaRibbonRenderer::FValues::Add(const liberafx::ribbon_adapter::MaterialRows& rows)
+{
+    const auto first = ParticleValues.Num();
+    ExtraCount = rows.values.empty() && first ? ExtraCount : rows.extraCount; // the same for every view
+    ParticleValues.Append(rows.values.data(), static_cast<int32>(rows.values.size()));
+    ExtraValues.Append(rows.extra.data(), static_cast<int32>(rows.extra.size()));
+    return first;
 }
 
 void FLiberaRibbonRenderer::SetTexture(UTexture* texture, FName textureParameter)
@@ -270,6 +294,7 @@ bool FLiberaRibbonRenderer::NativeCamera(const FTransform& worldTransform, const
 bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform,
     const FLiberaRibbonCamera& view, const FLiberaRibbonRead& read,
     FLiberaRibbonHistoryScope& history, FString& error, const FLiberaRibbonParticleRead& readParticles,
+    const FLiberaRibbonValueRead& readValues,
     const FLiberaRibbonBrokenRead& readBrokenLinks)
 {
     check(IsInGameThread());
@@ -286,6 +311,10 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
         ? liberafx::ribbon_adapter::ReadParticles([&readParticles](std::uint32_t first, LiberaCpuParticleSnapshot* output,
             std::uint32_t capacity, std::uint32_t& written) -> LiberaResult { return readParticles(first, output, capacity, written); })
         : liberafx::ribbon_adapter::ReadParticles{};
+    const auto valueReader = Valued() && readValues
+        ? liberafx::ribbon_adapter::ReadParticleValues([&readValues](std::uint32_t first, float* output,
+            std::uint32_t capacity, std::uint32_t& written) -> LiberaResult { return readValues(first, output, capacity, written); })
+        : liberafx::ribbon_adapter::ReadParticleValues{};
     const auto brokenReader = readBrokenLinks
         ? liberafx::ribbon_adapter::ReadBrokenLinks([&readBrokenLinks](std::vector<std::uint64_t>& pairs) -> LiberaResult { return readBrokenLinks(pairs); })
         : liberafx::ribbon_adapter::ReadBrokenLinks{};
@@ -294,7 +323,7 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     ReadLiberaQualitySnapshot(GFrameCounter, quality);
     quality.finish = Finish; // #290
     geometry_.setQuality(quality);
-    const auto result = geometry_.update(definition_.native, history, reader, time, camera, particleReader, {}, brokenReader);
+    const auto result = geometry_.update(definition_.native, history, reader, time, camera, particleReader, valueReader, brokenReader);
     // #88: say once when a ComputeOnly topology runs on the CPU, and why.
     if (const auto fallback = geometry_.topologyStatus().fallback; fallback != lastTopologyFallback_)
     {
@@ -340,14 +369,18 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
                     static_cast<float>(values[2]), static_cast<float>(values[3])));
         }
     }
+    values_.ParticleValues.Reset();
+    values_.ExtraValues.Reset();
+    const auto& rows = geometry_.materialRows();
     return Upload(*primitive_, geometryUploadBuffers_, nextGeometryUploadBuffer_, geometry_.vertices().data(),
-        geometry_.indices().data(), geometry_.counts(), worldTransform, error);
+        geometry_.indices().data(), geometry_.counts(), worldTransform, error, rows, Valued() ? values_.Add(rows) : 0);
 }
 
 bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
     const LiberaSpriteVertex* vertices, const uint32* indices, LiberaRibbonCounts counts, const FTransform& worldTransform,
-    FString& error)
+    FString& error, const liberafx::ribbon_adapter::MaterialRows& rows, int32 firstRow)
 {
+    const auto valued = !rows.rows.empty() && rows.rows.size() >= SIZE_T(counts.vertices) * 2;
     auto& upload = buffers[next];
     if (!upload.Fence.IsFenceComplete())
     {
@@ -374,7 +407,8 @@ bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeo
         vertex.b = FMath::Clamp(vertex.b, 0.f, 1.f);
         vertex.a = FMath::Clamp(vertex.a, 0.f, 1.f);
         const auto pair = index & ~1u;
-        const auto other = pair + 2 < counts.vertices ? pair + 2 : pair - 2;
+        // With value rows every quad has four vertices of its own (A left, A right, B left, B right).
+        const auto other = (valued ? pair % 4 == 0 : pair + 2 < counts.vertices) ? pair + 2 : pair - 2;
         const auto& left = vertices[pair];
         const auto& right = vertices[pair + 1];
         const auto& neighbor = vertices[other];
@@ -396,6 +430,7 @@ bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeo
         }
         auto& out = upload.Vertices.Emplace_GetRef(FVector3f(vertex.x, vertex.y, vertex.z), tangent, normal,
             FVector2f(vertex.u, vertex.v), FLinearColor(vertex.r, vertex.g, vertex.b, vertex.a).ToFColor(false));
+        if (valued) out.TextureCoordinate[1] = FVector2f(rows.rows[index * 2] + float(firstRow), rows.rows[index * 2 + 1]);
         out.TextureCoordinate[kLbRibbonColorUV] = FVector2f(hdr.R, hdr.G);
         out.TextureCoordinate[kLbRibbonColorUV + 1] = FVector2f(hdr.B, hdr.A);
     }

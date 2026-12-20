@@ -24,6 +24,7 @@ public:
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWBuffer<uint>, LiberaMetaballColors)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWBuffer<uint>, LiberaMetaballIndirectArgs)
         SHADER_PARAMETER(uint32, LiberaMetaballMaxVertices)
+        SHADER_PARAMETER(uint32, LiberaMetaballUvChannels)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -54,14 +55,15 @@ public:
 
 struct FLiberaGpuMetaballSurface::FState
 {
-    explicit FState(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices)
-        : Factory(featureLevel, "LiberaGpuMetaball"), MaxVertices(maxVertices) {}
+    FState(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices, uint32 uvChannels)
+        : Factory(featureLevel, "LiberaGpuMetaball"), MaxVertices(maxVertices), UvChannels(uvChannels) {}
     FLiberaGpuMetaballVertexBuffer Positions, Tangents, TexCoords, Colors;
     TRefCountPtr<FRDGPooledBuffer> Args;
     TRefCountPtr<FRDGPooledBuffer> TriTable;
     FRawStaticIndexBuffer Indices;
     FLocalVertexFactory Factory;
     const uint32 MaxVertices;
+    const uint32 UvChannels; // 1 or 4
     // Render thread: set once the factory and its buffers are initialized (after the first write).
     bool bReady = false;
 
@@ -79,9 +81,15 @@ struct FLiberaGpuMetaballSurface::FState
         data.TangentBasisComponents[0] = FVertexStreamComponent(&Tangents, 0, 8, VET_PackedNormal, EVertexStreamUsage::ManualFetch);
         data.TangentBasisComponents[1] = FVertexStreamComponent(&Tangents, 4, 8, VET_PackedNormal, EVertexStreamUsage::ManualFetch);
         data.TangentsSRV = Tangents.View;
-        data.TextureCoordinates.Add(FVertexStreamComponent(&TexCoords, 0, sizeof(FVector2f), VET_Float2, EVertexStreamUsage::ManualFetch));
+        const auto uvStride = UvChannels * static_cast<uint32>(sizeof(FVector2f));
+        if (UvChannels == 1)
+            data.TextureCoordinates.Add(FVertexStreamComponent(&TexCoords, 0, uvStride, VET_Float2, EVertexStreamUsage::ManualFetch));
+        else // two channels a stream, as FStaticMeshVertexBuffer binds them
+            for (auto channel = 0u; channel < UvChannels; channel += 2)
+                data.TextureCoordinates.Add(FVertexStreamComponent(&TexCoords, channel * sizeof(FVector2f), uvStride, VET_Float4,
+                    EVertexStreamUsage::ManualFetch));
         data.TextureCoordinatesSRV = TexCoords.View;
-        data.NumTexCoords = 1;
+        data.NumTexCoords = static_cast<int32>(UvChannels);
         data.LightMapCoordinateIndex = 0;
         data.ColorComponent = FVertexStreamComponent(&Colors, 0, sizeof(FColor), VET_Color, EVertexStreamUsage::ManualFetch);
         data.ColorComponentsSRV = Colors.View;

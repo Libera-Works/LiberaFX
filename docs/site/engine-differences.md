@@ -21,7 +21,6 @@ checked in all three engines.
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | GPU Metaball Renderer with an Engine Material | ? | ? | △ |
 | [GPU particle ribbon](ribbon-renderer.md#ribbons-of-gpu-particles) with an Engine Material | ✓ | ✓ | △ |
-| [Procedural Material on a ribbon](ribbon-renderer.md#procedural-material), drawn in the ribbon's own pixels | ✗ | ✓ | ✓ |
 | [Particle values](draw.md) → a Procedural Material on a GPU Sprite card: Custom 0 to 2 and your own attributes | ✗ | ✓ | ✓ |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
@@ -152,7 +151,8 @@ checked in all three engines.
   material,
   unlit or translucent only (emissive to RGB, opacity to A; a lit opaque
   material, such as an engine mesh's default, draws nothing there, logged
-  once); GPU particle Ribbons are still skipped (logged once).
+  once); GPU particle Ribbons without a material are still skipped (logged
+  once).
   Unity draws them into the slot with their own material (the slot blend is
   set on a material copy through its blend properties). Godot draws Model,
   Metaball and Ribbon renderers and Engine Material sprites into their slot
@@ -170,7 +170,7 @@ checked in all three engines.
   the owner that contains the renderer's bounds (Unity shifts it 1 mm per
   stack place toward each camera): culling stays correct but is looser when
   particles move far from the owner. In Unreal a Ribbon renderer of GPU particles
-  draws after the scene's translucency, outside the order.
+  without a material draws after the scene's translucency, outside the order.
 * **Point Texture with an engine texture:** each engine sends the image's
   rows in the order its own UVs use (Unreal and Godot: top row at v = 0;
   Unity: bottom row at v = 0), so on an engine mesh the colours land where
@@ -241,14 +241,7 @@ with its masked edge at the same place. Differences:
 
 * **Shadows:** a Procedural Material casts none, in any engine. The one model that casts shadows is a Unity GPU Model Renderer's with
   an Engine Material: its material decides, as before.
-* **Unreal, CPU and GPU ribbons:** an Opaque or Masked Procedural Material is drawn as Alpha until ribbons draw the material itself (#341).
 * **Unity, built-in pipeline:** they do not appear in the camera's depth texture, so a soft particle in front of them does not fade on them.
-
-## Procedural Materials on ribbons {#ribbon-materials}
-
-Unity and Godot run the material in the ribbon's pixels (CPU, GPU and Direct ribbons, #341). Unreal still draws it into a texture and
-puts that on the ribbon, so there every particle value is 0, Depth Fade and Camera Fade do nothing, LOD Fade is fully shown, and a
-fine pattern is as sharp as the texture.
 
 ## Units {#units}
 

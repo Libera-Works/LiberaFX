@@ -533,7 +533,15 @@ float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint
     uint scalar=uint(particle.index)*context.extraCount+channel;
     uint texel=scalar/4u;
     float raw=extraTexture.Load(int3(texel%context.extraWidth,texel/context.extraWidth,0))[scalar%4u];
+#if LIBERA_RIBBON_MATERIAL
+    // #341: index is the row the ribbon's segment starts at, view.w the place along it (LiberaRibbonMaterial.ush).
+    scalar+=context.extraCount;
+    texel=scalar/4u;
+    float next=extraTexture.Load(int3(texel%context.extraWidth,texel/context.extraWidth,0))[scalar%4u];
+    return lerp(ParticleCustomDecode(raw,kind),ParticleCustomDecode(next,kind),particle.view.w);
+#else
     return ParticleCustomDecode(raw,kind);
+#endif
 #endif
 }
 #define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleMaterialCustom(particle,channel,kind,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler)

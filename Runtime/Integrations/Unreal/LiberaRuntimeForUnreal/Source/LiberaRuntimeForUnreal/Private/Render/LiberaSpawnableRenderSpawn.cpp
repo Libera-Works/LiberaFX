@@ -144,17 +144,8 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         // Effect world -> host world: the effect basis only.
         const auto transform = FTransform(Owner.EffectToWorldMatrix()); // #144 stage 5: relative to O
         auto* texture = plane.Texture.Get();
-        if (instance->Procedural &&
-            (!plane.Definition.proceduralMaterial.IsEmpty() || !plane.Definition.proceduralTexture.IsEmpty()))
-        {
-            const auto& procId = !plane.Definition.proceduralMaterial.IsEmpty()
-                ? plane.Definition.proceduralMaterial
-                : plane.Definition.proceduralTexture;
-            if (auto* procTexture = instance->Procedural->GetResourceTexture(procId))
-            {
-                texture = procTexture;
-            }
-        }
+        if (instance->Procedural && !plane.Definition.proceduralTexture.IsEmpty())
+            if (auto* procedural = instance->Procedural->GetResourceTexture(plane.Definition.proceduralTexture)) texture = procedural;
         for (const auto& binding : instance->Definition->GeneratedDrawTextures)
         {
             if (binding.NodeId == plane.Definition.nodeId && binding.bMainTexture)
@@ -174,6 +165,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         {
             return Fail(error);
         }
+        if (instance->Procedural) instance->Procedural->BindMaterial(plane.Definition.proceduralMaterial, renderer->Material());
         for (const auto& hostTex : plane.HostTextures)
         {
             renderer->SetTexture(hostTex.Value.Get(), hostTex.Key);

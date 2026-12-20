@@ -243,20 +243,27 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
 bool FLiberaSpawnableRenderState::FImpl::ReadGpuTopologyMaterial(const liberafx::gpu_payload::TopologyDraw& draw,
     int32 gpuIndex, int32 topologyIndex, FDefinition& definition)
 {
-    if (draw.publishOnly || !draw.surface()) return true; // never drawn, or the strip pass over white
-    if (draw.material == "builtin:procedural-material")
-    {
-        if (!draw.proceduralMaterial) return Fail(TEXT("A procedural GPU ribbon needs its Procedural Material."));
-        definition.GpuTopologyTextures.Add({gpuIndex, topologyIndex, IdText(*draw.proceduralMaterial)});
-        return true;
-    }
-    // An Engine Material: the strips draw as a surface with it (Core checked: exactly one material, slot 0).
+    if (draw.publishOnly || !draw.surface()) return true; // never drawn, or the strip pass in white
+    // The strips draw as a surface with the material: a Procedural Material (#341) or an Engine Material (Core checked:
+    // exactly one material, slot 0).
     auto entry = FDefinition::FGpuModel{};
     if (!ReadPlacement(draw.target, draw.bounds, definition, entry.Placement)) return false;
     entry.GpuIndex = gpuIndex;
     entry.ViewDependent = draw.viewDependent; // #285
     entry.bRibbonSurface = true;
     entry.TopologyIndex = topologyIndex;
+    if (draw.material == "builtin:procedural-material")
+    {
+        if (!draw.proceduralMaterial) return Fail(TEXT("A procedural GPU ribbon needs its Procedural Material."));
+        entry.bRibbonRepeat = draw.uvMode == LIBERA_RIBBON_UV_TILE || draw.uvMode == LIBERA_RIBBON_UV_TILE_WORLD;
+        entry.Sprite.ProceduralMaterial = IdText(*draw.proceduralMaterial);
+        auto error = FString{};
+        const auto surface = LiberaProcedural::Surface(definition.Procedural, entry.Sprite.ProceduralMaterial);
+        entry.Sprite.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error, true));
+        if (!entry.Sprite.Material.IsValid()) return Fail(error);
+        definition.GpuModels.Add(MoveTemp(entry));
+        return true;
+    }
     if (!ReadEngineMaterial(draw.materials, draw.textures, draw.inputs, false, entry.Sprite.SpriteMaterial)) return false;
     entry.Sprite.Material.Reset(entry.Sprite.SpriteMaterial.Materials[0].Get());
     entry.Sprite.bCustomMaterial = true;
@@ -287,8 +294,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 definition.GpuProceduralMaterials.FindOrAdd(id).Add(Text(renderer.flowId), IdText(*renderer.proceduralMaterial));
             if (!ReadGpuRenderer(renderer, gpuIndex, definition)) return false;
         }
-        // #112: a GPU Ribbon Renderer under a Render Texture target is not drawn yet (its global-shader pass has no slot
-        // path, #132 remaining): the program does not get it. #140: a publish-only topology is never drawn, so it stays;
+        // #112: a GPU Ribbon Renderer without a material under a Render Texture target is not drawn yet (its global-shader pass
+        // has no slot path, #132 remaining): the program does not get it; with a material it draws as a model does. #140: a publish-only topology is never drawn, so it stays;
         // the pointSetPublishes entries follow the kept draws' new indices.
         auto kept = std::vector<lbgpu::TopologyDraw>{};
         auto keptIndex = std::vector<std::uint32_t>(program.topologyDraws.size(), lbgpu::kLbNoTopologyDraw);
@@ -297,7 +304,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             auto& draw = program.topologyDraws[index];
             auto targetSlot = FName{};
             if (!ReadRenderTarget(draw.target, targetSlot)) return false;
-            if (draw.publishOnly || !SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Renderer")))
+            if (draw.publishOnly || draw.surface() || !SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Renderer without a material")))
             {
                 keptIndex[index] = static_cast<std::uint32_t>(kept.size());
                 kept.push_back(std::move(draw));
@@ -324,7 +331,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         for (const auto& draw : asset->GetTopologyDraws())
         {
             const auto points = uint64(draw.PointCapacity(asset->GetCapacity()));
-            topologyBytes += points * 52 + 64 + (draw.Rule == 1 ? uint64(asset->GetCapacity()) * (draw.TrailPoints * 48ull + 16) : 16);
+            // #341: the value rows behind the points, their copy for the material and those of the trail points.
+            topologyBytes += points * (52 + draw.ValueRows * 32ull) + 64 +
+                (draw.Rule == 1 ? uint64(asset->GetCapacity()) * (draw.TrailPoints * (3ull + draw.ValueRows) * 16 + 16) : 16);
         }
         // W6-3: the cell table and its readback ring (GpuFieldReadback.OwnedBytes).
         if (asset->GetFieldSource().IsSource()) topologyBytes += (16 + uint64(asset->GetFieldSource().Slots) * 20) * 4;
@@ -626,6 +635,16 @@ ULiberaGpuEffectRuntime* LiberaSpawnableRender::GpuModelRuntime(const FInstance&
     return nullptr;
 }
 
+// The surface a GPU metaball's or ribbon's compute writes.
+TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> LiberaSpawnableRender::MakeGpuSurface(const FDefinition::FGpuModel& model,
+    const ULiberaGpuEffectRuntime& runtime, ERHIFeatureLevel::Type featureLevel)
+{
+    return MakeShared<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(featureLevel,
+        uint32(model.bRibbonSurface ? runtime.GetTopologySurfaceMaxVertices(model.TopologyIndex)
+            : runtime.GetMetaballMaxVertices(model.FlowId)),
+        model.bRibbonSurface && !model.Sprite.ProceduralMaterial.IsEmpty() ? 4u : 1u); // #341: the master's UV1 to UV3
+}
+
 bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
 {
     for (const auto& model : instance.Definition->GpuModels)
@@ -657,9 +676,12 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             auto* material = MakeMetaballMaterial(model.Sprite);
             auto* world = Owner.GetWorld();
             if (!material || !world || !world->Scene) return Fail(TEXT("Could not create a GPU surface material."));
-            auto surface = MakeShared<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(world->Scene->GetFeatureLevel(),
-                uint32(model.bRibbonSurface ? runtime->GetTopologySurfaceMaxVertices(model.TopologyIndex)
-                    : runtime->GetMetaballMaxVertices(model.FlowId)));
+            auto surface = MakeGpuSurface(model, *runtime, world->Scene->GetFeatureLevel());
+            if (model.bRibbonSurface && !model.Sprite.ProceduralMaterial.IsEmpty())
+            {
+                material->SetScalarParameterValue(TEXT("RibbonRepeat"), model.bRibbonRepeat ? 1.0f : 0.0f);
+                material->SetScalarParameterValue(TEXT("RibbonValueTexels"), float(runtime->GetTopologyValueRows(model.TopologyIndex)));
+            }
             auto primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
             primitive->Placement = InstancePlacement(model.Placement, instance);
             // #144 stage 5: the surface vertices are relative to the instance origin O.

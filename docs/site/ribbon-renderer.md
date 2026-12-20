@@ -107,8 +107,6 @@ The material runs in the ribbon's own pixels, as on a sprite or a model, and its
 - A **Point List** and a **Point History** have no particles: the ages, Particle Life, Particle Seed and Particle Param are 0. A ribbon of a Field has the ages; Particle Seed and Particle Param are 0.
 - **Particle values → Material** on the Ribbon card of a CPU or GPU Particle picks which particle value feeds each **Particle Param**, as on a Sprite card. A ribbon of GPU particles takes the built-in attributes and Custom 0 to 2, not your own named ones. A Particle Param that is not linked is 0, unless a Set Material node of the CPU Particle writes its name.
 
-Unreal still draws the material into a texture first; see [Engine differences](engine-differences.md#ribbon-materials).
-
 ## Settings
 
 | Setting | Default | Meaning |

@@ -9,6 +9,7 @@
 #include "liberafx/LbHostSignalContext.h"
 #include "LiberaDrawPlacement.h"
 #include "Gpu/LiberaGpuTopologyCompute.h"
+#include "LiberaMaterialValues.h"
 
 class AActor;
 class UTexture;
@@ -40,6 +41,9 @@ struct FLiberaRibbonGroup
 };
 // Reads live particles of the draw's CPU particle system in its own scope (W3-2 particle source).
 using FLiberaRibbonParticleRead = TFunction<LiberaResult(uint32 first, LiberaCpuParticleSnapshot* output, uint32 capacity, uint32& written)>;
+
+// #341: the rows of particle values its Procedural Material reads, in the same order (liberafx::ribbon_adapter::ReadParticleValues).
+using FLiberaRibbonValueRead = TFunction<LiberaResult(uint32 first, float* output, uint32 capacity, uint32& written)>;
 
 // #193: the links a Constraint broke in the draw's particles or Point Set, two point ids a link; the ribbon tears there.
 using FLiberaRibbonBrokenRead = TFunction<LiberaResult(std::vector<uint64_t>& pairs)>;
@@ -85,7 +89,10 @@ public:
         const FLiberaRibbonRead& read,
         FLiberaRibbonHistoryScope& history, FString& error,
         const FLiberaRibbonParticleRead& readParticles = FLiberaRibbonParticleRead(),
+        const FLiberaRibbonValueRead& readValues = FLiberaRibbonValueRead(),
         const FLiberaRibbonBrokenRead& readBrokenLinks = FLiberaRibbonBrokenRead());
+    // Its own material instance; a Procedural Material's program is bound to it every update (FLiberaProceduralScope).
+    UMaterialInstanceDynamic* Material() const { return materialInstance_.Get(); }
     bool UsesParticles() const { return definition_.native.particles; }
     // W4: >= 0 when the draw reads what a Field captured (index in the effect's Field table).
     int32 Field() const { return definition_.native.field; }
@@ -124,7 +131,19 @@ private:
         FString& error) const;
     static bool Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
         const LiberaSpriteVertex* vertices, const uint32* indices, LiberaRibbonCounts counts, const FTransform& worldTransform,
-        FString& error);
+        FString& error, const liberafx::ribbon_adapter::MaterialRows& rows, int32 firstRow);
+    // #341: the value rows of every view's strip, one after the other, in the textures its material reads.
+    struct FValues
+    {
+        TArray<LiberaParticleMaterialValues> ParticleValues;
+        TArray<float> ExtraValues;
+        uint32 ExtraCount = 0;
+        TStrongObjectPtr<UTexture2D> ParticleValuesTexture, ExtraTexture;
+        UMaterialInstanceDynamic* Material = nullptr;
+        // Returns the row the strip's own rows start at.
+        int32 Add(const liberafx::ribbon_adapter::MaterialRows& rows);
+    } values_;
+    bool Valued() const { return definition_.native.valueFloats() != 0; }
     struct FVariant
     {
         FGeometryUploadBuffer Buffers[2]; // destroyed after the primitive, like the main one's

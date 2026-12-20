@@ -50,9 +50,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuFadeVariant(FInstance& instanc
         auto* material = instance.GpuSpriteMaterials.IsValidIndex(index) ? instance.GpuSpriteMaterials[index].Get() : nullptr;
         auto* world = Owner.GetWorld();
         if (!material || !world || !world->Scene) return Fail(TEXT("Could not create a GPU surface for a LOD Fade group."));
-        out.Surface = MakeShared<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(world->Scene->GetFeatureLevel(),
-            uint32(model.bRibbonSurface ? runtime->GetTopologySurfaceMaxVertices(model.TopologyIndex)
-                : runtime->GetMetaballMaxVertices(model.FlowId)));
+        out.Surface = MakeGpuSurface(model, *runtime, world->Scene->GetFeatureLevel());
         out.SurfacePrimitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
         out.SurfacePrimitive->Placement = placement;
         const auto origin = FTransform(Owner.EffectOriginHost());
@@ -127,12 +125,6 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
     const auto visible = actor && !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
     for (const auto& instance : Instances)
     {
-        // #181: GPU ribbons with a Procedural Material sample its texture (white until the scope has one).
-        for (const auto& texture : instance->Definition->GpuTopologyTextures)
-            if (auto* runtime = GpuModelRuntime(*instance, texture.GpuIndex))
-                runtime->SetTopologyTexture(texture.TopologyIndex, instance->Procedural
-                    ? instance->Procedural->GetResourceTexture(texture.ProceduralMaterial) : nullptr,
-                    LiberaProcedural::Surface(instance->Definition->Procedural, texture.ProceduralMaterial).Blend);
         if (!instance->GpuModels.IsEmpty()) readCamera(instance->Definition->RenderView);
         for (auto index = 0; index < instance->GpuModels.Num(); ++index)
         {
@@ -173,11 +165,16 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     if (!CreateGpuProceduralModel(*instance, index, mesh)) continue;
                 }
             }
-            if ((model.bSprite || model.bMetaball || !model.ProceduralModel.IsEmpty()) && !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
+            if ((model.bSprite || model.bMetaball || model.bRibbonSurface || !model.ProceduralModel.IsEmpty()) &&
+                !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
                 instance->GpuSpriteMaterials.IsValidIndex(index) && instance->GpuSpriteMaterials[index].IsValid())
             {
                 auto* material = instance->GpuSpriteMaterials[index].Get();
                 instance->Procedural->BindMaterial(model.Sprite.ProceduralMaterial, material);
+                // #341: a GPU program that started again has a new texture.
+                if (auto* runtime = model.bRibbonSurface ? GpuModelRuntime(*instance, model.GpuIndex) : nullptr)
+                    if (auto* values = runtime->GetTopologyValues(model.TopologyIndex))
+                        material->SetTextureParameterValue(TEXT("ParticleValues"), values);
             }
             // #133: Fixed bounds follow the owner, Camera bounds (#128) the drawing camera; the CPU never measures GPU geometry.
             if (primitive) primitive->RefreshBounds();

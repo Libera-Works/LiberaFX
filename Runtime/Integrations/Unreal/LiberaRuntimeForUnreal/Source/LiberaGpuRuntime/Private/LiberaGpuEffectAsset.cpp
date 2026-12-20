@@ -290,7 +290,8 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     for (const auto& source : program.topologyDraws)
     {
         auto draw = TopologyDraw(source);
-        draw.bSurface = source.material == "builtin:engine-material";
+        draw.bSurface = !source.publishOnly && source.surface();
+        draw.ValueRows = draw.bSurface ? source.valueRows : 0u;
         draw.SurfaceVertices = draw.bSurface ? source.surfaceVertices(program.capacity) : 0u;
         newTopologyDraws.Add(MoveTemp(draw));
     }

@@ -20,9 +20,11 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialRenderProxy.h"
 #include "MaterialShared.h"
+#include "MeshBuilderOneFrameResources.h"
 #include "Misc/EngineVersionComparison.h"
 #include "PrimitiveSceneProxy.h"
 #include "PrimitiveSceneProxyDesc.h"
+#include "PrimitiveUniformShaderParametersBuilder.h"
 #include "RenderCommandFence.h"
 #include "SceneInterface.h"
 #include "SceneManagement.h"
@@ -41,6 +43,8 @@ public:
         : FPrimitiveSceneProxy(description), ProceduralGeometry(MoveTemp(proceduralGeometry)),
           ExactMaterialFailure(std::move(exactMaterialFailure)), GpuSurface(MoveTemp(gpuSurface))
     {
+        // A CPU ribbon's FDynamicMeshBuilder::GetMeshElement records on the render thread's command list.
+        bSupportsParallelGDME = ProceduralGeometry.IsValid() || GpuSurface.IsValid();
         MaterialProxy = material.GetRenderProxy();
 #if UE_VERSION_OLDER_THAN(5, 7, 0)
         MaterialRelevance = material.GetRelevance_Concurrent(GetScene().GetFeatureLevel());
@@ -93,9 +97,16 @@ public:
                 builder.ReserveVertices(Vertices.Num());
                 builder.AddVertices(Vertices);
                 builder.AddTriangles(Indices);
+                // #341: with the proxy's own parameters: GetMesh leaves out the Custom Primitive Data, and with it LOD Fade.
+                auto parameters = FPrimitiveUniformShaderParametersBuilder{};
+                BuildUniformShaderParameters(parameters);
+                parameters.ReceivesDecals(false);
+                auto& mesh = collector.AllocateMesh();
                 // #342: its sides are the material's (no "disable backface culling").
-                builder.GetMesh(GetLocalToWorld(), MaterialProxy, SDPG_World, false, false,
-                    viewIndex, collector);
+                builder.GetMeshElement(parameters.Build(), MaterialProxy, SDPG_World, false, viewIndex,
+                    collector.AllocateOneFrameResource<FMeshBuilderOneFrameResources>(), mesh);
+                mesh.bCanApplyViewModeOverrides = false;
+                collector.AddMesh(viewIndex, mesh);
             }
             if (bRenderTargetSlot) SlotCapture.End(*views[viewIndex], collector, viewIndex, begun);
         }

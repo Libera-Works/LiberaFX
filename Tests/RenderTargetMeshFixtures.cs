@@ -12,6 +12,7 @@ namespace LiberaFx.Tests;
 //   cpu-engine-distortion.lfxp    the default CPU particle whose sprite draws with an Engine Material (EngineMaterialPath)
 //   direct-metaball-distortion.lfxp the DirectMetaball sample (one 0.65 m droplet) moved to (1, 2, 3), built-in surface
 //   gpu-metaball-distortion.lfxp  a GPU particle drawn by a GPU Metaball Renderer, built-in surface
+//   gpu-ribbon-distortion.lfxp    a GPU particle's trail with a Procedural Material, its UV (U, V, 0) (#341, Unreal)
 // Every renderer sits under the Distortion slot only, so nothing may reach the scene colour.
 public static class RenderTargetMeshFixtures
 {
@@ -20,7 +21,7 @@ public static class RenderTargetMeshFixtures
 
     public static readonly string[] Files =
         ["direct-model-distortion.lfxp", "gpu-model-distortion.lfxp", "direct-ribbon-distortion.lfxp", "cpu-engine-distortion.lfxp",
-         "direct-metaball-distortion.lfxp", "gpu-metaball-distortion.lfxp"];
+         "direct-metaball-distortion.lfxp", "gpu-metaball-distortion.lfxp", "gpu-ribbon-distortion.lfxp"];
 
     public static void Write(string directory)
     {
@@ -37,6 +38,8 @@ public static class RenderTargetMeshFixtures
         Save(Files[4], DirectMetaball());
         var metaball = MetaballRendererTests.GpuSample(out var metaballNode);
         Save(Files[5], Replace(metaball, metaballNode.Id, node => Targeted(node, GpuRenderGraph.IsRenderer)));
+        var trail = MaterialParameterFixtures.RibbonGraph("gpu", "TopologyTrail", MaterialParameterFixtures.Pixel(0));
+        Save(Files[6], Replace(trail, trail.Nodes.Single(node => TopologyLayer.IsGpuParticleProducer(node.Kind)).Id, node => Targeted(node, kind => kind == RibbonRendererSchema.GpuKind)));
         foreach (var file in Files)
             if (new FileInfo(Path.Combine(directory, file)).Length == 0) throw new InvalidOperationException($"{file} was not written.");
     }

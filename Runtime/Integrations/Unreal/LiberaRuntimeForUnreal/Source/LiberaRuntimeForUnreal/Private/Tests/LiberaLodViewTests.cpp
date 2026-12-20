@@ -47,6 +47,7 @@
 //  - #249 quality-lod-fade.lfxp and quality-lod-fade-gpu.lfxp (§8.2.9; the Procedural Material reads it): two views near the sprite both see red; one moves to 30 m and starts its
 //    LOD transition window (fading out: yellow) while the other still sees it fully (red): each view its own LOD Fade.
 //    #300 quality-lod-fade-model.lfxp: the same with a Procedural Model, whose copies for the two values use one material.
+//    #341 quality-lod-fade-{cpu,gpu,direct}-ribbon.lfxp: the same on a CPU, a GPU and a Direct ribbon.
 //  - #254/#258 quality-lod-skip-cpu-trail.lfxp / quality-lod-skip-gpu-trail.lfxp: a Trail ribbon no view draws builds no
 //    strip (CPU: listed off, built frames stand still) and shows its whole trail on the first frame back.
 //  - #231 quality-stop-gpu.lfxp: a GPU Particle set to Stop and off on Low: no particle alive on Low, and the first
@@ -279,7 +280,8 @@ bool FLiberaLodViewTest::RunTest(const FString&)
 
     // #249, #285 (§8.2.9) per-view LOD Fade: one view fades the sprite out while the other shows it fully. A Procedural
     // Material's LOD Fade operation reads the value of each group's primitive, for CPU and GPU sprites.
-    for (const auto* fixture : {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-gpu.lfxp"), TEXT("quality-lod-fade-model.lfxp")})
+    for (const auto* fixture : {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-gpu.lfxp"), TEXT("quality-lod-fade-model.lfxp"),
+            TEXT("quality-lod-fade-cpu-ribbon.lfxp"), TEXT("quality-lod-fade-gpu-ribbon.lfxp"), TEXT("quality-lod-fade-direct-ribbon.lfxp")})
     {
         TArray<uint8> fadeBytes;
         if (!TestTrue(*FString::Printf(TEXT("Read %s"), fixture),
@@ -298,9 +300,10 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             view->GetOwner()->SetActorLocation(origin + FVector(-metres * 100, 0, 0));
             view->FOVAngle = static_cast<float>(FMath::RadiansToDegrees(2 * FMath::Atan(2.2 / metres)));
         };
+        if (FString(fixture).Contains(TEXT("-ribbon"))) tick(150); // #341: two particles joined
         place(farView, 6);
-        const auto nearBoth = read(nearView, TEXT("fade-near-both"));
-        const auto otherBoth = read(farView, TEXT("fade-other-near"));
+        const auto nearBoth = read(nearView, FPaths::GetBaseFilename(fixture) + TEXT("-near-both"));
+        const auto otherBoth = read(farView, FPaths::GetBaseFilename(fixture) + TEXT("-other-near"));
         const auto summary = [](const TMap<FString, int32>& counts)
         {
             return FString::Printf(TEXT("red %d, yellow %d"), counts.FindRef(TEXT("red")), counts.FindRef(TEXT("yellow")));
@@ -313,8 +316,8 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         farView->CaptureScene();
         nearView->CaptureScene();
         FlushRenderingCommands();
-        const auto fading = read(farView, TEXT("fade-far-fading"));
-        const auto shown = read(nearView, TEXT("fade-near-shown"));
+        const auto fading = read(farView, FPaths::GetBaseFilename(fixture) + TEXT("-far-fading"));
+        const auto shown = read(nearView, FPaths::GetBaseFilename(fixture) + TEXT("-near-shown"));
         AddInfo(FString(fixture) + TEXT(" far fading: ") + summary(fading) + TEXT("; near shown: ") + summary(shown));
         TestTrue(*(FString(fixture) + TEXT(": ") + TEXT("30 m view inside the window: fading out (yellow)")), fading.FindRef(TEXT("yellow")) > 20 &&
             fading.FindRef(TEXT("red")) == 0);
@@ -469,7 +472,8 @@ bool FLiberaLodFadeMaterialTest::RunTest(const FString&)
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, call);
     material->UpdateCachedExpressionData();
     TestTrue(TEXT("A material with the function reads LOD Fade"), LiberaMaterialLodFade::Reads(material));
-    for (const auto blend : {liberafx::procedural_adapter::Blend::Alpha, liberafx::procedural_adapter::Blend::Additive})
+    using EProceduralBlend = liberafx::procedural_adapter::Blend;
+    for (const auto blend : {EProceduralBlend::Alpha, EProceduralBlend::Additive, EProceduralBlend::Opaque, EProceduralBlend::Masked})
     {
         for (const auto doubleSided : {false, true})
         {
@@ -478,8 +482,12 @@ bool FLiberaLodFadeMaterialTest::RunTest(const FString&)
             TestTrue(TEXT("The procedural master has the lanes"), LiberaMaterialLodFade::Reads(master));
         }
         for (const auto doubleSided : {false, true})
-            for (const auto particle : {false, true})
-                TestNotNull(TEXT("Procedural master"), LiberaProceduralMaterial::Resolve(blend, doubleSided, error, particle));
+            for (const auto ribbon : {false, true})
+            {
+                auto* master = LiberaProceduralMaterial::Resolve(blend, doubleSided, error, ribbon);
+                if (!TestNotNull(*(TEXT("Procedural master: ") + error), master)) return false;
+                if (ribbon) TestTrue(TEXT("The ribbon master has the lanes"), LiberaMaterialLodFade::Reads(master));
+            }
     }
     TestFalse(TEXT("The built-in sprite material does not read LOD Fade"),
         LiberaMaterialLodFade::Reads(LiberaSpriteMaterials::Default(false, error)));

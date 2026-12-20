@@ -1,6 +1,6 @@
 # Procedural Materials on ribbons
 
-Issue #341. Status: design, 2026-12-20. Related: [shared materials](shared-materials.md) (#300), model particle values
+Issue #341. Status: built in Unity, Godot and Unreal, 2026-12-20. Related: [shared materials](shared-materials.md) (#300), model particle values
 (#337), GPU ribbon materials (#181).
 
 ## 1. Decision
@@ -172,11 +172,11 @@ Ribbons follow the material in every cell. The bold cells are gaps of sprites an
 | Part | Work | Size (lines, about) |
 |---|---|---|
 | Core | table, rows and unshared vertices in the topology and adapter, C calls, `particleValues`, tests | 600 |
-| Converter | material parameters linked to particle values on CPU and GPU Ribbon cards, with the first engine: without a link a GPU ribbon's material cannot read Custom at all. On an engine that still bakes, a linked parameter is 0, as an unlinked one is | 60 |
+| Converter | material parameters linked to particle values on CPU and GPU Ribbon cards, with the first engine: without a link a GPU ribbon's material cannot read Custom at all | 60 |
 | Shared shaders | `RibbonMaterialValues.lsl`, `RibbonParticleRows.lsl` (a GPU particle's row), rows in `GpuTopology` / `GpuTopologyCustom`, `uv0.zw` in `GpuTopologySurface` | 150 |
 | Unity | `LiberaProcedural.shader` gets a ribbon variant (both pipelines) that reads the table; CPU ribbon uploads it; GPU ribbon goes through `LiberaGpuTopologySurface`; `SetTexture` path removed | 300 |
 | Godot | a ribbon shader from the procedural material shader; CPU ribbon mesh with `UV2` and the table as a texture; GPU ribbon in the strip shader; `applyProceduralSettings` / `topology_texture` path removed | 350 |
-| Unreal | `M_Procedural_Particle_*` (made for ribbons, used by none) become `M_Procedural_Ribbon_*`: exact colour from UV2/UV3, `row` and `t` from UV1; CPU upload; GPU surface with the copy kernel; `GetResourceTexture` use removed. Four masters saved by Unreal 5.8 | 450 |
+| Unreal | `M_Procedural_Particle_*` (made for ribbons, used by none) become `M_Procedural_Ribbon_*`: exact colour from UV2/UV3, `row` and `t` from UV1; CPU upload; GPU surface with the copy kernel; `GetResourceTexture` use removed. Eight masters (alpha, additive, opaque, masked; one- and two-sided) saved by Unreal 5.8 | 450 |
 
 **Order.** (1) Core and shared shaders: they add, no picture changes. (2) Unity and the converter part, (3) Godot, (4) Unreal, each whole
 (CPU, GPU and Direct together) in a request of its own, so no engine ever has both ways; the engines do not depend on each

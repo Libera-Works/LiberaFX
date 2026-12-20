@@ -40,7 +40,11 @@ public static partial class DrawOrderTests
     /// <summary>#300 quality-lod-fade-model.lfxp: the same material and window on a Direct Draw of a Procedural Model.</summary>
     public const string QualityLodFadeModelFixture = "quality-lod-fade-model.lfxp";
 
-    private static GraphNodeSnapshot FadeMaterial()
+    /// <summary>#341 quality-lod-fade-{cpu,gpu,direct}-ribbon.lfxp: the same material and window on Ribbon cards (particles
+    /// joined by birth, one a second: two seconds draw a metre; or a Point List).</summary>
+    public const string QualityLodFadeRibbonFixtures = "quality-lod-fade-{0}-ribbon.lfxp";
+
+    private static ProceduralRecipe FadeRecipe()
     {
         static ProceduralPixelOperation Pixel(uint kind, uint a = 0, uint b = 0, float value = 0)
         {
@@ -49,14 +53,15 @@ public static partial class DrawOrderTests
             return operation;
         }
         // 1: LOD Fade, 2: its direction, 3: zero, 4: −direction.
-        var recipe = ProceduralResourceSchema.Default("ProceduralMaterial") with
+        return ProceduralResourceSchema.Default("ProceduralMaterial") with
         {
             Operations = [Pixel(ProceduralResourceSchema.LodFadeKind), Pixel(28, 1, 0, 2), Pixel(1), Pixel(19, 3, 2)],
             OutputRegister = 4,
             OutputChannels = [new() { Constant = 1 }, new() { Register = 4 }, new() { Constant = 0 }, new() { Constant = 1 }]
         };
-        return ProceduralPixelGraph.WithRecipe(MakeFadeNode("ProceduralMaterial"), recipe);
     }
+
+    private static GraphNodeSnapshot FadeMaterial() => ProceduralPixelGraph.WithRecipe(MakeFadeNode("ProceduralMaterial"), FadeRecipe());
 
     private static string MaterialPin(GraphNodeSnapshot holder, Func<GraphNodeKind, bool> isRenderer) =>
         RendererInputs.OuterPin(holder.ChildGraph, holder.ChildGraph!.Nodes.Single(node => isRenderer(node.Kind)).Id,
@@ -126,6 +131,11 @@ public static partial class DrawOrderTests
         var pixels = FadeMaterial();
         WriteFadeFixture(directory, QualityLodFadeFixture, new GraphSnapshot([owner, pixels, draw],
             [new(owner.Id, draw.Id, "drawMatrix", "value"), new(pixels.Id, draw.Id, MaterialPin(draw, DrawOrder.IsRenderer), "value")]));
+
+        foreach (var engine in new[] { "cpu", "gpu", "direct" })
+            WriteFadeFixture(directory, string.Format(QualityLodFadeRibbonFixtures, engine),
+                MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", FadeRecipe(),
+                    FadeValue(DrawLevels.RendererParameterId, "string", "[[0],[0],[0],[0],[0]]")));
 
         var box = MakeFadeNode("ProceduralModel");
         var modelChild = DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin);

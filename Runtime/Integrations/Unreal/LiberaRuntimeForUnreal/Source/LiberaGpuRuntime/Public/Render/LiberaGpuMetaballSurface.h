@@ -14,8 +14,9 @@ class FMaterialRenderProxy;
 class LIBERAGPURUNTIME_API FLiberaGpuMetaballSurface final
 {
 public:
-    // maxVertices: liberafx::metaball::GpuVertexBudget of the renderer's max grid resolution.
-    FLiberaGpuMetaballSurface(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices);
+    // maxVertices: liberafx::metaball::GpuVertexBudget of the renderer's max grid resolution. uvChannels: 1, or 4 for a ribbon
+    // with a Procedural Material (#341): UV1 the segment's first value row and the place along it, UV2 and UV3 the exact colour.
+    FLiberaGpuMetaballSurface(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices, uint32 uvChannels = 1);
     ~FLiberaGpuMetaballSurface();
     FLiberaGpuMetaballSurface(const FLiberaGpuMetaballSurface&) = delete;
     FLiberaGpuMetaballSurface& operator=(const FLiberaGpuMetaballSurface&) = delete;

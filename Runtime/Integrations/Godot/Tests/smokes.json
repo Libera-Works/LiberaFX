@@ -852,6 +852,18 @@
           "to": "quality-lod-fade-gpu.lfxp"
         },
         {
+          "from": "draw-order/quality-lod-fade-cpu-ribbon.lfxp",
+          "to": "quality-lod-fade-cpu-ribbon.lfxp"
+        },
+        {
+          "from": "draw-order/quality-lod-fade-gpu-ribbon.lfxp",
+          "to": "quality-lod-fade-gpu-ribbon.lfxp"
+        },
+        {
+          "from": "draw-order/quality-lod-fade-direct-ribbon.lfxp",
+          "to": "quality-lod-fade-direct-ribbon.lfxp"
+        },
+        {
           "from": "draw-order/quality-lod-skip-cpu-trail.lfxp",
           "to": "quality-lod-skip-cpu-trail.lfxp"
         },

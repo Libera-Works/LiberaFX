@@ -19,10 +19,11 @@ StructuredBuffer<LiberaMetaballVertex> LiberaMetaballVertices;
 StructuredBuffer<uint> LiberaMetaballDrawArgs;
 RWBuffer<float> LiberaMetaballPositions;   // 3 floats a vertex (PositionComponentSRV, PF_R32_FLOAT)
 RWBuffer<uint> LiberaMetaballTangents;     // TangentX, TangentZ as SNORM8x4 (TangentsSRV, PF_R8G8B8A8_SNORM)
-RWBuffer<float> LiberaMetaballTexCoords;   // 2 floats a vertex (TextureCoordinatesSRV, PF_G32R32F)
+RWBuffer<float> LiberaMetaballTexCoords;   // 2 floats a channel and vertex (TextureCoordinatesSRV, PF_G32R32F)
 RWBuffer<uint> LiberaMetaballColors;       // FColor bytes B, G, R, A (ColorComponentsSRV, PF_R8G8B8A8)
 RWBuffer<uint> LiberaMetaballIndirectArgs; // FRHIDrawIndexedIndirectParameters
 uint LiberaMetaballMaxVertices;
+uint LiberaMetaballUvChannels; // 1, or 4 for a ribbon's Procedural Material (#341): UV1 = uv0.zw, UV2 = (r, g), UV3 = (b, a)
 
 uint LiberaMetaballPackSnorm(float4 value)
 {
@@ -72,7 +73,17 @@ void WriteVertices(uint3 id : SV_DispatchThreadID)
     LiberaMetaballPositions[id.x * 3u + 2u] = source.position.z;
     LiberaMetaballTangents[id.x * 2u + 0u] = LiberaMetaballPackSnorm(float4(tangent, 1.0));
     LiberaMetaballTangents[id.x * 2u + 1u] = LiberaMetaballPackSnorm(float4(normal, 1.0));
-    LiberaMetaballTexCoords[id.x * 2u + 0u] = source.uv0.x;
-    LiberaMetaballTexCoords[id.x * 2u + 1u] = source.uv0.y;
+    const uint uv = id.x * 2u * LiberaMetaballUvChannels;
+    LiberaMetaballTexCoords[uv + 0u] = source.uv0.x;
+    LiberaMetaballTexCoords[uv + 1u] = source.uv0.y;
+    if (LiberaMetaballUvChannels == 4u)
+    {
+        LiberaMetaballTexCoords[uv + 2u] = source.uv0.z;
+        LiberaMetaballTexCoords[uv + 3u] = source.uv0.w;
+        LiberaMetaballTexCoords[uv + 4u] = source.color.r;
+        LiberaMetaballTexCoords[uv + 5u] = source.color.g;
+        LiberaMetaballTexCoords[uv + 6u] = source.color.b;
+        LiberaMetaballTexCoords[uv + 7u] = source.color.a;
+    }
     LiberaMetaballColors[id.x] = LiberaMetaballPackColor(source.color);
 }

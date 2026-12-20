@@ -13,7 +13,7 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; } }
-namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; class FrameInputs; } }
+namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 class ULiberaSpawnableAsset;
 class ULiberaLibraryAsset;
 struct FStreamableHandle;
@@ -703,6 +703,9 @@ public:
     ELiberaRuntimeResult SetGpuFieldSourceDrawMatrix(uint32 source, const double* matrix);
     ELiberaRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
+    // #341: the rows of particle values a CPU ribbon's Procedural Material reads (ribbon_adapter::readRibbonParticleValues).
+    ELiberaRuntimeResult ReadRibbonParticleValues(FGuid containerId, int64 instanceId, const liberafx::ribbon_adapter::Definition& ribbon,
+        uint32 first, float* rows, uint32 capacity, uint32& written) const;
     // #193: the links the Constraint of a CPU system (field -1) or of a Point Set (its field source) broke: two ids a link.
     ELiberaRuntimeResult ReadCpuBrokenLinks(FGuid containerId, int64 instanceId, FGuid systemId, int32 field,
         std::vector<uint64_t>& pairs) const;

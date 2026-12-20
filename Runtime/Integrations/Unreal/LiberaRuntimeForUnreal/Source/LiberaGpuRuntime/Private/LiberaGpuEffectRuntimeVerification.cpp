@@ -199,7 +199,7 @@ bool ULiberaGpuEffectRuntime::ReadTopologyForTest(int32 index, int32 pointCount,
     {
         const auto& topology = state->Topologies[index];
         if (!topology.Counters || !topology.Points) return;
-        const auto floats = FMath::Clamp(pointCount, 0, int32(topology.Points->Desc.NumElements / 3)) * 3;
+        const auto floats = FMath::Clamp(pointCount, 0, int32(topology.PointCapacity())) * 3;
         FRHIGPUBufferReadback counterReadback(TEXT("LiberaGpu.TestTopologyCounters"));
         FRHIGPUBufferReadback pointReadback(TEXT("LiberaGpu.TestTopologyPoints"));
         FRDGBuilder graph(commandList);

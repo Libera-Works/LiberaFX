@@ -17,6 +17,7 @@
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralGpu.h"
 #include "LiberaNativeRenderPrimitives.h"
+#include "LiberaMaterialValues.h"
 #include "LiberaDrawPlacement.h"
 #include "LiberaInstanceParameters.h"
 #include "LiberaMaterialParameterList.h"
@@ -154,64 +155,6 @@ struct FBatch
     // #285: FadeVariants are one set per view (LiberaDrawViews), not per LOD Fade group.
     bool bPerView = false;
 };
-inline bool UploadMaterialValues(FBatch& batch)
-{
-    using namespace liberafx::procedural;
-    const auto rows = static_cast<int32>(particleMaterialRows(batch.ParticleValues.Num()));
-    if (rows == 0)
-    {
-        return true;
-    }
-    const auto byteCount = kLbParticleMaterialWidth * rows * 16;
-    if (!batch.ParticleValuesTexture.IsValid() || batch.ParticleValuesTexture->GetSizeY() != rows)
-    {
-        auto* texture = UTexture2D::CreateTransient(kLbParticleMaterialWidth, rows, PF_A32B32G32R32F);
-        if (!texture)
-        {
-            return false;
-        }
-        texture->SRGB = false; texture->Filter = TF_Nearest; texture->AddressX = texture->AddressY = TA_Clamp;
-        auto& mip = texture->GetPlatformData()->Mips[0]; auto* pixels = mip.BulkData.Lock(LOCK_READ_WRITE);
-        FMemory::Memzero(pixels, byteCount); FMemory::Memcpy(pixels, batch.ParticleValues.GetData(), batch.ParticleValues.Num() * sizeof(LiberaParticleMaterialValues));
-        mip.BulkData.Unlock(); texture->UpdateResource(); batch.ParticleValuesTexture.Reset(texture);
-    }
-    else
-    {
-        auto* bytes = new uint8[byteCount]{};
-        FMemory::Memcpy(bytes, batch.ParticleValues.GetData(), batch.ParticleValues.Num() * sizeof(LiberaParticleMaterialValues));
-        auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, kLbParticleMaterialWidth, rows);
-        batch.ParticleValuesTexture->UpdateTextureRegions(0, 1, region, kLbParticleMaterialWidth * 16, 16, bytes,
-            [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
-    }
-    batch.Material->SetTextureParameterValue(TEXT("ParticleValues"), batch.ParticleValuesTexture.Get());
-    batch.Material->SetScalarParameterValue(TEXT("ParticleExtraCount"), batch.ExtraCount);
-    if (batch.ExtraCount)
-    {
-        const auto layout = particleCustomTextureLayout(batch.ParticleValues.Num(), batch.ExtraCount, GMaxTextureDimensions);
-        if (!layout || layout.width * layout.height * 16 > MAX_int32 || layout.floats != static_cast<SIZE_T>(batch.ExtraValues.Num())) return false;
-        const auto extraBytes = layout.width * layout.height * 16;
-        if (!batch.ExtraTexture.IsValid() || batch.ExtraTexture->GetSizeX() != layout.width || batch.ExtraTexture->GetSizeY() != layout.height)
-        {
-            auto* texture = UTexture2D::CreateTransient(layout.width, layout.height, PF_A32B32G32R32F);
-            if (!texture) return false;
-            texture->SRGB = false; texture->Filter = TF_Nearest; texture->AddressX = texture->AddressY = TA_Clamp;
-            auto& mip = texture->GetPlatformData()->Mips[0]; auto* pixels = mip.BulkData.Lock(LOCK_READ_WRITE);
-            FMemory::Memzero(pixels, extraBytes); FMemory::Memcpy(pixels, batch.ExtraValues.GetData(), layout.floats * sizeof(float));
-            mip.BulkData.Unlock(); texture->UpdateResource(); batch.ExtraTexture.Reset(texture);
-        }
-        else
-        {
-            auto* pixels = new uint8[extraBytes]{};
-            FMemory::Memcpy(pixels, batch.ExtraValues.GetData(), layout.floats * sizeof(float));
-            auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, layout.width, layout.height);
-            batch.ExtraTexture->UpdateTextureRegions(0, 1, region, layout.width * 16, 16, pixels,
-                [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
-        }
-        batch.Material->SetTextureParameterValue(TEXT("ParticleExtraValues"), batch.ExtraTexture.Get());
-        batch.Material->SetScalarParameterValue(TEXT("ParticleExtraWidth"), layout.width);
-    }
-    return true;
-}
 // #256: the GPU sprite path's particle values texture from bytes already laid out (prepared on any thread: rows of
 // kLbParticleMaterialWidth texels, zero past the particles). The material parameters are set only when the texture or
 // material changed. Game thread.
@@ -511,9 +454,10 @@ struct FDefinition
         bool bMetaball = false;
         // #175 a GPU Decal Renderer: Sprite holds its Engine Material (none: the engine's default decal material).
         bool bDecal = false;
-        // #181: a GPU Ribbon Renderer with an Engine Material (Sprite holds it): GetTopologyDraws()[TopologyIndex] of
-        // the program drawn as a surface, like a metaball's.
+        // #181, #341: a GPU Ribbon Renderer with a material (Sprite holds it): GetTopologyDraws()[TopologyIndex] of the program
+        // drawn as a surface, like a metaball's. bRibbonRepeat: its U mapping is one of the Tile ones.
         bool bRibbonSurface = false;
+        bool bRibbonRepeat = false;
         int32 TopologyIndex = INDEX_NONE;
         // #181: a GPU Model Renderer's Procedural Model (the scope's resource id; Draw is then unused): its mesh is
         // instanced with Sprite's material (its Procedural Material, or white).
@@ -524,14 +468,6 @@ struct FDefinition
         uint32 ViewDependent = 0; // #285: draw::ViewDependence bits
     };
     TArray<FGpuModel> GpuModels;
-    // #181: GPU Ribbon Renderers with a Procedural Material: the strip pass samples the scope's procedural texture.
-    struct FGpuTopologyTexture
-    {
-        int32 GpuIndex = INDEX_NONE;
-        int32 TopologyIndex = INDEX_NONE;
-        FString ProceduralMaterial;
-    };
-    TArray<FGpuTopologyTexture> GpuTopologyTextures;
     uint64 GpuBytes = 0;
 };
 
@@ -622,6 +558,8 @@ inline FLiberaDrawPlacement InstancePlacement(const FLiberaDrawPlacement& placem
 
 // The runtime of a definition's particle program (GpuIndex counts those; the instance's runtimes put fluids first).
 ULiberaGpuEffectRuntime* GpuModelRuntime(const FInstance& instance, int32 gpuIndex);
+TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> MakeGpuSurface(const FDefinition::FGpuModel& model,
+    const ULiberaGpuEffectRuntime& runtime, ERHIFeatureLevel::Type featureLevel);
 }
 using namespace LiberaSpawnableRender;
 

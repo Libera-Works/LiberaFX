@@ -149,8 +149,9 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
         out.textures[slot] = producer;
         definition.textureMask |= 1u << slot;
     }
+    // A texture's RGBA16F pixels; a material has only its program (#341: it runs in the pixels of what it is on).
     out.retainedBytes = out.kind == ProceduralKind::Model ? definition.counts.retainedBytes
-        : static_cast<std::uint64_t>(definition.resolution) * definition.resolution * 8 + 16384;
+        : (out.kind == ProceduralKind::Texture ? static_cast<std::uint64_t>(definition.resolution) * definition.resolution * 8 : 0) + 16384;
     out.identity = procedural_adapter::staticIdentity(definition);
     return true;
 }

@@ -145,6 +145,8 @@ func run() -> void:
 		# a Procedural Material needs a RenderingDevice
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
+		for kind in ["cpu", "gpu", "direct"]: # #341; until two particles are joined
+			await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-%s-ribbon.lfxp" % kind, 150)
 		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon")
 		# the CPU trail sample's glow texture is procedural (a RenderingDevice too)
 		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon")
@@ -181,7 +183,7 @@ func camera_in(viewport: SubViewport, distance: float) -> Camera3D:
 
 
 # #249 per-view LOD Fade: each camera sees the sprite with its own LOD Fade.
-func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Camera3D, file: String) -> void:
+func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Camera3D, file: String, grow_frames := 0) -> void:
 	var package := FileAccess.get_file_as_bytes("res://" + file)
 	if package.is_empty():
 		fail("compiler fixture res://%s is missing" % file)
@@ -196,6 +198,9 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Ca
 		fail("%s does not play" % file)
 		return
 	player.set_process(false)
+	for i in range(grow_frames):
+		player.advance(1.0 / 60.0)
+		await process_frame
 	for step in ["near", "fading"]:
 		if step == "fading":
 			place(far_camera, 30.0)

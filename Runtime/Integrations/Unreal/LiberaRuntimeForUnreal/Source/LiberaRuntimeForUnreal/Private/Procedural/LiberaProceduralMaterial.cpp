@@ -55,12 +55,12 @@ UTexture2D* WhiteTexture()
 }
 namespace
 {
-UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool particle, bool sprite);
+UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon, bool sprite);
 }
 
-UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool particle)
+UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon)
 {
-    return Generate(blend, doubleSided, error, particle, false);
+    return Generate(blend, doubleSided, error, ribbon, false);
 }
 
 UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FString& error, bool doubleSided)
@@ -70,7 +70,7 @@ UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FSt
 
 namespace
 {
-UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool particle, bool sprite)
+UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon, bool sprite)
 {
     // #343 (opaque-masked.md): opaque and masked ones are drawn in the base pass and write depth.
     const auto solid = liberafx::procedural_adapter::writesDepth(blend);
@@ -78,7 +78,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
     static const TCHAR* const blendNames[] = {TEXT("Alpha"), TEXT("Additive"), TEXT("Opaque"), TEXT("Masked")};
     static const EBlendMode blendModes[] = {BLEND_Translucent, BLEND_Additive, BLEND_Opaque, BLEND_Masked};
     static TStrongObjectPtr<UMaterialInterface> materials[24];
-    const auto index = (sprite ? 16 : particle ? 8 : 0) + static_cast<int32>(blend) * 2 + (doubleSided ? 0 : 1);
+    const auto index = (sprite ? 16 : ribbon ? 8 : 0) + static_cast<int32>(blend) * 2 + (doubleSided ? 0 : 1);
     if (materials[index].IsValid())
     {
         return materials[index].Get();
@@ -86,7 +86,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
     // The masters ship with the plugin and match the runtime that generates them: no version in the name.
     // After changing this generator, delete Content/Materials/M_Procedural_* and let the editor regenerate them.
     const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"),
-        sprite ? TEXT("Sprite") : particle ? TEXT("Particle") : TEXT("Mesh"),
+        sprite ? TEXT("Sprite") : ribbon ? TEXT("Ribbon") : TEXT("Mesh"),
         blendNames[static_cast<int32>(blend)], doubleSided ? TEXT("Double") : TEXT("Single"));
     const auto packageName = TEXT("/LiberaRuntimeForUnreal/Materials/") + name;
     auto* material = LoadObject<UMaterial>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn);
@@ -130,8 +130,15 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         textureInput(TEXT("Texture0"), TEXT("PixelTexture0")); textureInput(TEXT("Texture1"), TEXT("PixelTexture1"));
         textureInput(TEXT("Texture2"), TEXT("PixelTexture2")); textureInput(TEXT("Texture3"), TEXT("PixelTexture3"));
         textureInput(TEXT("ExtraValues"), TEXT("ParticleExtraValues"));
-        const bool hasParticleValues = particle;
-        UMaterialExpression* instanceColor = nullptr;
+        UMaterialExpression* instanceColor = nullptr; // the colour of a sprite's instance or of a ribbon's strip
+        // LiberaRibbonMaterial.ush: the shared program mixes the Custom values past 16 of a segment's two points.
+        const auto ribbonDefine = [ribbon](UMaterialExpressionCustom* node)
+        {
+            if (!ribbon) return;
+            auto define = FCustomDefine{}; define.DefineName = TEXT("LIBERA_RIBBON_MATERIAL"); define.DefineValue = TEXT("1");
+            node->AdditionalDefines.Add(define);
+        };
+        ribbonDefine(evaluator);
         if (sprite)
         {
             // Instance custom data is readable in the vertex shader only (outside Nanite): interpolate it.
@@ -172,18 +179,30 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             enabled->ParameterName = TEXT("ParticleValuesEnabled"); enabled->DefaultValue = 0;
             expressions.AddExpression(enabled); addInput(TEXT("ValuesEnabled"), enabled);
         }
-        if (hasParticleValues)
+        if (ribbon)
         {
-            // Particle draws (CPU sprites and ribbons) carry the particle index in UV1.x.
+            // #341: UV1 = (the value row the vertex's segment starts at, the place along it), UV2 and UV3 the strip's exact
+            // colour (kLbRibbonColorUV).
+            evaluator->IncludeFilePaths.Add(TEXT("/LiberaGpu/Private/LiberaRibbonMaterial.ush"));
             textureInput(TEXT("ParticleValues"), TEXT("ParticleValues"));
-            auto* uv1 = NewObject<UMaterialExpressionTextureCoordinate>(material);
-            uv1->CoordinateIndex = 1; expressions.AddExpression(uv1);
-            auto* mask = NewObject<UMaterialExpressionComponentMask>(material);
-            mask->R = 1; mask->G = 0; mask->B = 0; mask->A = 0;
-            mask->Input.Connect(0, uv1); expressions.AddExpression(mask);
-            addInput(TEXT("ParticleIndex"), mask);
+            const auto channel = [&](int32 index)
+            {
+                auto* node = NewObject<UMaterialExpressionTextureCoordinate>(material);
+                node->CoordinateIndex = index; expressions.AddExpression(node);
+                return node;
+            };
+            addInput(TEXT("Segment"), channel(1));
+            auto* stripColor = NewObject<UMaterialExpressionAppendVector>(material);
+            stripColor->A.Connect(0, channel(2)); stripColor->B.Connect(0, channel(3)); expressions.AddExpression(stripColor);
+            instanceColor = stripColor;
+            addInput(TEXT("StripColor"), stripColor);
+            for (const auto* parameter : {TEXT("RibbonValueTexels"), TEXT("RibbonRepeat")})
+            {
+                auto* expression = NewObject<UMaterialExpressionScalarParameter>(material);
+                expression->ParameterName = parameter; expressions.AddExpression(expression); addInput(parameter, expression);
+            }
         }
-        if (!sprite && !hasParticleValues)
+        if (!sprite && !ribbon)
         {
             // #337: a surface without particles (metaballs) has one particle value, the colour the draw has after its Render
             // Graph, which its vertices carry. The vertex colour's output 4 is its alpha.
@@ -228,8 +247,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             expressions.AddExpression(value); addInput(fadeNames[lane], value);
         }
         evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.outputRegister=(uint)Output;context.time=LocalTime;context.extraCount=(uint)ExtraCount;context.extraWidth=(uint)ExtraWidth; ParticleMaterialValues particle;");
-        evaluator->Code += sprite ? TEXT("particle.index=(uint)(InstanceMisc.w+0.5);")
-            : hasParticleValues ? TEXT("particle.index=(uint)(ParticleIndex+0.5);") : TEXT("particle.index=0.0;");
+        evaluator->Code += sprite ? TEXT("particle.index=(uint)(InstanceMisc.w+0.5);") : TEXT("particle.index=0.0;");
         if (sprite)
         {
             evaluator->Code += TEXT("particle.color=InstanceColor;particle.standard=ParticleMaterialStandard(InstanceMisc.x,InstanceMisc.y,InstanceMisc.z);");
@@ -245,17 +263,9 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
                 evaluator->Code += FString::Printf(TEXT("particle.%s=ValuesEnabled>2.5?%s:ValuesEnabled>1.5?float4(0,0,0,0):ValuesEnabled>0.5?ParticleValues.Load(int3((particle.index%%256u)*6u+%du,particle.index/256u,0)):float4(0,0,0,0);"), fields[block], lanes[block], block);
             }
         }
-        for (auto block = 0; block < 6 && !sprite; ++block)
+        for (auto block = 0; block < 6 && !sprite && !ribbon; ++block)
         {
             const TCHAR* fields[] = {TEXT("color"), TEXT("standard"), TEXT("custom0"), TEXT("custom1"), TEXT("custom2"), TEXT("custom3")};
-            if (hasParticleValues)
-            {
-                // One interpolated instance index avoids reserving six TEXCOORD
-                // registers (including registers used by UE's hit-proxy pass).
-                const auto texel = block == 0 ? 1 : block == 1 ? 0 : block;
-                evaluator->Code += FString::Printf(TEXT("particle.%s=ParticleValues.Load(int3((((uint)(ParticleIndex+0.5))%%256u)*6u+%du,((uint)(ParticleIndex+0.5))/256u,0));"), fields[block], texel);
-                continue;
-            }
             if (block == 0)
             {
                 evaluator->Code += TEXT("particle.color=SurfaceColor;");
@@ -269,29 +279,26 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             }
         }
         // Only sprites carry flipbook values; elsewhere a sprite cell is the whole texture.
-        if (!sprite) evaluator->Code += TEXT("particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);");
+        if (!sprite && !ribbon) evaluator->Code += TEXT("particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);");
         evaluator->Code += TEXT("particle.lodFade=float4(LodFadeHidden,LodFadeRemaining,LodFadeDirection,0);");
         evaluator->Code += solid ? TEXT("particle.view=float4(65504.0,CameraDistance*MetresPerUnit,0,0);")
             : TEXT("particle.view=float4(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit,CameraDistance*MetresPerUnit,0,0);");
-        evaluator->Code += sprite
-            ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);")
-            : hasParticleValues
-            ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler)*particle.color:float4(1,1,1,1);")
-            : TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);");
+        if (ribbon) evaluator->Code += TEXT("particle.color=StripColor;LiberaRibbonValues(particle,ParticleValues,(uint)(Segment.x+0.5),Segment.y,(uint)RibbonValueTexels);UV.x=LiberaRibbonRepeatU(UV.x,RibbonRepeat);");
+        evaluator->Code += TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);");
         expressions.AddExpression(evaluator);
         const auto multiply = [&](UMaterialExpression* a, int32 aOutput, UMaterialExpression* b, int32 bOutput)
         {
             auto* node = NewObject<UMaterialExpressionMultiply>(material);
             node->A.Connect(aOutput, a); node->B.Connect(bOutput, b); expressions.AddExpression(node); return node;
         };
-        UMaterialExpression* particleTint = sprite ? instanceColor : static_cast<UMaterialExpression*>(color);
+        UMaterialExpression* particleTint = instanceColor ? instanceColor : static_cast<UMaterialExpression*>(color);
         auto* rgbMask = NewObject<UMaterialExpressionComponentMask>(material); rgbMask->Input.Connect(0, evaluator);
         rgbMask->R = rgbMask->G = rgbMask->B = true; rgbMask->A = false; expressions.AddExpression(rgbMask);
         auto* alphaMask = NewObject<UMaterialExpressionComponentMask>(material); alphaMask->Input.Connect(0, evaluator);
         alphaMask->R = alphaMask->G = alphaMask->B = false; alphaMask->A = true; expressions.AddExpression(alphaMask);
-        // A parameter's output 4 is its alpha; the sprite's interpolated instance colour has one float4 output.
-        auto* tintAlpha = NewObject<UMaterialExpressionComponentMask>(material); tintAlpha->Input.Connect(sprite ? 0 : 4, particleTint);
-        tintAlpha->A = sprite; tintAlpha->R = !sprite; tintAlpha->G = tintAlpha->B = false; expressions.AddExpression(tintAlpha);
+        // A parameter's output 4 is its alpha; the sprite's interpolated instance colour and a ribbon's strip colour have one float4 output.
+        auto* tintAlpha = NewObject<UMaterialExpressionComponentMask>(material); tintAlpha->Input.Connect(instanceColor ? 0 : 4, particleTint);
+        tintAlpha->A = instanceColor != nullptr; tintAlpha->R = !instanceColor; tintAlpha->G = tintAlpha->B = false; expressions.AddExpression(tintAlpha);
         auto* tintRgb = NewObject<UMaterialExpressionComponentMask>(material); tintRgb->Input.Connect(0, particleTint);
         tintRgb->R = tintRgb->G = tintRgb->B = true; tintRgb->A = false; expressions.AddExpression(tintRgb);
         auto* rgb = multiply(multiply(multiply(rgbMask, 0, tintRgb, 0), 0, tint, 0), 0, emission, 0);
@@ -302,6 +309,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             // The material's clip value is fixed in the asset; the cutoff is a parameter, so the mask is 0 or 1.
             auto* cut = NewObject<UMaterialExpressionCustom>(material);
             cut->Inputs.Reset(); cut->OutputType = CMOT_Float1;
+            ribbonDefine(cut);
             cut->IncludeFilePaths.Add(TEXT("/LiberaGpu/Private/LiberaPixelMaterial.ush"));
             cut->Code = TEXT("return LiberaSurfaceCut(saturate(Opacity),Cutoff)?0.0:1.0;");
             auto* cutoff = NewObject<UMaterialExpressionScalarParameter>(material);

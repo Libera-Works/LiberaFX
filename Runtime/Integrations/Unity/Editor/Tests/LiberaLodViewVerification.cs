@@ -141,6 +141,8 @@ namespace LiberaFx.Unity.Editor
             // #249/#285 (§8.2.9) the Procedural Material reads each camera's LOD Fade: CPU and GPU sprites
             FadePerView(directory, near, far, "quality-lod-fade.lfxp");
             FadePerView(directory, near, far, "quality-lod-fade-gpu.lfxp");
+            foreach (var kind in new[] { "cpu", "gpu", "direct" }) // #341; until two particles are joined
+                FadePerView(directory, near, far, $"quality-lod-fade-{kind}-ribbon.lfxp", 150);
             SkipWhileUnseen(directory, near, far, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon"); // #254/#258
             SkipWhileUnseen(directory, near, far, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon");
             GpuStop(directory);
@@ -318,8 +320,8 @@ namespace LiberaFx.Unity.Editor
 
         // #249 (quality-lod.md §8.2.8) quality-lod-fade.lfxp: a sprite coloured (1, -LOD Fade direction, 0) with a 10 s
         // window. Both cameras near see red; the other moves to 30 m and fades it out (yellow) while the near one still
-        // sees red. #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon.
-        static void FadePerView(string directory, Camera near, Camera other, string file)
+        // sees red. #341 quality-lod-fade-{cpu,gpu,direct}-ribbon.lfxp: the same with ribbons.
+        static void FadePerView(string directory, Camera near, Camera other, string file, int growFrames = 0)
         {
             var path = Path.Combine(directory, file);
             Require(File.Exists(path), "Missing fixture " + path);
@@ -331,6 +333,8 @@ namespace LiberaFx.Unity.Editor
             var bytes = File.ReadAllBytes(path);
             var copy = Play("LOD Fade", bytes, GpuBindings(bytes)); // #258 the GPU ribbon's program binding
             var time = 5 / 60d;
+            for (var frame = 0; frame < growFrames; ++frame)
+                Require(copy.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + copy.LastError);
             foreach (var step in new[] { "near", "fading" })
             {
                 if (step == "fading")

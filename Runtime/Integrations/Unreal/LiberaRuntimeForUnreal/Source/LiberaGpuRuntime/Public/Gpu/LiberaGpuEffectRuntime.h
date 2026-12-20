@@ -11,6 +11,7 @@
 
 class AActor;
 class UTexture;
+class UTextureRenderTarget2D;
 class FSceneView;
 
 /// #249: the key LOD uses for a view (its view state key, else one from the player and stereo index).
@@ -44,7 +45,6 @@ struct FStreamableHandle;
 class FLiberaGpuViewExtension;
 class ISceneViewExtension;
 struct FLiberaProceduralMaterialBinding;
-namespace liberafx::procedural_adapter { enum class Blend : std::uint32_t; }
 class FSceneInterface;
 struct FPrimitiveSceneDesc;
 class FLiberaGpuMetaballSurface;
@@ -284,10 +284,12 @@ public:
     /// Tests: the decal readbacks queued so far.
     int32 GetDecalReadbacksQueued(const FString& flowId) const;
     bool SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId = FString());
-    /// #181: the texture a GPU Ribbon Renderer's strips sample (GetTopologyDraws() order) and how they blend: its
-    /// Procedural Material's (#342); a null texture returns to white. Call on the game thread.
-    bool SetTopologyTexture(int32 topology, UTexture* texture, liberafx::procedural_adapter::Blend blend);
-    /// #181: vertex capacity of a GPU Ribbon Renderer drawn as a surface with an Engine Material; 0 for other ribbons.
+    /// #341: the rows of particle values a point of a GPU Ribbon Renderer has for its Procedural Material
+    /// (GetTopologyDraws() order; 0: it reads none), and the texture WriteTopologySurface copies them to, 256 points a line
+    /// (null without rows). Call on the game thread.
+    int32 GetTopologyValueRows(int32 topology) const;
+    UTexture* GetTopologyValues(int32 topology);
+    /// #181: vertex capacity of a GPU Ribbon Renderer drawn as a surface with a material; 0 for other ribbons.
     int32 GetTopologySurfaceMaxVertices(int32 topology) const;
     /// #181: expands a GPU Ribbon Renderer's built strips (its Render Graph for this camera first) into the surface's
     /// vertex factory buffers and indirect arguments, facing this camera (host world). Call once per frame on the game
@@ -436,4 +438,7 @@ private:
     FVector HostOrigin = FVector::ZeroVector;
     FVector EffectOrigin = FVector::ZeroVector;
     TMap<FString, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;
+    // #341: GetTopologyValues, by topology.
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UTextureRenderTarget2D>> TopologyValues;
 };

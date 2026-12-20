@@ -2,6 +2,7 @@
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "liberafx/host/LbRibbonParticleValues.h"
 
 ELiberaRuntimeResult ULiberaSpawnableComponent::PopCpuParticleEvent(
     FLiberaCpuParticleEvent& particleEvent, bool& hasEvent)
@@ -270,6 +271,19 @@ auto ULiberaSpawnableComponent::ReadCpuBrokenLinks(FGuid containerId, int64 inst
     uint8 system[16];
     LiberaNodeIdBytes(systemId,system);
     return ToLiberaResult(NativeHost->cpuBrokenLinks(scope,system,field,pairs));
+}
+
+auto ULiberaSpawnableComponent::ReadRibbonParticleValues(FGuid containerId, int64 instanceId,
+    const liberafx::ribbon_adapter::Definition& ribbon, uint32 first, float* rows, uint32 capacity, uint32& written) const -> ELiberaRuntimeResult
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    check(IsInGameThread()); written = 0;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (instanceId < 0 || containerId.IsValid() != (instanceId > 0)) return ELiberaRuntimeResult::InvalidArgument;
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid()) { scope.kind = liberafx::SpawnableScopeKind::Instance; LiberaNodeIdBytes(containerId, scope.containerId); scope.instanceId = instanceId; }
+    return ToLiberaResult(liberafx::ribbon_adapter::readRibbonParticleValues(*NativeHost, scope, ribbon, first, rows, capacity, written));
 }
 
 auto ULiberaSpawnableComponent::ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,

@@ -358,15 +358,16 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() bool bPublishOnly = false;
     // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend. Built with the identify bit.
     UPROPERTY() uint32 Links = 0;
-    // #181: an Engine Material on the card's Material pin: the spawnable component draws the strips as a surface with it
-    // (ULiberaGpuEffectRuntime::WriteTopologySurface); the strip pass skips it. Otherwise the strip pass draws it over a
-    // white texture, or the Procedural Material's texture (SetTopologyTexture).
+    // #181, #341: a material on the card's Material pin: the spawnable component draws the strips as a surface with it
+    // (ULiberaGpuEffectRuntime::WriteTopologySurface) and the strip pass skips it. Otherwise the strip pass draws it white.
     UPROPERTY() bool bSurface = false;
+    // #341: the rows of particle values behind every point and trail point that a Procedural Material reads (0 to 2).
+    UPROPERTY() uint32 ValueRows = 0;
     // #181: the triangles' vertex capacity of a surface (TopologyDraw::surfaceVertices).
     UPROPERTY() uint32 SurfaceVertices = 0;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }
-    // The Build / Args Planes constant: bit 8 the Loop (#186, GpuTopology.lsl).
-    uint32 BuildPlanes() const { return Planes() | (bLoop ? 256u : 0u); }
+    // The Build / Args Planes constant: bit 8 the Loop (#186, GpuTopology.lsl), bits 9-10 the value rows (#341).
+    uint32 BuildPlanes() const { return Planes() | (bLoop ? 256u : 0u) | ValueRows << 9; }
     bool Neighbours() const { return Rule >= 3 && Rule <= 5; }
     bool Custom() const { return Rule == 7; }
     // Worst-case built points: a trail's history plus its head, two per radial line or path link,

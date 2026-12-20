@@ -409,7 +409,7 @@ void procedural()
     require(!description.procedural[0].identity.empty() &&
         made.identity.size() > description.procedural[0].identity.size() + 4);
     require(description.procedural[0].retainedBytes == 16 * 16 * 8 + 16384 &&
-        description.proceduralBytes == 2 * (16 * 16 * 8 + 16384));
+        made.retainedBytes == 16384 && description.proceduralBytes == 16 * 16 * 8 + 2 * 16384); // a material has no texture (#341)
     require(findProcedural(description, made.nodeId) == &made && description.draws[0].proceduralMaterial == made.nodeId);
     // #341: a list ribbon joins no particles, so its material reads no particle values.
     require(!description.draws[0].ribbon->particleValues && description.draws[0].ribbon->valueFloats() == 0);

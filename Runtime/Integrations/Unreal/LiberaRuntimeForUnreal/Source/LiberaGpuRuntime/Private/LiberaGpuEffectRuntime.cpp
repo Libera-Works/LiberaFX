@@ -809,6 +809,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         }
         for (const auto& kernel : state->Kernels)
             state->MaximumRegisters = FMath::Max(state->MaximumRegisters, ComponentPacketWord(kernel.Bytes, 16));
+        TopologyValues.Reset();
         for (const auto& draw : Effect->GetTopologyDraws())
         {
             auto& topology = state->Topologies.AddDefaulted_GetRef();

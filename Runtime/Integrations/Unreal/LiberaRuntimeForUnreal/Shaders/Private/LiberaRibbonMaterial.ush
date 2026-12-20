@@ -1,0 +1,30 @@
+// #341 (docs/design/ribbon-materials.md): the particle values of a Procedural Material on a ribbon, for the Custom node of the
+// M_Procedural_Ribbon_* masters. The node defines LIBERA_RIBBON_MATERIAL before this file. Unreal only: materials read textures,
+// so a ribbon's value rows are a float texture of 256 rows a line. A row has 6 texels (LiberaParticleMaterialValues, a CPU ribbon),
+// or 1 or 2 (standard, custom0; a GPU ribbon, LiberaGpuRibbonValues.usf); 0: the material reads no particle values.
+#pragma once
+#include "/LiberaGpu/Private/LiberaPixelMaterial.ush"
+
+float4 LiberaRibbonRow(Texture2D rows, uint row, uint value, uint texels)
+{
+    return rows.Load(int3((row % 256u) * texels + value, row / 256u, 0));
+}
+
+// row: the row the segment starts at; place: 0 to 1 along it.
+void LiberaRibbonValues(inout ParticleMaterialValues particle, Texture2D rows, uint row, float place, uint texels)
+{
+    const float4 none = float4(0.0, 0.0, 0.0, 0.0);
+    particle.index = row;
+    particle.view.w = place;
+    particle.standard = particle.custom0 = particle.custom1 = particle.custom2 = particle.custom3 = none;
+    particle.spriteCurrent = particle.spriteNext = particle.spriteTime = none;
+    if (texels == 0u) return;
+    particle.standard = LiberaRibbonStandard(LiberaRibbonRow(rows, row, 0u, texels), LiberaRibbonRow(rows, row + 1u, 0u, texels), place);
+    if (texels == 1u) return;
+    const uint custom = texels == 2u ? 1u : 2u;
+    particle.custom0 = LiberaRibbonCustom(LiberaRibbonRow(rows, row, custom, texels), LiberaRibbonRow(rows, row + 1u, custom, texels), place);
+    if (texels == 2u) return;
+    particle.custom1 = LiberaRibbonCustom(LiberaRibbonRow(rows, row, 3u, texels), LiberaRibbonRow(rows, row + 1u, 3u, texels), place);
+    particle.custom2 = LiberaRibbonCustom(LiberaRibbonRow(rows, row, 4u, texels), LiberaRibbonRow(rows, row + 1u, 4u, texels), place);
+    particle.custom3 = LiberaRibbonCustom(LiberaRibbonRow(rows, row, 5u, texels), LiberaRibbonRow(rows, row + 1u, 5u, texels), place);
+}

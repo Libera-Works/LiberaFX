@@ -1,0 +1,17 @@
+// #341: copies the value rows the topology kernels wrote behind a GPU ribbon's points into the float texture its Procedural
+// Material reads (LiberaRibbonMaterial.ush). Unreal only: the other engines' materials read the points' buffer or its copy.
+#include "/Engine/Public/Platform.ush"
+
+StructuredBuffer<float4> LiberaRibbonValuePoints;
+RWTexture2D<float4> LiberaRibbonValueRows;
+uint LiberaRibbonValuePointCapacity; // the rows start after 3 float4 a point
+uint LiberaRibbonValueRowsPerPoint;
+
+[numthreads(8, 8, 1)]
+void CopyRows(uint3 id : SV_DispatchThreadID)
+{
+    const uint width = 256u * LiberaRibbonValueRowsPerPoint;
+    const uint index = id.y * width + id.x;
+    if (id.x < width && index < LiberaRibbonValuePointCapacity * LiberaRibbonValueRowsPerPoint)
+        LiberaRibbonValueRows[id.xy] = LiberaRibbonValuePoints[LiberaRibbonValuePointCapacity * 3u + index];
+}

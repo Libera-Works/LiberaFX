@@ -33,12 +33,12 @@ bool FLiberaParticleMaterialRealRhiTest::RunTest(const FString& testCase)
         output = FPaths::Combine(output, testCase);
         AddInfo(TEXT("Particle material case: ") + testCase);
     }
-    for (auto particle : {false, true})
+    for (auto ribbon : {false, true})
     for (auto blend : {liberafx::procedural_adapter::Blend::Alpha, liberafx::procedural_adapter::Blend::Additive})
     for (auto doubleSided : {false, true})
     {
         auto error = FString{};
-        if (!TestNotNull(TEXT("Procedural material master"), LiberaProceduralMaterial::Resolve(blend, doubleSided, error, particle)))
+        if (!TestNotNull(TEXT("Procedural material master"), LiberaProceduralMaterial::Resolve(blend, doubleSided, error, ribbon)))
         {
             AddError(error); return false;
         }

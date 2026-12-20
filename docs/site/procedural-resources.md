@@ -215,8 +215,8 @@ drawn in. It returns three channels: **fade** (1 = fully shown), **progress** (0
 * A draw whose material has LOD Fade keeps drawing through the transition window; other draws switch at once.
 * Each view has its own value: with split screen, one player can see the draw fade while another sees it fully. The
   particles are simulated once for all of them.
-* It is 1, 1, 0 (fully shown) in the editor's preview, in texture bakes, on ribbons in Unreal (there a ribbon draws the baked texture),
-  on decals and under a [render target](render-targets.md).
+* It is 1, 1, 0 (fully shown) in the editor's preview, in texture bakes, on decals and under a
+  [render target](render-targets.md).
 
 ## Map the RGBA output
 

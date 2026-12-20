@@ -33,9 +33,10 @@ static void AddLiberaGpuTopologyCustomPasses(FRDGBuilder& graph, const FLiberaGp
         parameters->LiberaGpuTopologyCustomPointCapacity = pointCapacity;
         parameters->LiberaGpuTopologyCustomSegmentCapacity = pointCapacity;
         parameters->LiberaGpuTopologyCustomOutputStride = draw.CustomStride;
-        // Layout.w: bit 0 wrap, bit 1 identify (#193 link topologies: lane y of each point's third vector = its source slot).
+        // Layout.w: bit 0 wrap, bit 1 identify (#193 link topologies: lane y of each point's third vector = its source slot),
+        // bits 2-3 the value rows (#341).
         parameters->LiberaGpuTopologyCustomLayout = FUintVector4(draw.CustomLinkTo, draw.CustomWidth, draw.CustomColor,
-            (draw.bCustomWrap ? 1u : 0u) | (draw.Links != 0 ? 2u : 0u));
+            (draw.bCustomWrap ? 1u : 0u) | (draw.Links != 0 ? 2u : 0u) | draw.ValueRows << 2);
         parameters->LiberaGpuTopologyCustomUvMode = draw.UvMode;
         parameters->LiberaGpuTopologyCustomInputCount = uint32(FMath::Min(draw.CustomInputs.Num(), 32));
         parameters->LiberaGpuTopologyCustomWidthScale = draw.Width;
@@ -64,8 +65,9 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     const auto pointCapacity = FMath::Max(draw.PointCapacity(capacity), 2u);
     const auto trail = draw.Rule == 1;
     const auto neighbours = draw.Neighbours();
-    // Trail: TrailPoints x 3 vectors per slot. Neighbour rules: 16 vectors of neighbour slots and 2 colours.
-    const auto historyCount = trail ? uint32(capacity) * draw.TrailPoints * 3 : neighbours ? uint32(capacity) * 18 : 1u;
+    // Trail: TrailPoints x 3 vectors per slot, then the value rows of every trail point (#341). Neighbour rules: 16 vectors of
+    // neighbour slots and 2 colours.
+    const auto historyCount = trail ? uint32(capacity) * draw.TrailPoints * (3 + draw.ValueRows) : neighbours ? uint32(capacity) * 18 : 1u;
     auto reset = 0u;
     const auto persistent = [&](TRefCountPtr<FRDGPooledBuffer>& stored, uint32 stride, uint32 count, const TCHAR* name, bool clear)
     {
@@ -79,7 +81,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     if (!topology.Meta) reset = 1u;
     auto history = persistent(topology.History, 16, historyCount, TEXT("LiberaGpu.TopologyHistory"), false);
     auto meta = persistent(topology.Meta, 16, trail || neighbours ? uint32(capacity) : 1u, TEXT("LiberaGpu.TopologyMeta"), true);
-    auto points = persistent(topology.Points, 16, pointCapacity * 3, TEXT("LiberaGpu.TopologyPoints"), false);
+    auto points = persistent(topology.Points, 16, pointCapacity * (3 + draw.ValueRows), TEXT("LiberaGpu.TopologyPoints"), false);
     auto segments = persistent(topology.Segments, 4, pointCapacity, TEXT("LiberaGpu.TopologySegments"), false);
     // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters.
     auto counters = persistent(topology.Counters, 4, neighbours ? 16u + uint32(capacity) : 8u, TEXT("LiberaGpu.TopologyCounters"), false);
@@ -160,6 +162,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     }
     AddCopyBufferPass(graph, args, 0, counters, 16, sizeof(FRHIDrawIndirectParameters));
     topology.bBuilt = true;
+    topology.bValuesStale = draw.ValueRows != 0;
     topology.Time = time;
 }
 
@@ -168,8 +171,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
 {
     const auto& packet = topology.Draw.RenderPacket;
     if (packet.Num() < 64 || !topology.bBuilt || !topology.Points || !topology.Counters) return nullptr;
-    // The build's point capacity (3 float4 per point). Never derived from an RDG/pool size, which rounds up to 64 KiB.
-    const auto pointCapacity = topology.Points->Desc.NumElements / 3;
+    const auto pointCapacity = topology.PointCapacity();
     const auto registerCount = *reinterpret_cast<const uint32*>(packet.GetData() + 16);
     static constexpr uint32 OutputStride = 12; // GpuRenderKernel.RibbonStride
     if (pointCapacity == 0 || registerCount == 0 || uint64(pointCapacity) * registerCount * 4ull > 1024ull * 1024 * 1024)
@@ -243,23 +245,20 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     // Point widths are Size.x × Width (the Draw Matrix does not scale them); like the sprite renderer (Size × SizeScale
     // × 2 across, × UnitsPerMetre) the ribbon is as wide as a sprite of the same particle.
     parameters->VS.LiberaGpuTopologyDrawWidthToHost = 2.0f * draw.SizeScale * render.UnitsPerMetre;
-    parameters->PS.LiberaGpuTopologyDrawTexture = topology.GetTexture();
+    parameters->PS.LiberaGpuTopologyDrawTexture = GWhiteTexture->TextureRHI; // with a material it draws as a surface
     parameters->PS.LiberaGpuTopologyDrawLinear = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Clamp, AM_Clamp>::GetRHI();
     parameters->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
     parameters->IndirectArgs = graph.RegisterExternalBuffer(topology.Args);
     auto shaderMap = GetGlobalShaderMap(view.GetFeatureLevel());
     TShaderMapRef<FLiberaGpuTopologyDrawVS> vertexShader(shaderMap);
     TShaderMapRef<FLiberaGpuTopologyDrawPS> pixelShader(shaderMap);
-    const auto additive = topology.Blend == liberafx::procedural_adapter::Blend::Additive;
     graph.AddPass(RDG_EVENT_NAME("%s.Topology", profileName), parameters, ERDGPassFlags::Raster,
-        [parameters, vertexShader, pixelShader, rect, additive](FRHICommandList& commandList)
+        [parameters, vertexShader, pixelShader, rect](FRHICommandList& commandList)
         {
             FGraphicsPipelineStateInitializer pipeline;
             commandList.ApplyCachedRenderTargets(pipeline);
-            pipeline.BlendState = additive ?
-                TStaticBlendState<CW_RGBA, BO_Add, BF_SourceAlpha, BF_One, BO_Add, BF_One, BF_One>::GetRHI() :
-                TStaticBlendState<CW_RGBA, BO_Add, BF_SourceAlpha, BF_InverseSourceAlpha,
-                    BO_Add, BF_One, BF_InverseSourceAlpha>::GetRHI();
+            pipeline.BlendState = TStaticBlendState<CW_RGBA, BO_Add, BF_SourceAlpha, BF_InverseSourceAlpha,
+                BO_Add, BF_One, BF_InverseSourceAlpha>::GetRHI();
             pipeline.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
             pipeline.DepthStencilState = TStaticDepthStencilState<false, CF_Always>::GetRHI();
             pipeline.BoundShaderState.VertexDeclarationRHI = GEmptyVertexDeclaration.VertexDeclarationRHI;
