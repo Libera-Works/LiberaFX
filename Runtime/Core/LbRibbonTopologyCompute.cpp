@@ -283,6 +283,7 @@ auto prepareTrail(LiberaRibbonTopology& topology, double time, const LiberaCpuPa
 struct Strip final {
     std::uint64_t key[2]{};
     std::vector<LiberaRibbonStripPoint> points;
+    std::vector<std::uint64_t> ids;
     double origin = 0;
 };
 
@@ -402,6 +403,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(LiberaR
                 const auto slot = static_cast<std::uint32_t>(value);
                 strip.points.push_back(liberafx::ribbon_topology::stripPoint(*topology,
                     {p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]}, state.slotIds[slot]));
+                strip.ids.push_back(state.slotIds[slot]);
                 if (point == first) strip.key[0] = rule == LIBERA_RIBBON_TOPOLOGY_TRAIL ? state.slotIds[slot] : slot;
                 if (point == first + 1) strip.key[1] = slot;
             }
@@ -414,7 +416,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(LiberaR
             return a.key[0] != b.key[0] ? a.key[0] < b.key[0] : a.key[1] < b.key[1];
         });
         topology->values = topology->nextValues; // #341: each point names its particle's row
-        for (const auto& strip : strips) liberafx::ribbon_topology::addStyledStrip(*topology, strip.points, strip.origin);
+        for (const auto& strip : strips) liberafx::ribbon_topology::
+            addStyledStrip(*topology, strip.points, strip.origin, 0, rule == LIBERA_RIBBON_TOPOLOGY_TRAIL ? nullptr : strip.ids.data());
         if (rule == LIBERA_RIBBON_TOPOLOGY_TRAIL) state.historyValid = true;
         return LIBERA_OK;
     }

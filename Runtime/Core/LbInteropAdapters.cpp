@@ -155,11 +155,14 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update(LiberaRibbonAdapte
                       output, capacity, written));
               })
             : liberafx::ribbon_adapter::ReadParticleValues{};
+        const auto readBrokenLinks = [&](std::vector<std::uint64_t>& pairs) -> LiberaResult {
+            return toLiberaResult(native.cpuBrokenLinks(readFrom, definition.source.data(), definition.field, pairs));
+        };
         adapter->geometry.setQuality(native.hostQuality());
         adapter->geometry.setTopologyBackend(static_cast<std::uint32_t>(native.topologyBackend()));
         adapter->history.beginUpdate();
         return adapter->geometry.update(definition, adapter->history, valueReader(native, readFrom), time, view,
-            readParticles, readValues);
+            readParticles, readValues, readBrokenLinks);
     });
 }
 

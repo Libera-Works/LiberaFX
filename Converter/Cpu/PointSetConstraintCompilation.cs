@@ -18,6 +18,9 @@ public sealed record PointSetConstraint(string Stretch, string Bend, int Iterati
     public int InvMassColumn { get; init; } = -1;
     public int RestScaleColumn { get; init; } = -1;
     public int TensionColumn { get; init; } = -1;
+
+    /// <summary>Whether links of ◆ <paramref name="topology"/> can break here: its lines then end at the broken ones.</summary>
+    public bool Tears(string topology) => BreakStretch > 0 && (Stretch == topology || Bend == topology);
 }
 
 public static class PointSetConstraintCompilation

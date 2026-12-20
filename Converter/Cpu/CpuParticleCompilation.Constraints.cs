@@ -41,6 +41,12 @@ public static partial class CpuParticleCompilation
     internal static GraphNodeSnapshot? FindConstraintSolver(GraphNodeSnapshot node) =>
         node.ChildGraph is not { } graph ? null
             : graph.Nodes.FirstOrDefault(IsConstraintSolver) ?? graph.Nodes.Select(FindConstraintSolver).FirstOrDefault(found => found is not null);
+
+    /// <summary>Whether the system's Constraint Solver links with ◆ <paramref name="topology"/> and can break its links.</summary>
+    internal static bool ConstraintTears(GraphNodeSnapshot system, string topology) =>
+        FindConstraintSolver(system) is { } solver && new[] { "stretchTopology", "bendTopology" }.Any(id => ParameterText(solver, id, "").Trim() == topology) &&
+        PointSetTable.EffectiveValue(solver, "breakStretch") is { ValueKind: JsonValueKind.Number } stretch && stretch.GetDouble() > 0;
+
     private static bool IsRestScalePlaceholder(GraphNodeSnapshot node) => node.Kind.Value is RestScaleReadKind or RestScaleWriteKind;
     private static bool IsConstraintPlaceholder(GraphNodeSnapshot node) =>
         node.Kind.Value is InvMassReadKind or InvMassWriteKind or TensionReadKind || IsRestScalePlaceholder(node);

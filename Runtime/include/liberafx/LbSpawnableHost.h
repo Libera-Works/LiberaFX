@@ -544,6 +544,9 @@ public:
     Result setPointSetPoints(const char* slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept;
     Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
+    // #193: the scope's broken Constraint links (CpuParticleWorld::readBrokenLinks; the system and field of a Ribbon draw).
+    Result cpuBrokenLinks(const SpawnableScope& scope, const std::uint8_t system[16], std::int64_t field,
+        std::vector<std::uint64_t>& pairs) const noexcept;
     // W6-1: the scope's World Field bindings packed for the GPU (world_field::pack
     // layout) as of its last advance; empty when no Field is read by GPU
     // particles. The pointer is valid until the next advance, stop or release.

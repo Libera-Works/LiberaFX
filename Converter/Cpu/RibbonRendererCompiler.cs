@@ -387,6 +387,13 @@ public static class RibbonRendererCompiler
                     program = particles.Program ?? ""
                 }
             };
+        // #193: written only for a topology whose Constraint can break links (the strips end there).
+        if (particles is { Torn: true })
+        {
+            var torn = System.Text.Json.JsonSerializer.SerializeToNode(plane)!;
+            torn["topology"]!["tear"] = 1;
+            plane = torn;
+        }
         // A Ribbon with a Render Graph (Direct Draw's Ribbon card): each list or history point is evaluated as a
         // particle (position, size = width, color); the Draw Matrix (BindDrawMatrices) is its context.
         string? renderGraph = null;

@@ -41,6 +41,9 @@ struct FLiberaRibbonGroup
 // Reads live particles of the draw's CPU particle system in its own scope (W3-2 particle source).
 using FLiberaRibbonParticleRead = TFunction<LiberaResult(uint32 first, LiberaCpuParticleSnapshot* output, uint32 capacity, uint32& written)>;
 
+// #193: the links a Constraint broke in the draw's particles or Point Set, two point ids a link; the ribbon tears there.
+using FLiberaRibbonBrokenRead = TFunction<LiberaResult(std::vector<uint64_t>& pairs)>;
+
 struct FLiberaRibbonMaterialInput
 {
     FName ParameterName;
@@ -81,7 +84,8 @@ public:
     bool Update(double time, const FTransform& worldTransform, const FLiberaRibbonCamera& camera,
         const FLiberaRibbonRead& read,
         FLiberaRibbonHistoryScope& history, FString& error,
-        const FLiberaRibbonParticleRead& readParticles = FLiberaRibbonParticleRead());
+        const FLiberaRibbonParticleRead& readParticles = FLiberaRibbonParticleRead(),
+        const FLiberaRibbonBrokenRead& readBrokenLinks = FLiberaRibbonBrokenRead());
     bool UsesParticles() const { return definition_.native.particles; }
     // W4: >= 0 when the draw reads what a Field captured (index in the effect's Field table).
     int32 Field() const { return definition_.native.field; }

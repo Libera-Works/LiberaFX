@@ -271,6 +271,82 @@ void topologyRingStrip()
     libera_ribbon_topology_destroy(topology);
 }
 
+// #193: a strip ends where the Constraint broke the link, and no strip joins the two ends; a ring opens there and runs
+// over its seam; the renderer's Loop closes whole strips only; the Filter and Tile (World) U go on as before.
+struct Torn final {
+    std::vector<std::vector<int>> strips;
+    std::vector<std::uint32_t> flags;
+    std::vector<double> origins;
+    std::uint32_t looped = 0; // segments drawn with the renderer's Loop on
+};
+
+auto tear(std::uint32_t closed, float filter, const std::vector<std::uint64_t>& broken) -> Torn
+{
+    auto desc = LiberaRibbonTopologyDesc{};
+    desc.rule = closed ? LIBERA_RIBBON_TOPOLOGY_POINT_ORDER : LIBERA_RIBBON_TOPOLOGY_CHAIN;
+    desc.closed = closed;
+    desc.maxParticles = 16;
+    desc.tailWidth = desc.tailAlpha = 1;
+    desc.subdivisions = 1;
+    desc.filterLength = filter;
+    auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    // Points 1..8 along X, one apart but for 6 -> 7, which is 3.
+    auto particles = std::vector<LiberaCpuParticleSnapshot>(8);
+    for (auto index = 0; index < 8; ++index)
+    {
+        particles[index].id = static_cast<std::uint64_t>(index) + 1;
+        particles[index].position[0] = index + (index > 5 ? 2 : 0);
+        particles[index].size[0] = particles[index].color[3] = 1;
+    }
+    LIBERAFX_CHECK(libera_ribbon_topology_set_broken_links(topology, broken.data(), static_cast<std::uint32_t>(broken.size() / 2)) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, particles.data(), 8) == LIBERA_OK);
+    LIBERAFX_CHECK(topology->links.size() == 7 + closed); // the Constraint still sees every pair
+    auto out = Torn{};
+    for (auto strip = std::size_t{}; strip < topology->starts.size(); ++strip)
+    {
+        const auto end = strip + 1 < topology->starts.size() ? topology->starts[strip + 1] : topology->points.size();
+        auto& points = out.strips.emplace_back();
+        for (auto at = std::size_t{topology->starts[strip]}; at < end; ++at)
+        {
+            const auto x = static_cast<int>(topology->points[at].x);
+            points.push_back(x > 5 ? x - 1 : x + 1);
+        }
+        out.flags.push_back(liberafx::ribbon_topology::stripFlags(*topology, strip));
+        out.origins.push_back(topology->origins[strip]);
+    }
+    auto options = LiberaRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const float tint[4] = {1, 1, 1, 1};
+    auto counts = LiberaRibbonCounts{};
+    (void)libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, &options, 0, LIBERA_RIBBON_STRIP_CLOSED, 1, tint,
+        nullptr, 0, nullptr, 0, &counts);
+    out.looped = counts.indices / 6;
+    libera_ribbon_topology_reset(topology); // a reset mends
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, particles.data(), 8) == LIBERA_OK);
+    LIBERAFX_CHECK(topology->starts.size() == (filter > 0 ? 2u : 1u));
+    libera_ribbon_topology_destroy(topology);
+    return out;
+}
+
+void brokenLinks()
+{
+    using Strips = std::vector<std::vector<int>>;
+    constexpr auto torn = std::uint32_t{LIBERA_RIBBON_STRIP_TORN};
+    const auto whole = tear(0, 0, {2, 9, 1, 3}); // pairs the strip does not join cut nothing
+    LIBERAFX_CHECK(whole.strips == Strips({{1, 2, 3, 4, 5, 6, 7, 8}}) && whole.flags[0] == 0 && whole.looped == 8);
+    const auto one = tear(0, 0, {4, 3}); // either id first
+    LIBERAFX_CHECK(one.strips == Strips({{1, 2, 3}, {4, 5, 6, 7, 8}}) && one.flags == std::vector<std::uint32_t>(2, torn));
+    LIBERAFX_CHECK(one.origins == std::vector<double>({0, 3}) && one.looped == 2 + 4);
+    // A point between two broken links draws nothing.
+    LIBERAFX_CHECK(tear(0, 0, {3, 4, 4, 5}).strips == Strips({{1, 2, 3}, {5, 6, 7, 8}}));
+    LIBERAFX_CHECK(tear(0, 2, {3, 4}).strips == Strips({{1, 2, 3}, {4, 5, 6}, {7, 8}}));
+    LIBERAFX_CHECK(tear(1, 0, {}).flags == std::vector<std::uint32_t>(1, LIBERA_RIBBON_STRIP_CLOSED));
+    const auto ring = tear(1, 0, {3, 4});
+    LIBERAFX_CHECK(ring.strips == Strips({{4, 5, 6, 7, 8, 1, 2, 3}}) && ring.flags[0] == torn && ring.looped == 7);
+    LIBERAFX_CHECK(tear(1, 0, {8, 1}).strips == Strips({{1, 2, 3, 4, 5, 6, 7, 8}}));
+    LIBERAFX_CHECK(tear(1, 0, {3, 4, 6, 7}).strips == Strips({{4, 5, 6}, {7, 8, 1, 2, 3}}));
+}
+
 // GPU vs CPU: the gpu-topology Build kernel (GpuTopology.lsl through the C++ shim) with the Loop bit closes a Chain of
 // six particles on a hexagon exactly as the CPU generator closes the same points: one more point (the seam, the first
 // point again, bit 31 on the first index), one more segment, and the same U at every point, in every UV mode.
@@ -452,6 +528,7 @@ int main()
     ribbon_loop_tests::topologyLoop();
     ribbon_loop_tests::adapterLoop();
     ribbon_loop_tests::topologyRingStrip();
+    ribbon_loop_tests::brokenLinks();
     ribbon_loop_tests::gpuBuildParity();
     ribbon_loop_tests::gpuParticleValues();
     return 0;

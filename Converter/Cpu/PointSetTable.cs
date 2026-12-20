@@ -552,6 +552,16 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 throw new InvalidDataException($"Point Set '{name}': Constrain Points works on a Procedural Model, Engine Mesh, External Points or frozen points. Particles use the Constraint Solver in their Update; splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet.");
             sets[index] = set with { Constraint = PointSetConstraintCompilation.Resolve(PointSetConstraintCompilation.Read(card, name), sets, index, columns) };
         }
+        // #193: Topology Points of a constrained set's ◆ end their lines at broken links; the Constraint's own link sets do not.
+        for (var index = 0; index < sets.Count; index++)
+            if (sets[index] is { TopologyRoute: { } torn, Topology: { } joined })
+                sets[index] = sets[index] with
+                {
+                    TopologyRoute = torn with
+                    {
+                        Torn = sets[index].TopologyBranch < 0 && (torn.PointSet >= 0 ? sets[torn.PointSet].Constraint?.Tears(joined) == true : torn.Torn)
+                    }
+                };
         // #193 Broken links: the Constraint they come from (a set's card is known only now).
         for (var index = 0; index < sets.Count; index++)
             if (sets[index].Events == BrokenEvents) sets[index] = BrokenLinks(root, sets, index);

@@ -486,6 +486,8 @@ struct ConstraintCore final {
     // (positions), velocity, bound and tension. dt <= 0 only binds links.
     void step(double dt) noexcept;
     void recordBreak(const ConstraintLinkState& item, double rest) noexcept;
+    // The links that are broken now (both ends still there), by id pair: two ids a link. May throw std::bad_alloc.
+    void brokenLinks(std::vector<std::uint64_t>& pairs) const;
 };
 // The last byte of the solver's node type when the particles have a RestScale channel (0xC1 otherwise).
 inline constexpr std::uint8_t kLbScaledConstraintNode = 0xC2;
@@ -579,6 +581,9 @@ struct PointSetSource final {
     // (its index) whose links are meant instead of a system's.
     std::uint32_t endColumns[2] = {};
     std::uint32_t brokenOf = UINT32_MAX;
+    // #193 Topology Points of a ◆ a Constraint links with: their lines end at the links it broke.
+    bool torn = false;
+    std::vector<std::uint64_t> tornPairs;
     std::array<std::uint8_t, 16> system{};
     // Topology Points (#103): the strips of a topology rule over a CPU particle system
     // (topologyKind 0, `system`), a remembering Field (1) or another Point Set (2, topologyIndex),

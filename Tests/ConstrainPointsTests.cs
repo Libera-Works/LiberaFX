@@ -40,6 +40,11 @@ internal static class ConstrainPointsTests
         BrokenLinks(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         Draw(package);
+        Require(!RenderText(package).Contains("\"tear\""), "A band that cannot break is written as before.");
+        // §11.1 choice 3: the ribbon tears where the Constraint broke a link: fewer segments, the rest still drawn.
+        var snapping = SpawnableGroupPackage.Compile(WithConstrain(graph, ("breakStretch", "float", 1.02d)));
+        Require(RenderText(snapping).Contains("\"tear\":1"), "The band's ribbon reads its broken links.");
+        Tear(snapping);
         Console.WriteLine("Constrain Points: the rubber band compiles, refuses bad settings and hangs from its pins.");
     }
 
@@ -91,8 +96,48 @@ internal static class ConstrainPointsTests
             "The choice is kept, and readers are offered PointA and PointB.");
     }
 
+    private static string RenderText(SpawnableGroupPackage package) => System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration);
+
+    private static void Tear(SpawnableGroupPackage package)
+    {
+        var indices = new List<uint>();
+        Frames(package, 120, (_, _, counts) => indices.Add(counts.Indices));
+        Console.WriteLine($"Torn band indices: {indices[0]} -> {indices[^1]}");
+        Require(indices[^1] < indices[0] && indices[^1] > 0, $"The torn band draws fewer segments ({indices[0]} -> {indices[^1]}).");
+        Require(indices.Zip(indices.Skip(1)).All(pair => pair.Second <= pair.First), "A broken link stays broken.");
+        var again = new List<uint>();
+        Frames(package, 120, (_, _, counts) => again.Add(counts.Indices));
+        Require(again.SequenceEqual(indices), "Two runs tear at the same frames.");
+    }
+
     // The sample on the native runtime: the band's pinned ends stay at x = ±1, the free rim sags and settles.
     private static void Draw(SpawnableGroupPackage package)
+    {
+        var lowest = new List<double>();
+        Frames(package, 240, (frame, vertices, counts) =>
+        {
+            Require(counts.Vertices > 0 && counts.Indices > 0, $"The band draws at frame {frame}.");
+            var low = double.MaxValue;
+            var endHeight = 0d;
+            for (var vertex = 0; vertex < counts.Vertices; vertex++)
+            {
+                var x = Marshal.PtrToStructure<float>(vertices + vertex * 36);
+                var y = Marshal.PtrToStructure<float>(vertices + vertex * 36 + 4);
+                Require(float.IsFinite(x) && float.IsFinite(y), $"Frame {frame}: vertex {vertex} is not finite.");
+                low = Math.Min(low, y);
+                if (Math.Abs(x) > .97) endHeight = Math.Max(endHeight, Math.Abs(y));
+            }
+            Require(endHeight < .1, $"Frame {frame}: the pinned ends stay at the height they started ({endHeight:0.###}).");
+            lowest.Add(low);
+        });
+        Console.WriteLine($"Band lowest: {lowest[59]:0.###} {lowest[119]:0.###} {lowest[179]:0.###} {lowest[^1]:0.###}");
+        Require(lowest[^1] < -.15, $"The free rim sags under gravity ({lowest[^1]:0.###}).");
+        Require(lowest[^1] > -1.5, $"The links hold the rim up ({lowest[^1]:0.###}).");
+        Require(Math.Abs(lowest[^1] - lowest[^30]) < .03, $"The band comes to rest ({lowest[^30]:0.###} → {lowest[^1]:0.###}).");
+    }
+
+    // Plays the package at 60 FPS on the native runtime and hands over each frame's ribbon (frame, vertices, counts).
+    private static void Frames(SpawnableGroupPackage package, int frames, Action<int, IntPtr, Counts> each)
     {
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
@@ -109,31 +154,14 @@ internal static class ConstrainPointsTests
         var advance = Export<Advance>("libera_spawnable_host_advance");
         var camera = new Camera { StructSize = (uint)Marshal.SizeOf<Camera>(), Position = [0, 0, 10], Back = [0, 0, 1], Projection = [0, Math.PI / 2, 1, .1] };
         Check(advance(host, 0, 0), "start");
-        var lowest = new List<double>();
-        for (var frame = 1; frame <= 240; frame++)
+        for (var frame = 1; frame <= frames; frame++)
         {
             var time = frame / 60.0;
             Check(advance(host, time, 1 / 60.0), "advance");
             Check(update(adapter, host, IntPtr.Zero, time, ref camera), "update");
             Check(geometry(adapter, out var vertices, out _, out var counts), "geometry");
-            Require(counts.Vertices > 0 && counts.Indices > 0, $"The band draws at frame {frame}.");
-            var low = double.MaxValue;
-            var endHeight = 0d;
-            for (var vertex = 0; vertex < counts.Vertices; vertex++)
-            {
-                var x = Marshal.PtrToStructure<float>(vertices + vertex * 36);
-                var y = Marshal.PtrToStructure<float>(vertices + vertex * 36 + 4);
-                Require(float.IsFinite(x) && float.IsFinite(y), $"Frame {frame}: vertex {vertex} is not finite.");
-                low = Math.Min(low, y);
-                if (Math.Abs(x) > .97) endHeight = Math.Max(endHeight, Math.Abs(y));
-            }
-            Require(endHeight < .1, $"Frame {frame}: the pinned ends stay at the height they started ({endHeight:0.###}).");
-            lowest.Add(low);
+            each(frame, vertices, counts);
         }
-        Console.WriteLine($"Band lowest: {lowest[59]:0.###} {lowest[119]:0.###} {lowest[179]:0.###} {lowest[^1]:0.###}");
-        Require(lowest[^1] < -.15, $"The free rim sags under gravity ({lowest[^1]:0.###}).");
-        Require(lowest[^1] > -1.5, $"The links hold the rim up ({lowest[^1]:0.###}).");
-        Require(Math.Abs(lowest[^1] - lowest[^30]) < .03, $"The band comes to rest ({lowest[^30]:0.###} → {lowest[^1]:0.###}).");
         Export<AdapterDestroy>("libera_ribbon_adapter_destroy")(adapter);
         Check(Export<Release>("libera_spawnable_host_release")(host), "release");
     }

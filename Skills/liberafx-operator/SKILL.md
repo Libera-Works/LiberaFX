@@ -798,6 +798,8 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   constrained Point Set, `breakStretch` above 1. One point a link, one frame
   later: Position the middle, Normal the direction, UV0 (stretch, random),
   UV1.x rest length, Float attributes `PointA` / `PointB` its two ends.
+- A CPU ribbon over the Stretch or Bend topology of such a Constraint tears at
+  the broken links by itself; there is no setting. GPU ribbons do not yet.
 - The Attribute graph is shown as a top-to-bottom card flow (like World Field
   and World Topology); node positions do not matter, wires do. Its chain is
   Source → optional **Point Attributes** and **Point Set Weight** (one each,

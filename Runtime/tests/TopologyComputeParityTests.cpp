@@ -200,7 +200,7 @@ auto sameWorldU(const std::string& where, LiberaRibbonTopologyHandle cpu, Libera
     return true;
 }
 
-void run(const Case& c, bool reverse)
+void run(const Case& c, bool reverse, bool torn = false)
 {
     auto* cpu = static_cast<LiberaRibbonTopologyHandle>(nullptr);
     auto* gpu = static_cast<LiberaRibbonTopologyHandle>(nullptr);
@@ -224,6 +224,14 @@ void run(const Case& c, bool reverse)
         if (c.backInTime && step == c.steps / 2) time = 0.25;
         const auto particles = system.snapshots();
         const auto count = static_cast<std::uint32_t>(particles.size());
+        if (torn) // #193: every third particle's link to one of the two born after it is broken
+        {
+            auto pairs = std::vector<std::uint64_t>{};
+            for (const auto& p : particles)
+                if (p.id % 3 == 0) pairs.insert(pairs.end(), {p.id + 1 + p.id % 2, p.id});
+            for (auto* topology : {cpu, gpu})
+                check(libera_ribbon_topology_set_broken_links(topology, pairs.data(), static_cast<std::uint32_t>(pairs.size() / 2)) == LIBERA_OK, c.name + ": broken links");
+        }
         for (auto again = 0; again < (c.sameTimeTwice && step % 7 == 3 ? 2 : 1); ++again)
         {
             auto fallback = std::uint32_t{};
@@ -568,6 +576,7 @@ int main()
     {
         run(c, false);
         if (c.initial < 1000) run(c, true);
+        if (c.initial < 1000 && c.desc.rule != LIBERA_RIBBON_TOPOLOGY_TRAIL) run(c, false, true);
     }
     hardTrails();
     tailOnEveryGpu();

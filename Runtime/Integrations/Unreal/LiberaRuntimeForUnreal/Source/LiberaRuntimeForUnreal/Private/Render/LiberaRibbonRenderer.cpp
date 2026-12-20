@@ -269,7 +269,8 @@ bool FLiberaRibbonRenderer::NativeCamera(const FTransform& worldTransform, const
 
 bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform,
     const FLiberaRibbonCamera& view, const FLiberaRibbonRead& read,
-    FLiberaRibbonHistoryScope& history, FString& error, const FLiberaRibbonParticleRead& readParticles)
+    FLiberaRibbonHistoryScope& history, FString& error, const FLiberaRibbonParticleRead& readParticles,
+    const FLiberaRibbonBrokenRead& readBrokenLinks)
 {
     check(IsInGameThread());
     if (!primitive_.IsValid() || !materialInstance_.IsValid() || !read || view.Location.ContainsNaN() || view.Forward.ContainsNaN())
@@ -285,12 +286,15 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
         ? liberafx::ribbon_adapter::ReadParticles([&readParticles](std::uint32_t first, LiberaCpuParticleSnapshot* output,
             std::uint32_t capacity, std::uint32_t& written) -> LiberaResult { return readParticles(first, output, capacity, written); })
         : liberafx::ribbon_adapter::ReadParticles{};
+    const auto brokenReader = readBrokenLinks
+        ? liberafx::ribbon_adapter::ReadBrokenLinks([&readBrokenLinks](std::vector<std::uint64_t>& pairs) -> LiberaResult { return readBrokenLinks(pairs); })
+        : liberafx::ribbon_adapter::ReadBrokenLinks{};
     // #109: Scalability in the ribbon's Render Graph follows the live tier (High when it is not Known).
     auto quality = liberafx::HostQualitySnapshot{};
     ReadLiberaQualitySnapshot(GFrameCounter, quality);
     quality.finish = Finish; // #290
     geometry_.setQuality(quality);
-    const auto result = geometry_.update(definition_.native, history, reader, time, camera, particleReader);
+    const auto result = geometry_.update(definition_.native, history, reader, time, camera, particleReader, {}, brokenReader);
     // #88: say once when a ComputeOnly topology runs on the CPU, and why.
     if (const auto fallback = geometry_.topologyStatus().fallback; fallback != lastTopologyFallback_)
     {

@@ -198,7 +198,8 @@ one point), the spawn number for a particle (exact up to 16,777,216).
 **Choice 3 - the line that is drawn over a broken link.** Decided: (a). Today the topology does not know of the break: a snapped
 rope's ribbon still spans the gap.
 - (a) The Constraint hands its broken links to the topologies it takes links from, and those start a new
-  strip there, so the ribbon tears where the link broke. One frame late, like every later stage. CPU first.
+  strip there, so the ribbon tears where the link broke. In the same frame (the plan said one frame
+  late): the line is built for drawing after the Constraint has run. CPU first.
 - (b) Leave the line; the author hides it by other means.
 
 | | |
@@ -370,7 +371,14 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
 - 2026-12-20: Broken links on the CPU (§11.1). `ConstraintCore` lists the links a step broke by id pair
   (`recordBreaks`); a particle system records them as event kind 4 (table kind 11 and the two user columns), a
   constrained Point Set hands them to table kind 14 (`u32` its index, the two columns). Tests
-  `liberafx_constrained_points_tests`, `--constraints`, `--constrain-points`. Not yet: GPU, the torn ribbon.
+  `liberafx_constrained_points_tests`, `--constraints`, `--constrain-points`. Not yet: GPU.
+- 2026-12-20: the torn ribbon on the CPU (§11.1 choice 3). The compiler writes `tear: 1` into the ribbon's `topology`, and
+  0x80 into a Topology Points entry's topology kind, only for the ◆ of a Constraint with Break Stretch above 0; every
+  other package keeps its bytes. The host reads the pairs (`SpawnableHost::cpuBrokenLinks`) and hands them to the topology
+  (`libera_ribbon_topology_set_broken_links`), which cuts its strips after the rule, so the Constraint still gets the
+  rule's own links, and a compute-built topology cuts the same. A cut strip has `LIBERA_RIBBON_STRIP_TORN`: Loop does not
+  close it. Tests `liberafx_ribbon_loop_tests`, `liberafx_topology_compute_parity_tests`, `--constraints`,
+  `--constrain-points`.
 - 2026-12-20: the triangle (§11.3). `RootFlow.Constraints` lists the Constrain Points cards with their side; the tile counts
   them, and Edit opens the Attribute Graph on the card, or a list of Point Sets. The Field arrow stays faint until Constrain
   Points reads a Field (choice 4), and World stays at 0 until it takes shared points. Test `--local-topology`.

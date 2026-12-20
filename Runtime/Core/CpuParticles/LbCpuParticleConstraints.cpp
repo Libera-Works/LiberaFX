@@ -307,6 +307,18 @@ void ConstraintCore::step(double dt) noexcept
     }
 }
 
+void ConstraintCore::brokenLinks(std::vector<std::uint64_t>& pairs) const
+{
+    pairs.clear();
+    if (broke == 0) return;
+    for (const auto& item : state)
+        if (item.broken)
+        {
+            pairs.push_back(item.a);
+            pairs.push_back(item.b);
+        }
+}
+
 // `breaks` is a heap with the highest pair on top while the step runs (step sorts it at the end).
 void ConstraintCore::recordBreak(const ConstraintLinkState& item, double rest) noexcept
 {

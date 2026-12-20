@@ -113,6 +113,10 @@ public:
     // the scope's Point Set points instead (id = index + 1, the set's own space).
     Result readField(std::size_t field, std::size_t first, CpuParticleSnapshot* snapshots,
         CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
+    // #193: the links the Constraint of a system (`system`), or of a Point Set (field = kLbPointSetTopologySource + set
+    // index, -1 for a system), has broken and whose ends both live: two point ids a link, the smaller first, in order.
+    // Empty without a Constraint. A torn ribbon ends its strips there (libera_ribbon_topology_set_broken_links).
+    Result readBrokenLinks(const std::uint8_t system[16], std::int64_t field, std::vector<std::uint64_t>& pairs) const noexcept;
     // #110 Bake: the velocity grid Simulation Field `field` holds now (xyz per cell, x fastest; cubic cells of
     // `cell` metres, box centred on the field's offset). InvalidArgument for another kind, NotReady before a step.
     Result fieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const;

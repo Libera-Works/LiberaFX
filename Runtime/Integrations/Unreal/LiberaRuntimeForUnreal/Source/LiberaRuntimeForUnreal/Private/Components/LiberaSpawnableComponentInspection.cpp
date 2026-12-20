@@ -257,6 +257,21 @@ auto ULiberaSpawnableComponent::ReadCpuFieldBatch(FGuid containerId, int64 insta
     return ToLiberaResult(NativeHost->cpuFieldRead(scope,static_cast<std::size_t>(field),first,snapshots,nullptr,capacity,written));
 }
 
+auto ULiberaSpawnableComponent::ReadCpuBrokenLinks(FGuid containerId, int64 instanceId, FGuid systemId, int32 field,
+    std::vector<uint64_t>& pairs) const -> ELiberaRuntimeResult
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    check(IsInGameThread()); pairs.clear();
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (instanceId<0 || containerId.IsValid()!=(instanceId>0)) return ELiberaRuntimeResult::InvalidArgument;
+    auto scope=liberafx::SpawnableScope{};
+    if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LiberaNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
+    uint8 system[16];
+    LiberaNodeIdBytes(systemId,system);
+    return ToLiberaResult(NativeHost->cpuBrokenLinks(scope,system,field,pairs));
+}
+
 auto ULiberaSpawnableComponent::ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
     SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,
     double* custom, SIZE_T customStride) const -> ELiberaRuntimeResult

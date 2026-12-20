@@ -37,6 +37,7 @@ class Geometry final {
     std::vector<std::uint32_t> stripFlags_;      // #186: each topology strip's flags with the Loop applied
     TopologyComputeRun computeRun_;              // #88: the engine's executor (empty: no compute)
     TopologyStatus topologyStatus_;
+    std::vector<std::uint64_t> brokenLinks_, builtBroken_; // #193: the source's broken links now, and as last built
     std::vector<LiberaCpuParticleSnapshot> builtInput_; // #183: the Point Set points the topology was built from
     bool built_ = false;
     // Whether the next update builds the mesh (#254: false keeps Trail history and the topology running but builds and
@@ -392,6 +393,7 @@ class Geometry final {
     // #183: whether the Point Set's points are those the topology was last built from (then it is not built again).
     auto samePointSet(const Definition& definition, std::uint32_t count) const -> bool
     {
+        if (brokenLinks_ != builtBroken_) return false;
         if (!built_ || definition.topology.rule == LIBERA_RIBBON_TOPOLOGY_TRAIL || builtInput_.size() != count) return false;
         for (auto index = 0u; index < count; ++index)
         {
@@ -422,7 +424,8 @@ class Geometry final {
     }
 
     auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
-                         const ReadParticleValues& readParticleValues, double time, const LiberaRibbonOptions& options, const Camera& camera) -> LiberaResult
+                         const ReadParticleValues& readParticleValues, const ReadBrokenLinks& readBrokenLinks,
+                         double time, const LiberaRibbonOptions& options, const Camera& camera) -> LiberaResult
     {
         if (created_ != LIBERA_OK) return created_;
         if (!readParticles) return LIBERA_INVALID_ARGUMENT;
@@ -449,6 +452,15 @@ class Geometry final {
             : LiberaResult{LIBERA_OK};
         if (result != LIBERA_OK) return result;
         auto placedStrips = false;
+        if (definition.torn)
+        {
+            if (!readBrokenLinks) return LIBERA_INVALID_ARGUMENT;
+            result = readBrokenLinks(brokenLinks_);
+            if (result == LIBERA_OK)
+                result = libera_ribbon_topology_set_broken_links(topology_.get(), brokenLinks_.data(),
+                    static_cast<std::uint32_t>(brokenLinks_.size() / 2));
+            if (result != LIBERA_OK) return result;
+        }
         if (definition.pointSet)
         {
             // #183: build only when the set changed; place the finished strips every update.
@@ -456,6 +468,7 @@ class Geometry final {
             {
                 result = updateTopology(time, count);
                 built_ = result == LIBERA_OK;
+                if (built_) builtBroken_ = brokenLinks_;
                 if (built_) builtInput_.assign(particles_.begin(), particles_.begin() + count);
             }
             if (result == LIBERA_OK) result = placeStrips(definition, read, placedStrips);
@@ -498,7 +511,8 @@ class Geometry final {
             if (result != LIBERA_OK) return result;
             if (flagCount != stripCount) return LIBERA_INTERNAL_ERROR;
             stripFlags_.resize(stripCount);
-            for (auto strip = 0u; strip < stripCount; ++strip) stripFlags_[strip] = flags[strip] | loopFlags;
+            for (auto strip = 0u; strip < stripCount; ++strip)
+                stripFlags_[strip] = (flags[strip] & LIBERA_RIBBON_STRIP_TORN) != 0 ? 0u : flags[strip] | loopFlags;
             if (!placedStrips) stripPoints_.assign(strips, strips + pointCount);
             for (auto& p : stripPoints_)
             {
@@ -602,7 +616,7 @@ public:
 
     auto update(const Definition& definition, HistoryScope& history, const Read& read, double time,
                 const Camera& camera, const ReadParticles& readParticles = {},
-                const ReadParticleValues& readParticleValues = {}) -> LiberaResult
+                const ReadParticleValues& readParticleValues = {}, const ReadBrokenLinks& readBrokenLinks = {}) -> LiberaResult
     {
         if (!std::isfinite(time) || !valid(camera))
         {
@@ -610,7 +624,8 @@ public:
         }
         if (definition.particles)
         {
-            return updateParticles(definition, read, readParticles, readParticleValues, time, withCamera(definition.options, camera), camera);
+            return updateParticles(definition, read, readParticles, readParticleValues, readBrokenLinks, time,
+                withCamera(definition.options, camera), camera);
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};
         auto count = std::uint32_t{};

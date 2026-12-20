@@ -394,8 +394,10 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (kind == 2) {
             auto source = std::make_unique<PointSetSource>();
-            if (rest < 1 || *at > 2) return Result::InvalidBinary;
-            source->topologyKind = *at;
+            // #193: 0x80 = its ◆ links a Constraint that can break; only particles and Point Sets have one.
+            if (rest < 1 || (*at & 0x7f) > 2 || *at == 0x81) return Result::InvalidBinary;
+            source->topologyKind = *at & 0x7f;
+            source->torn = (*at & 0x80) != 0;
             ++at;
             --rest;
             if (source->topologyKind == 0) {
@@ -722,6 +724,14 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
             first += written;
             input.resize(first);
             if (written < want) break;
+        }
+        if (source->torn)
+        {
+            const auto read = world.readBrokenLinks(source->system.data(), source->topologyKind == 2
+                ? static_cast<std::int64_t>(kLbPointSetTopologySource + source->topologyIndex) : -1, source->tornPairs);
+            if (read != Result::Ok) return read;
+            if (libera_ribbon_topology_set_broken_links(source->topology, source->tornPairs.data(),
+                    static_cast<std::uint32_t>(source->tornPairs.size() / 2)) != LIBERA_OK) return Result::InsufficientWork;
         }
         const auto status = libera_ribbon_topology_update(source->topology, time,
             reinterpret_cast<const LiberaCpuParticleSnapshot*>(input.data()), static_cast<std::uint32_t>(input.size()));

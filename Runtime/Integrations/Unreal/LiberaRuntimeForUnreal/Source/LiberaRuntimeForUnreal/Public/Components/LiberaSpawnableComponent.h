@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; } }
@@ -702,6 +703,9 @@ public:
     ELiberaRuntimeResult SetGpuFieldSourceDrawMatrix(uint32 source, const double* matrix);
     ELiberaRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
+    // #193: the links the Constraint of a CPU system (field -1) or of a Point Set (its field source) broke: two ids a link.
+    ELiberaRuntimeResult ReadCpuBrokenLinks(FGuid containerId, int64 instanceId, FGuid systemId, int32 field,
+        std::vector<uint64_t>& pairs) const;
     // Render Graph inputs (simulation space); custom receives customStride slots per particle.
     ELiberaRuntimeResult ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,

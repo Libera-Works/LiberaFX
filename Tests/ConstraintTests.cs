@@ -245,9 +245,9 @@ public static class ConstraintTests
                 for (var frame = 0; frame <= frames; frame++)
                 {
                     Check(advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0), "advance " + frame);
-                    _ = freeze(host, set, null, 0, out var floats, null, 0, out _, out _);
+                    _ = freeze(host, set, null, 0, out var floats, null, 0, out var count, out _);
                     var points = new float[floats];
-                    Check(freeze(host, set, points, floats, out _, null, 0, out _, out _), "freeze");
+                    Check(freeze(host, set, points, floats, out _, new uint[count], count, out _, out _), "freeze");
                     result.Add(points);
                 }
             }
@@ -299,6 +299,32 @@ public static class ConstraintTests
         // The deaths of a rope that does not die: the old kinds do not hold broken links.
         var deaths = WithEvents(snapping, SystemName(snapping), "all");
         Require(native.Points(deaths, (uint)PointSetTable.Extract(deaths).IndexOf("Snaps"), 30).All(points => points.Length == 0), "Deaths and Emit Event hold no broken link.");
+
+        // The ribbon over the same links ends where they broke (choice 3); Topology Points of them too. A rope that cannot
+        // break is written as before.
+        var sample = ParticleSamples.Create("CpuConstraintRope");
+        static bool Tears(GraphSnapshot effect) => System.Text.Encoding.UTF8.GetString(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect))).Contains("\"tear\":1");
+        Require(!Tears(sample) && Tears(EditSolver(sample, ("breakStretch", "float", 1.5))), "The rope's ribbon reads its broken links once they can break.");
+        GraphSnapshot Lines(GraphSnapshot rope)
+        {
+            var listening = WithEvents(rope, SystemName(rope), "death");
+            return listening with
+            {
+                Nodes = listening.Nodes.Select(node => node.Kind != GraphLayers.AttributeKind ? node : node with
+                {
+                    ChildGraph = node.ChildGraph! with
+                    {
+                        Nodes = node.ChildGraph.Nodes.Select(card => card.Kind.Value != PointSetTable.EventsKind ? card
+                            : Node(PointSetTable.TopologyKind, ("topology", "string", RopeTopology)) with { Id = card.Id }).ToArray()
+                    }
+                }).ToArray()
+            };
+        }
+        var lines = Lines(snapping);
+        Require(PointSetTable.Extract(lines).Find("Snaps")!.TopologyRoute is { Torn: true } && PointSetTable.Extract(Lines(Rope())).Find("Snaps")!.TopologyRoute is { Torn: false },
+            "Topology Points of the rope's links are torn once they can break.");
+        var drawn = native.Points(lines, (uint)PointSetTable.Extract(lines).IndexOf("Snaps"), 30).Select(points => points.Length / 12).ToArray();
+        Require(drawn[0] == RopeParticles && drawn[^1] < RopeParticles, $"The lines end at the broken links ({string.Join(",", drawn)}).");
 
         Reject(WithEvents(Rope(), SystemName(Rope()), PointSetTable.BrokenEventsValue), "never breaks a link");
         Reject(WithEvents(snapping, "", PointSetTable.BrokenEventsValue), "choose the particle system or the Point Set");

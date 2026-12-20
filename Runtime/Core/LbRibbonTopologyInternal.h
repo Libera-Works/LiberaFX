@@ -86,18 +86,21 @@ struct LiberaRibbonTopology final {
     // particle's spawn id, a Point Set point's id), smaller id first, before the Filter splits strips. The Constraint
     // domain reads them; rules without point pairs (Radial, Trail) leave it empty.
     std::vector<std::array<std::uint64_t, 2>> links;
+    // #193 (§11.1) the pairs a Constraint broke (libera_ribbon_topology_set_broken_links), sorted: no strip joins them.
+    std::vector<std::array<std::uint64_t, 2>> broken;
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
     LiberaRibbonTopologyCompute compute;
 };
 
 namespace liberafx::ribbon_topology {
 
-// Adds one strip as every rule does: the Filter splits it, then Subdivisions and the tail taper apply per run.
+// Adds one strip as every rule does: broken links cut it (ids: each point's id; a ring cut there is an open strip that
+// starts after the cut and runs over the seam), the Filter splits it, then Subdivisions and the tail taper apply per run.
 // origin is the length already cut off the strip's first point (#149 Tile (World); 0 for strips that never shorten).
 // flags (#186, LIBERA_RIBBON_STRIP_*): CLOSED makes the strip a ring, input listing each point once (the last joins
 // the first); Subdivisions then also smooth the closing segment. A ring the Filter splits becomes open runs.
 void addStyledStrip(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonStripPoint>& input, double origin = 0,
-    std::uint32_t flags = 0);
+    std::uint32_t flags = 0, const std::uint64_t* ids = nullptr);
 // #341: a rule's point of the particle with this id, which names its row of values.
 inline auto stripPoint(const LiberaRibbonTopology& topology, const LiberaRibbonPoint& point, std::uint64_t id)
     -> LiberaRibbonStripPoint
@@ -119,6 +122,11 @@ inline void addLink(LiberaRibbonTopology& topology, std::uint64_t a, std::uint64
 inline auto stripFlags(const LiberaRibbonTopology& topology, std::size_t strip) noexcept -> std::uint32_t
 {
     return strip < topology.flags.size() ? topology.flags[strip] : 0u;
+}
+// What a strip is drawn with: its own flags and the renderer's (Loop), which a torn strip does not take.
+inline auto drawnFlags(std::uint32_t renderer, std::uint32_t own) noexcept -> std::uint32_t
+{
+    return (own & LIBERA_RIBBON_STRIP_TORN) != 0 ? 0u : renderer | own;
 }
 // The checks libera_ribbon_topology_update makes on its particles (finite values, unique ids, the count).
 auto validateParticles(const LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles,

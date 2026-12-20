@@ -67,7 +67,7 @@ Add **Constraint Solver** to Update and wire **Then** of the last node in the ch
 | **Compliance** | Stiffness: 0 keeps the links at their length, larger values let them stretch like elastic, the same amount at any Iterations, Substeps or frame rate. |
 | **Bend Compliance** | The same for Bend links (default 0.001). |
 | **Damping** (0–1) | Slows the motion every step. A little (0.01) calms jitter. |
-| **Break Stretch** | 0 never breaks. Above 1, a link breaks when it stretches past that ratio of its rest length (1.5 = 50 % longer). A broken link stays broken while both particles live. [Event Points](point-sets.md#broken-links) can read where links broke. |
+| **Break Stretch** | 0 never breaks. Above 1, a link breaks when it stretches past that ratio of its rest length (1.5 = 50 % longer). A broken link stays broken while both particles live. A Ribbon of the same ◆ [tears there](#torn-ribbon), and [Event Points](point-sets.md#broken-links) can read where links broke. |
 | **Collide Plane** | Keeps the linked points on the positive side of the plane (**Plane normal**, **Plane offset** along it) inside every iteration, so links and the floor agree. |
 
 **Particle Stage Input → Tension** gives, in the next Update, how far the particle's links were stretched (the largest `|length / rest − 1|`, 0 at rest), for example to colour a stretched rope.
@@ -80,6 +80,16 @@ Put **Constrain Points** between a Point Set's source and its **Point Set Output
 - Point Attributes columns it reads and writes, when the Point Attributes card declares them as Float: **InvMass** (0 pins the point to where the source puts it, default 1), **RestScale** (scales the rest length of the point's links, default 1; a negative value counts as 0) and **Tension** (written by the Constraint).
 - The other settings are the Constraint Solver's.
 - Works on Procedural Models, Engine Meshes, External Points and frozen points. Splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet; particles use the Constraint Solver.
+
+## A ribbon that tears {#torn-ribbon}
+
+With **Break Stretch** above 1, a Ribbon that draws the ◆ topology of **Stretch** or **Bend** ends its strip at each broken link and starts a new one behind it, in the same frame. There is nothing to set. **Topology Points** of the same ◆ end their lines there too.
+
+* A closed line (a ring) opens at its first broken link. The renderer's **Loop** does not close a torn line.
+* A point with a broken link on both sides draws nothing: a strip needs two points.
+* **Tile (World)** UVs go on over the gap, so the texture does not jump on the rest of the line.
+* A Ribbon over another ◆ of the same particles does not tear, even where it joins the same two points.
+* This works for CPU particles and for **Constrain Points**. A Ribbon of GPU particles does not tear yet.
 
 ## Limits
 

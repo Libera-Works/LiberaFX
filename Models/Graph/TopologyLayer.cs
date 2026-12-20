@@ -81,6 +81,8 @@ public static partial class TopologyLayer
         public double FilterLength { get; init; }
         // #183 Point Order: every strip is a ring (Core's per-strip closed flag); false for the other rules.
         public bool Closed { get; init; }
+        // #193: a Constraint of the source links with this topology and can break links: the strips end at broken ones.
+        public bool Torn { get; init; }
         // Custom rule: the LFTP binary (base64) of the rule graph; on GPU particles, its register packet.
         public string? Program { get; init; }
         public LiberaFx.Converter.Cpu.CustomTopologyCompilation.GpuProgram? GpuProgram { get; init; }
@@ -345,7 +347,7 @@ public static partial class TopologyLayer
                 var system = nodes.FirstOrDefault(node => IsParticleProducer(node.Kind) && node.Name == systemName);
                 if (system is not null) points = (int)Math.Clamp(Number(system, "capacity", 1024), 1, LIBERA_TOPOLOGY_MAX);
             }
-            var setRoute = Rule(setRule, name, points) with { PointSet = pointSetIndex };
+            var setRoute = Rule(setRule, name, points) with { PointSet = pointSetIndex, Torn = set.Constraint?.Tears(name) == true };
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Filtered(setRoute).Encode())));
             return draw with { Parameters = rest };
         }
@@ -391,7 +393,7 @@ public static partial class TopologyLayer
             if (route.Rule is not { } rule)
                 throw new InvalidDataException($"Topology '{name}' uses the particles of '{sourceName}': put a Trail, Chain or Radial (or another topology rule) between its Source and Output.");
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
-                JsonSerializer.SerializeToElement(Filtered(Particle(producer, rule, name)).Encode())));
+                JsonSerializer.SerializeToElement(Filtered(Particle(producer, rule, name) with { Torn = LiberaFx.Converter.Cpu.CpuParticleCompilation.ConstraintTears(producer, name) }).Encode())));
         }
         else
         {

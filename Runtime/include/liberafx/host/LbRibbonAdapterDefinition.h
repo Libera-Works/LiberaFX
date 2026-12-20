@@ -78,6 +78,8 @@ struct Definition {
     // set's points as they are (in the set's space) and only when they change; the Draw Matrix (drawRows x
     // sourceDrawRows) then moves the finished strips every update.
     bool pointSet = false;
+    // #193: the topology links a Constraint of the source: its strips end at the links it broke (ReadBrokenLinks).
+    bool torn = false;
     LiberaRibbonTopologyDesc topology{};
     // Custom rule: the rule graph (LFTP bytes, decoded from the payload's base64 "program").
     std::vector<std::uint8_t> program;
@@ -140,6 +142,8 @@ using Read = std::function<LiberaResult(const Id&, double*, std::uint8_t&)>;
 // Reads live particles of the definition's system from first (any order); written < capacity ends the read.
 using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuParticleSnapshot* output,
     std::uint32_t capacity, std::uint32_t& written)>;
+// #193: fills the ids of the source's broken links, two a link (SpawnableHost::cpuBrokenLinks). Asked when torn.
+using ReadBrokenLinks = std::function<LiberaResult(std::vector<std::uint64_t>& pairs)>;
 
 // #341: those particles' rows of Definition::valueFloats() floats, for the same first and capacity (then written is
 // equal). Core's is readRibbonParticleValues (liberafx/host/LbRibbonParticleValues.h).

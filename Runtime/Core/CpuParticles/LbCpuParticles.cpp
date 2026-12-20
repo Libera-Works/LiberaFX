@@ -193,6 +193,29 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
         system->worldView = &system->ownView;
     }
 }
+Result CpuParticleWorld::readBrokenLinks(const std::uint8_t system[16], std::int64_t field, std::vector<std::uint64_t>& pairs) const noexcept
+{
+    pairs.clear();
+    try
+    {
+        if (field >= 0)
+        {
+            const auto set = static_cast<std::size_t>(field) - kLbPointSetTopologySource;
+            if (static_cast<std::size_t>(field) < kLbPointSetTopologySource || set >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
+            if (const auto& constrained = impl_->pointSets.sources[set]->constrained) constrained->core.brokenLinks(pairs);
+            return Result::Ok;
+        }
+        if (!system) return Result::InvalidArgument;
+        for (const auto& item : impl_->systems)
+            if (std::equal(item->id.begin(), item->id.end(), system))
+            {
+                if (item->constraints.used) item->constraints.core.brokenLinks(pairs);
+                return Result::Ok;
+            }
+        return Result::InvalidHandle;
+    }
+    catch (const std::bad_alloc&) { pairs.clear(); return Result::InsufficientWork; }
+}
 // Field topology (W4): the particles a Field with memory holds this frame, in
 // capture order. id = capture order (stable while remembered), position in
 // effect space, color white, size 1; timing.age = time since captured.

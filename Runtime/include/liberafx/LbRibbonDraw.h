@@ -81,6 +81,9 @@ enum { LIBERA_RIBBON_HISTORY_HEAD = 1 };
    and color run on across the seam, and U runs over the full loop length (Stretch 0..1 over the loop; Tile repeats
    per loop length). A strip of fewer than three distinct points never closes and is drawn open. */
 enum { LIBERA_RIBBON_STRIP_CLOSED = 1, LIBERA_RIBBON_STRIP_FLAGS = 1 };
+/* #193, only among a topology's own flags (libera_ribbon_topology_strip_flags): a broken link cut this strip, so the
+   renderer's Loop does not close it. */
+enum { LIBERA_RIBBON_STRIP_TORN = 2 };
 
 /* Duplicate consecutive positions are collapsed. Fewer than two distinct
    positions is a successful empty draw. Counts are returned on insufficient
@@ -226,6 +229,10 @@ LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_destroy(Libera
    before the first update of a custom topology; invalid for the other rules. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_program(
     LiberaRibbonTopologyHandle topology, const void* bytes, uint32_t size);
+/* #193: the links a Constraint broke (2 ids a link, any order), copied; the next updates end a strip where it would
+   join such a pair and start a new one after it. Trail and Radial join no pairs. count 0 (or a reset) mends all. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_broken_links(
+    LiberaRibbonTopologyHandle topology, const uint64_t* pairs, uint32_t count);
 /* Forget every trail (seek, reuse or a restarted system). */
 LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_reset(LiberaRibbonTopologyHandle topology);
 /* time is finite seconds; going back in time resets. On failure the state is unchanged. */

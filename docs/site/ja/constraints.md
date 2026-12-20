@@ -67,7 +67,7 @@ Update に **Constraint Solver** を置き、チェーンの最後のノード�
 | **Compliance** | 硬さ。0 で長さを保ち、大きいほどゴムのように伸びます。Iterations・Substeps・フレームレートによらず同じだけ伸びます。 |
 | **Bend Compliance** | Bend links の同じ設定（既定 0.001）。 |
 | **Damping**（0〜1） | 毎ステップ動きを弱めます。少し（0.01）でぶるつきが収まります。 |
-| **Break Stretch** | 0 で切れません。1 より大きいと、休止長のその倍率を超えて伸びたつながりが切れます（1.5 = 50 % 伸び）。切れたつながりは両方の粒が生きている間切れたままです。切れた場所は [Event Points](point-sets.md#broken-links) で読めます。 |
+| **Break Stretch** | 0 で切れません。1 より大きいと、休止長のその倍率を超えて伸びたつながりが切れます（1.5 = 50 % 伸び）。切れたつながりは両方の粒が生きている間切れたままです。同じ ◆ の Ribbon は[そこで切れます](#torn-ribbon)。切れた場所は [Event Points](point-sets.md#broken-links) で読めます。 |
 | **Collide Plane** | 毎反復の中で、つながった点を平面（**Plane normal** と、その向きの **Plane offset**）の正の側に保ちます。つながりと床が食い違いません。 |
 
 **Particle Stage Input → Tension** は、次の Update でその粒のつながりがどれだけ伸びていたか（`|長さ / 休止長 − 1|` の最大、休止で 0）を返します。伸びたロープの色付けなどに使えます。
@@ -80,6 +80,16 @@ Attribute Graph で、Point Set のソースと **Point Set Output** の間に *
 - Point Attributes カードで Float として宣言されていれば、次の列を読み書きします：**InvMass**（0 でソースが置く位置に固定、既定 1）、**RestScale**（その点のつながりの休止長の倍率、既定 1。負の値は 0 と同じ）、**Tension**（Constraint が書き込む）。
 - そのほかの設定は Constraint Solver と同じです。
 - Procedural Model・Engine Mesh・External Points・固定した点で使えます。スプライン・Skeletal Mesh・共有ポイント・Topology Points はまだ拘束できません。パーティクルは Constraint Solver を使います。
+
+## 切れるリボン {#torn-ribbon}
+
+**Break Stretch** が 1 より大きいと、**Stretch** か **Bend** の ◆ トポロジーを描く Ribbon は、切れたつながりのところで帯を終え、その先から新しい帯を始めます。切れたのと同じフレームで反映されます。設定は要りません。同じ ◆ の **Topology Points** の線もそこで終わります。
+
+* 閉じた線（輪）は、最初に切れたつながりのところで開きます。切れた線は、レンダラーの **Loop** でも閉じません。
+* 両側のつながりが切れた点は何も描きません。帯には 2 点が要るためです。
+* **Tile (World)** の UV は切れ目の先へ続くので、残りの線のテクスチャは飛びません。
+* 同じパーティクルでも別の ◆ を描く Ribbon は、同じ 2 点を結んでいても切れません。
+* CPU パーティクルと **Constrain Points** で働きます。GPU パーティクルの Ribbon はまだ切れません。
 
 ## 制限
 

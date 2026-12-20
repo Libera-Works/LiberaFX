@@ -209,6 +209,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                         : Owner.ReadCpuParticleBatch(instance->Container, scopeId, plane->ParticleSystem(), first, snapshots, nullptr, capacity, count);
                     written = static_cast<uint32>(count);
                     return static_cast<LiberaResult>(result);
+                },
+                [this, &instance, &plane](std::vector<uint64_t>& pairs) -> LiberaResult
+                {
+                    const auto scopeId = instance->Container.IsValid() ? instance->Id : 0;
+                    return static_cast<LiberaResult>(Owner.ReadCpuBrokenLinks(instance->Container, scopeId, plane->ParticleSystem(), plane->Field(), pairs));
                 }))
             {
                 return Fail(error);
