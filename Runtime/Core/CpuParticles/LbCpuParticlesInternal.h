@@ -469,11 +469,14 @@ struct ConstraintCore final {
     // (positions), velocity, bound and tension. dt <= 0 only binds links.
     void step(double dt) noexcept;
 };
+// The last byte of the solver's node type when the particles have a RestScale channel (0xC1 otherwise).
+inline constexpr std::uint8_t kLbScaledConstraintNode = 0xC2;
 struct ConstraintSolver final {
-    // PrevPosition 3, InvMass 1, Tension 1: the last five custom channels.
+    // PrevPosition 3, InvMass 1, Tension 1: the last five custom channels. With `scaled`, RestScale 1 is before them.
     static constexpr std::uint32_t channels = 5;
     static constexpr std::uint32_t kNoSource = UINT32_MAX;
     bool used = false;      // the Update program holds the solver op
+    bool scaled = false;    // ... of the node type whose particles have a RestScale (channel base - 1)
     bool requested = false; // a particle reached it in this step
     std::uint32_t base = 0; // first reserved channel (customCount - channels)
     // The scope's Point Set table entries (hidden Topology Points) whose links the solver reads: Stretch and Bend.

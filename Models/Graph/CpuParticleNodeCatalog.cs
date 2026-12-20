@@ -54,7 +54,8 @@ public static class CpuParticleNodeCatalog
             // Particle Goal (#99, docs/design/particle-goal.md): compile-time nodes lowered to math and custom channels.
             ("0b0", "CpuParticleSpring"), ("0b1", "CpuParticleArrive"),
             // Constraint System (#108, docs/design/constraints.md): the Solver a user places and the runtime op it lowers to.
-            ("0c0", "CpuParticleConstraintSolver"), ("0c1", "CpuParticleConstraintRuntime")
+            ("0c0", "CpuParticleConstraintSolver"), ("0c1", "CpuParticleConstraintRuntime"),
+            ("0c2", "CpuParticleConstraintRuntimeScaled")
         };
         foreach (var (suffix, name) in entries)
         {

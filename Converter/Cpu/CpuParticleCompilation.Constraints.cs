@@ -7,14 +7,18 @@ namespace LiberaFx.Converter.Cpu;
 // CpuParticleConstraintRuntime (0xC1) in the Update program; its parameters travel as four Vector4 constants. Its links
 // come from Topology: the ◆ names it picks (Stretch, and optionally Bend) are built by hidden Topology Points sets of the
 // scope's Point Set table (ConstraintTopologies), and the op names those sets by index. The solver's per-particle state
-// takes five custom channels after every other channel: PrevPosition 3, InvMass 1, Tension 1.
+// takes five custom channels after every other channel: PrevPosition 3, InvMass 1, Tension 1. A system that uses RestScale
+// has one more, just before them, and a runtime node of its own (ConstraintScaledRuntimeKind).
 public static partial class CpuParticleCompilation
 {
     internal const string ConstraintSolverKind = "CpuParticleConstraintSolver";
     internal const string ConstraintRuntimeKind = "CpuParticleConstraintRuntime";
-    // Compile-time placeholders for the InvMass and Tension pins (no node definition); AssignConstraintSlots replaces them.
+    internal const string ConstraintScaledRuntimeKind = "CpuParticleConstraintRuntimeScaled";
+    // Compile-time placeholders for the InvMass, RestScale and Tension pins (no node definition); AssignConstraintSlots replaces them.
     internal const string InvMassReadKind = "CpuParticleInvMassRead";
     internal const string InvMassWriteKind = "CpuParticleInvMassWrite";
+    internal const string RestScaleReadKind = "CpuParticleRestScaleRead";
+    internal const string RestScaleWriteKind = "CpuParticleRestScaleWrite";
     internal const string TensionReadKind = "CpuParticleTensionRead";
     internal const int ConstraintChannels = 5;
     internal const int ConstraintInvMassChannel = 3, ConstraintTensionChannel = 4;
@@ -24,16 +28,22 @@ public static partial class CpuParticleCompilation
         new(id, new GraphNodeKind(write ? InvMassWriteKind : InvMassReadKind), write ? "InvMass write" : "InvMass read", near.X, near.Y,
             write ? "Signal" : "Float", write ? GraphPortCategory.Signal : GraphPortCategory.Parameter);
 
+    internal static GraphNodeSnapshot RestScalePlaceholder(bool write, Guid id, GraphNodeSnapshot near) =>
+        new(id, new GraphNodeKind(write ? RestScaleWriteKind : RestScaleReadKind), write ? "RestScale write" : "RestScale read", near.X, near.Y,
+            write ? "Signal" : "Float", write ? GraphPortCategory.Signal : GraphPortCategory.Parameter);
+
     internal static GraphNodeSnapshot TensionPlaceholder(Guid id, GraphNodeSnapshot near) =>
         new(id, new GraphNodeKind(TensionReadKind), "Tension read", near.X, near.Y, "Float", GraphPortCategory.Parameter);
 
     private static bool IsConstraintSolver(GraphNodeSnapshot node) => CpuParticleSchema.Name(node.Kind) == ConstraintSolverKind;
-    private static bool IsConstraintPlaceholder(GraphNodeSnapshot node) => node.Kind.Value is InvMassReadKind or InvMassWriteKind or TensionReadKind;
+    private static bool IsRestScalePlaceholder(GraphNodeSnapshot node) => node.Kind.Value is RestScaleReadKind or RestScaleWriteKind;
+    private static bool IsConstraintPlaceholder(GraphNodeSnapshot node) =>
+        node.Kind.Value is InvMassReadKind or InvMassWriteKind or TensionReadKind || IsRestScalePlaceholder(node);
 
     private static bool UsesConstraintChannel(GraphSnapshot stage) => stage.Nodes.Any(node => CpuParticleSchema.Name(node.Kind) switch
     {
-        "CpuParticleAttributesInput" => stage.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId is "invMass" or "tension"),
-        "CpuParticleAttributesOutput" => HasInput(stage, node, "invMass"),
+        "CpuParticleAttributesInput" => stage.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId is "invMass" or "restScale" or "tension"),
+        "CpuParticleAttributesOutput" => HasInput(stage, node, "invMass") || HasInput(stage, node, "restScale"),
         _ => false
     });
 
@@ -74,7 +84,7 @@ public static partial class CpuParticleCompilation
 
     /// <summary>
     /// Checks the Constraint Solver placement and parameters on the flattened Spawn and Update graphs:
-    /// Update only, at most one per system, wired into the Update chain, and InvMass or Tension only with a solver.
+    /// Update only, at most one per system, wired into the Update chain, and InvMass, RestScale or Tension only with a solver.
     /// </summary>
     internal static void ValidateConstraints(GraphSnapshot spawn, GraphSnapshot update)
     {
@@ -86,7 +96,7 @@ public static partial class CpuParticleCompilation
         if (solvers.Length == 0)
         {
             if (UsesConstraintChannel(spawn) || UsesConstraintChannel(update))
-                throw new InvalidDataException("InvMass and Tension belong to the Constraint Solver. Add a Constraint Solver at the end of the Update chain, or disconnect them.");
+                throw new InvalidDataException("InvMass, RestScale and Tension belong to the Constraint Solver. Add a Constraint Solver at the end of the Update chain, or disconnect them.");
             return;
         }
         var solver = solvers[0];
@@ -165,37 +175,40 @@ public static partial class CpuParticleCompilation
 
     /// <summary>
     /// Places the solver's five channels after <paramref name="customCount"/> when Update holds a Constraint Solver,
-    /// lowers it to the runtime op and turns the InvMass and Tension pins into custom reads and writes.
-    /// The runtime finds the channels at customCount − 5 and checks the op's base against it.
+    /// lowers it to the runtime op and turns the InvMass, RestScale and Tension pins into custom reads and writes.
+    /// The runtime finds the channels at customCount − 5 and checks the op's base against it; RestScale, only when a stage
+    /// uses it, is the channel before them.
     /// </summary>
     private static GraphSnapshot[] AssignConstraintSlots(GraphSnapshot[] stages, ref int customCount, Guid system, PointSetTable table,
         HashSet<string> used)
     {
         if (!stages.Any(stage => stage.Nodes.Any(IsConstraintSolver))) return stages;
-        var first = customCount;
-        customCount += ConstraintChannels;
-        return stages.Select(stage => ExpandConstraints(stage, first, system, table, used)).ToArray();
+        var scaled = stages.Any(stage => stage.Nodes.Any(IsRestScalePlaceholder));
+        var first = customCount + (scaled ? 1 : 0);
+        customCount = first + ConstraintChannels;
+        return stages.Select(stage => ExpandConstraints(stage, first, scaled, system, table, used)).ToArray();
     }
 
-    private static GraphSnapshot ExpandConstraints(GraphSnapshot graph, int first, Guid system, PointSetTable table, HashSet<string> used)
+    private static GraphSnapshot ExpandConstraints(GraphSnapshot graph, int first, bool scaled, Guid system, PointSetTable table, HashSet<string> used)
     {
         if (!graph.Nodes.Any(node => IsConstraintSolver(node) || IsConstraintPlaceholder(node))) return graph;
         var invMass = JsonSerializer.SerializeToElement(first + ConstraintInvMassChannel);
+        var restScale = JsonSerializer.SerializeToElement(first - 1);
         var tension = JsonSerializer.SerializeToElement(first + ConstraintTensionChannel);
         var read = GraphNodeDefinition.Find(new GraphNodeKind("CpuParticleCustomRead"))!;
         var write = GraphNodeDefinition.Find(new GraphNodeKind("CpuParticleCustomWrite"))!;
-        var runtime = GraphNodeDefinition.Find(new GraphNodeKind(ConstraintRuntimeKind))!;
+        var runtime = GraphNodeDefinition.Find(new GraphNodeKind(scaled ? ConstraintScaledRuntimeKind : ConstraintRuntimeKind))!;
         // Same node ids: the placeholders' and the solver's edges (signal, value, then) keep working.
         return graph with
         {
             Nodes = graph.Nodes.Select(node =>
             {
-                if (node.Kind.Value is InvMassReadKind or TensionReadKind)
+                if (node.Kind.Value is InvMassReadKind or RestScaleReadKind or TensionReadKind)
                     return new GraphNodeSnapshot(node.Id, read.Kind, read.Name, node.X, node.Y, read.PortType, read.PortCategory,
-                        Parameters: [new NodeParameterSnapshot("slot", "int", node.Kind.Value == TensionReadKind ? tension : invMass)]);
-                if (node.Kind.Value == InvMassWriteKind)
+                        Parameters: [new NodeParameterSnapshot("slot", "int", node.Kind.Value switch { TensionReadKind => tension, RestScaleReadKind => restScale, _ => invMass })]);
+                if (node.Kind.Value is InvMassWriteKind or RestScaleWriteKind)
                     return new GraphNodeSnapshot(node.Id, write.Kind, write.Name, node.X, node.Y, write.PortType, write.PortCategory,
-                        Parameters: [new NodeParameterSnapshot("slot", "int", invMass)]);
+                        Parameters: [new NodeParameterSnapshot("slot", "int", node.Kind.Value == RestScaleWriteKind ? restScale : invMass)]);
                 if (!IsConstraintSolver(node)) return node;
                 var setup = ConstraintSettings(node);
                 var stretch = ConstraintSource(setup.Stretch, "Stretch", system, table, used);

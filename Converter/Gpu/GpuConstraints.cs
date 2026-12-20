@@ -46,7 +46,7 @@ public sealed record GpuConstraintMetadata(
 
 /// <summary>
 /// Validation, lowering and export metadata of <see cref="GpuProgram.Constraints"/>. The compiled snapshot gains
-/// a Float <c>InvMass</c> (written 1 in Spawn unless the Spawn kernel writes it) and five hidden custom attributes:
+/// a Float <c>InvMass</c> (written 1 in Spawn unless the Spawn kernel writes it, as is a declared <c>RestScale</c>) and five hidden custom attributes:
 /// the bound spawn id + 1 (0 = not bound yet; Spawn zeroes custom words), the position at the start of the step,
 /// eight link words (partner spawn id + 1, bit 31 = Bend; 0 = empty) and eight rest lengths (-1 not captured,
 /// -2 broken, else the captured length). Optional Float attributes <c>RestScale</c> (read) and <c>Tension</c>
@@ -127,7 +127,7 @@ public static class GpuConstraints
 
     private static bool Finite(double value) => double.IsFinite(value) && float.IsFinite((float)value);
 
-    /// <summary>Adds InvMass (written 1 by Spawn unless authored) and the hidden solver attributes.</summary>
+    /// <summary>Adds InvMass and the hidden solver attributes; Spawn writes InvMass and a declared RestScale 1 unless authored.</summary>
     public static GpuProgram Lower(GpuProgram program)
     {
         if (program.Constraints is null) return program;
@@ -138,8 +138,9 @@ public static class GpuConstraints
         var kernels = program.Kernels.ToList();
         var spawn = program.Flow.FirstOrDefault(flow => flow.Kind == FlowKind.Spawn);
         var index = spawn is null ? -1 : kernels.FindIndex(kernel => kernel.Id == spawn.Kernel);
-        if (index >= 0 && !kernels[index].Writes.Any(write => write.Attribute == InvMassAttribute))
+        foreach (var name in new[] { InvMassAttribute, RestScaleAttribute })
         {
+            if (index < 0 || !attributes.Any(a => a.Id == name) || kernels[index].Writes.Any(write => write.Attribute == name)) continue;
             var kernel = kernels[index];
             var used = kernel.Nodes.Select(n => n.Id).Concat(kernel.Writes.Select(w => w.Id)).ToHashSet(StringComparer.Ordinal);
             string Fresh(string stem)
@@ -149,11 +150,11 @@ public static class GpuConstraints
                 used.Add(id);
                 return id;
             }
-            var one = new GpuNode { Id = Fresh("__constraintInvMass"), Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] };
+            var one = new GpuNode { Id = Fresh("__constraint" + name), Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] };
             kernels[index] = kernel with
             {
                 Nodes = [.. kernel.Nodes, one],
-                Writes = [.. kernel.Writes, new AttributeWrite(Fresh("__constraintInvMassWrite"), InvMassAttribute, one.Id)]
+                Writes = [.. kernel.Writes, new AttributeWrite(Fresh("__constraint" + name + "Write"), name, one.Id)]
             };
         }
         return program with { Attributes = attributes, Kernels = kernels };

@@ -2016,6 +2016,7 @@
         "Runtime/Integrations/Godot/Tests/gpu_constraint_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuConstraintVerification.cs",
         "Assets/Nodes/CpuParticleConstraintRuntime.json",
+        "Assets/Nodes/CpuParticleConstraintRuntimeScaled.json",
         "Assets/Nodes/CpuParticleConstraintSolver.json",
         "Assets/Nodes/CpuParticleSpring.json"
       ],

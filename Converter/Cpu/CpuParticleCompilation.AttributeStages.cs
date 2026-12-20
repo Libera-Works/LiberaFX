@@ -303,10 +303,15 @@ public static partial class CpuParticleCompilation
                     readerId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.StageInput.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
                     portMap[portId] = readerId;
                     // Particle Goal: Target, Target Color and Home read custom channels placed after the Location (AssignGoalSlots).
-                    // Constraint Solver: InvMass and Tension read custom channels placed after the goals (AssignConstraintSlots).
-                    if (portId is "invMass" or "tension")
+                    // Constraint Solver: InvMass, RestScale and Tension read custom channels placed after the goals (AssignConstraintSlots).
+                    if (portId is "invMass" or "restScale" or "tension")
                     {
-                        nodes.Add(portId == "tension" ? TensionPlaceholder(readerId, inputNode) : InvMassPlaceholder(false, readerId, inputNode));
+                        nodes.Add(portId switch
+                        {
+                            "tension" => TensionPlaceholder(readerId, inputNode),
+                            "restScale" => RestScalePlaceholder(false, readerId, inputNode),
+                            _ => InvMassPlaceholder(false, readerId, inputNode)
+                        });
                         connections[connections.IndexOf(edge)] = edge with { SourceNodeId = readerId, SourcePortId = "value" };
                         continue;
                     }
@@ -368,7 +373,8 @@ public static partial class CpuParticleCompilation
             ("sourceColor", GoalWriteKind, GoalSourceColor),
             ("rotation", RenderAttributeWriteKind, RenderRotation),
             ("orientation", RenderAttributeWriteKind, RenderOrientation),
-            ("invMass", InvMassWriteKind, -1)
+            ("invMass", InvMassWriteKind, -1),
+            ("restScale", RestScaleWriteKind, -1)
         };
 
         foreach (var (nodeId, outputNode) in outputStageNodes)
@@ -403,9 +409,9 @@ public static partial class CpuParticleCompilation
                     edge.TargetNodeId == nodeId && edge.TargetPortId == portId);
                 if (paramEdge is null) continue;
                 var setterId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.StageOutput.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
-                if (kindName == InvMassWriteKind)
+                if (kindName is InvMassWriteKind or RestScaleWriteKind)
                 {
-                    nodes.Add(InvMassPlaceholder(true, setterId, outputNode));
+                    nodes.Add(kindName == RestScaleWriteKind ? RestScalePlaceholder(true, setterId, outputNode) : InvMassPlaceholder(true, setterId, outputNode));
                     connections[connections.IndexOf(paramEdge)] = paramEdge with { TargetNodeId = setterId, TargetPortId = "value" };
                     chainIds.Add(setterId);
                     continue;

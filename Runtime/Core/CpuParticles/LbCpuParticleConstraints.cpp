@@ -309,10 +309,11 @@ void ConstraintSolver::reserve(std::size_t capacity)
 
 auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result
 {
-    if (customCount < channels || storage.customDefaults.size() != customCount) return Result::InvalidBinary;
+    if (customCount < channels + (scaled ? 1 : 0) || storage.customDefaults.size() != customCount) return Result::InvalidBinary;
     base = customCount - channels;
     storage.customDefaults[base + 3] = 1;
     storage.customDefaults[base + 4] = 0;
+    if (scaled) storage.customDefaults[base - 1] = 1;
     requested = false;
     return Result::Ok;
 }
@@ -403,6 +404,7 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
             for (auto axis = 0u; axis < 3; ++axis) custom[base + axis][slot] = position[axis][slot];
         const auto mass = custom[base + 3][slot];
         core.weight[p] = std::isfinite(mass) && mass > 0 ? mass : 0;
+        if (scaled) core.restScale[p] = ConstraintCore::restScaleOf(custom[base - 1][slot]);
         for (auto axis = 0u; axis < 3; ++axis)
         {
             core.start[axis][p] = custom[base + axis][slot];

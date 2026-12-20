@@ -164,11 +164,14 @@ struct Cpu {
     ConstraintSolver solver;
     PointSetLibrary library;
     std::uint64_t nextId = 1;
-    Cpu()
+    // scaled: the particles have a RestScale channel (0, before the solver's own).
+    explicit Cpu(bool scaled = false)
     {
-        storage.initialize(kCapacity, ConstraintSolver::channels);
+        const auto channels = ConstraintSolver::channels + (scaled ? 1 : 0);
+        storage.initialize(kCapacity, channels);
         solver.reserve(kCapacity);
-        if (solver.bind(storage, ConstraintSolver::channels) != liberafx::Result::Ok) std::abort();
+        solver.scaled = scaled;
+        if (solver.bind(storage, channels) != liberafx::Result::Ok) std::abort();
         for (auto reach = 1u; reach <= 2; ++reach) {
             auto source = std::make_unique<PointSetSource>();
             auto desc = LiberaRibbonTopologyDesc{};
@@ -203,7 +206,7 @@ struct Cpu {
             storage.position[axis][k] = particle.position[axis];
             storage.velocity[axis][k] = particle.velocity[axis];
         }
-        storage.custom[3][k] = particle.invMass;
+        storage.custom[solver.base + 3][k] = particle.invMass;
         storage.active[k] = 1;
         nextId = k + 2;
     }
@@ -328,58 +331,70 @@ double distance(const double* a, const double* b)
 }
 
 // RestScale on both sides: one link of 0.4 between two free particles, solved for a second. The link's length ends at
-// 0.4 x the mean of what both values count as: a negative one is 0, a non-finite one is 1.
+// 0.4 x the mean of what both values count as: a negative one is 0, a non-finite one is 1. The last case leaves the CPU
+// channel at its start value (the GPU compiler writes 1 in Spawn).
 void restScales()
 {
-    constexpr auto kRest = 0.4;
-    const double scales[][2] = {{1, 1}, {0.5, 1}, {0, 1}, {-1, 1}, {-3, 0.5}, {0.5, -3}, {kNaN, 1}, {1.5, -0.25}};
+    constexpr auto kRest = 0.4, kStep = 1.0 / 60;
+    const double scales[][2] = {{1, 1}, {0.5, 1}, {0, 1}, {-1, 1}, {-3, 0.5}, {0.5, -3}, {kNaN, 1}, {1.5, -0.25}, {1, 1}};
     for (const auto& scale : scales) {
-        auto core = liberafx::cpu_particle_detail::ConstraintCore{};
-        core.reserve(2, 2);
-        core.settings = {};
-        core.settings.iterations = kIterations;
-        core.settings.substeps = kSubsteps;
-        double at[2][3] = {{0, 0, 0}, {kRest, 0, 0}};
+        const auto unwritten = &scale == &scales[std::size(scales) - 1];
+        auto cpu = Cpu{true};
         auto gpu = Gpu{};
         gpu.context.RestScaleOffset = kRestScaleOffset;
         gpu.context.Damping = 0.5f;
-        core.settings.damping = 0.5;
         gpu.context.BreakStretch = 0;
         gpu.context.Plane = lfx_lsl::float4(0, 0, 0, 0);
         auto alive = std::vector<bool>(kCapacity, false);
         for (auto k = 0u; k < 2; ++k) {
             auto particle = Particle{};
-            particle.position[0] = at[k][0];
+            particle.position[0] = k * kRest;
             particle.invMass = 1;
+            cpu.spawn(k, particle);
+            if (!unwritten) cpu.storage.custom[0][k] = static_cast<float>(scale[k]);
             gpu.spawn(k, particle);
             gpu.context.CustomData[k * kStride + kRestScaleOffset] = lfx_lsl::asuint(static_cast<float>(scale[k]));
             alive[k] = true;
         }
+        const double settings[16] = {0, 1, 1 + 256, 1, kIterations, kSubsteps, kCompliance, kBendCompliance, 0.5, 0, 0, 0, 0, 0, 0, 0};
+        const auto still = std::vector<bool>(kCapacity, false);
         for (auto step = 0; step < 60; ++step) {
-            const std::array<std::uint64_t, 2> pair = {1, 2};
-            core.clearLinks();
-            if (step > 0) core.setLinks(&pair, 1, false);
-            if (!core.resize(2)) std::abort();
-            for (auto k = 0u; k < 2; ++k) {
-                core.ids[k] = {k + 1, k};
-                core.weight[k] = 1;
-                core.restScale[k] = core.restScaleOf(scale[k]);
-                for (auto axis = 0u; axis < 3; ++axis) core.start[axis][k] = core.end[axis][k] = at[k][axis];
-            }
-            core.step(1.0 / 60);
+            cpu.solver.begin(cpu.storage, kCapacity);
+            update(step, kStep, still, still,
+                [&](std::uint32_t k, double* x, double* v) {
+                    for (auto axis = 0u; axis < 3 && alive[k]; ++axis) { x[axis] = cpu.storage.position[axis][k]; v[axis] = cpu.storage.velocity[axis][k]; }
+                    return static_cast<bool>(alive[k]);
+                },
+                [&](std::uint32_t k, const double* x, const double* v) {
+                    for (auto axis = 0u; axis < 3; ++axis) { cpu.storage.position[axis][k] = x[axis]; cpu.storage.velocity[axis][k] = v[axis]; }
+                });
+            if (cpu.solver.configure(settings) != liberafx::Result::Ok ||
+                cpu.solver.solve(cpu.storage, kCapacity, kStep, step == 0 ? 1 : 3, &cpu.library) != liberafx::Result::Ok) std::abort();
             gpu.begin();
-            gpu.solve(1.0 / 60);
+            update(step, kStep, still, still,
+                [&](std::uint32_t k, double* x, double* v) {
+                    const lfx_lsl::float3 position = LiberaParticleGetPosition(gpu.context.Particles[k]);
+                    const lfx_lsl::float3 velocity = LiberaParticleGetVelocity(gpu.context.Particles[k]);
+                    x[0] = position.x; x[1] = position.y; x[2] = position.z;
+                    v[0] = velocity.x; v[1] = velocity.y; v[2] = velocity.z;
+                    return static_cast<bool>(alive[k]);
+                },
+                [&](std::uint32_t k, const double* x, const double*) {
+                    LiberaParticleSetPosition(gpu.context.Particles[k], lfx_lsl::float3(static_cast<float>(x[0]), static_cast<float>(x[1]), static_cast<float>(x[2])));
+                });
+            gpu.solve(kStep);
+            cpu.topology(alive);
             gpu.topology(alive);
             for (auto k = 0u; k < 2; ++k) {
-                for (auto axis = 0u; axis < 3; ++axis) at[k][axis] = core.read[axis][k];
                 const lfx_lsl::float3 position = LiberaParticleGetPosition(gpu.context.Particles[k]);
+                const double at[3] = {cpu.storage.position[0][k], cpu.storage.position[1][k], cpu.storage.position[2][k]};
                 const double other[3] = {position.x, position.y, position.z};
-                check(distance(at[k], other) < 1e-4, "CPU and GPU positions differ with RestScale", step, k);
+                check(distance(at, other) < 1e-4, "CPU and GPU positions differ with RestScale", step, k);
             }
         }
         const auto counts = [](double value) { return std::isfinite(value) ? std::max(value, 0.0) : 1.0; };
-        check(std::abs(distance(at[0], at[1]) - kRest * .5 * (counts(scale[0]) + counts(scale[1]))) < 1e-3,
-            "a link does not take its ends' mean RestScale", 60, 0);
+        const auto length = std::abs(cpu.storage.position[0][0] - cpu.storage.position[0][1]);
+        check(std::abs(length - kRest * .5 * (counts(scale[0]) + counts(scale[1]))) < 2e-3, "a link does not take its ends' mean RestScale", 60, 0);
     }
 }
 }

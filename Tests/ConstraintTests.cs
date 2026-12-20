@@ -58,6 +58,7 @@ public static class ConstraintTests
     private static void VerifyChannelLayout()
     {
         Require(CustomCount(Rope()) == 5, "The solver reserves five custom channels.");
+        Require(CustomCount(WithRestScale(Rope(), .5)) == 6, "RestScale takes one more channel, only when it is used.");
         var withCustom = EditStage(Rope(), "CpuParticleSpawn", stage =>
         {
             var output = Single(stage, "CpuParticleAttributesOutput");
@@ -114,7 +115,7 @@ public static class ConstraintTests
                 Nodes = stage.Nodes.Where(node => node.Id != solver.Id).ToArray(),
                 Connections = stage.Connections.Where(edge => edge.TargetNodeId != solver.Id).ToArray()
             };
-        }), "InvMass and Tension belong to the Constraint Solver");
+        }), "InvMass, RestScale and Tension belong to the Constraint Solver");
     }
 
     // ---- native runtime ----
@@ -151,6 +152,16 @@ public static class ConstraintTests
         // after the first frame's Update: RopeSpacing + 12 m/s / 60.
         var held = native.Run(Rope(spread: 12), 30)[^1];
         Require(Distance(held[RopeParticles - 1], held[RopeParticles]) < (RopeSpacing + 12 / 60.0) * 1.5, "Without Break Stretch the launch is held together.");
+        // RestScale: 0.5 on every particle holds the rope at half its links' length; a negative value counts as 0; a
+        // value written in Update only starts at 1 (the default), so it ends the same; 1 changes nothing.
+        double Link(GraphSnapshot graph) => native.Run(graph, 120)[^1] is var end ? Distance(end[RopeParticles - 1], end[RopeParticles]) : 0;
+        Require(Math.Abs(Link(WithRestScale(Rope(), .5)) - RopeSpacing * .5) < RopeSpacing * .05, "RestScale 0.5 halves the links.");
+        Require(Math.Abs(Link(WithRestScale(Rope(), .5, "CpuParticleUpdate")) - RopeSpacing * .5) < RopeSpacing * .05, "RestScale written in Update halves the links.");
+        var zero = native.Run(WithRestScale(Rope(), 0), 60)[^1];
+        var negative = native.Run(WithRestScale(Rope(), -2), 60)[^1];
+        Require(zero.All(item => item.Value.SequenceEqual(negative[item.Key])), "A negative RestScale counts as 0.");
+        var one = native.Run(WithRestScale(Rope(), 1), 60)[^1];
+        Require(native.Run(Rope(), 60)[^1].All(item => item.Value.SequenceEqual(one[item.Key])), "RestScale 1 is the default.");
         // Collide Plane inside the iterations: the swinging rope never passes below the plane 0.4 m down.
         var floor = native.Run(Rope(plane: -.4), 120);
         Require(floor.All(frame => frame.Values.All(position => position[1] >= -.4 - 1e-4)), "Collide Plane keeps the linked particles above it.");
@@ -310,6 +321,18 @@ public static class ConstraintTests
         };
         return new GraphSnapshot([system], []);
     }
+
+    // RestScale = value for every particle, written by the stage's Particle Stage Output.
+    private static GraphSnapshot WithRestScale(GraphSnapshot graph, double value, string stageName = "CpuParticleSpawn") =>
+        EditStage(graph, stageName, stage =>
+        {
+            var number = Node("Float", ("value", "float", value));
+            return stage with
+            {
+                Nodes = [.. stage.Nodes, number],
+                Connections = [.. stage.Connections, new(number.Id, Single(stage, "CpuParticleAttributesOutput").Id, "restScale", null)]
+            };
+        });
 
     private static GraphSnapshot EditSolver(GraphSnapshot graph, params (string Id, string Type, object Value)[] values) =>
         EditStage(graph, "CpuParticleUpdate", stage => stage with

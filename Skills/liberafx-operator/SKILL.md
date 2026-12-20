@@ -778,7 +778,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   used, so lay the particles out in Spawn (Burst = count, Rate 0). Pin with the
   advanced **InvMass** pin of Particle Stage Output (default 1, 0 = pinned;
   e.g. `min(k, 1)` with k = Particle ID − 1); a pinned particle still runs
-  Update, so multiply forces by Particle Stage Input's InvMass. Particle Stage
+  Update, so multiply forces by Particle Stage Input's InvMass. The advanced
+  **RestScale** pin beside it (default 1, negative = 0) scales the rest length of
+  the particle's links (the mean of both ends). Particle Stage
   Input's **Tension** reads the stretch of a particle's links. Samples:
   `CpuConstraintRope`, `CpuConstraintCloth`. GPU particles use a Constraints
   section on the program instead, with links from a ◆ topology the same way.

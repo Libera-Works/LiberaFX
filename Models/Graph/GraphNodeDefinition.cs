@@ -469,7 +469,7 @@ public sealed record GraphNodeDefinition(
          TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.LocalFieldLayerKind ||
          TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||
-         TypeName is "CpuParticleConstraintRuntime" ||
+         TypeName is "CpuParticleConstraintRuntime" or "CpuParticleConstraintRuntimeScaled" ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
     /// <summary>#117: the definition file a project node type was loaded from (not part of the definition itself).</summary>

@@ -665,6 +665,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     descriptors.back().outputTypes[2] = 1;
     // #108 Constraint Solver {pattern, size, bend, base}, {iterations, substeps, compliance, bendCompliance}, {damping, breakStretch}.
     add(0xC1, 0, true, {4, 4, 4, 4}, false);
+    // The same operation for a system whose particles have a RestScale: its own node type, so that the channel gets its
+    // start value before the first particle (ConstraintSolver::bind).
+    add(kLbScaledConstraintNode, 0, true, {4, 4, 4, 4}, false);
+    callbacks.back().operation = 0xC1;
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
@@ -693,7 +697,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     usesReadById = false;
     usesNeighbors = false;
     usesPath = false;
-    constraints.used = false;
+    constraints.used = constraints.scaled = false;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         auto& stage = stages[stageIndex];
@@ -762,6 +766,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
                         // The solve runs after every particle's Update: never from Spawn.
                         if (stageIndex == 0) return Result::UnsupportedBinary;
                         constraints.used = true;
+                        constraints.scaled = binding.descriptor->typeId[15] == kLbScaledConstraintNode;
                     }
                     if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75)
                     {

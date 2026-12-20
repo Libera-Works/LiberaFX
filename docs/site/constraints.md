@@ -52,6 +52,8 @@ Open the advanced pins of **Particle Stage Output** in Spawn and wire **InvMass*
 
 A pinned particle still runs its own Update, so you can animate it. To keep it still, scale your forces by InvMass in Update: read **Particle Stage Input → InvMass**, turn it into a vector with **Scalar To Vector3**, and multiply gravity (and wind) by it before **Integrate Motion → Acceleration**.
 
+The advanced pin **RestScale** beside it scales the rest length of a particle's links: a link uses the mean of its two ends. 1 is the default, 0.5 on every particle halves the links, and a negative value counts as 0. Write it in Update to tighten or loosen a rope over time.
+
 ### 4. Add the Constraint Solver to Update
 
 Add **Constraint Solver** to Update and wire **Then** of the last node in the chain (usually **Particle Stage Output**) into its **Solve** pin. It runs after every particle has finished Update, corrects the positions, and sets each linked particle's velocity from how far it moved in the step. A particle without live links keeps the position and velocity its Update gave it.

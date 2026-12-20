@@ -97,7 +97,7 @@ Notes:
 
 ## Package and runtime
 
-- CPU: a solver block on the system (pattern, sizes, counts, float parameters) and three reserved custom channels (`PrevPosition` 3, `InvMass` 1) plus per-link state (8 rest lengths; a negative value = not captured yet, NaN-free sentinel −2 = broken). Prerelease: the CPU package version stays as is (versions stay 1 until RC; see the version policy).
+- CPU: a solver block on the system (pattern, sizes, counts, float parameters) and three reserved custom channels (`PrevPosition` 3, `InvMass` 1; a `RestScale` 1 too when it is used, see `constraint-domain.md` §12) plus per-link state (8 rest lengths; a negative value = not captured yet, NaN-free sentinel −2 = broken). Prerelease: the CPU package version stays as is (versions stay 1 until RC; see the version policy).
 - GPU: a constraint kernel in the program metadata (iterations, substeps, parameters) and extra per-particle storage (prev position, inverse mass, link rest lengths). The interpreter gets a solve entry point dispatched `S × N` times with ping-pong positions, written in the Shader SDK (`GpuConstraint` module) and wired in Unreal, Godot and Unity.
 
 ## Later stages

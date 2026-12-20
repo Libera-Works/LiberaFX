@@ -324,11 +324,12 @@ each shape inside and outside, a pin in a shape, CPU against GPU, one rope over 
 
 ### RestScale on CPU particles
 
-**Choice 11.** §2 lists RestScale for every point. Point Sets and GPU particles have it; the CPU Constraint Solver never
-got it, so there is nothing to clamp there.
-- (a, recommended) Add a **RestScale** pin to Particle Stage Output beside InvMass, with the same meaning. An effect that
-  does not use it compiles to the same bytes.
-- (b) Leave it out and say in §2 that CPU particles have no RestScale.
+Decided 2026-12-20 (choice 11, (a)): §2 lists RestScale for every point, so CPU particles have it too. Particle Stage
+Output has an advanced **RestScale** pin beside InvMass, and Particle Stage Input reads it. A system that uses either has
+one more custom channel, just before the solver's five, and its solver lowers to a node type of its own
+(`CpuParticleConstraintRuntimeScaled`, the same operation): the runtime then knows the channel when it loads the package
+and starts it at 1. A system that does not use RestScale compiles to the same bytes as before. On GPU particles Spawn
+writes 1 to a declared RestScale that the author does not write, as for InvMass; it was 0, which shrank every link.
 
 ## Progress
 
@@ -353,7 +354,8 @@ got it, so there is nothing to clamp there.
   puts all of it back as loading left it. (2) In a frame where the game sent new points, that frame's readers saw them
   unconstrained; they now see the Constraint's last result until it has run. Tests `liberafx_constrained_points_tests`,
   `liberafx_constraint_tests` (a pool's second life).
-- 2026-12-20: a negative `RestScale` counts as 0 on GPU particles too (it counted as 1); CPU particles have none (§12).
+- 2026-12-20: a negative `RestScale` counts as 0 on GPU particles too (it counted as 1); CPU particles have the pin
+  since the same day (§12); `liberafx_constraint_parity_tests` compares the CPU Constraint Solver with the GPU kernels.
   `liberafx_point_set_reuse_tests`: Particle Points, Event Points and a GPU source's CPU copy in a pool's second life.
 
 ### Stage C plan (landable)

@@ -52,6 +52,11 @@ internal static partial class Program
         }).Constraints!;
         Check(withPlane.Plane.SequenceEqual([0, 1, 0, -0.5]) && withPlane.TensionOffset >= 0 && withPlane.RestScaleOffset >= 0,
             "The plane normal is normalised; Tension and RestScale attributes are found.");
+        // A declared RestScale that Spawn does not write starts at 1, like InvMass (a zeroed word would shrink the links to 0).
+        AttributeWrite[] RestScaleWrites(GpuProgram program) => [.. GpuConstraints.Lower(program).Kernels.SelectMany(kernel => kernel.Writes)
+            .Where(write => write.Attribute == GpuConstraints.RestScaleAttribute)];
+        Check(RestScaleWrites(rope).Length == 0 && RestScaleWrites(rope with { Attributes = [.. rope.Attributes, new(GpuConstraints.RestScaleAttribute, GpuType.Float)] }).Length == 1,
+            "Spawn writes a declared RestScale once, and nothing when the program has none.");
         var json = JsonNode.Parse(compiled.ExportMetadataJson())!;
         Check(json["constraints"]?["restOffset"]?.GetValue<int>() == metadata.RestOffset && json["version"]!.GetValue<int>() == GpuExportMetadata.CurrentVersion,
             "The export metadata has a constraints object (metadata version 1).");

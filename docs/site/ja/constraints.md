@@ -52,6 +52,8 @@ Spawn の **Particle Stage Output** の詳細ピンを開き、**InvMass**（質
 
 固定した粒も自分の Update は実行されるので、アニメーションさせられます。止めておくには Update で力に InvMass を掛けます。**Particle Stage Input → InvMass** を **Scalar To Vector3** でベクトルにし、重力（と風）に掛けてから **Integrate Motion → Acceleration** へつなぎます。
 
+隣の詳細ピン **RestScale** は、粒のつながりの静止長の倍率です。つながりは両端の平均を使います。既定は 1 で、すべての粒を 0.5 にすると長さが半分になり、負の値は 0 と同じです。Update で書くと、ロープを時間とともに縮めたりゆるめたりできます。
+
 ### 4. Update に Constraint Solver を置く
 
 Update に **Constraint Solver** を置き、チェーンの最後のノード（ふつうは **Particle Stage Output**）の **Then** を **Solve** ピンにつなぎます。全粒の Update が終わった後に動き、位置を補正し、そのステップで動いた量から速度を決めます。生きたつながりのない粒は Update で決まった位置と速度のままです。
