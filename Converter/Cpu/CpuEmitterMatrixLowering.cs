@@ -147,7 +147,8 @@ internal static class CpuEmitterMatrixLowering
                                 nodes.Add(Node("CpuParticleDeltaPosition", replacementId));
                                 break;
                             case "time":
-                                nodes.Add(Node("Time", replacementId));
+                                // The effect's time, as the pin says. The stage's own clock ("Time") is the particle's age in Update.
+                                nodes.Add(Node("RuntimeEffectAge", replacementId));
                                 break;
                             case "seed":
                                 nodes.Add(Node("Float", replacementId, ("value", "float", SystemNumber(system, "seed", 1d))));
@@ -166,7 +167,7 @@ internal static class CpuEmitterMatrixLowering
                     {
                         "scale" => rows.Length > 0 ? "scale" : null,
                         "position" => rows.Length > 0 ? "value" : null,
-                        "time" or "seed" or "rate" or "capacity" => null,
+                        "seed" or "rate" or "capacity" => null,
                         _ => "value"
                     };
                     edges[Array.IndexOf(edges.ToArray(), edge)] = edge with { SourceNodeId = replacementId, SourcePortId = rewrittenPort };

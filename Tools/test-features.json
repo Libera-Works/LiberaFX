@@ -1152,6 +1152,7 @@
         "Views/Graph/CpuParticleFlowView*",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuParticles.cpp",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuParticleRenderInstance.cs",
+        "Tests/EmitterInputTests.cs",
         "Tests/CpuParticleCompilationTests.cs",
         "Tests/CpuParticleFlowTests.cs",
         "Tests/EmissionGraphTests.cs",
@@ -1215,7 +1216,7 @@
       "dependsOn": ["runtime-host", "builtin-nodes", "world-field", "point-sets"],
       "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--cpu-particles", "--emission-ui", "--emission-graphs", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules"],
+        "dotnet": ["--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules"],
         "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_phase_tests"],
         "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
         "unity": [

@@ -605,6 +605,12 @@ internal static class Program
             LiberaFx.Tests.RibbonFieldTests.Run();
             return;
         }
+        if (args is ["--emitter-input"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.EmitterInputTests.Run();
+            return;
+        }
         if (args is ["--particle-goal"])
         {
             InitializeIsolatedUi();
