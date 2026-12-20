@@ -2928,6 +2928,8 @@
         "Assets/Nodes/PointSetCount.json",
         "Converter/Cpu/PointSetCountBinding.cs",
         "Services/Samples/ParticleSamples.Morph.cs",
+        "Services/Samples/ParticleSamples.GpuPointSetBand.cs",
+        "Assets/Samples/GpuPointSetBand.lfxproj",
         "Tests/PointSetMorphTests.cs",
         "Assets/Nodes/PointSetEngineMesh.json",
         "Assets/Nodes/PointSetExternalPoints.json",

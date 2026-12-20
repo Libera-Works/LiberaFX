@@ -117,6 +117,29 @@ internal static class PointSetGpuTests
             }
             finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
 
+            // GpuPointSetBand: one point per particle, and the same Location reads another place 1 s later (Wave and Noise move).
+            var band = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(ParticleSamples.PointSetBandName)));
+            Check(Export<Create>("libera_spawnable_host_create")(band, (ulong)band.Length, 32, 64 * 1024 * 1024, 4096, 10000, out host));
+            try
+            {
+                float[][] Places(double time, double delta)
+                {
+                    Check(Export<Advance>("libera_spawnable_host_advance")(host, time, delta));
+                    var gpuData = Export<GpuData>("libera_spawnable_host_world_field_gpu_data");
+                    Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+                    var words = new uint[size];
+                    Check(gpuData(host, new byte[16], 0, words, size, out _));
+                    const int count = ParticleSamples.PointSetBandColumns * ParticleSamples.PointSetBandRows;
+                    Require(words[words[26] + 1] == count, $"The band has one point per particle: {words[words[26] + 1]} of {count}.");
+                    var reference = new Reference(words);
+                    return [.. Enumerable.Range(0, count).Select(index => reference.Read(reference.Sample(0, 0, index, 0, 0), 0))];
+                }
+                var (start, later) = (Places(.5, .5), Places(1.5, 1));
+                var moved = start.Zip(later, (a, b) => Math.Abs(a[1] - b[1])).Average();
+                Require(moved > .1, $"The band waves: its points change their height by {moved} m on average in 1 s.");
+            }
+            finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
+
             // Point Set Weight (Position.y masked at 0.01): the shader's surface and vertex picks stay on the upper half.
             var weighted = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 PointSetCompilationTests.Weighted(graph, "Position", "y", .01, .01)));

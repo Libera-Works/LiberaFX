@@ -1,0 +1,56 @@
+{
+  "asset": "GpuPointSetBand",
+  "load": {
+    "problems": [],
+    "nodes": 19,
+    "connections": 16,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "proceduralResources": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 272008,
+    "packageSha256": "3e9beff200ee5e8c2319070c5fe451195f6d563186a012e4e9e3bf98c52ab4c6"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

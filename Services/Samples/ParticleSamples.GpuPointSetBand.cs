@@ -1,0 +1,98 @@
+using System.Text.Json;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+
+namespace LiberaFx.Services.Samples;
+
+// GpuPointSetBand (docs/site/point-sets.md): GPU particles in rows on a band that waves and turns, and move with it.
+//   Attribute Graph: a Plane with Twist, two travelling Waves and Noise is the Point Set "Band", built again every step.
+//   GPU Spawn: each particle takes one point of it (@Place). GPU Update: it reads where that point is now.
+public static partial class ParticleSamples
+{
+    public const string PointSetBandName = "GpuPointSetBand";
+    public const int PointSetBandColumns = 240, PointSetBandRows = 17;
+    private const string PointSetBandSet = "Band";
+
+    private static GraphSnapshot PointSetBand()
+    {
+        const int count = PointSetBandColumns * PointSetBandRows;
+        var root = new Builder();
+        root.Add("Comment", "Sample guide", ("width", "float", 760d), ("height", "float", 270d), ("text", "string",
+            "GpuPointSetBand · particles that keep their place on a moving band\n" +
+            "1. Attribute Graph: the Point Set Band is a Plane with Twist, Wave and Noise. Wave and Noise move, so its points move.\n" +
+            "2. Dots (GPU), Spawn: Sample Point Set picks the point of the Particle ID and keeps it in the attribute Place.\n" +
+            "3. Dots, Update: Read Point Attributes at Place gives where that point is now. The band also turns slowly around X.\n" +
+            "1. アトリビュートグラフ：Point Set「Band」は Twist・Wave・Noise を付けた Plane です。Wave と Noise が動くので、点も動きます。\n" +
+            "2. Dots（GPU）の Spawn：Particle ID 番目の点を選び、属性 Place に覚えます。\n" +
+            "3. Dots の Update：Place の点が今ある位置を読みます。帯は X 軸のまわりにもゆっくり回ります。"));
+        var material = root.AddProcedural("ProceduralMaterial", "Dot material", PointSetBandDot);
+
+        var attributes = ParticleAbi.Attributes.Concat([
+            new AttributeDeclaration("Place", GpuType.Float4), new AttributeDeclaration("Height", GpuType.Float),
+            new AttributeDeclaration("Brightness", GpuType.Float), new AttributeDeclaration("Width", GpuType.Float),
+            new AttributeDeclaration("Tint", GpuType.Float)]).ToList();
+        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
+        // The colour runs along the band: gold, violet and cyan, each a wave of the same length a third apart.
+        const string follow = """
+
+            let on = pointSetRead("Position", @Place) + pointSetRead("Normal", @Place) * @Height;
+            let turn = time * 0.2;
+            @Position = emitterPosition + float3(on.x, on.y * cos(turn) - on.z * sin(turn), on.y * sin(turn) + on.z * cos(turn));
+            let uv = pointSetRead("UV0", @Place);
+            let along = uv.x * 2.2 + uv.y * 0.12 - time * 0.035 + @Tint;
+            let gold = pow(0.5 + 0.5 * cos(along * 6.2832), 3);
+            let violet = pow(0.5 + 0.5 * cos((along - 0.3333) * 6.2832), 3);
+            let cyan = pow(0.5 + 0.5 * cos((along - 0.6667) * 6.2832), 3);
+            let hue = float3(1, 0.42, 0.06) * gold + float3(0.55, 0.13, 1) * violet + float3(0.03, 0.5, 1) * cyan;
+            let twinkle = 0.72 + 0.28 * sin(time * (1.5 + 4 * random(@Seed, 20u)) + 6.2832 * random(@Seed, 21u));
+            let shine = hue * @Brightness * twinkle;
+            @Color = float4(shine.x, shine.y, shine.z, 1);
+            @Size = float2(@Width, @Width);
+            """;
+        // A few particles (random to a high power) are larger and brighter, or float off the band.
+        var spawn = GpuDsl.Compile("""
+            @Place = pointSetSample("Band:vertex", particleId);
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 1000;
+            let off = random(@Seed, 11u) * 2 - 1;
+            @Height = off * 0.03 + pow(abs(off), 24) * sign(off) * 0.9;
+            let rare = pow(random(@Seed, 12u), 22);
+            @Brightness = 0.7 + 1.9 * random(@Seed, 13u) * random(@Seed, 13u) + 8 * rare;
+            @Width = 0.15 + 0.1 * random(@Seed, 14u) + 0.26 * rare;
+            @Tint = random(@Seed, 15u) * 0.12 + floor(random(@Seed, 16u) * 1.07) * 0.33;
+            """ + follow, "spawn", KernelStage.Spawn, options: options);
+        var program = GpuSamples.CreateEmitter(count) with
+        {
+            Id = "pointSetBand", InitialBurst = count, SpawnRate = 0, Attributes = attributes,
+            Kernels = [spawn, GpuDsl.Compile(follow, "update", KernelStage.Update, options: options)]
+        };
+        var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
+        root.WireGpu(material, root.AddChild("GpuParticle", "Dots", new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, count)], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))));
+
+        static float[] Numbers(params float[] values) => [.. values, .. new float[16 - values.Length]];
+        var sets = new Builder();
+        var band = sets.AddProcedural("ProceduralModel", "Waving band", new ProceduralRecipe
+        {
+            Shape = 14, Size = [36, 3.3f, 1], SegmentsU = PointSetBandColumns - 1, SegmentsV = PointSetBandRows - 1,
+            Modifiers =
+            [
+                new() { Kind = 0, Axis = 0, Values = Numbers(560) },                                         // Twist along X
+                new() { Kind = 3, Axis = 1, Values = Numbers(1.8f, 2.5f, .1f, -.14f) },                      // Wave: up and down
+                new() { Kind = 3, Axis = 2, Values = Numbers(1.5f, 1.4f, .2f, .09f) },                       // Wave: near and far
+                new() { Kind = 5, Axis = 1, Count = 2, Seed = 5, Values = Numbers(.7f, .22f, 0, .16f, .5f) } // Noise: uneven cloth
+            ]
+        });
+        sets.Wire(band, sets.Add(PointSetTable.OutputKind, "Band set", ("name", "string", PointSetBandSet)), "model", "value");
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", sets.Graph);
+        return root.Graph with { AutoDestroyWhenIdle = false };
+    }
+
+    // A round dot with a soft edge and a wide faint halo: the glow costs no sprites of its own.
+    private static readonly ProceduralRecipe PointSetBandDot = AddedLight(
+        Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []),
+        Pixel(27, 2, 0, [0, 0, 0, 0, 1, 1, 1, 1, .64f, .82f]), Pixel(23, 2, 0, [2.4f]), Pixel(1, 0, 0, [.12f, .12f, .12f, .12f]), Pixel(18, 4, 5, []),
+        Pixel(17, 3, 6, []), Pixel(24, 7, 0, []));
+}
