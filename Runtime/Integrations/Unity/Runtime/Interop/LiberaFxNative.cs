@@ -1107,24 +1107,6 @@ namespace LiberaFx.Unity
 
         public static NativeResult SampleAtlas(double frame, uint columns, uint rows, out AtlasFrame atlas) =>
             Native.libera_sample_sprite_atlas(frame, columns, rows, out atlas);
-        public static unsafe NativeResult SampleSpriteComposition(double elapsedSeconds, double fps,
-            double durationFrames, bool loop, double[] durations, double[] keys, out uint frameIndex,
-            out (double x, double y, double rotation, double sx, double sy) pose)
-        {
-            double* output = stackalloc double[5];
-            pose = default;
-            frameIndex = 0;
-            if (durations == null || keys == null || keys.Length % 6 != 0)
-                return NativeResult.InvalidArgument;
-            fixed (double* d = durations, k = keys)
-            {
-                var result = Native.libera_sample_sprite_composition(elapsedSeconds, fps, durationFrames,
-                    loop ? 1u : 0u, d, (uint)durations.Length, k, (uint)(keys.Length / 6), out frameIndex, output);
-                if (result == NativeResult.Ok) pose = (output[0], output[1], output[2], output[3], output[4]);
-                return result;
-            }
-        }
-
         public static NativeResult MakeQuad(in AtlasFrame atlas, float width, float height, SpriteVertex[] vertices)
         {
             if (vertices == null || vertices.Length < 4) return NativeResult.InvalidArgument;

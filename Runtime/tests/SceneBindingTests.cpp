@@ -64,27 +64,6 @@ auto main() -> int
         true, false, selected) && selected == 2);
     require(!liberafx::sampleSpriteSequence(-1, 0, 4, durations.data(), 3, 2, 1,
         true, true, selected));
-    auto shortPart = std::array{0.5, 1.0};
-    auto longPart = std::array{4.0};
-    auto keys = std::array{liberafx::SpritePoseKey{0.5, {2, 4, 10, 1, 2}},
-        liberafx::SpritePoseKey{2.5, {10, -4, 90, 3, 0.5}}};
-    auto pose = liberafx::SpritePose{};
-    require(liberafx::sampleSpriteComposition(0.75, 2, 4, true, shortPart.data(), 2,
-        nullptr, 0, selected, pose) && selected == 1 && pose.scaleX == 1);
-    require(liberafx::sampleSpriteComposition(0.75, 2, 4, true, longPart.data(), 1,
-        keys.data(), 2, selected, pose) && selected == 0 && pose.x == 6 && pose.y == 0 &&
-        pose.rotationDegrees == 50 && pose.scaleX == 2 && pose.scaleY == 1.25);
-    require(liberafx::sampleSpriteComposition(1.75, 2, 4, true, shortPart.data(), 2,
-        nullptr, 0, selected, pose) && selected == 1);
-    require(liberafx::sampleSpriteComposition(2, 2, 4, true, shortPart.data(), 2,
-        nullptr, 0, selected, pose) && selected == 0);
-    require(liberafx::sampleSpriteComposition(2, 2, 4, false, longPart.data(), 1,
-        keys.data(), 2, selected, pose) && pose.x == 10 && pose.rotationDegrees == 90);
-    require(!liberafx::sampleSpriteComposition(0, 2, 1, true, shortPart.data(), 2,
-        nullptr, 0, selected, pose));
-    keys[1].frame = keys[0].frame;
-    require(!liberafx::sampleSpriteComposition(0, 2, 4, true, longPart.data(), 1,
-        keys.data(), 2, selected, pose));
     auto vertices = std::array<liberafx::RenderVertex, 4>{};
     liberafx::RenderVertex quad[4]{};
     require(liberafx::makeSpriteQuad(frame, 2, 4, quad) &&

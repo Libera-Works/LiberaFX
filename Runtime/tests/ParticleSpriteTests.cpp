@@ -63,6 +63,51 @@ void contracts()
     near(sample.x, 0);
     require(clip.configure(nullptr, 0, 0) == Result::Ok && clip.partCount() == 0, "Hidden composition not retained.");
 }
+// Parts share the clip's time: a part whose cells end before the clip holds its last one until the clip starts again.
+void parts()
+{
+    auto values = std::vector<double>{
+        2,   4, 6,  2,  10, 0, 64, 32, 1, 1, 0, 0, // short: two cells in 1.5 frames, no keys
+        2,   4, 10, 1,  12, 2, 64, 32, 1, 1, 0, 0, // long: one cell, two keys
+        .5,  0, 0,  1,  1,  64, 32, 0,             //
+        1.5, 0, 0,  1,  1,  64, 32, 1,             //
+        4,   0, 0,  1,  1,  64, 32, 2,             //
+        .5,  2, 4,  1,  1,  2,  0,  0,             //
+        2.5, 10, -4, 9, 3,  .5, 0,  0};
+    auto clip = ParticleSpriteAnimation{};
+    require(clip.configure(values.data(), values.size(), 2) == Result::Ok, "Parts of different length rejected.");
+    auto sample = ParticleSpriteSample{};
+    const auto at = [&](std::size_t part, double age, std::uint32_t cell)
+    { require(clip.sample(part, age, sample) == Result::Ok && sample.cell == cell, "A part shows the wrong cell."); };
+    at(0, 0, 0);
+    at(0, .75, 1); // its cells just ended
+    near(sample.scaleX, 1);
+    at(0, 1.75, 1);
+    at(0, 2, 0); // the clip starts again
+    at(1, 0, 2);
+    near(sample.x, 2); // before the first key
+    at(1, .75, 2);
+    near(sample.x, 6);
+    near(sample.y, 0);
+    near(sample.rotation, 5);
+    near(sample.scaleX, 2);
+    near(sample.scaleY, 1.25);
+    at(1, 1.75, 2);
+    near(sample.x, 10); // after the last key
+    auto once = values;
+    once[8] = once[20] = 0;
+    require(clip.configure(once.data(), once.size(), 2) == Result::Ok, "Parts that play once rejected.");
+    at(0, 2, 1);
+    at(1, 2, 2);
+    near(sample.x, 10);
+    near(sample.rotation, 9);
+    auto invalid = values;
+    invalid[1] = 1; // the cells are longer than the clip
+    require(clip.configure(invalid.data(), invalid.size(), 2) == Result::InvalidBinary, "Cells after the clip's end accepted.");
+    invalid = values;
+    invalid[56] = invalid[48];
+    require(clip.configure(invalid.data(), invalid.size(), 2) == Result::InvalidBinary, "Two keys at one time accepted.");
+}
 void fixture(const char *path)
 {
     auto stream = std::ifstream(path, std::ios::binary);
@@ -106,6 +151,7 @@ int main(int argc, char **argv)
     try
     {
         liberafx::particle_sprite_tests::contracts();
+        liberafx::particle_sprite_tests::parts();
         for (auto i = 1; i < argc; ++i)
         {
             liberafx::particle_sprite_tests::fixture(argv[i]);

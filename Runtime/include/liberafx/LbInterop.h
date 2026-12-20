@@ -943,13 +943,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_sample_sprite_sequenc
     double frameInput, double elapsedSeconds, double fps, const double* durationFrames,
     uint32_t frameCount, uint32_t startFrame, uint32_t endFrame, uint32_t loop,
     uint32_t playing, uint32_t* outFrameIndex);
-/* Each key has six doubles: frame, x, y, Z rotation (degrees), sx, sy.
-   The caller owns all buffers. outPose has five doubles in the same order as
-   the key after frame. Clip duration is shared across visible draws. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_sample_sprite_composition(
-    double elapsedSeconds, double fps, double durationFrames, uint32_t loop,
-    const double* cellDurations, uint32_t frameCount, const double* keys, uint32_t keyCount,
-    uint32_t* outFrameIndex, double outPose[5]);
 /* Top-left-origin UVs; four vertices in TL, TR, BR, BL order. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_make_sprite_quad(
     const LiberaAtlasFrame* frame, float width, float height, LiberaSpriteVertex outVertices[4]);

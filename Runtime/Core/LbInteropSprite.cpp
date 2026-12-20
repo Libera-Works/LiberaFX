@@ -53,35 +53,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_sample_sprite_sequence(double frameInput
   return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_sample_sprite_composition(double elapsedSeconds, double fps, double durationFrames,
-                                                               uint32_t loop, const double *cellDurations,
-                                                               uint32_t frameCount, const double *keys,
-                                                               uint32_t keyCount, uint32_t *outFrameIndex,
-                                                               double outPose[5]) {
-  if (!outFrameIndex || !outPose || loop > 1 || keyCount > 256 || (keyCount && !keys))
-  {
-    return LIBERA_INVALID_ARGUMENT;
-  }
-  auto frame = std::uint32_t{};
-  auto pose = liberafx::SpritePose{};
-  if (!liberafx::sampleSpriteComposition(elapsedSeconds, fps, durationFrames, loop != 0, cellDurations, frameCount,
-                                         keys, keyCount, frame, pose, [](const double *input, std::uint32_t index) {
-                                           const auto *key = input + index * 6;
-                                           return liberafx::SpritePoseKey{key[0],
-                                                                          {key[1], key[2], key[3], key[4], key[5]}};
-                                         }))
-  {
-    return LIBERA_INVALID_ARGUMENT;
-  }
-  *outFrameIndex = frame;
-  outPose[0] = pose.x;
-  outPose[1] = pose.y;
-  outPose[2] = pose.rotationDegrees;
-  outPose[3] = pose.scaleX;
-  outPose[4] = pose.scaleY;
-  return LIBERA_OK;
-}
-
 LiberaResult LIBERA_INTEROP_CALL libera_make_sprite_quad(const LiberaAtlasFrame *frame, float width, float height,
                                                       LiberaSpriteVertex outVertices[4]) {
   if (!frame || !outVertices)
