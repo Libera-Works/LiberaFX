@@ -1,6 +1,7 @@
 # Declared GPU particle layout (#225 part B, #291 stage 1b)
 
-Status: plan, 2026-12-20. Nothing here is built. Section 10 lists the questions the user must answer.
+Status, 2026-12-20: stages 0, 1 and 2 are built (§7). The record is still 80 bytes. A trial with a larger record showed that its
+size costs time (§4.5), so stages 3 and 4 are worth doing. Section 10 lists the questions the user must answer.
 
 This note replaces two older plans where they differ:
 - "Part B: the declared particle layout" and the LGPK note in [vm-typed-values.md](vm-typed-values.md);
@@ -21,7 +22,8 @@ Stage 1 puts a pointer to this note in both. Related: [gpu-children.md](gpu-chil
 - **A declared layout alone does not save much.** Nearly every program writes colour, size and velocity, so few rows
   can go. The first 16 bytes come from removing the Alive word and the three Custom words. The next 16 come from dropping
   values nobody reads.
-- No speed was measured yet. The memory numbers are calculated from real packages.
+- The memory numbers are calculated from real packages. The speed of the new record is not measured yet; what 16 bytes more
+  cost is (§4.5).
 
 ## 2. What knows the record today
 
@@ -258,7 +260,7 @@ A rope or cloth with the solver's 21 words (no tension, no rest scale, no rotati
 
 ### 4.2 Speed: what should get faster
 
-Not measured. These are only the bytes that move.
+Not measured, except for the trial in §4.5. These are only the bytes that move.
 - A live particle in one Update: 80 read + 80 written today, 64 + 64 new, 48 + 48 with "only read" (named values extra).
 - A dead slot in Update: the whole record today (the code loads it, then tests Alive; a compiler may load less), one row of 16 bytes new. This helps
   pools with many empty slots until the live list (#309) comes, and the list itself.
@@ -298,6 +300,7 @@ ring that turns in 8 s, so their number goes up and down, and `GpuLogoMorph` is 
 | Case | Package | Children |
 |---|---|---|
 | memory speed 100k | `gpu-live-100000-100-curl`: the curl Update, 95 % alive | 1 |
+| lane operations 100k | `gpu-live-100000-100-math`: an Update of operations that run lane by lane | 1 |
 | small effects x64 | `gpu-live-256-100` | 64 |
 | dead slots x1, x60 | `gpu-live-16384-1` | 1, 60 |
 | dead slots x60 heavy Update | `gpu-live-16384-2-curl` | 60 |
@@ -311,6 +314,47 @@ ring that turns in 8 s, so their number goes up and down, and `GpuLogoMorph` is 
   table shows new - base with its 95 % interval over the runs.
 - The sort runs only when something is drawn, so on Unity and Unreal the last case needs `--drawn`.
 - The base must have this version of the engine tests, so stage 0 lands before the stages it measures.
+
+### 4.5 Measured: 96 bytes against 80
+
+The question was whether the size of the record costs time at all. A trial build got one more row of 16 bytes that nobody uses. It
+was loaded, stored, blended and copied like the other rows (checked in the compiled shaders of Unity and Godot). Everything else was
+the same commit. The trial was thrown away.
+
+**Measured** (2026-12-20; measure lock, quiet machine, Windows, RX 6700 XT; Godot 4.8, Unity 6000.3, Unreal 5.9; 4 runs of each build
+in turns, Spawn as shipped; ms per frame, the middle of the runs, and the mean difference with its 95 % interval; "~" = cannot be
+told from zero). Godot draws, Unity and Unreal only simulate.
+
+| Case | Godot: 80 bytes | 96 bytes cost | Unity: 80 bytes | 96 bytes cost | Unreal: 80 bytes | 96 bytes cost |
+|---|---:|---:|---:|---:|---:|---:|
+| cheap Update, 983,040 slots | 7.943 | +0.074 ± 0.095 ~ | 1.143 | **+0.073 ± 0.035 (+6.4 %)** | 1.226 | **+0.136 ± 0.020 (+11.1 %)** |
+| cheap Update, 262,144 slots | 2.661 | +0.018 ± 0.057 ~ | 0.371 | +0.005 ± 0.017 ~ | 0.666 | **+0.043 ± 0.020 (+6.4 %)** |
+| memory speed 100k | 0.979 | +0.008 ± 0.020 ~ | 0.391 | **+0.004 ± 0.003 (+1.1 %)** | 0.696 | **+0.032 ± 0.008 (+4.6 %)** |
+| small effects x64 | 0.593 | +0.002 ± 0.011 ~ | 0.925 | +0.003 ± 0.013 ~ | 0.731 | +0.003 ± 0.002 (+0.4 %) |
+| dead slots x60 | 1.875 | **+0.127 ± 0.095 (+6.8 %)** | 1.882 | not usable | 0.803 | **+0.033 ± 0.005 (+4.1 %)** |
+| many named values | 0.487 | +0.002 ± 0.017 ~ | 0.522 | -0.000 ± 0.018 ~ | 0.651 | +0.003 ± 0.046 ~ |
+
+- The cost is in the wait for the GPU, not in CPU time. It shows with many slots, also when most of them are dead. Small effects do
+  not notice it.
+- Unity's dead slots jumped between about 1.2 and 1.9 ms inside the runs of both builds (-0.298 ± 0.566), so that cell says nothing.
+- In Godot most of the frame is drawing, which hides a small difference.
+- This is the cost of 16 bytes **more**. It makes a gain from 16 bytes **less** (stage 4) likely, but does not prove it: stage 4 is
+  measured again with the same cases.
+
+### 4.6 Measured: operations that run lane by lane
+
+The same stage of work made the interpreter's lane by lane operations smaller (one loop instead of a copy for each lane). It changes
+no result and no bytes. Old against new, same machine and day, 4 runs of each build in turns, Spawn with a thread for every slot:
+
+| Case | Godot | Unity | Unreal |
+|---|---:|---:|---:|
+| lane operations 100k | 1.057 → 0.992 ms (-6.2 %) | 0.516 → 0.465 ms (-10.1 %) | 0.928 → 0.770 ms (-17.0 %) |
+| memory speed 100k | 0.979 → 0.954 ms (-2.8 %) | 0.399 → 0.405 ms ~ | 0.831 → 0.703 ms (-14.9 %) |
+| solver rope | 0.426 → 0.435 ms ~ | - | - |
+| solver cloth | 0.540 → 0.544 ms ~ | - | - |
+| dead slots x60 | 1.748 → 1.720 ms ~ | - | - |
+
+Percent is the mean of the runs' differences. A "-" was not run.
 
 ## 5. One definition, generated copies
 
@@ -405,6 +449,10 @@ shader (they need the layout word of the program), the buffer sizes, and the Cor
 (`LbGpuPointSetSource`, `LbRibbonTopologyCompute`, `LbCpuSpriteGpu`). Godot's texture for drawing has five texels a particle in
 an order of its own; it is a separate format and does not have to change.
 
+Places with the size written by hand that the trial of §4.5 had to change too: `Write-VmOperations.py`, `Converter/Gpu/Model.cs`,
+`LbTopologyCompute.h`, the words of a CPU sprite (`LbInteropCpuSpriteGpu.h` and Unity's `LiberaFxNativeCpuSpriteGpu.cs`), and a few
+tests.
+
 Each stage can land alone, with all tests passing on Unreal, Unity and Godot.
 
 | Stage | Content | Bytes change | Needs an answer |
@@ -444,7 +492,7 @@ the two branches above.
 
 ## 9. Not checked
 
-- No engine was run and nothing was timed. Every speed sentence is an expectation.
+- The speed of the new record. Only §4.5 and §4.6 are measured; every other speed sentence is an expectation.
 - The "only read" column does not know the fixed readers (§4.1).
 - How uploaded CPU particles with a Lifetime of 0 or less behave today.
 - Whether the shader SDK can write one lane of a `uint4` row in all three engines. The plan does not need it; it would save the
@@ -452,7 +500,8 @@ the two branches above.
 - Godot kernels with more than 128 bytes of constants: we suppose they use a uniform buffer.
 - The Debugger and Live Game views, and private copies of the record in other repositories or user code.
 - The search looked for the names and numbers listed in §2. A place that uses another form (for example `20` words or
-  `0x50`) could be missing; the byte-for-byte tests of stage 1 and the scan in §5 are there to find it.
+  `0x50`) could be missing. The trial of §4.5 found five of them in Unity and Unreal, which are fixed. The byte-for-byte tests
+  cannot find such a place while the record has 80 bytes; a build with another size does.
 
 ## 10. Questions for the user
 

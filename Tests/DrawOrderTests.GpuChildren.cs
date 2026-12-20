@@ -42,7 +42,8 @@ public static partial class DrawOrderTests
 
     /// <summary>The timing cases of Tools/Benchmarks/measure-gpu-live.py: gpu-live-&lt;slots&gt;-&lt;alive percent&gt;.lfxp; the same with
     /// "-curl": the Curl Turbulence sample's Update, the live ones spread over the whole ring (GpuLiveCurl), or with "-curlarc" side by
-    /// side; "-math": an Update of operations that run lane by lane (GpuLiveMath); and gpu-live-named.lfxp: the GpuLogoMorph sample (many named attributes) with every slot alive for the whole run.</summary>
+    /// side; "-math": an Update of operations that run lane by lane (GpuLiveMath); and gpu-live-named.lfxp: the GpuLogoMorph sample
+    /// (many named attributes) with every slot alive for the whole run.</summary>
     public static void WriteGpuLiveTimingFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
