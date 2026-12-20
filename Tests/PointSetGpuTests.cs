@@ -117,12 +117,12 @@ internal static class PointSetGpuTests
             }
             finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
 
-            // GpuPointSetBand: one point per particle, and the same Location reads another place 1 s later (Wave and Noise move).
+            // GpuPointSetBand: a random surface Location per particle, kept from Spawn, reads another place 1 s later (Wave and Noise move).
             var band = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(ParticleSamples.PointSetBandName)));
             Check(Export<Create>("libera_spawnable_host_create")(band, (ulong)band.Length, 32, 64 * 1024 * 1024, 4096, 10000, out host));
             try
             {
-                float[][] Places(double time, double delta)
+                Reference At(double time, double delta)
                 {
                     Check(Export<Advance>("libera_spawnable_host_advance")(host, time, delta));
                     var gpuData = Export<GpuData>("libera_spawnable_host_world_field_gpu_data");
@@ -130,13 +130,17 @@ internal static class PointSetGpuTests
                     var words = new uint[size];
                     Check(gpuData(host, new byte[16], 0, words, size, out _));
                     const int count = ParticleSamples.PointSetBandColumns * ParticleSamples.PointSetBandRows;
-                    Require(words[words[26] + 1] == count, $"The band has one point per particle: {words[words[26] + 1]} of {count}.");
-                    var reference = new Reference(words);
-                    return [.. Enumerable.Range(0, count).Select(index => reference.Read(reference.Sample(0, 0, index, 0, 0), 0))];
+                    Require(words[words[26] + 1] == count, $"The band is its grid of points: {words[words[26] + 1]} of {count}.");
+                    return new Reference(words);
                 }
-                var (start, later) = (Places(.5, .5), Places(1.5, 1));
+                var spawn = At(.5, .5);
+                var locations = Enumerable.Range(0, ParticleSamples.PointSetBandCount).Select(seed => spawn.Sample(0, 1, -1, (uint)seed, 1)).ToArray();
+                Require(locations.Select(location => (location[1], location[2], location[3])).Distinct().Count() > locations.Length * .99, "Each particle has a place of its own.");
+                var start = locations.Select(location => spawn.Read(location, 0)).ToArray();
+                var advanced = At(1.5, 1);
+                var later = locations.Select(location => advanced.Read(location, 0));
                 var moved = start.Zip(later, (a, b) => Math.Abs(a[1] - b[1])).Average();
-                Require(moved > .1, $"The band waves: its points change their height by {moved} m on average in 1 s.");
+                Require(moved > .1, $"The band waves: its places change their height by {moved} m on average in 1 s.");
             }
             finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
 

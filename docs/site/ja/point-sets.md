@@ -150,9 +150,9 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 * `CpuPointSetField.lfxproj`：Attribute → Field。火花が球の殻を通る間だけ光ります。
 * `CpuPointSetTopology.lfxproj`：Attribute → Topology。球の点を近い点とつなぎ、その線に沿って火花が生まれます。
-* `GpuPointSetBand.lfxproj`：Attribute → GPU パーティクル。Point Set は動く Procedural Model（Twist・Wave・Noise を付けた Plane）です。粒は点 1 つの Location を覚え、Update でその点が今ある位置を読むので、点の列が波打つ帯に乗って動きます。
+* `GpuPointSetBand.lfxproj`：Attribute → GPU パーティクル。Point Set は動く Procedural Model（Twist・Wave・Noise を付けた Plane）です。粒は面の上のランダムな場所を 1 つ選んで Location を覚え、Update でその場所が今ある位置を読むので、波打つ帯に乗って動きます。
 
-  ![ねじれて波打つ帯に並んだ色とりどりの点](../images/point-set-band.png)
+  ![ねじれて波打つ帯に散らばった色とりどりの点](../images/point-set-band.png)
 
 * `CpuParticlePoints.lfxproj`：**パーティクルの点**（Particle Points）。あるシステムの生きているパーティクルを、別のシステムの Point Set にします。
 * `DirectPointSetRings.lfxproj`：Attribute → Topology → Direct Ribbon、パーティクルなし（[パーティクルなしで輪を描く](#rings-without-particles)）。
