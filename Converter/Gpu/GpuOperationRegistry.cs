@@ -61,6 +61,9 @@ public static partial class GpuOperationRegistry
     /// <summary>The most values a node can have in a saved state: four components, or what the operator's handler declares.
     /// One that counts them itself (-1) gets a plain size limit here.</summary>
     public static int MaxValues(GpuOp op) => GpuNodePacks.Table.Checks(op)?.Payload(op).Values switch { null => 4, < 0 => 64, var count => Math.Max(4, count.Value) };
+    /// <summary>The descriptor of an operator, also of one that no installed pack has (#320): that one has its name and takes any wire.</summary>
+    public static GpuOperationDescriptor Describe(GpuOp op) => Operations.TryGetValue(op, out var known) ? known
+        : new(op, 0, int.MaxValue, TypePolicy.Literal) { FullName = GpuOperatorNames.FullName(op), DisplayName = GpuOperatorNames.FullName(op)[(GpuOperatorNames.FullName(op).IndexOf('/') + 1)..] };
     /// <summary>Whether this process has built the descriptors; tests guard that a conversion without GPU operators does not.</summary>
     public static bool Built { get; private set; }
 
@@ -161,7 +164,7 @@ public static partial class GpuOperationRegistry
     internal static bool IsIdInput(GpuType t) => t is GpuType.Float or GpuType.Int or GpuType.UInt;
     public static IReadOnlyList<GpuInputDescriptor> GetDefaultInputs(GpuOp op, GpuType preferredResult = GpuType.Float)
     {
-        var d = Operations[op];
+        var d = Describe(op);
         if (d.Policy == TypePolicy.FlowMapSample)
             return preferredResult == GpuType.Float3 ? [In(d.Inputs[0].Id, GpuType.Float3, 0)] : d.Inputs;
         if (d.Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.Select or TypePolicy.VectorUnary or TypePolicy.Remap))

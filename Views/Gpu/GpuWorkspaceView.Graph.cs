@@ -85,6 +85,7 @@ public partial class GpuWorkspaceView : UserControl
                     IsVisible = n.Op != GpuOp.Reroute
                 };
                 panel.Children.Add(header);
+                if (GpuOperatorNames.IsMissing(n.Op)) panel.Children.Add(MissingOperatorPanel(n.Op));
 
                 var output = PortButton("gpu-output");
                 var outputLabel = PortLabel();
@@ -104,7 +105,7 @@ public partial class GpuWorkspaceView : UserControl
                 destinationLabel.IsVisible = false;
 
                 var inputsPanel = new StackPanel { Spacing = 4 };
-                var inputs = new Button[GpuOperationRegistry.Operations[n.Op].Inputs.Count];
+                var inputs = new Button[GpuGraphLayout.InputCount(n)];
                 var inputLabels = new TextBlock[inputs.Length];
                 for (var i = 0; i < inputs.Length; i++)
                 {
@@ -338,7 +339,7 @@ public partial class GpuWorkspaceView : UserControl
                 var source = k.Nodes.FirstOrDefault(x => x.Id == n.Inputs.ElementAtOrDefault(i));
                 var defaults = GpuOperationRegistry.GetDefaultInputs(n.Op, n.Type);
                 var descriptor = defaults.ElementAtOrDefault(i);
-                visual.InputLabels[i].Text = InputDisplayName(descriptor?.Id ?? "input");
+                visual.InputLabels[i].Text = InputDisplayName(descriptor?.Id ?? "input") + (GpuOperatorNames.IsMissing(n.Op) ? $" {i + 1}" : "");
                 visual.Inputs[i].Foreground = TypeBrush(source?.Type ?? descriptor?.DefaultType ?? n.Type);
             }
         }
@@ -348,6 +349,29 @@ public partial class GpuWorkspaceView : UserControl
         UpdateStageOutputAnchors();
         Dispatcher.UIThread.Post(_viewport.Initialize);
         ScheduleFrame();
+    }
+    /// <summary>#320: marks a node whose operator no installed pack has, as GraphNodeView marks an unknown node (#117).</summary>
+    private static Border MissingOperatorPanel(GpuOp op)
+    {
+        var brush = ThemeSettingsService.EditorBrush("GraphSignal");
+        var panel = new Border
+        {
+            Name = "MissingOperatorPanel", Margin = new Thickness(8, 4), Padding = new Thickness(4, 2), CornerRadius = new CornerRadius(3),
+            BorderBrush = brush, BorderThickness = new Thickness(1),
+            Child = new TextBlock
+            {
+                Text = LocalizationService.Shared.Get("Editor.UnknownNode.Label", GpuOperatorNames.FullName(op)),
+                TextWrapping = TextWrapping.Wrap, Foreground = brush, FontSize = 11
+            }
+        };
+        ToolTip.SetTip(panel, MissingOperatorHelp(op));
+        Avalonia.Automation.AutomationProperties.SetHelpText(panel, MissingOperatorHelp(op));
+        return panel;
+    }
+    private static string MissingOperatorHelp(GpuOp op)
+    {
+        var name = GpuOperatorNames.FullName(op);
+        return LocalizationService.Shared.Get("Gpu.MissingOperator.Help", name[..name.IndexOf('/')], name);
     }
     private static Button PortButton(string tag)
     {
@@ -422,7 +446,7 @@ public partial class GpuWorkspaceView : UserControl
         _ => type.ToString()
     };
     private static string OperationDisplayName(GpuOp operation) => operation is GpuOp.GreaterThan or GpuOp.LessThan
-        ? LocalizationService.Shared.Get("Fluid.Operation." + operation) : GpuOperationRegistry.Operations[operation].DisplayName;
+        ? LocalizationService.Shared.Get("Fluid.Operation." + operation) : GpuOperationRegistry.Describe(operation).DisplayName;
     private static string OutputDisplayName(GpuNode node) => node.Op switch
     {
         GpuOp.ReadAttribute => AttributeDisplayName(node.Attribute),

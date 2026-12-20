@@ -7,6 +7,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Gpu;
@@ -92,6 +93,39 @@ internal static class GpuDocumentationCapture
         {
             window.Close();
         }
+        CaptureMissingOperator(directory, language);
+    }
+
+    /// <summary>#320: a GPU graph with a node whose node pack is not installed, selected.</summary>
+    private static void CaptureMissingOperator(string directory, string language)
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(UnknownNodeTests.WithMissingGpuOperator(out var particle));
+        var update = GpuParticleEditorService.ReadProgram(workspace.CreateSnapshot().Nodes.Single(node => node.Id == particle)).Kernels.Single(kernel => kernel.Id == "update");
+        GpuParticleEditorService.Apply(workspace, particle, [.. GpuGraphLayout.CreatePositions(update).Select(item =>
+            new GpuEdit { Action = "move", KernelId = "update", NodeId = item.Key[(item.Key.IndexOf('/') + 1)..], Position = item.Value })]);
+        var view = new GpuWorkspaceView();
+        // The main window shows this pane in its Inspector.
+        var inspector = new ContentControl { Content = view.FindControl<ScrollViewer>("GpuInspectorHost"), Margin = new Thickness(12) };
+        Grid.SetColumn(inspector, 1);
+        var window = new Window
+        {
+            Content = new Grid { ColumnDefinitions = new("*,320"), Children = { view, inspector } },
+            Width = 1440, Height = 520, ShowActivated = false
+        };
+        try
+        {
+            view.Open(workspace, particle);
+            window.Show();
+            Pump(window);
+            view.Workspace!.EnterKernel("update");
+            Pump(window);
+            typeof(GpuWorkspaceView).GetMethod("SelectVisualNode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(view, ["pulse", false]);
+            Pump(window);
+            Save(window, Path.Combine(directory, $"gpu-missing-operator-{language}.png"));
+        }
+        finally { window.Close(); }
     }
 
     private static void Save(Window window, string path)

@@ -133,6 +133,14 @@ project, or replace the node with an installed type. Replacing keeps the
 node's name, position and the parameters that match; wires follow ports with
 the same id or name, and the wires that find no port are listed (you can also ask AI Chat or an MCP client to replace it).
 
+A node inside a GPU Particle's kernel shows the same mark when its operator comes
+from a node pack that is not installed, or that does not have it. The name on the
+node starts with the pack (`studio.nodes.fx/Pulse`). Its settings and wires are
+kept in the same way, and the export stops and names the GPU Particle, the node
+and the pack.
+
+[![A GPU node whose node pack is not installed](images/editor/gpu-missing-operator-en.png)](images/editor/gpu-missing-operator-en.png)
+
 <span id="missing-asset"></span>
 
 ## A model, material or texture "was saved by an older preview" {#procedural-graphs}

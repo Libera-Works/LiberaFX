@@ -110,6 +110,14 @@ public partial class GpuWorkspaceView : UserControl
         WritesSeparator.IsVisible = WritesHeading.IsVisible = WritesPanel.IsVisible = false;
         BindingsPanel.IsVisible = false;
         if (n is null) return;
+        if (GpuOperatorNames.IsMissing(n.Op))
+        {
+            // #320: nothing here knows what the settings mean, so they are only kept.
+            NodeInspector.Children.Add(MissingOperatorPanel(n.Op));
+            NodeInspector.Children.Add(new TextBlock { Text = MissingOperatorHelp(n.Op), TextWrapping = TextWrapping.Wrap });
+            AddWireAndRemoveButtons(vm, n);
+            return;
+        }
         var type = new ComboBox
         {
             // Matrix is only a stage input or a Decompose / Transform input, never a chosen result type (#182).
@@ -544,10 +552,14 @@ public partial class GpuWorkspaceView : UserControl
         collideShapeBox.SelectionChanged += (_, _) => CommitInspector();
         decomposeOutputBox.SelectionChanged += (_, _) => CommitInspector();
 
+        AddWireAndRemoveButtons(vm, n);
+    }
+    private void AddWireAndRemoveButtons(GpuWorkspaceViewModel vm, GpuNode n)
+    {
         for (var i = 0; i < n.Inputs.Count; i++)
         {
             var input = i;
-            NodeInspector.Children.Add(Button("Disconnect input " + input, () =>
+            NodeInspector.Children.Add(Button(LocalizationService.Shared.Get("Gpu.DisconnectInput", input + 1), () =>
                 vm.Edit(new() { Action = "disconnect", KernelId = vm.KernelId, NodeId = n.Id, Input = input })));
         }
         NodeInspector.Children.Add(Button(LocalizationService.Shared.Get("Gpu.RemoveNode"), () =>

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
@@ -31,6 +32,13 @@ public static class UnknownNodes
     public static void RequireNone(GraphSnapshot graph)
     {
         var unknown = Find(graph).ToArray();
+        // #320: the same for operators inside a GPU Particle whose node pack is not installed.
+        var operators = Services.Gpu.GpuParticleEditorService.MissingOperators(graph).ToArray();
+        if (operators.Length > 0)
+            throw new InvalidDataException((unknown.Length == 0 ? "" : $"The effect contains {unknown.Length} unknown node(s) whose definition is missing. ") +
+                $"The effect contains {operators.Length} GPU node(s) whose operator is missing:" + string.Concat(operators.Take(8).Select(item =>
+                    $"\nGPU Particle \"{item.Particle.Name}\", node \"{item.Node.Id}\": {GpuOperatorNames.MissingProblem(item.Node.Op)}")) +
+                (operators.Length > 8 ? "\n..." : "") + "\nInstall the node pack, or replace these nodes, before exporting.");
         if (unknown.Length == 0) return;
         var names = string.Join(", ", unknown.Take(8).Select(node => $"'{node.Name}' ({node.Kind.Value})"));
         throw new InvalidDataException(

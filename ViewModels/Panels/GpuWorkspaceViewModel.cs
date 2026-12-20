@@ -165,14 +165,14 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         foreach (var target in kernel.Nodes.Where(node => !ancestors.Contains(node.Id)))
         {
             var defaults = GpuOperationRegistry.GetDefaultInputs(target.Op, target.Type);
-            var count = Math.Max(target.Inputs.Count, GpuOperationRegistry.Operations[target.Op].MinInputs);
+            var count = Math.Max(target.Inputs.Count, GpuOperationRegistry.Describe(target.Op).MinInputs);
             for (var input = 0; input < count; input++)
             {
                 var types = Enumerable.Range(0, count).Select(index => index == input ? source.Type :
                     index < target.Inputs.Count && nodes.TryGetValue(target.Inputs[index], out var connected) ? connected.Type :
                     index < defaults.Count ? defaults[index].DefaultType : GpuType.Float).ToArray();
                 var result = target.Op == GpuOp.SampleFlowMap ? source.Type : target.Type;
-                if (GpuOperationRegistry.TypesMatch(target.Op, result, types)) valid.Add((target.Id, input));
+                if (GpuOperatorNames.IsMissing(target.Op) || GpuOperationRegistry.TypesMatch(target.Op, result, types)) valid.Add((target.Id, input));
             }
         }
         return valid;
@@ -342,7 +342,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         if (nodes is null || nodes.Length is 0 or > 4096 || nodes.Any(n => n is null || n.Node is null ||
             n.Position is null || !double.IsFinite(n.Position.X) || !double.IsFinite(n.Position.Y) ||
             string.IsNullOrEmpty(n.Node.Id) || n.Node.Inputs is null ||
-            !Enum.IsDefined(n.Node.Op) || !Enum.IsDefined(n.Node.Type)))
+            !Enum.IsDefined(n.Node.Op) && !GpuOperatorNames.IsMissing(n.Node.Op) || !Enum.IsDefined(n.Node.Type)))
             throw new ArgumentException("Invalid GPU clipboard nodes.");
         if (nodes.Select(n => n.Node.Id).Distinct().Count() != nodes.Length)
             throw new ArgumentException("Duplicate GPU clipboard node IDs.");

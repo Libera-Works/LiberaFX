@@ -1,5 +1,7 @@
 using Avalonia.Threading;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Project;
+using LiberaFx.Services.Gpu;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Project;
@@ -128,6 +130,9 @@ public partial class MainViewModel
             Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectDependencyIssue", name, issue));
         var unknown = UnknownNodes.Find(project.Graph).Count();
         if (unknown > 0) Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectUnknownNodes", name, unknown));
+        var operators = GpuParticleEditorService.MissingOperators(project.Graph).Select(item => GpuOperatorNames.FullName(item.Node.Op)).ToArray();
+        if (operators.Length > 0)
+            Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectMissingOperators", name, operators.Length, string.Join(", ", operators.Distinct())));
         LogMissingAssets(project.Graph, name);
         var document = new GraphDocumentViewModel(workspace)
         {

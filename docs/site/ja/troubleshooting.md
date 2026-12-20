@@ -125,6 +125,12 @@ GPU のノードパック `libera.nodes.gpu` がエンジンのシェーダー�
 差し替えでは名前・位置・一致するパラメーターが残り、配線は同じ ID か名前のポートへつながります。
 つなぎ先のない配線は一覧で示されます（AI チャットや MCP クライアントに差し替えを依頼することもできます）。
 
+GPU パーティクルのカーネルの中のノードにも、演算のノードパックが入っていないときや、パックの中にその演算が
+ないときに、同じ印が付きます。ノードに出る名前は、パック名から始まります（`studio.nodes.fx/Pulse`）。設定と配線は
+同じように残り、書き出しは、GPU パーティクル、ノード、パックの名前を示して止まります。
+
+[![ノードパックが入っていない GPU ノード](../images/editor/gpu-missing-operator-ja.png)](../images/editor/gpu-missing-operator-ja.png)
+
 <span id="missing-asset"></span>
 
 ## モデル・マテリアル・テクスチャに「was saved by an older preview」と出る {#procedural-graphs}

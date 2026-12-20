@@ -95,7 +95,9 @@ internal static partial class Program
             foreach (var source in new[] {"@Age=fbm(@Position,0u,0i,0.5);","@Age=turbulence(@Position,0u,9i,0.5);",
                 "@Position=curlnoise(@Position,0u,4i,1.1);","@Age=fbm(@Position,0u,4,0.5);","@Age=gradientnoise3d(@Position,0);"})
                 DslReject(source);
-            JsonReject(c.CanonicalJson.Replace("\"libera.nodes.gpu/Fbm\"", "\"libera.nodes.gpu/UnknownFutureNoise\""), "InvalidJson");
+            JsonReject(c.CanonicalJson.Replace("\"libera.nodes.gpu/Fbm\"", "\"libera.nodes.gpu/UnknownFutureNoise\""), "MissingOperator");
+            JsonReject(c.CanonicalJson.Replace("\"libera.nodes.gpu/Fbm\"", "\"studio.nodes.fx/Fbm\""), "MissingOperator");
+            JsonReject(c.CanonicalJson.Replace("\"libera.nodes.gpu/Fbm\"", "\"UnknownFutureNoise\""), "InvalidJson");
             Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(LiberaFx.Converter.Gpu.GpuSamples.CreateNoiseGuardProbe()).Count == 0, "Computed invalid params are bounded runtime zeros");
         });
         Run("flow map resource semantics and backend lowering", () =>

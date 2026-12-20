@@ -62,7 +62,7 @@ public partial class GpuWorkspaceView : UserControl
             _viewport.Frame(NodeBounds(_nodeVisuals.Values));
     }
     private static string OpDescription(GpuOp op) =>
-        LocalizationService.Shared.GetOrDefault($"Gpu.OpDesc.{op}", op.ToString());
+        GpuOperatorNames.IsMissing(op) ? MissingOperatorHelp(op) : LocalizationService.Shared.GetOrDefault($"Gpu.OpDesc.{op}", op.ToString());
 
     private void AddPaletteNode(GpuWorkspaceViewModel vm, GpuOp op, GpuPosition? position = null) => Run(() =>
     {

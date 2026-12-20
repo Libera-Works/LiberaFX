@@ -315,6 +315,8 @@ public static class GpuCompiler
             if (n.SourceSpan is { } span && (span.Start < 0 || span.Length < 0 || (long)span.Start + span.Length > int.MaxValue))
                 Add("TextSpan", "Invalid source span.", n.Id);
             if (n.Inputs is null || n.Value is null) { Add("NullCollection", "Node collections cannot be null.", n.Id); continue; }
+            if (GpuOperatorNames.IsMissing(n.Op))
+            { Add("MissingOperator", GpuOperatorNames.MissingProblem(n.Op), n.Id); continue; }
             if (!GpuOperationRegistry.Operations.TryGetValue(n.Op, out var op))
             { Add("UnsupportedOp", "Operation is not in the safe GPU registry.", n.Id); continue; }
             if (n.Inputs.Count < op.MinInputs || n.Inputs.Count > op.MaxInputs)

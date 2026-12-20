@@ -478,7 +478,7 @@ public partial class GpuWorkspaceView
         foreach (var node in k.Nodes)
         {
             if (!_nodeVisuals.TryGetValue(node.Id, out var visual)) continue;
-            var op = GpuOperationRegistry.Operations[node.Op];
+            var op = GpuOperationRegistry.Describe(node.Op);
             for (var input = 0; input < visual.Inputs.Length && input < op.MaxInputs; input++)
             {
                 var pin = visual.Inputs[input];

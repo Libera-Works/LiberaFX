@@ -216,6 +216,21 @@ public static class GpuParticleEditorService
         state.ValueKind == JsonValueKind.Object && state.TryGetProperty("program", out var program)
             ? GpuOperatorNames.Problem(program) : null;
 
+    /// <summary>#320: the GPU nodes anywhere in a graph whose operator no installed node pack has (they are kept, as UnknownNodes are).</summary>
+    public static IEnumerable<(GraphNodeSnapshot Particle, GpuNode Node)> MissingOperators(GraphSnapshot graph)
+    {
+        // Reading the project read every operator's name, so without a missing one no state is read again.
+        if (!GpuOperatorNames.AnyMissing) yield break;
+        foreach (var particle in graph.Nodes)
+        {
+            if (IsGpu(particle.Kind))
+                foreach (var node in ReadState(particle).Program.Kernels.SelectMany(kernel => kernel.Nodes))
+                    if (GpuOperatorNames.IsMissing(node.Op)) yield return (particle, node);
+            if (particle.ChildGraph is { } child)
+                foreach (var inner in MissingOperators(child)) yield return inner;
+        }
+    }
+
     public static bool IsStateValue(JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.Object || Encoding.UTF8.GetByteCount(value.GetRawText()) > MaxStateBytes)
@@ -282,8 +297,9 @@ public static class GpuParticleEditorService
                     !Enum.IsDefined(k.Stage) ||
                     k.Nodes is null || k.Writes is null || k.Nodes.Count > 4096 || k.Writes.Count > 4096 ||
                     k.Nodes.Any(n => n is null || n.Id is not { Length: > 0 and <= 128 } ||
-                        n.Inputs is null || n.Value is null || n.Inputs.Count > (GpuOperationRegistry.Operations.TryGetValue(n.Op, out var descriptor) ? Math.Max(4, descriptor.MaxInputs) : 4) || n.Value.Count > GpuOperationRegistry.MaxValues(n.Op) ||
-                        !Enum.IsDefined(n.Op) || !Enum.IsDefined(n.Type) ||
+                        n.Inputs is null || n.Value is null || n.Inputs.Count > (GpuOperatorNames.IsMissing(n.Op) ? 64 : GpuOperationRegistry.Operations.TryGetValue(n.Op, out var descriptor) ? Math.Max(4, descriptor.MaxInputs) : 4) ||
+                        n.Value.Count > (GpuOperatorNames.IsMissing(n.Op) ? 64 : GpuOperationRegistry.MaxValues(n.Op)) ||
+                        !Enum.IsDefined(n.Op) && !GpuOperatorNames.IsMissing(n.Op) || !Enum.IsDefined(n.Type) ||
                         n.Attribute is { Length: > 128 } || n.Uniform is { Length: > 128 } || n.Resource is { Length: > 128 } ||
                         n.Inputs.Any(s => s is null || s.Length > 128) ||
                         n.Value.Any(v => !double.IsFinite(v))) ||
@@ -819,7 +835,7 @@ public static class GpuParticleEditorService
         else if (edit.Action == "connect" || edit.Action == "disconnect")
         {
             var n = k.Nodes.Single(n => n.Id == edit.NodeId);
-            var descriptor = GpuOperationRegistry.Operations[n.Op];
+            var descriptor = GpuOperationRegistry.Describe(n.Op);
             if (edit.Input < 0 || edit.Input >= descriptor.MaxInputs) throw new ArgumentException("Input index out of range.");
             if (edit.Action == "connect")
             {

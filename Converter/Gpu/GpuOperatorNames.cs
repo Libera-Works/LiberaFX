@@ -28,13 +28,59 @@ public static class GpuOperatorNames
             GpuOperationRegistry.Operations.Values.ToDictionary(operation => operation.FullName, operation => operation.Op, StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// #320: operators no installed pack has, in the order this process met them. A node of one is kept (as an unknown node of
+    /// an effect graph, #117): its number stands for the name in memory only, and is written as the name it was read with.
+    /// </summary>
+    private static class Missing
+    {
+        public const int First = 1024;
+        private static readonly Lock Gate = new();
+        private static readonly Dictionary<string, GpuOp> Numbers = new(StringComparer.Ordinal);
+        private static volatile string[] _names = [];
+        public static string? Name(GpuOp op) => (int)op - First is var index && index >= 0 && index < _names.Length ? _names[index] : null;
+        public static bool Any => _names.Length > 0;
+        public static GpuOp Number(string name)
+        {
+            lock (Gate)
+            {
+                if (Numbers.TryGetValue(name, out var known)) return known;
+                _names = [.. _names, name];
+                return Numbers[name] = (GpuOp)(First + _names.Length - 1);
+            }
+        }
+    }
+
+    /// <summary>Whether no installed pack has the operator. Its nodes open, stay and save; they cannot be converted.</summary>
+    public static bool IsMissing(GpuOp op) => Missing.Name(op) is not null;
+    /// <summary>Whether this process has read any such operator: without one, nobody needs to look for them.</summary>
+    public static bool AnyMissing => Missing.Any;
+    /// <summary>What is wrong with an operator that <see cref="IsMissing"/>, for messages.</summary>
+    public static string MissingProblem(GpuOp op)
+    {
+        TryParse(FullName(op), out _, out var problem);
+        return problem;
+    }
+
+    /// <summary>The operator of a stored name. A full name that no installed pack has is read too (<see cref="IsMissing"/>);
+    /// only a name without a pack is refused.</summary>
+    public static bool TryRead(string? name, out GpuOp op, out string problem)
+    {
+        if (TryParse(name, out op, out problem)) return true;
+        if (name is not { Length: <= 256 } || name.Split('/') is not [{ Length: > 0 }, { Length: > 0 }] || name.Any(c => char.IsControl(c) || char.IsWhiteSpace(c)))
+            return false;
+        op = Missing.Number(name);
+        problem = "";
+        return true;
+    }
+
     public static string FullName(GpuOp op) => GpuOperationRegistry.Operations.TryGetValue(op, out var operation) ? operation.FullName
-        : throw new InvalidDataException($"GPU operator number {(int)op} has no name.");
+        : Missing.Name(op) ?? throw new InvalidDataException($"GPU operator number {(int)op} has no name.");
     public static string FullName(GpuInstructionOpcode op) =>
         (uint)op < GpuBuiltInPack.InstructionNames.Length && GpuBuiltInPack.InstructionNames[(int)op] is { Length: > 0 } name ? name
         : throw new InvalidDataException($"GPU instruction number {(uint)op} has no name.");
 
-    /// <summary>The operator of a stored full name; otherwise <paramref name="problem"/> says what is wrong with it.</summary>
+    /// <summary>The operator of a stored full name; otherwise <paramref name="problem"/> says what is wrong with it, also when its pack is not installed.</summary>
     public static bool TryParse(string? name, out GpuOp op, out string problem)
     {
         problem = "";
@@ -63,7 +109,7 @@ public static class GpuOperatorNames
             foreach (var node in nodes.EnumerateArray())
             {
                 if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty("op", out var op) ||
-                    op.ValueKind != JsonValueKind.String || TryParse(op.GetString(), out _, out var problem)) continue;
+                    op.ValueKind != JsonValueKind.String || TryRead(op.GetString(), out _, out var problem)) continue;
                 return $"GPU node '{Text(node)}' in kernel '{Text(kernel)}': operator {problem}";
             }
         }
@@ -105,7 +151,7 @@ public sealed class GpuOpJsonConverter : JsonConverter<GpuOp>
     public override GpuOp Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.String) throw new JsonException("A GPU operator is stored by its full name.");
-        return GpuOperatorNames.TryParse(reader.GetString(), out var op, out var problem) ? op
+        return GpuOperatorNames.TryRead(reader.GetString(), out var op, out var problem) ? op
             : throw new JsonException("GPU operator " + problem);
     }
     public override void Write(Utf8JsonWriter writer, GpuOp value, JsonSerializerOptions options) =>

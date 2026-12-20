@@ -6,7 +6,11 @@ public static class GpuGraphLayout
 {
     // Decompose Transform takes one Matrix (its four rows exist only after lowering).
     public static double NodeHeight(GpuNode node) =>
-        80 + 28 * GpuOperationRegistry.Operations[node.Op].Inputs.Count;
+        80 + 28 * InputCount(node) + (GpuOperatorNames.IsMissing(node.Op) ? 28 : 0);
+
+    /// <summary>The input pins of a node; an operator no installed pack has (#320) shows the inputs the node was saved with.</summary>
+    public static int InputCount(GpuNode node) =>
+        GpuOperatorNames.IsMissing(node.Op) ? node.Inputs.Count : GpuOperationRegistry.Operations[node.Op].Inputs.Count;
 
     public static bool IsStageInputNode(GpuNode node) =>
         (node.Op == GpuOp.ReadAttribute && node.Attribute is not null) ||

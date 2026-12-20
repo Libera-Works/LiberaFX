@@ -3,10 +3,14 @@ using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using LiberaFx.Models.Commands;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Gpu;
 using LiberaFx.Views.Graph;
 
 // #117: a node whose definition is missing opens as an unknown node, is kept whole on save, blocks only export,
@@ -101,6 +105,116 @@ internal static class UnknownNodeTests
         Require(age.Count == 1 && age[0].SourceNodeId == unknown.Id && reopened.CreateSnapshot().Connections.Count == 1,
             "A wire that finds no port is reported and removed, not silently rewired.");
         Console.WriteLine("Unknown node load, save, export guard and replace passed.");
+        MissingGpuOperator();
+    }
+
+    public const string MissingOperator = "studio.nodes.fx/Pulse";
+
+    /// <summary>An effect whose GPU Particle has a node "pulse" of a node pack that is not installed, as it opens from a file.</summary>
+    public static GraphSnapshot WithMissingGpuOperator(out Guid particle)
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var gpu = GpuParticleEditorService.Create(workspace);
+        particle = gpu.Id;
+        GpuNode Node(string id, GpuOp op, GpuType type, params string[] inputs) => new() { Id = id, Op = op, Type = type, Inputs = [.. inputs] };
+        var update = GpuParticleEditorService.ReadProgram(workspace.CreateSnapshot().Nodes.Single(node => node.Id == gpu.Id)).Kernels.Single(kernel => kernel.Id == "update");
+        GpuParticleEditorService.Apply(workspace, gpu.Id, [
+            .. update.Writes.Select(write => new GpuEdit { Action = "write-remove", KernelId = "update", NodeId = write.Id }),
+            .. Enumerable.Reverse(update.Nodes).Select(node => new GpuEdit { Action = "remove", KernelId = "update", NodeId = node.Id }),
+            new() { Action = "add", KernelId = "update", Node = Node("age", GpuOp.ReadAttribute, GpuType.Float) with { Attribute = "Age" } },
+            new() { Action = "add", KernelId = "update", Node = Node("slower", GpuOp.Frac, GpuType.Float, "age") },
+            new() { Action = "add", KernelId = "update", Node = Node("pulse", GpuOp.Sin, GpuType.Float, "slower") },
+            new() { Action = "add", KernelId = "update", Node = Node("limit", GpuOp.Saturate, GpuType.Float, "pulse") },
+            new() { Action = "write", KernelId = "update", Write = new("turn", "Rotation", "limit") }
+        ], requireValid: true);
+        using var saved = new MemoryStream();
+        new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
+        var document = JsonNode.Parse(saved.ToArray())!;
+        foreach (var node in Objects(document).Where(item => item["id"] is JsonValue id && id.ToString() == "pulse").ToArray())
+        {
+            // Settings no built-in operator could have: only the pack knows what they mean.
+            node["op"] = MissingOperator;
+            node["inputs"] = new JsonArray("slower", "", "age", "", "", "slower");
+            node["value"] = new JsonArray(0.1, 2, -3.5e-7, 4, 5, 6);
+            node["componentIndex"] = 9;
+            node["resource"] = "a setting";
+        }
+        return ProjectDocumentReader.LoadAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()))).GetAwaiter().GetResult().Graph;
+    }
+
+    private static IEnumerable<JsonObject> Objects(JsonNode? node) => node switch
+    {
+        JsonObject item => item.SelectMany(pair => Objects(pair.Value)).Prepend(item),
+        JsonArray items => items.SelectMany(Objects),
+        _ => []
+    };
+
+    // #320: an operator of a node pack that is not installed is kept in the same way.
+    private static void MissingGpuOperator()
+    {
+        static string Saved(GraphSnapshot graph, Guid particle)
+        {
+            var state = graph.Nodes.Single(node => node.Id == particle).Parameters!.Single(item => item.Id == GpuParticleEditorService.ParameterId).Value;
+            var update = state.GetProperty("program").GetProperty("kernels").EnumerateArray().Single(kernel => kernel.GetProperty("id").GetString() == "update");
+            return update.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("id").GetString() == "pulse").GetRawText() +
+                string.Concat(update.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("id").GetString() == "limit").GetProperty("inputs").GetRawText());
+        }
+        static string Compact(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+        var graph = WithMissingGpuOperator(out var particle);
+        var original = Compact(Saved(graph, particle));
+        Require(original.Contains(MissingOperator) && original.Contains("-3.5E-07", StringComparison.OrdinalIgnoreCase), "The missing operator opens: " + original);
+
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(graph);
+        GraphSnapshot Reopened()
+        {
+            using var file = new MemoryStream();
+            new ProjectFileService().SaveAsync(file, workspace).GetAwaiter().GetResult();
+            return ProjectDocumentReader.LoadAsync(new MemoryStream(file.ToArray())).GetAwaiter().GetResult().Graph;
+        }
+        Require(Compact(Saved(Reopened(), particle)) == original, "Saving without an edit keeps the node.");
+        GpuParticleEditorService.Apply(workspace, particle, [
+            new() { Action = "add", KernelId = "update", Node = new() { Id = "extra", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] } },
+            new() { Action = "move", KernelId = "update", NodeId = "pulse", Position = new(300, 200) }]);
+        Require(Compact(Saved(Reopened(), particle)) == original, "Editing other nodes and saving keeps every byte of the node and its wires: " + Compact(Saved(Reopened(), particle)));
+
+        var view = new GpuWorkspaceView();
+        var window = new Window { Content = view, Width = 1200, Height = 800, ShowActivated = false };
+        try
+        {
+            view.Open(workspace, particle);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var vm = view.Workspace!;
+            vm.EnterKernel("update");
+            Dispatcher.UIThread.RunJobs();
+            var panels = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<Border>().Where(item => item.Name == "MissingOperatorPanel").ToArray();
+            Require(panels.Length == 1 && panels[0].Child is TextBlock label && label.Text!.Contains(MissingOperator), "The GPU graph marks the node with its operator.");
+            Require(vm.Diagnostics.Any(item => item.Code == "MissingOperator" && item.NodeId == "pulse" && item.Message.Contains("needs node pack 'studio.nodes.fx', which is not installed")),
+                "The GPU Particle reports the pack.");
+            Require(!vm.TryCompile(out _) && vm.Status.Contains("studio.nodes.fx"), "It does not compile: " + vm.Status);
+            var pasted = vm.PasteNodes(vm.CopyNodes(["pulse", "limit"]), new(0, 400));
+            var copy = vm.Kernel!.Nodes.Single(node => pasted.Contains(node.Id) && GpuOperatorNames.IsMissing(node.Op));
+            Require(GpuOperatorNames.FullName(copy.Op) == MissingOperator && copy.Value.Count == 6 && copy.ComponentIndex == 9, "Copy and paste keep it.");
+            workspace.History.Undo();
+            vm.ArrangeNodes();
+            _ = vm.CompatibleInputs("slower");
+            _ = vm.Text;
+            Dispatcher.UIThread.RunJobs();
+            Require(Compact(Saved(Reopened(), particle)) == original, "Undo and Arrange keep it.");
+        }
+        finally { window.Close(); }
+
+        try
+        {
+            SpawnableGroupPackage.Compile(graph);
+            throw new InvalidOperationException("Export must refuse an effect with a missing GPU operator.");
+        }
+        catch (InvalidDataException ex) when (ex.Message.Contains("node \"pulse\"") && ex.Message.Contains("needs node pack 'studio.nodes.fx', which is not installed")) { }
+        GpuParticleEditorService.Apply(workspace, particle, [new() { Action = "update", KernelId = "update",
+            Node = new() { Id = "pulse", Op = GpuOp.Cos, Type = GpuType.Float, Inputs = ["slower"] } }], requireValid: true);
+        UnknownNodes.RequireNone(workspace.CreateSnapshot());
+        Console.WriteLine("Missing GPU operator load, marks, save, export guard and replace passed.");
     }
 
     private static void Require(bool condition, string message)
