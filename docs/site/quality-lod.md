@@ -50,7 +50,7 @@ Select a card to edit its LODs in the **Inspector**:
 
 1. **Distances** — a project **LOD preset** or **Custom**. Each LOD runs from the previous distance to its own, for example LOD 0 `0 – 20 m`, LOD 1 `20 – 60 m`. Type a distance to move it, **×** removes an LOD, **+ LOD** adds one. Choosing Custom on a preset tier keeps its distances so you can change them.
 2. **Hysteresis** — how far past a border (percent of the border distance, 0 to 50) a camera must move before it changes LOD, so draws do not flicker at the border. Default 10 %, the same for every tier.
-   **Transition (s)** — how long a draw that turns off or on at a border keeps drawing, so it can fade instead of popping (see [Fade at a LOD border](#lod-fade)). 0 to 10; 0 switches at once. Leave it empty to use the project's value (Settings ▸ Quality and LOD ▸ LOD transition, 0.5 s unless the project changes it); a value here overrides it for this effect.
+   **Transition (s)** — how long a draw that turns off or on at a border keeps drawing, so it can fade instead of popping (see [Fade at a LOD border](#lod-fade)). 0 to 10; 0 switches at once. Leave it empty to use the project's value (Settings ▸ Project ▸ Quality and LOD ▸ LOD transition, 0.5 s unless the project changes it); a value here overrides it for this effect.
 3. **Per LOD** — the rows checked at this tier in Quality Profiles, each with a check: on = it draws in that LOD. The parent rule holds here too. **Beyond the last LOD** a row draws only while it is on in every LOD. A row stays on in at least one LOD; to stop it entirely, uncheck it in Quality Profiles.
 
 The distances are the same for the whole effect. A Spawnable Group instance measures its distance from its own position: the **Instance Matrix** wired into its group ([Where an instance is](emit-without-new-effects.md#limits)). An unconnected pin is the effect's world origin, never the owner, so wire Owner Matrix, a hit position or a captured value into it. An **Effect node** plays its own effect's LOD: its row is only on or off per tier, and the rows inside it are shown but edited in its effect file.
@@ -86,7 +86,7 @@ By default there is **no budget**: every effect runs and draws, as in any other 
 
 The **Budget** section of this page holds the effect's side:
 
-- **Budget group**: one of the project's groups (**Settings ▸ Quality and LOD ▸ Budget groups**, for example `Ambient`, `Combat`), or none (only the game-wide limits apply).
+- **Budget group**: one of the project's groups (**Settings ▸ Project ▸ Quality and LOD ▸ Budget groups**, for example `Ambient`, `Combat`), or none (only the game-wide limits apply).
 - **Priority** (-1000000 to 1000000, default 0): higher is kept longer. The game can override it per instance.
 - **When over budget**: **Hide** (keeps simulating, draws nothing), **Stop** (stops like a [Stop](#when-off) row: particles and spawns end, it comes back empty) or **Never** (always kept, still counted).
 
@@ -98,7 +98,7 @@ To see why an effect disappeared, open the Preview panel's **Statistics** card, 
 
 ## Project presets {#project-presets}
 
-Edit them in **Settings ▸ Quality and LOD**. The project settings (project.lfxsettings, see [project settings](editor-reference.md)) hold the tier names, which tiers are used, the default tier (used while the game passes no tier and its profile names none; it is saved into each effect when it compiles) and the **LOD presets** (a name and its distances). An effect stores the preset's id and a copy of its distances; it picks up a changed preset the next time it compiles. If the project no longer has the preset, the copy is used and the compile says so. A row in an LOD that no longer exists drops it, also with a note.
+Edit them in **Settings ▸ Project ▸ Quality and LOD**. The project settings (project.lfxsettings, see [project settings](editor-reference.md)) hold the tier names, which tiers are used, the default tier (used while the game passes no tier and its profile names none; it is saved into each effect when it compiles) and the **LOD presets** (a name and its distances). An effect stores the preset's id and a copy of its distances; it picks up a changed preset the next time it compiles. If the project no longer has the preset, the copy is used and the compile says so. A row in an LOD that no longer exists drops it, also with a note.
 
 There is no fixed number of bands; 64 per tier is only a check against broken files.
 

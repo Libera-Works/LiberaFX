@@ -9,7 +9,7 @@ using LiberaFx.ViewModels.Main;
 
 namespace LiberaFx.Views.Windows;
 
-// Settings ▸ Node Packs (#324, docs/design/node-pack-contract.md, U2): the packs in the active project's node folder, one checkbox
+// Settings ▸ Project ▸ Node Packs (#324, docs/design/node-pack-contract.md, U2): the packs in the active project's node folder, one checkbox
 // each. The choice is in the project settings file, so the node lists, the command line and the team follow the same one.
 public partial class SettingsWindow
 {

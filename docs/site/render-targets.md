@@ -105,7 +105,7 @@ Open them with **File → Open**, or ask an AI client for
 
 The trail needs the Distortion slot's **Clear** set to **InUse**. A sample
 cannot change the project's slots, so do it yourself: in the editor
-**Settings** ▸ **Render Targets**, and in the engine the slot list it reads
+**Settings** ▸ **Project** ▸ **Render Targets**, and in the engine the slot list it reads
 (Unreal **Slot Definitions**, Unity `SetSlotDefinitions`, Godot
 `set_slot_definitions`), with `"clearMode": "InUse"` on the Distortion slot.
 With the default **EveryFrame**, the slot is cleared every frame and only a
@@ -128,12 +128,12 @@ renderer card sets a strength.
 
 ## Render target slots (project settings)
 
-Open **Settings** ▸ **Render Targets**. The list belongs to the active team
+Open **Settings** ▸ **Project** ▸ **Render Targets**. The list belongs to the active team
 project and holds at most 8 slots. **Restore defaults** brings back the
 Distortion slot; **Save slots** applies the list.
 
 The list is saved in the project's **Project settings file** (**Settings** ▸
-**Projects**): the full path of a file, usually named `project.lfxsettings`. Put
+**Project** ▸ **Projects and Folders**): the full path of a file, usually named `project.lfxsettings`. Put
 it wherever the team can reach it, such as a team share or a folder in your
 repository; the editor only needs the path. Everyone who points at the same file
 sees the same slots, and the editor reads the file again when a document opens,

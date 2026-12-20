@@ -118,6 +118,6 @@
   "Sprite.Library.Used": "レンダラーがライブラリのアニメーション「{0}」を使うようにしました。",
   "Sprite.Library.MadeLocal": "レンダラーはアニメーションをローカルのコピーとして持ちます。",
   "Sprite.Library.Choose": "先にライブラリのアニメーションを選んでください。",
-  "Sprite.Library.NoFolder": "先に設定の「プロジェクト」で Group ライブラリのディレクトリを指定してください。Sprite Animation のライブラリもそこに置かれます。",
+  "Sprite.Library.NoFolder": "先に「設定 → プロジェクト → プロジェクトとフォルダー」で Group ライブラリのディレクトリを指定してください。Sprite Animation のライブラリもそこに置かれます。",
   "Sprite.Library.Revision": "ライブラリのアニメーション「{0}」をリビジョン {1} として保存し、それを使う開いているエフェクトを更新しました。"
 }

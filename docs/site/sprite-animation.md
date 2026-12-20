@@ -60,7 +60,7 @@ The bar above **Load selected node settings** shows whether the selected rendere
 * **Make local** stops using the library animation; the renderer keeps its copy as a local animation.
 * **Apply to selected node** on a renderer that uses a library animation saves the change as the next revision of the library animation, and every open effect that uses it follows at once. A locked library animation cannot be changed.
 
-Library animations are files in the **Group library directory** (**Settings → Projects**), next to the Graph Group library, so everybody who uses the same directory shares them. An effect keeps working without the directory: it builds with its copy. When the directory is there, builds always use the newest revision. The package stores each animation once, however many renderers or Effect nodes use it.
+Library animations are files in the **Group library directory** (**Settings → Project → Projects and Folders**), next to the Graph Group library, so everybody who uses the same directory shares them. An effect keeps working without the directory: it builds with its copy. When the directory is there, builds always use the newest revision. The package stores each animation once, however many renderers or Effect nodes use it.
 
 ## Layer several parts
 

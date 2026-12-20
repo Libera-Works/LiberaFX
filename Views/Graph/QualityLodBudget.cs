@@ -11,7 +11,7 @@ using LiberaFx.ViewModels.Graph;
 namespace LiberaFx.Views.Graph;
 
 // #233 the Budget section of the Quality and LOD page (docs/design/quality-lod.md §8.3): the effect's budget group
-// (a project budget group, Settings › Quality), its priority and When over budget. The limits are per platform and tier
+// (a project budget group, Settings › Project › Quality and LOD), its priority and When over budget. The limits are per platform and tier
 // in the .lfxprofile; the game's shared effect world applies them.
 internal static class QualityLodBudget
 {

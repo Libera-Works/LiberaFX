@@ -269,7 +269,7 @@ public partial class MainViewModel : ViewModelBase
         set => ChangeThemeSettings(_themeSettings.Current with { AccentPalette = value });
     }
 
-    // Settings → Fonts. The first font entry is "" (the default font).
+    // Settings → Appearance. The first font entry is "" (the default font).
     private IReadOnlyList<string>? _fontFamilies;
     public IReadOnlyList<string> FontFamilies => _fontFamilies ??=
         new[] { "" }.Concat(ThemeSettingsService.InstalledFontFamilies()).ToArray();

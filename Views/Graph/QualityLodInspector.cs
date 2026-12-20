@@ -100,7 +100,7 @@ public sealed class QualityLodInspector : UserControl
         hysteresisRow.Children.Add(new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center });
         _panel.Children.Add(Labeled(text.Get("QualityLod.Hysteresis"), hysteresisRow));
         // #249: the transition window (seconds, the whole effect) for draws whose material reads LOD Fade; empty = the
-        // project's value (Settings ▸ Quality and LOD), shown beside the box.
+        // project's value (Settings ▸ Project ▸ Quality and LOD), shown beside the box.
         var transition = NumberBox("LodTransition", levels.Transition?.ToString("0.##", CultureInfo.InvariantCulture) ?? "", 64, editable);
         ToolTip.SetTip(transition, text.Get("QualityLod.TransitionTip"));
         Commit(transition, value =>

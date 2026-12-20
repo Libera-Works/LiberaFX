@@ -315,9 +315,9 @@ A project can have its own GPU nodes, made from the built-in ones with a short f
 }
 ```
 
-The first part of the pack's id is the project's owner name, here `studio`. Set it once under **Settings > Node Packs**.
+The first part of the pack's id is the project's owner name, here `studio`. Set it once under **Settings > Project > Node Packs**.
 
-The node is now in the kernel's node search. **Settings > Node Packs** lists every pack in the folder with a checkbox. A pack is used as long as it is ticked. Untick it and its nodes are no longer offered; an effect that already uses one keeps the node, shows it marked, and does not convert until the pack is ticked again. A pack with a mistake shows the reason there. The choice is saved in the [Project settings file](editor-reference.md#servers-and-projects), so the team and the command line follow it too:
+The node is now in the kernel's node search. **Settings > Project > Node Packs** lists every pack in the folder with a checkbox. A pack is used as long as it is ticked. Untick it and its nodes are no longer offered; an effect that already uses one keeps the node, shows it marked, and does not convert until the pack is ticked again. A pack with a mistake shows the reason there. The choice is saved in the [Project settings file](editor-reference.md#servers-and-projects), so the team and the command line follow it too:
 
 ```json
 "owner": "studio",

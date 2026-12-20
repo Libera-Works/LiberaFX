@@ -55,7 +55,7 @@ To let the parent change a setting without opening the group, select a node insi
 
 ### Reuse it in other effects
 
-1. Choose a **Group library directory** in **Edit → Settings → Projects** and save the profile.
+1. Choose a **Group library directory** in **Edit → Settings → Project → Projects and Folders** and save the profile.
 2. Select the Graph Group and, in the Inspector's **Group asset** row, press **Save group to the active project library** (the save icon). The group is now a linked asset with a version number.
 3. Add it to other effects from the Node List.
 

@@ -5,7 +5,7 @@
   "RenderTarget.Flow.TargetSlot": "ターゲット: {0}「{1}」",
   "RenderTarget.Flow.FramebufferDetail": "下のレンダラーは、これまでどおり画面に描きます。",
   "RenderTarget.Flow.SlotDetail": "下のレンダラーは、マテリアルの RGBA を画面ではなくスロット（{0}）に書きます。{1}",
-  "RenderTarget.Flow.UnknownSlot": "このプロジェクトには「{0}」というレンダーターゲットのスロットがありません。設定 ▸ レンダーターゲットでスロットを定義するか、レンダラーを取り除くまで、エフェクトはコンパイルできません。",
+  "RenderTarget.Flow.UnknownSlot": "このプロジェクトには「{0}」というレンダーターゲットのスロットがありません。設定 ▸ プロジェクト ▸ レンダーターゲットでスロットを定義するか、レンダラーを取り除くまで、エフェクトはコンパイルできません。",
   "RenderTarget.Flow.AddTarget": "+ ターゲットを追加",
   "RenderTarget.Flow.RemoveTarget": "ターゲットを削除",
   "RenderTarget.Flow.AddTargetRenderer": "{0}: {1}",

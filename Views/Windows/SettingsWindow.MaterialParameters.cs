@@ -7,7 +7,7 @@ using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Windows;
 
-// Settings ▸ Material Parameters (#300, docs/design/shared-materials.md §4, §7): the values engine materials read per
+// Settings ▸ Project ▸ Material Parameters (#300, docs/design/shared-materials.md §4, §7): the values engine materials read per
 // particle. The project's list only grows (add, retire): an entry's place is its number.
 public partial class SettingsWindow
 {

@@ -95,7 +95,7 @@ public static partial class ParticleSamples
         var ring = root.AddProcedural("ProceduralMaterial", "Distortion Ring (built-in)", ringRecipe);
         root.Wire(strength, ring, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(ring, ringStage), 2));
         root.Wire(ring, trail, DirectDrawSchema.SpriteMaterialPin(trailChild)!, "value");
-        root.Comment("Distortion Trail Fade: set the Distortion slot's Clear to InUse (Settings > Render Targets, and the " +
+        root.Comment("Distortion Trail Fade: set the Distortion slot's Clear to InUse (Settings > Project > Render Targets, and the " +
             "engine's slot list) so the slot keeps last frame's offsets. Fade quad covers the view and draws first in the " +
             "slot with Slot blend Multiply: its material outputs exp(-rate × Δt) (rate 1.5 per second) in R, G, B and A, " +
             "so old offsets fade the same at any frame rate. Trail quad orbits the owner and adds the ring with Strength " +

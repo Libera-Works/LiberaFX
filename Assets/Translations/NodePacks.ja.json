@@ -2,7 +2,7 @@
   "NodePacks.Settings.Title": "ノードパック",
   "NodePacks.Settings.Help": "ノードパックは、自分の GPU ノードを入れた、プロジェクト専用ノード定義のディレクトリの中のサブフォルダーです。そこにあるパックは、チェックが付いているあいだ使われます。チェックを外したパックのノードは、一覧に出ません。すでに使っているエフェクトは、そのノードに印が付いた状態で開きます。ノードは消えませんが、変換はできません。この選択はプロジェクト設定ファイルに入るので、チームとコマンドラインも同じ選択に従います。",
   "NodePacks.Settings.Project": "プロジェクト: {0}",
-  "NodePacks.Settings.NoFolder": "このプロジェクトには、まだノードフォルダーがありません。「プロジェクト」のページの「プロジェクト専用ノード定義のディレクトリ」で設定します。",
+  "NodePacks.Settings.NoFolder": "ノードフォルダーがまだありません。「プロジェクトとフォルダー」のページで設定します。",
   "NodePacks.Settings.None": "このフォルダーにノードパックはありません。",
   "NodePacks.Settings.SaveOwner": "保存",
   "NodePacks.Settings.Version": "バージョン {0}",

@@ -68,7 +68,7 @@
   "QualityLod.BudgetGroup": "バジェットグループ",
   "QualityLod.BudgetNoGroup": "なし (ゲーム全体のみ)",
   "QualityLod.BudgetMissingGroup": "{0} (プロジェクトにありません)",
-  "QualityLod.BudgetGroupTip": "プロジェクトのバジェットグループ (設定 › 品質) です。上限はプラットフォームプロファイルでプラットフォームとティアごとに決めます。どのエフェクトもゲーム全体の上限にも数えられます。",
+  "QualityLod.BudgetGroupTip": "プロジェクトのバジェットグループ (設定 › プロジェクト › 品質とLOD) です。上限はプラットフォームプロファイルでプラットフォームとティアごとに決めます。どのエフェクトもゲーム全体の上限にも数えられます。",
   "QualityLod.BudgetPriority": "優先度",
   "QualityLod.BudgetPriorityTip": "高いほどバジェット超過時に長く残ります (-1000000〜1000000)。ゲームがインスタンスごとに上書きできます。",
   "QualityLod.BudgetWhenOver": "バジェット超過時",

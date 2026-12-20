@@ -340,7 +340,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         && GetParameterValue(format).TryGetInt32(out var value) && Enum.IsDefined((CommentFormat)value)
         ? (CommentFormat)value : CommentFormat.Text;
     public bool HasFormattedComment => IsComment && CommentStyle != CommentFormat.Text;
-    // Per-comment font: empty / 0 follow Settings → Fonts.
+    // Per-comment font: empty / 0 follow Settings → Appearance.
     public string CommentFontFamily => IsComment && Definition.Parameters.FirstOrDefault(item => item.Id == "fontFamily") is { } font
         ? GetParameterValue(font).GetString() ?? "" : "";
     public double CommentFontSize => IsComment && Definition.Parameters.FirstOrDefault(item => item.Id == "fontSize") is { } size

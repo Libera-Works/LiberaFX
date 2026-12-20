@@ -3,7 +3,7 @@
   "MaterialParameters.Libera": "LIBERA FX のパラメーター",
   "MaterialParameters.Project": "プロジェクトのパラメーター（{0}.params）",
   "MaterialParameters.NoOwner": "プロジェクトのパラメーター",
-  "MaterialParameters.Empty": "まだパラメーターがありません。設定 ▸ マテリアルパラメーターで追加します。",
+  "MaterialParameters.Empty": "まだパラメーターがありません。設定 ▸ プロジェクト ▸ マテリアルパラメーターで追加します。",
   "MaterialParameters.Copy": "名前をコピー",
   "MaterialParameters.Retire": "使用終了",
   "MaterialParameters.RetireTip": "このパラメーターの使用を終えます。場所と名前はほかのパラメーターに使われないので、前に書き出したエフェクトの値は変わりません。",

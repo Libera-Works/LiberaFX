@@ -105,19 +105,20 @@ and destinations. Use the exact IDs returned by the graph.
 
 ## Settings, layouts, and dialogs
 
-Settings lists its categories on the left and shows the selected one on the right. Type in **Search settings** to keep only the categories whose page mentions the words.
+Settings lists its categories on the left and shows the selected one on the right. Type in **Search settings** to keep only the categories whose page mentions the words. The first pages are preferences for this PC. The pages under **Project** belong to the active project; except **Projects and Folders**, which says on this PC where the project is, they are saved in its Project settings file. **Plugins** holds the inspectors and extensions installed on this PC.
 
 | Screen | Where to find it | How to use it |
 | --- | --- | --- |
-| Settings → Appearance | **Edit → Settings** | Set the editor language and node-name language independently, then choose the theme and accent. These settings do not rename nodes saved in a project. |
-| Settings → Fonts | **Edit → Settings** | Choose the editor font and size, and the default font and size of comment nodes (empty uses the editor font). A comment node can also set its own **Font** and **Font size** in its Inspector. **Reset fonts** returns to the defaults. |
+| Settings → Appearance | **Edit → Settings** | Set the editor language and node-name language independently, then choose the theme and accent. These settings do not rename nodes saved in a project. Below them, choose the editor font and size, and the default font and size of comment nodes (empty uses the editor font). A comment node can also set its own **Font** and **Font size** in its Inspector. **Reset fonts** returns to the defaults. |
 | Settings → Undo history | **Edit → Settings** | Set the in-memory undo budget (default 256 MB, or unlimited) for open documents, and choose whether a saved project keeps all undo history or a maximum number of entries. When an open document exceeds the memory budget, older unpinned branches and oldest unpinned states are trimmed automatically while pinned states and the current state are kept. |
 | Settings → Shortcuts | **Edit → Settings** | Inspect or change command bindings and graph/curve navigation controls. The shortcuts in these docs refer to defaults. |
 | Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports, and allow preview from other computers (off by default). Update the corresponding client connection when needed. |
-| Settings → Render Targets | **Edit → Settings** | Edit the active team project's [render target slots](render-targets.md#render-target-slots-project-settings) (at most 8): name, R/G/B/A labels and signed range, blend, clear value, depth test and consumer. **Restore defaults** brings back the Distortion slot; **Save slots** applies the list. The slots are saved in the project's Project settings file (Settings → Projects), so everyone who points at the same file shares them. |
-| Settings → Quality and LOD | **Edit → Settings** | The active team project's five [quality tier](quality-lod.md#project-presets) slots (name, used, default tier) and its LOD presets (name, distances in metres). **Save** writes them to the project's Project settings file; effects pick up a changed preset the next time they compile. |
-| Settings → Projects | **Edit → Settings** | Choose a profile and supply its node directory, group asset directory and Project settings file (the full path of the file with the render target slots and shared names; empty: a local file nobody else sees). Switching profiles changes future discovery, not the contents of open graphs. |
-| Settings → Inspectors / Extensions | **Edit → Settings** | Manage extensions, inspector providers, default inspectors, and plugin commands. Review the trust prompt before enabling third-party code. |
+| Settings → Project → Projects and Folders | **Edit → Settings** | Choose a profile and supply its node directory, group asset directory and Project settings file (the full path of the file with the render target slots and shared names; empty: a local file nobody else sees). Switching profiles changes future discovery, not the contents of open graphs. |
+| Settings → Project → Render Targets | **Edit → Settings** | Edit the active team project's [render target slots](render-targets.md#render-target-slots-project-settings) (at most 8): name, R/G/B/A labels and signed range, blend, clear value, depth test and consumer. **Restore defaults** brings back the Distortion slot; **Save slots** applies the list. The slots are saved in the project's Project settings file (Settings → Project → Projects and Folders), so everyone who points at the same file shares them. |
+| Settings → Project → Material Parameters | **Edit → Settings** | The named values that your own engine materials can read for each particle: LIBERA FX's and the project's. Add one here; see [Material Parameters](material-parameters.md). |
+| Settings → Project → Node Packs | **Edit → Settings** | The project's `owner` name and its [GPU node packs](gpu-particles.md#own-gpu-nodes), with a checkbox for each pack. |
+| Settings → Project → Quality and LOD | **Edit → Settings** | The active team project's five [quality tier](quality-lod.md#project-presets) slots (name, used, default tier) and its LOD presets (name, distances in metres). **Save** writes them to the project's Project settings file; effects pick up a changed preset the next time they compile. |
+| Settings → Plugins → Inspectors / Extensions | **Edit → Settings** | Manage extensions, inspector providers, default inspectors, and plugin commands. Review the trust prompt before enabling third-party code. |
 | Window layouts | **Window → Window layouts** | Save, select, or manage docking presets, or restore the default layout from the layout menu. Layout changes do not edit the effect graph. |
 | Startup setup | During initial setup | Choose the initial editor settings when prompted. These can be reviewed later in Settings. The splash screen only indicates startup. |
 | Unsaved changes | Closing a modified document or workspace | Choose whether to save changes, discard them, or cancel the close. File open/save/export dialogs select the destination or source; the editor's VFX export creates an `.lfxp` package. |
@@ -561,16 +562,14 @@ later under **Edit → Settings**.
 
 ### Appearance, fonts and shortcuts
 
-![Appearance settings showing language, color scheme and accent color](images/editor/settings-appearance-en.png)
+![Appearance settings showing language, color scheme, accent color and fonts](images/editor/settings-appearance-en.png)
 
 Use **Language** for menus and dialogs and **Node names** for built-in
 node labels. If you follow an English tutorial in a localized editor, you can
 keep the node labels in English without changing the menus. The color scheme
 and accent affect the editor, not project output.
 
-![Fonts settings with the editor font, the comment node font and a preview](images/editor/settings-fonts-en.png)
-
-In **Fonts**, choose the editor font and size, and the default font and size
+Under **Fonts** on the same page, choose the editor font and size, and the default font and size
 for comment nodes; **(Same as editor)** follows the editor font. A comment node
 can override both in its own Inspector. The preview shows the editor font above
 and the comment font below. **Reset fonts** returns to the defaults.
@@ -607,9 +606,9 @@ It applies at once, without a restart, and is saved. Windows may then ask once
 whether LIBERA FX may use the network. Engines on this PC stay connected; switching
 it off disconnects the engines on other computers.
 
-![Projects settings showing the profile selector, name, and node and Group directories](images/editor/settings-projects-en.png)
+![Projects and Folders settings showing the profile selector, name, and node and Group directories](images/editor/settings-projects-en.png)
 
-**Projects** controls which additional definitions and reusable Groups appear
+Under **Project**, **Projects and Folders** controls which additional definitions and reusable Groups appear
 in the editor. Choose or create a profile, set its **Project node definitions
 directory**, **Group library directory** and **Project settings file**, and save
 the profile. The Project settings file is the full path of the file that holds

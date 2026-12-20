@@ -13,7 +13,7 @@ using LiberaFx.ViewModels.Main;
 using LiberaFx.Views.Graph;
 using LiberaFx.Views.Windows;
 
-// Settings: Rider-style category list, search, Fonts page (editor and comment fonts) and per-comment overrides.
+// Settings: Rider-style category list with the Project and Plugins groups, search, the fonts on the Appearance page and per-comment overrides.
 internal static class SettingsFontsTests
 {
     public static void Run(string? captureDirectory = null)
@@ -29,16 +29,25 @@ internal static class SettingsFontsTests
             var tabs = settings.FindControl<TabControl>("SettingsTabs")!;
             Require(tabs.TabStripPlacement == Avalonia.Controls.Dock.Left, "Settings categories are listed on the left.");
             var pages = tabs.Items.OfType<TabItem>().ToArray();
-            var fonts = pages.Single(page => Equals(page.Header, text.Get("Editor.Fonts")));
-            var plugins = pages.Single(page => page.Classes.Contains("settings-group"));
-            Require(!plugins.IsEnabled && pages.Count(page => page.Classes.Contains("settings-child")) == 2,
-                "Plugins is a group label above Inspectors and Extensions.");
+            var fonts = settings.FindControl<TabItem>("AppearanceTab")!;
+            Require(pages[0] == fonts && pages.All(page => !Equals(page.Header, text.Get("Editor.Fonts"))), "The fonts are a part of the Appearance page.");
+            var project = settings.FindControl<TabItem>("ProjectGroup")!;
+            var plugins = settings.FindControl<TabItem>("PluginsGroup")!;
+            // The pages of this PC, then the active project's, then the plug-ins.
+            string[] Under(TabItem group) => [.. pages.SkipWhile(page => page != group).Skip(1).TakeWhile(page => page.Classes.Contains("settings-child")).Select(page => page.Header?.ToString() ?? "")];
+            string[] Titles(params string[] keys) => [.. keys.Select(key => text.Get(key))];
+            Require(pages.Where(page => page.Classes.Contains("settings-group")).SequenceEqual([project, plugins]) && !project.IsEnabled && !plugins.IsEnabled,
+                "Project and Plugins are group labels, not pages.");
+            Require(pages.TakeWhile(page => page != project).All(page => !page.Classes.Contains("settings-child")), "The pages of this PC are in no group.");
+            Require(Under(project).SequenceEqual(Titles("Editor.Projects", "RenderTarget.Settings.Title", "MaterialParameters.Settings.Title", "NodePacks.Settings.Title", "QualityLod.Settings.Title")),
+                "The project's pages are under Project: " + string.Join(", ", Under(project)));
+            Require(Under(plugins).SequenceEqual(Titles("Editor.Inspectors", "Extensions.Title")), "The plug-ins' pages are under Plugins: " + string.Join(", ", Under(plugins)));
             Require(pages.Any(page => Equals(page.Header, text.Get("History.Settings"))),
                 "History is a top-level category.");
 
             tabs.SelectedItem = fonts;
             Dispatcher.UIThread.RunJobs();
-            Capture(settings, captureDirectory, "settings-fonts");
+            Pictures(settings, model, captureDirectory);
             model.SelectedFontSize = 18;
             Dispatcher.UIThread.RunJobs();
             Require(Equals(resources["EditorBodyFontSize"], 18d) && Equals(resources["EditorTitleFontSize"], 20d) &&
@@ -65,7 +74,16 @@ internal static class SettingsFontsTests
                 "Search keeps only categories whose page mentions the query.");
             settings.FindControl<TextBox>("SettingsSearchBox")!.Text = text.Get("Extensions.Title");
             Dispatcher.UIThread.RunJobs();
-            Require(plugins.IsVisible && !fonts.IsVisible, "A group label stays while one of its pages matches.");
+            Require(plugins.IsVisible && !project.IsVisible && !fonts.IsVisible, "A group label stays while one of its pages matches, and goes with the last one.");
+            settings.FindControl<TextBox>("SettingsSearchBox")!.Text = text.Get("RenderTarget.Settings.Title");
+            Dispatcher.UIThread.RunJobs();
+            Require(project.IsVisible && !plugins.IsVisible && ReferenceEquals(tabs.SelectedItem, settings.FindControl<TabItem>("RenderTargetsTab")), "The same for Project.");
+            foreach (var word in new[] { text.Get("Editor.Fonts"), text.Get("Editor.Fonts")[..^1].ToLowerInvariant() })
+            {
+                settings.FindControl<TextBox>("SettingsSearchBox")!.Text = word;
+                Dispatcher.UIThread.RunJobs();
+                Require(fonts.IsVisible && ReferenceEquals(tabs.SelectedItem, fonts), $"'{word}' finds the fonts on the Appearance page.");
+            }
             settings.FindControl<TextBox>("SettingsSearchBox")!.Text = "";
             Dispatcher.UIThread.RunJobs();
             Require(pages.All(page => page.IsVisible), "Clearing the search shows every category.");
@@ -111,6 +129,48 @@ internal static class SettingsFontsTests
                 "Clearing a comment's font returns to the Settings comment font.");
         }
         finally { window.Close(); }
+    }
+
+    // Every group and the long Appearance page, in both languages: the normal size, and the smallest one at the top and scrolled to the fonts.
+    private static void Pictures(SettingsWindow settings, MainViewModel model, string? directory)
+    {
+        var tabs = settings.FindControl<TabControl>("SettingsTabs")!;
+        var appearance = settings.FindControl<TabItem>("AppearanceTab")!;
+        var page = (ScrollViewer)appearance.Content!;
+        var language = model.Localization.SelectedLanguage;
+        var (width, height) = (settings.Width, settings.Height);
+        try
+        {
+            foreach (var id in new[] { "en", "ja" })
+            {
+                model.Localization.SelectedLanguage = model.Localization.Languages.Single(item => item.Id.StartsWith(id));
+                foreach (var (tab, name) in new[] { (settings.FindControl<TabItem>("RenderTargetsTab")!, "settings-groups"), (appearance, "settings-appearance") })
+                {
+                    tabs.SelectedItem = tab;
+                    Dispatcher.UIThread.RunJobs();
+                    Capture(settings, directory, $"{name}-{id}");
+                }
+                (settings.Width, settings.Height) = (settings.MinWidth, settings.MinHeight);
+                Dispatcher.UIThread.RunJobs();
+                Require(page.Extent.Width <= page.Viewport.Width + 0.5, "At the smallest size nothing of the page is cut off at the side.");
+                Capture(settings, directory, $"settings-appearance-small-{id}");
+                page.Offset = new(0, page.Extent.Height);
+                Dispatcher.UIThread.RunJobs();
+                var reset = settings.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, LocalizationService.Shared.Get("Editor.ResetFonts")));
+                var end = reset.TranslatePoint(new(0, reset.Bounds.Height), page)!.Value.Y;
+                Require(end > 0 && end <= page.Viewport.Height, $"The end of the page can be reached at the smallest size ({end}, {page.Viewport.Height}).");
+                Capture(settings, directory, $"settings-appearance-small-end-{id}");
+                page.Offset = default;
+                (settings.Width, settings.Height) = (width, height);
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            model.Localization.SelectedLanguage = language;
+            tabs.SelectedItem = appearance;
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     private static void Capture(Window window, string? directory, string name)

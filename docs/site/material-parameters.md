@@ -20,13 +20,13 @@ There are two lists:
   animation, and the particle's age, lifetime and random number.
 - **The project's**, `<owner>.params/…`: values you name, at most 32.
 
-**Settings ▸ Material Parameters** shows both, with a copy button for each
+**Settings ▸ Project ▸ Material Parameters** shows both, with a copy button for each
 name, the meaning, and what x, y, z and w hold. The Inspector shows the same
 list for an **Engine Material** node.
 
 ## Name a parameter {#project-list}
 
-1. Open **Settings ▸ Material Parameters**.
+1. Open **Settings ▸ Project ▸ Material Parameters**.
 2. Type the project's **owner** (lower case, for example `studio`). It is the
    first part of every name and stays fixed once a parameter exists.
 3. Type a name, for example `Glow`, its meaning, what x, y, z and w hold, and

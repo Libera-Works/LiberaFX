@@ -5,7 +5,7 @@
   "RenderTarget.Flow.TargetSlot": "Target: {0} “{1}”",
   "RenderTarget.Flow.FramebufferDetail": "Renderers below draw into the screen, as usual.",
   "RenderTarget.Flow.SlotDetail": "Renderers below write their material's RGBA into the slot ({0}). {1}",
-  "RenderTarget.Flow.UnknownSlot": "This project has no render target slot named “{0}”: the effect does not compile until the slot is defined in Settings ▸ Render Targets or its renderers are removed.",
+  "RenderTarget.Flow.UnknownSlot": "This project has no render target slot named “{0}”: the effect does not compile until the slot is defined in Settings ▸ Project ▸ Render Targets or its renderers are removed.",
   "RenderTarget.Flow.AddTarget": "+ Add Target",
   "RenderTarget.Flow.RemoveTarget": "Remove target",
   "RenderTarget.Flow.AddTargetRenderer": "{0}: {1}",

@@ -365,7 +365,7 @@ Per-point attributes follow the same order. The component publishes every frame,
 
 A shape that many effects emit from (a sword's edge, a logo, a scanned rock) can be saved once as a **Point Set library** and read by every effect. When you change the library, every effect that reads it follows at its next build.
 
-* Select a **Point Set Output** fed by a Procedural or Engine Mesh source, type a name and press **Save as Point Set library** in Node Properties. The nodes before the output are saved as a library file (`.lfxpoints`) in the **Group library directory** (**Settings → Projects**), and the output now reads it through an **External Points** card with **From = Point Set library**. The card shows **Library: name (revision n, hard / soft)**.
+* Select a **Point Set Output** fed by a Procedural or Engine Mesh source, type a name and press **Save as Point Set library** in Node Properties. The nodes before the output are saved as a library file (`.lfxpoints`) in the **Group library directory** (**Settings → Project → Projects and Folders**), and the output now reads it through an **External Points** card with **From = Point Set library**. The card shows **Library: name (revision n, hard / soft)**.
 * In another effect, choose a library Point Set in the list and press **Use library**. Its name in the effect is `<library>/<output>`.
 * **Load** chooses when the points reach the game:
   * **Hard (with the effect)**: the points are in the effect's package and are ready when it plays.

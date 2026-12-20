@@ -514,7 +514,7 @@ internal static class EditorInterfaceTests
             if (text.SelectedLanguage.Id != "ja" || settings.Title != text.Get("Editor.SettingsTitle"))
                 throw new InvalidOperationException("The language setting did not update the actual settings window.");
             // #339: the box on the Servers page is the setting, and the shown address has its own help either way.
-            settings.FindControl<TabControl>("SettingsTabs")!.SelectedIndex = 4;
+            settings.FindControl<TabControl>("SettingsTabs")!.SelectedItem = settings.FindControl<TabItem>("ServersTab");
             Dispatcher.UIThread.RunJobs();
             var others = settings.FindControl<CheckBox>("PreviewOtherComputersBox")!;
             if (others.IsChecked != false || model.PreviewEndpoint.Contains("<editor-ip>", StringComparison.Ordinal))

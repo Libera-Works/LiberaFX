@@ -8,7 +8,7 @@ using LiberaFx.ViewModels.Main;
 
 namespace LiberaFx.Views.Windows;
 
-// Settings ▸ Quality and LOD (#146/#185, docs/design/quality-lod.md §3.1, §3.2.1): the active project's five tier slots
+// Settings ▸ Project ▸ Quality and LOD (#146/#185, docs/design/quality-lod.md §3.1, §3.2.1): the active project's five tier slots
 // (name, used, default) and its LOD presets (name, distances). Save validates everything and writes the project
 // settings file (TeamProfilesService.SaveQualityLevels); #233 also the budget group names (SaveBudgetGroups).
 public partial class SettingsWindow

@@ -36,7 +36,7 @@ public sealed class LibraryMcpTools
         {
             var directory = documents.TeamProfiles.Active.GroupDirectory;
             if (string.IsNullOrWhiteSpace(directory))
-                throw new McpException("Set the Group library directory (Settings / Projects) first; library assets are kept there.");
+                throw new McpException("Set the Group library directory (Settings / Project / Projects and Folders) first; library assets are kept there.");
             var store = SpriteAnimationLibrary.Store(Path.GetFullPath(directory));
             try
             {
@@ -86,7 +86,7 @@ public sealed class LibraryMcpTools
         {
             var directory = documents.TeamProfiles.Active.GroupDirectory;
             if (string.IsNullOrWhiteSpace(directory))
-                throw new McpException("Set the Group library directory (Settings / Projects) first; library assets are kept there.");
+                throw new McpException("Set the Group library directory (Settings / Project / Projects and Folders) first; library assets are kept there.");
             var store = PointSetLibrary.Store(Path.GetFullPath(directory));
             try
             {

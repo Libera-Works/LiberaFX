@@ -8,7 +8,7 @@ using LiberaFx.ViewModels.Main;
 
 namespace LiberaFx.Views.Windows;
 
-// Settings ▸ Render Targets (docs/design/post-process.md §1.3): the active project's render target slots as a plain
+// Settings ▸ Project ▸ Render Targets (docs/design/post-process.md §1.3): the active project's render target slots as a plain
 // list editor. Each row edits one slot; Save validates the whole list (at most 8, unique names) and stores it on the
 // team project. The Target cards and the compiler read the active project's list.
 public partial class SettingsWindow

@@ -203,7 +203,7 @@ public static partial class QualityLodTests
         Require(failed && graph.QualityLodLevels().Tiers[1].Bands.Count == 0, "Decreasing bands are an MCP error and change nothing.");
     }
 
-    // Settings ▸ Quality and LOD: rename a tier, add a preset, save into the project settings file and read back.
+    // Settings ▸ Project ▸ Quality and LOD: rename a tier, add a preset, save into the project settings file and read back.
     private static void SettingsTab()
     {
         var model = new LiberaFx.ViewModels.Main.MainViewModel();

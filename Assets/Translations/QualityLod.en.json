@@ -68,7 +68,7 @@
   "QualityLod.BudgetGroup": "Budget group",
   "QualityLod.BudgetNoGroup": "None (game-wide only)",
   "QualityLod.BudgetMissingGroup": "{0} (not in the project)",
-  "QualityLod.BudgetGroupTip": "A budget group of the project (Settings › Quality). Its limits are set per platform and tier in the platform profile; every effect counts against the game-wide limits too.",
+  "QualityLod.BudgetGroupTip": "A budget group of the project (Settings › Project › Quality and LOD). Its limits are set per platform and tier in the platform profile; every effect counts against the game-wide limits too.",
   "QualityLod.BudgetPriority": "Priority",
   "QualityLod.BudgetPriorityTip": "Higher is kept longer when over budget (-1000000 to 1000000). The game can override it per instance.",
   "QualityLod.BudgetWhenOver": "When over budget",

@@ -3,7 +3,7 @@
   "MaterialParameters.Libera": "LIBERA FX's own",
   "MaterialParameters.Project": "The project's ({0}.params)",
   "MaterialParameters.NoOwner": "The project's",
-  "MaterialParameters.Empty": "No parameters yet. Add them in Settings ▸ Material Parameters.",
+  "MaterialParameters.Empty": "No parameters yet. Add them in Settings ▸ Project ▸ Material Parameters.",
   "MaterialParameters.Copy": "Copy the name",
   "MaterialParameters.Retire": "Retire",
   "MaterialParameters.RetireTip": "Takes the parameter out of use. Its place and its name are not given to another one, so effects exported before keep their values.",

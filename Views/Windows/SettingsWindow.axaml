@@ -65,7 +65,7 @@
                  PlaceholderText="{DynamicResource Text.Editor.SearchSettings}" TextChanged="OnSettingsSearchChanged"
                  AutomationProperties.Name="{DynamicResource Text.Editor.SearchSettings}" />
         <TabControl x:Name="SettingsTabs" Grid.Row="1" Classes="settings-nav" TabStripPlacement="Left">
-        <TabItem Header="{DynamicResource Text.Editor.Appearance}">
+        <TabItem x:Name="AppearanceTab" Header="{DynamicResource Text.Editor.Appearance}">
         <ScrollViewer>
         <StackPanel Margin="10" Spacing="12">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -131,13 +131,7 @@
                        IsVisible="{Binding AppearanceWarnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="editor-label" Text="{Binding AppearanceStatus}" TextWrapping="Wrap"
                        IsVisible="{Binding AppearanceStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        </StackPanel>
-        </ScrollViewer>
-            </TabItem>
-        <TabItem Header="{DynamicResource Text.Editor.Fonts}">
-        <ScrollViewer>
-        <StackPanel Margin="10" Spacing="12">
-            <TextBlock Classes="editor-title" Text="{DynamicResource Text.Editor.Fonts}" />
+            <TextBlock x:Name="FontsSection" Classes="editor-title" Margin="0,8,0,0" Text="{DynamicResource Text.Editor.Fonts}" />
             <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Editor.UiFont}" />
             <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.FontFamily}" />
@@ -276,7 +270,7 @@
             </StackPanel>
             </ScrollViewer>
         </TabItem>
-            <TabItem Header="{DynamicResource Text.Editor.Servers}">
+            <TabItem x:Name="ServersTab" Header="{DynamicResource Text.Editor.Servers}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -308,7 +302,9 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{DynamicResource Text.Editor.Projects}">
+        <!-- What belongs to the active project: which project that is (kept on this PC), then the pages saved in its settings file. -->
+        <TabItem x:Name="ProjectGroup" Classes="settings-group" IsEnabled="False" Focusable="False" Header="{DynamicResource Text.Editor.ProjectPages}" />
+            <TabItem x:Name="ProjectsTab" Classes="settings-child" Header="{DynamicResource Text.Editor.Projects}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -369,7 +365,7 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem x:Name="RenderTargetsTab" Header="{DynamicResource Text.RenderTarget.Settings.Title}">
+            <TabItem x:Name="RenderTargetsTab" Classes="settings-child" Header="{DynamicResource Text.RenderTarget.Settings.Title}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">
                     <TextBlock Classes="editor-title" Text="{DynamicResource Text.RenderTarget.Settings.Title}" />
@@ -387,7 +383,7 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem x:Name="MaterialParametersTab" Header="{DynamicResource Text.MaterialParameters.Settings.Title}">
+            <TabItem x:Name="MaterialParametersTab" Classes="settings-child" Header="{DynamicResource Text.MaterialParameters.Settings.Title}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">
                     <TextBlock Classes="editor-title" Text="{DynamicResource Text.MaterialParameters.Settings.Title}" />
@@ -421,7 +417,7 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem x:Name="NodePacksTab" Header="{DynamicResource Text.NodePacks.Settings.Title}">
+            <TabItem x:Name="NodePacksTab" Classes="settings-child" Header="{DynamicResource Text.NodePacks.Settings.Title}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">
                     <TextBlock Classes="editor-title" Text="{DynamicResource Text.NodePacks.Settings.Title}" />
@@ -440,7 +436,7 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem x:Name="QualityLevelsTab" Header="{DynamicResource Text.QualityLod.Settings.Title}">
+            <TabItem x:Name="QualityLevelsTab" Classes="settings-child" Header="{DynamicResource Text.QualityLod.Settings.Title}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">
                     <TextBlock Classes="editor-title" Text="{DynamicResource Text.QualityLod.Settings.Title}" />
@@ -466,7 +462,7 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
-        <TabItem Classes="settings-group" IsEnabled="False" Focusable="False" Header="{DynamicResource Text.Extensions.Plugins}" />
+        <TabItem x:Name="PluginsGroup" Classes="settings-group" IsEnabled="False" Focusable="False" Header="{DynamicResource Text.Extensions.Plugins}" />
                 <TabItem Classes="settings-child" Header="{DynamicResource Text.Editor.Inspectors}">
                 <ScrollViewer>
                     <StackPanel Margin="10" Spacing="10">

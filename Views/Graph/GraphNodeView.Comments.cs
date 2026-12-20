@@ -38,7 +38,7 @@ public partial class GraphNodeView : UserControl
         }
     }
 
-    // A comment's own font and size, or Settings → Fonts (the EditorComment* resources).
+    // A comment's own font and size, or Settings → Appearance (the EditorComment* resources).
     private void UpdateCommentFont()
     {
         if (_imageNode is not { } node) return;

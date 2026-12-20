@@ -298,7 +298,7 @@ so the engines and the editor say the same:
 
 ## 7. Editor
 
-**Settings ▸ Material Parameters** lists both lists: full name (copy button), meaning, what x / y / z / w hold, defaults. It
+**Settings ▸ Project ▸ Material Parameters** lists both lists: full name (copy button), meaning, what x / y / z / w hold, defaults. It
 adds and retires; a used name cannot be edited. The Inspector shows the same list read-only for an Engine Material, and on a
 Render Output with a check box per name (*Pass to the material*), which edits `materialParameters`. MCP
 (`libera_material_parameters`) lists both, appends and retires through the same service.

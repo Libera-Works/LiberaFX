@@ -120,7 +120,7 @@ stays an ordinary file in the node folder, and the pack names it in `renderNodes
 - The version is not stored: nothing compares it (U4).
 - A changed choice in two branches touches only the line of that pack. The editor reads the file again before it saves one.
 
-The page **Settings ▸ Node Packs** has one checkbox a pack, with its comment, version and nodes. A refused pack has no checkbox and shows its
+The page **Settings ▸ Project ▸ Node Packs** has one checkbox a pack, with its comment, version and nodes. A refused pack has no checkbox and shows its
 error. The project's `owner` can be set there, because without it every pack is refused. MCP: `libera_project_settings_file` lists the same packs, and `nodePack` with
 `useNodePack` changes the choice. The DLLs of §8 get their place on the same page with #325.
 

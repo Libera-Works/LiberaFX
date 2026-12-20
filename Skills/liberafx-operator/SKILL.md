@@ -1008,7 +1008,7 @@ and refreshes the graph context before the next shared message.
   `libera_create_particle_sample` style `HitFlash`.
 - **Render targets** (#112): every renderer card sits under a **Target**:
   the **Framebuffer** (a new node's default; removable, at most one) or a **Render Texture** that
-  names one of the project's slots (Settings > Render Targets; at most 8;
+  names one of the project's slots (Settings > Project > Render Targets; at most 8;
   default `Distortion` = RG signed UV offset, Add, clear 0, depth test on,
   read by `builtin:distortion-composite`). The card is unchanged; under a
   Render Texture it writes its material's RGBA into the slot. Set the

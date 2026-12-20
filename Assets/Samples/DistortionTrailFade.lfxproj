@@ -1501,7 +1501,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "Distortion Trail Fade: set the Distortion slot\u0027s Clear to InUse (Settings \u003E Render Targets, and the engine\u0027s slot list) so the slot keeps last frame\u0027s offsets. Fade quad covers the view and draws first in the slot with Slot blend Multiply: its material outputs exp(-rate \u00D7 \u0394t) (rate 1.5 per second) in R, G, B and A, so old offsets fade the same at any frame rate. Trail quad orbits the owner and adds the ring with Strength 0.05 \u00D7 (1 - factor), so the trail settles at the same strength at any frame rate. With EveryFrame the slot is cleared each frame and the trail is faint."
+          "Value": "Distortion Trail Fade: set the Distortion slot\u0027s Clear to InUse (Settings \u003E Project \u003E Render Targets, and the engine\u0027s slot list) so the slot keeps last frame\u0027s offsets. Fade quad covers the view and draws first in the slot with Slot blend Multiply: its material outputs exp(-rate \u00D7 \u0394t) (rate 1.5 per second) in R, G, B and A, so old offsets fade the same at any frame rate. Trail quad orbits the owner and adds the ring with Strength 0.05 \u00D7 (1 - factor), so the trail settles at the same strength at any frame rate. With EveryFrame the slot is cleared each frame and the trail is faint."
         },
         {
           "Id": "width",
@@ -3155,7 +3155,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "Distortion Trail Fade: set the Distortion slot\u0027s Clear to InUse (Settings \u003E Render Targets, and the engine\u0027s slot list) so the slot keeps last frame\u0027s offsets. Fade quad covers the view and draws first in the slot with Slot blend Multiply: its material outputs exp(-rate \u00D7 \u0394t) (rate 1.5 per second) in R, G, B and A, so old offsets fade the same at any frame rate. Trail quad orbits the owner and adds the ring with Strength 0.05 \u00D7 (1 - factor), so the trail settles at the same strength at any frame rate. With EveryFrame the slot is cleared each frame and the trail is faint."
+                  "Value": "Distortion Trail Fade: set the Distortion slot\u0027s Clear to InUse (Settings \u003E Project \u003E Render Targets, and the engine\u0027s slot list) so the slot keeps last frame\u0027s offsets. Fade quad covers the view and draws first in the slot with Slot blend Multiply: its material outputs exp(-rate \u00D7 \u0394t) (rate 1.5 per second) in R, G, B and A, so old offsets fade the same at any frame rate. Trail quad orbits the owner and adds the ring with Strength 0.05 \u00D7 (1 - factor), so the trail settles at the same strength at any frame rate. With EveryFrame the slot is cleared each frame and the trail is faint."
                 },
                 {
                   "Id": "width",
