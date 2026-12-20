@@ -3755,6 +3755,7 @@
         "Runtime/tests/RibbonTopologyDrawMatrixTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaTopologyRibbonTests.cpp",
         "Runtime/Integrations/Godot/Tests/topology_ribbon_smoke.gd",
+        "Runtime/Integrations/Godot/Tests/ribbon_growth_smoke.gd",
         "Runtime/Integrations/Godot/Tests/ribbon_render_submission_smoke.gd",
         "Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.*",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaTopologyRibbonVerification.cs",
