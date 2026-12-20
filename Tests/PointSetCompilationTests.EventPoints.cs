@@ -64,7 +64,7 @@ internal static partial class PointSetCompilationTests
 
         // Fireworks: rockets die after 0.9 s at about 5.7 m; every death adds 40 sparks there. Before the first spark
         // dies (1.4 s after it is born) the sparks are a multiple of 40, and they start high above the launch point.
-        var fireworks = ParticleSamples.Create("CpuEventFireworks");
+        var fireworks = ParticleSamples.CpuEventRockets();
         var (sparks, last) = Run(fireworks, "Sparks", 2.0);
         Require(sparks.Take(27).All(value => value == 0), $"No spark before the first rocket dies (0.9 s): {string.Join(",", sparks.Take(30))}.");
         Require(sparks.Take(60).All(value => value % ParticleSamples.FireworksSparksPerEvent == 0) && sparks[^1] >= 2 * ParticleSamples.FireworksSparksPerEvent,
@@ -75,6 +75,14 @@ internal static partial class PointSetCompilationTests
         var (again, lastAgain) = Run(fireworks, "Sparks", 2.0);
         Require(again.SequenceEqual(sparks) && lastAgain.Zip(last).All(pair => pair.First.AsSpan().SequenceEqual(pair.Second)),
             "Two runs of the Event Points fireworks are identical.");
+
+        // The samples: the rocket dies at 0.9 s about 10 m up; each of its sparks has its own direction, evenly over a sphere.
+        foreach (var (sample, system, perRocket) in new[] { ("CpuEventFireworks", "Sparks", ParticleSamples.FireworkStarsPerRocket), (ParticleSamples.PointSetFireworksName, "Outline", 140) })
+        {
+            var (born, stars) = Run(ParticleSamples.Create(sample), system, 1.2);
+            Require(born.All(value => value % perRocket == 0) && born[^1] == perRocket, $"{sample}: {perRocket} sparks for the rocket that died: {string.Join(",", born)}.");
+            Require(stars.Average(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) is > 8 and < 13, $"{sample}: the sparks start where the rocket died.");
+        }
 
         // Rain splash: Compare → Emit Event in Update records each hit; the splash droplets start at the ground.
         var (splash, droplets) = Run(ParticleSamples.Create("CpuEventRainSplash"), "Splash", 2.0, source: "Rain");

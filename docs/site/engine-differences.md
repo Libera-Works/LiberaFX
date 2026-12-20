@@ -205,6 +205,9 @@ checked in all three engines.
   is an untextured quad and the built-in decal fills its whole box, both in the
   particle colour. No engine adds a shape of its own; a round look comes only
   from what the effect wires, such as a Procedural Texture.
+* **Bright additive colours in Unity:** a colour above 1 needs **HDR** on in
+  the URP Asset and on the camera; without it the colour is cut to 1 before
+  its alpha counts, so bright additive particles turn white or grey.
 * **Colour in Unity (Gamma projects):** colours match the other engines only in
   a project set to the Linear colour space. The runtime works in linear colour;
   in a Gamma project Unity converts and blends in gamma, so colours differ.

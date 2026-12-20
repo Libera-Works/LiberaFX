@@ -232,8 +232,8 @@ internal static class GpuPointSetSourceTests
             events.Nodes.Where(node => node.Name is ParticleSamples.GpuEventSparks or ParticleSamples.GpuPointSetCopy or "Echo"
                     or ParticleSamples.GpuEventPairs or ParticleSamples.GpuEventLinkCopy or ParticleSamples.GpuEventLinkEcho)
                 .Select(node => $"{node.Name.Replace(" ", "")} {node.Id:D}"));
-        // #212 indirect GPU spawn: the GpuFireworks sample, "Rockets <id>", "Sparks <id>".
-        var fireworks = ParticleSamples.GpuFireworks();
+        // #212 indirect GPU spawn: GpuEventRockets, "Rockets <id>", "Sparks <id>".
+        var fireworks = ParticleSamples.GpuEventRockets();
         File.WriteAllBytes(Path.Combine(directory, "gpu-fireworks.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(fireworks)));
         File.WriteAllLines(Path.Combine(directory, "gpu-fireworks.nodes.txt"),

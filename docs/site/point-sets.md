@@ -156,7 +156,7 @@ The shorter routes have their own samples:
 
 * `CpuParticlePoints.lfxproj`: **Particle Points**. One system's live particles become a Point Set for another.
 * `DirectPointSetRings.lfxproj`: Attribute → Topology → Direct Ribbon, no particles ([Rings without particles](#rings-without-particles)).
-* `CpuEventFireworks.lfxproj`, `CpuEventRainSplash.lfxproj`: **Event Points**. Particles that die or emit an event start other particles ([Events as points](#event-points)).
+* `CpuEventFireworks.lfxproj`, `CpuPointSetFireworks.lfxproj`, `CpuEventRainSplash.lfxproj`: **Event Points**. Particles that die or emit an event start other particles ([Events as points](#event-points)).
 
 ## Rings without particles {#rings-without-particles}
 
@@ -204,9 +204,12 @@ Point Order then draws one line per strip. Sort Points is CPU work done once whe
 
 Samples:
 
-* `CpuEventFireworks.lfxproj`: each rocket that dies becomes 40 sparks where it died (Deaths).
+![Three shells: a round one, a star and a willow](images/firework-samples.png)
+
+* `CpuEventFireworks.lfxproj`: each rocket that dies becomes 130 sparks where it died (Deaths). The remainder of Spawn Index ÷ 130 gives each spark its own direction, evenly over a sphere. The rockets' tail and the sparks' glitter start from Emit Event.
+* `CpuPointSetFireworks.lfxproj`: the burst takes the shape of a Point Set. Spark n of 140 reads the outline of a star at n ÷ 140 (Point Set **Sample Curve**) and flies that way; a strong **Drag** stops all of them in the shape.
 * `CpuEventRainSplash.lfxproj`: in Update, a drop below the ground goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 6 splash droplets.
-* `GpuFireworks.lfxproj`: the same fireworks all on the GPU: each GPU rocket that dies becomes 24 GPU sparks where it died, with no CPU in between ([below](#gpu-event-points)).
+* `GpuFireworks.lfxproj`: a willow, all on the GPU: each GPU rocket that dies becomes 96 GPU stars that fall on long trails, with no CPU in between ([below](#gpu-event-points)).
 
 ### Broken links {#broken-links}
 

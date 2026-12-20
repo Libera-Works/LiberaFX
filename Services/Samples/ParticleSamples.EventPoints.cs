@@ -5,22 +5,20 @@ namespace LiberaFx.Services.Samples;
 
 // #152 Event Points (docs/design/event-points.md). These samples spawn particles where other particles had an event
 // in the previous frame.
-// CpuEventFireworks: each launch rocket's death becomes a burst of 40 sparks at the point where it died.
+// CpuEventRockets, for the checks (the sample CpuEventFireworks is in ParticleSamples.Fireworks.cs): each rocket's death
+// becomes a burst of 40 sparks at the point where it died.
 // CpuEventRainSplash: drops that reach the ground fire Emit Event and die, and each hit becomes 6 splash droplets.
 public static partial class ParticleSamples
 {
     public const string FireworksEventSet = "Burst", RainSplashEventSet = "Hits";
     public const int FireworksSparksPerEvent = 40, RainSplashDropletsPerEvent = 6;
 
-    private static GraphSnapshot EventPointsSample(string name)
+    internal static GraphSnapshot CpuEventRockets() => SampleOwnerWiring.Wire(EventPointsSample(fireworks: true), "CpuEventFireworks");
+
+    private static GraphSnapshot EventPointsSample(bool fireworks)
     {
-        var fireworks = name == "CpuEventFireworks";
         var root = new Builder();
-        root.Comment(fireworks
-            ? "CpuEventFireworks · Event Points (Deaths) → Emission (Events so far × 40) → Spawn (Point Set Sample by Spawn Index)\n" +
-              "Rockets rise and die after 0.9 s. Event Points \"Burst\" holds the rockets that died in the last frame. Sparks' Emission adds Point Set Count (Events so far) × 40 to its Requested total, so each death spawns 40 sparks one frame later. In Spawn, Point Set Sample picks vertex Floor(Spawn Index ÷ 40) of Burst, so each group of 40 starts where its rocket died, flying out in a random direction.\n" +
-              "ロケットは上昇して 0.9 秒で消えます。Event Points「Burst」には直前のフレームで消えたロケットが入ります。Sparks の Emission が Point Set Count（これまでのイベント数）× 40 を Requested total に足すので、消えたロケット 1 つにつき 1 フレーム後に 40 個の火花が出ます。Spawn では Point Set Sample が Burst の頂点 Floor(生成インデックス ÷ 40) を選び、40 個ずつがロケットの消えた場所から四方へ飛びます。"
-            : "CpuEventRainSplash · Update (Compare → Emit Event, Life → 0) → Event Points (Emit Event) → Emission (× 6) → Spawn\n" +
+        if (!fireworks) root.Comment("CpuEventRainSplash · Update (Compare → Emit Event, Life → 0) → Event Points (Emit Event) → Emission (× 6) → Spawn\n" +
               "Drops fall in a 6 × 6 m area. In Update, a drop below y = 0 fires Emit Event and its Life becomes 0. Event Points \"Hits\" holds those hits for one frame. Splash spawns 6 droplets per hit (Events so far × 6), each starting at its hit (Floor(Spawn Index ÷ 6)) and jumping up and out.\n" +
               "雨粒は 6 × 6 m の範囲に降ります。Update で y = 0 より下に来た粒はイベントを発行し、Life が 0 になります。Event Points「Hits」はその当たりを 1 フレームだけ持ちます。Splash は 1 回の当たりにつき 6 個のしぶきを出し（これまでのイベント数 × 6）、それぞれ当たった場所（Floor(生成インデックス ÷ 6)）から上と外へ跳ねます。");
         var source = fireworks ? "Rockets" : "Rain";

@@ -65,10 +65,10 @@ internal static class FinishFixtures
         @Color = float4(1, 0.4, 0.1, 1);
         """, "spawn", KernelStage.Spawn);
 
-    // 8 rockets fired at the start and 24 (GPU) or 40 (CPU) sparks of 0.5 s per rocket that dies: the bundled event
-    // samples as one shot. GPU rockets die at 0.3 to 0.65 s and count on the GPU, CPU ones all at 0.5 s.
+    // 8 rockets fired at the start and 24 (GPU) or 40 (CPU) sparks of 0.5 s per rocket that dies: the event
+    // checks' graphs as one shot. GPU rockets die at 0.3 to 0.65 s and count on the GPU, CPU ones all at 0.5 s.
     internal static GraphSnapshot GpuRockets(bool automatic = false) =>
-        WithSparkLife(ParticleSamples.GpuFireworks(), "0.5") with { AutoDestroyWhenIdle = automatic };
+        WithSparkLife(ParticleSamples.GpuEventRockets(), "0.5") with { AutoDestroyWhenIdle = automatic };
 
     /// <summary>The same with the sparks counting their own deaths: every spark makes sparks, so there is no last one.</summary>
     internal static GraphSnapshot GpuEndlessSparks()
@@ -85,7 +85,7 @@ internal static class FinishFixtures
     /// <summary>automatic: the rockets and sparks alone, with End automatically when idle on.</summary>
     internal static GraphSnapshot CpuRockets(bool automatic = false)
     {
-        var graph = ParticleSamples.Create("CpuEventFireworks");
+        var graph = ParticleSamples.CpuEventRockets();
         static GraphNodeSnapshot Short(GraphNodeSnapshot node) => node.Name == "Life" && node.Kind.Value == "Float"
             ? node with { Parameters = [Parameter("value", "float", 0.5)] }
             : node.ChildGraph is { } child ? node with { ChildGraph = child with { Nodes = child.Nodes.Select(Short).ToArray() } } : node;

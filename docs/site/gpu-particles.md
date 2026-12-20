@@ -43,7 +43,7 @@ These are editable starting points; none of them needs an imported image. Connec
 | `GpuCurl100k.lfxproj` | The larger Curl Noise example: capacity 100,000 and 12,500 particles per second. Increase load only after checking your target GPU. |
 | `GpuCollideDebris.lfxproj` | Debris bouncing on the ground and off a crate with **Collide Shape**, without a Field. |
 | `GpuCollideSplash.lfxproj` | GPU rain: a drop's **Hit** fires **Emit Event** and ends the drop; CPU splashes start at the hits ([Events](#gpu-events)). |
-| `GpuFireworks.lfxproj` | GPU rockets die and each death spawns 24 GPU sparks there, with no CPU in between ([Events](#gpu-events)). |
+| `GpuFireworks.lfxproj` | A willow: GPU rockets die and each death spawns 96 GPU stars there, with no CPU in between; a GPU Ribbon Renderer draws their trails ([Events](#gpu-events)). |
 
 ### Curl and turbulence: follow a moving field
 

@@ -18,7 +18,7 @@ public static partial class ParticleSamples
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes", "CpuPointSetMorph", "GpuPointSetMorph", "CpuLogoMorph", "GpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
-            "CpuEventFireworks", "CpuEventRainSplash", "GpuFireworks",
+            "CpuEventFireworks", "CpuEventRainSplash", PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats, GpuStandardModules,
             ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName, RibbonDustName, PointSetBandName];
@@ -82,8 +82,10 @@ public static partial class ParticleSamples
         if (name == PointSetBandName) return PointSetBand();
         if (name == SharedChandelierName) return SharedChandelier();
         if (name == SharedChainsName) return SharedChains();
-        if (name is "CpuEventFireworks" or "CpuEventRainSplash") return EventPointsSample(name);
-        if (name == "GpuFireworks") return GpuFireworks(); // #212
+        if (name is "CpuEventFireworks") return EventFireworks();
+        if (name == PointSetFireworksName) return PointSetFireworks();
+        if (name == "CpuEventRainSplash") return EventPointsSample(fireworks: false);
+        if (name == "GpuFireworks") return GpuWillow(); // #212
         if (CollideNames.Contains(name, StringComparer.Ordinal)) return Collide(name);
         if (name == "CpuPointSetFieldTopology") return PointSetFieldTopology();
         if (name.StartsWith("Fluid3D", StringComparison.Ordinal)) return Fluid3D(name);
@@ -615,38 +617,6 @@ public static partial class ParticleSamples
         };
         return JsonSerializer.SerializeAsync(stream, document, new JsonSerializerOptions
         { WriteIndented = true, Converters = { new JsonStringEnumConverter() } });
-    }
-
-    private static GraphSnapshot Fireworks()
-    {
-        var root = new Builder();
-        var start = root.Add("OnStart", "Launch once");
-        var launch = new Builder();
-        launch.System(true, 1, 0, 1.2, [2, .8, .1, 1], launch: true);
-        launch.Add("LifeTime", "Launch duration", ("seconds", "float", 1.2));
-        // #273: the launch hands its end point (5.04 m above the owner) to the burst as a matrix; the burst is anchored
-        // there (Instance Matrix: LOD, sort, bounds) and draws there (Instance Matrix node → its particles' position).
-        var owner = launch.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
-        var end = launch.Add("Transform", "Launch end point", ("position", "vector3", new double[] { 0, 5.04, 0 }));
-        launch.Wire(owner, end, "parent", "value");
-        var final = launch.Add(SpawnInputMatrixLowering.OutputKindName, "Burst centre");
-        launch.Wire(end, final, "a", "value");
-        var launchGroup = root.AddChild("SpawnableGroup", "Launch", launch.Graph);
-        var burst = new Builder();
-        var anchor = burst.Add(InstanceMatrixLowering.KindName, "Burst centre (Instance Matrix)");
-        var center = burst.Add("MatrixAxes", "Burst centre position");
-        burst.Wire(anchor, center, "matrix", "value");
-        var system = burst.System(false, 384, 0, 2.5, [1, .3, .08, 1], externalPosition: true);
-        burst.Wire(center, system.Node, CpuParticleSchema.PortId(system.PositionInput!.Value), "translation");
-        burst.Add("LifeTime", "Burst duration", ("seconds", "float", 2.5));
-        var burstGroup = root.AddChild("SpawnableGroup", "Burst", burst.Graph);
-        root.Wire(start, launchGroup, "spawn", "then");
-        root.Wire(launchGroup, burstGroup, "spawn", "destroy");
-        root.Wire(launchGroup, burstGroup, InstanceMatrixLowering.PortId, SpawnableGroupSchema.OutputPortId(final));
-        root.Comment("Fireworks · Y-up / metres · generated radial glow sprites\n" +
-            "Launch 1.2 s → capture centre → burst 384 CPU particles, gravity and fade.\n" +
-            "Preview: 60 FPS, frames 0–300.\n打ち上げ後に384パーティクルを放射。外部テクスチャは不要です。");
-        return root.Graph;
     }
 
     private sealed class Builder

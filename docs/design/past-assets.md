@@ -43,6 +43,8 @@ Added later (each frozen at the commit that added the sample):
   topology ribbon sample by the Trail's `maxLength` field (info only).
 - 2026-12-20: `FieldSmokeSwirl` (four Fields summed with Composite Fields, a delayed one, Emitter Input > Effect Time in
   Spawn and Update, and a Direct Draw that shrinks to scale 0).
+- 2026-12-20: `CpuPointSetFireworks` (a burst in the shape of a Point Set outline: Event Points and Sample Curve in Spawn). The
+  frozen `CpuEventFireworks` and `Fireworks` are the older samples of those names, before the samples got a new look.
 - 2026-12-15: `ReferenceLandingDust`, `ReferenceSplash`, `ReferenceAura` and `ReferenceBeam` (#163; the rest of the
   reference list, Effect Graph only: ground bounce with Collide Plane, a procedural Cylinder beam; frozen at f6a5b8fd).
 - 2026-12-20: `GpuRibbonDust` (a Derived Field of CPU Trails with Point spacing and Smoothing, read by GPU particles).

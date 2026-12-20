@@ -156,7 +156,7 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 * `CpuParticlePoints.lfxproj`：**パーティクルの点**（Particle Points）。あるシステムの生きているパーティクルを、別のシステムの Point Set にします。
 * `DirectPointSetRings.lfxproj`：Attribute → Topology → Direct Ribbon、パーティクルなし（[パーティクルなしで輪を描く](#rings-without-particles)）。
-* `CpuEventFireworks.lfxproj`、`CpuEventRainSplash.lfxproj`：**イベントの点**（Event Points）。消えたりイベントを発行したりしたパーティクルから、別のパーティクルを出します（[イベントを点にする](#event-points)）。
+* `CpuEventFireworks.lfxproj`、`CpuPointSetFireworks.lfxproj`、`CpuEventRainSplash.lfxproj`：**イベントの点**（Event Points）。消えたりイベントを発行したりしたパーティクルから、別のパーティクルを出します（[イベントを点にする](#event-points)）。
 
 ## パーティクルなしで輪を描く {#rings-without-particles}
 
@@ -204,9 +204,12 @@ Point Set が変わらない間、輪は一度だけ作られ、動くのは行�
 
 サンプル：
 
-* `CpuEventFireworks.lfxproj`：消えたロケット 1 つが、その場所で 40 個の火花になります（死亡）。
+![3 種類の花火：丸、星、柳](../images/firework-samples.png)
+
+* `CpuEventFireworks.lfxproj`：消えたロケット 1 つが、その場所で 130 個の火花になります（死亡）。生成インデックス ÷ 130 の余りで、火花ごとの向きを球の上に均等に決めます。ロケットの尾と火花のきらめきは、**イベントを発行** から始まります。
+* `CpuPointSetFireworks.lfxproj`：Point Set の形に開く花火です。140 個のうち n 番目の火花は、星の輪郭の n ÷ 140 の位置を読み（Point Set の **Sample Curve**）、その向きへ飛びます。強い **Drag** で、全員がその形の所で止まります。
 * `CpuEventRainSplash.lfxproj`：Update で地面より下に来た雨粒が Compare → **イベントを発行** → Life を 0 に設定 を通り、当たり 1 回が 6 個のしぶきになります。
-* `GpuFireworks.lfxproj`：同じ花火をすべて GPU で行います。消えた GPU のロケット 1 つが、CPU を通さずにその場所で 24 個の GPU の火花になります（[下記](#gpu-event-points)）。
+* `GpuFireworks.lfxproj`：すべて GPU で動く柳の花火です。消えた GPU のロケット 1 つが、CPU を通さずに 96 個の GPU の星になり、長い尾を引いて落ちます（[下記](#gpu-event-points)）。
 
 ### 切れたつながり {#broken-links}
 

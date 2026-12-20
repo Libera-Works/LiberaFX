@@ -107,7 +107,7 @@ Group の中に **スポーン入力** ノード（真偽値・Color・Float・M
 * Group の中の **Group 出力（Signal）** は、Group に Signal 出力を追加します。そこに到達したインスタンスごとに、親側で 1 回発火します。インスタンスの中で起きたことを親へ（出力 Signal を通せばゲームへ）知らせるのに使います。
 * 値の **Group 出力**（真偽値・Color・Float・Vector2・Vector3・Vector4・Matrix）を読めるのは、この Group の **Destroy (natural)** で起動される兄弟の Spawnable Group だけで、**生成時に固定** の入力で受け取ります。値は、終わりかけのインスタンスが持っていたものです。**Group 出力（Matrix）** は、その兄弟の **インスタンスの行列** ピンにもつなげます。次のインスタンスを、このインスタンスが終わった場所に置けます。
 
-`Fireworks.lfxproj` が後者の例です。**Launch** は 1.2 秒上昇し、**Group 出力（Matrix）**「*Burst centre*」を持っています。親の行列（Owner Matrix）から 5.04 m 上、玉が消える場所の Transform です。その **Destroy (natural)** が **Burst** を生成し、*Burst centre* が Burst の **インスタンスの行列** ピンに入ります。Burst の中では **インスタンスの行列** ノード（**Matrix Axes** › Translation 経由）が粒の位置を決めるので、玉が消えた場所で爆発が始まり、LOD・描画順・バウンズもそこで測られます。
+`Fireworks.lfxproj` が後者の例です。**Launch** は 1.2 秒上昇し、**Group 出力（Matrix）**「*Burst centre*」を持っています。親の行列（Owner Matrix）から 9.5 m 上、玉が消える場所の Transform です。その **Destroy (natural)** が **Burst** を生成し、*Burst centre* が Burst の **インスタンスの行列** ピンに入ります。Burst の中では **インスタンスの行列** ノードを閃光と星の **Emitter Matrix** につないでいるので、玉が消えた場所で爆発が始まり、LOD・描画順・バウンズもそこで測られます。
 
 **Destroy (natural)** でつなげる先は、同じグラフにある兄弟の Spawnable Group だけです。直接、**シーケンス** 経由、または **遅延** 1 つを経由してつなぎます。それ以外につなぐとコンパイルエラーになります。
 

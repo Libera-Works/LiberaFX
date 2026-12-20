@@ -164,30 +164,6 @@
       "program": "ddf10494c5484037"
     },
     {
-      "file": "Assets/Samples/CpuEventFireworks.lfxproj",
-      "node": "9c78ad27-a6f4-4ec0-9a41-1a4c15c76c5d",
-      "kind": "ProceduralTexture",
-      "program": "08e2a8a4c950a151"
-    },
-    {
-      "file": "Assets/Samples/CpuEventFireworks.lfxproj",
-      "node": "7b87c4a3-35f9-46f2-8135-439c129eb20f",
-      "kind": "ProceduralMaterial",
-      "program": "ddf10494c5484037"
-    },
-    {
-      "file": "Assets/Samples/CpuEventFireworks.lfxproj",
-      "node": "376035ef-5c69-4d36-93e5-237aa7e9cdcf",
-      "kind": "ProceduralTexture",
-      "program": "08e2a8a4c950a151"
-    },
-    {
-      "file": "Assets/Samples/CpuEventFireworks.lfxproj",
-      "node": "e30e347a-248c-4a86-917f-669a9637385d",
-      "kind": "ProceduralMaterial",
-      "program": "ddf10494c5484037"
-    },
-    {
       "file": "Assets/Samples/CpuEventRainSplash.lfxproj",
       "node": "2d1c643f-d035-4f38-8004-e12f05e02ff3",
       "kind": "ProceduralTexture",
@@ -742,30 +718,6 @@
     {
       "file": "Assets/Samples/FieldWebLines.lfxproj",
       "node": "a3daa588-c04d-4a04-afe2-4330c14b9215",
-      "kind": "ProceduralMaterial",
-      "program": "ddf10494c5484037"
-    },
-    {
-      "file": "Assets/Samples/Fireworks.lfxproj",
-      "node": "7f687f97-cab5-4d81-81f1-2f22c87e9a9e",
-      "kind": "ProceduralTexture",
-      "program": "08e2a8a4c950a151"
-    },
-    {
-      "file": "Assets/Samples/Fireworks.lfxproj",
-      "node": "e1130166-b359-42f5-a043-db80eefc2a37",
-      "kind": "ProceduralMaterial",
-      "program": "ddf10494c5484037"
-    },
-    {
-      "file": "Assets/Samples/Fireworks.lfxproj",
-      "node": "642db911-111b-46a5-a4cb-e367979df28d",
-      "kind": "ProceduralTexture",
-      "program": "08e2a8a4c950a151"
-    },
-    {
-      "file": "Assets/Samples/Fireworks.lfxproj",
-      "node": "287e64b5-39a7-4ca8-8dca-fece60f0af02",
       "kind": "ProceduralMaterial",
       "program": "ddf10494c5484037"
     },

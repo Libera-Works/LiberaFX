@@ -56,7 +56,7 @@ with `SpawnCount = c` (the host's count; `| 0x80000000` on the first step after 
 - Native: `gpu_event_spawn::prepare` (counts, wrap, cap and drops, the take flag).
 - .NET `--gpu-event-spawn`: the lowering (K, K = 1, the error for other uses, K > 1024, constraints), the package field,
   Core load, the C# reference equals Core's.
-- Engines: sample `GpuFireworks` (GPU rockets die → GPU sparks, 24 per rocket). Each engine reads back SpawnState and
+- Engines: the check graph `ParticleSamples.GpuEventRockets` (GPU rockets die → GPU sparks, 24 per rocket). Each engine reads back SpawnState and
   the sparks: the births equal 24 × the deaths of the previous snapshots, and every spark starts at its rocket's death
   position (the CPU `Fireworks` rule).
 

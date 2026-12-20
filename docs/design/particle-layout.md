@@ -255,8 +255,8 @@ Calculated with a script from the packages of the bundled samples (GPU programs 
 | GpuFluidVelocity | 2,048 | 80 | 64 | 48 |
 | GpuCollideDebris | 1,024 | 80 | 64 | 64 |
 | GpuCollideSplash | 256 | 80 | 64 | 64 |
-| GpuFireworks (sparks) | 512 | 80 | 64 | 48 |
-| GpuFireworks (rockets) | 64 | 80 | 64 | 64 |
+| GpuEventRockets (sparks; the check graph) | 512 | 80 | 64 | 48 |
+| GpuEventRockets (rockets) | 64 | 80 | 64 | 64 |
 | GpuGlowTrails (sparks) | 1,024 | 80 | 64 | 64 |
 | GpuGlowTrails (heads, Custom0) | 16 | 80 | 64 | 64 |
 | GpuStandardModules | 16 | 80 | 64 | 64 |

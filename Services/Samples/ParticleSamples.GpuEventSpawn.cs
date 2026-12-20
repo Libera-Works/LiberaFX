@@ -6,7 +6,8 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Samples;
 
-// #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): GPU fireworks with no CPU in between. 8 GPU rockets rise
+// #212 indirect GPU spawn (docs/design/gpu-event-spawn.md), for the checks of Core and the engines (the sample
+// GpuFireworks is in ParticleSamples.Fireworks.cs): 8 GPU rockets rise
 // from a row (x = id × 0.5 − 1.75) and die at 0.3 + id × 0.05 s; "Rocket deaths" are their Event Points. GPU Sparks
 // count them in their Emission (Events so far × 24), so each death spawns 24 sparks on the GPU in the next frame, and
 // each spark starts at its rocket's death (Point Set Sample, index = Floor(Spawn Index ÷ 24)).
@@ -15,11 +16,9 @@ public static partial class ParticleSamples
     public const string GpuFireworksRockets = "Rockets", GpuFireworksDeaths = "Rocket deaths", GpuFireworksSparks = "Sparks";
     public const int GpuFireworksRocketCount = 8, GpuFireworksPerEvent = 24;
 
-    public static GraphSnapshot GpuFireworks()
+    public static GraphSnapshot GpuEventRockets()
     {
         var root = new Builder();
-        root.Comment("GPU fireworks (#212) · GPU Rockets die → Rocket deaths (GPU Event Points) → GPU Sparks: Events so far × 24, born on the GPU\n" +
-            "GPU のロケット 8 本が上がって死に、その死（GPU の Event Points「Rocket deaths」）1 つにつき 24 個の火花が CPU を通さずに GPU で生まれます。火花は Emission で「Events so far × 24」を数え、Spawn Index ÷ 24 番目の死の位置から出ます。");
         var rockets = root.AddChild("GpuParticle", GpuFireworksRockets,
             new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, GpuFireworksRocketCount)], []),
             (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(GpuFireworksState("rockets", 64, GpuFireworksRocketCount, """

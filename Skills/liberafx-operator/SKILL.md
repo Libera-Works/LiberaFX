@@ -700,6 +700,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Count `domain` = `events` (cumulative) × K added into the Requested total; in
   Spawn, Point Set Sample `domain` vertex with Index = Floor(**Spawn Index**
   (`CpuParticleSpawnIndex`) ÷ K). Samples: `CpuEventFireworks`,
+  `CpuPointSetFireworks` (a burst in the shape of a Point Set outline),
   `CpuEventRainSplash`. GPU sources (#175): `system` may name a GPU program;
   deaths record by themselves, Emit Event is the GPU op `emitEvent(condition)`
   (> 0.5 records the particle as at the step's start); GPU readers see the

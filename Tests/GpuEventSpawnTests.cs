@@ -16,7 +16,7 @@ internal static class GpuEventSpawnTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.GpuFireworks();
+        var graph = ParticleSamples.GpuEventRockets();
         var table = PointSetTable.Extract(graph);
         var deaths = table.IndexOf(ParticleSamples.GpuFireworksDeaths);
         Require(deaths >= 0 && table.Sets[deaths].Events == 1, "Rocket deaths are GPU Event Points (deaths).");

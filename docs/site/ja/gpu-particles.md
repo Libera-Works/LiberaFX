@@ -43,7 +43,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 | `GpuCurl100k.lfxproj` | より大きなカールノイズの例。上限 100,000、毎秒 12,500 パーティクルです。負荷を確認してから試してください。 |
 | `GpuCollideDebris.lfxproj` | **Collide Shape** で、Field を使わずに破片を地面と箱で跳ね返します。 |
 | `GpuCollideSplash.lfxproj` | GPU の雨。当たった粒の **Hit** で **Emit Event** を出して粒を消し、その場所から CPU のしぶきを出します（[イベント](#gpu-events)）。 |
-| `GpuFireworks.lfxproj` | GPU のロケットが消え、消えた所で CPU を通さずに GPU の火花を 24 個ずつ出します（[イベント](#gpu-events)）。 |
+| `GpuFireworks.lfxproj` | 柳の花火です。GPU のロケットが消え、消えた所で CPU を通さずに GPU の星を 96 個ずつ出します。尾は GPU Ribbon Renderer が描きます（[イベント](#gpu-events)）。 |
 
 ### カールとタービュランスでパーティクルを動かす
 
