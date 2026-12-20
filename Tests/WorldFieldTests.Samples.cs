@@ -142,6 +142,9 @@ internal static partial class WorldFieldTests
                 // The Fluid puff carries the smoke along +X as a ring.
                 var puff = Track("FieldVortexPuff", "Smoke", [1, 120], points => points.Average(p => p.X));
                 Require(puff[1] > puff[0] + .3, $"The vortex puff travels along +X: mean x {string.Join(" → ", puff)}.");
+                // Four Fields: Pull and Swirl keep smoke all the way to the hole until 2.5 s, then Push leaves none within 3 m.
+                var middle = Track("FieldSmokeSwirl", "Puffs", [149, 180], points => points.Count(p => Math.Sqrt(p.X * p.X + p.Z * p.Z) < 3));
+                Require(middle[0] > 50 && middle[1] == 0, $"Push clears the smoke out of the middle: {string.Join(" → ", middle)} puffs within 3 m.");
                 // Pull gathers the dust from the 2 m sphere onto the web (on the 1 m Shell, chords inside it).
                 // #111: the dust gathers onto the SDF torus (1.5 m ring, 0.4 m tube) and stays near its surface.
                 static double Torus((double X, double Y, double Z) p) =>

@@ -120,11 +120,36 @@ Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると 
 
 - **球の中だけの乱流**: Noise × Primitive の球（Multiply）に、同じ球を足して（Add）外へ出たものを戻す。サンプル **FieldNoiseSphere**。
 - **空気のひと吹き**: Gradient の押し × 一瞬だけの Primitive の球（時間: 一瞬）を、Fluid の Simulation Field の Source にする。サンプル **FieldVortexPuff**。
+- **穴へ渦を巻き、吹き払われる煙**: 単純な Field を 4 つ足し、そのうち 1 つを遅らせます。[作り方](#smoke-swirl)を参照してください。
 - **線にまとわりつく粒**: トポロジーから作る Derived Field。サンプル **FieldWebLines**。
 - **リボンに反応する粒**: リボンの Trail から作る Derived Field を、ほかのパーティクルが読む。サンプル **GpuRibbonDust**。
 - **道すじに沿った風のトンネル**: 曲線から作る Derived Field と、流れ・渦。[曲線を使う](point-sets.md#use-a-curve)を参照してください。
 - **空気をかき混ぜる粒**: 1 つのシステムの速度の Particle Field を、別のシステムが読みます。サンプル **FieldParticleVortex**。
 - **群れを離す**: システム自身の Density の Particle Field を、同じシステムが読みます。
+
+<a id="smoke-swirl"></a>
+### 作り方：渦を巻いてから晴れる煙
+
+![Godot での FieldSmokeSwirl（1.0、2.6、3.3 秒）：トゥーンの煙が暗い穴へ渦を巻き、力の輪が真ん中から広がって外へ押し出す](../images/field-smoke-swirl.png)
+
+サンプル **FieldSmokeSwirl** の煙は、自分では動きません。4 つの Field が押していて、それぞれの仕事は 1 つだけです。
+
+[![FieldSmokeSwirl の World Field グラフ：上に 4 つの Field、2 つずつ足して Flow になる](../images/editor/field-smoke-swirl-ja.png)](../images/editor/field-smoke-swirl-ja.png)
+
+| Field | 仕事 | 大事な設定 |
+|---|---|---|
+| **Pull** | 2.5 秒まで、煙を穴へ引き込みます。 | Primitive Field。押し方 **引き寄せ**、時間 **一瞬**、Duration 2.5 |
+| **Swirl** | 2.5 秒まで、穴のまわりを回します。 | 同じ設定で、押し方は Y 軸まわりの **渦**、強さは Pull より大きく |
+| **Curl** | ずっと、きれいな円を腕とすき間にくずします。 | Procedural Field。**ノイズ** |
+| **Push** | 2.5 秒に、真ん中から外へ煙を晴らします。 | Primitive Field。強さを負に、**Delay** 2.5、**Growth** と **Shell** で外へ走る輪に |
+
+1. World Field グラフに 4 つの Field を追加し、それぞれに **Field 名** を付けます。
+2. **Composite Field**（演算 **足す**）で 2 つずつ足します。最後の 1 つの名前を `Flow` にします。
+3. 粒の Update に **World Field** を追加して `Flow` を選び、Force × Step Delta を速度に足します。その後の **Drag** で、煙が飛んでいかないようにします。
+
+粒は `Flow` だけを読むので、力を足す・外す・時間をずらすときに、粒のグラフを開く必要はありません。Push の Delay を 1 にしたり、Swirl の Direction を (0, -1, 0) にしたりして試してください。
+
+煙は CPU で動きます。粒は多いときで約 1,500 個です。
 
 **Simulation Field の焼き込み。** ノードを選び、ノードプロパティの **焼き込み** を押します。エディタはエフェクトを 0 秒から 1/60 秒刻みで **焼き込み秒数** だけ実行し、1 秒に **焼き込みフレームレート** 回（1〜60、60 の約数）格子を記録してノードに保存し、**焼き込みを再生** をオンにします。オンの間、Field はシミュレーションせずに記録を再生します（フレーム間は補間し、最後のフレームのあとはそれを保ちます。**焼き込みをループ** なら最初に戻ります）。シミュレーションのコストがかからず、どのエンジンでも同じ結果になります。焼き込み中は、エフェクトの何かがこの Field を読んでいる必要があります。焼き込み後にグラフや焼き込み設定が変わると、ノードプロパティに「古い」と表示されるので焼き直してください。**焼き込みを消去** はデータを消してライブに戻します。「焼き込みを再生」をオフにすると、データは残したままライブで動きます。コマンドラインからも同じ焼き込みができます（[一括変換・ビルド連携](batch-conversion.md)）。
 
@@ -214,6 +239,7 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 - `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカール ノイズが渦を巻き、外へ出た粒は引き戻されます。
 - `FieldSdfCrawl.lfxproj`：**Surface** = **Stick** + **Crawl**。1 つの SDF Shape のトーラスに 2 つの SDF Field を作り、吸着で砂ぼこりを輪のすぐ外に保ち、流れで表面をはわせます。
 - `FieldVortexPuff.lfxproj`：**Jet** × **Nozzle**（0.4 秒だけの球）が Fluid の Simulation Field **Air** を押し、煙が渦の輪になって +X へ進みます。
+- `FieldSmokeSwirl.lfxproj`：**Flow** = **Pull** + **Swirl** + **Curl** + **Push**。トゥーンの煙が穴へ渦を巻き、2.5 秒に、真ん中から広がる輪の Push が吹き払います（[作り方](#smoke-swirl)）。
 - `FieldWebLines.lfxproj`：CpuPointSetTopology のトポロジー **Web** から作る Derived Field **Pull** が、砂ぼこりをクモの巣の線に集めます。
 - `GpuRibbonDust.lfxproj`：リボンの束が 70,000 個の GPU の塵の中を飛びます。リボンの Trail から作る Derived Field **Near** が、粒ごとに「リボンの近さ」を教えます。**Influence** が粒の属性 *Heat* を上げて金色に光らせ、Heat はゆっくり冷めます。**Tangent** は塵をリボンの向きへ引きずります。Trail の点の数と **なめらかさ** を減らすと、Field が軽くなります。
 

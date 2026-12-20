@@ -129,6 +129,9 @@ internal static class EditorDocumentationCapture
                 graph.EnterLayer(GraphLayer.Effect);
                 graph.EnterGraph(graph.Nodes.Single(node => node.Name == "Shock wave"));
             }, typeof(GraphEditorView), "render-targets-flow", trim: false);
+            // fields.md: the World Field graph of FieldSmokeSwirl, the four Fields and their sum.
+            (window.Width, window.Height) = (1800, 1270);
+            CaptureScreen("FieldSmokeSwirl", graph => graph.EnterLayer(GraphLayer.Field), typeof(GraphEditorView), "field-smoke-swirl");
             window.Width = width;
             window.Height = height;
             main.ActivateDocument(fireworks);

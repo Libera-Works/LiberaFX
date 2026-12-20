@@ -115,11 +115,36 @@ Typical uses:
 
 - **Turbulence inside a ball**: Noise × a Primitive sphere (Multiply), then + the same sphere (Add) to pull strays back. Sample **FieldNoiseSphere**.
 - **A puff of air**: a Gradient push × a short-lived Primitive sphere (Time **Burst**) as the Source of a Fluid Simulation Field. Sample **FieldVortexPuff**.
+- **Smoke that swirls into a hole and is blown away**: four simple Fields added together, one of them delayed. See [How it is made](#smoke-swirl).
 - **Things that cling to lines**: a Derived Field from a topology. Sample **FieldWebLines**.
 - **Particles that react to a ribbon**: a Derived Field from a ribbon's Trail, read by other particles. Sample **GpuRibbonDust**.
 - **A wind tunnel along a path**: a Derived Field from a curve, with Flow and Swirl; see [Use a curve](point-sets.md#use-a-curve).
 - **Particles that stir the air**: a Particle Field of one system's velocity, read by another system. Sample **FieldParticleVortex**.
 - **Keep a crowd apart**: a Particle Field of the system's own Density, read by the same system.
+
+<a id="smoke-swirl"></a>
+### How it is made: smoke that swirls, then clears
+
+![FieldSmokeSwirl in Godot at 1.0, 2.6 and 3.3 seconds: toon smoke turns into a dark hole, then a ring of force opens it from the middle and pushes it outward](images/field-smoke-swirl.png)
+
+In the sample **FieldSmokeSwirl** the smoke has no motion of its own. Four Fields push it, and each does one simple thing:
+
+[![The World Field graph of FieldSmokeSwirl: four Fields on top, added two at a time into Flow](images/editor/field-smoke-swirl-en.png)](images/editor/field-smoke-swirl-en.png)
+
+| Field | Does | Settings that matter |
+|---|---|---|
+| **Pull** | Draws the smoke toward the hole until 2.5 s. | Primitive Field; Push **Pull in**, Time **Burst**, Duration 2.5 |
+| **Swirl** | Turns it around the hole until 2.5 s. | The same, with Push **Swirl** around Y and more Strength than Pull |
+| **Curl** | Frays the even circle into arms and gaps, all the time. | Procedural Field; **Noise** |
+| **Push** | Clears the smoke from the middle outward at 2.5 s. | Primitive Field; a negative Strength, **Delay** 2.5, **Growth** and **Shell** for a ring that runs outward |
+
+1. Add the four Fields in the World Field graph. Give each a **Field name**.
+2. Add them two at a time with **Composite Field** (Operation **Add**). The last one is named `Flow`.
+3. In the particles' Update, add **World Field**, choose `Flow`, and add Force × Step Delta to the velocity. **Drag** after it keeps the smoke from running away.
+
+The particles read only `Flow`, so you can add, remove or retime a force without opening them. Try it: set Push's Delay to 1, or Swirl's Direction to (0, -1, 0).
+
+The smoke plays on the CPU: up to about 1,500 particles.
 
 **Baking a Simulation Field.** Select the node and press **Bake** in Node Properties. The editor runs the effect from 0 s at 1/60 s steps for **Bake Seconds**, records the grid **Bake Frames per Second** times a second (1–60, a divisor of 60), stores it in the node and turns **Play Baked** on. While Play Baked is on the field plays the recording (blending between frames; after the last frame it holds it, or starts over with **Bake Loops**) instead of simulating: no simulation cost, and the same result on every engine. Something in the effect must read the field while baking. Node Properties says when the bake is out of date (the graph or the bake settings changed since); press Bake again. **Clear Bake** removes the data and plays live again. Turning Play Baked off keeps the data but plays live. You can also bake from the command line ([Batch conversion](batch-conversion.md)).
 
@@ -205,6 +230,7 @@ The **World Topology** card builds points and lines from what a World Field coll
 - `FieldNoiseSphere.lfxproj`: **Swirl** = (**Noise** × **Bounds**) + **Bounds**: curl noise only inside a 3.5 m Primitive sphere, which also pulls strays back.
 - `FieldSdfCrawl.lfxproj`: **Surface** = **Stick** + **Crawl**, two SDF Fields on one SDF Shape torus: Attract holds the dust just outside the ring and Flow slides it over the surface.
 - `FieldVortexPuff.lfxproj`: **Jet** × **Nozzle** (a sphere that lasts 0.4 s) pushes **Air**, a Fluid Simulation Field, so the smoke rolls up into a vortex ring that travels along +X.
+- `FieldSmokeSwirl.lfxproj`: **Flow** = **Pull** + **Swirl** + **Curl** + **Push**. Toon smoke turns into a hole, and at 2.5 s Push, a ring that grows from the middle, clears it away ([how it is made](#smoke-swirl)).
 - `FieldWebLines.lfxproj`: **Pull**, a Derived Field from the topology **Web** of CpuPointSetTopology, gathers the dust onto the web's lines.
 - `GpuRibbonDust.lfxproj`: a bundle of ribbons flies through 70,000 GPU particles. **Near**, a Derived Field from the ribbons' Trails, tells each particle how close a ribbon is: its **Influence** raises the particle's own attribute *Heat*, which turns it gold and cools down again, and its **Tangent** drags the dust along. Fewer trail points and a lower **Smoothing** make the Field cheaper.
 

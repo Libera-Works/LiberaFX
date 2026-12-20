@@ -2307,6 +2307,7 @@
         "Assets/Samples/GpuRibbonDust.lfxproj",
         "Services/Samples/ParticleSamples.Fields.cs",
         "Services/Samples/ParticleSamples.FieldKinds.cs",
+        "Services/Samples/ParticleSamples.FieldSmokeSwirl.cs",
         "Services/Samples/ParticleSamples.ActorField.cs",
         "Runtime/Core/LbWorldField.cpp",
         "Runtime/Core/LbWorldField.h",
