@@ -683,11 +683,6 @@
             },
             "Parameters": [
               {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              },
-              {
                 "Id": "sortOrder",
                 "Type": "int",
                 "Value": 0
@@ -1422,11 +1417,6 @@
               "SortGroups": null
             },
             "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              },
               {
                 "Id": "sortOrder",
                 "Type": "int",
@@ -2187,11 +2177,6 @@
                     "SortGroups": null
                   },
                   "Parameters": [
-                    {
-                      "Id": "blendMode",
-                      "Type": "string",
-                      "Value": "Alpha"
-                    },
                     {
                       "Id": "sortOrder",
                       "Type": "int",
@@ -2977,11 +2962,6 @@
                     },
                     "Parameters": [
                       {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      },
-                      {
                         "Id": "sortOrder",
                         "Type": "int",
                         "Value": 0
@@ -3719,11 +3699,6 @@
                       "SortGroups": null
                     },
                     "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      },
                       {
                         "Id": "sortOrder",
                         "Type": "int",
@@ -4490,11 +4465,6 @@
                             "SortGroups": null
                           },
                           "Parameters": [
-                            {
-                              "Id": "blendMode",
-                              "Type": "string",
-                              "Value": "Alpha"
-                            },
                             {
                               "Id": "sortOrder",
                               "Type": "int",

@@ -1626,13 +1626,7 @@
               "RenderView": null,
               "AssetId": null
             },
-            "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              }
-            ],
+            "Parameters": [],
             "GroupAsset": null,
             "IsPolymorphic": false,
             "GroupOverrides": null,
@@ -3613,13 +3607,7 @@
                       "RenderView": null,
                       "AssetId": null
                     },
-                    "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      }
-                    ],
+                    "Parameters": [],
                     "GroupAsset": null,
                     "IsPolymorphic": false,
                     "GroupOverrides": null,

@@ -12,7 +12,7 @@ project files ("past assets") and compares what the current build makes of them 
 
 ```
 Tests/PastAssets/<Name>/
-  <Name>.lfxproj   the project exactly as it was saved; never edited or re-saved (one exception, below)
+  <Name>.lfxproj   the project exactly as it was saved; never edited or re-saved (the exceptions are below)
   asset.json       where it came from (source, frozen date, commit) and what it covers; never rewritten
   expected.json    the recorded summary; rewritten only by --past-assets-update
 ```
@@ -67,6 +67,13 @@ CpuPointSetFieldTopology, CpuPointSetTopology, DirectBeamBetweenPoints, DirectRu
 ProceduralShockwave, ProceduralSlash and the References Aura, Beam, Explosion, HitImpact, MagicCircle, Portal and Splash.
 `asset.json` and `expected.json` stayed. The ids of modifiers in the packages may differ; the geometry may not
 (`--procedural-program-bytes` compares it with `Tests/Fixtures/Procedural/GeometryPlans.json`).
+
+**Blending in the material (2026-12-20, #342).** 56 of the 84 frozen projects were converted once with the same script. In
+48 of them an additive card's Procedural Material became additive; in the other 8 (DistortionShockwave,
+DistortionTrailFade, the Features Bounds, DrawOrder and RenderTargets, and the References LandingDust, Smoke and Splash)
+only the setting of the cards went away. GpuGlowTrails had additive cards without a material: they got a plain white
+additive Procedural Material, with three more renderer input nodes and four wires. That is the only recorded summary that
+changed (node and connection counts, one procedural resource); its `expected.json` was written by `--past-assets-update`.
 
 ## What one run does
 

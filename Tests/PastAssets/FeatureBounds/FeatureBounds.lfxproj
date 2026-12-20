@@ -683,11 +683,6 @@
             },
             "Parameters": [
               {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              },
-              {
                 "Id": "boundsMode",
                 "Type": "string",
                 "Value": "Fixed"
@@ -1440,11 +1435,6 @@
               "SortGroups": null
             },
             "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              },
               {
                 "Id": "boundsPadding",
                 "Type": "float",
@@ -2543,11 +2533,6 @@
                     },
                     "Parameters": [
                       {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      },
-                      {
                         "Id": "boundsMode",
                         "Type": "string",
                         "Value": "Fixed"
@@ -3303,11 +3288,6 @@
                       "SortGroups": null
                     },
                     "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      },
                       {
                         "Id": "boundsPadding",
                         "Type": "float",

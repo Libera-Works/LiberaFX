@@ -964,11 +964,6 @@
             },
             "Parameters": [
               {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              },
-              {
                 "Id": "renderTarget",
                 "Type": "string",
                 "Value": "Distortion"
@@ -2098,11 +2093,6 @@
             },
             "Parameters": [
               {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              },
-              {
                 "Id": "renderTarget",
                 "Type": "string",
                 "Value": "Distortion"
@@ -3162,11 +3152,6 @@
                       "AssetId": null
                     },
                     "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      },
                       {
                         "Id": "renderTarget",
                         "Type": "string",
@@ -4311,11 +4296,6 @@
                       "AssetId": null
                     },
                     "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      },
                       {
                         "Id": "renderTarget",
                         "Type": "string",

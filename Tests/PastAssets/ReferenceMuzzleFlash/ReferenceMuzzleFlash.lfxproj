@@ -1383,13 +1383,7 @@
               "RenderView": null,
               "AssetId": null
             },
-            "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Additive"
-              }
-            ],
+            "Parameters": [],
             "GroupAsset": null,
             "IsPolymorphic": false,
             "GroupOverrides": null,
@@ -1449,7 +1443,13 @@
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
-      "Parameters": [],
+      "Parameters": [
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        }
+      ],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -2840,13 +2840,7 @@
               "RenderView": null,
               "AssetId": null
             },
-            "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Additive"
-              }
-            ],
+            "Parameters": [],
             "GroupAsset": null,
             "IsPolymorphic": false,
             "GroupOverrides": null,
@@ -2906,7 +2900,13 @@
       "Y": 210,
       "Curve": null,
       "ChildGraph": null,
-      "Parameters": [],
+      "Parameters": [
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        }
+      ],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -4299,13 +4299,7 @@
               "RenderView": null,
               "AssetId": null
             },
-            "Parameters": [
-              {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Alpha"
-              }
-            ],
+            "Parameters": [],
             "GroupAsset": null,
             "IsPolymorphic": false,
             "GroupOverrides": null,
@@ -6079,13 +6073,7 @@
                       "RenderView": null,
                       "AssetId": null
                     },
-                    "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Additive"
-                      }
-                    ],
+                    "Parameters": [],
                     "GroupAsset": null,
                     "IsPolymorphic": false,
                     "GroupOverrides": null,
@@ -6151,7 +6139,13 @@
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,
-              "Parameters": [],
+              "Parameters": [
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                }
+              ],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,
@@ -7545,13 +7539,7 @@
                       "RenderView": null,
                       "AssetId": null
                     },
-                    "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Additive"
-                      }
-                    ],
+                    "Parameters": [],
                     "GroupAsset": null,
                     "IsPolymorphic": false,
                     "GroupOverrides": null,
@@ -7617,7 +7605,13 @@
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,
-              "Parameters": [],
+              "Parameters": [
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                }
+              ],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,
@@ -9013,13 +9007,7 @@
                       "RenderView": null,
                       "AssetId": null
                     },
-                    "Parameters": [
-                      {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Alpha"
-                      }
-                    ],
+                    "Parameters": [],
                     "GroupAsset": null,
                     "IsPolymorphic": false,
                     "GroupOverrides": null,

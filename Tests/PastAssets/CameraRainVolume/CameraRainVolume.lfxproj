@@ -1064,11 +1064,6 @@
             },
             "Parameters": [
               {
-                "Id": "blendMode",
-                "Type": "string",
-                "Value": "Additive"
-              },
-              {
                 "Id": "boundsMode",
                 "Type": "string",
                 "Value": "Camera"
@@ -1146,7 +1141,13 @@
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
-      "Parameters": [],
+      "Parameters": [
+        {
+          "Id": "blend",
+          "Type": "string",
+          "Value": "additive"
+        }
+      ],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -2294,11 +2295,6 @@
                     },
                     "Parameters": [
                       {
-                        "Id": "blendMode",
-                        "Type": "string",
-                        "Value": "Additive"
-                      },
-                      {
                         "Id": "boundsMode",
                         "Type": "string",
                         "Value": "Camera"
@@ -2382,7 +2378,13 @@
               "PortCategory": "Parameter",
               "Curve": null,
               "ChildGraph": null,
-              "Parameters": [],
+              "Parameters": [
+                {
+                  "Id": "blend",
+                  "Type": "string",
+                  "Value": "additive"
+                }
+              ],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,
