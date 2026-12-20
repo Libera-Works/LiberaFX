@@ -45,11 +45,17 @@ const TArray<FCase> kLbCases{{TEXT("plain-cpu-sprite"), 200, false}, {TEXT("para
     {TEXT("plain-gpu-model"), 50, false}, {TEXT("parameters-gpu-model"), 50, true}};
 // A particle a second lives 4 s: after 270 frames the number alive no longer grows.
 constexpr int32 kLbWarm = 270, kLbFrames = 240;
-// The draw call test: each template alone and twelve times, and how far the editor's own draws may move the mean.
+// The draw call test: each template alone and twelve times. The engine counts a whole frame's draws, the editor's own too, so the
+// scene is captured in every other block of frames: the median with the capture less the median without it is what the capture
+// draws. The editor's some 900 draws still vary by a few a frame: the capture runs several times a frame, so that they count less.
+// The engine's count is of a frame the GPU has finished, so each block's first frames are left out.
 const TArray<FCase> kLbDrawCases{{TEXT("plain-cpu-sprite"), 1, false}, {TEXT("plain-cpu-sprite"), 12, false}, {TEXT("parameters-cpu-sprite"), 12, true},
     {TEXT("plain-cpu-model"), 1, false}, {TEXT("plain-cpu-model"), 12, false}, {TEXT("parameters-cpu-model"), 12, true},
     {TEXT("plain-gpu-sprite"), 1, false}, {TEXT("plain-gpu-sprite"), 12, false}, {TEXT("parameters-gpu-sprite"), 12, true},
     {TEXT("plain-gpu-model"), 1, false}, {TEXT("plain-gpu-model"), 12, false}, {TEXT("parameters-gpu-model"), 12, true}};
+constexpr int32 kLbDrawBlock = 10, kLbDrawSettle = 6, kLbDrawBlocks = 8;
+constexpr int32 kLbDrawCaptures = 16;
+// Twelve effects that do not merge draw at least eleven times more than one.
 constexpr double kLbDrawTolerance = 2;
 
 // The plain cases' material reads nothing per instance; the parameter cases' shows Glow plus Rim.
@@ -114,17 +120,23 @@ public:
         }
         FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, 1.0f / 60);
         World->SendAllEndOfFrameUpdates();
-        View->CaptureScene();
+        const auto block = bTimes || Frame < Warm ? 0 : (Frame - Warm) / kLbDrawBlock;
+        for (auto capture = bTimes || Frame < Warm ? 1 : block % 2 == 0 ? kLbDrawCaptures : 0; capture > 0; --capture) View->CaptureScene();
         FlushRenderingCommands();
         if (++Frame > Warm) { Times.Add((FPlatformTime::Seconds() - start) * 1000); Draws += GNumDrawCallsRHI[0]; }
+        if (!bTimes && Frame > Warm && (Frame - Warm - 1) % kLbDrawBlock >= kLbDrawSettle) BlockDraws[block % 2].Add(GNumDrawCallsRHI[0]);
         if (Frame < Warm + Frames) return false;
         Times.Sort();
         auto sum = 0.0;
         for (const auto value : Times) sum += value;
-        const auto mean = double(Draws) / Frames;
+        auto mean = double(Draws) / Frames;
         if (!bTimes)
         {
-            Test.AddInfo(FString::Printf(TEXT("%s x %d: %.1f draw calls with the editor's own"), Cases[Case].Name, Cases[Case].Count, mean));
+            for (auto& draws : BlockDraws) draws.Sort();
+            const auto others = BlockDraws[1][BlockDraws[1].Num() / 2];
+            mean = double(BlockDraws[0][BlockDraws[0].Num() / 2] - others) / kLbDrawCaptures;
+            Test.AddInfo(FString::Printf(TEXT("%s x %d: %.1f draw calls, and %d of the editor"), Cases[Case].Name, Cases[Case].Count, mean, others));
+            Test.TestTrue(*FString::Printf(TEXT("%s x %d: the capture draws"), Cases[Case].Name, Cases[Case].Count), mean > 0);
             if (Cases[Case].bParameters)
                 Test.TestTrue(*FString::Printf(TEXT("%s draws as often as without parameters (%.1f, %.1f)"), Cases[Case].Name, mean, LastMean),
                     FMath::Abs(mean - LastMean) < kLbDrawTolerance);
@@ -168,6 +180,7 @@ private:
         View->bCaptureOnMovement = false;
         View->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
         Frame = 0; Draws = 0; Times.Reset();
+        for (auto& draws : BlockDraws) draws.Reset();
         return true;
     }
     bool Add()
@@ -209,6 +222,7 @@ private:
     int32 Case = 0, Frame = 0;
     uint64 Draws = 0;
     TArray<double> Times;
+    TArray<int32> BlockDraws[2]; // frames with the capture, frames without
     UWorld* World = nullptr;
     UCameraComponent* Camera = nullptr;
     USceneCaptureComponent2D* View = nullptr;
@@ -251,13 +265,13 @@ bool FLiberaMaterialParameterBenchmark::RunTest(const FString&)
 }
 
 // Parameters must not cost draw calls: twelve effects draw as often with them as without, and CPU sprites and models as often
-// as one effect. The engine counts the draws of whole frames, the editor's own too, so the test runs over frames.
+// as one effect.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialParameterDrawCallTest, "Libera.Render.MaterialParameters.DrawCalls",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FLiberaMaterialParameterDrawCallTest::RunTest(const FString&)
 {
     using namespace LiberaMaterialParameterBenchmark;
-    if (Ready()) return Start(*this, kLbDrawCases, 100, 20, false);
+    if (Ready()) return Start(*this, kLbDrawCases, 100, kLbDrawBlock * kLbDrawBlocks, false);
     return GUsingNullRHI ? LiberaTestSkip::Skip(*this, TEXT("gpu:sm5"), TEXT("needs a real SM5 RHI"))
                          : LiberaTestSkip::MissingArgument(*this, TEXT("LiberaMaterialParameterFixtures"));
 }
