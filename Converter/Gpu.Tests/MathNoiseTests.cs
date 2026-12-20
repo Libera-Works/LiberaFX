@@ -95,6 +95,21 @@ internal static partial class Program
             foreach (var source in new[] {"@Age=fbm(@Position,0u,0i,0.5);","@Age=turbulence(@Position,0u,9i,0.5);",
                 "@Position=curlnoise(@Position,0u,4i,1.1);","@Age=fbm(@Position,0u,4,0.5);","@Age=gradientnoise3d(@Position,0);"})
                 DslReject(source);
+            // The message names the function, what it was given and what it takes.
+            foreach (var (source, message) in new[]
+            {
+                ("@Velocity = curlnoise(@Position, 0.25, 2, time);",
+                    "'curlnoise' does not take (Float3, Float, Float, Float). Its inputs: position Float3, seed UInt, octaves Int, gain Float. A whole number is written 2i (Int) or 7u (UInt)."),
+                ("@Age = random(@Seed, 1);", "'random' does not take (UInt, Float). Its inputs: seed UInt, sampleIndex UInt, stream UInt."),
+                ("@Age = dot(@Position, 1);", "'dot' does not take (Float3, Float). Its inputs: a, b."),
+                ("@Age = clamp(@Age, 1);", "'clamp' does not take 2 inputs. Its inputs: value, minimum, maximum.")
+            })
+            {
+                var given = "accepted";
+                try { LiberaFx.Converter.Gpu.GpuDsl.Compile(source, "k", LiberaFx.Converter.Gpu.KernelStage.Update); }
+                catch (LiberaFx.Converter.Gpu.GpuValidationException error) { given = error.Message; }
+                Check(given.Contains(message, StringComparison.Ordinal), $"{source}: {given}");
+            }
             JsonReject(c.CanonicalJson.Replace("\"libera.nodes.gpu/Fbm\"", "\"libera.nodes.gpu/UnknownFutureNoise\""), "MissingOperator");
             JsonReject(c.CanonicalJson.Replace("\"libera.nodes.gpu/Fbm\"", "\"studio.nodes.fx/Fbm\""), "MissingOperator");
             JsonReject(c.CanonicalJson.Replace("\"libera.nodes.gpu/Fbm\"", "\"UnknownFutureNoise\""), "InvalidJson");

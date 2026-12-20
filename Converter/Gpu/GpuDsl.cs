@@ -597,7 +597,8 @@ public static class GpuDsl
                 throw Error($"Unknown safe function '{c.Name}'.", c.Span, id);
             var descriptor = GpuOperationRegistry.Operations[op];
             bool noise = descriptor.Policy is TypePolicy.GradientNoise or TypePolicy.FractalNoise;
-            if (c.Arguments.Count < (noise ? 1 : descriptor.MinInputs) || c.Arguments.Count > descriptor.MaxInputs) throw Error("Function arity mismatch.", c.Span, id);
+            if (c.Arguments.Count < (noise ? 1 : descriptor.MinInputs) || c.Arguments.Count > descriptor.MaxInputs)
+                throw Error($"'{c.Name}' does not take {c.Arguments.Count} inputs. {InputsOf(descriptor)}", c.Span, id);
             var constructorType = c.Name == "float2" ? GpuType.Float2 : c.Name == "float3" ? GpuType.Float3 : GpuType.Float4;
             if (op == GpuOp.Compose && c.Arguments.Count == GpuOperationRegistry.Components(constructorType) &&
                 c.Arguments.All(a => a is DslLiteral { Type: GpuType.Float } or DslUnary { Operator: "+" or "-", Value: DslLiteral { Type: GpuType.Float } }))
@@ -614,10 +615,17 @@ public static class GpuDsl
                     args.Add(New(new() { Op = GpuOp.Constant, Type = input.DefaultType, Value = input.DefaultValue.ToList() }, c.Span, false));
                 }
             if (!GpuOperationRegistry.TryInferType(op, args.Select(a => a.Type).ToArray(), out var type))
-                throw Error("Function operand types do not match the GPU policy.", c.Span, id);
+                throw Error($"'{c.Name}' does not take ({string.Join(", ", args.Select(a => a.Type))}). {InputsOf(descriptor)}", c.Span, id);
             if (op == GpuOp.Compose && c.Name != "compose" && type != constructorType)
                 throw Error("Vector constructor component count mismatch.", c.Span, id);
             return New(new() { Op = op, Type = type, Inputs = args.Select(a => a.Id).ToList() }, c.Span);
+        }
+        // The inputs of a function, with their types where only those fit; the others take several types (Float, Float3...).
+        private static string InputsOf(GpuOperationDescriptor descriptor)
+        {
+            var typed = descriptor.Policy is TypePolicy.GradientNoise or TypePolicy.FractalNoise or TypePolicy.Random;
+            var text = "Its inputs: " + string.Join(", ", descriptor.Inputs.Select(input => typed ? $"{input.Id} {input.DefaultType}" : input.Id)) + ".";
+            return typed ? text + " A whole number is written 2i (Int) or 7u (UInt)." : text;
         }
         public KernelGraph Run(GpuDslAst ast)
         {
