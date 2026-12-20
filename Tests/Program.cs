@@ -1428,10 +1428,10 @@ internal static class Program
             ProjectArchiveTests.Run();
             return;
         }
-        if (args is ["--node-packs"])
+        if (args is ["--node-packs"] or ["--node-packs", _])
         {
             InitializeIsolatedUi();
-            NodePackTests.Run();
+            NodePackTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
         if (args is ["--unknown-nodes"])

@@ -419,8 +419,8 @@ Node definitions, value types, polymorphism, conversions, validation, tags and t
 
 - Depends on: nothing
 - Used by: `engine-resources`, `graph-editor`, `graph-groups`, `node-availability`, `project-files`, `vfx-program`
-- Files: `Models/Graph/BuiltInAssets.cs`, `Models/Graph/CommentImage.cs`, `Models/Graph/CommentMarkup.cs`, `Models/Graph/DynamicPinSchema.cs`, `Models/Graph/GraphConversionRegistry.cs`, `Models/Graph/GraphDefaults.cs`, `Models/Graph/GraphEnumDefinition.cs`, `Models/Graph/GraphLayers.cs`, `Models/Graph/GraphNodeDefinition.cs`, `Models/Graph/GraphPolymorphism.cs`, `Models/Graph/GraphSnapshot.cs`, `Models/Graph/GraphTypeDiagnostics.cs`, `Models/Graph/GraphValidator.cs`, `Models/Graph/GraphValueType.cs`, `Models/Graph/LiberaGraphEditPlan.cs`, `Models/Graph/LiberaTags.cs`, `Models/Graph/NodeParameter.cs`, `Models/Graph/RgbaColor.cs`, `Models/Graph/UnknownNodes.cs`, `Models/Graph/ParticleAuthoringCapabilities.cs`, `Models/Commands/**`, `Assets/Polymorphism/**`, `Assets/Enums/**`, `Assets/Tags/**`, `Services/Assets/NodeDefinitionCatalog.cs`, `Services/Assets/TagCatalog.cs`, `Tests/GraphTypeDiagnosticsTests.cs`, `Tests/GraphConversionRegistryTests.cs`, `Tests/PolymorphicMathTests.cs`, `Tests/UnknownNodeTests.cs`, `Tests/NodePackTests.cs`, `Tests/LiberaTagTests.cs`, `Tests/Fixtures/PolymorphicQuaternion.json`, `Tests/UndoHistoryArchiveTests.cs`, `Tests/GraphLayerTests.cs`, `Tests/EnumCatalogTests.cs`, `Tests/CommentMarkupTests.cs`
-- Translations: `Conversions.*`, `Layers.*`
+- Files: `Models/Graph/BuiltInAssets.cs`, `Models/Graph/CommentImage.cs`, `Models/Graph/CommentMarkup.cs`, `Models/Graph/DynamicPinSchema.cs`, `Models/Graph/GraphConversionRegistry.cs`, `Models/Graph/GraphDefaults.cs`, `Models/Graph/GraphEnumDefinition.cs`, `Models/Graph/GraphLayers.cs`, `Models/Graph/GraphNodeDefinition.cs`, `Models/Graph/GraphPolymorphism.cs`, `Models/Graph/GraphSnapshot.cs`, `Models/Graph/GraphTypeDiagnostics.cs`, `Models/Graph/GraphValidator.cs`, `Models/Graph/GraphValueType.cs`, `Models/Graph/LiberaGraphEditPlan.cs`, `Models/Graph/LiberaTags.cs`, `Models/Graph/NodeParameter.cs`, `Models/Graph/RgbaColor.cs`, `Models/Graph/UnknownNodes.cs`, `Models/Graph/ParticleAuthoringCapabilities.cs`, `Models/Commands/**`, `Assets/Polymorphism/**`, `Assets/Enums/**`, `Assets/Tags/**`, `Services/Assets/NodeDefinitionCatalog.cs`, `Services/Assets/TagCatalog.cs`, `Tests/GraphTypeDiagnosticsTests.cs`, `Tests/GraphConversionRegistryTests.cs`, `Tests/PolymorphicMathTests.cs`, `Tests/UnknownNodeTests.cs`, `Tests/NodePackTests.cs`, `Views/Windows/SettingsWindow.NodePacks.cs`, `Tests/LiberaTagTests.cs`, `Tests/Fixtures/PolymorphicQuaternion.json`, `Tests/UndoHistoryArchiveTests.cs`, `Tests/GraphLayerTests.cs`, `Tests/EnumCatalogTests.cs`, `Tests/CommentMarkupTests.cs`
+- Translations: `Conversions.*`, `Layers.*`, `NodePacks.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -2020,6 +2020,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Messages` | `graph-editor` |
 | `Modules` | `graph-groups` |
 | `NodeAvailability` | `node-availability` |
+| `NodePacks` | `graph-model` |
 | `Noise` | `builtin-nodes` |
 | `OperatorSkill` | `mcp` |
 | `Panels` | `graph-editor` |

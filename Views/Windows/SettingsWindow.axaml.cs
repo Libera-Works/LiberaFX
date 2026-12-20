@@ -21,7 +21,11 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => RefreshProjectSelection();
+        DataContextChanged += (_, _) =>
+        {
+            ObserveNodePacks((DataContext as MainViewModel)?.NodeDefinitions);
+            RefreshProjectSelection();
+        };
         Closed += (_, _) => DataContext = null;
     }
 
@@ -242,6 +246,7 @@ public partial class SettingsWindow : Window
             ShowProjectSettingsFile(model);
             LoadRenderTargets(model.TeamProfiles.Active);
             LoadMaterialParameters(model.TeamProfiles.Active);
+            LoadNodePacks(model.TeamProfiles.Active);
             LoadQualityLevels(model.TeamProfiles.Active);
         }
     }

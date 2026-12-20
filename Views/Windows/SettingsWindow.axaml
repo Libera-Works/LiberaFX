@@ -421,6 +421,25 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem x:Name="NodePacksTab" Header="{DynamicResource Text.NodePacks.Settings.Title}">
+                <ScrollViewer>
+                <StackPanel Margin="10" Spacing="10">
+                    <TextBlock Classes="editor-title" Text="{DynamicResource Text.NodePacks.Settings.Title}" />
+                    <TextBlock Text="{DynamicResource Text.NodePacks.Settings.Help}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="NodePacksProject" Classes="editor-label" />
+                    <TextBox x:Name="NodePacksFolder" IsReadOnly="True" PlaceholderText="{DynamicResource Text.NodePacks.Settings.NoFolder}"
+                             AutomationProperties.Name="{DynamicResource Text.Editor.NodeDirectory}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="editor-label" Width="280" VerticalAlignment="Center" Text="{DynamicResource Text.MaterialParameters.Settings.Owner}" />
+                        <TextBox x:Name="NodePacksOwner" Width="160" AutomationProperties.Name="{DynamicResource Text.MaterialParameters.Settings.Owner}" />
+                        <Button x:Name="SaveNodePacksOwnerButton" Content="{DynamicResource Text.NodePacks.Settings.SaveOwner}" Click="OnSaveNodePacksOwnerClick" />
+                    </StackPanel>
+                    <StackPanel x:Name="NodePackRows" Spacing="8" />
+                    <TextBlock x:Name="NodePacksNone" Classes="editor-label" Text="{DynamicResource Text.NodePacks.Settings.None}" TextWrapping="Wrap" />
+                    <TextBlock Classes="editor-label" Text="{Binding TeamProfiles.Status}" TextWrapping="Wrap" />
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem x:Name="QualityLevelsTab" Header="{DynamicResource Text.QualityLod.Settings.Title}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">

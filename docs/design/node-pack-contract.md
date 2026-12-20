@@ -1,15 +1,15 @@
 # The contract of a node pack (#320)
 
 Status: **2026-12-20.** Built: the converter's own side of §2 and §3, for the built-in pack (§8), and what happens to an operator whose
-pack is missing (§5). Of #323: packs are found, read and chosen (§1), and their operators are
-converted (§1.1). What a package records (U3) is decided with #326. Choices marked **U1** to **U7** are visible to users or fix a file
+pack is missing (§5). Of #323: packs are found and read (§1), and their operators are
+converted (§1.1). Of #324: the packs are ticked on the settings page **Node Packs**. What a package records (U3) is decided with #326. Choices marked **U1** to **U7** are visible to users or fix a file
 format; everything else is internal and may change.
 
 | Choice | State |
 |---|---|
 | U1 one file, U7 the DLL contract's name | as recommended (project coordination, 2026-12-20) |
 | U3 what a package records about its packs | decided with #326; nothing is recorded now (project coordination, 2026-12-20) |
-| U2 the choice of packs is in `project.lfxsettings` | follows from #324: the command line follows the same choice |
+| U2 the choice of packs is in `project.lfxsettings` | follows from #324: the command line follows the same choice. The file lists the packs that are **not** used |
 | U5 a missing pack keeps the node | follows from #323 and #117 |
 | U6 `graph` is a short formula, for example `0.5 + 0.5 * sin(time)` | decided by the user, 2026-12-20 |
 | **U4** a pack's author may change an operator and keep its name; there is no rule and no check | decided by the user, 2026-12-20, against the recommendation |
@@ -63,8 +63,8 @@ Node definitions are read only from the top of the node folder today, so pack fo
   The others belong to one built-in operator. Inputs are never Matrix or Quaternion, and at most 5, the parser's limit for a call. More can be allowed later; less cannot.
 - `graph` is the operator's formula (§1.1). `renderGraph`, `renderNodes`, `outputs` and `dslName` are refused as unknown
   until something uses them.
-- `nodePacks` is checked when the settings file is read and written; a pack in use keeps the project's `owner`, as material parameters do.
-  The version in it is information only and is not compared (U4).
+- A pack in the node folder is used unless `nodePacksOff` in `project.lfxsettings` names it (#324, U2). Such an entry changes nothing when no pack has
+  that id. While a pack in the folder has the project's `owner` in its id, the owner stays, as with material parameters.
 - `convert` and `batch` take `--project <project.lfxsettings>`. The editor uses the active project's node folder and settings.
 
 ### 1.1 The formula
@@ -111,6 +111,18 @@ stays an ordinary file in the node folder, and the pack names it in `renderNodes
 |---|---|---|
 | **A. `project.lfxsettings`: `"nodePacks": [{ "id": …, "version": … }]` (recommended)** | one file in version control: the whole team, the command line and CI agree. It already has `owner` | a change affects everyone, which is the purpose |
 | B. The user's own profile | nothing shared changes | two people convert the same effect differently; CI has no profile |
+
+**Built for #324: A, but the file lists the packs that are switched off**, `"nodePacksOff": ["studio.nodes.sky"]`, not the ones in use with their versions.
+
+- A pack was put in the folder on purpose, so a new one is ticked and works at once. With a list of the packs in use, a new pack would be neither
+  ticked nor refused by anyone, and the editor would have to write the file by itself to tick it.
+- The same folder and the same settings file give the same result on every computer and on the command line.
+- The version is not stored: nothing compares it (U4).
+- A changed choice in two branches touches only the line of that pack. The editor reads the file again before it saves one.
+
+The page **Settings ▸ Node Packs** has one checkbox a pack, with its comment, version and nodes. A refused pack has no checkbox and shows its
+error. The project's `owner` can be set there, because without it every pack is refused. MCP: `libera_project_settings_file` lists the same packs, and `nodePack` with
+`useNodePack` changes the choice. The DLLs of §8 get their place on the same page with #325.
 
 With A, `convert` and `batch` need a `--project <project.lfxsettings>` option beside `--nodes`; `parameters` has one already.
 
@@ -289,7 +301,7 @@ come from `ProjectNodePacks.Problem`:
 | Case | Message |
 |---|---|
 | Not in the node folder | `GPU Particle "Sparks", node "pulse": 'studio.nodes.fx/Pulse' needs node pack 'studio.nodes.fx', which is not installed.` |
-| There, but not chosen | `… needs node pack 'studio.nodes.fx', which is switched off in the project settings.` |
+| There, but switched off | `… needs node pack 'studio.nodes.fx', which is switched off in the project settings.` |
 | Pack there, operator not | `… 'studio.nodes.fx/Pulse' is not an operator of pack 'studio.nodes.fx' 1.1.0.` |
 | Pack refused | as "not in the node folder", and then `A pack was refused:` with the pack's own error |
 

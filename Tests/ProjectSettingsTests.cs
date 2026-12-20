@@ -45,23 +45,23 @@ internal static class ProjectSettingsTests
         Console.WriteLine("Project settings tests passed.");
     }
 
-    // #323: the packs a project uses are in the shared file, so the editor, the command line and the team agree.
+    // #324: the packs a project does not use are in the shared file, so the editor, the command line and the team agree.
     private static void NodePacks(string root)
     {
         Directory.CreateDirectory(root);
         var path = Path.Combine(root, "packs.lfxsettings");
-        var settings = ProjectSettings.Empty with { Owner = "studio", NodePacks = [new("studio.nodes.fx", "1.2.0"), new("studio.nodes.sky", "0.1")] };
+        var settings = ProjectSettings.Empty with { Owner = "studio", NodePacksOff = ["other.nodes.old", "studio.nodes.fx"] };
         ProjectSettingsFile.Save(path, settings);
-        Require(ProjectSettingsFile.Load(path).NodePacks!.SequenceEqual(settings.NodePacks), "node packs must round-trip");
-        Require(settings.OwnerUsers.SequenceEqual(["studio.nodes.fx", "studio.nodes.sky"]), "a used pack keeps the owner");
-        ProjectSettingsFile.Save(path, settings with { NodePacks = null });
-        Require(!File.ReadAllText(path).Contains("nodePacks", StringComparison.Ordinal), "a project without packs has no new field");
+        Require(ProjectSettingsFile.Load(path).NodePacksOff!.SequenceEqual(settings.NodePacksOff), "node packs must round-trip");
+        foreach (var none in new[] { null, Array.Empty<string>() })
+        {
+            ProjectSettingsFile.Save(path, settings with { NodePacksOff = none });
+            Require(!File.ReadAllText(path).Contains("nodePacks", StringComparison.Ordinal), "a project that uses every pack has no new field");
+        }
         foreach (var (bad, word) in new (ProjectSettings, string)[]
         {
-            (settings with { Owner = null }, "owner"), (settings with { Owner = "other" }, "other"),
-            (settings with { NodePacks = [new("libera.nodes.gpu", "1")] }, "libera"), (settings with { NodePacks = [new("fx", "1")] }, "fx"),
-            (settings with { NodePacks = [new("studio.nodes.fx", "")] }, "version"),
-            (settings with { NodePacks = [new("studio.nodes.fx", "1"), new("studio.nodes.fx", "2")] }, "twice")
+            (settings with { NodePacksOff = ["fx"] }, "fx"), (settings with { NodePacksOff = [null!] }, "empty"),
+            (settings with { NodePacksOff = ["studio.nodes.fx", "studio.nodes.fx"] }, "twice")
         })
         {
             var message = "";
@@ -69,6 +69,13 @@ internal static class ProjectSettingsTests
             catch (InvalidDataException ex) { message = ex.Message; }
             Require(message.Contains(word, StringComparison.Ordinal), $"must reject packs and name '{word}': {message}");
         }
+        // The list of the packs in use, as it was before #324, would otherwise be ignored without a word.
+        var old = Path.Combine(root, "old.lfxsettings");
+        File.WriteAllText(old, """{ "version": 1, "owner": "studio", "nodePacks": [{ "id": "studio.nodes.fx", "version": "1.2.0" }] }""");
+        var told = "";
+        try { ProjectSettingsFile.Load(old); }
+        catch (InvalidDataException ex) { told = ex.Message; }
+        Require(told.Contains(old, StringComparison.Ordinal) && told.Contains("nodePacksOff", StringComparison.Ordinal), "the old field must be refused: " + told);
         CommandLine(root, path, settings);
     }
 
@@ -107,9 +114,10 @@ internal static class ProjectSettingsTests
         Says([], "node \"pulse\"", "needs node pack 'studio.nodes.fx', which is not installed");
         Pack("Pulse");
         Says(["--nodes", nodes], "--project");
-        ProjectSettingsFile.Save(path, settings with { NodePacks = null });
-        Says(["--nodes", nodes, "--project", path], "switched off in the project settings");
         ProjectSettingsFile.Save(path, settings);
+        Says(["--nodes", nodes, "--project", path], "switched off in the project settings");
+        // #324: a pack in the folder is used without being listed.
+        ProjectSettingsFile.Save(path, settings with { NodePacksOff = null });
         // The effect's node has more wires than the operator has inputs; then the same effect with a node as the editor makes it.
         Says(["--nodes", nodes, "--project", path], "pulse");
         File.WriteAllText(effect, UnknownNodeTests.WithPlainPulse(File.ReadAllText(effect)));

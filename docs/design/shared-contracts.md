@@ -360,6 +360,7 @@ The user's answers on §10:
 - Which packs are used is chosen on a settings screen. It lists the packs and DLLs found in the node folder, with one
   checkbox per pack, like the extension DLL section of the settings. The editor's node lists follow that choice, and the
   headless converter uses the same saved selection. This replaces the `packs.lock.json` idea.
+  Built with #324: the page **Node Packs**; `nodePacksOff` in `project.lfxsettings` names the packs without a tick, so a new pack in the folder is used.
 
 The user's request (2026-12-18):
 

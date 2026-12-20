@@ -315,14 +315,16 @@ A project can have its own GPU nodes, made from the built-in ones with a short f
 }
 ```
 
-Then name the pack in the project settings file. Its id starts with the project's `owner`:
+The first part of the pack's id is the project's owner name, here `studio`. Set it once under **Settings > Node Packs**.
+
+The node is now in the kernel's node search. **Settings > Node Packs** lists every pack in the folder with a checkbox. A pack is used as long as it is ticked. Untick it and its nodes are no longer offered; an effect that already uses one keeps the node, shows it marked, and does not convert until the pack is ticked again. A pack with a mistake shows the reason there. The choice is saved in the [Project settings file](editor-reference.md#servers-and-projects), so the team and the command line follow it too:
 
 ```json
 "owner": "studio",
-"nodePacks": [{ "id": "studio.nodes.fx", "version": "1.0.0" }]
+"nodePacksOff": ["studio.nodes.sky"]
 ```
 
-The node is now in the kernel's node search. `time` in the formula is the node's own input, not the effect's clock: wire **Time**, **Age** or anything else to it. A formula uses its inputs, numbers, `+ - * /`, the kernel functions that only depend on their inputs, and other nodes of the same pack. A node has at most 5 inputs. If a formula has a mistake, the message shows the line and marks the place.
+ `time` in the formula is the node's own input, not the effect's clock: wire **Time**, **Age** or anything else to it. A formula uses its inputs, numbers, `+ - * /`, the kernel functions that only depend on their inputs, and other nodes of the same pack. A node has at most 5 inputs. If a formula has a mistake, the message shows the line and marks the place.
 
 Changing a node of a pack changes every effect that uses it at the next conversion; the open preview follows at once. For a change in some effects only, add an input or a second node.
 

@@ -1,0 +1,11 @@
+{
+  "NodePacks.Settings.Title": "Node Packs",
+  "NodePacks.Settings.Help": "A node pack is a sub-folder of the project's node definitions directory with your own GPU nodes. A pack in the folder is used as long as it is ticked. The nodes of a pack that is not ticked are not offered; effects that already use one open with the node marked, keep it, and do not convert. The choice is in the project settings file, so the team and the command line follow it too.",
+  "NodePacks.Settings.Project": "Project: {0}",
+  "NodePacks.Settings.NoFolder": "This project has no node folder yet. Set Project node definitions directory on the Projects page.",
+  "NodePacks.Settings.None": "There is no node pack in this folder.",
+  "NodePacks.Settings.SaveOwner": "Save",
+  "NodePacks.Settings.Version": "Version {0}",
+  "NodePacks.Settings.Nodes": "Nodes: {0}",
+  "NodePacks.Settings.Refused": "This pack cannot be used"
+}

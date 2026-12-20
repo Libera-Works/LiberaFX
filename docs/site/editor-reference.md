@@ -620,6 +620,10 @@ default file on this computer is used and nobody else sees its lists. Switch bac
 to **Default** to work without those extra catalogs. Switching profiles doesn't
 rewrite nodes or Group revisions already saved in an open graph.
 
+**Node Packs** lists the [GPU node packs](gpu-particles.md#own-gpu-nodes) in the
+project's node definitions directory. The nodes of a pack are offered, and effects
+that use them convert, while its checkbox is ticked.
+
 ### Inspectors and extensions
 
 | Inspectors | Extensions |

@@ -153,6 +153,12 @@ public sealed class TeamProfilesService : ObservableObject
     public bool SaveOwner(Guid id, string owner) =>
         SaveProjectSettings(id, settings => settings with { Owner = owner }, "Messages.ProjectOwnerSaved");
 
+    /// <summary>#324: uses a node pack of the project's node folder or not. The file is read again first, so another person's choice of other packs stays.</summary>
+    public bool SaveNodePack(Guid id, string pack, bool used) => SaveProjectSettings(id, settings => settings with
+    {
+        NodePacksOff = [.. (settings.NodePacksOff ?? []).Where(item => item != pack).Concat(used ? [] : [pack]).Order(StringComparer.Ordinal)]
+    }, used ? "Messages.NodePackOn" : "Messages.NodePackOff", pack);
+
     /// <summary>
     /// #146/#185: replaces a project's quality tier slots (names, used), default tier and LOD presets
     /// (QualityLevels.ValidateTiers / ValidatePresets). Effects referencing a preset pick up its bands on their next compile.
@@ -243,7 +249,7 @@ public sealed class TeamProfilesService : ObservableObject
         return true;
     }
 
-    private bool SaveProjectSettings(Guid id, Func<ProjectSettings, ProjectSettings> change, string statusKey)
+    private bool SaveProjectSettings(Guid id, Func<ProjectSettings, ProjectSettings> change, string statusKey, string? name = null)
     {
         var existing = Profiles.FirstOrDefault(profile => profile.Id == id);
         if (existing is null)
@@ -257,7 +263,7 @@ public sealed class TeamProfilesService : ObservableObject
         {
             var before = ProjectSettingsFile.Load(path);
             settings = change(before);
-            ProjectOwner.RequireUnchanged(before.Owner, settings.Owner, before.OwnerUsers);
+            ProjectOwner.RequireUnchanged(before.Owner, settings.Owner, OwnerUsers(existing, before));
             ProjectSettingsFile.Save(path, settings);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
@@ -268,8 +274,13 @@ public sealed class TeamProfilesService : ObservableObject
         // The profile is saved too, so a first-run project keeps its id (and with it a local project file's folder).
         var profile = existing with { Settings = settings };
         return Commit(Profiles.Select(item => item.Id == id ? profile : item).ToArray(), Active.Id == id ? profile : Active,
-            statusKey, profile.Name);
+            statusKey, name ?? profile.Name);
     }
+
+    /// <summary>What keeps the owner's name as it is: also the node packs of the project, whose ids start with it.</summary>
+    public static IReadOnlyList<string> OwnerUsers(TeamProfile profile, ProjectSettings settings) =>
+        [.. settings.OwnerUsers, .. settings.Owner is null || !Directory.Exists(profile.NodeDirectory) ? []
+            : Converter.Gpu.ProjectNodePacks.Read([profile.NodeDirectory], settings.Owner).Select(item => item.Pack?.Id).OfType<string>()];
 
     // A bad project file leaves the defaults and reports it; the profile itself still loads.
     private TeamProfile WithSettings(TeamProfile profile)

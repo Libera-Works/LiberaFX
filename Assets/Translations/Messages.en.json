@@ -79,6 +79,8 @@
   "Messages.UniqueProjectNames": "Project names must be unique.",
   "Messages.TeamProjectSaved": "Saved project: {0}.",
   "Messages.ProjectOwnerSaved": "Saved the owner name of {0}.",
+  "Messages.NodePackOn": "The project uses node pack {0}.",
+  "Messages.NodePackOff": "The project no longer uses node pack {0}.",
   "Messages.MaterialParametersSaved": "Saved the material parameters of {0}.",
   "Messages.SharedPointNamesInvalid": "The shared names were not saved: {0}",
   "Messages.SharedPointNamesSaved": "Saved the shared names of {0}.",

@@ -3,22 +3,6 @@ using System.Text.RegularExpressions;
 
 namespace LiberaFx.Converter.Gpu;
 
-/// <summary>A pack a project uses (<c>nodePacks</c> in project.lfxsettings), with the version it was chosen at.</summary>
-public sealed record NodePackChoice(string Id, string Version)
-{
-    public static void Validate(IReadOnlyList<NodePackChoice>? packs, string? owner)
-    {
-        foreach (var pack in packs ?? [])
-        {
-            if (pack is null) throw new InvalidDataException("nodePacks: an entry is empty.");
-            NodePackFile.RequireId(pack.Id, owner, "nodePacks");
-            if (!NodePackFile.IsVersion(pack.Version)) throw new InvalidDataException($"nodePacks, '{pack.Id}': '{pack.Version}' is not a version (for example 1.2.0).");
-        }
-        if (packs?.GroupBy(pack => pack.Id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1) is { } twice)
-            throw new InvalidDataException($"nodePacks: '{twice.Key}' is listed twice.");
-    }
-}
-
 /// <summary>An operator of a project's pack: what a graph node of it has, and the formula that makes it (<see cref="NodePackFormula"/>).</summary>
 public sealed record NodePackOperator(string Id, GpuOperationDescriptor Descriptor, string Comment, string Graph)
 {
@@ -31,6 +15,7 @@ public sealed record NodePackOperator(string Id, GpuOperationDescriptor Descript
 /// </summary>
 public sealed partial record NodePackFile(string Id, string Version, string File, IReadOnlyList<NodePackOperator> Operators)
 {
+    public string Comment { get; init; } = "";
     public const string FileName = "liberafx-node-pack.json";
     /// <summary>The hash of the file as it was read.</summary>
     public string ContentHash { get; init; } = "";
@@ -57,6 +42,20 @@ public sealed partial record NodePackFile(string Id, string Version, string File
     private static partial Regex NamePattern();
 
     public static bool IsVersion(string? version) => version is { Length: <= 64 } && VersionPattern().IsMatch(version);
+
+    /// <summary>
+    /// #324: the packs a project does not use (<c>nodePacksOff</c> in project.lfxsettings). A pack in the node folder is used unless it is
+    /// listed here, so a new one works at once, and the same files give the same result on every computer and on the command line.
+    /// </summary>
+    public static void ValidateOff(IReadOnlyList<string>? packs)
+    {
+        // Not checked against the owner: an entry that fits no pack changes nothing, and must not lock the settings.
+        if (packs?.FirstOrDefault(id => id is not { Length: <= 128 } || !IdPattern().IsMatch(id)) is { } bad)
+            throw new InvalidDataException($"nodePacksOff: '{bad}' is not a pack id (<owner>.nodes.<area>, lower case).");
+        if (packs?.Any(id => id is null) == true) throw new InvalidDataException("nodePacksOff: an entry is empty.");
+        if (packs?.GroupBy(id => id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1) is { } twice)
+            throw new InvalidDataException($"nodePacksOff: '{twice.Key}' is listed twice.");
+    }
 
     /// <summary>A pack of a project is named <c>&lt;owner&gt;.nodes.&lt;area&gt;</c> after the project's one owner.</summary>
     public static void RequireId(string? id, string? owner, string where)
@@ -91,12 +90,12 @@ public sealed partial record NodePackFile(string Id, string Version, string File
         RequireId(id, owner, path);
         var version = Text(root, "version", path);
         if (!IsVersion(version)) throw new InvalidDataException($"{path}: \"version\" '{version}' is not a version (for example 1.2.0).");
-        _ = Text(root, "comment", path, optional: true);
+        var comment = Text(root, "comment", path, optional: true) ?? "";
         var operators = List(root, "operators", path).Select(item => Operator(item, path, id!)).ToArray();
         Unique(operators.Select(item => item.Id), "operators", path);
         var pack = operators.ToDictionary(item => item.Id, StringComparer.Ordinal);
         foreach (var item in operators) NodePackFormula.Check(item, pack, $"{path}, operator '{item.Id}'");
-        return new(id!, version!, path, operators);
+        return new(id!, version!, path, operators) { Comment = comment };
     }
 
     private static NodePackOperator Operator(JsonElement item, string path, string pack)

@@ -525,7 +525,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   a full path anywhere (team share, repository); everyone who points at the same
   file reads the same lists. Read or change it with
   `libera_project_settings_file` (`path` omitted reads; `""` = the local
-  default, which nobody else sees). The same file holds the project's material
+  default, which nobody else sees). It also lists the project's packs of own GPU
+  nodes (`nodePacks`: used or not, or the error); `nodePack` with `useNodePack`
+  switches one on or off for the whole team. The same file holds the project's material
   parameters (#300): `libera_material_parameters` (`list` / `append` / `retire`,
   at most 32, never renamed, moved or deleted); afterwards the shader files are
   written with `LiberaFxConverter parameters`. It also lists LIBERA FX's own

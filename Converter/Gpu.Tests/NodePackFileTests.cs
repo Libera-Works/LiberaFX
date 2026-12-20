@@ -74,26 +74,25 @@ internal static partial class Program
             static string Problem(string name) { Check(!GpuOperatorNames.TryParse(name, out _, out var problem), name); return problem; }
             void Says(string name, params string[] parts)
             { foreach (var part in parts) Check(Problem(name).Contains(part, StringComparison.Ordinal), $"'{part}' is not in: {Problem(name)}"); }
-            NodePackChoice[] chosen = [new("studio.nodes.fx", "1.2.0")];
-            ProjectNodePacks.Use([root], "studio", chosen);
+            ProjectNodePacks.Use([root], "studio", ["studio.nodes.other"]);
             Check(ProjectNodePacks.Found.Count == 2 && ProjectNodePacks.Found.Count(item => item.Error is null) == 1, "One good pack and one refused");
-            Check(GpuOperatorNames.TryParse("studio.nodes.fx/Pulse", out var pulse, out _) && !GpuOperatorNames.IsMissing(pulse) && GpuOperatorNames.IsFromPack(pulse), "An installed and chosen operator is usable");
+            Check(GpuOperatorNames.TryParse("studio.nodes.fx/Pulse", out var pulse, out _) && !GpuOperatorNames.IsMissing(pulse) && GpuOperatorNames.IsFromPack(pulse), "An installed operator is usable without any choice (#324)");
             Says("studio.nodes.fx/Puls", "is not an operator of pack 'studio.nodes.fx' 1.2.0");
             Says("studio.nodes.sky/Pulse", "needs node pack 'studio.nodes.sky', which is not installed", "refused", Path.Combine(root, "bad"));
-            ProjectNodePacks.Use([root], "studio", null);
+            ProjectNodePacks.Use([root], "studio", ["studio.nodes.fx"]);
             Says("studio.nodes.fx/Pulse", "switched off in the project settings");
             Check(GpuOperatorNames.IsMissing(pulse) && GpuOperatorNames.FullName(pulse) == "studio.nodes.fx/Pulse", "The same operator is missing when its pack is switched off, and keeps its name");
-            ProjectNodePacks.Use([root], null, null);
+            ProjectNodePacks.Use([root], null);
             Says("studio.nodes.fx/Pulse", "not installed", "needs the project's \"owner\"");
             Write("bad", PulsePack);
-            ProjectNodePacks.Use([root], "studio", chosen);
+            ProjectNodePacks.Use([root], "studio");
             Check(ProjectNodePacks.Found.All(item => item.Pack is null && item.Error!.Contains("in two files")), "One id in two folders refuses both");
-            ProjectNodePacks.Use([Path.Combine(root, "none")], "studio", chosen);
+            ProjectNodePacks.Use([Path.Combine(root, "none")], "studio");
             Says("studio.nodes.fx/Pulse", "not installed");
         }
         finally
         {
-            ProjectNodePacks.Use([], null, null);
+            ProjectNodePacks.Use([], null);
             Directory.Delete(root, true);
         }
     }

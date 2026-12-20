@@ -1,0 +1,93 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Main;
+
+namespace LiberaFx.Views.Windows;
+
+// Settings ▸ Node Packs (#324, docs/design/node-pack-contract.md, U2): the packs in the active project's node folder, one checkbox
+// each. The choice is in the project settings file, so the node lists, the command line and the team follow the same one.
+public partial class SettingsWindow
+{
+    private NodeDefinitionCatalog? _nodePacksCatalog;
+
+    // The page follows the folder: a pack that is added, repaired or removed shows at once.
+    private void ObserveNodePacks(NodeDefinitionCatalog? catalog)
+    {
+        if (ReferenceEquals(catalog, _nodePacksCatalog)) return;
+        if (_nodePacksCatalog is not null) _nodePacksCatalog.Changed -= OnNodePacksCatalogChanged;
+        _nodePacksCatalog = catalog;
+        if (catalog is not null) catalog.Changed += OnNodePacksCatalogChanged;
+    }
+
+    private void OnNodePacksCatalogChanged(object? sender, EventArgs e)
+    {
+        if (DataContext is MainViewModel model) LoadNodePacks(model.TeamProfiles.Active);
+    }
+
+    private void LoadNodePacks(TeamProfile profile)
+    {
+        var text = LocalizationService.Shared;
+        NodePacksProject.Text = text.Get("NodePacks.Settings.Project", profile.Name);
+        NodePacksFolder.Text = profile.NodeDirectory;
+        // What is being typed stays when only the folder changed.
+        if (!NodePacksOwner.IsKeyboardFocusWithin) NodePacksOwner.Text = profile.Settings.Owner;
+        NodePacksOwner.IsEnabled = SaveNodePacksOwnerButton.IsEnabled = TeamProfilesService.OwnerUsers(profile, profile.Settings).Count == 0;
+        NodePackRows.Children.Clear();
+        foreach (var found in ProjectNodePacks.Found) NodePackRows.Children.Add(NodePackCard(found));
+        NodePacksNone.IsVisible = profile.NodeDirectory.Length > 0 && NodePackRows.Children.Count == 0;
+    }
+
+    private Border NodePackCard(FoundNodePack found)
+    {
+        var text = LocalizationService.Shared;
+        var rows = new StackPanel { Spacing = 4 };
+        void Label(string value, IBrush? brush = null)
+        {
+            var label = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
+            if (brush is null) label.Classes.Add("editor-label"); else label.Foreground = brush;
+            rows.Children.Add(label);
+        }
+        if (found.Pack is { } pack)
+        {
+            var used = new CheckBox { Content = pack.Id, IsChecked = ProjectNodePacks.IsUsed(pack.Id) };
+            AutomationProperties.SetName(used, pack.Id);
+            used.Click += (_, _) => UseNodePack(pack.Id, used.IsChecked == true);
+            rows.Children.Add(used);
+            if (pack.Comment.Length > 0) rows.Children.Add(new TextBlock { Text = pack.Comment, TextWrapping = TextWrapping.Wrap });
+            Label(text.Get("NodePacks.Settings.Version", pack.Version));
+            Label(text.Get("NodePacks.Settings.Nodes", string.Join(", ", pack.Operators.Select(item => item.Descriptor.DisplayName))));
+        }
+        else
+        {
+            var refused = new TextBlock { Text = text.Get("NodePacks.Settings.Refused") };
+            refused.Classes.Add("editor-heading");
+            rows.Children.Add(refused);
+            Label(found.Error!, this.FindResource("EffectErrorBrush") as IBrush ?? Brushes.Red);
+        }
+        var card = new Border { Padding = new Avalonia.Thickness(8), Child = rows };
+        card.Classes.Add("editor-card");
+        return card;
+    }
+
+    private void UseNodePack(string id, bool used)
+    {
+        if (DataContext is not MainViewModel model) return;
+        // Saved or not, the boxes show what the project uses now.
+        model.TeamProfiles.SaveNodePack(model.TeamProfiles.Active.Id, id, used);
+        LoadNodePacks(model.TeamProfiles.Active);
+    }
+
+    private void OnSaveNodePacksOwnerClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel model) return;
+        var owner = NodePacksOwner.Text?.Trim() ?? "";
+        if (!model.TeamProfiles.SaveOwner(model.TeamProfiles.Active.Id, owner)) return;
+        LoadNodePacks(model.TeamProfiles.Active);
+        LoadMaterialParameters(model.TeamProfiles.Active);
+    }
+}

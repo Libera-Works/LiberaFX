@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Dependencies;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Dependencies;
@@ -60,15 +61,24 @@ public sealed class SharedPointMcpTools
     }
 
     [McpServerTool(Name = "libera_project_settings_file", OpenWorld = false)]
-    [Description("The active team project's Project settings file (#216): the full path of the file that holds the render target slots, the shared Point Set names, the material parameters and the project's owner name (project.lfxsettings). Point it at a team share or a file in a repository so everyone who uses that path sees the same lists; empty uses one default file in the editor's local settings folder, which nobody else sees. Omit path to read; pass path to change it (the lists are read again from the new file; a file that does not exist yet starts with the default lists and is written on the next save), or an empty string for the local default. owner sets the project's one owner name, the first part of every full name it gives out (<owner>.params/Glow): lower-case letters, digits and single '_', never 'libera', and fixed once something uses it. Returns path (as set), file (the one in use), shared, owner, and the numbers of slots, shared names and material parameters.")]
+    [Description("The active team project's Project settings file (#216): the full path of the file that holds the render target slots, the shared Point Set names, the material parameters, the project's owner name and the node packs it does not use (project.lfxsettings). Point it at a team share or a file in a repository so everyone who uses that path sees the same lists; empty uses one default file in the editor's local settings folder, which nobody else sees. Omit path to read; pass path to change it (the lists are read again from the new file; a file that does not exist yet starts with the default lists and is written on the next save), or an empty string for the local default. owner sets the project's one owner name, the first part of every full name it gives out (<owner>.params/Glow): lower-case letters, digits and single '_', never 'libera', and fixed once something uses it. nodePack with useNodePack switches a pack of the project's node folder on or off (#324); a pack in the folder is used until it is switched off, the nodes of one that is off are not offered and do not convert, and effects keep the ones they have. Returns path (as set), file (the one in use), shared, owner, nodePacks (every pack in the node folder: id, version, used, the full names of its operators, or the error it is refused with), and the numbers of slots, shared names and material parameters.")]
     public static async Task<string> SettingsFile(MainViewModel documents,
         [Description("Omit to read. A full path to set it, or \"\" for the local default.")] string? path = null,
-        [Description("Omit to keep it. The project's owner name, for example studio.")] string? owner = null) =>
+        [Description("Omit to keep it. The project's owner name, for example studio.")] string? owner = null,
+        [Description("With useNodePack: the id of a pack in the project's node folder, for example studio.nodes.fx.")] string? nodePack = null,
+        [Description("With nodePack: true uses the pack, false switches it off.")] bool? useNodePack = null) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
             var profiles = documents.TeamProfiles;
+            if (nodePack is null != useNodePack is null) throw new McpException("Give nodePack and useNodePack together.");
             if (path is not null && !profiles.SetProjectSettingsFile(profiles.Active.Id, path)) throw new McpException(profiles.Status);
             if (owner is not null && !profiles.SaveOwner(profiles.Active.Id, owner)) throw new McpException(profiles.Status);
+            if (nodePack is not null)
+            {
+                if (ProjectNodePacks.Found.All(item => item.Pack?.Id != nodePack))
+                    throw new McpException($"No usable pack '{nodePack}' is in the project's node folder. Found: {string.Join(", ", ProjectNodePacks.Found.Select(item => item.Pack?.Id ?? item.Error))}");
+                if (!profiles.SaveNodePack(profiles.Active.Id, nodePack, useNodePack!.Value)) throw new McpException(profiles.Status);
+            }
             var active = profiles.Active;
             return JsonSerializer.Serialize(new
             {
@@ -76,6 +86,9 @@ public sealed class SharedPointMcpTools
                 file = profiles.ProjectSettingsPath(active),
                 shared = active.SettingsFile.Length > 0,
                 owner = active.Settings.Owner,
+                nodePacks = ProjectNodePacks.Found.Select(item => item.Pack is { } pack
+                    ? (object)new { id = pack.Id, version = pack.Version, used = ProjectNodePacks.IsUsed(pack.Id), operators = pack.Operators.Select(own => own.Descriptor.FullName) }
+                    : new { file = item.File, used = false, error = item.Error }),
                 renderTargetSlots = active.EffectiveRenderTargetSlots.Count,
                 sharedPointNames = active.EffectiveSharedPointNames.Count,
                 materialParameters = active.Settings.EffectiveMaterialParameters.Parameters.Count

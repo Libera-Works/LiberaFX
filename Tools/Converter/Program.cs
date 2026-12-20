@@ -85,7 +85,7 @@ internal static class Converter
             // A missing file would read as empty settings; here it is a wrong path.
             if (projectSettings is not null && !File.Exists(projectSettings)) throw new FileNotFoundException($"The project settings file {projectSettings} does not exist.");
             var settings = projectSettings is null ? null : ProjectSettingsFile.Load(projectSettings);
-            ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacks);
+            ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacksOff);
             ExportOptions? export = null;
             if (resourceMap is not null || bindingSnapshot is not null || targetEngine is not null || targetProject is not null)
             {
@@ -237,7 +237,7 @@ internal static class Converter
         writer.WriteLine("List: one input project per line, optionally TAB + relative output.lfxp. Input paths are relative to the list file. Blank lines and # comments are ignored.");
         writer.WriteLine("Every graph (Spawnable Groups, Direct Draws, CPU/GPU particles, Fluid 2D/3D, World Fields, Topologies, Point Sets) uses the same package compiler as the editor.");
         writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --project <project.lfxsettings>  --embedded-groups");
-        writer.WriteLine("--project names the project settings file, whose nodePacks say which node packs in the --nodes folders are used.");
+        writer.WriteLine("--project names the project settings file: its owner, and the node packs in the --nodes folders that the project does not use (nodePacksOff).");
         writer.WriteLine("Linked groups use the latest library versions by default. --embedded-groups explicitly uses frozen embedded versions.");
         writer.WriteLine("The standard modules need no option. A --groups copy of one is accepted when equal and refused when different.");
         writer.WriteLine("Source projects and group libraries are never modified.");

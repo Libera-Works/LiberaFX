@@ -3,16 +3,16 @@ namespace LiberaFx.Converter.Gpu;
 /// <summary>A pack folder found beside the node definitions: read, or refused with <paramref name="Error"/>.</summary>
 public sealed record FoundNodePack(string File, NodePackFile? Pack, string? Error);
 
-/// <summary>An operator of a pack that is installed and chosen, with the others its formula may call.</summary>
+/// <summary>An operator of a pack that is installed and not switched off, with the others its formula may call.</summary>
 internal sealed record UsableOperator(NodePackOperator Operator, IReadOnlyDictionary<string, NodePackOperator> Pack);
 
 /// <summary>
 /// #323: the project's own node packs: the folders in the node folder that hold <see cref="NodePackFile.FileName"/>, and which of them the
-/// project settings choose. Nothing is read until an operator that is not built-in is asked about, or a list is shown.
+/// project settings switch off. Nothing is read until an operator that is not built-in is asked about, or a list is shown.
 /// </summary>
 public static class ProjectNodePacks
 {
-    private sealed record State(IReadOnlyList<NodePackChoice> Chosen, Lazy<IReadOnlyList<FoundNodePack>> Found,
+    private sealed record State(IReadOnlyCollection<string> Off, Lazy<IReadOnlyList<FoundNodePack>> Found,
         Lazy<IReadOnlyDictionary<GpuOp, UsableOperator>> Usable);
     private static State _state = new([], new([]), new(new Dictionary<GpuOp, UsableOperator>()));
 
@@ -21,15 +21,16 @@ public static class ProjectNodePacks
 
     /// <summary>Takes the packs as they are on disk now, so a changed operator reaches every effect at its next conversion (U4).</summary>
     /// <param name="folders">The node folders. Only their direct sub-folders are searched.</param>
+    /// <param name="off">The ids of the packs the project does not use.</param>
     /// <returns>Whether something that was read before is different now: results made with it are old.</returns>
-    public static bool Use(IEnumerable<string> folders, string? owner, IReadOnlyList<NodePackChoice>? chosen)
+    public static bool Use(IEnumerable<string> folders, string? owner, IReadOnlyCollection<string>? off = null)
     {
         var list = folders.ToArray();
-        var packs = chosen ?? [];
+        IReadOnlyCollection<string> notUsed = off ?? [];
         var found = new Lazy<IReadOnlyList<FoundNodePack>>(() => Read(list, owner));
         var before = Volatile.Read(ref _state);
-        var now = new State(packs, found, new(() => found.Value.Select(item => item.Pack).OfType<NodePackFile>()
-            .Where(pack => packs.Any(choice => choice.Id == pack.Id)).SelectMany(pack =>
+        var now = new State(notUsed, found, new(() => found.Value.Select(item => item.Pack).OfType<NodePackFile>()
+            .Where(pack => !notUsed.Contains(pack.Id)).SelectMany(pack =>
             {
                 var operators = pack.Operators.ToDictionary(item => item.Id, StringComparer.Ordinal);
                 return pack.Operators.Select(item => new UsableOperator(item, operators));
@@ -40,10 +41,11 @@ public static class ProjectNodePacks
     }
 
     private static IEnumerable<string> Contents(State state) =>
-        state.Found.Value.Where(item => item.Pack is null || state.Chosen.Any(choice => choice.Id == item.Pack.Id)).Select(item => item.Pack is { } pack ? pack.Id + pack.ContentHash : item.Error!)
-            .Concat(state.Chosen.Select(choice => choice.Id));
+        state.Found.Value.Where(item => item.Pack is null || !state.Off.Contains(item.Pack.Id)).Select(item => item.Pack is { } pack ? pack.Id + pack.ContentHash : item.Error!)
+            .Concat(state.Found.Value.Where(item => item.Pack is not null && state.Off.Contains(item.Pack.Id)).Select(item => "off " + item.Pack!.Id));
 
-    private static IReadOnlyList<FoundNodePack> Read(IReadOnlyList<string> folders, string? owner)
+    /// <summary>The packs of other folders than the ones in use, for example of a project that is not the active one.</summary>
+    public static IReadOnlyList<FoundNodePack> Read(IReadOnlyList<string> folders, string? owner)
     {
         var found = new List<FoundNodePack>();
         foreach (var folder in folders)
@@ -67,7 +69,9 @@ public static class ProjectNodePacks
         return found;
     }
 
-    /// <summary>The operators of the installed and chosen packs.</summary>
+    public static bool IsUsed(string pack) => !Volatile.Read(ref _state).Off.Contains(pack);
+
+    /// <summary>The operators of the installed packs that are not switched off.</summary>
     public static IEnumerable<NodePackOperator> Usable => Volatile.Read(ref _state).Usable.Value.Values.Select(item => item.Operator);
     internal static UsableOperator? Operator(GpuOp op) => GpuOperatorNames.IsFromPack(op) ? Volatile.Read(ref _state).Usable.Value.GetValueOrDefault(op) : null;
     internal static UsableOperator? Operator(string name) =>
@@ -80,7 +84,7 @@ public static class ProjectNodePacks
         var state = Volatile.Read(ref _state);
         var found = state.Found.Value;
         if (found.FirstOrDefault(item => item.Pack?.Id == pack)?.Pack is { } here)
-            return state.Chosen.All(choice => choice.Id != pack) ? $"'{name}' needs node pack '{pack}', which is switched off in the project settings."
+            return state.Off.Contains(pack) ? $"'{name}' needs node pack '{pack}', which is switched off in the project settings."
                 : $"'{name}' is not an operator of pack '{pack}' {here.Version}.";
         // A refused file may be the pack that is missed; its own message says what to repair.
         var refused = string.Concat(found.Where(item => item.Error is not null).Select(item => " " + item.Error));

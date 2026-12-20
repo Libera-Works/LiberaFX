@@ -27,8 +27,8 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     IReadOnlyList<MaterialParameter>? MaterialParameters = null,
     // The project's one name in full names: <owner>.params/… (#300), <owner>.nodes.… (#294). See ProjectOwner.
     string? Owner = null,
-    // #323: the project's own node packs that are in use; the editor and the command line follow the same list.
-    IReadOnlyList<NodePackChoice>? NodePacks = null)
+    // #324: the node packs in the node folder that the project does not use; the editor and the command line follow the same list.
+    IReadOnlyList<string>? NodePacksOff = null)
 {
     public static readonly ProjectSettings Empty = new();
     /// <summary>null means the shipped default list (Distortion).</summary>
@@ -43,12 +43,12 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     public MaterialParameterList EffectiveMaterialParameters => new(Owner ?? "", MaterialParameters ?? []);
     /// <summary>What uses the owner, so it stays: a feature that stores names starting with it adds its own here.</summary>
     public IReadOnlyList<string> OwnerUsers =>
-        [.. (MaterialParameters ?? []).Select(EffectiveMaterialParameters.FullName), .. (NodePacks ?? []).Select(pack => pack.Id)];
+        [.. (MaterialParameters ?? []).Select(EffectiveMaterialParameters.FullName)];
 
     internal void ValidateOwner()
     {
         if (Owner is not null) ProjectOwner.Validate(Owner);
-        NodePackChoice.Validate(NodePacks, Owner);
+        NodePackFile.ValidateOff(NodePacksOff);
         if (MaterialParameters is { Count: > 0 }) MaterialParameterList.Validate(EffectiveMaterialParameters);
     }
 }
@@ -88,6 +88,8 @@ public static class ProjectSettingsFile
         catch (JsonException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
         if (stored is null || stored.Version != Version)
             throw new InvalidDataException($"{path}: not a version {Version} LIBERA FX project file.");
+        if (stored.NodePacks is not null)
+            throw new InvalidDataException($"{path}: 'nodePacks' is not a setting. Every pack in the node folder is used; name the ones that are switched off in \"nodePacksOff\": [\"studio.nodes.sky\"].");
         if (stored.RenderTargetSlots is not null) RenderTargets.Validate(stored.RenderTargetSlots);
         if (stored.SharedPointNames is not null) Models.Graph.SharedPointNames.Validate(stored.SharedPointNames);
         QualityLevels.ValidateTiers(stored.QualityTiers, stored.DefaultQualityTier);
@@ -96,7 +98,7 @@ public static class ProjectSettingsFile
         QualityLevels.ValidateBudgetGroups(stored.BudgetGroups);
         var settings = new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly(),
             stored.QualityTiers?.AsReadOnly(), stored.DefaultQualityTier, stored.LodPresets?.AsReadOnly(), stored.LodTransition,
-            stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters?.AsReadOnly(), stored.Owner, stored.NodePacks?.AsReadOnly());
+            stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters?.AsReadOnly(), stored.Owner, stored.NodePacksOff?.AsReadOnly());
         try { settings.ValidateOwner(); }
         catch (InvalidDataException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
         return settings;
@@ -120,7 +122,7 @@ public static class ProjectSettingsFile
             File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(Version, settings.RenderTargetSlots?.ToList(),
                 settings.SharedPointNames?.ToList(), settings.QualityTiers?.ToList(), settings.DefaultQualityTier,
                 settings.LodPresets?.ToList(), settings.LodTransition, settings.BudgetGroups?.ToList(),
-                settings.MaterialParameters?.ToList(), settings.Owner, settings.NodePacks?.ToList()), Options) + "\n");
+                settings.MaterialParameters?.ToList(), settings.Owner, settings.NodePacksOff is { Count: > 0 } off ? off.ToList() : null), Options) + "\n");
             File.Move(temporary, path, true);
             temporary = null;
         }
@@ -138,5 +140,6 @@ public static class ProjectSettingsFile
         List<QualityTierSlot>? QualityTiers = null, int? DefaultQualityTier = null, List<LodPreset>? LodPresets = null,
         double? LodTransition = null,
         List<string>? BudgetGroups = null, List<MaterialParameter>? MaterialParameters = null, string? Owner = null,
-        List<NodePackChoice>? NodePacks = null);
+        List<string>? NodePacksOff = null,
+        JsonElement? NodePacks = null); // only to refuse it: never written
 }

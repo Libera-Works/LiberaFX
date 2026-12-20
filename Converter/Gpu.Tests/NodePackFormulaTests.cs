@@ -76,8 +76,7 @@ internal static partial class Program
             // A formula gives the nodes one would wire by hand: same operators, same number of instructions.
             Read(Op("Pulse", "FloatUnary", "0.5 + 0.5 * sin(time)", Input("time")), Op("Same", "FloatUnary", "x", Input("x")),
                 Op("Wave", "FloatBroadcast", "Pulse(x) * size", Input("x"), Input("size", value: 2)));
-            NodePackChoice[] chosen = [new("studio.nodes.fx", "1.0")];
-            ProjectNodePacks.Use([root], "studio", chosen);
+            ProjectNodePacks.Use([root], "studio");
             static GpuOp Own(string name) { Check(GpuOperatorNames.TryParse("studio.nodes.fx/" + name, out var op, out var problem), problem); return op; }
             static GpuNode N(string id, GpuOp op, GpuType type, params string[] inputs) => new() { Id = id, Op = op, Type = type, Inputs = [.. inputs] };
             static GpuNode Age() => new() { Id = "age", Op = GpuOp.ReadAttribute, Type = GpuType.Float, Attribute = "Age" };
@@ -103,14 +102,14 @@ internal static partial class Program
             // The author changed the operator under the same name (U4, user 2026-12-20): every effect takes the new formula.
             var before = Operators(formula);
             Read(Op("Pulse", "FloatUnary", "0.5 + 0.5 * sin(time * 3)", Input("time")));
-            Check(ProjectNodePacks.Use([root], "studio", chosen) && !ProjectNodePacks.Use([root], "studio", chosen), "The change is noticed once");
+            Check(ProjectNodePacks.Use([root], "studio") && !ProjectNodePacks.Use([root], "studio"), "The change is noticed once");
             Check(Operators(formula) != before && Operators(formula).Contains("Constant:Float:3", StringComparison.Ordinal), "The changed formula is used: " + Operators(formula));
-            Check(ProjectNodePacks.Use([root], "studio", null), "Switching the pack off is a change");
+            Check(ProjectNodePacks.Use([root], "studio", ["studio.nodes.fx"]), "Switching the pack off is a change");
             Reject(formula, "MissingOperator");
         }
         finally
         {
-            ProjectNodePacks.Use([], null, null);
+            ProjectNodePacks.Use([], null);
             Directory.Delete(root, true);
         }
     }
