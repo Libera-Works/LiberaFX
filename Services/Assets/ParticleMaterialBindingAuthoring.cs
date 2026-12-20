@@ -27,10 +27,11 @@ public static class ParticleMaterialBindingAuthoring
                 var gpu = GpuParticleEditorService.IsGpu(node.Kind);
                 var draw = CpuParticleSchema.IsContainer(node.Kind) || gpu
                     ? node.ChildGraph?.Nodes.FirstOrDefault(n => n.Id == rendererId &&
-                        (gpu ? GpuRenderGraph.IsRenderer(n.Kind) : CpuParticleSchema.IsRenderer(n.Kind))) : null;
+                        (RibbonRendererSchema.Is(n.Kind) || (gpu ? GpuRenderGraph.IsRenderer(n.Kind) : CpuParticleSchema.IsRenderer(n.Kind)))) : null;
                 if (draw is not null)
                 {
-                    var flowId = gpu ? GpuRenderGraph.FlowId(draw) : null;
+                    var ribbon = RibbonRendererSchema.Is(draw.Kind); // #341: no flow step, no topology outputs
+                    var flowId = gpu && !ribbon ? GpuRenderGraph.FlowId(draw) : null;
                     var port = RendererInputs.OuterPin(node.ChildGraph, draw.Id, RendererInputs.MaterialPort) ?? "";
                     var flat = GroupBoundaryLowering.Lower(scope);
                     var source = flat.Connections.SingleOrDefault(e => e.TargetNodeId == node.Id && e.TargetPortId == port);
@@ -39,7 +40,7 @@ public static class ParticleMaterialBindingAuthoring
                         ? ParticleMaterialBindings.Parameters(material) : [];
                     return new(draw, node, material,
                         parameters, gpu ? flowId ?? "" : null,
-                        gpu ? null : ParticleTopology.Read(node.Parameters));
+                        gpu || ribbon ? null : ParticleTopology.Read(node.Parameters));
                 }
                 if (node.ChildGraph is { } child && !CpuParticleSchema.IsContainer(node.Kind))
                     if (Visit(child) is { } result) return result;

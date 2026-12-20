@@ -692,7 +692,7 @@ public static class GpuProgramDeliveryService
         var edge = flatIncoming[card.Id].SingleOrDefault(item => item.TargetPortId == RendererInputs.MaterialPort);
         if (edge is null || !flatNodes.TryGetValue(edge.SourceNodeId, out var source)) return draw;
         if (ProceduralResourceSchema.Name(source.Kind) == "ProceduralMaterial")
-            return draw with { Material = SpriteMaterial.Procedural, ProceduralMaterial = source.Id };
+            return draw with { Material = SpriteMaterial.Procedural, ProceduralMaterial = ParticleMaterialRenderCompilation.RibbonMaterial(card, source) };
         if (GraphNodeDefinition.Find(source.Kind)?.TypeName != "EngineMaterial")
             throw new InvalidDataException($"GPU Ribbon Renderer '{card.Name}': its Material pin takes an Engine or a Procedural Material.");
         var material = ReadMaterialBindings(source, resources, flatNodes, flatIncoming);
@@ -859,6 +859,8 @@ public static class GpuProgramDeliveryService
             var proceduralMaterial = pin?.ProceduralMaterial;
             var drawMaterials = pin?.Engine;
             var hasMaterials = drawMaterials?.Materials.Length > 0;
+            var linkedMaterial = proceduralMaterial is { } own && pin?.Recipe is { } pixels
+                ? ParticleMaterialRenderCompilation.DrawnMaterial(nodeId, f.Id, own, pixels, ParticleMaterialBindings.Read(renderer.Parameters)) : proceduralMaterial;
             // #337: a model passes the particle values its Procedural Material reads.
             if (settings.Renderer == GpuSpriteRenderer.Model && pin?.ProceduralModel is not null && pin.Recipe is { } recipe)
                 renderer = ModelParticleValues.Prepare(renderer, recipe, ParticleMaterialBindings.Read(renderer.Parameters), gpu: true).Renderer;
@@ -879,8 +881,7 @@ public static class GpuProgramDeliveryService
                     if (drawMaterials is not null)
                         throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Model draws with a Procedural Material (or none); an Engine Material needs an Engine Model.");
                     return new GpuRendererBinding(f.Id, "builtin:model", proceduralMaterial is not null ? SpriteMaterial.Procedural : settings.Material,
-                        settings.SizeScale, ProceduralMaterial: proceduralMaterial is { } modelMaterial && ParticleMaterialBindings.Read(renderer.Parameters).Count > 0
-                            ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, modelMaterial) : proceduralMaterial, RenderGraph: renderGraph)
+                        settings.SizeScale, ProceduralMaterial: linkedMaterial, RenderGraph: renderGraph)
                     {
                         MaterialParameters = materialParameters,
                         Model = ParticleModelPayload.Procedural(renderer.Id),
@@ -970,8 +971,7 @@ public static class GpuProgramDeliveryService
             return new GpuRendererBinding(f.Id, "builtin:sprite", material, settings.SizeScale,
                 sprite,
                 null,
-                proceduralMaterial is { } procedural && ParticleMaterialBindings.Read(renderer.Parameters).Count > 0
-                    ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, procedural) : proceduralMaterial,
+                linkedMaterial,
                 hasMaterials ? drawMaterials!.Materials : null,
                 drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
                 drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,

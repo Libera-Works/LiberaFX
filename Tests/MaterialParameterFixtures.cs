@@ -25,6 +25,7 @@ namespace LiberaFx.Tests;
 //   color-{cpu,gpu}-metaball.lfxp              the same on a surface (#337)
 //   values-{cpu,gpu}-{sprite,model}.lfxp       a Procedural Material that shows (normalized age, random, a link to Custom 0 = 0.5) of its
 //                                              particle; the normalized age is the height over the effect / 4 (#337)
+//   {values,color,tile}-*-{chain,trail,ribbon}.lfxp   the same on ribbons (MaterialParameterFixtures.Ribbons.cs, #341)
 //   metaball.lfxp                              a GPU metaball with an Engine Material: a renderer that cannot pass parameters
 //   surface-*.lfxp                             how a material blends (MaterialParameterFixtures.Surfaces.cs, #342)
 //   project.lfxsettings                        the project's list: Heat 32 (nothing passes it: an instance holds its default
@@ -76,6 +77,7 @@ internal static partial class MaterialParameterFixtures
             File.WriteAllBytes(Path.Combine(directory, $"values-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ValuesGraph(renderer))));
         WriteSurfaces(directory);
+        WriteRibbons(directory);
         File.WriteAllBytes(Path.Combine(directory, "plain-direct-sprite.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(DirectSprite())));
         File.WriteAllBytes(Path.Combine(directory, "metaball.lfxp"), EffectBinary.Compile(MetaballRendererTests.GpuEngineMaterialSample()));
@@ -223,7 +225,7 @@ internal static partial class MaterialParameterFixtures
         };
     }
 
-    private static (GraphNodeSnapshot System, string Material, string? Model) Gpu(bool model, string names, int red = 0, bool metaball = false)
+    private static (GraphNodeSnapshot System, string Material, string? Model) Gpu(bool model, string names, int red = 0, bool metaball = false, bool clock = false)
     {
         var program = new GpuEditorState().Program;
         var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
@@ -241,7 +243,7 @@ internal static partial class MaterialParameterFixtures
                         @Lifetime = 4;
                         @Size = float2(0.4, 0.4);
                         @Color = float4({red}, 0, 0, 1);
-                        @Custom0 = 0.5;
+                        @Custom0 = {(clock ? "particleId * 0.1 + 0.1" : "0.5")};
                         """, "spawn", KernelStage.Spawn),
                     GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update)
                 ]
@@ -258,7 +260,7 @@ internal static partial class MaterialParameterFixtures
         return (Changed(gpu, GpuRenderGraph.IsRenderer, node => Parameterized(node, names)), materialPin, modelPin);
     }
 
-    private static (GraphNodeSnapshot System, string Material, string? Model) Cpu(bool model, string names, int red = 0, bool metaball = false)
+    private static (GraphNodeSnapshot System, string Material, string? Model) Cpu(bool model, string names, int red = 0, bool metaball = false, bool clock = false)
     {
         var child = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind);
         var input = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial");
@@ -283,15 +285,17 @@ internal static partial class MaterialParameterFixtures
         {
             Name = "Parameters", ChildGraph = child
         };
-        system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleSpawn", stage => stage with { ChildGraph = Spawn(stage.ChildGraph!, red) });
+        system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleSpawn", stage => stage with { ChildGraph = Spawn(stage.ChildGraph!, red, clock) });
         system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleUpdate", stage => Changed(stage,
             kind => CpuParticleSchema.Name(kind) == "CpuParticleIntegrateMotion",
             motion => motion with { Parameters = [Parameter("acceleration", "vector3", new double[] { 0, 0, 0 })] }));
         return (Changed(system, CpuParticleSchema.IsRenderer, node => Parameterized(node, names)), CpuParticleSchema.PortId(input.Id), modelPin);
     }
 
-    private static GraphSnapshot Spawn(GraphSnapshot stage, int red)
+    // clock: Custom 0 is the effect's time at birth / 10 (one particle a second: its number tells it, from 1 on the CPU and 0 on the GPU), else 0.5.
+    private static GraphSnapshot Spawn(GraphSnapshot stage, int red, bool clock)
     {
+        var number = Node("CpuParticleId");
         var output = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         (string Pin, GraphNodeSnapshot Node)[] values =
         [
@@ -300,14 +304,15 @@ internal static partial class MaterialParameterFixtures
             ("life", Node("Float", Parameter("value", "float", 4d))),
             ("size", Node("FloatX2", Parameter("value", "vector2", new double[] { 0.4, 0.4 }))),
             ("color", Node("Color", Parameter("value", "color", new double[] { red, 0, 0, 1 }))),
-            ("custom0", Node("Float", Parameter("value", "float", 0.5)))
+            ("custom0", clock ? Node("Multiply", Parameter("b", "float", 0.1)) : Node("Float", Parameter("value", "float", 0.5)))
         ];
         return stage with
         {
             Nodes = [.. stage.Nodes.Select(node => node.Id != output.Id ? node : node with
-                { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != "customCount"), Parameter("customCount", "int", 1)] }), .. values.Select(item => item.Node)],
+                { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != "customCount"), Parameter("customCount", "int", 1)] }), .. values.Select(item => item.Node), .. clock ? new[] { number } : []],
             Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != output.Id || values.All(item => item.Pin != edge.TargetPortId)),
-                .. values.Select(item => new GraphConnectionSnapshot(item.Node.Id, output.Id, item.Pin, null))]
+                .. values.Select(item => new GraphConnectionSnapshot(item.Node.Id, output.Id, item.Pin, null)),
+                .. clock ? new[] { new GraphConnectionSnapshot(number.Id, values[^1].Node.Id, "a", "value") } : []]
         };
     }
 

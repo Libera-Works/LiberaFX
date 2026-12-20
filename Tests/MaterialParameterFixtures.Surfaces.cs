@@ -61,13 +61,8 @@ internal static partial class MaterialParameterFixtures
         string? modelPin;
         if (renderer == "direct-ribbon")
         {
-            system = Node("DirectDraw") with { ChildGraph = DirectDrawSchema.CreateRibbonChild("", out var card) };
-            system = Changed(system, RibbonRendererSchema.Is, node => node with { Parameters = [Parameter("width", "float", 0.8)] });
-            materialPin = RendererInputs.OuterPin(system.ChildGraph!, card, RendererInputs.MaterialPort)!;
+            (system, materialPin) = DirectRibbon(nodes, edges);
             modelPin = null;
-            var line = Node("RibbonPointList"); // (0, 0, 0) to (1, 0, 0)
-            nodes.Add(line);
-            edges.Add(new(line.Id, system.Id, CpuParticleSchema.PortId(card), null));
         }
         else if (renderer.StartsWith("direct", StringComparison.Ordinal))
         {
@@ -83,22 +78,10 @@ internal static partial class MaterialParameterFixtures
         }
         else if (renderer == "gpu-ribbon")
         {
-            // Short trails behind the particles; the Sprite card, which a GPU particle keeps, draws at size zero: nothing.
-            (system, _, modelPin) = Gpu(false, "");
-            system = Changed(system, GpuRenderGraph.IsRenderer, node => Constant(node, "size", Node("FloatX2", Parameter("value", "vector2", new double[] { 0, 0 }))));
-            system = system with { Parameters = [.. system.Parameters!, Parameter(TopologyLayer.ProducerParameter, "string", "Surface")] };
-            var card = Node(RibbonRendererSchema.GpuKindName, Parameter(TopologyLayer.DrawParameter, "string", "Trails"), Parameter("width", "float", 1.0),
-                Parameter(RendererBounds.ModeParameterId, "string", RendererBounds.Fixed));
-            card = White(card);
-            var (inputs, wires) = RendererInputs.Create(card);
-            system = system with { ChildGraph = system.ChildGraph! with { Nodes = [.. system.ChildGraph.Nodes, card, .. inputs], Connections = [.. system.ChildGraph.Connections, .. wires] } };
-            materialPin = RendererInputs.OuterPin(system.ChildGraph, card.Id, RendererInputs.MaterialPort)!;
-            var source = Node("TopologySource", Parameter(TopologyLayer.SourceParameter, "string", "Surface"));
-            var rule = Node("TopologyTrail", Parameter("points", "int", 16), Parameter("maxAge", "float", 0.5));
-            var output = Node("TopologyOutput", Parameter(TopologyLayer.OutputParameter, "string", "Trails"));
-            var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
-            nodes.Add(new GraphNodeSnapshot(Guid.NewGuid(), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory,
-                ChildGraph: new GraphSnapshot([source, rule, output], [new(source.Id, rule.Id, TopologyLayer.DrawPort), new(rule.Id, output.Id, TopologyLayer.DrawPort)])));
+            // Short trails behind the particles.
+            (system, materialPin, var layer) = ParticleRibbon(true, Node("TopologyTrail", Parameter("points", "int", 16), Parameter("maxAge", "float", 0.5)), 0);
+            modelPin = null;
+            nodes.Add(layer);
         }
         else
             (system, materialPin, modelPin) = renderer.StartsWith("gpu", StringComparison.Ordinal) ? Gpu(model, "", metaball: metaball) : Cpu(model, "", metaball: metaball);

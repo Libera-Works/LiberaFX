@@ -98,7 +98,10 @@ public partial class NodePropertiesView : UserControl
             ? new LiberaFx.Views.Graph.ParticleTopologyEditorView(pane!.Graph, node!.Id) : null;
         ParticleTopologyHost.IsVisible = topologyVisible;
         RefreshMaterialParameters();
-        var renderer = node is not null && LiberaFx.Models.Graph.CpuParticleSchema.IsRenderer(node.Definition.Kind) ? node.Id : (Guid?)null;
+        // #341: a Ribbon card of particles has links too; a Direct Draw's has no particles.
+        var renderer = node is not null && (LiberaFx.Models.Graph.CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
+            LiberaFx.Models.Graph.RibbonRendererSchema.Is(node.Definition.Kind) &&
+            LiberaFx.Services.Assets.ParticleMaterialBindingAuthoring.Resolve(pane!.Graph.CreateSnapshot(), node.Id) is not null) ? node.Id : (Guid?)null;
         if (ReferenceEquals(_materialGraph, pane?.Graph) && _materialRenderer == renderer) return;
         _materialGraph = pane?.Graph; _materialRenderer = renderer;
         ParticleMaterialLinksHost.Content = renderer is { } id && pane is not null

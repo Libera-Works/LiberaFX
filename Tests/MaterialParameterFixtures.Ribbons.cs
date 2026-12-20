@@ -1,0 +1,98 @@
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+
+namespace LiberaFx.Tests;
+
+// #341 (docs/design/ribbon-materials.md): what a Procedural Material reads on a ribbon, in its pixels. The particles are those of
+// values-*: one a second, rising at 1 m/s for 4 s. Custom 0 is the effect's time / 10 when the particle was born.
+//   values-{cpu,gpu}-chain.lfxp   the particles joined by birth. The material shows (normalized age, random, Custom 0): the
+//                                 height / 4 and the birth / 10 change evenly along the ribbon, the random value is one per segment
+//   values-{cpu,gpu}-trail.lfxp   half a second of trail behind each particle: the height / 4 again, as a trail point keeps the
+//                                 values it was laid with; random value and Custom 0 are the same along a trail
+//   color-{cpu,gpu}-trail.lfxp    its Particle Color: white, the strip's colour after the Render Graph (the particles are red)
+//   tile-{cpu,gpu}-chain.lfxp     its UV, (U, V, 0), with Tile every 0.25 m: U runs from 0 to 1 in every repeat
+//   tile-direct-ribbon.lfxp       the same on a Point List of one metre
+internal static partial class MaterialParameterFixtures
+{
+    private static void WriteRibbons(string directory)
+    {
+        void Save(string name, GraphSnapshot graph) => File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        foreach (var engine in new[] { "cpu", "gpu" })
+        {
+            var values = ParticleValues();
+            Save($"values-{engine}-chain", Linked(RibbonGraph(engine, "TopologyChain", values), values));
+            Save($"values-{engine}-trail", Linked(RibbonGraph(engine, "TopologyTrail", values), values));
+            Save($"color-{engine}-trail", RibbonGraph(engine, "TopologyTrail", Pixel(37)));
+            Save($"tile-{engine}-chain", RibbonGraph(engine, "TopologyChain", Pixel(0), Tile));
+        }
+        Save("tile-direct-ribbon", RibbonGraph("direct", "", Pixel(0), Tile));
+    }
+
+    // The material's parameter, linked to a particle value (Custom 0) on the Ribbon card.
+    internal static GraphSnapshot Linked(GraphSnapshot graph, ProceduralRecipe recipe, string attribute = "Custom", int slot = 0) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node => node.ChildGraph?.Nodes.Any(item => RibbonRendererSchema.Is(item.Kind)) == true
+            ? Changed(node, RibbonRendererSchema.Is, Link(recipe, attribute, slot)) : node)]
+    };
+
+    private static NodeParameterSnapshot[] Tile =>
+        [Parameter("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 1), Parameter("repeatLength", "float", 0.25)];
+
+    internal static ProceduralRecipe Pixel(uint kind) => new() { Operations = [ProceduralResourceSchema.CreatePixel(kind, 0)], OutputRegister = 1 };
+
+    internal static GraphSnapshot RibbonGraph(string engine, string rule, ProceduralRecipe recipe, params NodeParameterSnapshot[] settings)
+    {
+        var owner = Node("OwnerMatrix");
+        var material = ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), recipe);
+        var nodes = new List<GraphNodeSnapshot> { owner, material };
+        var edges = new List<GraphConnectionSnapshot>();
+        GraphNodeSnapshot system;
+        string pin;
+        if (engine == "direct") (system, pin) = DirectRibbon(nodes, edges, settings);
+        else
+        {
+            (system, pin, var layer) = ParticleRibbon(engine == "gpu", Node(rule, rule == "TopologyTrail"
+                ? [Parameter("points", "int", 16), Parameter("maxAge", "float", 0.5)] : []), 1, settings);
+            nodes.Add(layer);
+        }
+        nodes.Add(system);
+        edges.Add(new(owner.Id, system.Id, "drawMatrix", "value"));
+        edges.Add(new(material.Id, system.Id, pin, "value"));
+        return new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false };
+    }
+
+    // A Direct Draw ribbon from (0, 0, 0) to (1, 0, 0), 0.8 wide; system and its edge from the points go to the caller's lists.
+    private static (GraphNodeSnapshot System, string Material) DirectRibbon(List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges,
+        params NodeParameterSnapshot[] settings)
+    {
+        var system = Node("DirectDraw") with { ChildGraph = DirectDrawSchema.CreateRibbonChild("", out var card) };
+        system = Changed(system, RibbonRendererSchema.Is, node => node with { Parameters = [Parameter("width", "float", 0.8), .. settings] });
+        var line = Node("RibbonPointList");
+        nodes.Add(line);
+        edges.Add(new(line.Id, system.Id, CpuParticleSchema.PortId(card), null));
+        return (system, RendererInputs.OuterPin(system.ChildGraph!, card, RendererInputs.MaterialPort)!);
+    }
+
+    // The particles with a white Ribbon card that draws the rule; their Sprite card draws at size zero: nothing.
+    private static (GraphNodeSnapshot System, string Material, GraphNodeSnapshot Layer) ParticleRibbon(bool gpu, GraphNodeSnapshot rule, int red,
+        params NodeParameterSnapshot[] settings)
+    {
+        var (system, _, _) = gpu ? Gpu(false, "", red, clock: true) : Cpu(false, "", red, clock: true);
+        system = Changed(system, gpu ? GpuRenderGraph.IsRenderer : CpuParticleSchema.IsRenderer,
+            node => Constant(node, "size", Node("FloatX2", Parameter("value", "vector2", new double[] { 0, 0 }))));
+        system = system with { Parameters = [.. system.Parameters!, Parameter(TopologyLayer.ProducerParameter, "string", "Surface")] };
+        var card = White(Node(gpu ? RibbonRendererSchema.GpuKindName : RibbonRendererSchema.CpuKindName,
+            [Parameter(TopologyLayer.DrawParameter, "string", "Trails"), Parameter("width", "float", 1.0),
+                .. gpu ? new[] { Parameter(RendererBounds.ModeParameterId, "string", RendererBounds.Fixed) } : [], .. settings]));
+        var (inputs, wires) = RendererInputs.Create(card);
+        system = system with { ChildGraph = system.ChildGraph! with { Nodes = [.. system.ChildGraph.Nodes, card, .. inputs], Connections = [.. system.ChildGraph.Connections, .. wires] } };
+        var source = Node("TopologySource", Parameter(TopologyLayer.SourceParameter, "string", "Surface"));
+        var output = Node("TopologyOutput", Parameter(TopologyLayer.OutputParameter, "string", "Trails"));
+        var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
+        return (system, RendererInputs.OuterPin(system.ChildGraph, card.Id, RendererInputs.MaterialPort)!,
+            new GraphNodeSnapshot(Guid.NewGuid(), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory,
+                ChildGraph: new GraphSnapshot([source, rule, output], [new(source.Id, rule.Id, TopologyLayer.DrawPort), new(rule.Id, output.Id, TopologyLayer.DrawPort)])));
+    }
+}

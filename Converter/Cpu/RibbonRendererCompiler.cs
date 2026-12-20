@@ -429,7 +429,8 @@ public static class RibbonRendererCompiler
             if (nodes.ContainsKey(rows[0])) sourceDrawMatrixRowNodeIds = rows;
         }
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,
-            proceduralMaterial,
+            proceduralMaterial = proceduralMaterial is { } pixels && nodes.TryGetValue(pixels, out var pixelNode)
+                ? ParticleMaterialRenderCompilation.RibbonMaterial(node, pixelNode) : proceduralMaterial,
             inputs, ribbon = plane, materials, textures,
             billboard = false, renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds,
             target = RenderTargets.Resolve(node), bounds = RendererBounds.Resolve(node, gpu: false),

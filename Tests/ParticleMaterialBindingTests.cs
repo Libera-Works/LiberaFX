@@ -82,6 +82,7 @@ internal static class ParticleMaterialBindingTests
         catch (InvalidDataException) { }
         VerifyGpu(material, read.Id);
         VerifyUnwrittenGpuSources();
+        VerifyRibbons();
         VerifyDynamicGpu();
         VerifyDynamicGpu(typed: true);
         VerifyUi(snapshot, system.Id, first.Id, read.Id);
@@ -109,6 +110,74 @@ internal static class ParticleMaterialBindingTests
         VerifyUi(highSnapshot, highSystem.Id, highDraw.Id, read.Id, "WX");
         VerifyDeclaredParameters(snapshot, material, system, first, read);
         Console.WriteLine("Renderer material links: independent swizzles, native definitions, GPU delivery, rename, UI editing and Undo passed.");
+    }
+
+    // #341: a Ribbon card of CPU or GPU particles links its material too: the draw names its own copy of the material.
+    private static void VerifyRibbons()
+    {
+        var read = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Heat" };
+        var recipe = new ProceduralRecipe { Operations = [read], OutputRegister = 1 };
+        foreach (var engine in new[] { "cpu", "gpu" })
+        {
+            var plain = MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", recipe);
+            var linked = MaterialParameterFixtures.Linked(plain, recipe);
+            var material = plain.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial").Id;
+            (Guid Draw, float[]? Values) Material(GraphSnapshot graph)
+            {
+                var package = SpawnableGroupPackage.Compile(graph);
+                using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+                using var payload = JsonDocument.Parse(engine == "gpu" ? package.RootGpuPrograms : "{}"u8.ToArray());
+                var root = render.RootElement;
+                var draw = engine == "cpu"
+                    ? root.GetProperty("cpuParticles").EnumerateArray().Single(item => item.TryGetProperty("ribbon", out _))
+                    : payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("topologyDraws")[0];
+                var id = draw.GetProperty("proceduralMaterial").GetGuid();
+                var resource = root.GetProperty("proceduralResources").EnumerateArray().Single(item => item.GetProperty("nodeId").GetGuid() == id);
+                var definition = Convert.FromBase64String(resource.GetProperty("definition").GetString()!);
+                return (id, [.. Enumerable.Range(0, 12).Select(index => BitConverter.ToSingle(definition, 64 + index * 4))]);
+            }
+            Require(Material(plain).Draw == material, "A Ribbon card without links draws the Procedural Material itself.");
+            var own = Material(linked);
+            Require(own.Draw != material && own.Values![3] == 1 && own.Values[4] == 8, "A Ribbon card's link must reach its own copy of the material.");
+            // A parameter that reaches no pixel keeps its link, and the draw names a material that the package holds.
+            var spare = read with { Id = Guid.NewGuid(), ParameterName = "Spare" };
+            var both = new ProceduralRecipe { Operations = [read, spare], OutputRegister = 1 };
+            Require(Material(MaterialParameterFixtures.Linked(MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", both),
+                new() { Operations = [spare], OutputRegister = 1 })).Values![3] == 2, "A link to a parameter that no pixel reads changes nothing.");
+            SpriteHoldsItsMaterial(engine, both, spare);
+            var card = linked.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => RibbonRendererSchema.Is(node.Kind));
+            Require(ParticleMaterialBindingAuthoring.Resolve(linked, card.Id) is { Parameters.Length: 1, Topology: null } context && context.IsGpu == (engine == "gpu"),
+                "The inspector offers the links of a Ribbon card of particles.");
+            if (engine == "cpu") // a high slot takes a free lane
+                Require(SpawnableGroupPackage.Compile(MaterialParameterFixtures.Linked(plain, recipe, slot: 60)) is { } high && JsonDocument.Parse(high.RootRenderConfiguration)
+                    .RootElement.GetProperty("cpuParticles").EnumerateArray().Single(item => item.TryGetProperty("ribbon", out _)).GetProperty("materialCustomSlots")[0].GetInt32() == 60,
+                    "A CPU ribbon packs a high Custom slot into a free lane.");
+            else Rejected(MaterialParameterFixtures.Linked(plain, recipe, slot: 3));
+            if (engine == "gpu") Rejected(MaterialParameterFixtures.Linked(plain, recipe, "GpuCustom:" + Guid.NewGuid().ToString("N")));
+        }
+        var direct = MaterialParameterFixtures.RibbonGraph("direct", "", recipe);
+        var directCard = direct.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => RibbonRendererSchema.Is(node.Kind));
+        Require(ParticleMaterialBindingAuthoring.Resolve(direct, directCard.Id) is null, "A ribbon of points has no particle values to link.");
+        Rejected(MaterialParameterFixtures.Linked(direct, recipe));
+
+        static void SpriteHoldsItsMaterial(string engine, ProceduralRecipe recipe, ProceduralPixelOperation linked)
+        {
+            var graph = MaterialParameterFixtures.RendererGraph(engine + "-sprite", recipe, node => node with { Parameters = [.. node.Parameters ?? [],
+                new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(linked.Id, "Custom", 0)]))] });
+            var package = SpawnableGroupPackage.Compile(graph);
+            using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+            var text = render.RootElement.GetRawText() + (engine == "gpu" ? System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms) : "");
+            var named = System.Text.RegularExpressions.Regex.Matches(text, "\"proceduralMaterial\":\"([0-9a-f-]{36})\"").Select(match => Guid.Parse(match.Groups[1].Value)).ToArray();
+            Require(named.Length != 0 && named.All(id => render.RootElement.GetProperty("proceduralResources").EnumerateArray().Any(item => item.GetProperty("nodeId").GetGuid() == id)),
+                $"The {engine} sprite names a material that the package does not hold.");
+        }
+
+        static void Rejected(GraphSnapshot graph)
+        {
+            try { SpawnableGroupPackage.Compile(graph); }
+            catch (Exception error) when (error.ToString().Contains("Ribbon renderer", StringComparison.Ordinal)) { return; }
+            throw new Exception("A link that a ribbon cannot pass was accepted.");
+        }
     }
 
     private static void VerifyDeclaredParameters(GraphSnapshot snapshot, GraphNodeSnapshot material,

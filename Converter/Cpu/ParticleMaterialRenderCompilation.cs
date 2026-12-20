@@ -14,6 +14,57 @@ internal static class ParticleMaterialRenderCompilation
     internal static Guid MaterialId(Guid renderer, string? flow, Guid material) => new(
         SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.MaterialLinks.v1:{renderer:D}:{flow}:{material:D}")).AsSpan(0, 16), true);
 
+    /// <summary>The material a renderer draws: its own copy (<see cref="Specialize"/>) when a link reaches the pixels, else the node's.</summary>
+    internal static Guid DrawnMaterial(Guid renderer, string? flow, Guid material, ProceduralRecipe recipe, IReadOnlyList<ParticleMaterialBinding> links) =>
+        links.Count != 0 && ProceduralPixelCompilation.Compile(recipe).Operations.Any(op => op.Kind == 38 && links.Any(link => link.ParameterId == op.Link))
+            ? MaterialId(renderer, flow, material) : material;
+
+    /// <summary>#341: the Procedural Material a Ribbon card draws.</summary>
+    internal static Guid RibbonMaterial(GraphNodeSnapshot card, GraphNodeSnapshot material) =>
+        DrawnMaterial(card.Id, null, material.Id, ProceduralResourceSchema.ReadEffective(material), ParticleMaterialBindings.Read(card.Parameters));
+
+    // #341: a GPU strip point carries the standard row and Custom 0 to 2 of its particle.
+    private static void RequireRibbonLinks(GraphNodeSnapshot card, IReadOnlyList<ParticleMaterialBinding> links, IReadOnlyList<ParticleMaterialParameter> parameters, bool gpu)
+    {
+        var route = TopologyLayer.ParticleRoute.Decode(card);
+        if (route is null || route.System == Guid.Empty)
+            throw new InvalidDataException($"Ribbon renderer '{card.Name}' links particle values to its material, but its points have no particles. Clear the links, or draw a topology of particles.");
+        if (!gpu) return; // a CPU strip point carries every Custom slot the material reads
+        foreach (var link in links)
+        {
+            if (parameters.FirstOrDefault(parameter => parameter.Id == link.ParameterId) is not { } parameter) continue;
+            if (link.Attribute?.StartsWith("GpuCustom:", StringComparison.Ordinal) == true ||
+                ParticleMaterialBindings.Channels(link, parameter.Width).Any(channel => channel > 10))
+                throw new InvalidDataException($"Ribbon renderer '{card.Name}': '{parameter.Name}' can be linked to the built-in attributes and to Custom 0 to 2 only.");
+        }
+    }
+
+    /// <summary>#341: the links of the Ribbon cards (lifted next to their particles), on CPU and GPU.</summary>
+    internal static byte[] ApplyRibbons(byte[] bytes, GraphSnapshot graph)
+    {
+        var flat = GroupBoundaryLowering.Lower(graph);
+        JsonObject? scene = null;
+        foreach (var card in flat.Nodes.Where(node => RibbonRendererSchema.Is(node.Kind)))
+        {
+            var links = ParticleMaterialBindings.Read(card.Parameters);
+            if (links.Count == 0) continue;
+            var edge = flat.Connections.SingleOrDefault(item => item.TargetNodeId == card.Id && item.TargetPortId == RendererInputs.MaterialPort);
+            var material = edge is null ? null : flat.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId);
+            if (material is null || ProceduralResourceSchema.Name(material.Kind) != "ProceduralMaterial")
+                throw new InvalidDataException("Particle material links require a Procedural Material.");
+            var parameters = ParticleMaterialBindings.Parameters(material);
+            var gpu = RibbonRendererCompiler.IsGpuTopology(card);
+            RequireRibbonLinks(card, links, parameters, gpu);
+            scene ??= JsonNode.Parse(bytes)!.AsObject();
+            var customSlots = new List<int>();
+            Specialize(scene, material.Id, card.Id, null, links, gpu, gpu ? null : customSlots, declaredParameters: parameters);
+            if (customSlots.Count != 0) // slots past 15 take free lanes, as on a sprite
+                scene["cpuParticles"]!.AsArray().Single(draw => draw!["nodeId"]!.GetValue<Guid>() == card.Id)!["materialCustomSlots"] =
+                    JsonSerializer.SerializeToNode(customSlots, Json);
+        }
+        return scene is null ? bytes : JsonSerializer.SerializeToUtf8Bytes(scene, Json);
+    }
+
     internal static ParticleMaterialParameter[] DeclaredParameters(GraphSnapshot graph, Guid material)
     {
         var node = GroupBoundaryLowering.Lower(graph).Nodes.Single(n => n.Id == material);
