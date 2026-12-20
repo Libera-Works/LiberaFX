@@ -945,8 +945,8 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             {
                 spline->SetLocationAtSplinePoint(knot, hostOf(knotLines[knot], 0), ESplineCoordinateSpace::Local);
             }
-            component->TickComponent(.02f, LEVELTICK_All, nullptr);
-            LiberaTestFrame::End();
+            // A tick only queues the effect; the world's tick draws it in the same frame. Without it the mesh is a frame old.
+            StepFrame(*world, *component, .02f);
             FPlatformProcess::Sleep(.01f);
         }
         auto drawn = TArray<FColor>{};
