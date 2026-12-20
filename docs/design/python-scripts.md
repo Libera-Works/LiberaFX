@@ -164,13 +164,11 @@ exceptions. GitHub runs that command in `build.yml`, and the local CI on every c
 
 ## Changed names and options
 
-For the next release notes (users meet the first two) and for commands written down elsewhere. Every option is `--lower-case-with-dashes` now:
+For commands written down elsewhere. The names that users meet were in the notes of 2026.12.579. Every option is `--lower-case-with-dashes` now:
 `-ProjectPath` is `--project-path`. A list is one word, `1,8,32`. Only what is not just that is named here.
 
 | Before | Now |
 |---|---|
-| `Install-LiberaRuntimeForUnreal.ps1 -ProjectPath <project> [-Update] [-Link]` | `python Install-LiberaRuntimeForUnreal.py --project-path <project> [--update] [--link]` on every system; needs Python 3.11 or later. The plugin folders of a release are copied and need none |
-| `Runtime/tools/Invoke-LiveGameSession.ps1 -EndpointDirectory`, `New-LiveGameSessionRoot.ps1 -Path <folder>` | `python .../Invoke-LiveGameSession.py --endpoint-directory`, `python .../New-LiveGameSessionRoot.py <folder>` |
 | `Tools/Invoke-LocalVerification.ps1 -SkipDotNetTests -SkipRuntimeTests` | `python Tests/Verify-Packages.py` |
 | `Tools/Invoke-LocalVerification.ps1 -IncludeEngines ...` | `python Tools/Select-Tests.py --run --include-engines ...` |
 | `Tools/Measure-VmBaseline.ps1 -OutDir` | `python Tools/Measure-VmBaseline.py --output-directory` |
