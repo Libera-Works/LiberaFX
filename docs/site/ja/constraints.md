@@ -22,12 +22,13 @@ Constraint が行うのは位置の補正だけです。どの点をつなぐか
 
 ![Constraint の例：CpuConstraintRope（先頭を InvMass=0 で固定）と CpuConstraintCloth（上端行を固定した 14×10 の布）](../images/diagrams/constraints-rope-cloth.png)
 
-`Assets/Samples/CpuConstraintRope.lfxproj`、`CpuConstraintCloth.lfxproj`、`DirectRubberBand.lfxproj` を開いてください（AI チャットや MCP クライアントに依頼して追加することもできます）。
+`Assets/Samples/CpuConstraintRope.lfxproj`、`CpuConstraintCloth.lfxproj`、`CpuConstraintClothOnBall.lfxproj`、`DirectRubberBand.lfxproj` を開いてください（AI チャットや MCP クライアントに依頼して追加することもできます）。
 
 - **CpuConstraintRope**：横一列に生まれる 24 個の粒。パーティクルの Topology Graph が **Chain** で ◆ Rope links につなぎます。先頭が固定され、残りがロープのように振り下ろされます。
 - **CpuConstraintCloth**：一番上の行を固定した 14 × 10 の布。◆ Cloth links が各粒を右と下の粒に（2 つの Custom Topology の Merge）、◆ Cloth bend が 2 つ先の粒につなぎ、突風にはためきます。
-- **DirectSharedChains**：これもパーティクルを使いません。1 つのエフェクトがレベルにあるすべてのシャンデリアの鎖を垂らし、Field が揺らします（[共有ポイント](#shared-chains)）。ゲームが点を渡すまでは何も表示しません。
+- **CpuConstraintClothOnBall**：固定していない 28 × 28 の布が、球と床の上に落ちます。Constraint Solver の上に置いた 2 枚の **[Constraint Shape](#constraint-shapes)** がどの点も両方の形の外に保つので、布は球にかぶさってひだを作ります。
 - **DirectRubberBand**：パーティクルを使いません。Disk の縁を Point Set にし、**Constrain Points** で点の位置を Constraint に持たせ、Point Order で閉じた輪 ◆ Band にして Direct Ribbon で描きます。輪は 2 点で吊ったゴムひものように垂れ下がります。
+- **DirectSharedChains**：これもパーティクルを使いません。1 つのエフェクトがレベルにあるすべてのシャンデリアの鎖を垂らし、Field が揺らします（[共有ポイント](#shared-chains)）。ゲームが点を渡すまでは何も表示しません。
 
 ## パーティクル
 
@@ -104,6 +105,8 @@ Constrain Points は[共有ポイント](point-sets.md)でも使えます。1 �
 ## 解きながら衝突する：Constraint Shape {#constraint-shapes}
 
 Update の床や球は、つながりを解く前に働きます。そのため、つながりが点を中へ引き戻すことがあります。**Constraint Shape** は、つながった点を毎反復の中で押さえるので、つながりと形が食い違いません。1 枚のカードが 1 つの形です。1 つの Constraint に 8 枚まで置けます。
+
+![CpuConstraintClothOnBall：球の上にある布、球に落ちていく布、球と床で止まった布](../images/diagrams/constraint-cloth-on-ball.png)
 
 | 場所 | 置き方 |
 | --- | --- |

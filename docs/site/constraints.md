@@ -22,12 +22,13 @@ The Constraint only corrects positions. It does not decide which points are link
 
 ![Constraints: CpuConstraintRope (first particle pinned) and CpuConstraintCloth (14x10 top row pinned with Bend and Wind)](images/diagrams/constraints-rope-cloth.png)
 
-Open `Assets/Samples/CpuConstraintRope.lfxproj`, `CpuConstraintCloth.lfxproj` or `DirectRubberBand.lfxproj` (or ask AI Chat or an MCP client to add them):
+Open `Assets/Samples/CpuConstraintRope.lfxproj`, `CpuConstraintCloth.lfxproj`, `CpuConstraintClothOnBall.lfxproj` or `DirectRubberBand.lfxproj` (or ask AI Chat or an MCP client to add them):
 
 - **CpuConstraintRope**: 24 particles born in a horizontal line. The particle's Topology Graph joins them with **Chain** into ◆ Rope links; the first particle is pinned and the rest swing down like a rope.
 - **CpuConstraintCloth**: a 14 × 10 sheet hung from its pinned top row. ◆ Cloth links joins each particle to its right and lower neighbours (two Custom Topologies merged), ◆ Cloth bend to the ones two away; a gusting wind blows it.
-- **DirectSharedChains**: no particles either. One effect hangs the chain of every chandelier in the level and a Field sways them ([shared points](#shared-chains)). It shows nothing until the game gives the points.
+- **CpuConstraintClothOnBall**: a loose 28 × 28 sheet falls on a ball and a floor. Two **[Constraint Shape](#constraint-shapes)** cards above the Constraint Solver hold every point outside both, so the cloth lies on the ball and folds.
 - **DirectRubberBand**: no particles at all. A Disk's rim is a Point Set, **Constrain Points** makes the Constraint own its points, Point Order joins them into the closed ring ◆ Band, and a Direct Ribbon draws it. The ring hangs from two pinned points like a rubber band.
+- **DirectSharedChains**: no particles either. One effect hangs the chain of every chandelier in the level and a Field sways them ([shared points](#shared-chains)). It shows nothing until the game gives the points.
 
 ## Particles
 
@@ -104,6 +105,8 @@ Constrain Points also works on [shared points](point-sets.md), so one effect can
 ## Collide inside the solver: Constraint Shape {#constraint-shapes}
 
 A floor or a ball in Update acts before the links are solved, so a link can pull a point back into it. A **Constraint Shape** holds the linked points inside every iteration, so the links and the shape agree. One card is one shape; place up to 8 for one Constraint.
+
+![CpuConstraintClothOnBall: the loose cloth above the ball, falling over it, and at rest on ball and floor](images/diagrams/constraint-cloth-on-ball.png)
 
 | Where | How |
 | --- | --- |

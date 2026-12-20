@@ -1,0 +1,139 @@
+{
+  "asset": "CpuConstraintClothOnBall",
+  "load": {
+    "problems": [],
+    "nodes": 94,
+    "connections": 90,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 4,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 57752,
+    "packageSha256": "2b468d5a8cfd382bea72d8ca86f9fecf80f47fdca4822844b8c1df6f1114d127"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Cloth",
+            "count": 784,
+            "min": [
+              -0.7396,
+              0.072,
+              -0.7396
+            ],
+            "max": [
+              0.7396,
+              0.9544,
+              0.7396
+            ],
+            "mean": [
+              0,
+              0.407,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Cloth",
+            "count": 784,
+            "min": [
+              -0.5865,
+              0.02,
+              -0.5865
+            ],
+            "max": [
+              0.5865,
+              0.9548,
+              0.5865
+            ],
+            "mean": [
+              0,
+              0.4303,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Cloth",
+            "count": 784,
+            "min": [
+              -0.5924,
+              0.02,
+              -0.5924
+            ],
+            "max": [
+              0.5924,
+              0.9549,
+              0.5924
+            ],
+            "mean": [
+              0,
+              0.4319,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Cloth",
+            "count": 784,
+            "min": [
+              -0.5969,
+              0.02,
+              -0.5969
+            ],
+            "max": [
+              0.5969,
+              0.9549,
+              0.5969
+            ],
+            "mean": [
+              0,
+              0.4318,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

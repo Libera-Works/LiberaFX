@@ -16,7 +16,7 @@ public static partial class ParticleSamples
     public static IReadOnlyList<string> Names { get; } =
         ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, TwoPointBeamName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes", "CpuPointSetMorph", "GpuPointSetMorph", "CpuLogoMorph", "GpuLogoMorph",
-            "CpuConstraintRope", "CpuConstraintCloth", RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
+            "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
             "CpuEventFireworks", "CpuEventRainSplash", "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
@@ -66,6 +66,7 @@ public static partial class ParticleSamples
         if (name == "GpuPointSetMorph") return GpuPointSetMorph();
         if (name == "CpuLogoMorph") return LogoMorph();
         if (name == "GpuLogoMorph") return GpuLogoMorph();
+        if (name == ClothOnBallName) return ClothOnBall();
         if (name is "CpuConstraintRope" or "CpuConstraintCloth") return ConstraintSample(name == "CpuConstraintRope");
         if (name.StartsWith("CpuCurve", StringComparison.Ordinal)) return Curve(name);
         if (name == "CpuPointSetTopology") return PointSetTopology();

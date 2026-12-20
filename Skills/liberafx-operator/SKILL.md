@@ -790,7 +790,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   **RestScale** pin beside it (default 1, negative = 0) scales the rest length of
   the particle's links (the mean of both ends). Particle Stage
   Input's **Tension** reads the stretch of a particle's links. Samples:
-  `CpuConstraintRope`, `CpuConstraintCloth`. GPU particles use a Constraints
+  `CpuConstraintRope`, `CpuConstraintCloth`, `CpuConstraintClothOnBall` (shapes). GPU particles use a Constraints
   section on the program instead, with links from a ◆ topology the same way.
 - Constraints without particles: put **Constrain Points** (`PointSetConstrain`)
   between a Point Set's source and its Point Set Output in the Attribute graph

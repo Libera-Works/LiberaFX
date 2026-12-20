@@ -2020,6 +2020,7 @@
         "Services/Gpu/GpuConstraintLinks.cs",
         "Runtime/Shared/Shaders/GpuConstraint/**",
         "Services/Samples/ParticleSamples.Constraints.cs",
+        "Services/Samples/ParticleSamples.ClothOnBall.cs",
         "Views/Gpu/GpuWorkspaceView.Constraints.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuConstraints.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuConstraint.usf",

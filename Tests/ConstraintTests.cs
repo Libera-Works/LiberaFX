@@ -210,6 +210,13 @@ public static class ConstraintTests
         // Inside: a room the rope cannot leave.
         var room = native.Run(WithShapes(Rope(), Shape("box", ("center", "vector3", new[] { 0d, 0, 0 }), ("halfSize", "vector3", new[] { 2d, .3, 2 }), ("inside", "bool", true))), 120);
         Require(room.All(frame => frame.Values.All(position => position[1] >= -.3 - 1e-4)) && room[^1].Values.Any(position => position[1] < -.29), "The rope stays in the room and rests on its floor.");
+        // The cloth of the sample falls on its ball and its floor, stays out of both and comes to rest over the ball.
+        var draped = native.Run(ParticleSamples.Create(ParticleSamples.ClothOnBallName), 240);
+        double[] under = [0, .5, 0];
+        Require(draped.Skip(1).All(frame => frame.Values.All(position => position[1] > .02 - 1e-4)), "The loose cloth stays above the floor.");
+        Require(draped[^1].Count == 784 && draped[^1].Values.All(position => Distance(position, under) > .4375 + .02 - 5e-3), "The loose cloth stays out of the ball.");
+        Require(draped[^1].Values.Count(position => Distance(position, under) < .4375 + .02 + 5e-3) > 200 &&
+            draped[^1].Values.Any(position => position[1] < .03), "The loose cloth lies on the ball and reaches the floor.");
         // The samples run: finite positions, and their pins hold.
         foreach (var (name, count, pinned) in new[] { ("CpuConstraintRope", 24, 1), ("CpuConstraintCloth", 140, 14) })
         {
