@@ -354,12 +354,15 @@ public static class ProceduralResourceSchema
         Validate(effective, Name(definition.Kind)!);
         return effective;
     }
+    /// <summary>The most stages a Procedural Texture or Material can have.</summary>
+    public const int MaximumOperations = 32;
+
     public static void Validate(ProceduralRecipe r, string kind)
     {
         static bool Finite(float[]? values, int count) => values is not null && values.Length == count &&
             values.All(x => float.IsFinite(x) && Math.Abs(x) <= 1000000);
         if (r.Version != 1 || r.Modifiers is null || r.Operations is null || !Finite(r.Size, 3) ||
-            !Finite(r.Pivot, 3) || r.Modifiers.Length > 16 || r.Operations.Length > 32 ||
+            !Finite(r.Pivot, 3) || r.Modifiers.Length > 16 || r.Operations.Length > MaximumOperations ||
             r.Shape is < 0 or >= 24 || r.SegmentsU is < 1 or > 256 || r.SegmentsV is < 1 or > 128 ||
             r.Size.Any(x => x < 0 || x > 10000) || !float.IsFinite(r.InnerRadius) || r.InnerRadius is < 0 or > 1 ||
             !float.IsFinite(r.SweepDegrees) || r.SweepDegrees is <= 0 or > 360 ||
@@ -421,7 +424,7 @@ public static class ProceduralResourceSchema
             throw new InvalidDataException("Procedural pixel output register is invalid.");
         }
         if (r.OutputChannels is { } channels && (kind != "ProceduralMaterial" || channels.Length != 4 ||
-                r.Operations.Length >= 32 || channels.Any(channel => channel is null ||
+                r.Operations.Length >= MaximumOperations || channels.Any(channel => channel is null ||
                 channel.Register is { } register && (register < 1 || register > r.Operations.Length) ||
                 channel.Channel is < 0 or > 3 || !float.IsFinite(channel.Constant) || Math.Abs(channel.Constant) > 1000000)))
         {

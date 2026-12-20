@@ -21,7 +21,56 @@ internal static class ProceduralGraphTests
         Editing();
         Copies();
         MissingNode();
-        Console.WriteLine("Procedural graphs passed: image nodes, recipe round trip, row order, defaults on load, undo, copies, missing nodes.");
+        DamagedGraphs();
+        Console.WriteLine("Procedural graphs passed: image nodes, recipe round trip, row order, defaults on load, undo, copies, missing nodes, damaged graphs.");
+    }
+
+    // A file can hold anything: far too many nodes in one chain, a circle of them, one id twice. Opening the document and
+    // reading its pins must work, and the compiler must say what is wrong; neither may run out of stack.
+    private static void DamagedGraphs()
+    {
+        const int count = 20000;
+        var owner = Node("ProceduralMaterial");
+        var result = owner.ChildGraph!.Nodes.First(node => ProceduralPixelGraph.IsResult(node.Kind));
+        var template = Node("ImageTransformUV");
+        var input = GraphNodeDefinition.Find(template.Kind)!.InputPorts![0].Id;
+        var chain = Enumerable.Range(0, count).Select(i => template with { Id = Guid.NewGuid(), Name = "Stage " + i }).ToArray();
+        chain[0] = chain[0] with { Parameters = [.. (chain[0].Parameters ?? []).Where(item => item.Id != ProceduralPixelGraph.ExposedParameter),
+            new(ProceduralPixelGraph.ExposedParameter, "string", ProceduralPixelGraph.WithExposed(template.Kind, null,
+                GraphNodeDefinition.Find(template.Kind)!.Parameters.First(item => ProceduralPixelGraph.CanExpose(template.Kind, item.Id)).Id, true))] };
+        var wires = Enumerable.Range(1, count - 1).Select(i => new GraphConnectionSnapshot(chain[i - 1].Id, chain[i].Id, input, "value")).ToArray();
+        GraphNodeSnapshot With(IEnumerable<GraphNodeSnapshot> nodes, IEnumerable<GraphConnectionSnapshot> edges) => owner with
+        {
+            ChildGraph = owner.ChildGraph! with { Nodes = [.. nodes, result], Connections = [.. edges, new(chain[^1].Id, result.Id, "color", "value")] }
+        };
+        int Pins(GraphNodeSnapshot node) => ProceduralResourceSchema.Effective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters, node.ChildGraph)
+            .InputPorts!.Count;
+        // The last node first, so that its whole chain is open at once.
+        var deep = With(chain.Reverse(), wires);
+        Require(ProceduralPixelGraph.PinOperations(deep.ChildGraph!).Select(op => op.Id).SequenceEqual(chain.Select(node => node.Id)),
+            "Every node of a long chain comes after the one it reads.");
+        Require(Pins(deep) == Pins(With([chain[0]], [])), "The pin of the first node of a long chain is still there.");
+        Rejected(() => ProceduralResourceSchema.ReadEffective(deep), $"can have 32 image nodes; it has {count}", "A chain of thousands");
+        var circle = With(chain.Reverse(), [.. wires, new(chain[^1].Id, chain[0].Id, input, "value")]);
+        Require(ProceduralPixelGraph.PinOperations(circle.ChildGraph!).Count == count, "A long circle still has its pins.");
+        Rejected(() => ProceduralResourceSchema.ReadEffective(circle), $"it has {count}", "A long circle");
+        foreach (var damaged in new[] { deep, circle })
+        {
+            using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            workspace.InitializeFromSnapshot(new([damaged], []));
+            using var stream = new MemoryStream();
+            new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
+            stream.Position = 0;
+            var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
+            Rejected(() => SpawnableGroupPackage.Compile(loaded), "32 image nodes", "Compiling a damaged graph");
+            using var reopened = new GraphWorkspaceViewModel(new UndoRedoManager());
+            reopened.InitializeFromSnapshot(loaded);
+            Require(reopened.Nodes.Single().Id == damaged.Id, "A document with a damaged graph opens.");
+        }
+        var last = chain[^1];
+        var twice = With([last, last with { Name = "Copy" }], []);
+        Require(ProceduralPixelGraph.PinOperations(twice.ChildGraph!).Count == 1, "One id twice counts once.");
+        Rejected(() => ProceduralResourceSchema.ReadEffective(twice), "same id as", "One id twice");
     }
 
     private static void Require(bool condition, string message)

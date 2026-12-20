@@ -209,6 +209,10 @@ public static class ProceduralPixelGraph
     /// </summary>
     public static ProceduralRecipe ToRecipe(GraphNodeKind kind, GraphSnapshot graph, IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
+        var stages = graph.Nodes.Count(node => Operator(node.Kind) is not null);
+        if (stages > ProceduralResourceSchema.MaximumOperations)
+            throw new InvalidDataException("The graph of a Procedural Texture or Material can have " +
+                $"{ProceduralResourceSchema.MaximumOperations} image nodes; it has {stages}.");
         var rows = new Rows(graph, strict: true);
         var results = graph.Nodes.Where(node => IsResult(node.Kind)).ToArray();
         if (results.Length != 1)
@@ -284,11 +288,21 @@ public static class ProceduralPixelGraph
     /// <summary>Puts the image nodes in rows. Not strict: wires and nodes that cannot be read count as no input.</summary>
     private sealed class Rows(GraphSnapshot graph, bool strict)
     {
-        private readonly Dictionary<Guid, GraphNodeSnapshot> _nodes = graph.Nodes.ToDictionary(node => node.Id);
+        private readonly Dictionary<Guid, GraphNodeSnapshot> _nodes = ById(graph, strict);
         private readonly ILookup<Guid, GraphConnectionSnapshot> _incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
         private readonly Dictionary<Guid, uint> _registers = [];
         private readonly HashSet<Guid> _open = [];
         public List<ProceduralPixelOperation> Operations { get; } = [];
+
+        // A damaged file can have one id twice; the first node then counts.
+        private static Dictionary<Guid, GraphNodeSnapshot> ById(GraphSnapshot graph, bool strict)
+        {
+            var nodes = new Dictionary<Guid, GraphNodeSnapshot>();
+            foreach (var node in graph.Nodes)
+                if (!nodes.TryAdd(node.Id, node) && strict)
+                    throw new InvalidDataException($"'{node.Name}' has the same id as '{nodes[node.Id].Name}': the file is damaged.");
+            return nodes;
+        }
 
         public void VisitAll()
         {
@@ -304,23 +318,49 @@ public static class ProceduralPixelGraph
             return strict ? throw new InvalidDataException($"'{target.Name}' takes one value in its '{port}' input.") : null;
         }
 
+        private sealed record Open(GraphNodeSnapshot Node, uint Operator, GraphNodeDefinition Definition, List<uint> Sources);
+
+        /// <summary>The register of a node, after those of the nodes it reads. 0: no input.</summary>
         public uint Visit(GraphNodeSnapshot? node)
+        {
+            if (Known(node) is { } done) return done;
+            // A list, not recursion: a saved chain can be longer than the thread's stack is deep.
+            var open = new Stack<Open>([Enter(node!)]);
+            while (true)
+            {
+                var (reader, operation, definition, sources) = open.Peek();
+                if (sources.Count < (definition.InputPorts?.Count ?? 0))
+                {
+                    var source = Source(reader, definition.InputPorts![sources.Count].Id);
+                    if (Known(source) is { } register) sources.Add(register);
+                    else open.Push(Enter(source!));
+                    continue;
+                }
+                open.Pop();
+                var op = Operation(reader, definition, operation);
+                for (var c = 0; c < sources.Count; c++) op = ProceduralResourceSchema.WithPixelInput(op, c, sources[c]);
+                Operations.Add(op);
+                var made = _registers[reader.Id] = (uint)Operations.Count;
+                if (open.Count == 0) return made;
+                open.Peek().Sources.Add(made);
+            }
+        }
+
+        private static Open Enter(GraphNodeSnapshot node) => new(node, Operator(node.Kind)!.Value, GraphNodeDefinition.Find(node.Kind)!, []);
+
+        // The register of a node that has one, 0 for what cannot be read, null for a node that is now open.
+        private uint? Known(GraphNodeSnapshot? node)
         {
             if (node is null) return 0;
             if (_registers.TryGetValue(node.Id, out var known)) return known;
-            if (Operator(node.Kind) is not { } operation)
+            if (Operator(node.Kind) is null)
                 return strict ? throw new InvalidDataException(UnknownNodes.IsUnknown(node.Kind)
                     ? $"'{node.Name}' is an unknown node: its definition ({node.Kind.Value}) is not installed."
                     : $"'{node.Name}' cannot be used in the graph of a Procedural Texture or Material yet.") : 0u;
             if (!_open.Add(node.Id))
                 return strict ? throw new InvalidDataException(
                     $"'{node.Name}' reads its own value: the image nodes are wired in a circle.") : 0u;
-            var definition = GraphNodeDefinition.Find(node.Kind)!;
-            var sources = (definition.InputPorts ?? []).Select(port => Visit(Source(node, port.Id))).ToArray();
-            var op = Operation(node, definition, operation);
-            for (var c = 0; c < sources.Length; c++) op = ProceduralResourceSchema.WithPixelInput(op, c, sources[c]);
-            Operations.Add(op);
-            return _registers[node.Id] = (uint)Operations.Count;
+            return null;
         }
     }
 
