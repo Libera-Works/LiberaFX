@@ -46,7 +46,8 @@ class World:
         self.folder, self.tools = folder, tools
         self.repo, self.root, self.batch = folder / 'repo', folder / 'ci', folder / 'batch'
         self.variables = {'LIBERAFX_CI_ROOT': None, 'GIT_DIR': None, 'GIT_WORK_TREE': None, 'GIT_INDEX_FILE': None,
-                          'LIBERAFX_LOCK_DIR': str(folder / 'locks'), 'LIBERAFX_LOCK_WAIT_LOG': None}
+                          'LIBERAFX_LOCK_DIR': str(folder / 'locks'), 'LIBERAFX_LOCK_WAIT_LOG': None,
+                          'LIBERAFX_MEASURE_PROGRAMS': 'none', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.1'}
         self.runners: list[subprocess.Popen] = []
         self.repo.mkdir(parents=True)
         self.root.mkdir()
@@ -702,8 +703,10 @@ def no_runner_held_timing(world: World) -> None:
     command = ['--prepare', sys.executable, '-c', "open('made.txt', 'w')", '--run', sys.executable, '-c', look, '--run', '--note', 'a b']
     good = re.search(r'Timing (\d+)', world.good('measure', '--commit', BATCH, *command))[1]
     bad = re.search(r'Timing (\d+)', world.good('measure', '--commit', BATCH, '--run', sys.executable, '-c', 'raise SystemExit(7)'))[1]
+    loud = re.search(r'Timing (\d+)', world.good('measure', '--commit', BATCH, '--run', sys.executable, '-c', 'raise SystemExit(76)'))[1]
     world.run_once()
-    world.is_state(passed=good, failed=bad)
+    world.is_state(passed=good, failed=(bad, loud))
+    check(world.result(loud)['headline'].startswith('NOT QUIET'), f"a disturbed timing says so: {world.result(loud)['headline']}")
     check('lock: True' in ' '.join(world.result(good)['excerpt']), f"a timing runs after its build, under the measure lock: {world.result(good)['excerpt']}")
     check(world.result(bad)['headline'].endswith('ended with 7'), 'the exit code is told')
 

@@ -81,7 +81,8 @@ class Bench:
 
         def start(command: list[str], **options) -> subprocess.Popen:
             return real_start([sys.executable, str(self.fake), str(self.calls_folder), *command], **options)
-        settings = {'LIBERAFX_LOCK_DIR': str(self.folder / 'locks'), 'LIBERAFX_TEST_TIMINGS': str(self.folder / 'timings'),
+        settings = {'LIBERAFX_LOCK_DIR': str(self.folder / 'locks'), 'LIBERAFX_MEASURE_PROGRAMS': 'none', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.1',
+                    'LIBERAFX_TEST_TIMINGS': str(self.folder / 'timings'),
                     'LIBERAFX_REQUIRE_NO_SKIPS': '', 'LIBERAFX_TEST_CAPTURES': '', **variables}
         with (mock.patch.object(engine_run, 'start', start), mock.patch.object(engine_run, 'open_output', lambda: None),
               mock.patch.dict(os.environ, settings), mock.patch.object(sys, 'argv', [self.script, *map(str, arguments)]),

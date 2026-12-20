@@ -58,7 +58,7 @@ import re
 import sys
 from pathlib import Path
 
-from liberatools import engine_lock, engine_run, paths, suite_run, test_names, test_selection
+from liberatools import engine_lock, engine_run, paths, processes, suite_run, test_names, test_selection
 from liberatools.suite_run import say, slashes
 from liberatools.test_names import KIND_SUITES
 from liberatools.test_selection import FeatureGraph, ImpactMap, Request, Selection, unique
@@ -258,4 +258,5 @@ def main() -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    with processes.children_end_with_me():
+        sys.exit(main())

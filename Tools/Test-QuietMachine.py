@@ -1,0 +1,184 @@
+"""Checks that a timing does not run beside an engine nobody knows of (Tools/liberatools/quiet.py), and that a runner that is
+killed leaves none. The engine is a copy of Python under another name; the lock folder is private."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from liberatools import engine_lock, files, paths, processes, quiet
+
+TOOLS = Path(__file__).resolve().parent
+SCRIPTS = paths.REPOSITORY / '.agents/skills/liberafx-local-test-suites/scripts'
+LOCK = [sys.executable, str(TOOLS / 'Invoke-WithEngineLock.py'), '--engine', 'measure', '--purpose', 'test', '--']
+# What takes an engine lock and starts engines. The Unreal packaging: Test-UnrealShippedPlugin.py.
+RUNNERS = [SCRIPTS / 'run-godot-smokes.py', SCRIPTS / 'run-unity-verifications.py', SCRIPTS / 'run-ue-tests.py', SCRIPTS / 'run-dotnet-suites.py',
+           SCRIPTS / 'stage-unity.py', TOOLS / 'Select-Tests.py', TOOLS / 'Invoke-WithEngineLock.py']
+SLEEP = 'import time; time.sleep(120)'
+failures: list[str] = []
+made: list[int] = []
+
+
+def check(condition, message: str) -> None:
+    if not condition:
+        failures.append(message)
+
+
+def program(folder: Path, name: str) -> str:
+    """Python as a program of this name."""
+    source = Path(getattr(sys, '_base_executable', sys.executable)).resolve()
+    target = folder / processes.program_name(name)
+    shutil.copy(source, target)
+    for library in source.parent.glob('*.dll'):
+        shutil.copy(library, folder)
+    return str(target)
+
+
+def start(*command: str) -> subprocess.Popen:
+    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **processes.hidden_window())
+    made.append(process.pid)
+    return process
+
+
+def measure(*command: str, **variables: str) -> tuple[int, str]:
+    done = subprocess.run([*LOCK, *command], capture_output=True, text=True, encoding='utf-8', errors='replace',
+                          env={**os.environ, 'PYTHONIOENCODING': 'utf-8', **variables})
+    return done.returncode, done.stdout + done.stderr
+
+
+def strays(engine: str, folder: Path) -> None:
+    process = start(engine, '-c', SLEEP, '--path', 'C:/my projects/Smokes')
+    found = [stray for stray in quiet.strays(set()) if stray.pid == process.pid]
+    check(len(found) == 1, f'the engine is found: {found}')
+    if found:
+        check(re.search(rf'FakeEngine.* \(process {process.pid}, since \d{{4}}-\d\d-\d\d .*, parent {os.getpid()} .*\): C:/my', str(found[0])), f'it is described: {found[0]}')
+    check(not quiet.strays({os.getpid()}), 'what a lock holder started is none')
+
+    ran = folder / 'ran'
+    code, text = measure(sys.executable, '-c', f'open({str(ran)!r}, "w")', LIBERAFX_MEASURE_STRAY_MINUTES='0')
+    check(code == quiet.NOT_STARTED and not ran.exists(), f'nothing is measured beside it ({code}): {text}')
+    check(f'process {process.pid}' in text and 'not quiet' in text, f'and it is named: {text}')
+    check(process.poll() is None, 'it is never ended')
+    check(not list(engine_lock.lock_folder().glob('*.lock')), 'the lock is free again')
+    # It ends while the measurement waits.
+    waiting = subprocess.Popen([*LOCK, sys.executable, '-c', f'open({str(ran)!r}, "w")'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8')
+    for line in waiting.stdout:
+        if 'waiting for it to end' in line:
+            process.kill()
+            process.wait()
+            break
+    text = waiting.communicate(timeout=60)[0]
+    check(waiting.returncode == 0 and ran.exists() and 'the machine is quiet' in text, f'it runs once the engine has ended: {text}')
+    check(text.count('The rest of the machine') == 2, f'the load is told before and after: {text}')
+
+
+def disturbed(engine: str, folder: Path) -> None:
+    """An engine that the measured command itself leaves behind."""
+    ids = folder / 'left'
+    leave = ('import pathlib, subprocess, sys; none = subprocess.DEVNULL\n'
+             'pathlib.Path(sys.argv[1]).write_text(str(subprocess.Popen(sys.argv[3:], stdin=none, stdout=none, stderr=none).pid)); sys.exit(int(sys.argv[2]))')
+    for own, expected in (('0', quiet.DISTURBED), ('7', 7)):
+        code, text = measure(sys.executable, '-c', leave, str(ids), own, engine, '-c', SLEEP)
+        pid = int(ids.read_text())
+        made.append(pid)
+        check(code == expected, f'a command that ends with {own} beside an engine gives {expected}, not {code}: {text}')
+        check('NOT QUIET' in text and f'process {pid}' in text, f'the engine is named: {text}')
+        check(processes.is_running(pid), 'it is never ended')
+        processes.stop(pid)
+        processes.wait_gone(pid, 5)
+    check(measure(sys.executable, '-c', 'pass')[0] == 0, 'a quiet measurement ends with 0')
+
+
+def compilers(engine: str) -> None:
+    """A build server without work is no disturbance."""
+    kept, only = quiet.COMPILERS, os.environ.pop('LIBERAFX_MEASURE_PROGRAMS')
+    quiet.COMPILERS = only
+    try:
+        idle, busy = start(engine, '-c', SLEEP), start(engine, '-c', 'while True: pass')
+        time.sleep(1)
+        found = {stray.pid for stray in quiet.strays(set())}
+        check(busy.pid in found and idle.pid not in found, f'only the one at work counts: {found}, idle {idle.pid}, busy {busy.pid}')
+        load = quiet.load(1)
+        check(load.cpu >= 0.5 * 100 / (os.cpu_count() or 1) and load.cpu <= 100.5, f'its load is seen: {load}')
+        check(load.gpu is None or 0 <= load.gpu <= 101, f'the GPU load is a percentage: {load}')
+        for process in (idle, busy):
+            process.kill()
+            process.wait()
+    finally:
+        quiet.COMPILERS = kept
+        os.environ['LIBERAFX_MEASURE_PROGRAMS'] = only
+    check(quiet.Load(6, 0, []).high and quiet.Load(0, 6, []).high and not quiet.Load(1, None, []).high, 'the limits')
+
+
+# The real script, up to where it reads its options: there it starts an engine that starts a helper, and a server others share.
+RUN = '''
+import argparse, json, os, pathlib, runpy, subprocess, sys, time
+script, tools, ids, engine, server, sleep = sys.argv[1:]
+def go(*_, **__):
+    quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    helper = f"import subprocess, sys, pathlib; p = subprocess.Popen([sys.executable, '-c', {sleep!r}]); pathlib.Path({ids + '.helper'!r}).write_text(str(p.pid)); p.wait()"
+    started = [subprocess.Popen([engine, '-c', helper], **quiet).pid, subprocess.Popen([server, '-c', sleep], **quiet).pid]
+    while not (pathlib.Path(ids + '.helper').exists() and pathlib.Path(ids + '.helper').read_text()): time.sleep(0.05)
+    pathlib.Path(ids + '.new').write_text(json.dumps([*started, int(pathlib.Path(ids + '.helper').read_text())]))
+    os.rename(ids + '.new', ids)
+    time.sleep(120)
+sys.path[:0] = [os.path.dirname(script), tools]
+from liberatools import engine_run
+argparse.ArgumentParser.parse_args = engine_run.open_output = go
+sys.argv = [script]
+runpy.run_path(script, run_name='__main__')
+'''
+
+
+def killed_runners(engine: str, server: str, folder: Path) -> None:
+    for script in RUNNERS:
+        ids = folder / script.stem
+        run = subprocess.Popen([sys.executable, '-c', RUN, str(script), str(TOOLS), str(ids), engine, server, SLEEP], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        deadline = time.monotonic() + 30
+        while not ids.exists() and run.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+        run.terminate()   # on Windows at once, with no chance to clean up
+        said = run.communicate(timeout=30)[1].decode(errors='replace')
+        if not ids.exists():
+            failures.append(f'{script.name} did not get to its options: {said[-600:]}')
+            continue
+        main, shared, helper = json.loads(ids.read_text())
+        made.extend((main, shared, helper))
+        if processes.WINDOWS:   # elsewhere only what waits for a child can stop it, and this one waits for nothing
+            check(processes.wait_gone(main, 5) and processes.wait_gone(helper, 5), f'{script.name}, killed, leaves its engine running')
+            check(processes.is_running(shared), f'{script.name}, killed, takes a server along that others use')
+        for pid in (main, helper, shared):
+            processes.stop(pid)
+
+
+def main() -> int:
+    work = Path(tempfile.mkdtemp(prefix='quiet-', dir=paths.scratch_root())).resolve()
+    for name in [name for name in os.environ if name.startswith(('LIBERAFX_ENGINE_LOCK_OWNER', 'LIBERAFX_MEASURE_'))]:
+        del os.environ[name]
+    os.environ |= {'LIBERAFX_LOCK_DIR': str(work / 'locks'), 'LIBERAFX_MEASURE_PROGRAMS': 'fakeengine', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.5',
+                   'PYTHONHOME': sys.base_prefix}
+    (work / 'locks').mkdir()
+    try:
+        engine, server = program(work, 'FakeEngine'), program(work, 'zenserver')
+        strays(engine, work)
+        disturbed(engine, work)
+        compilers(engine)
+        killed_runners(engine, server, work)
+    finally:
+        for pid in made:
+            processes.stop(pid)
+        for pid in made:
+            processes.wait_gone(pid, 5)
+        files.remove_tree(work, ignore_errors=True)
+    for failure in failures:
+        print(f'FAIL: {failure}')
+    print('A measurement notices engines outside the locks, and a killed runner leaves none.' if not failures else f'{len(failures)} check(s) failed.')
+    return 1 if failures else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

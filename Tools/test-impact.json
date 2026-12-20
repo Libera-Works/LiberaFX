@@ -102,6 +102,7 @@
         { "run": ["{python}", "Tools/Test-EngineLock.py"] },
         { "run": ["{python}", "Tools/Test-EngineLockCancel.py"] },
         { "run": ["{python}", "Tools/Test-EngineLockSlots.py"] },
+        { "run": ["{python}", "Tools/Test-QuietMachine.py"] },
         { "run": ["{python}", "Tools/Test-CrashDialogs.py"] },
         { "run": ["{python}", "Tools/Test-UeAutomationLog.py"] },
         { "run": ["{python}", "Tools/Test-TestCaptures.py"] },

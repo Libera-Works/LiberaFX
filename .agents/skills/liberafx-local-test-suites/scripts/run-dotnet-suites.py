@@ -226,4 +226,5 @@ def main() -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    with processes.children_end_with_me():
+        sys.exit(main())

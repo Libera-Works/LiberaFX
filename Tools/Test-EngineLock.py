@@ -140,7 +140,8 @@ def main() -> int:
     for variable in [name for name in os.environ if name.upper().startswith(('LIBERAFX_ENGINE_LOCK_', 'LIBERAFX_ENGINE_SLOTS', 'LIBERAFX_LOCK_', 'LIBERAFX_MEASURE_'))]:
         del os.environ[variable]
     folder = Path(tempfile.mkdtemp(prefix='liberafx-lock-', dir=paths.scratch_root()))
-    os.environ['LIBERAFX_LOCK_DIR'] = str(folder)
+    # Other people's engines are Test-QuietMachine.py's subject.
+    os.environ |= {'LIBERAFX_LOCK_DIR': str(folder), 'LIBERAFX_MEASURE_PROGRAMS': 'none', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.1'}
     other = subprocess.Popen(OTHER, **processes.hidden_window())
     try:
         systems()

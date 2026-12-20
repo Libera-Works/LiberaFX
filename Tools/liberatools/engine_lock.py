@@ -42,7 +42,7 @@ import socket
 import time
 from pathlib import Path
 
-from . import paths, processes
+from . import paths, processes, quiet
 
 ENGINES = ('unreal', 'unity', 'godot')
 DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1}
@@ -55,6 +55,10 @@ _sleep = time.sleep
 
 class LockTimeout(Exception):
     """The lock did not come free in time. The local CI looks for the messages: such a run says nothing about the code."""
+
+
+class NotQuiet(LockTimeout):
+    """The measuring lock was free, but an engine that asked for no lock went on running."""
 
 
 class OwnerGone(Exception):
@@ -178,6 +182,11 @@ def _iso(moment: datetime.datetime) -> str:
     return moment.isoformat(timespec='microseconds').replace('+00:00', 'Z')
 
 
+def holder_ids() -> set[int]:
+    """Every process that holds a lock of any kind: what they started is accounted for."""
+    return {holder['pid'] for path in lock_files() if holder_alive(holder := read_lock(path))}
+
+
 def _describe(holder: dict | None) -> str:
     return f"process {holder['pid']}, {holder.get('purpose')}" if holder else 'an unreadable lock file'
 
@@ -195,6 +204,7 @@ class EngineLocks:
         self._slots: dict[str, list[int]] = {}
         self._variables: dict[str, str | None] = {}   # the owner variables before this process took the lock
         self._last_report = float('-inf')
+        self.disturbed: list[quiet.Stray] = []        # engines outside every lock when this process stopped measuring
 
     # --- Who holds what --------------------------------------------------------------------------------------
     def _is_own(self, holder: dict | None) -> bool:
@@ -295,6 +305,8 @@ class EngineLocks:
         self._slots[name] = taken
         if holder == self.pid:
             _write_wait(name, purpose, _now() - begin)
+            if name == 'measure':
+                self._show_load('at the start')
         return holder
 
     def _take(self, name: str, purpose: str, begin: float, deadline: float, timeout_minutes: float, exclusive: bool, taken: list[int],
@@ -433,7 +445,23 @@ class EngineLocks:
         they did not within the drain time (never with keep)."""
         begin = _now()
         self._last_report = float('-inf')
-        while others := self._other_jobs():
+        alone_since = None
+        while True:
+            others = self._other_jobs()
+            if not others:
+                found = quiet.strays(holder_ids() | {self.pid, os.getpid()})
+                if not found:
+                    break
+                alone_since = _now() if alone_since is None else alone_since
+                whom = '; '.join(map(str, found))
+                # Nobody can be made to end them, so the lock is not held for long: every engine job waits behind it.
+                if _now() - alone_since >= _number('LIBERAFX_MEASURE_STRAY_MINUTES', 5) * 60 or _now() > deadline:
+                    self._restore_variable('measure')
+                    raise NotQuiet(f'Not measured: the machine is not quiet. Outside every engine lock: {whom}. End it if it is yours; this tool never does.')
+                self._report(f'Measuring lock: the machine is not quiet, outside every engine lock: {whom}; waiting for it to end ...')
+                self._check_owner()
+                _sleep(5)
+                continue
             whom = '; '.join(others)
             if _now() > deadline:
                 self._restore_variable('measure')
@@ -447,6 +475,23 @@ class EngineLocks:
             _sleep(5)
         self.say('Measuring lock: the machine is quiet.')
         return True
+
+    def _show_load(self, when: str) -> None:
+        load = quiet.load()
+        self.say(f'The rest of the machine {when}: {load}')
+        if load.high:
+            self.say(f'WARNING: others use the machine {when} (above CPU {quiet.CPU_LIMIT:g} % or GPU {quiet.GPU_LIMIT:g} %); the numbers may be off.')
+
+    def _check_end(self) -> None:
+        """The command has ended and every engine job still waits, so each engine there now ran beside it, or was left by it."""
+        holders = holder_ids() - {self.pid}
+        self.disturbed = quiet.strays(holders)
+        if self.disturbed:   # what the command started may be just about to end
+            _sleep(3)
+            self.disturbed = quiet.strays(holders)
+        for stray in self.disturbed:
+            self.say(f'NOT QUIET: outside every engine lock when the measurement ended: {stray}')
+        self._show_load('at the end')
 
     def _report(self, text: str) -> None:
         if _now() - self._last_report >= 60:
@@ -471,6 +516,11 @@ class EngineLocks:
 
     def _release(self, name: str, slots: list[int]) -> None:
         own = [slot for slot in slots if self._is_own(read_lock(slot_path(name, slot)))]
+        if own and name == 'measure':
+            try:
+                self._check_end()
+            except Exception as error:   # the lock is given back whatever happens
+                self.say(f'WARNING: whether the machine was quiet could not be checked: {error!r}')
         self._give_back(name, own.copy())
         if name in self._variables:
             self._restore_variable(name)

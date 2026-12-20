@@ -11,7 +11,7 @@ import time
 import traceback
 from pathlib import Path
 
-from .. import processes
+from .. import processes, quiet
 from . import build, git, isolate, landing, store, tests
 from .git import Candidate, Tip
 from .isolate import RunFolder
@@ -239,7 +239,9 @@ def _measure(ci: Ci, request: dict, folder: RunFolder) -> None:
         log = step / 'measure.log'
         code = tests.run_program(ci, [*lock, '--engine', 'measure', '--purpose', f'local CI timing {name}', '--', *command], log, variables)
     lines = tests.tail(log, f'{log}.err', count=40)
-    store.close_request(ci, name, 'failed' if code else 'passed', f'the command ended with {code}' if code else 'measured alone, under the measure lock',
+    says = {0: 'measured alone, under the measure lock', quiet.NOT_STARTED: 'not measured: an engine ran outside every lock (its process is in the log)',
+            quiet.DISTURBED: 'NOT QUIET: an engine ran outside every lock beside the measurement (its process is in the log); measure again'}
+    store.close_request(ci, name, 'failed' if code else 'passed', says.get(code, f'the command ended with {code}'),
                         {'run': folder.name, 'logs': str(step), 'excerpt': lines})
 
 

@@ -6,6 +6,7 @@ import ctypes
 import dataclasses
 import datetime
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -46,6 +47,28 @@ def names() -> dict[int, str]:
 def cpu_seconds(pid: int) -> float:
     """The processor time the process has used so far, 0 when it is gone."""
     return _windows_cpu(pid) if WINDOWS else _mac_cpu(pid) if MAC else _linux_cpu(pid)
+
+
+def command_line(pid: int) -> str:
+    """'' when the process is gone or does not let us see it."""
+    if WINDOWS:
+        return _windows_command(pid)
+    try:
+        return _mac_ps('-ww', '-o', 'command=', '-p', str(pid)).strip() if MAC else \
+            Path(f'/proc/{pid}/cmdline').read_bytes().replace(b'\0', b' ').decode('utf-8', errors='replace').strip()
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+# Programs that one run starts and others then use as well: Unity's licences, Unreal's shared data cache and trace server, the
+# servers of the compilers. They end by themselves when nobody needs them.
+_SHARED = r'unity\.licensing\.client|zenserver|unrealtraceserver|vbcscompiler|mspdbsrv'
+
+
+def is_shared(pid: int, name: str) -> bool:
+    program = name.lower().removesuffix('.exe')
+    return bool(re.fullmatch(_SHARED, program)) or program in ('msbuild', 'dotnet') and bool(
+        re.search(r'[/-]nodemode|vbcscompiler\.dll|rzc\.dll', command_line(pid), re.IGNORECASE))
 
 
 @dataclasses.dataclass
@@ -100,8 +123,8 @@ def stop_tree(root: int, keep: tuple[str, ...] = ()) -> None:
 def children_end_with_me() -> Iterator[None]:
     """Inside, whatever ends this process also ends everything it started: an engine lock is free as soon as its holder is gone, and a
     build that runs on would disturb the next holder. Windows: also when this process is killed at once (a job object). Elsewhere
-    when it is asked to end (SIGTERM); SIGKILL leaves the children. What is still there at the normal end stays, as it may be a
-    server that other builds share."""
+    when it is asked to end (SIGTERM); SIGKILL leaves the children, and the measuring lock finds them (quiet.py). Programs that
+    others use too (is_shared) go on, and what is still there at the normal end stays."""
     if WINDOWS:
         with _windows_job():
             yield
@@ -158,8 +181,22 @@ def _kernel32():
     return api
 
 
+def _job_api():
+    from ctypes import wintypes
+    api = _kernel32()
+    api.CreateJobObjectW.restype = api.GetCurrentProcess.restype = wintypes.HANDLE
+    api.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    api.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    api.QueryInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p]
+    api.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    return api
+
+
 @contextlib.contextmanager
 def _windows_job() -> Iterator[None]:
+    """A job object knows every process that was started below this one, also below one that has ended. It can end them all, but then
+    those too that others use. So a small process of its own (_guard) holds the job and picks, as soon as this one is gone: the
+    system closes its input then, however this process ends."""
     from ctypes import wintypes
 
     class Limits(ctypes.Structure):   # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
@@ -167,24 +204,80 @@ def _windows_job() -> Iterator[None]:
                     ('min_set', ctypes.c_size_t), ('max_set', ctypes.c_size_t), ('active', wintypes.DWORD), ('affinity', ctypes.c_size_t),
                     ('priority', wintypes.DWORD), ('scheduling', wintypes.DWORD), ('io', ctypes.c_ulonglong * 6),
                     ('process_memory', ctypes.c_size_t), ('job_memory', ctypes.c_size_t), ('peak_process', ctypes.c_size_t), ('peak_job', ctypes.c_size_t)]
-    api = _kernel32()
-    api.CreateJobObjectW.restype = api.GetCurrentProcess.restype = wintypes.HANDLE
-    api.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
-    api.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
-    api.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
-    extended_limits, breakaway_ok, kill_on_close = 9, 0x800, 0x2000   # mspdbsrv.exe, which all builds share, breaks away
+    api = _job_api()
     job = api.CreateJobObjectW(None, None)
-
-    def limit(flags: int) -> bool:
-        limits = Limits(flags=flags)
-        return api.SetInformationJobObject(job, extended_limits, ctypes.byref(limits), ctypes.sizeof(limits))
-    if not job or not limit(breakaway_ok | kill_on_close) or not api.AssignProcessToJobObject(job, api.GetCurrentProcess()):
+    limits = Limits(flags=0x800)   # breakaway ok: mspdbsrv.exe, which all builds share, leaves by itself
+    if not job or not api.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
         raise ctypes.WinError(ctypes.get_last_error())
+    os.set_handle_inheritable(job, True)
+    hidden = hidden_window()
+    hidden['startupinfo'].lpAttributeList = {'handle_list': [job]}
+    # Started before this process joins the job, so that it is not in it.
+    guard = subprocess.Popen([sys.executable, '-I', str(Path(__file__).resolve()), '--guard', str(int(job))], stdin=subprocess.PIPE,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **hidden)
+    os.set_handle_inheritable(job, False)
     try:
-        yield   # the system closes the handle when this process ends, and the job's processes end with it
+        if not api.AssignProcessToJobObject(job, api.GetCurrentProcess()):
+            raise ctypes.WinError(ctypes.get_last_error())
+        yield
     finally:
-        limit(breakaway_ok)
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            guard.communicate(_DONE, 10)
         api.CloseHandle(job)
+
+
+_DONE = b'done'
+
+
+def _guard(job: int) -> None:
+    from ctypes import wintypes
+
+    class Members(ctypes.Structure):   # JOBOBJECT_BASIC_PROCESS_ID_LIST
+        _fields_ = [('assigned', wintypes.DWORD), ('listed', wintypes.DWORD), ('ids', ctypes.c_size_t * 4096)]
+    if sys.stdin.buffer.read() == _DONE:
+        return
+    api = _job_api()
+    for _ in range(100):   # until nobody who was about to start another one is left
+        members = Members()
+        if not api.QueryInformationJobObject(job, 3, ctypes.byref(members), ctypes.sizeof(members), None):
+            return
+        called, above = names(), parents()
+        inside = {pid for pid in members.ids[:members.listed] if pid in called and is_running(pid)}
+
+        def stays(pid: int) -> bool:
+            seen: set[int] = set()
+            while pid in inside and pid not in seen:
+                if is_shared(pid, called[pid]):
+                    return True
+                seen.add(pid)
+                pid = above[pid]
+            return False
+        ending = [pid for pid in inside if not stays(pid)]
+        if not ending:
+            return
+        for pid in ending:
+            stop(pid)
+        time.sleep(0.05)
+
+
+def _windows_command(pid: int) -> str:
+    from ctypes import wintypes
+
+    class Text(ctypes.Structure):   # UNICODE_STRING, in front of its text
+        _fields_ = [('length', wintypes.USHORT), ('room', wintypes.USHORT), ('text', ctypes.c_void_p)]
+    api, native = _kernel32(), ctypes.WinDLL('ntdll')
+    native.NtQueryInformationProcess.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.ULONG, ctypes.c_void_p]
+    handle = api.OpenProcess(0x1000, False, pid)   # query limited information
+    if not handle:
+        return ''
+    try:
+        buffer = ctypes.create_string_buffer(0x10000 + ctypes.sizeof(Text))
+        if native.NtQueryInformationProcess(handle, 60, buffer, ctypes.sizeof(buffer), None):   # ProcessCommandLineInformation
+            return ''
+        found = Text.from_buffer(buffer)
+        return ctypes.wstring_at(found.text, found.length // 2) if found.text else ''
+    finally:
+        api.CloseHandle(handle)
 
 
 def _windows_start(pid: int) -> float | None:
@@ -374,3 +467,7 @@ def _mac_machine_memory() -> MachineMemory:
 def _mac_list() -> dict[int, tuple[int, str]]:
     rows = (line.split(maxsplit=2) for line in _mac_ps('-axo', 'pid=,ppid=,comm=').splitlines())
     return {int(row[0]): (int(row[1]), Path(row[2]).name) for row in rows if len(row) == 3}
+
+
+if __name__ == '__main__' and sys.argv[1:2] == ['--guard']:
+    _guard(int(sys.argv[2]))

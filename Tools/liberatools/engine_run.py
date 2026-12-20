@@ -115,6 +115,14 @@ def wait(process: subprocess.Popen, seconds: float, watch: Callable[[], str] | N
     """Waits for the process to end, at most seconds (0 = no limit). watch is asked every second and ends the run with the
     reason it returns. at_timeout is asked before the processes are stopped and may name a better reason than 'timeout'."""
     deadline = time.monotonic() + seconds if seconds > 0 else float('inf')
+    try:
+        return _wait(process, deadline, watch, at_timeout)
+    except BaseException:   # Ctrl+C, or asked to end: it must not go on without the lock
+        processes.stop_tree(process.pid)
+        raise
+
+
+def _wait(process: subprocess.Popen, deadline: float, watch: Callable[[], str] | None, at_timeout: Callable[[], str] | None) -> Exit:
     while True:
         try:
             return Exit(signed(process.wait(min(1.0, max(0.0, deadline - time.monotonic())))))

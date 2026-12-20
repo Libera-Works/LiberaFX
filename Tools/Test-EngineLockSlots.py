@@ -205,7 +205,8 @@ class Case:
         command = self.command(name, lock, **what)
         environment = {key: value for key, value in os.environ.items()   # the machine's own settings must not reach the test
                        if not key.upper().startswith(('LIBERAFX_ENGINE_LOCK_', 'LIBERAFX_MEASURE_', 'LIBERAFX_LOCK_WAIT_LOG'))}
-        environment |= {'LIBERAFX_LOCK_DIR': str(self.folder), 'LIBERAFX_ENGINE_SLOTS': 'unity=2,unreal=1,godot=1'}
+        environment |= {'LIBERAFX_LOCK_DIR': str(self.folder), 'LIBERAFX_ENGINE_SLOTS': 'unity=2,unreal=1,godot=1',
+                        'LIBERAFX_MEASURE_PROGRAMS': 'none', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.1'}
         with open(self.markers / f'{name}.out', 'wb') as out, open(self.markers / f'{name}.err', 'wb') as err:
             self.running[name] = subprocess.Popen(command, stdout=out, stderr=err, env=environment, **processes.hidden_window())
 

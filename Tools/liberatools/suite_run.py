@@ -209,10 +209,14 @@ class SuiteRun:
                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         except OSError as error:
             raise StepFailed(f'[{suite}] {command[0]} did not start: {error}') from error
-        for line in process.stdout:
-            lines.append(decoded(line))
-            say(lines[-1])
-        code, output = engine_run.signed(process.wait()), '\n'.join(lines)
+        try:
+            for line in process.stdout:
+                lines.append(decoded(line))
+                say(lines[-1])
+            code, output = engine_run.signed(process.wait()), '\n'.join(lines)
+        except BaseException:   # Ctrl+C, or asked to end
+            processes.stop_tree(process.pid)
+            raise
         self.left_out += [f'{skip.test} {{{skip.condition}}}' for skip in test_skips.find_skips(lines, suite)]
         if code == 77:
             raise StepSkipped

@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import engine_lock, engine_run, files, unity_project, unity_template
+from liberatools import engine_lock, engine_run, files, processes, unity_project, unity_template
 
 
 def main() -> int:
@@ -37,4 +37,5 @@ def main() -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    with processes.children_end_with_me():
+        sys.exit(main())

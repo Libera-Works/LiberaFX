@@ -10,14 +10,16 @@ The command is an argument list, never a shell text. --then starts another comma
 ended with 0. The exit code is that of the last command that ran. --exclusive takes every slot. --engine measure takes the
 quiet-machine lock for timings: it waits until no other engine or build job runs and keeps new ones out while the command
 runs. If running jobs have not ended after LIBERAFX_MEASURE_DRAIN_MINUTES (default 5), it gives the lock back so queued
-jobs run, and tries again later. Where the locks live and how stale ones are removed: Tools/liberatools/engine_lock.py."""
+jobs run, and tries again later. An engine, or a compiler at work, that asked for no lock is waited for as well, for
+LIBERAFX_MEASURE_STRAY_MINUTES (default 5); then nothing is measured (exit code 75). One that is there when the command has
+ended makes the exit code 76: do not trust the numbers. The load of the machine before and after is printed. Where the locks live and how stale ones are removed: Tools/liberatools/engine_lock.py."""
 import argparse
 import os
 import shutil
 import subprocess
 import sys
 
-from liberatools import engine_lock
+from liberatools import engine_lock, processes, quiet
 
 
 def show_status(engine: str) -> None:
@@ -68,18 +70,23 @@ def main() -> int:
         parser.error('Give the engine whose lock to take with --engine unreal|unity|godot|measure.')
     if not all(commands):
         parser.error('Give the command to run after "--" (and after every "--then").')
+    locks, code = engine_lock.EngineLocks(), 0
     try:
-        with engine_lock.EngineLocks().held(options.engine, options.purpose or ' '.join(commands[0]),
-                                            timeout_minutes=options.timeout_minutes, exclusive=options.exclusive):
+        with locks.held(options.engine, options.purpose or ' '.join(commands[0]),
+                        timeout_minutes=options.timeout_minutes, exclusive=options.exclusive):
             for command in commands:
                 code = run(command)
                 if code:
                     break
-            return code
+        return code or (quiet.DISTURBED if locks.disturbed else 0)
+    except engine_lock.NotQuiet as error:
+        print(error, file=sys.stderr)
+        return quiet.NOT_STARTED
     except engine_lock.LockTimeout as error:
         print(error, file=sys.stderr)
         return 1
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    with processes.children_end_with_me():
+        sys.exit(main())

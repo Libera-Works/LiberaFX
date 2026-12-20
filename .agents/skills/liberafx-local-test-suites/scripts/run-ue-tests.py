@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import crash_dialogs, engine_lock, engine_run, files, memory_watch, processes, test_captures, test_skips, ue_automation_log
+from liberatools import crash_dialogs, engine_lock, engine_run, files, memory_watch, processes, quiet, test_captures, test_skips, ue_automation_log
 from liberatools.engine_run import Exit
 
 DEFAULT_ENGINE = 'C:/Program Files/Epic Games/UE_5.9' if processes.WINDOWS else None
@@ -240,13 +240,18 @@ def main() -> int:
         if 'benchmark' in options.filter.lower() and not options.not_timing:
             locks.enter('measure', f'Unreal benchmarks ({options.filter})')
         with locks.held('unreal', 'Unreal automation run'):
-            return run_all(options)
+            code = run_all(options)
+    except engine_lock.NotQuiet as error:
+        print(error, file=sys.stderr)
+        return quiet.NOT_STARTED
     except (OSError, engine_lock.LockTimeout) as error:
         print(error, file=sys.stderr)
         return 1
     finally:
         locks.exit('measure')
+    return code or (quiet.DISTURBED if locks.disturbed else 0)
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    with processes.children_end_with_me():
+        sys.exit(main())
