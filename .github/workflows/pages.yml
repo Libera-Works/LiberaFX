@@ -157,7 +157,7 @@ jobs:
             # Editor screenshots come in -en / -ja pairs; each language links its own.
             shot=en; [ "$lang" = ja/ ] && shot=ja
             grep -q "images/editor/workspace-$shot.png" "$out/${lang}editor-reference.html"
-            grep -q "images/editor/new-document-$shot.png" "$out/${lang}editor-reference.html"
+            grep -q "images/editor/new-document-$shot.png" "$out/${lang}getting-started.html"
             grep -q 'id="category-values"' "$out/${lang}node-reference.html"
             grep -q 'id="node-sequence"' "$out/${lang}node-reference.html"
             grep -q 'id="standard-modules"' "$out/${lang}node-reference.html"
