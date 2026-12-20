@@ -32,6 +32,15 @@ internal static partial class WorldFieldTests
         Require(plasmaTable.Fields[plasmaTable.Find(ParticleSamples.PlasmaHand)].Kind == WorldFieldKind.CollectExternal && plasmaTable.Fields[arcs].Memory,
             "The plasma ball reads the Hand and remembers its sparks.");
 
+        // GpuRibbonDust: every ribbon passes the path's third knot at 2 s (u = 0.2, where the bundle is thin), so Near is strong
+        // there at 3 s, not yet at 1 s and no longer at 8 s, when the Trails have left. The ribbons fit a Derived Field's 4,096 points.
+        var dust = ParticleSamples.Create(ParticleSamples.RibbonDustName);
+        GraphValidator.ValidateDocument(dust);
+        double Near(double seconds) => LiberaFx.Services.Bake.FieldSampler.Sample(dust, "Near", seconds, [-1.5, 5.6, 1], PreviewNativeLibrary.ResolveLibraryPath())[3];
+        var (early, passing, gone) = (Near(1), Near(3), Near(8));
+        Require(early == 0 && passing > .8 && gone == 0, $"The ribbons light the dust they pass: influence {early} → {passing} → {gone}.");
+        Require(ParticleSamples.RibbonDustRibbons * ParticleSamples.RibbonDustTrailPoints * 2 <= 4096, "The Derived Field reads all of the ribbons.");
+
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
         {

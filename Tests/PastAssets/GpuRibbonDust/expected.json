@@ -1,0 +1,141 @@
+{
+  "asset": "GpuRibbonDust",
+  "load": {
+    "problems": [],
+    "nodes": 71,
+    "connections": 60,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 273540,
+    "packageSha256": "421501772c03fbd0b7b648df2919c1674198b4ba92a7ab30fdaf63b206e75e36"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Ribbon heads",
+            "count": 18,
+            "min": [
+              -8.7132,
+              -6.8731,
+              2.0701
+            ],
+            "max": [
+              -5.4356,
+              -2.4686,
+              5.289
+            ],
+            "mean": [
+              -7.142,
+              -4.6231,
+              3.6918
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Ribbon heads",
+            "count": 18,
+            "min": [
+              -6.4833,
+              -2.4763,
+              2.5257
+            ],
+            "max": [
+              -3.1348,
+              0.066,
+              4.7523
+            ],
+            "mean": [
+              -4.3735,
+              -0.9125,
+              3.6271
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Ribbon heads",
+            "count": 18,
+            "min": [
+              -0.9612,
+              4.9964,
+              -0.8875
+            ],
+            "max": [
+              0.6138,
+              5.9845,
+              0.8064
+            ],
+            "mean": [
+              -0.1424,
+              5.5479,
+              0.161
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Ribbon heads",
+            "count": 18,
+            "min": [
+              5.6775,
+              -0.2766,
+              -5.7111
+            ],
+            "max": [
+              8.0412,
+              2.376,
+              -0.5403
+            ],
+            "mean": [
+              7.006,
+              0.9844,
+              -2.6347
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

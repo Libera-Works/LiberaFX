@@ -2303,6 +2303,8 @@
         "Services/Gpu/GpuWorldFieldBinding.cs",
         "Converter/Gpu/GpuWorldFields.cs",
         "Converter/Gpu/Fields/**",
+        "Services/Samples/ParticleSamples.GpuRibbonDust.cs",
+        "Assets/Samples/GpuRibbonDust.lfxproj",
         "Services/Samples/ParticleSamples.Fields.cs",
         "Services/Samples/ParticleSamples.FieldKinds.cs",
         "Services/Samples/ParticleSamples.ActorField.cs",

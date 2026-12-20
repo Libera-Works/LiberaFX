@@ -33,7 +33,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `cpu-particle-capacity` | real constraint | Capacity of each CPU Particle system: at most 1,000,000 particles, and at most 512 MiB at full capacity (the particle columns, plus a VM per particle for a Spawn or Update stage that does not run batched, plus neighbour, path and constraint data when used). A system over it does not start: the play call returns *InsufficientWork*. |
 | `cpu-particle-event-queue` | real constraint | The system's event queue capacity (memory only when the system has event outputs) |
 | `cpu-particle-signal-queue` | real constraint | The system's signal queue capacity (memory only when the system has signal inputs) |
-| `field-max-sources` | real constraint | Max Sources of the Field |
+| `field-max-sources` | real constraint | Max Sources of the Field; 4,096 points for a [Derived Field](fields.md) |
 | `particle-field-points` | real constraint | 65536 particles per Particle Field |
 | `gpu-point-set-points` | real constraint | 65536 points and 65536 segments per GPU Particle Points / Topology Points |
 | `event-points-per-frame` | real constraint | 4096 events per CPU particle system or constrained Point Set each frame (Event Points); later ones are dropped and counted |

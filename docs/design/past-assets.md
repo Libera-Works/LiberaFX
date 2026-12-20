@@ -43,6 +43,7 @@ Added later (each frozen at the commit that added the sample):
   topology ribbon sample by the Trail's `maxLength` field (info only).
 - 2026-12-15: `ReferenceLandingDust`, `ReferenceSplash`, `ReferenceAura` and `ReferenceBeam` (#163; the rest of the
   reference list, Effect Graph only: ground bounce with Collide Plane, a procedural Cylinder beam; frozen at f6a5b8fd).
+- 2026-12-20: `GpuRibbonDust` (a Derived Field of CPU Trails with Point spacing and Smoothing, read by GPU particles).
 - 2026-12-20: `DirectPetals` (#192; a Procedural Model with branches: Merge and Copy to Points, with a wired Bend).
 - 2026-12-20: `ReferenceToonFlame` (#343; a Masked Procedural Material, frozen at 486ccd2c).
 - 2026-12-20: `DirectTornado` (#192; two Sweeps with two curves and a wired End, an animated Noise, Masked materials and dust).
