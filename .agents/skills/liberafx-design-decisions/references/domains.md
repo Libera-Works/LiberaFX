@@ -8,6 +8,7 @@ The general rules for domains (one job each, connected only through explicit dat
 
 ## Field
 
+- **Small Field nodes, combined** (user, 2026-12-20, #350): a new ability comes as a small Field node that answers one thing, and Composite Field combines it with the others. Do not add one more output or mode to Derived Field until it does everything. First case: the velocity of a moving line is a Field node of its own, masked by the Derived Field's Influence (Composite, Multiply). Before adding a node, check whether the present ones can already do it when combined. *Why:* "a node that can do everything" is hard to understand, and a small node works for ribbons, ropes and cloth alike.
 - **No Field library files** (2026-12-06). System-provided category nodes (All Libera Particles / Draws / Ribbons / Fields / Fluids) merge every source loaded in the runtime, filtered by hierarchical tags on effects and nodes; no tag registry file. *Why:* effects placed anywhere should cooperate like actors (many actors feeding one central effect), without file and version management.
 - An effect may only use Fields added in its Field Graph. Fields are both published and collected. Start-of-frame snapshot.
 - **GPU → CPU read-back is opt-in only**: asynchronous, reduced on the GPU first, shown with a badge in the editor.

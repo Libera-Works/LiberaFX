@@ -10,6 +10,9 @@
 2. **Primitive は Publish Field を広げる。** ノード名を **Primitive Field** に変え、カプセル・Shell・Growth・Delay を足す（kind `WorldFieldPublishAttractor` はそのまま。プレリリースなので旧形式の読み込みは作らない）。
 3. **Composite の入力は Field Graph の中のワイヤ。** Field ノードの出力を Composite ノードの入力につなぐ（名前の参照ではない）。
 4. **順番:** Primitive → Composite → Procedural → Derived → Simulation。
+5. **小さなノードを組み合わせる（2026-12-20、#350）。** できることを増やすときは、1 つのことだけを答える小さな Field ノードを作り、Composite Field で組み合わせる。Derived Field などに出力やモードを足して「何でもできるノード」にしない。理由: わかりにくくなるのを防ぎ、リボンにもロープにも布にも同じノードを使えるようにするため。
+   - 例（リボンの速さで粒が流される）: 線の速度を答える Field（これから作る）× Derived Field の近さ → Composite Field の **Multiply** → 粒が Velocity を読む。
+   - 足す前に、今あるノードの組み合わせでできないかを先に確かめる。
 
 ## 2. 共通の考え方
 
