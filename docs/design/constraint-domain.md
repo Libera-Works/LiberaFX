@@ -281,7 +281,7 @@ of the tile and its button.
 4. The shared chain: shared points in Constrain Points (choices 5, 6), then the Field (choice 4), then the sample.
 5. Broken links on the GPU, three engines.
 
-6. Collide shapes inside the iterations (§12).
+The collide shapes inside the iterations (§12) come after 3 and before 4.
 
 ## 12. Collide shapes inside the iterations (2026-12-20)
 
@@ -366,6 +366,9 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
 - 2026-12-20: a negative `RestScale` counts as 0 on GPU particles too (it counted as 1); CPU particles have the pin
   since the same day (§12); `liberafx_constraint_parity_tests` compares the CPU Constraint Solver with the GPU kernels.
   `liberafx_point_set_reuse_tests`: Particle Points, Event Points and a GPU source's CPU copy in a pool's second life.
+- 2026-12-20: the triangle (§11.3). `RootFlow.Constraints` lists the Constrain Points cards with their side; the tile counts
+  them, and Edit opens the Attribute Graph on the card, or a list of Point Sets. The Field arrow stays faint until Constrain
+  Points reads a Field (choice 4), and World stays at 0 until it takes shared points. Test `--local-topology`.
 
 ### Stage C plan (landable)
 

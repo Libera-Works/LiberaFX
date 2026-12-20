@@ -18,7 +18,8 @@ Status: implemented 2026-12-15 (#202). Related: [world-layers.md](world-layers.m
   arrow never implies an update order.
 - **Local Topology is a new domain**: the effect's own topology, kept per scope like the Local Field. It is not the
   Particle Topology (a particle's Topology Graph), which stays inside each particle and is no longer listed at the root.
-- The Constraint corner of each triangle stays empty until #193 gives Constraint its World / Local form.
+- The Constraint corner counts the Constrain Points cards; the points decide the side (#193, `constraint-domain.md` §11.3).
+  An arrow is used when both its ends are on the same side, as Field and Topology do.
 
 ## 2. Local Topology: the contract
 

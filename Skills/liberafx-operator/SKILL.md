@@ -165,8 +165,9 @@ graph or assuming hidden behavior.
   each Field / Topology tile has its count and an Edit button that opens that
   graph; solid line = Effect reads, dashed = Effect writes); Draw (Draw Stack,
   Quality and LOD) at the bottom. Every possible arrow is drawn, faint, and the
-  connections in use are bright (#245). Constraint has no World/Local form yet
-  (#193).
+  connections in use are bright (#245). The Constraint tile counts the Constrain
+  Points cards: World on shared points, Local on the effect's own; its Edit button
+  opens the Attribute Graph on the card (#193). Particle solvers are not counted.
 - **Particles.** A CPU Particle has Spawn and Update child graphs and a Flow
   with renderer cards. A GPU Particle has a Flow with kernels (see GPU
   particles below). Each particle can have its own **Topology Graph** (rules

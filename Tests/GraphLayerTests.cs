@@ -145,10 +145,10 @@ internal static class GraphLayerTests
             var overview = view.GetVisualDescendants().OfType<EffectOverviewView>().Single();
             Require(graph.IsRootOverview && overview.IsVisible, "A file opens on the root overview cards.");
             var buttons = overview.GetVisualDescendants().OfType<Button>().Where(item => item.Tag is string).ToArray();
-            // #202: five cards — Attribute; World Graph (Field, Topology tiles) | Effect | Local Graph (Field, Topology tiles); Draw.
+            // #202: five cards — Attribute; World Graph | Effect | Local Graph (Field, Topology and, #193, Constraint tiles); Draw.
             // #245: the Field / Topology buttons are the triangle tiles' Edit buttons.
-            Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Attribute", "Field", "Topology", "Effect", "LocalField", "LocalTopology", "DrawOrder", "QualityLod" }),
-                "The cards are Attribute, World (World Field, World Topology), Effect, Local (Local Field, Local Topology) and Draw (Draw Order, Quality and LOD): " +
+            Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Attribute", "Field", "Topology", "WorldConstraint", "Effect", "LocalField", "LocalTopology", "LocalConstraint", "DrawOrder", "QualityLod" }),
+                "The cards are Attribute, World (World Field, World Topology, Constraint), Effect, Local (Local Field, Local Topology, Constraint) and Draw (Draw Order, Quality and LOD): " +
                 string.Join(", ", buttons.Select(item => item.Tag)));
             new ButtonAutomationPeer(buttons[2]).GetProvider<IInvokeProvider>()!.Invoke();
             Pump(window);
@@ -182,7 +182,7 @@ internal static class GraphLayerTests
             graph.CreateNode(new GraphNodeKind(PointAttributeCompilation.NoiseKind), 200, 400);
             graph.ShowRootOverview();
             Pump(window);
-            new ButtonAutomationPeer(buttons[3]).GetProvider<IInvokeProvider>()!.Invoke();
+            new ButtonAutomationPeer(buttons.Single(item => Equals(item.Tag, "Effect"))).GetProvider<IInvokeProvider>()!.Invoke();
             Pump(window);
             Require(graph.IsEffectLayer && !graph.IsRootOverview && graph.Breadcrumbs.Count == 2 && graph.Breadcrumbs[1].IsLayer,
                 "The Effect card opens the Effect Graph (document › Effect Graph).");

@@ -43,9 +43,9 @@ public partial class EffectOverviewView
         return new Border { Name = "PointSetBadge_" + set.Name, Child = row, Margin = new Thickness(0, 0, 14, 4) };
     }
 
-    // Field on top, Topology bottom left, Constraint bottom right. Both Field / Topology arrows always show; the used ones
-    // are strong. Constraint gets its arrows with its World / Local form (#193).
-    private Control Triangle(string prefix, RootTriangle triangle, TileEdit fieldEdit, TileEdit topologyEdit)
+    // Field on top, Topology bottom left, Constraint bottom right. Every arrow always shows; the used ones are strong. A
+    // Constraint never writes a Field, so that side has one arrow (#193).
+    private Control Triangle(string prefix, RootTriangle triangle, TileEdit fieldEdit, TileEdit topologyEdit, TileEdit constraintEdit)
     {
         var text = LocalizationService.Shared;
         var canvas = new Canvas { Width = TriangleWidth, Height = TriangleHeight, Name = prefix + "TriangleCanvas" };
@@ -58,10 +58,13 @@ public partial class EffectOverviewView
         canvas.Children.Add(Arrow(prefix + "TopologyToField", fromTopology, toField, triangle.TopologyToField, false, text.Get("Root.TopologyToField")));
         canvas.Children.Add(Tile(prefix + "FieldTile", text.Get("Root.Field"), triangle.Fields, field, EditButton(fieldEdit)));
         canvas.Children.Add(Tile(prefix + "TopologyTile", text.Get("Root.Topology"), triangle.Topologies, topology, EditButton(topologyEdit)));
-        // #193 gives Constraint its World / Local form; until then the corner stays empty.
-        var empty = Tile(prefix + "ConstraintTile", text.Get("Root.Constraint"), null, constraint, null);
-        ToolTip.SetTip(empty, text.Get("Root.ConstraintLater"));
-        canvas.Children.Add(empty);
+        var (toConstraint, atConstraint) = Edge(topology, constraint, 4);
+        canvas.Children.Add(Arrow(prefix + "TopologyToConstraint", toConstraint, atConstraint, triangle.TopologyToConstraint, false, text.Get("Root.TopologyToConstraint")));
+        var (fromConstraint, backToTopology) = Edge(constraint, topology, 4);
+        canvas.Children.Add(Arrow(prefix + "ConstraintToTopology", fromConstraint, backToTopology, triangle.ConstraintToTopology, false, text.Get("Root.ConstraintToTopology")));
+        var (downFromField, intoConstraint) = Edge(field, constraint, 0);
+        canvas.Children.Add(Arrow(prefix + "FieldToConstraint", downFromField, intoConstraint, triangle.FieldToConstraint, false, text.Get("Root.FieldToConstraint")));
+        canvas.Children.Add(Tile(prefix + "ConstraintTile", text.Get("Root.Constraint"), triangle.Constraints, constraint, EditButton(constraintEdit)));
         return canvas;
     }
 
@@ -77,24 +80,21 @@ public partial class EffectOverviewView
         return button;
     }
 
-    // A tile: name, count and Edit button; the empty Constraint corner (no button) is faint.
-    private static Control Tile(string name, string title, int? count, Point center, Button? edit)
+    // A tile: name, count and Edit button.
+    private static Control Tile(string name, string title, int count, Point center, Button edit)
     {
-        var active = edit is not null;
         var body = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         body.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
-        if (count is { } value)
-            body.Children.Add(new TextBlock { Text = value.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = 11,
-                HorizontalAlignment = HorizontalAlignment.Center });
-        if (edit is not null) body.Children.Add(edit);
+        body.Children.Add(new TextBlock { Text = count.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = 11,
+            HorizontalAlignment = HorizontalAlignment.Center });
+        body.Children.Add(edit);
         var tile = new Border
         {
             Name = name, Width = TileWidth, Height = TileHeight, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1),
-            Child = body, Opacity = active ? 1 : 0.45
+            Child = body
         };
         tile.Bind(Border.BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
         tile.Bind(Border.BorderBrushProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectBorderBrush"));
-        if (!active) tile.BorderBrush = Brushes.Transparent;
         Canvas.SetLeft(tile, center.X - TileWidth / 2);
         Canvas.SetTop(tile, center.Y - TileHeight / 2);
         return tile;

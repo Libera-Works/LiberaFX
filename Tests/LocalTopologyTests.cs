@@ -27,6 +27,7 @@ internal static class LocalTopologyTests
         VerifyNative();
         VerifyRootFlow();
         VerifyScreen();
+        VerifyConstraintTile();
         Console.WriteLine("Local Topology: places, hoisting, the scope rule, enter/undo/MCP, Local Collect and Local Field → Topology Points (native) and the root cards pass.");
     }
 
@@ -214,9 +215,20 @@ internal static class LocalTopologyTests
         Require(local.AttributeToLocal && !local.AttributeToWorld && local.Local is { Fields: 1, Topologies: 1, FieldToTopology: true, TopologyToField: false } &&
                 local.World is { Fields: 0, Topologies: 0 } && local.EffectReadsLocal && !local.EffectReadsWorld,
             "Local route: Attribute → Local, Field → Topology in the Local triangle, read by the effect.");
+        // #193: the points decide a Constraint's side; its arrows need the ◆ topology on the same side.
+        var band = ParticleSamples.Create(ParticleSamples.RubberBandName);
+        var across = RootFlow.Build(band);
+        Require(across.Constraints is [{ PointSet: ParticleSamples.RubberBandSet, World: false }] && across.World.Constraints == 0 &&
+                across.Local is { Constraints: 1, TopologyToConstraint: false, ConstraintToTopology: false },
+            "A Constraint on this effect's points is Local; its World topology gives the Local triangle no arrow.");
+        Require(RootFlow.Build(ToLocal(band)).Local is { Constraints: 1, TopologyToConstraint: true, ConstraintToTopology: true, FieldToConstraint: false },
+            "With a Local topology both Topology / Constraint arrows are used.");
+        var shared = RootFlow.Build(OnSharedPoints(band));
+        Require(shared.Constraints is [{ World: true }] && shared.World is { Constraints: 1, TopologyToConstraint: true, ConstraintToTopology: true } &&
+                shared.Local.Constraints == 0, "A Constraint on shared points is World.");
         var empty = RootFlow.Build(new GraphSnapshot([], []));
         Require(empty.PointSets.Count == 0 && !empty.AttributeToWorld && !empty.AttributeToLocal && !empty.AttributeToEffect && !empty.EffectToAttribute &&
-                !empty.World.FieldToTopology && !empty.Local.FieldToTopology, "An empty effect shows no arrows.");
+                !empty.World.FieldToTopology && !empty.Local.FieldToTopology && empty.Constraints.Count == 0 && !empty.Local.TopologyToConstraint, "An empty effect shows no arrows.");
     }
 
     private static void VerifyScreen()
@@ -244,7 +256,9 @@ internal static class LocalTopologyTests
                     !Used(named["LocalTopologyToField"].Single()) && Used(named["LocalReads"].Single()) && !Used(named["WorldReads"].Single()) &&
                     named["WorldWrites"].Single().Opacity < 1,
                 "Every triangle and read / write arrow shows; the Local Field → Topology arrow and the Local read line are strong.");
-            Require(named["LocalConstraintTile"].Single().Opacity < 1, "The Constraint corner stays empty until #193.");
+            Require(!Used(named["LocalTopologyToConstraint"].Single()) && !Used(named["LocalConstraintToTopology"].Single()) &&
+                    !Used(named["LocalFieldToConstraint"].Single()) && named["EditLocalConstraint"].Single() is Button { IsEnabled: true },
+                "The Constraint tile has its arrows, faint while nothing uses them, and an Edit button.");
             Require(named["EditLocalField"].Single() is Button { Tag: "LocalField" } && named["EditLocalTopology"].Single() is Button { Tag: "LocalTopology" } &&
                     named["EditWorldField"].Single() is Button { Tag: "Field" } && named["EditWorldTopology"].Single() is Button { Tag: "Topology" },
                 "Each Field and Topology tile holds its Edit button.");
@@ -257,6 +271,96 @@ internal static class LocalTopologyTests
         }
         finally { window.Close(); }
     }
+
+    // #193: the Constraint tile counts the cards, its arrows follow the topology, and Edit opens the Attribute Graph on the
+    // card; with several cards it asks which Point Set.
+    private static void VerifyConstraintTile()
+    {
+        static Button Open(GraphSnapshot snapshot, out GraphWorkspaceViewModel graph, out Window window)
+        {
+            graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            graph.InitializeFromSnapshot(snapshot);
+            graph.ShowRootOverview();
+            var overview = new EffectOverviewView { DataContext = graph };
+            window = new Window { Width = 1200, Height = 900, Content = overview };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            var named = overview.GetVisualDescendants().OfType<Control>().Where(item => item.Name is not null).ToLookup(item => item.Name!);
+            Require(named["LocalTopologyToConstraint"].Single().Classes.Contains("used") && named["LocalConstraintToTopology"].Single().Classes.Contains("used") &&
+                    !named["WorldTopologyToConstraint"].Single().Classes.Contains("used"), "The Local Topology / Constraint arrows are strong.");
+            var count = overview.Flow!.Local.Constraints.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Require(named["LocalConstraintTile"].Single().GetVisualDescendants().OfType<TextBlock>().Any(item => item.Text == count), "The tile shows the number of Constraints.");
+            return (Button)named["EditLocalConstraint"].Single();
+        }
+        static void Press(Button button)
+        {
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+        var one = ToLocal(ParticleSamples.Create(ParticleSamples.RubberBandName));
+        var edit = Open(one, out var single, out var window);
+        try
+        {
+            Press(edit);
+            Require(single.IsAttributeLayer && single.SelectedNodes is [{ } card] && card.Id == RootFlow.Build(one).Constraints[0].NodeId,
+                "Edit opens the Attribute Graph with the only Constrain Points card selected.");
+        }
+        finally { window.Close(); }
+        var two = WithSecondBand(one);
+        var cards = RootFlow.Build(two).Constraints;
+        Require(cards.Count == 2, "Two Constrain Points cards are listed.");
+        edit = Open(two, out var several, out window);
+        try
+        {
+            Press(edit);
+            Require(several.IsRootOverview && Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(edit) is MenuFlyout, "Several Constraints ask which one first.");
+            var items = ((MenuFlyout)Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(edit)!).Items.OfType<MenuItem>().ToArray();
+            Require(items.Select(item => ((TextBlock)item.Header!).Text).SequenceEqual(cards.Select(item => item.PointSet)), "The list names the Point Sets.");
+            items[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Require(several.IsAttributeLayer && several.SelectedNodes is [{ } picked] && picked.Id == cards[1].NodeId, "Picking one opens the Attribute Graph on that card.");
+        }
+        finally { window.Close(); }
+    }
+
+    private static GraphSnapshot InAttribute(GraphSnapshot graph, Func<GraphSnapshot, GraphSnapshot> edit)
+    {
+        var layer = GraphLayers.Find(graph, GraphLayer.Attribute)!;
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = edit(node.ChildGraph!) } : node).ToArray() };
+    }
+
+    // The rubber band on an External Points card that reads a shared name, instead of the Disk.
+    private static GraphSnapshot OnSharedPoints(GraphSnapshot graph) => InAttribute(graph, attribute =>
+    {
+        var disk = attribute.Nodes.Single(node => node.Kind.Value.EndsWith("ProceduralModel", StringComparison.Ordinal) || node.Name == "Disk");
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind(PointSetTable.ExternalPointsKind))!;
+        var points = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Shared", disk.X, disk.Y, definition.PortType, definition.PortCategory,
+            Parameters: [new NodeParameterSnapshot("source", "string", System.Text.Json.JsonSerializer.SerializeToElement("shared"))]);
+        return attribute with
+        {
+            Nodes = attribute.Nodes.Select(node => node.Id == disk.Id ? points : node).ToArray(),
+            Connections = attribute.Connections.Select(edge => edge.SourceNodeId == disk.Id ? edge with { SourceNodeId = points.Id, SourcePortId = definition.OutputPorts![0].Id } : edge).ToArray()
+        };
+    });
+
+    // A second output with its own Constrain Points card on the same source.
+    private static GraphSnapshot WithSecondBand(GraphSnapshot graph) => InAttribute(graph, attribute =>
+    {
+        var card = attribute.Nodes.Single(node => node.Kind.Value == PointSetConstraintCompilation.Kind);
+        var output = attribute.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
+        var card2 = card with { Id = Guid.NewGuid() };
+        var output2 = output with { Id = Guid.NewGuid(), Parameters = output.Parameters!.Select(item => item.Id == "name"
+            ? item with { Value = System.Text.Json.JsonSerializer.SerializeToElement("Second_band") } : item).ToArray() };
+        Guid Copy(Guid id) => id == card.Id ? card2.Id : id == output.Id ? output2.Id : id;
+        return attribute with
+        {
+            Nodes = [.. attribute.Nodes, card2, output2],
+            Connections = [.. attribute.Connections, .. attribute.Connections.Where(edge => edge.TargetNodeId == card.Id || edge.TargetNodeId == output.Id)
+                .Select(edge => edge with { SourceNodeId = Copy(edge.SourceNodeId), TargetNodeId = Copy(edge.TargetNodeId) })]
+        };
+    });
 
     // Moves a sample's World Field and World Topology graphs into the root's Local Field and Local Topology graphs.
     internal static GraphSnapshot ToLocal(GraphSnapshot graph)

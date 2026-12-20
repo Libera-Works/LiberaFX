@@ -11,9 +11,15 @@ public sealed record RootPointSet(string Name, PointSetOrigin Origin, GraphNodeS
 
 /// <summary>
 /// One side's Field / Topology / Constraint triangle (#202): how many Fields and ◆ topologies it holds and which of the
-/// connections between them the effect uses. Constraint has no World / Local form yet (#193), so its corner is empty.
+/// connections between them the effect uses. Constraints counts the Constrain Points cards (#193: the points decide the
+/// side, RootConstraint.World); their arrows are used when the ◆ topology is on the same side.
 /// </summary>
-public sealed record RootTriangle(int Fields, int Topologies, bool FieldToTopology, bool TopologyToField);
+public sealed record RootTriangle(int Fields, int Topologies, bool FieldToTopology, bool TopologyToField,
+    int Constraints = 0, bool TopologyToConstraint = false, bool ConstraintToTopology = false, bool FieldToConstraint = false);
+
+/// <summary>#193: a Constrain Points card of the Attribute Graph: its node, its Point Set, and whether it is a World Constraint
+/// (on shared points) or a Local one (on this effect's own points).</summary>
+public sealed record RootConstraint(Guid NodeId, string PointSet, bool World);
 
 /// <summary>
 /// The root page (#202, docs/design/local-topology.md §1): Attribute on top, World | Effect | Local in the middle, Draw at
@@ -23,7 +29,8 @@ public sealed record RootFlow(
     IReadOnlyList<RootPointSet> PointSets,
     bool AttributeToWorld, bool AttributeToEffect, bool EffectToAttribute, bool AttributeToLocal,
     RootTriangle World, RootTriangle Local,
-    bool EffectReadsWorld, bool EffectWritesWorld, bool EffectReadsLocal, bool EffectWritesLocal)
+    bool EffectReadsWorld, bool EffectWritesWorld, bool EffectReadsLocal, bool EffectWritesLocal,
+    IReadOnlyList<RootConstraint> Constraints)
 {
     private static readonly HashSet<string> PointSetReaders = new(StringComparer.Ordinal)
     {
@@ -39,6 +46,8 @@ public sealed record RootFlow(
     {
         // Point Sets and their badges.
         var pointSets = new List<RootPointSet>();
+        var constraints = new List<RootConstraint>();
+        var constraintLinks = new List<(RootConstraint Constraint, string[] Topologies)>();
         var tagged = false;
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } attribute)
             foreach (var output in attribute.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind))
@@ -50,6 +59,14 @@ public sealed record RootFlow(
                 catch (InvalidDataException) { }
                 tagged |= GraphLayers.ReadTags(output).Count > 0;
                 pointSets.Add(new RootPointSet(name, Origin(source), source));
+                // Two cards on one set are a compile error; the tile still counts the one nearest the output.
+                GraphNodeSnapshot? card = null;
+                try { card = PointSetTable.Constrain(attribute, output.Id); }
+                catch (InvalidDataException) { }
+                if (card is null) continue;
+                var constraint = new RootConstraint(card.Id, name, source?.Kind.Value == PointSetTable.ExternalPointsKind && PointSetTable.IsShared(source));
+                constraints.Add(constraint);
+                constraintLinks.Add((constraint, [Text(card, "stretchTopology"), Text(card, "bendTopology")]));
             }
         var setNames = pointSets.Select(set => set.Name).ToHashSet(StringComparer.Ordinal);
 
@@ -84,10 +101,20 @@ public sealed record RootFlow(
         var derivedFromPointSet = (GraphSnapshot? graph) => graph?.Nodes.Any(node => node.Kind.Value == WorldFieldTable.DerivedKind &&
             Number(node, "source") == 2) == true;
 
+        // #193: a Constraint takes links from the ◆ topologies it names; a topology whose Source is its Point Set reads the
+        // constrained points back.
+        (int Count, bool Links, bool Read) Corner(bool side, HashSet<string> topologies, HashSet<string> sources)
+        {
+            var own = constraintLinks.Where(item => item.Constraint.World == side).ToArray();
+            return (own.Length, own.Any(item => item.Topologies.Any(topologies.Contains)), own.Any(item => sources.Contains(item.Constraint.PointSet)));
+        }
+        var worldCorner = Corner(true, worldTopologies, worldSources);
+        var localCorner = Corner(false, localTopologies, localSources);
         var world = new RootTriangle(worldFields.Count, worldTopologies.Count,
-            worldSources.Overlaps(worldFields), derivedFromTopology(worldField));
+            worldSources.Overlaps(worldFields), derivedFromTopology(worldField), worldCorner.Count, worldCorner.Links, worldCorner.Read);
         var local = new RootTriangle(localFields.Count, localTopologies.Count,
-            localSources.Overlaps(localFields), localFieldGraphs.Any(graph => derivedFromTopology(graph)));
+            localSources.Overlaps(localFields), localFieldGraphs.Any(graph => derivedFromTopology(graph)),
+            localCorner.Count, localCorner.Links, localCorner.Read);
         var worldCollect = worldField?.Nodes.Any(node => node.Kind.Value == "WorldFieldCollectParticles") == true;
         return new RootFlow(pointSets,
             AttributeToWorld: worldSources.Overlaps(setNames) || derivedFromPointSet(worldField) || tagged && worldCollect,
@@ -98,7 +125,8 @@ public sealed record RootFlow(
             EffectReadsWorld: fieldReads.Overlaps(worldFields) || drawn.Overlaps(worldTopologies),
             EffectWritesWorld: writesField && worldCollect || worldSources.Overlaps(producers),
             EffectReadsLocal: fieldReads.Overlaps(localFields) || drawn.Overlaps(localTopologies),
-            EffectWritesLocal: writesField && localCollect || localSources.Overlaps(producers));
+            EffectWritesLocal: writesField && localCollect || localSources.Overlaps(producers),
+            Constraints: constraints);
     }
 
     /// <summary>The badge of a Point Set source card.</summary>

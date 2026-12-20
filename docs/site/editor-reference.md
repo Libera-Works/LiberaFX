@@ -148,13 +148,15 @@ the effect's data lives and how it flows (screenshots of the new layout: #200):
   event points, Topology Points); Effect Graph → Draw when a renderer draws.
 * **World Graph** (left) is shared with every effect in the world through tags.
   Its triangle holds **Field** (top), **Topology** (bottom left) and
-  **Constraint** (bottom right; empty until Constraint gets its World and Local
-  form). The Field and Topology tiles each show how many there are and an
-  **Edit** button that opens that graph (World Field, World Topology). The
-  arrows between the corners turn bright when the effect uses them, for example
+  **Constraint** (bottom right). Each tile shows how many there are and an
+  **Edit** button. Field and Topology open their own graph (World Field, World
+  Topology). Constraint opens the Attribute Graph with the **Constrain Points**
+  card selected, or a list of Point Sets when there are several: a Constraint on
+  shared points counts here, one on this effect's own points counts in Local
+  Graph, and a particle's Constraint Solver is inside the particle. The arrows between the corners turn bright when the effect uses them, for example
   a topology Source that names a remembering Field. The order line says what
   runs first: Fields at the start of the frame, then the effect step, then
-  topologies.
+  Constraints, then topologies.
 * **Effect Graph** (middle) is how the effect looks: particles, renderers and
   Spawnable Groups. Most of the work happens here. Between it and World or
   Local, a solid line means the effect reads (a Field read, a ◆ name drawn) and

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using LiberaFx.Models.Graph;
@@ -93,13 +94,16 @@ public partial class EffectOverviewView : UserControl
         EffectToAttributeArrow.Classes.Set("used", flow.EffectToAttribute);
         AttributeToLocalArrow.Classes.Set("used", flow.AttributeToLocal);
         EffectToDrawArrow.Classes.Set("used", _graph.HasDrawEntries);
-        // Opening World Field / World Topology for the first time adds the layer: an edit.
+        // Opening World Field / World Topology / the Attribute Graph for the first time adds the layer: an edit.
+        var attribute = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Attribute);
         WorldTriangle.Content = Triangle("World", flow.World,
             new TileEdit("Field", "EditWorldField", "Layers.FieldDescription", !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Field)),
-            new TileEdit("Topology", "EditWorldTopology", "Layers.TopologyDescription", !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Topology)));
+            new TileEdit("Topology", "EditWorldTopology", "Layers.TopologyDescription", !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Topology)),
+            new TileEdit("WorldConstraint", "EditWorldConstraint", "Root.WorldConstraintHelp", attribute));
         LocalTriangle.Content = Triangle("Local", flow.Local,
             new TileEdit("LocalField", "EditLocalField", "Layers.LocalFieldDescription", true),
-            new TileEdit("LocalTopology", "EditLocalTopology", "Layers.LocalTopologyDescription", true));
+            new TileEdit("LocalTopology", "EditLocalTopology", "Layers.LocalTopologyDescription", true),
+            new TileEdit("LocalConstraint", "EditLocalConstraint", "Root.LocalConstraintHelp", attribute));
         WorldOrder.Text = LocalOrder.Text = text.Get("Root.Order");
         WorldEffectLines.Content = EffectLines("World", reads: flow.EffectReadsWorld, writes: flow.EffectWritesWorld, effectOnRight: true);
         LocalEffectLines.Content = EffectLines("Local", reads: flow.EffectReadsLocal, writes: flow.EffectWritesLocal, effectOnRight: false);
@@ -107,7 +111,7 @@ public partial class EffectOverviewView : UserControl
         EffectWaitsBadge.IsVisible = !_graph.AutoDestroyWhenIdle; // #257: seen without opening the inspector
         DrawOrderSummary.Text = _graph.DrawOrderSummary();
         QualityLodSummary.Text = _graph.QualityLodSummary();
-        EditAttribute.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Attribute);
+        EditAttribute.IsEnabled = attribute;
     }
 
     // The Local screen lists the scopes (root and Spawnable Groups) with their Local Field and Local Topology graphs; with
@@ -127,11 +131,39 @@ public partial class EffectOverviewView : UserControl
         });
     }
 
+    // #193: a Constraint is edited where its points are: the Attribute Graph, with its card selected. Several ask which one.
+    private void OpenConstraint(Control button, bool world)
+    {
+        if (_graph is not { } graph) return;
+        var cards = (Flow?.Constraints ?? []).Where(item => item.World == world).ToArray();
+        void Open(RootConstraint? card) => graph.RunAuthoringAction(() =>
+        {
+            if (!graph.EnterLayer(GraphLayer.Attribute) || card is null) return;
+            graph.SelectNode(graph.Nodes.FirstOrDefault(node => node.Id == card.NodeId));
+        });
+        if (cards.Length < 2)
+        {
+            Open(cards.FirstOrDefault());
+            return;
+        }
+        var menu = new MenuFlyout();
+        foreach (var card in cards)
+        {
+            // A TextBlock header: a set's name may hold "_", which a plain text header reads as an access key.
+            var item = new MenuItem { Header = new TextBlock { Text = card.PointSet }, Tag = card };
+            item.Click += (_, _) => Open(card);
+            menu.Items.Add(item);
+        }
+        FlyoutBase.SetAttachedFlyout(button, menu);
+        FlyoutBase.ShowAttachedFlyout(button);
+    }
+
     private void OnEditGraphClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { Tag: string tag } || _graph is null) return;
         if (tag == "LocalField") { OpenLocal(topology: false); return; }
         if (tag == "LocalTopology") { OpenLocal(topology: true); return; }
+        if (tag is "WorldConstraint" or "LocalConstraint") { OpenConstraint((Control)sender, world: tag == "WorldConstraint"); return; }
         if (tag == "DrawOrder") { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
         if (tag == "QualityLod") { _graph.RunAuthoringAction(_graph.ShowQualityLodOverview); return; }
         if (Enum.TryParse<GraphLayer>(tag, out var layer)) _graph.RunAuthoringAction(() => _graph.EnterLayer(layer));
