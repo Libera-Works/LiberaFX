@@ -69,7 +69,7 @@ def compare(artifact: Path, godot: Path) -> None:
     project.mkdir()
     tests = copy_sources(REPOSITORY, artifact / 'managed')
     variables = private_variables(artifact / 'user-data')
-    for file in (TESTS / 'gpu_canonical.gd', TESTS.parent / 'src/Gpu/Shaders/LiberaGpuParticle.cpp'):
+    for file in (TESTS / 'gpu_canonical.gd', TESTS / 'gpu_particles.generated.gd', TESTS.parent / 'src/Gpu/Shaders/LiberaGpuParticle.cpp'):
         shutil.copy2(file, project)
     (project / 'project.godot').write_text(PROJECT, encoding='utf-8', newline='\n')
     run("The export of Core's reference values", ['dotnet', 'run', '--project', str(tests), '--', '--export', str(project)], variables)
