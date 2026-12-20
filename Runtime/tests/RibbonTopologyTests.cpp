@@ -275,6 +275,95 @@ void neighbours()
 
 } // namespace
 
+// #341 (docs/design/ribbon-materials.md): four floats per particle: three that mix and, in lane 3, the Random that does not.
+auto valuesOf(LiberaRibbonTopologyHandle topology) -> std::vector<float>
+{
+    auto floats = 0u;
+    const auto sized = libera_ribbon_topology_point_values(topology, nullptr, 0, &floats);
+    LIBERAFX_CHECK(sized == (floats ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));
+    auto values = std::vector<float>(floats);
+    if (floats) LIBERAFX_CHECK(libera_ribbon_topology_point_values(topology, values.data(), floats, &floats) == LIBERA_OK);
+    return values;
+}
+
+void particleValues()
+{
+    const auto near = [](float a, double b) { return std::abs(a - b) < 1e-5; };
+    // Chain with Subdivisions: the values follow the id order and mix between the particles; Random stays the older one's.
+    auto desc = LiberaRibbonTopologyDesc{LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 16, 1, 1, 0, 4};
+    auto topology = LiberaRibbonTopologyHandle{};
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    const LiberaCpuParticleSnapshot two[] = {particle(2, 1), particle(1, 0)};
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, two, 2) == LIBERA_OK && valuesOf(topology).empty());
+    const float rows[] = {8, 80, 800, 0.9f, 4, 40, 400, 0.1f};
+    LIBERAFX_CHECK(libera_ribbon_topology_set_values(topology, rows, 2, 3) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_ribbon_topology_set_values(topology, rows, 1, 4) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, two, 2) == LIBERA_INVALID_ARGUMENT); // a row per particle
+    LIBERAFX_CHECK(libera_ribbon_topology_set_values(topology, rows, 2, 4) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, two, 2) == LIBERA_OK);
+    auto values = valuesOf(topology);
+    LIBERAFX_CHECK(values.size() == 5 * 4);
+    for (auto index = 0u; index < 5; ++index)
+        LIBERAFX_CHECK(near(values[index * 4], 4 + index) && near(values[index * 4 + 2], 400 + 100.0 * index) &&
+            near(values[index * 4 + 3], index < 4 ? 0.1 : 0.9));
+    libera_ribbon_topology_destroy(topology);
+
+    // Radial: the centre has the particle's values.
+    desc = {LIBERA_RIBBON_TOPOLOGY_RADIAL, 0, 0, 0, 16, 1, 1, 0, 1};
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_ribbon_topology_set_values(topology, rows, 2, 4) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, two, 2) == LIBERA_OK);
+    values = valuesOf(topology);
+    LIBERAFX_CHECK(values.size() == 16 && values[0] == 4 && values[4] == 4 && values[8] == 8 && values[12] == 8);
+    libera_ribbon_topology_destroy(topology);
+
+    // Trail: each point keeps the values of its moment, also after the particle has died; Max Length mixes the cut point.
+    desc = {LIBERA_RIBBON_TOPOLOGY_TRAIL, 8, 10.0, 0, 8, 1, 1, 0, 1};
+    desc.maxLength = 1.5f;
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    for (auto step = 0; step < 3; ++step)
+    {
+        const auto p = particle(1, step);
+        const float row[] = {static_cast<float>(step), 0, 5, 0.25f};
+        LIBERAFX_CHECK(libera_ribbon_topology_set_values(topology, row, 1, 4) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_ribbon_topology_update(topology, step, &p, 1) == LIBERA_OK);
+    }
+    const auto trail = [&]() {
+        values = valuesOf(topology);
+        return values.size() == 12 && near(values[0], 0.5) && near(values[4], 1) && near(values[8], 2) && values[2] == 5 &&
+            values[3] == 0.25f && values[11] == 0.25f;
+    };
+    LIBERAFX_CHECK(trail());
+    LIBERAFX_CHECK(libera_ribbon_topology_set_values(topology, nullptr, 0, 4) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 3, nullptr, 0) == LIBERA_OK && trail());
+    // Min Distance: the head has the values of now.
+    libera_ribbon_topology_destroy(topology);
+    desc.maxLength = 0;
+    desc.minDistance = 10;
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    for (auto step = 0; step < 3; ++step)
+    {
+        const auto p = particle(1, step);
+        const float row[] = {static_cast<float>(step), 0, 0, 0};
+        LIBERAFX_CHECK(libera_ribbon_topology_set_values(topology, row, 1, 4) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_ribbon_topology_update(topology, step, &p, 1) == LIBERA_OK);
+    }
+    values = valuesOf(topology);
+    LIBERAFX_CHECK(values.size() == 8 && values[0] == 0 && values[4] == 2);
+    libera_ribbon_topology_destroy(topology);
+
+    // Rings: points at one place make one, and a closed strip ends with its first point.
+    const auto at = [](float x, float y) { return LiberaRibbonPoint{x, y, 0, 1, 1, 1, 1, 1}; };
+    const LiberaRibbonPoint points[] = {at(0, 0), at(0, 0), at(1, 0), at(1, 1), at(0, 0)};
+    std::uint32_t rings[8]{};
+    auto count = 0u;
+    LIBERAFX_CHECK(libera_ribbon_strip_rings(points, 5, 0, rings, 2, &count) == LIBERA_INSUFFICIENT_WORK && count == 4);
+    LIBERAFX_CHECK(libera_ribbon_strip_rings(points, 5, 0, rings, 8, &count) == LIBERA_OK && count == 4);
+    LIBERAFX_CHECK(rings[0] == 0 && rings[1] == 2 && rings[2] == 3 && rings[3] == 4);
+    LIBERAFX_CHECK(libera_ribbon_strip_rings(points, 5, LIBERA_RIBBON_STRIP_CLOSED, rings, 8, &count) == LIBERA_OK);
+    LIBERAFX_CHECK(count == 4 && rings[0] == 0 && rings[1] == 2 && rings[2] == 3 && rings[3] == 0);
+}
+
 int main()
 {
     chain();
@@ -283,5 +372,6 @@ int main()
     validation();
     radial();
     neighbours();
+    particleValues();
     return 0;
 }

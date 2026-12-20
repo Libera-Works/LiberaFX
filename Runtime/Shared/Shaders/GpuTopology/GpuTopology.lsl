@@ -114,6 +114,20 @@ bool LiberaTopologyLinked(uint a, uint b)
     return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
 }
 
+// #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
+// 1 standard, 2 and custom0; GpuShared/RibbonMaterialValues.lsl). They lie behind the points, from PointCapacity * 3; a
+// trail's recorded ones behind its history, from Capacity * TrailPoints * 3.
+uint LiberaTopologyValueRows()
+{
+    return (LIBERA_CONST(Planes) >> 9u) & 3u;
+}
+
+float4 LiberaTopologyParticleValue(LiberaParticle p, uint row)
+{
+    if (row == 0u) return LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p));
+    return float4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0);
+}
+
 // One point of slot `slot`'s strip: index `j` of `count` (rule-specific source).
 struct LiberaTopologyPoint
 {
@@ -121,12 +135,31 @@ struct LiberaTopologyPoint
     float width;
     float4 color;
     uint source; // the slot it came from
+    uint recorded; // #341: 1 + the trail point its values were recorded with; 0 the particle's values now
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uint4 meta, uint j)
 {
     uint points = LIBERA_CONST(TrailPoints);
     return (slot * points + (meta.x + j) % points) * 3u;
+}
+
+uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
+{
+    return LIBERA_CONST(Capacity) * LIBERA_CONST(TrailPoints) * 3u + trailPoint * LiberaTopologyValueRows() + row;
+}
+
+// #341 the value rows of the stored point `index`.
+void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
+{
+    uint rows = LiberaTopologyValueRows();
+    LIBERA_LOOP for (uint row = 0u; row < rows; ++row)
+    {
+        float4 value = float4(0.0, 0.0, 0.0, 0.0);
+        if (recorded != 0u) value = LIBERA_LOAD(History, LiberaTopologyRecordedIndex(recorded - 1u, row));
+        else value = LiberaTopologyParticleValue(LIBERA_LOAD(Particles, source), row);
+        LIBERA_STORE(Points, LIBERA_CONST(PointCapacity) * 3u + index * rows + row, value);
+    }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -137,6 +170,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.width = LiberaParticleGetSize(p).x;
     result.color = LiberaParticleGetColor(p);
     result.source = slot;
+    result.recorded = 0u;
     return result;
 }
 
@@ -194,6 +228,16 @@ uint4 LiberaTopologyCutToLength(uint slot, uint4 meta, LiberaParticle p)
         LIBERA_STORE(History, index, float4(lerp(a.xyz, b, t), a.w));
         LIBERA_STORE(History, index + 1u, lerp(LIBERA_LOAD(History, index + 1u), color, t));
         LIBERA_STORE(History, index + 2u, float4(lerp(row.x, width, t), LiberaTopologyEmitted(row.y, t * segment), 0.0, 0.0));
+        LIBERA_LOOP for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+        {
+            uint recorded = LiberaTopologyRecordedIndex(index / 3u, valueRow);
+            float4 older = LIBERA_LOAD(History, recorded);
+            float4 newer = LiberaTopologyParticleValue(p, valueRow);
+            if (committed) newer = LIBERA_LOAD(History, LiberaTopologyRecordedIndex(nextIndex / 3u, valueRow));
+            float4 mixed = LiberaRibbonCustom(older, newer, t);
+            if (valueRow == 0u) mixed = LiberaRibbonStandard(older, newer, t);
+            LIBERA_STORE(History, recorded, mixed);
+        }
         break;
     }
     return meta;
@@ -215,6 +259,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uint4 meta, uint j)
             result.color = LIBERA_LOAD(History, index + 1u);
             result.width = LIBERA_LOAD(History, index + 2u).x;
             result.source = slot;
+            result.recorded = index / 3u + 1u;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -321,6 +366,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         LIBERA_STORE(Points, index, float4(strand.position, width));
         LIBERA_STORE(Points, index + 1u, color);
         LIBERA_STORE(Points, index + 2u, float4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u)));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < LIBERA_CONST(SegmentCapacity)) LIBERA_STORE(Segments, segment, first);
 }
@@ -444,6 +490,8 @@ void TrailMain(uint3 id)
         LIBERA_STORE(History, index, positionTime);
         LIBERA_STORE(History, index + 1u, LiberaParticleGetColor(p));
         LIBERA_STORE(History, index + 2u, float4(LiberaParticleGetSize(p).x, emitted, 0.0, 0.0));
+        LIBERA_LOOP for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+            LIBERA_STORE(History, LiberaTopologyRecordedIndex(index / 3u, valueRow), LiberaTopologyParticleValue(p, valueRow));
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -536,6 +584,7 @@ void BuildMain(uint3 id)
             LIBERA_STORE(Points, seam, LIBERA_LOAD(Points, first * 3u));
             LIBERA_STORE(Points, seam + 1u, LIBERA_LOAD(Points, first * 3u + 1u));
             LIBERA_STORE(Points, seam + 2u, float4(seamU, LIBERA_LOAD(Points, first * 3u + 2u).y, asfloat(firstBits), asfloat(first + count)));
+            LiberaTopologyStoreValues(first + k, opening.source, opening.recorded);
             break;
         }
         if (k > 0u)
@@ -569,6 +618,7 @@ void BuildMain(uint3 id)
         LIBERA_STORE(Points, index, float4(strand.position, width));
         LIBERA_STORE(Points, index + 1u, color);
         LIBERA_STORE(Points, index + 2u, float4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u)));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     // #301: lane y holds the spare side direction, unless it identifies the source slot (a readback, not drawn here).
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed);

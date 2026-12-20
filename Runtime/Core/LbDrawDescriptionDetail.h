@@ -49,6 +49,10 @@ auto materialParameters(Reader& reader, const json::Value& item, const std::stri
 // #300 Draw::unmerged: the wired engine parameters that make each effect keep its own material; empty = shared.
 auto unmergedReason(const Draw& draw) -> std::string;
 
+// "materialCustomSlots" of a CPU sprite or ribbon: the Custom slot of each custom lane its linked material reads; absent =
+// the lanes are the slots.
+auto materialCustomSlots(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
+
 // A Ribbon renderer entry of cpuParticles[] (LbDrawDescriptionRibbon.cpp).
 auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
 // #285 "viewDependent" of a CPU or GPU draw (absent = 0). Null, or why it is refused: a bit that does not fit the draw

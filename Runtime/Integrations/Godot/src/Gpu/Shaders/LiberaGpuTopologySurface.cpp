@@ -392,7 +392,8 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     v.position = corner3;
     v.normal = vec4(facing, 0.0);
     v.color = color;
-    v.uv0 = vec4(u, float(right), 0.0, 0.0);
+    // #341: z, w the segment's first point and the place along it, for the particle values of a Procedural Material.
+    v.uv0 = vec4(u, float(right), float(a), t);
     return v;
 }
 

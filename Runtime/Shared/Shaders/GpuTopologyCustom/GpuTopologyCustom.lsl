@@ -169,6 +169,11 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
     float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
     LIBERA_STORE(Points, index * 3u + 2u, float4(u, source, asfloat(first), asfloat(first + 1u)));
+    // #341 Layout.w bits 2-3: the point's value rows behind the points (GpuShared/RibbonMaterialValues.lsl).
+    uint rows = (rowLayout.w >> 2u) & 3u;
+    uint values = LIBERA_CONST(PointCapacity) * 3u + index * rows;
+    if (rows > 0u) LIBERA_STORE(Points, values, LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p)));
+    if (rows > 1u) LIBERA_STORE(Points, values + 1u, float4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0));
 }
 
 void BuildMain(uint3 id)

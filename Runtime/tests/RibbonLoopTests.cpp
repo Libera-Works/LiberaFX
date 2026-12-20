@@ -239,7 +239,7 @@ void topologyRingStrip()
     desc.subdivisions = 1;
     auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
     LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
-    const auto ring = std::vector<LiberaRibbonPoint>(kLbSquare.begin(), kLbSquare.end());
+    const auto ring = std::vector<LiberaRibbonStripPoint>(kLbSquare.begin(), kLbSquare.end());
     liberafx::ribbon_topology::addStyledStrip(*topology, ring, 0, LIBERA_RIBBON_STRIP_CLOSED);
     // Two points cannot close: the flag is dropped.
     liberafx::ribbon_topology::addStyledStrip(*topology, {kLbSquare[0], kLbSquare[1]}, 0, LIBERA_RIBBON_STRIP_CLOSED);
@@ -339,6 +339,109 @@ void gpuBuildParity()
     }
 }
 
+// #341 the value rows of GpuTopology (Planes bits 9-10): behind the points of a looped Chain each point has its particle's
+// values and the seam the first point's; without the bits nothing is written there. A Trail keeps the values of the moment a
+// point was laid, the cut tail point lies between its neighbours (Random is the older one's), and the head has those of now.
+void gpuParticleValues()
+{
+    using namespace lfx_topology_lsl;
+    const auto run = [](Context& c, auto kernel)
+    {
+        g = &c;
+        for (auto thread = 0u; thread < c.Capacity; ++thread) kernel(uint3{thread, 0, 0});
+        g = nullptr;
+    };
+    const auto same = [](float4 a, float4 b) { return near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z) && near(a.w, b.w); };
+    const auto random = [](std::uint32_t seed) { return LiberaParticleRandom(seed); };
+    const auto setup = [](Context& c, std::uint32_t rule, std::uint32_t rows)
+    {
+        c.Capacity = 64;
+        c.Rule = rule;
+        c.PointCapacity = c.SegmentCapacity = 32;
+        c.Planes = 1u | (rows << 9u);
+        c.Tint = float4(1, 1, 1, 1);
+        c.Particles.assign(c.Capacity, LiberaParticle{});
+        c.PointRows = {float4(1, 0, 0, 0), float4(0, 1, 0, 0), float4(0, 0, 1, 0)};
+        c.Meta.assign(c.Capacity, uint4(0, 0, 0, 0));
+    };
+    const auto place = [](Context& c, std::uint32_t slot, float3 position, double age, double custom)
+    {
+        auto& p = c.Particles[slot];
+        LiberaParticleSetPosition(p, position);
+        LiberaParticleSetAge(p, float(age));
+        LiberaParticleSetLifetime(p, 8);
+        LiberaParticleSetSize(p, float2(0.5, 0.5));
+        LiberaParticleSetColor(p, float4(1, 1, 1, 1));
+        LiberaParticleSetSeed(p, 100 + slot);
+        LiberaParticleSetAlive(p, true);
+        LiberaParticleSetCustom0(p, float(custom));
+        LiberaParticleSetCustom1(p, float(custom + 0.25));
+        LiberaParticleSetCustom2(p, float(custom + 0.5));
+    };
+    const auto clear = [](Context& c, std::uint32_t rows)
+    {
+        c.Points.assign(c.PointCapacity * (3 + rows), float4(-7, -7, -7, -7));
+        c.Segments.assign(c.SegmentCapacity, 0);
+        c.Counters.assign(16, 0);
+    };
+
+    for (const auto rows : {0u, 1u, 2u})
+    {
+        auto c = Context{};
+        setup(c, 0, rows);
+        c.Planes |= 256u; // Loop
+        place(c, 0, float3(0, 0, 0), 4, 1);
+        place(c, 1, float3(1, 0, 0), 3, 2);
+        place(c, 2, float3(1, 1, 0), 2, 3);
+        clear(c, 2); // room for two rows, to see that fewer stay inside theirs
+        run(c, BuildMain);
+        LIBERAFX_CHECK(c.Counters[0] == 4 && c.Counters[1] == 3);
+        for (auto point = 0u; point < 4; ++point)
+        {
+            const auto slot = point % 3;
+            const auto base = c.PointCapacity * 3 + point * rows;
+            if (rows > 0)
+                LIBERAFX_CHECK(same(c.Points[base], float4((4.0 - slot) / 8, 4.0 - slot, 8, random(100 + slot))));
+            if (rows > 1) LIBERAFX_CHECK(same(c.Points[base + 1], float4(1.0 + slot, 1.25 + slot, 1.5 + slot, 0)));
+        }
+        for (auto index = c.PointCapacity * 3 + 4 * rows; index < c.Points.size(); ++index) LIBERAFX_CHECK(c.Points[index].x == -7);
+    }
+
+    // A trail of one particle that moves 1 along x per step; Max Length 1.5 keeps half of the first segment.
+    auto c = Context{};
+    setup(c, 1, 2);
+    c.TrailPoints = 4;
+    c.MaxAge = 100;
+    c.History.assign(c.Capacity * c.TrailPoints * 5, float4{});
+    c.Center = float4(0, 0, 0, 1.5);
+    for (auto step = 0; step < 3; ++step)
+    {
+        c.Time = float(step + 1);
+        place(c, 5, float3(float(step), 0, 0), step, 10.0 * step);
+        run(c, TrailMain);
+    }
+    // The head is the particle now, not yet a point of its trail: a step too short to commit.
+    c.Time = 4;
+    c.MinDistance = 0.5f;
+    place(c, 5, float3(2.25f, 0, 0), 3, 30);
+    run(c, TrailMain);
+    clear(c, 2);
+    run(c, BuildMain);
+    LIBERAFX_CHECK(c.Counters[0] == 4);
+    const auto base = c.PointCapacity * 3;
+    const auto seed = random(105);
+    LIBERAFX_CHECK(near(c.Points[0].x, 0.75) && near(c.Points[3].x, 1) && near(c.Points[6].x, 2) && near(c.Points[9].x, 2.25));
+    // Cut twice, at 0.5 and at 0.75: each time between the point and the next one.
+    LIBERAFX_CHECK(same(c.Points[base], float4(0.75 / 8, 0.75, 8, seed)));
+    LIBERAFX_CHECK(same(c.Points[base + 1], float4(7.5, 7.75, 8, 0)));
+    LIBERAFX_CHECK(same(c.Points[base + 2], float4(1.0 / 8, 1, 8, seed)) && near(c.Points[base + 3].x, 10));
+    LIBERAFX_CHECK(same(c.Points[base + 4], float4(2.0 / 8, 2, 8, seed)) && near(c.Points[base + 5].x, 20));
+    LIBERAFX_CHECK(same(c.Points[base + 6], float4(3.0 / 8, 3, 8, seed)) && near(c.Points[base + 7].x, 30));
+    // What the pixel does with two rows: the older one's Random up to the next point.
+    const auto mixed = LiberaRibbonStandard(float4(0, 0, 8, 0.2), float4(1, 8, 8, 0.9), 0.5f);
+    LIBERAFX_CHECK(same(mixed, float4(0.5, 4, 8, 0.2)) && LiberaRibbonRepeatU(2.25f, 1) == 0.25f && LiberaRibbonRepeatU(2.25f, 0) == 2.25f);
+}
+
 }
 
 int main()
@@ -350,5 +453,6 @@ int main()
     ribbon_loop_tests::adapterLoop();
     ribbon_loop_tests::topologyRingStrip();
     ribbon_loop_tests::gpuBuildParity();
+    ribbon_loop_tests::gpuParticleValues();
     return 0;
 }

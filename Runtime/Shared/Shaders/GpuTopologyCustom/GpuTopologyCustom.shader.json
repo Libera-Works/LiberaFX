@@ -8,7 +8,7 @@
   "version": 2,
   "prefix": "LiberaGpuTopologyCustom",
   "source": "GpuTopologyCustom.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
@@ -28,7 +28,7 @@
     { "name": "SegmentCapacity", "type": "uint" },
     { "name": "OutputStride", "type": "uint" },
     // x Link To, y Width, z Color: offsets in the output row; w bit 0 wraps Link To around, bit 1 (#193) identifies:
-    // lane y of every built point's third vector holds its source slot (a Constraint's link topology).
+    // lane y of every built point's third vector holds its source slot (a Constraint's link topology). Bits 2-3 (#341): ValueRows, as in gpu-topology's Planes bits 9-10.
     { "name": "Layout", "type": "uint4" },
     // #89: as gpu-topology's UvMode / Uv (GpuShared/GpuRibbonUv.lsl).
     { "name": "UvMode", "type": "uint" },

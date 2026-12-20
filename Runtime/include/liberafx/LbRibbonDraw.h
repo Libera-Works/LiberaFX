@@ -115,6 +115,13 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
 
+/* #341: the point of each vertex ring libera_ribbon_generate_strip makes of these points, in order (one plane; a cross
+   ribbon's second plane repeats them): points at the same place make one ring, a closed strip repeats its first point at
+   the end. 0 rings when nothing is drawn; count is returned on insufficient work. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_strip_rings(
+    const LiberaRibbonPoint* points, uint32_t pointCount, uint32_t stripFlags, uint32_t* rings, uint32_t capacity,
+    uint32_t* count);
+
 /* #128: each point's direction along the strip, as the generator's frame uses it: from the previous to the next
    distinct point (one-sided at the ends), unit length; a point that repeats its predecessor takes that point's
    direction and a strip of one distinct point gets zero. tangents holds 3 floats per point. Ribbon hosts pass it
@@ -225,6 +232,17 @@ LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_reset(LiberaRi
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
     LiberaRibbonTopologyHandle topology, double time,
     const LiberaCpuParticleSnapshot* particles, uint32_t count);
+/* #341 (docs/design/ribbon-materials.md): the particles' values for a material, stride floats (4 or more; 0: none)
+   per particle of the next update's array, set again before every update that has any. A strip point Subdivisions or
+   the length cut puts between two particles interpolates them; lane 3 (Particle Random) is the older one's. A Trail's
+   points keep the values of the moment they were laid. Another stride starts the trails again. */
+enum { LIBERA_RIBBON_TOPOLOGY_MAX_VALUE_FLOATS = 4096 };
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_values(
+    LiberaRibbonTopologyHandle topology, const float* values, uint32_t count, uint32_t stride);
+/* The last update's values, stride floats per point of libera_ribbon_topology_strips, in its order. floats is returned on
+   insufficient work, and 0 when no values were set. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_point_values(
+    LiberaRibbonTopologyHandle topology, float* values, uint32_t capacity, uint32_t* floats);
 /* #103 Topology Points: the strips of the last update, borrowed until the next
    update, reset or destroy. Strip i is points[starts[i] .. starts[i + 1]) (the
    last one runs to pointCount). Width and color are the particle's, before the

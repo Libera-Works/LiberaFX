@@ -64,6 +64,26 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_build_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_build_mesh(LiberaRibbonAdapterHandle adapter,
     uint8_t build);
 
+/* #341 (docs/design/ribbon-materials.md): what the ribbon's Procedural Material reads of the particles it joins.
+   set_particle_values 1: the next updates (and build_view) also give the particle values, and then every quad has four
+   vertices of its own (A left, A right, B left, B right). Without effect on a ribbon whose material reads none, so a host
+   that draws Procedural Materials in the strip's pixels always sets it. 0 is the default.
+   particle_values: slot LIBERA_RIBBON_OWN_STRIP the last update's, else that of build_view. rowCount LiberaParticle-
+   MaterialValues (standard[4] normalized age, age, life, random; color[4]; custom[16]) and, per row, extraCount further
+   custom floats; vertexRows two floats per vertex: the row its segment starts at and the place along the segment, 0 to 1
+   (the segment ends at the next row). rowCount 0 when there are none. */
+#define LIBERA_RIBBON_OWN_STRIP 0xFFFFFFFFu
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRibbonParticleValues {
+    uint32_t structSize, rowCount, extraCount, vertexCount;
+    const LiberaParticleMaterialValues* values;
+    const float* extra;
+    const float* vertexRows;
+} LiberaRibbonParticleValues;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_particle_values(
+    LiberaRibbonAdapterHandle adapter, uint8_t enabled);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_particle_values(
+    LiberaRibbonAdapterHandle adapter, uint32_t slot, LiberaRibbonParticleValues* outValues);
+
 /* #88 Topology backend (docs/design/topology-backend.md). A particle (or Field) topology follows the host's
    LiberaSpawnableHostOptions::topologyBackend. With ComputeOnly the adapter runs the topology through the engine's
    executor (set it once after create; NULL removes it). Without an executor, or when compute cannot give the same

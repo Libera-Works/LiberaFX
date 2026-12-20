@@ -26,10 +26,11 @@ inline auto mix(float a, float b, double t) -> float
 // moves along its segment toward the next point so the trail is exactly maxLength long (position, width and color
 // interpolated; it keeps its time, so Max Age still drops it when its original moment is too old, on the CPU and the
 // GPU alike). The last committed point is never dropped. Returns how many leading points to remove; every length cut
-// off is added to emitted.
+// off is added to emitted; moved (optional) gets how far along its segment (0 to 1) that point moved.
 inline auto cutToLength(LiberaRibbonTimedPoint* points, std::uint32_t count, const LiberaRibbonTimedPoint* head,
-    double maxLength, double& emitted) -> std::uint32_t
+    double maxLength, double& emitted, double* moved = nullptr) -> std::uint32_t
 {
+    if (moved) *moved = 0;
     if (!(maxLength > 0) || count == 0) return 0;
     const auto chain = count + (head ? 1u : 0u);
     const auto at = [&](std::uint32_t index) -> const LiberaRibbonTimedPoint& { return index < count ? points[index] : *head; };
@@ -55,6 +56,7 @@ inline auto cutToLength(LiberaRibbonTimedPoint* points, std::uint32_t count, con
         p.point = {mix(p.point.x, q.x, t), mix(p.point.y, q.y, t), mix(p.point.z, q.z, t), mix(p.point.width, q.width, t),
             mix(p.point.r, q.r, t), mix(p.point.g, q.g, t), mix(p.point.b, q.b, t), mix(p.point.a, q.a, t)};
         emitted += t * segment;
+        if (moved) *moved = t;
         break;
     }
     return first;

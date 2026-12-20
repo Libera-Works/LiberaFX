@@ -241,6 +241,18 @@ void ribbonViews(const char* path)
     require(same(again, viewVertices, view.vertices));
     require(libera_ribbon_adapter_build_view(adapter, LIBERA_RIBBON_MAX_FURTHER_VIEWS, &other, &viewVertices, &viewIndices,
         &view) == LIBERA_INVALID_ARGUMENT);
+    // #341: this ribbon's material reads no particle values, so asking for them changes nothing.
+    auto values = LiberaRibbonParticleValues{};
+    require(libera_ribbon_adapter_particle_values(adapter, LIBERA_RIBBON_OWN_STRIP, &values) == LIBERA_INVALID_ARGUMENT);
+    values.structSize = sizeof(values);
+    require(libera_ribbon_adapter_particle_values(adapter, LIBERA_RIBBON_MAX_FURTHER_VIEWS, &values) == LIBERA_INVALID_ARGUMENT);
+    require(libera_ribbon_adapter_set_particle_values(0, 1) == LIBERA_INVALID_HANDLE);
+    require(libera_ribbon_adapter_set_particle_values(adapter, 1) == LIBERA_OK);
+    step();
+    require(counts.vertices == own.vertices);
+    for (const auto slot : {LIBERA_RIBBON_OWN_STRIP, 0u})
+        require(libera_ribbon_adapter_particle_values(adapter, slot, &values) == LIBERA_OK && values.rowCount == 0 &&
+            values.vertexCount == 0 && values.structSize == sizeof(values));
     // #254: no view draws it: the topology keeps running, nothing is built, then it builds again at once.
     require(libera_ribbon_adapter_set_build_mesh(adapter, 0) == LIBERA_OK);
     step();

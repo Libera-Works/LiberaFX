@@ -27,7 +27,8 @@ enum {
     LIBERA_TOPOLOGY_FALLBACK_TOO_MANY_PARTICLES = 3,  /* neighbour rule over LIBERA_TOPOLOGY_COMPUTE_MAX_NEIGHBOUR_PARTICLES */
     LIBERA_TOPOLOGY_FALLBACK_TRAIL_TOO_LARGE = 4,     /* maxParticles x trailPoints over LIBERA_TOPOLOGY_COMPUTE_MAX_TRAIL_POINTS */
     LIBERA_TOPOLOGY_FALLBACK_TRAIL_SLOTS_FULL = 5,    /* more drawn Trail particles than slots, or 2^24 updates */
-    LIBERA_TOPOLOGY_FALLBACK_COMPUTE_FAILED = 6       /* the executor failed or its readback was malformed */
+    LIBERA_TOPOLOGY_FALLBACK_COMPUTE_FAILED = 6,      /* the executor failed or its readback was malformed */
+    LIBERA_TOPOLOGY_FALLBACK_PARTICLE_VALUES = 7      /* a Trail whose material reads particle values (#341) */
 };
 
 enum {

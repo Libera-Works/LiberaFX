@@ -7,12 +7,12 @@
   "version": 2,
   "prefix": "LiberaGpuTopology",
   "source": "GpuTopology.lsl",
-  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, (width, emitted, 0, 0)).
     // emitted (#149): the trail's length up to this point since it began (Tile (World) U origin; wrapped into
-    // [0, repeat length) when UvMode is 4 and Uv.y is 0).
+    // [0, repeat length) when UvMode is 4 and Uv.y is 0). #341: behind them, the value rows recorded with each point.
     { "name": "History", "kind": "rwBuffer", "type": "float4" },
     // Per slot: x ring start, y committed count, z particle seed, w flags (1 head, 2 alive, 4 has committed: the
     // ring slot before x still holds the last point Max Age dropped).
@@ -21,6 +21,7 @@
     // Normal (#128) is written by GpuTopologyRender for a ribbon Render Graph's Normal (GpuTopologyStrip.lsl); Build
     // puts the spare side direction there (#301, strips of three or more points; 0 none). With
     // Rule bit 15 (#88, a CPU particle topology read back) it holds the point's source slot instead (as a float value).
+    // #341: behind the PointCapacity points, ValueRows float4 per point (GpuShared/RibbonMaterialValues.lsl).
     { "name": "Points", "kind": "rwBuffer", "type": "float4" },
     // Per segment: the point it starts at (the next point ends it).
     { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
@@ -39,7 +40,8 @@
     { "name": "SegmentCapacity", "type": "uint" },
     { "name": "Subdivisions", "type": "uint" },
     // Bits 0-7 the planes (1, or 2 for a cross ribbon); bit 8 (#186) the renderer's Loop: Build closes every strip of
-    // three or more points (a seam point, and bit 31 on the strip's first index).
+    // three or more points (a seam point, and bit 31 on the strip's first index); bits 9-10 (#341) ValueRows, the rows of
+    // particle values a Procedural Material needs per point: 0, 1 (standard) or 2 (and custom0).
     { "name": "Planes", "type": "uint" },
     // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio, 4 tile world #149); Uv its settings
     // (GpuShared/GpuRibbonUv.lsl). One float4 so the block stays at Godot's 128-byte push constant limit.

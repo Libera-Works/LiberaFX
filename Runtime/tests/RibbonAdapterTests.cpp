@@ -127,4 +127,81 @@ int main()
         camera.projection[1] = 0;
         LIBERAFX_CHECK(geometry.update(facing, noScope, Read{}, 0, camera, readTwo) == LIBERA_INVALID_ARGUMENT);
     }
+    {
+        // #341: a material that reads particle values: a row per strip point and four vertices per quad, each with the row
+        // its segment starts at. Without the reader, or when the material reads none, the strip is the shared one.
+        auto chain = Definition{};
+        chain.source[15] = 11;
+        chain.particles = true;
+        chain.topology = {LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 300, 1, 1, 0, 1};
+        chain.options = {0, 0, 0, 1, 0, 0, 0, 0, 1};
+        chain.crossRibbon = true;
+        chain.inputs = {{"width", {}, {2, 0, 0, 0}, 1, 0, false}, {"tint", {}, {1, 1, 1, 1}, 4, 0, false}};
+        LIBERAFX_CHECK(validate(chain) && chain.valueFloats() == 0);
+        auto three = std::vector<LiberaCpuParticleSnapshot>(3);
+        for (auto index = 0u; index < three.size(); ++index)
+        {
+            three[index].id = index + 1;
+            three[index].position[0] = index;
+            three[index].size[0] = 1;
+            three[index].color[0] = three[index].color[1] = three[index].color[2] = three[index].color[3] = 1;
+        }
+        const auto readThree = ReadParticles{[&](std::uint32_t first, LiberaCpuParticleSnapshot* output, std::uint32_t capacity,
+            std::uint32_t& written) -> LiberaResult {
+            written = static_cast<std::uint32_t>(std::min<std::size_t>(capacity, three.size() - std::min<std::size_t>(first, three.size())));
+            std::copy_n(three.begin() + first, written, output);
+            return LIBERA_OK;
+        }};
+        auto valueReads = 0;
+        const auto readValues = ReadParticleValues{[&](std::uint32_t first, float* output, std::uint32_t capacity,
+            std::uint32_t& written) -> LiberaResult {
+            ++valueReads;
+            const auto stride = chain.valueFloats();
+            for (written = 0; written < capacity; ++written)
+                for (auto lane = 0u; lane < stride; ++lane)
+                    output[written * stride + lane] = static_cast<float>((first + written + 1) * 100 + lane);
+            return LIBERA_OK;
+        }};
+        auto noScope = HistoryScope{};
+        const auto camera = cameraAt(0, 0, 1);
+        auto plain = Geometry(chain);
+        LIBERAFX_CHECK(plain.update(chain, noScope, Read{}, 0, camera, readThree, readValues) == LIBERA_OK);
+        LIBERAFX_CHECK(valueReads == 0 && plain.counts().vertices == 12 && plain.materialRows().values.empty());
+        chain.particleValues = true;
+        chain.materialSlots.assign(17, 0);
+        LIBERAFX_CHECK(chain.valueFloats() == 25);
+        chain.materialSlots.assign(20, 0);
+        LIBERAFX_CHECK(chain.valueFloats() == 28);
+        auto withValues = Geometry(chain);
+        LIBERAFX_CHECK(withValues.update(chain, noScope, Read{}, 0, camera, readThree) == LIBERA_OK);
+        LIBERAFX_CHECK(withValues.counts().vertices == 12 && withValues.materialRows().rows.empty()); // an engine that does not ask
+        LIBERAFX_CHECK(withValues.update(chain, noScope, Read{}, 0, camera, readThree, readValues) == LIBERA_OK);
+        const auto& rows = withValues.materialRows();
+        LIBERAFX_CHECK(withValues.counts().vertices == 16 && withValues.counts().indices == plain.counts().indices);
+        LIBERAFX_CHECK(rows.values.size() == 3 && rows.extraCount == 4 && rows.extra.size() == 12 && rows.rows.size() == 32);
+        for (auto row = 0u; row < 3; ++row)
+            LIBERAFX_CHECK(rows.values[row].standard[3] == (row + 1) * 100 + 3 && rows.values[row].custom[15] == (row + 1) * 100 + 23 &&
+                rows.extra[row * 4] == (row + 1) * 100 + 24);
+        for (auto vertex = 0u; vertex < 16; ++vertex)
+        {
+            LIBERAFX_CHECK(rows.rows[vertex * 2] == vertex / 4 % 2 && rows.rows[vertex * 2 + 1] == vertex % 4 / 2);
+            // The vertex is at its row's point.
+            LIBERAFX_CHECK(withValues.vertices()[vertex].x == rows.rows[vertex * 2] + rows.rows[vertex * 2 + 1]);
+        }
+        // The same triangles as the shared strip's.
+        for (auto index = 0u; index < plain.counts().indices; ++index)
+        {
+            const auto& a = plain.vertices()[plain.indices()[index]];
+            const auto& b = withValues.vertices()[withValues.indices()[index]];
+            LIBERAFX_CHECK(a.x == b.x && a.y == b.y && a.z == b.z && a.u == b.u && a.v == b.v);
+        }
+        // A further camera's strip has the same values, in buffers of its own.
+        chain.options.facing = 1;
+        auto facing = Geometry(chain);
+        auto mesh = Geometry::Mesh{};
+        LIBERAFX_CHECK(facing.update(chain, noScope, Read{}, 0, cameraAt(0, 0, 5), readThree, readValues) == LIBERA_OK);
+        LIBERAFX_CHECK(facing.buildView(cameraAt(0, 5, 1), mesh) == LIBERA_OK && mesh.counts.vertices == 16);
+        LIBERAFX_CHECK(mesh.material.rows == facing.materialRows().rows && mesh.material.extra == facing.materialRows().extra &&
+            mesh.material.values.size() == 3 && mesh.material.values[2].standard[0] == 300);
+    }
 }

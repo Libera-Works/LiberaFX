@@ -336,6 +336,29 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_strip_rings(
+    const LiberaRibbonPoint* points, uint32_t pointCount, uint32_t stripFlags, uint32_t* rings, uint32_t capacity,
+    uint32_t* count)
+{
+    using namespace liberafx::ribbon;
+    if (!count) return LIBERA_INVALID_ARGUMENT;
+    *count = 0;
+    if (pointCount > LIBERA_RIBBON_MAX_POINTS || (pointCount && !points) || (stripFlags & ~LIBERA_RIBBON_STRIP_FLAGS) != 0)
+        return LIBERA_INVALID_ARGUMENT;
+    for (auto index = 0u; index < pointCount; ++index)
+        if (!finitePoint(points[index])) return LIBERA_INVALID_ARGUMENT;
+    if (pointCount < 2) return LIBERA_OK;
+    uint32_t order[LIBERA_RIBBON_MAX_POINTS];
+    auto distinctCount = 0u;
+    const auto ring = distinctPoints(points, pointCount, (stripFlags & LIBERA_RIBBON_STRIP_CLOSED) != 0, order, distinctCount);
+    if (distinctCount < 2) return LIBERA_OK;
+    *count = distinctCount + (ring ? 1u : 0u);
+    if (capacity < *count || !rings) return LIBERA_INSUFFICIENT_WORK;
+    for (auto index = 0u; index < distinctCount; ++index) rings[index] = order[index];
+    if (ring) rings[distinctCount] = order[0];
+    return LIBERA_OK;
+}
+
 void LIBERA_INTEROP_CALL libera_ribbon_history_reset(LiberaRibbonHistory* history)
 {
     if (history)

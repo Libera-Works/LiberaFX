@@ -20,6 +20,7 @@
 - **Renderer cards come from node JSON** (`rendererCards`: `cpuParticle` / `gpuParticle` / `directDraw`, name + displayNameKey). No C# switch on type names. *Why:* projects must be able to add renderers without changing the tool.
 - **Direct Draw** is one node with renderer cards (Sprite, Model, Ribbon, Sprite Animation, …), at the same menu level as CPU and GPU Particle; it has no Emission/Update cards and no lifetime of its own — it follows its scope (Lifetime node, natural end, Stop) (2026-12-08/09). The old standalone Model/Sprite/Ribbon/Sprite Animation Draw nodes are gone; do not bring them back.
 - **Ribbons**: Ribbon is a real renderer in CPU and GPU particles; its topology is empty by default (the user picks one; no auto Trail). Non-particle lines (rope, beam, sword arc) use a Point List or History into a Direct ribbon (2026-12-07).
+- **A ribbon draws its Procedural Material directly in the strip's pixels** (#341, user, 2026-12-20), as sprites and models do, in every engine and on CPU, GPU and Direct ribbons. Never through a texture made for the ribbon, also where the direct way is slower: the baked path goes away completely, with no choice between the two and no timing comparison. A Procedural Texture the material samples stays baked. Design: `docs/design/ribbon-materials.md`.
 - **Engine built-in feature parity**: when an engine's own particle or trail system has a feature LIBERA FX lacks, plan to add it (for example length-based ribbon lifetime, #149). *Why:* users moving from engine tools expect it.
 
 ## Materials, textures and colour

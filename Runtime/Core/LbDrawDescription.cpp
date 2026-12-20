@@ -6,6 +6,7 @@
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/LbFormatVersions.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -452,22 +453,25 @@ auto sprite(Reader& reader, const json::Value& item, const std::string& path, Dr
         }
         draw.spriteAnimation = std::move(result);
     }
-    const auto& custom = item["materialCustomSlots"];
-    if (!custom.isNull())
-    {
-        if (!custom.isArray() || custom.size() < 16 || !draw.proceduralMaterial)
-            return reader.fail(path + ".materialCustomSlots", "needs at least 16 slots and a Procedural Material");
-        for (const auto& value : custom.items())
-        {
-            auto slot = std::int64_t{};
-            if (!reader.whole(value, -1, 1 << 20, slot)) return reader.fail(path + ".materialCustomSlots", "bad slot");
-            draw.materialCustomSlots.push_back(static_cast<std::int32_t>(slot));
-        }
-    }
-    return true;
+    return detail::materialCustomSlots(reader, item, path, draw);
 }
 
 } // namespace draw_description_detail
+
+auto detail::materialCustomSlots(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+{
+    const auto& custom = item["materialCustomSlots"];
+    if (custom.isNull()) return true;
+    if (!custom.isArray() || custom.size() < 16 || !draw.proceduralMaterial)
+        return reader.fail(path + ".materialCustomSlots", "needs at least 16 slots and a Procedural Material");
+    for (const auto& value : custom.items())
+    {
+        auto slot = std::int64_t{};
+        if (!reader.whole(value, -1, 1 << 20, slot)) return reader.fail(path + ".materialCustomSlots", "bad slot");
+        draw.materialCustomSlots.push_back(static_cast<std::int32_t>(slot));
+    }
+    return true;
+}
 using namespace draw_description_detail;
 
 // #300 an engine parameter wired to a graph value is set on the material each frame, so every effect has its own.
@@ -624,12 +628,26 @@ auto scene(Reader& reader, const json::Value& item, const std::string& path, boo
     return true;
 }
 
+// #341: whether a pixel program reads values of the particle besides its colour, which a ribbon's vertices carry.
+auto readsParticleValues(const procedural_adapter::Definition& material) -> bool
+{
+    return std::any_of(material.operations.begin(), material.operations.end(), [](const LiberaProceduralPixelOperation& op) {
+        if (op.kind >= LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE && op.kind <= LIBERA_PIXEL_PARTICLE_SEED) return true;
+        if (op.kind != LIBERA_PIXEL_PARTICLE_PARAM) return false;
+        if (op.values[3] != 1) return true; // a Custom slot of its own
+        const auto width = std::clamp(static_cast<int>(op.values[2]), 1, 4);
+        for (auto lane = 0; lane < width; ++lane) // linked: 0-3 standard, 4-7 colour, 8 and up Custom
+            if (op.values[4 + lane] < 4 || op.values[4 + lane] >= 8) return true;
+        return false;
+    });
+}
+
 // Every procedural reference of a draw names a resource of this configuration, of the matching kind.
-auto proceduralReferences(Reader& reader, const RenderDescription& description) -> bool
+auto proceduralReferences(Reader& reader, RenderDescription& description) -> bool
 {
     for (auto index = std::size_t{}; index < description.draws.size(); ++index)
     {
-        const auto& draw = description.draws[index];
+        auto& draw = description.draws[index];
         const auto check = [&](const std::optional<Id>& reference, ProceduralKind kind, const char* field) {
             if (!reference) return true;
             const auto* found = findProcedural(description, *reference);
@@ -643,6 +661,12 @@ auto proceduralReferences(Reader& reader, const RenderDescription& description) 
             !check(draw.proceduralTexture, ProceduralKind::Texture, "proceduralTexture") ||
             !check(draw.proceduralMaterial, ProceduralKind::Material, "proceduralMaterial"))
             return false;
+        if (draw.ribbon && draw.proceduralMaterial)
+        {
+            draw.ribbon->particleValues = draw.ribbon->particles && !draw.ribbon->pointSet &&
+                readsParticleValues(findProcedural(description, *draw.proceduralMaterial)->definition);
+            draw.ribbon->materialSlots = draw.materialCustomSlots;
+        }
     }
     return true;
 }

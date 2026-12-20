@@ -5,6 +5,7 @@
 
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LbProceduralPixel.h"
 #include "liberafx/LbRibbonUv.h"
 #include "liberafx/LbTopologyCompute.h"
 #include <algorithm>
@@ -53,6 +54,8 @@ struct Input {
     bool connected = false;
 };
 
+inline constexpr std::uint32_t kLbMaterialValueFloats = sizeof(LiberaParticleMaterialValues) / sizeof(float);
+
 struct Definition {
     Id source{};
     std::vector<Input> inputs;
@@ -96,6 +99,17 @@ struct Definition {
     // Matrix (sourceDrawRows). Never both (the description reader rejects it).
     std::array<Id, 4> sourceDrawRows{};
     bool hasSourceDrawRows = false;
+    // #341 (docs/design/ribbon-materials.md): the Procedural Material reads values of the particles the strip joins
+    // (Normalized Age, Age, Life, Random, Custom or a linked parameter). materialSlots: the particle Custom slot of each
+    // custom lane when the links moved them (16 or more; the ones past 16 are the table's extra floats), else empty.
+    bool particleValues = false;
+    std::vector<std::int32_t> materialSlots;
+    // Floats of one particle's row: a LiberaParticleMaterialValues and the extra floats; 0 without values.
+    auto extraValues() const noexcept -> std::uint32_t
+    {
+        return materialSlots.size() > 16 ? static_cast<std::uint32_t>(materialSlots.size() - 16) : 0u;
+    }
+    auto valueFloats() const noexcept -> std::uint32_t { return particleValues ? kLbMaterialValueFloats + extraValues() : 0u; }
 };
 
 inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool;
@@ -126,6 +140,11 @@ using Read = std::function<LiberaResult(const Id&, double*, std::uint8_t&)>;
 // Reads live particles of the definition's system from first (any order); written < capacity ends the read.
 using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuParticleSnapshot* output,
     std::uint32_t capacity, std::uint32_t& written)>;
+
+// #341: those particles' rows of Definition::valueFloats() floats, for the same first and capacity (then written is
+// equal). Core's is readRibbonParticleValues (liberafx/host/LbRibbonParticleValues.h).
+using ReadParticleValues = std::function<LiberaResult(std::uint32_t first, float* output, std::uint32_t capacity,
+    std::uint32_t& written)>;
 
 // #88 (docs/design/topology-backend.md): runs a prepared topology frame on the engine's GPU and fills the readback
 // (engine-owned memory, read during the call that follows). Synchronous, on the owner thread.

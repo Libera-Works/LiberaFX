@@ -3,6 +3,7 @@
 #include "LbInteropInternal.h"
 #include "LbInteropDrawDescriptionInternal.h"
 #include "liberafx/LbInteropAdapters.h"
+#include "liberafx/host/LbRibbonParticleValues.h"
 
 #include <algorithm>
 #include <array>
@@ -15,6 +16,7 @@ struct LiberaRibbonAdapter final {
     liberafx::ribbon_adapter::HistoryScope history;
     // #285: the last update's strip for further cameras (libera_ribbon_adapter_build_view).
     std::array<liberafx::ribbon_adapter::Geometry::Mesh, LIBERA_RIBBON_MAX_FURTHER_VIEWS> views;
+    bool particleValues = false; // #341 libera_ribbon_adapter_set_particle_values
     explicit LiberaRibbonAdapter(const liberafx::ribbon_adapter::Definition& source)
         : definition(source), geometry(definition) {}
 };
@@ -146,11 +148,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update(LiberaRibbonAdapte
                   return toLiberaResult(result);
               })
             : liberafx::ribbon_adapter::ReadParticles{};
+        const auto readValues = adapter->particleValues && definition.particleValues
+            ? liberafx::ribbon_adapter::ReadParticleValues([&](std::uint32_t first, float* output, std::uint32_t capacity,
+                  std::uint32_t& written) -> LiberaResult {
+                  return toLiberaResult(liberafx::ribbon_adapter::readRibbonParticleValues(native, readFrom, definition, first,
+                      output, capacity, written));
+              })
+            : liberafx::ribbon_adapter::ReadParticleValues{};
         adapter->geometry.setQuality(native.hostQuality());
         adapter->geometry.setTopologyBackend(static_cast<std::uint32_t>(native.topologyBackend()));
         adapter->history.beginUpdate();
         return adapter->geometry.update(definition, adapter->history, valueReader(native, readFrom), time, view,
-            readParticles);
+            readParticles, readValues);
     });
 }
 
@@ -189,6 +198,34 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_build_mesh(LiberaRibb
     if (!adapter) return LIBERA_INVALID_HANDLE;
     if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
     adapter->geometry.setBuildMesh(build != 0);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_particle_values(LiberaRibbonAdapterHandle adapter, uint8_t enabled)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    adapter->particleValues = enabled != 0;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_particle_values(LiberaRibbonAdapterHandle adapter, uint32_t slot,
+    LiberaRibbonParticleValues* outValues)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (!outValues || outValues->structSize < sizeof(LiberaRibbonParticleValues) ||
+        (slot != LIBERA_RIBBON_OWN_STRIP && slot >= adapter->views.size()))
+        return LIBERA_INVALID_ARGUMENT;
+    const auto& rows = slot == LIBERA_RIBBON_OWN_STRIP ? adapter->geometry.materialRows() : adapter->views[slot].material;
+    const auto structSize = outValues->structSize;
+    *outValues = {};
+    outValues->structSize = structSize;
+    outValues->rowCount = static_cast<std::uint32_t>(rows.values.size());
+    outValues->extraCount = rows.extraCount;
+    outValues->vertexCount = static_cast<std::uint32_t>(rows.rows.size() / 2);
+    outValues->values = rows.values.data();
+    outValues->extra = rows.extra.data();
+    outValues->vertexRows = rows.rows.data();
     return LIBERA_OK;
 }
 

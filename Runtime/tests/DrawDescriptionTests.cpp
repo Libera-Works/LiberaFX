@@ -410,6 +410,8 @@ void procedural()
     require(description.procedural[0].retainedBytes == 16 * 16 * 8 + 16384 &&
         description.proceduralBytes == 2 * (16 * 16 * 8 + 16384));
     require(findProcedural(description, made.nodeId) == &made && description.draws[0].proceduralMaterial == made.nodeId);
+    // #341: a list ribbon joins no particles, so its material reads no particle values.
+    require(!description.draws[0].ribbon->particleValues && description.draws[0].ribbon->valueFloats() == 0);
     // A connected input makes the resource (and the material that reads it) non-constant.
     require(describe(proceduralConfig(pixelResource(texture, 1, "", id1) + "," + pixelResource(material, 2, slot0)),
         description) == Result::Ok);

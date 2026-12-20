@@ -411,6 +411,26 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
+#ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
+#define LIBERA_IMPORT_RIBBONMATERIALVALUES
+// #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
+// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
+float4 LiberaRibbonStandard(float4 a, float4 b, float t) { return float4(lerp(a.xyz, b.xyz, t), a.w); }
+float4 LiberaRibbonCustom(float4 a, float4 b, float t) { return lerp(a, b, t); }
+// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
+float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+
+// The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
+float4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
+{
+    return float4(lifetime > 0.0 ? clamp(age / lifetime, 0.0, 1.0) : 0.0, age, lifetime, LiberaParticleRandom(seed));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_GPUSUPPORT
 #define LIBERA_IMPORT_GPUSUPPORT
 // GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
@@ -1415,6 +1435,11 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
     float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
     _Points[index * 3u + 2u]=float4(u, source, asfloat(first), asfloat(first + 1u));
+    // #341 Layout.w bits 2-3: the point's value rows behind the points (GpuShared/RibbonMaterialValues.lsl).
+    uint rows = (rowLayout.w >> 2u) & 3u;
+    uint values = _PointCapacity * 3u + index * rows;
+    if (rows > 0u) _Points[values]=LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p));
+    if (rows > 1u) _Points[values + 1u]=float4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0);
 }
 
 void BuildMain(uint3 id)

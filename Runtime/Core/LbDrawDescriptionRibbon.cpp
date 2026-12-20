@@ -108,7 +108,8 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
         !reader.bounds(item["bounds"], path, Bounds{BoundsMode::Auto, 0.5, {}, {}}, draw.bounds) ||
         !reader.optionalId(item["proceduralTexture"], path + ".proceduralTexture", draw.proceduralTexture) ||
         !reader.optionalId(item["proceduralMaterial"], path + ".proceduralMaterial", draw.proceduralMaterial) ||
-        !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
+        !reader.resources(item, path, draw.materials, draw.textures, draw.inputs) ||
+        !materialCustomSlots(reader, item, path, draw))
         return false;
     draw.material = std::string(item["assetPath"].string());
     if (draw.material.empty()) return reader.fail(path, "a ribbon names its asset path");

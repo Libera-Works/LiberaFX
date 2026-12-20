@@ -207,6 +207,61 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+)LFX"
+R"LFX(uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
+#define LIBERA_IMPORT_RIBBONMATERIALVALUES
+// #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
+// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
+vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
+vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
+// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
+float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+
+// The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
+vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
+{
+    return vec4(lifetime > 0.0 ? clamp(age / lifetime, 0.0, 1.0) : 0.0, age, lifetime, LiberaParticleRandom(seed));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -225,8 +280,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
-)LFX"
-R"LFX(    if (mode != 2u && mode != 3u) return d / total;
+    if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
     float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
@@ -406,7 +460,8 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+)LFX"
+R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -485,8 +540,7 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed)
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-)LFX"
-R"LFX(    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -613,6 +667,20 @@ bool LiberaTopologyLinked(uint a, uint b)
     return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
 }
 
+// #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
+// 1 standard, 2 and custom0; GpuShared/RibbonMaterialValues.lsl). They lie behind the points, from PointCapacity * 3; a
+// trail's recorded ones behind its history, from Capacity * TrailPoints * 3.
+uint LiberaTopologyValueRows()
+{
+    return (pc.Planes >> 9u) & 3u;
+}
+
+vec4 LiberaTopologyParticleValue(LiberaParticle p, uint row)
+{
+    if (row == 0u) return LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p));
+    return vec4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0);
+}
+
 // One point of slot `slot`'s strip: index `j` of `count` (rule-specific source).
 struct LiberaTopologyPoint
 {
@@ -620,12 +688,31 @@ struct LiberaTopologyPoint
     float width;
     vec4 color;
     uint source; // the slot it came from
+    uint recorded; // #341: 1 + the trail point its values were recorded with; 0 the particle's values now
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
     return (slot * points + (meta.x + j) % points) * 3u;
+}
+
+uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
+{
+    return pc.Capacity * pc.TrailPoints * 3u + trailPoint * LiberaTopologyValueRows() + row;
+}
+
+// #341 the value rows of the stored point `index`.
+void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
+{
+    uint rows = LiberaTopologyValueRows();
+    for (uint row = 0u; row < rows; ++row)
+    {
+        vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
+        if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
+        else value = LiberaTopologyParticleValue(_Particles[source], row);
+        _Points[pc.PointCapacity * 3u + index * rows + row]=value;
+    }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -636,6 +723,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.width = LiberaParticleGetSize(p).x;
     result.color = LiberaParticleGetColor(p);
     result.source = slot;
+    result.recorded = 0u;
     return result;
 }
 
@@ -677,7 +765,8 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+)LFX"
+R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -693,6 +782,16 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         _History[index]=vec4(mix(a.xyz, b, t), a.w);
         _History[index + 1u]=mix(_History[index + 1u], color, t);
         _History[index + 2u]=vec4(mix(row.x, width, t), LiberaTopologyEmitted(row.y, t * segment), 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+        {
+            uint recorded = LiberaTopologyRecordedIndex(index / 3u, valueRow);
+            vec4 older = _History[recorded];
+            vec4 newer = LiberaTopologyParticleValue(p, valueRow);
+            if (committed) newer = _History[LiberaTopologyRecordedIndex(nextIndex / 3u, valueRow)];
+            vec4 mixed = LiberaRibbonCustom(older, newer, t);
+            if (valueRow == 0u) mixed = LiberaRibbonStandard(older, newer, t);
+            _History[recorded]=mixed;
+        }
         break;
     }
     return meta;
@@ -714,6 +813,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
             result.source = slot;
+            result.recorded = index / 3u + 1u;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -813,14 +913,14 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
-)LFX"
-R"LFX(        vec4 color = strand.color * pc.Tint;
+        vec4 color = strand.color * pc.Tint;
         color.w *= mix(1.0, pc.TailAlpha, along);
         float width = strand.width * pc.WidthScale * mix(1.0, pc.TailWidth, along);
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -943,6 +1043,8 @@ void TrailMain(uvec3 id)
         _History[index]=positionTime;
         _History[index + 1u]=LiberaParticleGetColor(p);
         _History[index + 2u]=vec4(LiberaParticleGetSize(p).x, emitted, 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+            _History[LiberaTopologyRecordedIndex(index / 3u, valueRow)]=LiberaTopologyParticleValue(p, valueRow);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -973,7 +1075,8 @@ void BuildMain(uvec3 id)
     }
     else
     {
-        // A chain starts where the previous live slot does not link to this one.
+)LFX"
+R"LFX(        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -1035,6 +1138,7 @@ void BuildMain(uvec3 id)
             _Points[seam]=_Points[first * 3u];
             _Points[seam + 1u]=_Points[first * 3u + 1u];
             _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            LiberaTopologyStoreValues(first + k, opening.source, opening.recorded);
             break;
         }
         if (k > 0u)
@@ -1068,6 +1172,7 @@ void BuildMain(uvec3 id)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     // #301: lane y holds the spare side direction, unless it identifies the source slot (a readback, not drawn here).
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed);
@@ -1086,8 +1191,7 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-)LFX"
-R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -1418,6 +1522,61 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+)LFX"
+R"LFX(uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
+#define LIBERA_IMPORT_RIBBONMATERIALVALUES
+// #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
+// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
+vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
+vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
+// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
+float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+
+// The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
+vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
+{
+    return vec4(lifetime > 0.0 ? clamp(age / lifetime, 0.0, 1.0) : 0.0, age, lifetime, LiberaParticleRandom(seed));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -1436,8 +1595,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
-)LFX"
-R"LFX(    if (mode != 2u && mode != 3u) return d / total;
+    if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
     float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
@@ -1617,7 +1775,8 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+)LFX"
+R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -1696,8 +1855,7 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed)
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-)LFX"
-R"LFX(    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -1824,6 +1982,20 @@ bool LiberaTopologyLinked(uint a, uint b)
     return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
 }
 
+// #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
+// 1 standard, 2 and custom0; GpuShared/RibbonMaterialValues.lsl). They lie behind the points, from PointCapacity * 3; a
+// trail's recorded ones behind its history, from Capacity * TrailPoints * 3.
+uint LiberaTopologyValueRows()
+{
+    return (pc.Planes >> 9u) & 3u;
+}
+
+vec4 LiberaTopologyParticleValue(LiberaParticle p, uint row)
+{
+    if (row == 0u) return LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p));
+    return vec4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0);
+}
+
 // One point of slot `slot`'s strip: index `j` of `count` (rule-specific source).
 struct LiberaTopologyPoint
 {
@@ -1831,12 +2003,31 @@ struct LiberaTopologyPoint
     float width;
     vec4 color;
     uint source; // the slot it came from
+    uint recorded; // #341: 1 + the trail point its values were recorded with; 0 the particle's values now
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
     return (slot * points + (meta.x + j) % points) * 3u;
+}
+
+uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
+{
+    return pc.Capacity * pc.TrailPoints * 3u + trailPoint * LiberaTopologyValueRows() + row;
+}
+
+// #341 the value rows of the stored point `index`.
+void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
+{
+    uint rows = LiberaTopologyValueRows();
+    for (uint row = 0u; row < rows; ++row)
+    {
+        vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
+        if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
+        else value = LiberaTopologyParticleValue(_Particles[source], row);
+        _Points[pc.PointCapacity * 3u + index * rows + row]=value;
+    }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -1847,6 +2038,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.width = LiberaParticleGetSize(p).x;
     result.color = LiberaParticleGetColor(p);
     result.source = slot;
+    result.recorded = 0u;
     return result;
 }
 
@@ -1888,7 +2080,8 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+)LFX"
+R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -1904,6 +2097,16 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         _History[index]=vec4(mix(a.xyz, b, t), a.w);
         _History[index + 1u]=mix(_History[index + 1u], color, t);
         _History[index + 2u]=vec4(mix(row.x, width, t), LiberaTopologyEmitted(row.y, t * segment), 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+        {
+            uint recorded = LiberaTopologyRecordedIndex(index / 3u, valueRow);
+            vec4 older = _History[recorded];
+            vec4 newer = LiberaTopologyParticleValue(p, valueRow);
+            if (committed) newer = _History[LiberaTopologyRecordedIndex(nextIndex / 3u, valueRow)];
+            vec4 mixed = LiberaRibbonCustom(older, newer, t);
+            if (valueRow == 0u) mixed = LiberaRibbonStandard(older, newer, t);
+            _History[recorded]=mixed;
+        }
         break;
     }
     return meta;
@@ -1925,6 +2128,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
             result.source = slot;
+            result.recorded = index / 3u + 1u;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -2024,14 +2228,14 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
-)LFX"
-R"LFX(        vec4 color = strand.color * pc.Tint;
+        vec4 color = strand.color * pc.Tint;
         color.w *= mix(1.0, pc.TailAlpha, along);
         float width = strand.width * pc.WidthScale * mix(1.0, pc.TailWidth, along);
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -2154,6 +2358,8 @@ void TrailMain(uvec3 id)
         _History[index]=positionTime;
         _History[index + 1u]=LiberaParticleGetColor(p);
         _History[index + 2u]=vec4(LiberaParticleGetSize(p).x, emitted, 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+            _History[LiberaTopologyRecordedIndex(index / 3u, valueRow)]=LiberaTopologyParticleValue(p, valueRow);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -2184,7 +2390,8 @@ void BuildMain(uvec3 id)
     }
     else
     {
-        // A chain starts where the previous live slot does not link to this one.
+)LFX"
+R"LFX(        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -2246,6 +2453,7 @@ void BuildMain(uvec3 id)
             _Points[seam]=_Points[first * 3u];
             _Points[seam + 1u]=_Points[first * 3u + 1u];
             _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            LiberaTopologyStoreValues(first + k, opening.source, opening.recorded);
             break;
         }
         if (k > 0u)
@@ -2279,6 +2487,7 @@ void BuildMain(uvec3 id)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     // #301: lane y holds the spare side direction, unless it identifies the source slot (a readback, not drawn here).
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed);
@@ -2297,8 +2506,7 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-)LFX"
-R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -2629,6 +2837,61 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+)LFX"
+R"LFX(uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
+#define LIBERA_IMPORT_RIBBONMATERIALVALUES
+// #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
+// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
+vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
+vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
+// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
+float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+
+// The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
+vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
+{
+    return vec4(lifetime > 0.0 ? clamp(age / lifetime, 0.0, 1.0) : 0.0, age, lifetime, LiberaParticleRandom(seed));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -2647,8 +2910,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
-)LFX"
-R"LFX(    if (mode != 2u && mode != 3u) return d / total;
+    if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
     float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
@@ -2828,7 +3090,8 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+)LFX"
+R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -2907,8 +3170,7 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed)
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-)LFX"
-R"LFX(    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -3035,6 +3297,20 @@ bool LiberaTopologyLinked(uint a, uint b)
     return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
 }
 
+// #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
+// 1 standard, 2 and custom0; GpuShared/RibbonMaterialValues.lsl). They lie behind the points, from PointCapacity * 3; a
+// trail's recorded ones behind its history, from Capacity * TrailPoints * 3.
+uint LiberaTopologyValueRows()
+{
+    return (pc.Planes >> 9u) & 3u;
+}
+
+vec4 LiberaTopologyParticleValue(LiberaParticle p, uint row)
+{
+    if (row == 0u) return LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p));
+    return vec4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0);
+}
+
 // One point of slot `slot`'s strip: index `j` of `count` (rule-specific source).
 struct LiberaTopologyPoint
 {
@@ -3042,12 +3318,31 @@ struct LiberaTopologyPoint
     float width;
     vec4 color;
     uint source; // the slot it came from
+    uint recorded; // #341: 1 + the trail point its values were recorded with; 0 the particle's values now
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
     return (slot * points + (meta.x + j) % points) * 3u;
+}
+
+uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
+{
+    return pc.Capacity * pc.TrailPoints * 3u + trailPoint * LiberaTopologyValueRows() + row;
+}
+
+// #341 the value rows of the stored point `index`.
+void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
+{
+    uint rows = LiberaTopologyValueRows();
+    for (uint row = 0u; row < rows; ++row)
+    {
+        vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
+        if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
+        else value = LiberaTopologyParticleValue(_Particles[source], row);
+        _Points[pc.PointCapacity * 3u + index * rows + row]=value;
+    }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -3058,6 +3353,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.width = LiberaParticleGetSize(p).x;
     result.color = LiberaParticleGetColor(p);
     result.source = slot;
+    result.recorded = 0u;
     return result;
 }
 
@@ -3099,7 +3395,8 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+)LFX"
+R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -3115,6 +3412,16 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         _History[index]=vec4(mix(a.xyz, b, t), a.w);
         _History[index + 1u]=mix(_History[index + 1u], color, t);
         _History[index + 2u]=vec4(mix(row.x, width, t), LiberaTopologyEmitted(row.y, t * segment), 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+        {
+            uint recorded = LiberaTopologyRecordedIndex(index / 3u, valueRow);
+            vec4 older = _History[recorded];
+            vec4 newer = LiberaTopologyParticleValue(p, valueRow);
+            if (committed) newer = _History[LiberaTopologyRecordedIndex(nextIndex / 3u, valueRow)];
+            vec4 mixed = LiberaRibbonCustom(older, newer, t);
+            if (valueRow == 0u) mixed = LiberaRibbonStandard(older, newer, t);
+            _History[recorded]=mixed;
+        }
         break;
     }
     return meta;
@@ -3136,6 +3443,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
             result.source = slot;
+            result.recorded = index / 3u + 1u;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -3235,14 +3543,14 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
-)LFX"
-R"LFX(        vec4 color = strand.color * pc.Tint;
+        vec4 color = strand.color * pc.Tint;
         color.w *= mix(1.0, pc.TailAlpha, along);
         float width = strand.width * pc.WidthScale * mix(1.0, pc.TailWidth, along);
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -3365,6 +3673,8 @@ void TrailMain(uvec3 id)
         _History[index]=positionTime;
         _History[index + 1u]=LiberaParticleGetColor(p);
         _History[index + 2u]=vec4(LiberaParticleGetSize(p).x, emitted, 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+            _History[LiberaTopologyRecordedIndex(index / 3u, valueRow)]=LiberaTopologyParticleValue(p, valueRow);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -3395,7 +3705,8 @@ void BuildMain(uvec3 id)
     }
     else
     {
-        // A chain starts where the previous live slot does not link to this one.
+)LFX"
+R"LFX(        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -3457,6 +3768,7 @@ void BuildMain(uvec3 id)
             _Points[seam]=_Points[first * 3u];
             _Points[seam + 1u]=_Points[first * 3u + 1u];
             _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            LiberaTopologyStoreValues(first + k, opening.source, opening.recorded);
             break;
         }
         if (k > 0u)
@@ -3490,6 +3802,7 @@ void BuildMain(uvec3 id)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     // #301: lane y holds the spare side direction, unless it identifies the source slot (a readback, not drawn here).
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed);
@@ -3508,8 +3821,7 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-)LFX"
-R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -3840,6 +4152,61 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+)LFX"
+R"LFX(uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
+#define LIBERA_IMPORT_RIBBONMATERIALVALUES
+// #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
+// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
+vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
+vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
+// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
+float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+
+// The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
+vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
+{
+    return vec4(lifetime > 0.0 ? clamp(age / lifetime, 0.0, 1.0) : 0.0, age, lifetime, LiberaParticleRandom(seed));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -3858,8 +4225,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
-)LFX"
-R"LFX(    if (mode != 2u && mode != 3u) return d / total;
+    if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
     float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
@@ -4039,7 +4405,8 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+)LFX"
+R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -4118,8 +4485,7 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed)
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-)LFX"
-R"LFX(    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -4246,6 +4612,20 @@ bool LiberaTopologyLinked(uint a, uint b)
     return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
 }
 
+// #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
+// 1 standard, 2 and custom0; GpuShared/RibbonMaterialValues.lsl). They lie behind the points, from PointCapacity * 3; a
+// trail's recorded ones behind its history, from Capacity * TrailPoints * 3.
+uint LiberaTopologyValueRows()
+{
+    return (pc.Planes >> 9u) & 3u;
+}
+
+vec4 LiberaTopologyParticleValue(LiberaParticle p, uint row)
+{
+    if (row == 0u) return LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p));
+    return vec4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0);
+}
+
 // One point of slot `slot`'s strip: index `j` of `count` (rule-specific source).
 struct LiberaTopologyPoint
 {
@@ -4253,12 +4633,31 @@ struct LiberaTopologyPoint
     float width;
     vec4 color;
     uint source; // the slot it came from
+    uint recorded; // #341: 1 + the trail point its values were recorded with; 0 the particle's values now
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
     return (slot * points + (meta.x + j) % points) * 3u;
+}
+
+uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
+{
+    return pc.Capacity * pc.TrailPoints * 3u + trailPoint * LiberaTopologyValueRows() + row;
+}
+
+// #341 the value rows of the stored point `index`.
+void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
+{
+    uint rows = LiberaTopologyValueRows();
+    for (uint row = 0u; row < rows; ++row)
+    {
+        vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
+        if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
+        else value = LiberaTopologyParticleValue(_Particles[source], row);
+        _Points[pc.PointCapacity * 3u + index * rows + row]=value;
+    }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -4269,6 +4668,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.width = LiberaParticleGetSize(p).x;
     result.color = LiberaParticleGetColor(p);
     result.source = slot;
+    result.recorded = 0u;
     return result;
 }
 
@@ -4310,7 +4710,8 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+)LFX"
+R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -4326,6 +4727,16 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         _History[index]=vec4(mix(a.xyz, b, t), a.w);
         _History[index + 1u]=mix(_History[index + 1u], color, t);
         _History[index + 2u]=vec4(mix(row.x, width, t), LiberaTopologyEmitted(row.y, t * segment), 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+        {
+            uint recorded = LiberaTopologyRecordedIndex(index / 3u, valueRow);
+            vec4 older = _History[recorded];
+            vec4 newer = LiberaTopologyParticleValue(p, valueRow);
+            if (committed) newer = _History[LiberaTopologyRecordedIndex(nextIndex / 3u, valueRow)];
+            vec4 mixed = LiberaRibbonCustom(older, newer, t);
+            if (valueRow == 0u) mixed = LiberaRibbonStandard(older, newer, t);
+            _History[recorded]=mixed;
+        }
         break;
     }
     return meta;
@@ -4347,6 +4758,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
             result.source = slot;
+            result.recorded = index / 3u + 1u;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -4446,14 +4858,14 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
-)LFX"
-R"LFX(        vec4 color = strand.color * pc.Tint;
+        vec4 color = strand.color * pc.Tint;
         color.w *= mix(1.0, pc.TailAlpha, along);
         float width = strand.width * pc.WidthScale * mix(1.0, pc.TailWidth, along);
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -4576,6 +4988,8 @@ void TrailMain(uvec3 id)
         _History[index]=positionTime;
         _History[index + 1u]=LiberaParticleGetColor(p);
         _History[index + 2u]=vec4(LiberaParticleGetSize(p).x, emitted, 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+            _History[LiberaTopologyRecordedIndex(index / 3u, valueRow)]=LiberaTopologyParticleValue(p, valueRow);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -4606,7 +5020,8 @@ void BuildMain(uvec3 id)
     }
     else
     {
-        // A chain starts where the previous live slot does not link to this one.
+)LFX"
+R"LFX(        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -4668,6 +5083,7 @@ void BuildMain(uvec3 id)
             _Points[seam]=_Points[first * 3u];
             _Points[seam + 1u]=_Points[first * 3u + 1u];
             _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            LiberaTopologyStoreValues(first + k, opening.source, opening.recorded);
             break;
         }
         if (k > 0u)
@@ -4701,6 +5117,7 @@ void BuildMain(uvec3 id)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     // #301: lane y holds the spare side direction, unless it identifies the source slot (a readback, not drawn here).
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed);
@@ -4719,8 +5136,7 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-)LFX"
-R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -5051,6 +5467,61 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+)LFX"
+R"LFX(uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
+#define LIBERA_IMPORT_RIBBONMATERIALVALUES
+// #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
+// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
+vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
+vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
+// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
+float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+
+// The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
+vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
+{
+    return vec4(lifetime > 0.0 ? clamp(age / lifetime, 0.0, 1.0) : 0.0, age, lifetime, LiberaParticleRandom(seed));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -5069,8 +5540,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
-)LFX"
-R"LFX(    if (mode != 2u && mode != 3u) return d / total;
+    if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
     float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
@@ -5250,7 +5720,8 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+)LFX"
+R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -5329,8 +5800,7 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed)
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-)LFX"
-R"LFX(    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -5457,6 +5927,20 @@ bool LiberaTopologyLinked(uint a, uint b)
     return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
 }
 
+// #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
+// 1 standard, 2 and custom0; GpuShared/RibbonMaterialValues.lsl). They lie behind the points, from PointCapacity * 3; a
+// trail's recorded ones behind its history, from Capacity * TrailPoints * 3.
+uint LiberaTopologyValueRows()
+{
+    return (pc.Planes >> 9u) & 3u;
+}
+
+vec4 LiberaTopologyParticleValue(LiberaParticle p, uint row)
+{
+    if (row == 0u) return LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p));
+    return vec4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0);
+}
+
 // One point of slot `slot`'s strip: index `j` of `count` (rule-specific source).
 struct LiberaTopologyPoint
 {
@@ -5464,12 +5948,31 @@ struct LiberaTopologyPoint
     float width;
     vec4 color;
     uint source; // the slot it came from
+    uint recorded; // #341: 1 + the trail point its values were recorded with; 0 the particle's values now
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
     return (slot * points + (meta.x + j) % points) * 3u;
+}
+
+uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
+{
+    return pc.Capacity * pc.TrailPoints * 3u + trailPoint * LiberaTopologyValueRows() + row;
+}
+
+// #341 the value rows of the stored point `index`.
+void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
+{
+    uint rows = LiberaTopologyValueRows();
+    for (uint row = 0u; row < rows; ++row)
+    {
+        vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
+        if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
+        else value = LiberaTopologyParticleValue(_Particles[source], row);
+        _Points[pc.PointCapacity * 3u + index * rows + row]=value;
+    }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -5480,6 +5983,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.width = LiberaParticleGetSize(p).x;
     result.color = LiberaParticleGetColor(p);
     result.source = slot;
+    result.recorded = 0u;
     return result;
 }
 
@@ -5521,7 +6025,8 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+)LFX"
+R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -5537,6 +6042,16 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         _History[index]=vec4(mix(a.xyz, b, t), a.w);
         _History[index + 1u]=mix(_History[index + 1u], color, t);
         _History[index + 2u]=vec4(mix(row.x, width, t), LiberaTopologyEmitted(row.y, t * segment), 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+        {
+            uint recorded = LiberaTopologyRecordedIndex(index / 3u, valueRow);
+            vec4 older = _History[recorded];
+            vec4 newer = LiberaTopologyParticleValue(p, valueRow);
+            if (committed) newer = _History[LiberaTopologyRecordedIndex(nextIndex / 3u, valueRow)];
+            vec4 mixed = LiberaRibbonCustom(older, newer, t);
+            if (valueRow == 0u) mixed = LiberaRibbonStandard(older, newer, t);
+            _History[recorded]=mixed;
+        }
         break;
     }
     return meta;
@@ -5558,6 +6073,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
             result.source = slot;
+            result.recorded = index / 3u + 1u;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -5657,14 +6173,14 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
-)LFX"
-R"LFX(        vec4 color = strand.color * pc.Tint;
+        vec4 color = strand.color * pc.Tint;
         color.w *= mix(1.0, pc.TailAlpha, along);
         float width = strand.width * pc.WidthScale * mix(1.0, pc.TailWidth, along);
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -5787,6 +6303,8 @@ void TrailMain(uvec3 id)
         _History[index]=positionTime;
         _History[index + 1u]=LiberaParticleGetColor(p);
         _History[index + 2u]=vec4(LiberaParticleGetSize(p).x, emitted, 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+            _History[LiberaTopologyRecordedIndex(index / 3u, valueRow)]=LiberaTopologyParticleValue(p, valueRow);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -5817,7 +6335,8 @@ void BuildMain(uvec3 id)
     }
     else
     {
-        // A chain starts where the previous live slot does not link to this one.
+)LFX"
+R"LFX(        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -5879,6 +6398,7 @@ void BuildMain(uvec3 id)
             _Points[seam]=_Points[first * 3u];
             _Points[seam + 1u]=_Points[first * 3u + 1u];
             _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            LiberaTopologyStoreValues(first + k, opening.source, opening.recorded);
             break;
         }
         if (k > 0u)
@@ -5912,6 +6432,7 @@ void BuildMain(uvec3 id)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     // #301: lane y holds the spare side direction, unless it identifies the source slot (a readback, not drawn here).
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed);
@@ -5930,8 +6451,7 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-)LFX"
-R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -6262,6 +6782,61 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+)LFX"
+R"LFX(uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
+#define LIBERA_IMPORT_RIBBONMATERIALVALUES
+// #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
+// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
+vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
+vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
+// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
+float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
+
+// The standard row of a live particle. Its custom0 row is (Custom0, Custom1, Custom2, 0).
+vec4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
+{
+    return vec4(lifetime > 0.0 ? clamp(age / lifetime, 0.0, 1.0) : 0.0, age, lifetime, LiberaParticleRandom(seed));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_GPURIBBONUV
 #define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
@@ -6280,8 +6855,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
-)LFX"
-R"LFX(    if (mode != 2u && mode != 3u) return d / total;
+    if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
     float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
@@ -6461,7 +7035,8 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+)LFX"
+R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -6540,8 +7115,7 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed)
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-)LFX"
-R"LFX(    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -6668,6 +7242,20 @@ bool LiberaTopologyLinked(uint a, uint b)
     return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
 }
 
+// #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
+// 1 standard, 2 and custom0; GpuShared/RibbonMaterialValues.lsl). They lie behind the points, from PointCapacity * 3; a
+// trail's recorded ones behind its history, from Capacity * TrailPoints * 3.
+uint LiberaTopologyValueRows()
+{
+    return (pc.Planes >> 9u) & 3u;
+}
+
+vec4 LiberaTopologyParticleValue(LiberaParticle p, uint row)
+{
+    if (row == 0u) return LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p));
+    return vec4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0);
+}
+
 // One point of slot `slot`'s strip: index `j` of `count` (rule-specific source).
 struct LiberaTopologyPoint
 {
@@ -6675,12 +7263,31 @@ struct LiberaTopologyPoint
     float width;
     vec4 color;
     uint source; // the slot it came from
+    uint recorded; // #341: 1 + the trail point its values were recorded with; 0 the particle's values now
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
     return (slot * points + (meta.x + j) % points) * 3u;
+}
+
+uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
+{
+    return pc.Capacity * pc.TrailPoints * 3u + trailPoint * LiberaTopologyValueRows() + row;
+}
+
+// #341 the value rows of the stored point `index`.
+void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
+{
+    uint rows = LiberaTopologyValueRows();
+    for (uint row = 0u; row < rows; ++row)
+    {
+        vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
+        if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
+        else value = LiberaTopologyParticleValue(_Particles[source], row);
+        _Points[pc.PointCapacity * 3u + index * rows + row]=value;
+    }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
@@ -6691,6 +7298,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.width = LiberaParticleGetSize(p).x;
     result.color = LiberaParticleGetColor(p);
     result.source = slot;
+    result.recorded = 0u;
     return result;
 }
 
@@ -6732,7 +7340,8 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         if (!committed && !head) break;
         vec4 a = _History[index];
         uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
-        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
+)LFX"
+R"LFX(        vec3 b = committed ? _History[nextIndex].xyz : LiberaParticleGetPosition(p);
         float segment = distance(a.xyz, b);
         if (segment <= excess && committed)
         {
@@ -6748,6 +7357,16 @@ uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaParticle p)
         _History[index]=vec4(mix(a.xyz, b, t), a.w);
         _History[index + 1u]=mix(_History[index + 1u], color, t);
         _History[index + 2u]=vec4(mix(row.x, width, t), LiberaTopologyEmitted(row.y, t * segment), 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+        {
+            uint recorded = LiberaTopologyRecordedIndex(index / 3u, valueRow);
+            vec4 older = _History[recorded];
+            vec4 newer = LiberaTopologyParticleValue(p, valueRow);
+            if (committed) newer = _History[LiberaTopologyRecordedIndex(nextIndex / 3u, valueRow)];
+            vec4 mixed = LiberaRibbonCustom(older, newer, t);
+            if (valueRow == 0u) mixed = LiberaRibbonStandard(older, newer, t);
+            _History[recorded]=mixed;
+        }
         break;
     }
     return meta;
@@ -6769,6 +7388,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
             result.source = slot;
+            result.recorded = index / 3u + 1u;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -6868,14 +7488,14 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
-)LFX"
-R"LFX(        vec4 color = strand.color * pc.Tint;
+        vec4 color = strand.color * pc.Tint;
         color.w *= mix(1.0, pc.TailAlpha, along);
         float width = strand.width * pc.WidthScale * mix(1.0, pc.TailWidth, along);
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -6998,6 +7618,8 @@ void TrailMain(uvec3 id)
         _History[index]=positionTime;
         _History[index + 1u]=LiberaParticleGetColor(p);
         _History[index + 2u]=vec4(LiberaParticleGetSize(p).x, emitted, 0.0, 0.0);
+        for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
+            _History[LiberaTopologyRecordedIndex(index / 3u, valueRow)]=LiberaTopologyParticleValue(p, valueRow);
         meta.y += 1u;
         meta.w |= 4u;
     }
@@ -7028,7 +7650,8 @@ void BuildMain(uvec3 id)
     }
     else
     {
-        // A chain starts where the previous live slot does not link to this one.
+)LFX"
+R"LFX(        // A chain starts where the previous live slot does not link to this one.
         if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
@@ -7090,6 +7713,7 @@ void BuildMain(uvec3 id)
             _Points[seam]=_Points[first * 3u];
             _Points[seam + 1u]=_Points[first * 3u + 1u];
             _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            LiberaTopologyStoreValues(first + k, opening.source, opening.recorded);
             break;
         }
         if (k > 0u)
@@ -7123,6 +7747,7 @@ void BuildMain(uvec3 id)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     // #301: lane y holds the spare side direction, unless it identifies the source slot (a readback, not drawn here).
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed);
@@ -7141,8 +7766,7 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-)LFX"
-R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
