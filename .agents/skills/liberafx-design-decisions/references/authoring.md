@@ -19,6 +19,11 @@
   - Maths shows as a small chip in the Stack; its detailed editing is mostly done in Nodes.
   - A new one opens as Stack; after that the node remembers the last display.
   - The old past assets were converted once for this change. It is not a precedent for editing frozen projects.
+- **Sweep of a Procedural Model** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P9 to P12):
+  - The path is chosen on the Sweep itself: line, circle, helix or spline. No separate Path node (*why:* simple cases stay one card and need no new wire type).
+  - Sections: round with N sides, and a flat strip. A drawn outline can follow.
+  - One curve for the radius and one for the twist along the path (*why:* two numbers give only a cone).
+  - It follows an Engine Spline that the game moves, with at most 16,384 vertices. Copy to Points does not follow: there the number of points can change.
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).
 - **A Procedural Model on the points of a Point Set** (#192; 2026-12-20; `docs/design/procedural-nodes.md` "The first geometry graph"): built at the first update that has the points, empty until then, one message with both names, never an error. The points are read once. Such a model is not shared between effects, and it cannot be the source of a Point Set (*why:* no circle can be made, and nothing has to follow).
 

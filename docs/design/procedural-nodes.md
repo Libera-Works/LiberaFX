@@ -1,7 +1,7 @@
 # Procedural nodes: one graph for textures, materials and, later, geometry (#114, #192)
 
-Status: plan, 2026-12-20. Stages 1 and 2 are built. Section 8 has the questions for the user; P9 to P12 (Sweep) are open,
-and P5 and P7 have no recorded answer.
+Status: plan, 2026-12-20. Stages 1 and 2 are built. Section 8 has the questions for the user and the answers; only P5 and
+P7 have no recorded answer.
 Builds on [procedural resources](../procedural-resources.md), [node availability](node-availability.md),
 [shared contracts](shared-contracts.md) (one operation table, node packs) and
 [Point Sets & Attributes](point-sets-attributes.md).
@@ -483,8 +483,8 @@ DirectRubberBand and FieldWebLines. The user allowed these 7 too (P8). No other 
 
 #### Sweep (G4)
 
-Plan, 2026-12-20. Nothing of it is built. P9 to P12 in section 8 ask the user what is open; this text shows the recommended
-answers.
+Plan, 2026-12-20. Nothing of it is built. The user decided P9 to P12 in section 8 the same day, all as recommended, and this
+text follows them.
 
 **What the user gets.** **Sweep** moves a cross-section along a path and makes one skin from it: a tornado, a tentacle, a tube, a
 flat trail. It is one node, and one card in the stack. It starts a branch, as a Shape does, and every modifier, Merge and Copy to
@@ -559,7 +559,8 @@ no jump at a closed end; part of a path; a scale and a roll from the knots; dama
 evaluate. Converter: every field, the ring numbers of both curves. Editor: the card, the node, undo, every error.
 
 **Order of work:** (1) Sweep with Line, Circle and Helix: Core, converter, node, docs, sample. It does not touch
-`LbProceduralAdapter.h`. (2) The path from a Point Set, after part 3. Each lands alone.
+`LbProceduralAdapter.h`. (2) The path from a Point Set, after part 3: first a spline that stands still, then one
+that the game moves. Each lands alone, with a test of equal vertices in the three engines, a sample and the docs.
 
 ## 7. Considered and refused
 
@@ -680,6 +681,8 @@ Why: they touch different files, and the trial has to wait for #225 and #318 any
 Why: a tornado or a ring needs no second graph then, and the stack still shows one card. With (c) two sweeps can share one path, but
 every simple case needs two nodes and the user has one more wire type to learn. It can be added later without changing (a).
 
+**Answered on 2026-12-20: (a).**
+
 **P10. Which cross-sections does the first version have?**
 
 | | Option |
@@ -689,6 +692,8 @@ every simple case needs two nodes and the user has one more wire type to learn. 
 
 Why: these cover tornado, tentacle, tube, beam and trail. A drawn outline needs rules for its size, direction, corners and caps. It is
 on the list of #192 and can follow.
+
+**Answered on 2026-12-20: (a).** Round with N sides and a flat strip come first.
 
 **P11. How do width and twist change along the path?**
 
@@ -700,6 +705,8 @@ on the list of #192 and can follow.
 Why: a tornado is narrow, then wide, then open. Two numbers give only a cone. The curves themselves are fixed at export; the
 numbers they multiply (Radius, Twist) can be wired.
 
+**Answered on 2026-12-20: (a).**
+
 **P12. When the game moves an Engine Spline while the effect plays, does the Sweep follow it?**
 
 | | Option |
@@ -710,6 +717,8 @@ numbers they multiply (Radius, Twist) can be wired.
 Why: a spline that the game owns is mostly wired because it moves (a rope, a tentacle, a beam that bends). The cost is the lower limit
 of 16,384 vertices for such a model, and the work for the skin in each frame in which the spline moves. A Copy to Points is
 different: there the number of points can change, and with it the size of the mesh.
+
+**Answered on 2026-12-20: (a).** Such a model has at most 16,384 vertices.
 
 **Can start without answers:** most of stage 1 (the owner graph, node definitions and the compiler; P1 is needed for the
 pins, P4 before it lands), G2's Core part as a separate library with its own tests, and stage 3 once #225 and #318 are
