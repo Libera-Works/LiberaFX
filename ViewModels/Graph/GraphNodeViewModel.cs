@@ -957,12 +957,17 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 RenderNodeSchema.Effective(definition, parameters), parameters), parameters), parameters),
             childGraph), childGraph);
 
+    /// <summary>#225: Render Particle Custom has a slot number on CPU particles and an attribute name on GPU particles; the other is not shown.</summary>
+    internal bool IsOtherParticleKind(NodeParameterDefinition parameter) => RenderParticleCustomSchema.Is(_baseDefinition.Kind) &&
+        parameter.Id == (_workspace.IsGpuRenderGraph ? RenderParticleCustomSchema.Slot : RenderParticleCustomSchema.Attribute);
+
     private IReadOnlyList<NodeParameterDefinition> VisibleParameters(GraphNodeDefinition definition) =>
         definition.Parameters.Where(parameter =>
             !parameter.Hidden &&
             (!IsGpuParticle || parameter.Type != "gpuState") &&
             (!IsSequence || parameter.Id != SequenceSchema.OutputCountParameter) &&
             (!IsComment || parameter.Id is not ("image" or "width" or "height")) &&
+            !IsOtherParticleKind(parameter) &&
             (!RenderNodeSchema.IsRenderNode(definition) ||
                  parameter.Id is not ("materialSchema" or "spriteData" or "compositionData") &&
                  !parameter.Id.StartsWith("material_", StringComparison.Ordinal))).ToArray();

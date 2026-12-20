@@ -88,7 +88,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public string BrowseResourceHint => LocalizationService.Shared.Get("Resources.BrowseParameter");
     public string RevealResourceHint => LocalizationService.Shared.Get("Resources.RevealParameter");
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
-    public IReadOnlyList<NodeParameterChoice> StringChoices => IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : (_definition.Editor?.Choices ?? [])
+    public IReadOnlyList<NodeParameterChoice> StringChoices => IsGpuAttributeChoice ? GpuAttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
     public string StringChoice
     {
@@ -118,6 +118,19 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     // A Point Set Sample / Point Set Info's Point Set: one of the Attribute Graph's Point Set Outputs.
     private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSetSample" or "PointSetInfo" or "PointSetCount" or "PointSetCurveSample" or "PointSetCurveFollow" or ProceduralGeometryGraph.CopyKind or ProceduralGeometryGraph.SweepKind && Id == "pointSet" ||
         _exposed is null && _node.Definition.TypeName == "PointSetSample" && Id == "fitTo";
+
+    // #225: Render Particle Custom of GPU particles names one of the GPU Particle's attributes.
+    private bool IsGpuAttributeChoice => _exposed is null && RenderParticleCustomSchema.Is(_node.Definition.Kind) && Id == RenderParticleCustomSchema.Attribute;
+
+    private IReadOnlyList<NodeParameterChoice> GpuAttributeChoices()
+    {
+        var choices = new List<NodeParameterChoice> { new("", LocalizationService.Shared.Get("RenderGraph.Attribute.None")) };
+        if (_graph.RenderedGpuProgram is { } program)
+            choices.AddRange(RenderParticleCustomSchema.Choices(program).Select(attribute => new NodeParameterChoice(attribute.Id, $"{attribute.Id} ({attribute.Type})")));
+        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
+        if (choices.All(choice => choice.Value != current)) choices.Add(new(current, current)); // kept, so it can be seen and changed
+        return choices;
+    }
 
     private IReadOnlyList<NodeParameterChoice> PointSetChoices()
     {

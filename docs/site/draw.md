@@ -63,7 +63,7 @@ Every card takes its material (and a Model card its model) through pins named af
 * A Material pin takes an **Engine Material** or a **Procedural Material**. A Decal card takes only an Engine Material made for the engine's decals.
 * A Model pin takes an **Engine Model** or a **Procedural Model**.
 * A card has no texture pin or texture setting: a texture reaches it only through its material.
-* With a Procedural Material on a particle's card, the card's Inspector shows **Particle values → Material**, which feeds particle attributes to the material's **ParticleParam** inputs (not on Metaball cards). A GPU Model card and a GPU Ribbon card take the built-in attributes and Custom 0 to 2, not your own named ones; a CPU Model card takes up to 12 custom values.
+* With a Procedural Material on a particle's card, the card's Inspector shows **Particle values → Material**, which feeds particle attributes to the material's **ParticleParam** inputs (not on Metaball cards). A Model card takes up to 12 custom values (a Float3 is three). On GPU particles you choose your attributes by name; a GPU Model card cannot take Int and UInt ones, and a GPU Ribbon card takes only `Custom0`, `Custom1` and `Custom2`.
 
 A card with nothing on its Material pin draws the engine's built-in look: a plain square, the model's own materials, a vertex-colour surface, the default decal, or a white ribbon.
 

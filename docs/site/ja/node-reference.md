@@ -5753,13 +5753,14 @@ title: 標準ノード図鑑
 <span id="node-renderparticlecustom"></span>
 #### 描画パーティクルのカスタム属性
 
-`RenderParticleCustom` — CPU パーティクルのカスタム属性スロットを描画用に読み取ります。
+`RenderParticleCustom` — パーティクルの値を 1 つ、描画用に読みます。CPU パーティクルではカスタムスロットを番号で、GPU パーティクルではカスタム属性を名前で選びます。Value は選んだ属性の型になります。
 
 - **入力:** なし
 - **出力:** 値 `value`: `Float`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
   - スロット `slot` (`int`): `0`
+  - 属性 `attribute` (`string`): `""`
 
 <span id="node-renderribbonfacing"></span>
 #### Ribbon Facing（リボンの向き）

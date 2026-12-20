@@ -74,11 +74,13 @@ public static partial class GpuRenderGraph
     /// <summary>
     /// Keeps one renderer node per sprite flow step: missing renderers get the default Render
     /// Graph, renderers of removed steps are deleted, and existing Render Graphs are preserved.
-    /// A renderer whose type changed (Sprite / Model) is retargeted with its graph.
+    /// A renderer whose type changed (Sprite / Model) is retargeted with its graph. Render Particle Custom nodes follow
+    /// their attribute's type, and its name when <paramref name="before"/> has the state before a rename.
     /// </summary>
-    public static GraphSnapshot Synchronize(GraphSnapshot? child, GpuEditorState state, Guid owner)
+    public static GraphSnapshot Synchronize(GraphSnapshot? child, GpuEditorState state, Guid owner, GpuEditorState? before = null)
     {
         child ??= new GraphSnapshot([], []);
+        if (!state.IsFluid) child = RenderParticleCustomSchema.Synchronize(child, state.Program, before?.Program); // #225
         var flows = SpriteFlows(state).ToArray();
         // Renderers of steps that are only suspended (fluid mode, shared Ribbon sprite) keep their graphs.
         var wanted = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite).Select(flow => flow.Id).ToHashSet(StringComparer.Ordinal);
@@ -221,7 +223,7 @@ public static partial class GpuRenderGraph
         // #127: custom attributes (Orientation) are read at their offsets in the lowered program's layout, the one
         // the engines allocate (constraints and goals add hidden attributes).
         var attributes = GpuStoredAttributes.Of(state.Program);
-        var kernel = new GpuRenderKernelBuilder(renderer, attributes: attributes).Build(lowered);
+        var kernel = new GpuRenderKernelBuilder(renderer, attributes: attributes, declared: state.Program.Attributes).Build(lowered);
         var compiled = GpuRenderKernel.Compile(kernel, attributes);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
             lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
@@ -290,7 +292,8 @@ public static partial class GpuRenderGraph
     }
 
     private sealed partial class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false,
-        IReadOnlyList<AttributeDeclaration>? attributes = null, bool ribbon = false, bool cpuParticles = false)
+        IReadOnlyList<AttributeDeclaration>? attributes = null, bool ribbon = false, bool cpuParticles = false,
+        IReadOnlyList<AttributeDeclaration>? declared = null)
     {
         private bool IsTopology => topology;
         private bool IsCpuParticles => cpuParticles;
@@ -338,6 +341,37 @@ public static partial class GpuRenderGraph
             var lanes = Enumerable.Range(0, width).Select(lane =>
                 Width(from) == 1 ? source : lane < Width(from) ? Component(source, lane) : Scalar(fill)).ToArray();
             return Emit(GpuOp.Compose, target, lanes);
+        }
+
+        /// <summary>#225: Render Particle Custom of GPU particles. An attribute nothing writes is not stored and reads 0.</summary>
+        private string Named(string name, GpuType type)
+        {
+            var attribute = declared?.FirstOrDefault(item => item.Id == name && RenderParticleCustomSchema.IsNamed(item.Id))
+                ?? throw new InvalidDataException($"The Render Graph of '{renderer.Name}' reads the attribute '{name}', which the GPU Particle does not have (it has: " +
+                    $"{string.Join(", ", (declared ?? []).Where(item => RenderParticleCustomSchema.IsNamed(item.Id)).Select(item => item.Id))}).");
+            if (attribute.Type != type)
+                throw new InvalidDataException($"The Render Graph of '{renderer.Name}' reads the attribute '{name}' as {type}, but it is {attribute.Type}." +
+                    (RenderParticleCustomSchema.PortType(attribute.Type) is null ? " A Render Graph cannot read whole numbers." : " Choose it again."));
+            return Stored(attribute);
+        }
+
+        private string Stored(AttributeDeclaration attribute)
+        {
+            var type = attribute.Type == GpuType.Bool ? GpuType.Float : attribute.Type;
+            if (attributes!.All(item => item.Id != attribute.Id)) return Constant(type, new double[Width(type)]);
+            return attribute.Type == GpuType.Bool
+                ? Emit(GpuOp.Select, GpuType.Float, [Attribute(attribute.Id, GpuType.Bool), Scalar(1), Scalar(0)])
+                : Attribute(attribute.Id, type);
+        }
+
+        /// <summary>One word of a model material's link (ModelParticleValues): Custom0 to Custom2, then the particle's named words.</summary>
+        private string CustomWord(int slot)
+        {
+            if (slot < 3) return Attribute($"Custom{slot}", GpuType.Float);
+            foreach (var (id, place) in ParticleAbi.ComputeExtendedLayout(attributes!).Offsets)
+                if (slot - 3 - place.FloatOffset is var lane and >= 0 && lane < Width(place.Type))
+                    return Component(Stored(attributes!.First(item => item.Id == id)), lane);
+            return Scalar(0);
         }
 
         private string Uniform(string name) => Emit(GpuOp.ReadUniform, GpuType.Float4, uniform: name);
@@ -540,15 +574,13 @@ public static partial class GpuRenderGraph
                     {
                         RenderGraphInputSource.Particle => ParticleInput(binding.Index),
                         RenderGraphInputSource.ParticleCustom when ribbon =>
-                            throw new InvalidDataException($"A GPU ribbon point has no custom slots ('{renderer.Name}')."),
+                            throw new InvalidDataException($"A GPU ribbon point has no custom attributes ('{renderer.Name}')."),
                         RenderGraphInputSource.ParticleCustom when topology => binding.Index < GpuRenderKernel.MaximumTopologyInputs
                             ? Emit(GpuOp.ReadUniform, GpuType.Float, uniform: $"topologyInput{binding.Index}")
                             : throw new InvalidDataException($"Custom Topology '{renderer.Name}' uses more than {GpuRenderKernel.MaximumTopologyInputs} point inputs."),
                         RenderGraphInputSource.ParticleCustom when cpuParticles =>
                             CpuInput(CpuSpriteAttribute.Custom(binding.Index), "custom", binding.Index, GpuType.Float),
-                        RenderGraphInputSource.ParticleCustom => binding.Index is >= 0 and <= 2
-                            ? Attribute($"Custom{binding.Index}", GpuType.Float)
-                            : throw new InvalidDataException("GPU particles expose Render Particle Custom slots 0 to 2 (Custom0-2)."),
+                        RenderGraphInputSource.ParticleCustom => binding.Attribute is { } name ? Named(name, binding.Type) : CustomWord(binding.Index),
                         RenderGraphInputSource.ViewRow => Uniform($"viewRow{binding.Index}"),
                         RenderGraphInputSource.DrawRow => Uniform($"drawRow{binding.Index}"),
                         RenderGraphInputSource.ViewProjection => Uniform("viewProjection"),

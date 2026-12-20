@@ -174,7 +174,7 @@ This belongs to phase 2 of `draw-batching.md`; until then such draws share the s
   lanes in `FlipbookCurrent`, `FlipbookNext` and `FlipbookTime`, which a model has no other use for. The compiler writes them
   on its copy of the Render Output; they count towards the 10. LIBERA's own Procedural Model shaders read them (Unity
   `LiberaModelParticle.hlsl`, Godot `proceduralModelShader`, Unreal `ParticleValuesEnabled` 2 and 3 of the sprite masters). A
-  GPU model links the built-in attributes and Custom 0 to 2; a named GPU attribute is refused when compiling.
+  GPU model links the built-in attributes and named ones (#225), but no whole numbers: the GPU cannot make a Float of them.
   Random is what Render Particle **Seed** gives on that card: on the GPU a sprite's value, on the CPU another one, still each
   particle's own (`renderParticleSeed` knows the particle's id, not its system's Seed).
 - Package: `materialParameters` of a `cpuParticles[]` draw or a `rendererBindings[]` renderer: `{ name, channel, default,

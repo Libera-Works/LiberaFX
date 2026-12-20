@@ -396,6 +396,17 @@ public sealed partial class GraphWorkspaceViewModel
             return;
         }
         var commands = new List<IUndoableCommand>();
+        if (id == RenderParticleCustomSchema.Attribute && RenderParticleCustomSchema.Is(node.Definition.Kind))
+        {
+            // #225: the pin takes the attribute's type; a wire the new type does not fit goes.
+            var name = value.GetString()!;
+            var type = RenderedGpuProgram?.Attributes.FirstOrDefault(attribute => attribute.Id == name)?.Type ?? RenderParticleCustomSchema.TypeOf(parameters);
+            parameters = [.. RenderParticleCustomSchema.Choose(parameters, name, type)];
+            var portType = RenderParticleCustomSchema.PortType(type);
+            if (portType != node.Definition.PortType)
+                commands.AddRange(Connections.Where(connection => connection.Source == node).Select(connection =>
+                    (IUndoableCommand)new RemoveGraphConnectionCommand(this, connection)));
+        }
         if (node.IsSequence)
         {
             var count = SequenceSchema.OutputCount(parameters);

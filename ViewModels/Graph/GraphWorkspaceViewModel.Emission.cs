@@ -14,9 +14,16 @@ public sealed partial class GraphWorkspaceViewModel
         IReadOnlyList<NodeParameterSnapshot> parameters = [.. node.Parameters?.Where(p => p.Id != GpuParticleEditorService.ParameterId) ?? [],
             new(GpuParticleEditorService.ParameterId, "gpuState", state.Clone())];
         child = AppendSynchronizedRenderers(node, node.ChildGraph!,
-            GpuRenderGraph.Synchronize(child, GpuParticleEditorService.ReadState(parameters, node.Id), node.Id));
+            GpuRenderGraph.Synchronize(child, GpuParticleEditorService.ReadState(parameters, node.Id), node.Id,
+                GpuParticleEditorService.ReadState(node.Parameters, node.Id)));
         ExecuteEdit(new SetEmissionStateCommand(node, node.ChildGraph!, child, node.Parameters, parameters));
     }
+
+    /// <summary>Whether this is the Render Graph of a GPU renderer (or a group in it).</summary>
+    public bool IsGpuRenderGraph => _graphPath.Count > 0 && NodeAvailability.PlaceOf(_document._rootSnapshot, _graphPath) == NodePlace.GpuRender;
+
+    /// <summary>#225: the program of the GPU Particle whose Render Graph this is, or null.</summary>
+    internal LiberaFx.Converter.Gpu.GpuProgram? RenderedGpuProgram => RenderParticleCustomSchema.Program(_document._rootSnapshot, _graphPath);
 
     /// <summary>
     /// GPU renderers follow the sprite flow steps of the GPU state. When a state edit adds or
@@ -25,7 +32,8 @@ public sealed partial class GraphWorkspaceViewModel
     private bool TrySetGpuParametersWithRenderers(GraphNodeViewModel node, IReadOnlyList<NodeParameterSnapshot> parameters)
     {
         if (!GpuParticleEditorService.IsGpu(node.Definition.Kind) || node.ChildGraph is not { } child) return false;
-        var synchronized = GpuRenderGraph.Synchronize(child, GpuParticleEditorService.ReadState(parameters, node.Id), node.Id);
+        var synchronized = GpuRenderGraph.Synchronize(child, GpuParticleEditorService.ReadState(parameters, node.Id), node.Id,
+            GpuParticleEditorService.ReadState(node.Parameters, node.Id));
         if (ReferenceEquals(synchronized, child)) return false;
         synchronized = AppendSynchronizedRenderers(node, child, synchronized);
         ExecuteEdit(new SetEmissionStateCommand(node, child, synchronized, node.Parameters, parameters));

@@ -417,6 +417,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.RenderGraphTests.Run(args.Length == 2 ? args[1] : null);
+            LiberaFx.Tests.RenderParticleCustomTests.Run();
             return;
         }
         if (args is ["--topology-fixtures", var topologyDirectory])

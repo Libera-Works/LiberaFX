@@ -11,6 +11,10 @@ public sealed record ParticleMaterialCustomSource(string Attribute, int Slot, in
 
 public static class ParticleMaterialBindings
 {
+    /// <summary>How a link names an attribute of a GPU Particle: by its key, which a rename keeps.</summary>
+    public static string GpuAttribute(LiberaFx.Converter.Gpu.AttributeDeclaration attribute) =>
+        $"GpuCustom:{LiberaFx.Converter.Gpu.ParticleAbi.AttributeKey(attribute):N}";
+
     /// <summary>The named attributes of a GPU program as material sources, at their places in the compiled particle.</summary>
     public static ParticleMaterialCustomSource[] GpuSources(LiberaFx.Converter.Gpu.GpuProgram program) =>
         GpuSources(program.Attributes, LiberaFx.Converter.Gpu.GpuStoredAttributes.Of(program));
@@ -20,11 +24,17 @@ public static class ParticleMaterialBindings
     {
         var layout = LiberaFx.Converter.Gpu.ParticleAbi.ComputeExtendedLayout(stored);
         // #225: the words after a particle's last one read 0 in every engine's material, as an attribute that nothing writes does.
-        int Offset(string id) => layout.Offsets.TryGetValue(id, out var place) ? place.FloatOffset : layout.FloatStride;
-        return attributes.Where(a => !LiberaFx.Converter.Gpu.ParticleAbi.IsBuiltinAttribute(a.Id)).Select(a => new ParticleMaterialCustomSource(
-            $"GpuCustom:{LiberaFx.Converter.Gpu.ParticleAbi.AttributeKey(a):N}", 3 + Offset(a.Id),
+        // Custom0 to Custom2 are words 0 to 2 until they leave the fixed list.
+        int Place(string id) => LiberaFx.Converter.Gpu.ParticleAbi.IsBuiltinAttribute(id) ? id[^1] - '0'
+            : 3 + (layout.Offsets.TryGetValue(id, out var place) ? place.FloatOffset : layout.FloatStride);
+        return attributes.Where(a => RenderParticleCustomSchema.IsNamed(a.Id)).Select(a => new ParticleMaterialCustomSource(
+            GpuAttribute(a), Place(a.Id),
             LiberaFx.Converter.Gpu.ParticleAbi.FloatComponentCount(a.Type), a.Id, (int)a.Type <= 3 ? (int)a.Type : 0)).ToArray();
     }
+    /// <summary>#341: the ones a Ribbon card can read: a GPU strip point carries Custom0 to Custom2 of its particle.</summary>
+    public static ParticleMaterialCustomSource[] GpuRibbonSources(LiberaFx.Converter.Gpu.GpuProgram program) =>
+        GpuSources(program).Where(source => source.Slot < 3).ToArray();
+
     public static ParticleMaterialBinding ResolveGpuSource(ParticleMaterialBinding binding, IReadOnlyList<ParticleMaterialCustomSource> sources)
     {
         if (binding.Attribute?.StartsWith("GpuCustom:", StringComparison.Ordinal) != true) return binding;
@@ -94,8 +104,8 @@ public static class ParticleMaterialBindings
         var indices = binding.Components.Select(c => "XYZW".IndexOf(c)).ToArray();
         if (indices.Any(c => c < 0 || c >= count)) throw new InvalidDataException("Particle material source component is out of range.");
         var result = indices.Select(c => start + c).ToArray();
-        if (gpu && binding.Attribute == "Custom" && result.Any(c => c > 10))
-            throw new InvalidDataException("GPU material links support the built-in Custom0, Custom1 and Custom2 attributes.");
+        if (gpu && binding.Attribute == "Custom")
+            throw new InvalidDataException("A material link of a GPU renderer names an attribute of the GPU Particle: choose one. " + RenderParticleCustomSchema.Converter);
         return result;
     }
 }

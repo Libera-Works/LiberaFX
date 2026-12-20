@@ -30,11 +30,12 @@ internal static partial class MaterialParameterFixtures
         Save("tile-direct-ribbon", RibbonGraph("direct", "", Pixel(0), Tile));
     }
 
-    // The material's parameter, linked to a particle value (Custom 0) on the Ribbon card.
+    // The material's parameter, linked to a particle value (Custom 0; Custom0 by name on GPU) on the Ribbon card.
     internal static GraphSnapshot Linked(GraphSnapshot graph, ProceduralRecipe recipe, string attribute = "Custom", int slot = 0) => graph with
     {
         Nodes = [.. graph.Nodes.Select(node => node.ChildGraph?.Nodes.Any(item => RibbonRendererSchema.Is(item.Kind)) == true
-            ? Changed(node, RibbonRendererSchema.Is, Link(recipe, attribute, slot)) : node)]
+            ? Changed(node, RibbonRendererSchema.Is, card => Link(recipe, attribute == "Custom" && card.Kind == RibbonRendererSchema.GpuKind
+                ? GpuAttribute(new("Custom" + slot, LiberaFx.Converter.Gpu.GpuType.Float)) : attribute, slot)(card)) : node)]
     };
 
     private static NodeParameterSnapshot[] Tile =>

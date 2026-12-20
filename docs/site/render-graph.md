@@ -54,7 +54,7 @@ These nodes are available only inside a Render Graph.
 |---|---|---|
 | **Render View** | View Matrix, Projection | The camera being drawn for, in world effect space. Columns are Right, Up, Forward and Position; use **Matrix Axes** to split them. Projection is (0 perspective / 1 orthographic, vertical field of view in radians or orthographic height in metres, aspect, near in metres). |
 | **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation, Tangent | Read-only. Position and Velocity are in world effect space; Size includes the renderer's draw scale. Seed is a stable 0–1 value derived from the particle. Rotation is the particle's roll in radians and Orientation its quaternion (x, y, z, w) in simulation space; a particle that never sets them reads 0 and the identity. **Tangent** (advanced pin, ribbon Render Graphs only) is the ribbon point's unit direction along its strip, in world effect space; reading it in another renderer's graph is a compile error. |
-| **Render Particle Custom** | Value | One custom attribute slot of the particle (choose **Slot**). |
+| **Render Particle Custom** | Value | One custom attribute of the particle. On a CPU particle choose its **Slot** number, on a GPU particle its name (**Attribute**). |
 | **Render Context** | Draw Matrix | The renderer's draw transform from simulation space to world effect space. |
 | **Render Output** | — | Created with the renderer; exactly one per graph. Its pins come from the renderer's contract. Unconnected pins use the stated default. On a Sprite or Model Renderer, **Material parameters** adds pins for [values the engine material reads](material-parameters.md). |
 
@@ -320,7 +320,12 @@ Differences from the CPU Render Graph:
   Age, Life, Normalized Age, Seed, Rotation and Orientation. **ID** is not
   available on GPU; use Seed for a stable per-particle value. Orientation reads
   the particle's Float4 attribute `Orientation` (the identity when it has none).
-* **Render Particle Custom** reads the GPU custom slots 0–2 (Custom0–Custom2).
+* **Render Particle Custom** reads an attribute of the GPU Particle **by name**: choose it
+  in the **Attribute** list. The Value pin gets the attribute's type, for example Float3;
+  a Bool gives 1 or 0. Int and UInt attributes are not in the list. The node follows
+  when you rename the attribute. An attribute that nothing writes reads 0. A GPU
+  particle's Ribbon renderer cannot use this node yet. A project from an older preview
+  has a number here: [convert it once](troubleshooting.md#custom-slots).
 * Usable nodes: the menus of a GPU Render Graph offer only the nodes whose
   definition says they are usable there. Scalability and Quality Tier follow the
   live quality tier (see [Quality and platform limits](scalability.md#in-render-graphs)).

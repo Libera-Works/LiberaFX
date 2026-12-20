@@ -566,6 +566,38 @@ void rendererRules()
     // Render-stage uniforms: 13..23 for particle renderers; 24 only for ribbons.
     rejects(withPrograms(base64(renderPacket()), base64(renderPacket(24))), "unsupported instruction");
 
+    {
+        // #225: a renderer's Render Graph reads the program's named attributes (12 and up), and nothing past them.
+        const auto reads = [](std::uint32_t attribute, std::uint32_t words) {
+            auto bytes = renderPacket(13);
+            put(bytes, 52, words);
+            put(bytes, 64 + 0, 1);
+            put(bytes, 64 + 24, attribute);
+            return base64(bytes);
+        };
+        const auto program = [](const std::string& packet) {
+            auto out = withPrograms(R"("customFloatStride":0)", R"("customFloatStride":2)");
+            for (const auto& [id, stage] : {std::pair{spawnKernel, 0u}, std::pair{updateKernel, 1u}})
+            {
+                auto bytes = kernel(id, stage);
+                put(bytes, 52, 2);
+                out.programs = replace(out.programs, base64(kernel(id, stage)), base64(bytes));
+            }
+            out.programs = replace(out.programs, "libera.nodes.gpu/ReadUniform", "libera.nodes.gpu/ReadAttribute");
+            out.programs = replace(out.programs, R"({"op":2,)", R"({"op":1,)");
+            out.programs = replace(out.programs, base64(renderPacket()), packet);
+            return out;
+        };
+        auto payload = ScopePayload{};
+        auto error = draw::DescribeError{};
+        const auto last = read(program(reads(13, 2)), payload, &error);
+        if (last != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+        require(last == Result::Ok);
+        rejects(program(reads(14, 2)), "unsupported instruction");
+        rejects(program(reads(12, 1)), "invalid Render-stage");
+        rejects(withPrograms(base64(renderPacket()), reads(12, 1)), "renderGraph");
+    }
+
     // Topology draws.
     rejects(withPrograms(R"("rule":"trail")", R"("rule":"braid")"), "rule");
     rejects(withPrograms(R"("trailPoints":8)", R"("trailPoints":1)"), "trail");

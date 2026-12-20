@@ -53,7 +53,7 @@ Ribbon レンダラー）にも Render Graph があります。[Ribbon の契約
 |---|---|---|
 | **Render View** | View Matrix, Projection | 描画先のカメラ（ワールドのエフェクト座標）。列は Right・Up・Forward・Position です。**Matrix Axes** で分解します。Projection は（0 透視／1 平行投影、縦の画角（ラジアン）または平行投影の高さ（メートル）、縦横比、ニア（メートル））です。 |
 | **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation, Tangent | 読み取り専用。**Tangent**（詳細ピン、リボンの Render Graph だけ）はリボンの点での帯に沿った単位方向（ワールドのエフェクト座標）です。ほかのレンダラーのグラフで読むとコンパイルエラーになります。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション座標でのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。 |
-| **Render Particle Custom** | Value | パーティクルのカスタム属性スロットを 1 つ読みます（**Slot** で選択）。 |
+| **Render Particle Custom** | Value | パーティクルのカスタム属性を 1 つ読みます。CPU パーティクルでは **スロット** の番号で、GPU パーティクルでは名前（**属性**）で選びます。 |
 | **Render Context** | Draw Matrix | シミュレーション空間からワールドのエフェクト座標への描画変換です。 |
 | **Render Output** | — | レンダラーと一緒に作られ、グラフにちょうど 1 つあります。ピンはレンダラーの契約で決まり、未接続のピンは既定値を使います。スプライトレンダラーとモデルレンダラーでは、**マテリアルパラメーター** が、[エンジンのマテリアルが読む値](material-parameters.md)のピンを増やします。 |
 
@@ -295,7 +295,11 @@ CPU の Render Graph との違い:
 * **Render Particle** は Position、Local Position、Velocity、Color、Size、Age、Life、
   Normalized Age、Seed、Rotation、Orientation を出力します。**ID** は GPU では使えません。パーティクルごとの安定した値には Seed を使います。
   Orientation はパーティクルの Float4 属性 `Orientation` を読みます（ない場合は単位クォータニオン）。
-* **Render Particle Custom** は GPU のカスタムスロット 0〜2（Custom0〜Custom2）を読みます。
+* **Render Particle Custom** は、GPU パーティクルの属性を **名前で** 読みます。**属性** の一覧から選んでください。
+  Value ピンは、選んだ属性の型（たとえば Float3）になります。Bool は 1 か 0 です。Int と UInt の属性は一覧に出ません。
+  属性の名前を変えると、ノードもついていきます。どこからも書き込まれない属性は 0 になります。
+  GPU パーティクルの Ribbon レンダラーでは、このノードはまだ使えません。
+  以前のプレビュー版のプロジェクトには番号が入っています。[一度だけ変換してください](troubleshooting.md#custom-slots)。
 * 使えるノード：GPU の Render Graph のメニューには、定義でここで使えるとされたノードだけが出ます。
   Scalability と品質ティアは実行中の品質ティアに追従します（[品質とプラットフォームの上限](scalability.md#in-render-graphs) を参照）。
   下の一覧はノード定義から生成しています。Reroute・Named Reroute・Group・Comment も使えます。

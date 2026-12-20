@@ -136,13 +136,19 @@ internal static partial class MaterialParameterFixtures
     private static GraphSnapshot ValuesGraph(string renderer)
     {
         var recipe = ParticleValues();
-        return RendererGraph(renderer, recipe, Link(recipe, "Custom", 0));
+        return RendererGraph(renderer, recipe, renderer.StartsWith("gpu", StringComparison.Ordinal) ? Link(recipe, GpuAttribute(Look), 0, "Y") : Link(recipe, "Custom", 0));
     }
 
-    private static Func<GraphNodeSnapshot, GraphNodeSnapshot> Link(ProceduralRecipe recipe, string attribute, int slot) => node => node with
+    // #225: what the GPU Particle declares beside the fixed attributes: the colour its Render Graph reads by name, and the
+    // value a material link reads (its Y lane, so that a wrong word shows).
+    private static readonly AttributeDeclaration Look = new("Look", GpuType.Float3), Tint = new("Tint", GpuType.Float4),
+        Flag = new("Flag", GpuType.Bool), Count = new("Count", GpuType.Int);
+    private static string GpuAttribute(AttributeDeclaration attribute) => ParticleMaterialBindings.GpuAttribute(attribute);
+
+    private static Func<GraphNodeSnapshot, GraphNodeSnapshot> Link(ProceduralRecipe recipe, string attribute, int slot, string components = "X") => node => node with
     {
         Parameters = [.. node.Parameters ?? [], new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
-            [new(recipe.Operations.Single(op => op.Kind == 38).Id, attribute, slot)]))]
+            [new(recipe.Operations.Single(op => op.Kind == 38).Id, attribute, slot, components)]))]
     };
 
     /// <summary>(normalized age, random, the material's parameter, 1).</summary>
@@ -180,8 +186,20 @@ internal static partial class MaterialParameterFixtures
         return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
     }
 
-    private static GraphNodeSnapshot White(GraphNodeSnapshot renderer) =>
-        Constant(renderer, "color", Node("Color", Parameter("value", "color", new double[] { 1, 1, 1, 1 })));
+    /// <summary>White from the Render Graph: a constant on CPU cards, the named attribute Tint on GPU cards (#225).</summary>
+    private static GraphNodeSnapshot White(GraphNodeSnapshot renderer)
+    {
+        if (!GpuRenderGraph.IsRenderer(renderer.Kind))
+            return Constant(renderer, "color", Node("Color", Parameter("value", "color", new double[] { 1, 1, 1, 1 })));
+        var tint = Node(RenderGraphSchema.ParticleCustomKind) with { Parameters = RenderParticleCustomSchema.Choose(null, Tint.Id, Tint.Type) };
+        var color = Node("Vector4ToColor");
+        renderer = Constant(renderer, "color", color);
+        var graph = renderer.ChildGraph!;
+        return renderer with { ChildGraph = graph with
+        {
+            Nodes = [.. graph.Nodes, tint], Connections = [.. graph.Connections, new(tint.Id, color.Id, "a", "value")]
+        } };
+    }
 
     /// <summary>The renderer with one output of its Render Graph wired to a constant.</summary>
     private static GraphNodeSnapshot Constant(GraphNodeSnapshot renderer, string port, GraphNodeSnapshot value)
@@ -229,11 +247,13 @@ internal static partial class MaterialParameterFixtures
     {
         var program = new GpuEditorState().Program;
         var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
+        List<AttributeDeclaration> attributes = [.. program.Attributes, Look, Tint, Flag, Count];
+        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
         var state = new GpuEditorState() with
         {
             Program = program with
             {
-                Capacity = 8, InitialBurst = null, SpawnRate = 1,
+                Capacity = 8, InitialBurst = null, SpawnRate = 1, Attributes = attributes,
                 Flow = [.. program.Flow.Select(item => item.Id == flow.Id ? item with { Resource = null } : item)],
                 Kernels =
                 [
@@ -244,8 +264,12 @@ internal static partial class MaterialParameterFixtures
                         @Size = float2(0.4, 0.4);
                         @Color = float4({red}, 0, 0, 1);
                         @Custom0 = {(clock ? "particleId * 0.1 + 0.1" : "0.5")};
-                        """, "spawn", KernelStage.Spawn),
-                    GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update)
+                        @Look = float3(0, 0.5, 1);
+                        @Tint = float4(1, 1, 1, 1);
+                        @Flag = true;
+                        @Count = 3i;
+                        """, "spawn", KernelStage.Spawn, options: options),
+                    GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update, options: options)
                 ]
             }
         };
@@ -393,8 +417,17 @@ internal static partial class MaterialParameterFixtures
             Require(Passed(side + "-model", RendererGraph(side + "-model", link)) is null, side + " model: a parameter without a link is zero");
             Require(Passed(side + "-sprite", ValuesGraph(side + "-sprite")) is null, side + " sprite has the values without parameters");
             Require(Of(RendererGraph(side + "-model", link, Link(link, "Age", 0))) == "ParticleTime", side + " model: a link to Age");
-            Require(Of(RendererGraph(side + "-model", link, Link(link, "Custom", 0))) == "FlipbookCurrent", side + " model: a link to Custom 0");
+            Require(Of(RendererGraph(side + "-model", link, Link(link, side == "cpu" ? "Custom" : GpuAttribute(Look), 0))) == "FlipbookCurrent", side + " model: a link to a custom value");
         }
+        // #225: a GPU renderer's link names an attribute; an older preview's number is refused with the script that converts it.
+        foreach (var renderer in new[] { "gpu-model", "gpu-sprite" })
+        {
+            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "Convert-ProceduralGraphs.py");
+            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, GpuAttribute(new("Gone", GpuType.Float)), 0)), "was removed");
+        }
+        Require(Names(Passed("gpu-model", RendererGraph("gpu-model", link, Link(link, GpuAttribute(Flag), 0)))) == "FlipbookCurrent", "gpu model: a link to a Bool");
+        Refused(MaterialParameterList.Current, RendererGraph("gpu-model", link, Link(link, GpuAttribute(Count), 0)), "cannot pass the whole number 'Count'");
+        Passed("gpu-sprite", RendererGraph("gpu-sprite", link, Link(link, GpuAttribute(Count), 0))); // a sprite's shader decodes it
     }
 
     // The plugins' own files are what the generator writes (LiberaFxConverter parameters --libera).

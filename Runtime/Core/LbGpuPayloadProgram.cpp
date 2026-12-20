@@ -226,7 +226,8 @@ auto spriteAnimation(Reader& reader, const json::Value& value, const std::string
     return true;
 }
 
-auto renderer(Reader& reader, const json::Value& item, const std::string& where, Renderer& out) -> bool
+// customWords: the words of the program's named attributes, which the Render Graph may read (#127 Orientation, #225).
+auto renderer(Reader& reader, const json::Value& item, const std::string& where, std::uint32_t customWords, Renderer& out) -> bool
 {
     if (!item.isObject()) return reader.fail(where, "expected an object");
     out.flowId = std::string(item["flowId"].string());
@@ -303,7 +304,7 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
     if (const auto* problem = draw::detail::viewDependenceBits(item, false, out.viewDependent)) // #285
         return reader.fail(where + ".viewDependent", problem);
     if (!spriteAnimation(reader, item["spriteAnimation"], where + ".spriteAnimation", out.spriteAnimation) ||
-        !renderProgram(reader, item["renderGraph"], where + ".renderGraph", out.kind, false, out.renderGraph) ||
+        !renderProgram(reader, item["renderGraph"], where + ".renderGraph", out.kind, false, out.renderGraph, customWords) ||
         ((out.kind == RendererKind::Sprite || out.kind == RendererKind::Model) && !draw::detail::materialParameters(reader, item, where,
             out.kind == RendererKind::Sprite, out.renderGraph.stride, out.materialParameters)) ||
         !reader.target(item["target"], where, out.target) || !bounds(reader, item, where, out.bounds))
@@ -607,7 +608,7 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
     for (auto index = 0u; index < renderers.size(); ++index)
     {
         auto binding = Renderer{};
-        if (!renderer(reader, renderers.at(index), path(where + ".rendererBindings", index), binding)) return false;
+        if (!renderer(reader, renderers.at(index), path(where + ".rendererBindings", index), out.customFloatStride, binding)) return false;
         const auto step = std::find(renderSteps.begin(), renderSteps.end(), binding.flowId);
         if (step == renderSteps.end() || !out.renderers[static_cast<std::size_t>(step - renderSteps.begin())].flowId.empty())
             return reader.fail(path(where + ".rendererBindings", index), "the binding names no RenderSprite step, or one already bound");

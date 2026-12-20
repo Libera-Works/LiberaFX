@@ -863,7 +863,8 @@ public static class GpuProgramDeliveryService
                 ? ParticleMaterialRenderCompilation.DrawnMaterial(nodeId, f.Id, own, pixels, ParticleMaterialBindings.Read(renderer.Parameters)) : proceduralMaterial;
             // #337: a model passes the particle values its Procedural Material reads.
             if (settings.Renderer == GpuSpriteRenderer.Model && pin?.ProceduralModel is not null && pin.Recipe is { } recipe)
-                renderer = ModelParticleValues.Prepare(renderer, recipe, ParticleMaterialBindings.Read(renderer.Parameters), gpu: true).Renderer;
+                renderer = ModelParticleValues.Prepare(renderer, recipe, ParticleMaterialBindings.Read(renderer.Parameters),
+                    ParticleMaterialBindings.GpuSources(state.Program)).Renderer;
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
             // #285 why this renderer depends on the camera (its Render Graph's view inputs, a View Depth / Distance sort).
             var materialParameters = MaterialParameterPins.Payload(renderer, renderGraph.Outputs.Select(output => (output.Id, output.Offset))); // #300

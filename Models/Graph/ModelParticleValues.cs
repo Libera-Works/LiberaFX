@@ -15,13 +15,20 @@ public static class ModelParticleValues
     public const string CustomPrefix = "custom:";
     /// <summary>Four lanes in each flipbook parameter: custom0 to custom2 of the pixel program.</summary>
     public const int CustomLanes = 12;
+    /// <summary>A lane an unlinked parameter reads and nothing fills: it stays 0 and is not free for a link.</summary>
+    private const int Zero = -2;
+    private const int WholeNumber = (int)LiberaFx.Converter.Gpu.GpuType.Int, WholeNumberUnsigned = (int)LiberaFx.Converter.Gpu.GpuType.UInt;
     private static readonly string[] CustomParameters = ["FlipbookCurrent", "FlipbookNext", "FlipbookTime"];
 
-    /// <summary>What one renderer passes: its Render Graph, and the custom slot of each lane (-1 = not read).</summary>
+    /// <summary>What one renderer passes: its Render Graph, and the custom slot of each lane (negative = not passed).</summary>
     public sealed record Passed(GraphNodeSnapshot Renderer, IReadOnlyList<int> Slots);
 
-    public static Passed Prepare(GraphNodeSnapshot renderer, ProceduralRecipe material, IReadOnlyList<ParticleMaterialBinding> links, bool gpu)
+    /// <param name="gpuSources">The GPU Particle's named attributes, or null for a CPU renderer. A slot is then 0 to 2 for Custom0 to
+    /// Custom2, and 3 + the word of another attribute; the Render Graph turns it into a float (GpuRenderGraph.CustomWord).</param>
+    public static Passed Prepare(GraphNodeSnapshot renderer, ProceduralRecipe material, IReadOnlyList<ParticleMaterialBinding> links,
+        IReadOnlyList<ParticleMaterialCustomSource>? gpuSources = null)
     {
+        var gpu = gpuSources is not null;
         var time = material.Operations.Any(op => op.Kind is >= 33 and <= 36);
         var slots = Enumerable.Repeat(-1, CustomLanes).ToArray();
         var linked = new List<int>();
@@ -29,8 +36,12 @@ public static class ModelParticleValues
         {
             if (links.SingleOrDefault(link => link.ParameterId == op.Link) is { } link)
             {
-                if (gpu && link.Attribute?.StartsWith("GpuCustom:", StringComparison.Ordinal) == true)
-                    throw new InvalidDataException($"'{renderer.Name}': a GPU Model Renderer links material parameters to the built-in attributes and to Custom 0 to 2 only.");
+                if (gpuSources is not null)
+                {
+                    link = ParticleMaterialBindings.ResolveGpuSource(link, gpuSources);
+                    if (gpuSources.FirstOrDefault(source => source.Attribute == link.Attribute) is { ScalarKind: WholeNumber or WholeNumberUnsigned } whole)
+                        throw new InvalidDataException($"'{renderer.Name}': a GPU Model Renderer cannot pass the whole number '{whole.Label}' to its material. Use a Float attribute.");
+                }
                 var channels = ParticleMaterialBindings.Channels(link, op.ParameterWidth, gpu);
                 time |= channels.Any(channel => channel < 4);
                 linked.AddRange(channels.Where(channel => channel >= 8).Select(channel => channel - 8));
@@ -42,12 +53,13 @@ public static class ModelParticleValues
                 var slot = (int)op.Values[0] * 4 + (int)op.Values[1] + lane;
                 if (slot >= CustomLanes)
                     throw new InvalidDataException($"'{renderer.Name}': the material parameter '{op.ParameterName}' reads Custom {slot} without a link; a Model Renderer passes Custom 0 to {CustomLanes - 1}. Link it.");
-                if (!gpu || slot < 3) slots[slot] = slot;
+                slots[slot] = !gpu || slot < 3 ? slot : Zero;
             }
         }
         // A linked slot keeps its own lane when it has one; the others take a free lane.
-        foreach (var slot in linked.Where(slot => slot < CustomLanes)) slots[slot] = slot;
-        foreach (var slot in linked.Where(slot => slot >= CustomLanes).Distinct())
+        var own = gpu ? 3 : CustomLanes; // a GPU slot from 3 on is a word of the particle, not a lane
+        foreach (var slot in linked.Where(slot => slot < own)) slots[slot] = slot;
+        foreach (var slot in linked.Where(slot => slot >= own).Distinct())
         {
             var lane = Array.IndexOf(slots, -1);
             if (lane < 0) throw new InvalidDataException($"'{renderer.Name}': a Model Renderer passes at most {CustomLanes} custom values to its material.");

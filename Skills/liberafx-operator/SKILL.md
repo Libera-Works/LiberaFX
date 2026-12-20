@@ -876,6 +876,10 @@ and refreshes the graph context before the next shared message.
   Normal; a nonzero Normal twists the ribbon). GPU particle ribbons evaluate a
   non-default graph on the GPU per strip point (GPU-usable nodes; Tangent ok; no
   ID, Seed or Render Particle Custom).
+- **Render Particle Custom** on CPU particles reads parameter `slot` (a number). In a
+  GPU Render Graph set `attribute` to the name of a custom attribute of that GPU
+  Particle (see its program); the Value pin takes its type (Bool = 1 or 0, no Int or
+  UInt). A slot number there is refused.
 - **Orientation presets / Ribbon Facing** (#128): `libera_render_graph_orientation
   {nodeId}` lists what drives a renderer's orientation pins (wired nodes, the
   Render Particle / View / Context values they read, the ribbon fallback) and its

@@ -76,12 +76,10 @@ public sealed class ParticleMaterialBindingsView : UserControl
                 sources.Add(new(name, 0, name == "Color" ? 4 : 1, T(name)));
             if (context.IsGpu)
             {
-                var custom = RibbonRendererSchema.Is(context.Renderer.Kind) ? [] : ParticleMaterialBindings.GpuSources(LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(context.System!).Program);
+                var program = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(context.System!).Program;
+                var custom = RibbonRendererSchema.Is(context.Renderer.Kind) ? ParticleMaterialBindings.GpuRibbonSources(program) : ParticleMaterialBindings.GpuSources(program);
                 sources.AddRange(custom.Select(s => new Source(s.Attribute, s.Slot, s.Width, s.Label)));
                 bindings = bindings.Select(b => custom.FirstOrDefault(s => s.Attribute == b.Attribute) is { } source ? b with { Slot = source.Slot } : b).ToArray();
-                sources.Add(new("Custom", 0, 3, "Custom0 / Custom1 / Custom2"));
-                sources.Add(new("Custom", 1, 1, "Custom1"));
-                sources.Add(new("Custom", 2, 1, "Custom2"));
             }
             else
             {

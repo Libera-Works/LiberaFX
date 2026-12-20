@@ -156,7 +156,7 @@ public static partial class CpuParticleCompilation
                 // #337: the particle values its Procedural Material reads, as material parameters of each instance.
                 var links = ParticleMaterialBindings.Read(draw.Parameters);
                 var passed = proceduralModel is not null && material.Procedural is { } pixels && flatNodes.TryGetValue(pixels, out var recipe)
-                    ? ModelParticleValues.Prepare(draw, ProceduralResourceSchema.ReadEffective(recipe), links, gpu: false)
+                    ? ModelParticleValues.Prepare(draw, ProceduralResourceSchema.ReadEffective(recipe), links)
                     : new ModelParticleValues.Passed(draw, []);
                 draw = passed.Renderer;
                 var modelGraph = RenderGraphCompilation.Compile(draw, resources, options);

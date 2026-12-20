@@ -66,6 +66,9 @@ All of these follow the same rule.
   `operators` and `operatorPacks`. LGPK offset 24 holds the instruction table hash; a runtime whose table differs refuses
   the package and names the node pack. Rules: [shared-contracts.md](shared-contracts.md) §8.6. A project with bare names
   is converted with `python Tools/Convert-GpuOperatorNames.py <project or folder>`.
+- **Custom attributes in GPU renderers (#225)** are stored by name: `attribute` and `type` in Render Particle Custom,
+  `GpuCustom:<key>` in material links. A slot number there is refused when compiling, and converted with
+  `python Tools/Convert-ProceduralGraphs.py <project or folder>`. CPU renderers store numbers.
 - **Procedural Textures and Materials (#114)** are stored as a child graph of image nodes plus `resolution` (a material
   also `blend`, `emission`, `doubleSided`). Never edited ones have no graph and get the default one when the project
   opens. An image node's `exposed` parameter names the values that are pins of the Texture or Material; a wire to another

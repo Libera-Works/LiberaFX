@@ -162,6 +162,34 @@ class Convert(unittest.TestCase):
         document["Nodes"][0]["Parameters"][0]["Value"] = json.dumps(recipe)
         self.assertEqual(run(self.write("b.lfxproj", document)).returncode, 1)
 
+    def test_gpu_custom_slots(self):
+        """#225: numbers become names in GPU renderers (a saved attribute key is kept), and CPU renderers keep them."""
+        def custom(*slot):
+            return {"Id": READER, "Kind": "RenderParticleCustom", "Name": "Custom", "Parameters": [{"Id": "slot", "Type": "int", "Value": slot[0]}]} if slot else \
+                   {"Id": READER, "Name": "Custom", "Kind": "RenderParticleCustom"}
+        def document(renderer, components, first=custom(), program=("gpuState", {"program": {"attributes": [
+                {"id": "Custom0", "type": "Float"}, {"id": "Custom1", "key": NOISE, "type": "Float"}]}})):
+            links = [{"parameterId": TINT, "attribute": "Custom", "slot": 0, "components": item} for item in components]
+            group = {"Id": TINT, "Kind": "GraphGroup", "Name": "G", "ChildGraph": {"Nodes": [custom(2)], "Connections": []}}
+            card = {"Id": RENDERER, "Kind": renderer, "Name": "R", "Parameters": [{"Id": "particleMaterialBindings", "Type": "string", "Value": json.dumps(links)}],
+                    "ChildGraph": {"Nodes": [first, group], "Connections": []}}
+            return {"Nodes": [{"Id": OWNER, "Kind": "GpuParticle", "Name": "P", "Parameters": [{"Id": program[0], "Type": "gpuState", "Value": program[1]}],
+                               "ChildGraph": {"Nodes": [card], "Connections": []}}], "Connections": []}
+        path = self.write("a.lfxproj", document("GpuParticleSpriteRenderer", ["X", "YYY"]))
+        self.assertEqual(run(path).returncode, 0)
+        card = json.loads(path.read_text(encoding="utf-8"))["Nodes"][0]["ChildGraph"]["Nodes"][0]
+        links = json.loads(card["Parameters"][0]["Value"])
+        # The first key is ParticleAbi.AttributeKey of an attribute without a key (RenderParticleCustomTests has the same number).
+        self.assertEqual([(link["attribute"], link["slot"], link["components"]) for link in links],
+                         [("GpuCustom:15dbd6463a43efe33b8e449f7ac2fa63", 0, "X"), (f"GpuCustom:{NOISE.replace('-', '')}", 1, "XXX")])
+        first, group = card["ChildGraph"]["Nodes"]
+        for node, name in ((first, "Custom0"), (group["ChildGraph"]["Nodes"][0], "Custom2")):
+            self.assertEqual({item["Id"]: item["Value"] for item in node["Parameters"]}, {"attribute": name, "type": "Float"})
+        self.assertIn("0 of 1 files changed", run(path).stdout)
+        self.assertIn("0 of 1 files changed", run(self.write("a.lfxproj", document("CpuParticleSpriteDraw", ["XZ"]))).stdout)
+        for bad in (document("GpuParticleSpriteRenderer", ["XZ"]), document("GpuParticleModelRenderer", [], custom(3))):
+            self.assertEqual(run(self.write("a.lfxproj", bad)).returncode, 1)
+
     def test_compressed_history(self):
         path = self.write("a.lfxproj", project([{"Id": "a", "Count": 1, "Data": "AAAA"}]), newline="\n")
         before = path.read_bytes()

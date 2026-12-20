@@ -115,7 +115,7 @@ internal static class ParticleMaterialBindingTests
     // #341: a Ribbon card of CPU or GPU particles links its material too: the draw names its own copy of the material.
     private static void VerifyRibbons()
     {
-        var read = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Heat" };
+        var read = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Custom0" };
         var recipe = new ProceduralRecipe { Operations = [read], OutputRegister = 1 };
         foreach (var engine in new[] { "cpu", "gpu" })
         {
@@ -153,7 +153,9 @@ internal static class ParticleMaterialBindingTests
                     .RootElement.GetProperty("cpuParticles").EnumerateArray().Single(item => item.TryGetProperty("ribbon", out _)).GetProperty("materialCustomSlots")[0].GetInt32() == 60,
                     "A CPU ribbon packs a high Custom slot into a free lane.");
             else Rejected(MaterialParameterFixtures.Linked(plain, recipe, slot: 3));
-            if (engine == "gpu") Rejected(MaterialParameterFixtures.Linked(plain, recipe, "GpuCustom:" + Guid.NewGuid().ToString("N")));
+            if (engine == "gpu") // a name that nothing has, and one a strip point does not carry yet
+                foreach (var attribute in new[] { "GpuCustom:" + Guid.NewGuid().ToString("N"), ParticleMaterialBindings.GpuAttribute(new("Look", LiberaFx.Converter.Gpu.GpuType.Float3)) })
+                    Rejected(MaterialParameterFixtures.Linked(plain, recipe, attribute));
         }
         var direct = MaterialParameterFixtures.RibbonGraph("direct", "", recipe);
         var directCard = direct.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => RibbonRendererSchema.Is(node.Kind));
@@ -163,7 +165,8 @@ internal static class ParticleMaterialBindingTests
         static void SpriteHoldsItsMaterial(string engine, ProceduralRecipe recipe, ProceduralPixelOperation linked)
         {
             var graph = MaterialParameterFixtures.RendererGraph(engine + "-sprite", recipe, node => node with { Parameters = [.. node.Parameters ?? [],
-                new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(linked.Id, "Custom", 0)]))] });
+                new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(linked.Id,
+                    engine == "gpu" ? ParticleMaterialBindings.GpuAttribute(new("Custom0", LiberaFx.Converter.Gpu.GpuType.Float)) : "Custom", 0)]))] });
             var package = SpawnableGroupPackage.Compile(graph);
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             var text = render.RootElement.GetRawText() + (engine == "gpu" ? System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms) : "");
@@ -251,7 +254,7 @@ internal static class ParticleMaterialBindingTests
         state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaFx.Converter.Gpu.FlowKind.RenderSprite);
         var gpu = WithGpuLinks(Node("GpuParticle", new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))),
-            [new(parameter, "Custom", 0, "XZ")], flow.Id);
+            [new(parameter, ParticleMaterialBindings.GpuAttribute(new("Custom0", LiberaFx.Converter.Gpu.GpuType.Float)), 0, "XX")], flow.Id);
         var (gpuWithPins, gpuPin) = GpuRenderGraph.RendererPin(gpu);
         var package = SpawnableGroupPackage.Compile(new([material, gpuWithPins], [new(material.Id, gpu.Id, gpuPin, "value")]));
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
@@ -277,7 +280,7 @@ internal static class ParticleMaterialBindingTests
             var scalar = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Brightness" };
             var gpuMaterial = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), new() { Operations = [scalar], OutputRegister = 1 });
             var gpuNode = WithGpuLinks(gpu with { ChildGraph = null, Parameters = [Param("burstCount", "float", 1d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(gpuState, GpuParticleEditorService.Json))] },
-                [new(scalar.Id, "Custom", 0, "Z")], flow.Id);
+                [new(scalar.Id, ParticleMaterialBindings.GpuAttribute(new("Custom2", LiberaFx.Converter.Gpu.GpuType.Float)), 0, "X")], flow.Id);
             var compiled = GpuParticleEditorService.Compile(gpuState);
             File.WriteAllText(Path.Combine(output, "GpuRendererLinked.node.txt"), gpuNode.Id.ToString("D"));
             var start = Node("OnStart");

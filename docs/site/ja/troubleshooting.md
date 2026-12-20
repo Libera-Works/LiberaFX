@@ -160,6 +160,14 @@ python Tools/Convert-ProceduralGraphs.py "C:\FX\Source"
 元に戻す履歴だけが消えます。変換する前に、プロジェクトのコピーを取っておいてください。
 テクスチャとマテリアルを変換済みのプロジェクトも、モデルのためにもう一度変換できます。
 
+## 「A project saved by an older preview has a number here」と出る {#custom-slots}
+
+GPU パーティクルのレンダラーは、カスタム属性を 0・1・2 の番号ではなく、名前で選ぶようになりました。
+**Render Particle Custom** と、**パーティクルの値 → マテリアル** のリンクが対象です。上のスクリプトを一度実行してください。
+0・1・2 が、属性 `Custom0`・`Custom1`・`Custom2` に変わります。CPU パーティクルの番号はそのままです。
+ノードを 1 つ貼り付けただけのときは、ノードの一覧から属性を選んでください。番号を 2 つか 3 つまとめて渡していた
+マテリアルのリンクは変換できません。スクリプトがレンダラーの名前を表示するので、Float2 か Float3 の属性を 1 つ使ってください。
+
 ## GPU の演算に「has no pack name」と出る {#gpu-operator-names}
 
 プロジェクトは、GPU パーティクルの演算をノードパックの名前つき（`libera.nodes.gpu/Add`）で保存します。

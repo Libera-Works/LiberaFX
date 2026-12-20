@@ -169,6 +169,14 @@ If it says that the edit history has compressed steps, add `--drop-history`: the
 Keep a copy of your projects before you convert them. A project whose textures and materials are converted already can be
 converted again for its models.
 
+## "A project saved by an older preview has a number here" {#custom-slots}
+
+Renderers of GPU particles now choose a custom attribute by its name, not by the number 0, 1 or 2. This concerns
+**Render Particle Custom** and the links under **Particle values → Material**. Run the script above once: 0, 1 and 2 become
+the attributes `Custom0`, `Custom1` and `Custom2`. CPU particles keep their numbers. If you opened or pasted a single node, choose
+the attribute in its list instead. A material link that took two or three numbers at once cannot be converted: the script
+says which renderer it is. Use one Float2 or Float3 attribute there.
+
 ## A GPU operator "has no pack name" {#gpu-operator-names}
 
 Projects store GPU Particle operators with the name of their node pack

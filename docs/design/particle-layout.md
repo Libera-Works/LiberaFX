@@ -66,7 +66,7 @@ for each value), with numbered custom channels. They do not use the GPU record. 
 | `Converter/Gpu/RegisterBytecode.cs` | slot enum; slot of a named attribute = 12 + its word | H |
 | `Converter/Gpu/GpuCompiler.cs` (l. 157-166) | every program must declare all 12 fixed attributes | H |
 | `Converter/Gpu/CompiledGpuProgram.cs`, `GpuConstraints.cs` | metadata: stride, custom stride, named attribute offsets | uses `ParticleAbi` |
-| `Services/Gpu/GpuRenderGraph.cs` (l. 578) | Render Particle Custom reads only Custom0..2 on GPU | H |
+| `Services/Gpu/GpuRenderGraph.cs` (l. 578) | Render Particle Custom read only Custom0..2 on GPU (until stage 3b) | H |
 | `Services/Gpu/GpuRenderGraph.CpuSprite.cs`, `GpuPointSetSources.cs` (l. 214), `Services/Preview/GpuBatchReport.cs` (l. 18) | literal 80 or the fixed list | H |
 | `Models/Graph/ParticleMaterialBindings.cs`, `Views/Graph/ParticleMaterialBindingsView.cs` | material links to Custom0..2 and `GpuCustom:<key>` | H |
 | `Views/Gpu/GpuWorkspaceView.Inspector.cs`, `.StageNodes.cs`, `Assets/Translations/Gpu.*.json` | names and lists in the editor | H |
@@ -198,7 +198,20 @@ engines and through the Event Points reader:
   Influence stays and its value is 0.
 - The compiled metadata lists the names (`unwrittenAttributes`). The statistics, MCP and the attribute list in the Inspector show them.
 
-Still open: every renderer and material reads any named attribute (b), and Custom0..2 leave the fixed list (c).
+Part b is in, except for ribbons. Sprites, models, metaballs and decals read every named attribute in their Render Graph, and
+Procedural Materials of sprites and models in their links:
+
+- Render Particle Custom on GPU particles keeps the **name** and the type of the attribute. Its pin has the attribute's type; a
+  Bool is a Float, 1 or 0. It follows a rename and a change of type in the GPU Particle; wires that no longer fit go.
+- Whole numbers (Int, UInt) are not offered there and not passed to a model's material: the GPU evaluator has no operation that
+  makes a Float of them. A sprite's material shader can read them.
+- A material link names its attribute by key (`GpuCustom:<key>`), Custom0..2 too. A model passes it through its Render Graph, up
+  to 12 values (#337).
+- There is no reader for the old slot numbers. Compiling refuses them and names `Tools/Convert-ProceduralGraphs.py`, which turns
+  0, 1 and 2 into Custom0, Custom1 and Custom2. A link that takes several numbers at once is refused by the script: it needs one
+  Float2 or Float3 attribute.
+
+Still open: Render Particle Custom on GPU ribbons (the rest of b, after #341), and Custom0..2 leave the fixed list (c).
 
 **Limit:** 32 rows (512 bytes) a particle, `gpu-particle-stride` in `Assets/Limits/Limits.json`. The old plan said 256, but an
 existing test program has 83 named words (412 bytes today, 400 in the new layout). See question 2.
@@ -414,8 +427,8 @@ Before the first release we keep every format at version 1 and have no readers f
 - **Projects (`.lfxproj`):** open without a change. The listed fixed attributes are ignored if the type is right;
   `Custom0..2` in the list become named attributes with the same name, and graphs already read them by name. This is the
   normal rule for named attributes, not a reader for an old form.
-- **The one thing to fix by hand** could be the Render Particle Custom node in a GPU Render Graph, which stores a slot number
-  (question 1). No bundled sample or past asset has that node (searched by its type id).
+- **The one thing to convert** is a slot number in a GPU renderer: in a Render Particle Custom node and in a material link. Run
+  `Tools/Convert-ProceduralGraphs.py` once (question 1). No bundled sample or past asset has one (searched by its type id).
 - **Past assets:** the 18 frozen GPU projects are not edited. Their `expected.json` holds the package
   size and hash (in its `info` part), which change; recording them again follows the rules of [past-assets.md](past-assets.md).
 - **Custom engines** that read the buffer themselves must use the new header and the C ABI function. We write this in the
@@ -519,9 +532,12 @@ the two branches above.
 ## 10. Questions for the user
 
 **1. The Render Particle Custom node on GPU particles: how does it choose a value?**
+**Decided (user, 2026-12-20): A, by name.** CPU particles keep their numbers. There is no reader for old numbers: the script of §6
+converts them once. The options were:
+
 Today it has a number, 0 to 2. After this work there are only named attributes.
-- A. The node gets a list of the particle's named attributes, and you choose by name. An old node with number 0 reads the
-  attribute called `Custom0`, if the particle has it; else it shows an error. CPU particles keep their numbers.
+- A. The node gets a list of the particle's named attributes, and you choose by name. Number 0 of an old node becomes
+  the name `Custom0`; if the particle has no such attribute, it shows an error. CPU particles keep their numbers.
 - B. Keep the number: it always reads `Custom0`, `Custom1` or `Custom2`.
 - C. Remove it from GPU Render Graphs and use another node for named attributes.
 - *Recommended: A.* It can read every attribute, also colours and vectors, and old graphs still work.

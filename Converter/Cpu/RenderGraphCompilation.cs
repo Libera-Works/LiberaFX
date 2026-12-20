@@ -19,9 +19,11 @@ public enum RenderGraphInputSource : byte
 
 /// <summary>
 /// One host-provided value of a Render Graph. <paramref name="Live"/>: some Render Output slot depends on it (#285: an
-/// unconnected Render View does not make the draw depend on the camera).
+/// unconnected Render View does not make the draw depend on the camera). <paramref name="Attribute"/>: the named attribute a
+/// Render Particle Custom of GPU particles reads (#225), and Type its type in the graph; Index is unused then.
 /// </summary>
-public sealed record RenderGraphInputBinding(Guid NodeId, RenderGraphInputSource Source, int Width, int Index, bool Live = true);
+public sealed record RenderGraphInputBinding(Guid NodeId, RenderGraphInputSource Source, int Width, int Index, bool Live = true,
+    string? Attribute = null, LiberaFx.Converter.Gpu.GpuType Type = LiberaFx.Converter.Gpu.GpuType.Float);
 public sealed record RenderGraphOutputBinding(Guid NodeId, string Id, int Width, RenderGraphSpace Space, int Offset);
 
 /// <summary>
@@ -150,17 +152,34 @@ public static class RenderGraphCompilation
                 edges[index] = edge with { SourceNodeId = ParticleValue(attribute, particle.X, particle.Y), SourcePortId = null };
             }
         }
+        var namedAttributes = NodeAvailability.ChildPlace(renderer.Kind, NodePlace.Effect) == NodePlace.GpuRender;
         foreach (var custom in graph.Nodes.Where(node => node.Kind.Value == RenderGraphSchema.ParticleCustomKind))
         {
-            var slot = CpuParticleCompilation.Parameter(custom, "slot").GetInt32();
-            if (slot is < 0 or > 1_000_000)
-            {
-                throw new InvalidDataException("Render Particle Custom slot must be 0..1000000.");
-            }
             nodes.Remove(custom);
             var id = Id($"LiberaFx.render.custom:{custom.Id:D}");
-            nodes.Add(Value(id, "Float", custom.Name, custom.X, custom.Y));
-            inputs.Add(new(id, RenderGraphInputSource.ParticleCustom, 1, slot));
+            if (namedAttributes)
+            {
+                // A node that was just added has no attribute and no wire yet.
+                if (graph.Connections.All(edge => edge.SourceNodeId != custom.Id)) continue;
+                var name = RenderParticleCustomSchema.Name(custom.Parameters);
+                if (name.Length == 0)
+                    throw new InvalidDataException($"'{custom.Name}' in the Render Graph of '{renderer.Name}' has no attribute: choose one of the GPU Particle's. " +
+                        RenderParticleCustomSchema.Converter);
+                var type = RenderParticleCustomSchema.TypeOf(custom.Parameters);
+                var portType = RenderParticleCustomSchema.PortType(type)!;
+                nodes.Add(Value(id, portType, custom.Name, custom.X, custom.Y));
+                inputs.Add(new(id, RenderGraphInputSource.ParticleCustom, RenderGraphContract.Width(portType), 0, Attribute: name, Type: type));
+            }
+            else
+            {
+                var slot = CpuParticleCompilation.Parameter(custom, "slot").GetInt32();
+                if (slot is < 0 or > 1_000_000)
+                {
+                    throw new InvalidDataException("Render Particle Custom slot must be 0..1000000.");
+                }
+                nodes.Add(Value(id, "Float", custom.Name, custom.X, custom.Y));
+                inputs.Add(new(id, RenderGraphInputSource.ParticleCustom, 1, slot));
+            }
             for (var index = 0; index < edges.Count; index++)
             {
                 if (edges[index].SourceNodeId == custom.Id)

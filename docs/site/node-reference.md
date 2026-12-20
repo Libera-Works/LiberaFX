@@ -5753,13 +5753,14 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
 <span id="node-renderparticlecustom"></span>
 #### Render Particle Custom
 
-`RenderParticleCustom` — Reads one CPU particle custom attribute slot for drawing.
+`RenderParticleCustom` — Reads one value of the particle for drawing. On a CPU particle it is a custom slot, by number. On a GPU particle it is a custom attribute, by name; Value has the type of the attribute.
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** CPU Render Graph, GPU Render Graph
 - **Settings and defaults:**
   - Slot `slot` (`int`): `0`
+  - Attribute `attribute` (`string`): `""`
 
 <span id="node-renderribbonfacing"></span>
 #### Ribbon Facing

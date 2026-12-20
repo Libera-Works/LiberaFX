@@ -1,5 +1,6 @@
 """Converts saved projects of an older preview: #114, #192 the stage list of every Procedural Texture, Material and
-Model becomes its graph, #342 the Alpha / Additive choice of the renderer cards moves to the material.
+Model becomes its graph, #342 the Alpha / Additive choice of the renderer cards moves to the material,
+#225 the custom slot numbers of GPU renderers become attribute names.
 
     python Tools/Convert-ProceduralGraphs.py [--dry-run] [--drop-history] <file or folder> ...
 
@@ -13,6 +14,9 @@ Blending: only a material decides it now. The Procedural Material of a card that
 something else uses the same material, the card gets a copy of its own. A card that said Additive without a material
 gets a plain white additive Procedural Material, with the card's soft particle and camera fades. A card that said Alpha,
 and a card with an Engine Material, only lose the setting.
+
+Custom slots: in a GPU renderer, the slot 0, 1 or 2 of Render Particle Custom and of a material link becomes the
+attribute Custom0, Custom1 or Custom2. CPU renderers keep their numbers.
 
 The saved edit history is converted with the document. The script needs no other file. Every other byte, the line
 endings and a byte order mark stay. All files are checked before one is written: a file this script cannot convert stops the run. Running
@@ -38,6 +42,13 @@ GPU_SPRITE_CARD = {"GpuParticleSpriteRenderer", "4bd4dd75-24f0-42cd-8159-e09c364
 RIBBON_CARD = {"GpuParticleRibbonRenderer", "864fea49-8719-4c36-a7d1-1f3000000005"}
 ENGINE_MATERIAL = "7c7e1000-2521-4bdb-b8a0-210000000065"
 GUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
+GPU_PARTICLE = {"GpuParticle", "57980d8e-701f-443c-91f6-8db56a09d2fc"}
+GPU_RENDERERS = {"GpuParticleSpriteRenderer", "4bd4dd75-24f0-42cd-8159-e09c364dd6b6",
+                 "GpuParticleModelRenderer", "df6caa6d-55d6-4663-8593-16afca2e41d1",
+                 "GpuParticleMetaballRenderer", "b4c9e2a1-7d34-4f8e-9a12-5501a8b30001",
+                 "GpuParticleDecalRenderer", "b4c9e2a1-7d34-4f8e-9a12-5501a8b30171",
+                 "GpuParticleRibbonRenderer", "864fea49-8719-4c36-a7d1-1f3000000005"}
+PARTICLE_CUSTOM = {"RenderParticleCustom", "4e7d6a10-5c1f-4b7e-9a10-000000000003"}
 SHARED = "89e9b18d-9ea2-48c0-bb26-a890000000"
 RESULT = SHARED + "ff"
 COMPOSE3, COMPOSE4 = 41, 42
@@ -363,6 +374,22 @@ def graph_of(recipe, owner, wired):
     return {"Nodes": nodes, "Connections": edges}
 
 
+def attribute_key(name):
+    """ParticleAbi.AttributeKey of an attribute that was saved without a key."""
+    return hashlib.sha256(f"LiberaGpu.Attribute.v1:{name}".encode()).hexdigest()[:32]
+
+
+def attribute_keys(particle):
+    """{attribute name: saved key} of a GPU Particle."""
+    for item in particle.items("parameters"):
+        if item.text("id") == "gpuState" and item.get("value") is not None:
+            state = item.get("value")
+            program = (parse(state.data) if isinstance(state.data, str) else state).get("program")
+            return {entry.text("id"): uuid.UUID(entry.text("key")).hex for entry in (program.items("attributes") if program else [])
+                    if entry.text("id") and entry.text("key") and uuid.UUID(entry.text("key")).int}
+    return {}
+
+
 class Converter:
     def __init__(self, text, drop_history):
         self.text, self.edits, self.count = text, [], 0
@@ -415,7 +442,8 @@ class Converter:
         for nested in [member for name, member in graph.data.items() if name not in ("nodes", "connections")]:
             self.visit(nested)
 
-    def graph(self, graph):
+    def graph(self, graph, keys=None, gpu=False):
+        """`keys`: the saved keys of the attributes of the GPU Particle this graph is in; `gpu`: it is the graph of its renderer."""
         owners, pins = {}, {}
         for edge in graph.items("connections"):
             match = WIRE.match(edge.text("targetPortId") or "")
@@ -425,8 +453,14 @@ class Converter:
             kind = node.text("kind")
             if kind in TEXTURE | MATERIAL | MODEL:
                 owners[guid(node.text("id"))] = self.owner(node, kind, pins.get(guid(node.text("id")), set()))
-            elif node.get("childGraph") is not None:
-                self.graph(node.get("childGraph"))
+            elif gpu and kind in PARTICLE_CUSTOM:
+                self.particle_custom(node)
+            else:
+                inner = attribute_keys(node) if kind in GPU_PARTICLE else keys
+                if kind in GPU_RENDERERS:
+                    self.material_links(node, inner or {})
+                if node.get("childGraph") is not None:
+                    self.graph(node.get("childGraph"), inner, gpu or kind in GPU_RENDERERS)
         for edge in graph.items("connections"):
             target, port = edge.text("targetNodeId"), edge.text("targetPortId")
             if not target or not port or not port.startswith("stage_") or guid(target) not in owners:
@@ -437,6 +471,37 @@ class Converter:
             new = owners[guid(target)].get(guid(match.group(1)))
             if new:
                 self.replace(edge.get("targetPortId"), f"stage_{uuid.UUID(new).hex}_p{match.group(2)}")
+
+    def particle_custom(self, node):
+        saved = [item.plain() for item in node.items("parameters")]
+        values = {item["id"]: item["value"] for item in saved}
+        if "attribute" in values:
+            return
+        slot = whole(values.get("slot", 0), "a custom slot")
+        if not 0 <= slot <= 2:
+            raise Refused(f"'{node.text('name')}' reads custom slot {slot}; a GPU particle had the slots 0 to 2")
+        self.count += 1
+        self.member(node, "parameters", [parameter(item["id"], item["type"], item["value"]) for item in saved if item["id"] != "slot"] +
+                    [parameter("attribute", "string", f"Custom{slot}"), parameter("type", "string", "Float")])
+
+    def material_links(self, node, keys):
+        for item in node.items("parameters"):
+            if item.text("id") != "particleMaterialBindings" or not item.text("value"):
+                continue
+            links = [lower(link) for link in json.loads(item.text("value"))]
+            numbers = [link for link in links if link.get("attribute") == "Custom"]
+            for link in numbers:
+                components = link.get("components") or "X"
+                slots = {link.get("slot", 0) + "XYZW".index(lane) for lane in components}
+                if len(slots) != 1 or not slots <= {0, 1, 2}:
+                    raise Refused(f"a material link of '{node.text('name')}' takes several custom values at once (slot {link.get('slot', 0)}, "
+                                  f"{components}). Clear that link in the version that saved it, and link one Float2 or Float3 attribute after the conversion")
+                slot = slots.pop()
+                link.update(attribute=f"GpuCustom:{keys.get(f'Custom{slot}') or attribute_key(f'Custom{slot}')}", slot=slot,
+                            components="X" * len(components))
+            if numbers:
+                self.count += 1
+                self.replace(item.get("value"), json.dumps(links, separators=(",", ":"), ensure_ascii=False))
 
     def owner(self, node, kind, wired):
         """Converts one node; `wired` are its stage pins with a wire. The result maps its old stage ids to the new node ids."""
@@ -467,17 +532,20 @@ class Converter:
                            parameter("emission", "float", recipe.get("emission", 1)),
                            parameter("doubleSided", "bool", recipe.get("doubleSided", True))]
         self.count += 1
-        old = node.get("parameters")
-        self.replace(old, parameters)
-        slot = node.data.get("childgraph")
+        self.replace(node.get("parameters"), parameters)
+        self.member(node, "childGraph", child)
+        return ids
+
+    def member(self, node, name, data):
+        """Sets a member of a node; a new one goes before the node's kind."""
+        slot = node.data.get(name.lower())
         if slot is not None:
-            self.replace(slot, child)
+            self.replace(slot, data)
         else:
-            key = self.text.rfind('"', 0, self.text.rfind('"', 0, old.start))
+            key = self.text.rfind('"', 0, self.text.rfind('"', 0, node.get("kind").start))
             break_before = self.text[self.text.rfind("\n", 0, key) + 1:key] if "\n" in self.text else ""
             separator = "," + (self.newline + break_before if break_before.strip() == "" and "\n" in self.text else "")
-            self.edits.append((key, key, '"ChildGraph": ' + self.write(child, key) + separator))
-        return ids
+            self.edits.append((key, key, f'"{name[0].upper() + name[1:]}": ' + self.write(data, key) + separator))
 
     def replace(self, value, data):
         self.edits.append((value.start, value.end, self.write(data, value.start)))
