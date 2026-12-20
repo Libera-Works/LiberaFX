@@ -2951,6 +2951,18 @@
         {
           "from": "procedural/GpuSplinePetals.lfxp",
           "to": "GpuSplinePetals.lfxp"
+        },
+        {
+          "from": "procedural/Tornado.lfxp",
+          "to": "Tornado.lfxp"
+        },
+        {
+          "from": "procedural/SweepShapes.lfxp",
+          "to": "SweepShapes.lfxp"
+        },
+        {
+          "from": "procedural/SweepShapes.vertices.txt",
+          "to": "SweepShapes.vertices.txt"
         }
       ],
       "repoFiles": [],

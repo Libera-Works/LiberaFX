@@ -104,7 +104,7 @@ public static class ProceduralGraph
     {
         Func<int, string?>? name = ProceduralPixelGraph.Operator(kind) is { } operation
             ? index => ProceduralResourceSchema.CanExpose(operation, index) ? ProceduralResourceSchema.PixelParameterName((int)operation, index) : null
-            : ProceduralGeometryGraph.Modifier(kind) is { } modifier ? index => ProceduralResourceSchema.ModelParameterName(modifier, index) : null;
+            : ProceduralGeometryGraph.PinStage(kind) is { } modifier ? index => ProceduralResourceSchema.ModelParameterName(modifier, index) : null;
         for (var index = 0; name is not null && index < 16; index++)
             if (name(index) is { } value) yield return (ParameterId(value), 1u << index);
     }

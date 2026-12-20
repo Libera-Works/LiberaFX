@@ -383,6 +383,43 @@ internal static class ProceduralResourceTests
             GraphLayers.Find(petals, GraphLayer.Attribute)!] };
     }
 
+    // #192: one model of four Sweeps (line, circle, helix; both sections and both curves), drawn by a GPU Model Renderer. The
+    // engine tests compare the mesh that they draw with SweepShapes.vertices.txt: the vertices of Core in metres, one a line.
+    private static GraphSnapshot SweepShapes(out GraphNodeSnapshot model)
+    {
+        static JsonElement Json(object value) => JsonSerializer.SerializeToElement(value);
+        static object[] Curve(params double[] values) => [.. values.Select((value, index) => (object)new { time = index / (values.Length - 1.0), value })];
+        GraphNodeSnapshot Node(string kind, params (string Id, string Type, object Value)[] values)
+        {
+            var definition = GraphNodeDefinition.Find(new GraphNodeKind(kind))!;
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: [.. values.Select(value => new NodeParameterSnapshot(value.Id, value.Type, Json(value.Value)))]);
+        }
+        GraphNodeSnapshot Sweep(params (string Id, string Type, object Value)[] values) => Node(ProceduralGeometryGraph.SweepKind, values);
+        var sweeps = new[]
+        {
+            Sweep(("length", "float", 2d), ("segments", "int", 9), ("sides", "int", 6), ("capped", "bool", true), ("radius", "float", .3), ("radiusCurve", "curve", Curve(.4, 1, .2)), ("twist", "float", 75d)),
+            Sweep(("path", "string", "circle"), ("pathRadius", "float", 1d), ("segments", "int", 16), ("section", "string", "strip"), ("sides", "int", 2), ("radius", "float", .2), ("twist", "float", 360d)),
+            Sweep(("path", "string", "helix"), ("length", "float", 1.5), ("pathRadius", "float", .5), ("pathRadiusTo", "float", 1.2), ("turns", "float", 1.5), ("segments", "int", 20), ("sides", "int", 5),
+                ("radius", "float", .1), ("start", "float", .1), ("end", "float", .85), ("textureV", "string", "tile"), ("tileLength", "float", .5)),
+            Sweep(("length", "float", 1d), ("segments", "int", 7), ("section", "string", "strip"), ("sides", "int", 3), ("radius", "float", .5), ("radiusCurve", "curve", Curve(0, 1)),
+                ("twist", "float", -120d), ("twistCurve", "curve", Curve(0, 1, .25)))
+        };
+        var merge = Node(ProceduralGeometryGraph.MergeKind);
+        var result = Node(ProceduralGeometryGraph.ResultKind);
+        var geometry = new GraphSnapshot([.. sweeps, merge, result], [.. sweeps.Select((sweep, index) => new GraphConnectionSnapshot(sweep.Id, merge.Id, "geometry" + (index + 1), "value")), new(merge.Id, result.Id, "geometry", "value")]);
+        var gpu = GpuModelRendererTests.ProceduralSample(out _);
+        model = gpu.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind)) with { Name = "Sweeps", ChildGraph = geometry };
+        var made = model;
+        return gpu with { Nodes = [.. gpu.Nodes.Select(n => n.Id == made.Id ? made : n)] };
+    }
+
+    private static void WriteVertices(string path, GraphNodeSnapshot model)
+    {
+        var positions = LiberaFx.Services.Procedural.ProceduralMeshPreview.Render(model, 0, default).Positions;
+        File.WriteAllLines(path, positions.Chunk(3).Select(at => FormattableString.Invariant($"{at[0]:R} {at[1]:R} {at[2]:R}")));
+    }
+
     // The index and the name of each Point Set go with the model; sets that a model cannot read say why.
     private static void ModelsOfPointSets()
     {
@@ -419,9 +456,10 @@ internal static class ProceduralResourceTests
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use a new isolated absolute fixture directory.");
         Directory.CreateDirectory(directory);
-        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals" })
+        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "SweepShapes" })
         {
-            var snapshot = name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
+            var shapes = default(GraphNodeSnapshot);
+            var snapshot = name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
                 ProceduralSamples.Create(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
             if (name is "FixedModel" or "ConnectedModel") snapshot = Reshaped(snapshot, connected: name == "ConnectedModel");
             if (name == "ModelOnly")
@@ -442,13 +480,15 @@ internal static class ProceduralResourceTests
             using (var render = JsonDocument.Parse(package.RootRenderConfiguration))
             {
                 // Every Procedural Model that is drawn ships with its resource, with or without a Procedural Material.
-                var models = name == "GpuSplinePetals" ? [graph.CreateSnapshot().Nodes.Single(n => n.Name == "Flowers").Id]
-                    : render.RootElement.GetProperty("cpuParticles").EnumerateArray().Select(draw => draw.GetProperty("proceduralModel").GetGuid()).ToArray();
+                var models = shapes is not null ? [shapes.Id] : name == "GpuSplinePetals" ? [graph.CreateSnapshot().Nodes.Single(n => n.Name == "Flowers").Id]
+                    : render.RootElement.GetProperty("cpuParticles").EnumerateArray().Where(draw => draw.TryGetProperty("proceduralModel", out _))
+                        .Select(draw => draw.GetProperty("proceduralModel").GetGuid()).ToArray();
                 var resources = render.RootElement.GetProperty("proceduralResources").EnumerateArray()
                     .Select(resource => resource.GetProperty("nodeId").GetGuid()).ToHashSet();
                 if (models.Length == 0 || !models.All(resources.Contains))
                     throw new Exception($"{name}: the Direct Draw's Procedural Model resource is missing.");
             }
+            if (shapes is not null) WriteVertices(Path.Combine(directory, name + ".vertices.txt"), shapes);
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
             File.WriteAllBytes(Path.Combine(directory, name + ".render.json"), package.RootRenderConfiguration);
         }

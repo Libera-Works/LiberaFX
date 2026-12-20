@@ -1,0 +1,140 @@
+{
+  "asset": "DirectTornado",
+  "load": {
+    "problems": [],
+    "nodes": 153,
+    "connections": 168,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "ownerDrawRows": 2,
+      "proceduralResources": 6,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 97445,
+    "packageSha256": "73f17fef43ed536b71b649011a25539ad026c19d971186997a977dd8b02194e0"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust at the foot",
+            "count": 16,
+            "min": [
+              -0.4353,
+              -0.3029,
+              -0.0199
+            ],
+            "max": [
+              0.348,
+              0.5616,
+              0.0323
+            ],
+            "mean": [
+              -0.1046,
+              0.1683,
+              0.0036
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust at the foot",
+            "count": 32,
+            "min": [
+              -0.5641,
+              -0.4484,
+              -0.0499
+            ],
+            "max": [
+              0.5133,
+              0.7832,
+              0.0515
+            ],
+            "mean": [
+              -0.0956,
+              0.2116,
+              0.0031
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust at the foot",
+            "count": 41,
+            "min": [
+              -0.5334,
+              -0.3443,
+              -0.0665
+            ],
+            "max": [
+              0.6753,
+              0.9424,
+              0.0642
+            ],
+            "mean": [
+              0.0088,
+              0.2567,
+              -0.0006
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust at the foot",
+            "count": 42,
+            "min": [
+              -0.6762,
+              -0.5215,
+              -0.0651
+            ],
+            "max": [
+              0.7196,
+              0.8775,
+              0.0688
+            ],
+            "mean": [
+              -0.0109,
+              0.1274,
+              -0.0004
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

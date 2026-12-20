@@ -511,7 +511,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             var recipe = ProceduralResourceSchema.ReadEffective(model);
             sets.Add(new PointSetDefinition(name, ProceduralDefinitionWriter.EncodeModel(recipe, model, incoming))
             {
-                Tags = tags, Weighting = weighting, Changes = GeometryBudget.Changing(ProceduralGeometryGraph.Rows(recipe), _ => false)[^1]
+                Tags = tags, Weighting = weighting, Changes = GeometryBudget.Changing(ProceduralGeometryGraph.Rows(recipe), _ => 0)[^1]
             });
         }
         if (columns.Count > PointAttributeColumns.MaximumColumns)

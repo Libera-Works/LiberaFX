@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
@@ -13,11 +14,14 @@ public sealed record GeometryCopies(bool Align, uint Seed, float ScaleFrom, floa
 
 /// <summary>
 /// One geometry node that reaches the result. <paramref name="Inputs"/> are indices of earlier rows. One of
-/// <paramref name="Shape"/>, <paramref name="Modifier"/> and <paramref name="Copies"/> is set; a Merge has none.
+/// <paramref name="Shape"/>, <paramref name="Modifier"/>, <paramref name="Copies"/> and <paramref name="Sweep"/> is set; a
+/// Merge has none.
 /// </summary>
 public sealed record GeometryRow(Guid Id, GraphNodeKind Kind, string Name, IReadOnlyList<int> Inputs, ProceduralRecipe? Shape = null,
-    ProceduralModifier? Modifier = null, GeometryCopies? Copies = null)
+    ProceduralModifier? Modifier = null, GeometryCopies? Copies = null, GeometrySweep? Sweep = null)
 {
+    /// <summary>The values that can be pins of the Model, or null.</summary>
+    public ProceduralModifier? Pins => Modifier ?? Sweep?.Pins(Id, CustomName);
     /// <summary>The name that was given to the node, or null.</summary>
     public string? CustomName => Name == GraphNodeDefinition.Find(Kind)?.Name || string.IsNullOrWhiteSpace(Name) ? null : Name;
 }
@@ -32,11 +36,11 @@ public static class ProceduralGeometryGraph
     public const string ResultKind = "GeometryResult";
     /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
     public const int MaximumNodes = 64;
-    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints";
+    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep";
     internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet";
     /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
     public const int MaximumPointSets = 8;
-    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints";
+    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep";
     internal const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
     private static readonly Guid ShapeStage = new("89e9b18d-9ea2-48c0-bb26-a890000000fe"), ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     private static readonly string[] Pivots = ["Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex"];
@@ -47,6 +51,15 @@ public static class ProceduralGeometryGraph
 
     /// <summary>The modifier a geometry node runs, or null.</summary>
     public static int? Modifier(GraphNodeKind kind) => ModifierOf(GraphNodeDefinition.Find(kind)?.GeometryOperator);
+
+    /// <summary>The number under which the pins of a node stand (<see cref="ProceduralResourceSchema.ModelStageNames"/>), or null.</summary>
+    public static int? PinStage(GraphNodeKind kind) => PinStageOf(GraphNodeDefinition.Find(kind)?.GeometryOperator);
+
+    internal static int? PinStageOf(string? geometryOperator) =>
+        geometryOperator == OperatorPrefix + SweepOperator ? ProceduralResourceSchema.SweepStage : ModifierOf(geometryOperator);
+
+    /// <summary>The values of a node of the model that can be pins, or null.</summary>
+    internal static float[]? PinValues(ProceduralRecipe recipe, Guid id) => Rows(recipe).FirstOrDefault(row => row.Id == id)?.Pins?.Values;
 
     /// <summary>A modifier with the values of its node's definition, as a new node has them.</summary>
     public static ProceduralModifier CreateModifier(int kind)
@@ -118,10 +131,10 @@ public static class ProceduralGeometryGraph
     public static ProceduralRecipe ToRecipe(GraphSnapshot graph)
     {
         var rows = Read(graph);
-        return rows[0].Shape! with
+        return (rows[0].Shape ?? new ProceduralRecipe()) with
         {
             Modifiers = [.. rows.Select(row => row.Modifier).OfType<ProceduralModifier>()],
-            GeometryRows = rows.Skip(1).All(row => row.Modifier is not null) ? null : rows
+            GeometryRows = rows[0].Shape is not null && rows.Skip(1).All(row => row.Modifier is not null) ? null : rows
         };
     }
 
@@ -138,8 +151,9 @@ public static class ProceduralGeometryGraph
     {
         var reached = Reached(graph);
         var ids = reached.Select(node => node.Id).ToHashSet();
-        return [.. reached.Concat(graph.Nodes.Where(node => !ids.Contains(node.Id))).Where(node => Modifier(node.Kind) is not null)
-            .Select(node => Modifier(new NodeValues(node, strict: false), Modifier(node.Kind)!.Value))];
+        return [.. reached.Concat(graph.Nodes.Where(node => !ids.Contains(node.Id))).Where(node => PinStage(node.Kind) is not null)
+            .Select(node => new NodeValues(node, strict: false)).Select(values => PinStage(values.Node.Kind) is ProceduralResourceSchema.SweepStage
+                ? Sweep(values).Pins(values.Node.Id, values.CustomName) : Modifier(values, Modifier(values.Node.Kind)!.Value))];
     }
 
     /// <summary>The Copy to Points steps that read a Point Set, one for each set, in the order of the steps: their place is the slot of the plan.</summary>
@@ -222,7 +236,22 @@ public static class ProceduralGeometryGraph
             Value("seed", "int", unchecked((int)copies.Seed)),
             .. copies.PointSet is { } set ? new[] { Value(PointsFrom, "string", FromPointSet), Value(PointSet, "string", set) } : []
         ]
+        : row.Sweep is { } sweep ? Values(sweep, row.Kind)
         : [];
+
+    private static NodeParameterSnapshot[] Values(GeometrySweep sweep, GraphNodeKind kind) =>
+    [
+        Value("path", "string", GeometrySweep.Paths[sweep.Path]), Value("length", "float", sweep.Length),
+        Value("pathRadius", "float", sweep.PathRadius), Value("pathRadiusTo", "float", sweep.PathRadiusTo), Value("turns", "float", sweep.Turns),
+        Value("segments", "int", (int)sweep.Segments),
+        Value("section", "string", GeometrySweep.Sections[sweep.Section]), Value("sides", "int", (int)sweep.Sides),
+        Value("sweepDegrees", "float", sweep.SweepDegrees), Value("capped", "bool", sweep.Capped),
+        Value("radius", "float", sweep.Radius), new("radiusCurve", "curve", sweep.RadiusCurve.ToJson()),
+        Value("twist", "float", sweep.Twist), new("twistCurve", "curve", sweep.TwistCurve.ToJson()),
+        Value("start", "float", sweep.Start), Value("end", "float", sweep.End),
+        Value("textureV", "string", sweep.Tile ? "tile" : "stretch"), Value("tileLength", "float", sweep.TileLength),
+        .. ProceduralGraph.ExposedValue(kind, sweep.Exposed) is { } exposed ? new[] { exposed } : []
+    ];
 
     private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
 
@@ -291,6 +320,10 @@ public static class ProceduralGeometryGraph
             case ShapeOperator: return row with { Shape = Shape(values) };
             case MergeOperator: return row;
             case CopyOperator: return row with { Copies = Copies(values) };
+            case SweepOperator:
+                var sweep = Sweep(values);
+                sweep.Validate(node.Name);
+                return row with { Sweep = sweep };
         }
         var kind = ModifierOf(values.Definition.GeometryOperator) ??
             throw new InvalidDataException($"'{node.Kind.Value}' names an unknown geometry operator '{values.Definition.GeometryOperator}'.");
@@ -328,6 +361,29 @@ public static class ProceduralGeometryGraph
         return copies;
     }
 
+    private static GeometrySweep Sweep(NodeValues values) => new()
+    {
+        Path = values.Choice("path", GeometrySweep.Paths),
+        Length = values.Number("length"),
+        PathRadius = values.Number("pathRadius"),
+        PathRadiusTo = values.Number("pathRadiusTo"),
+        Turns = values.Number("turns"),
+        Segments = values.Count("segments"),
+        Section = values.Choice("section", GeometrySweep.Sections),
+        Sides = values.Count("sides"),
+        SweepDegrees = values.Number("sweepDegrees"),
+        Capped = values.Flag("capped"),
+        Radius = values.Number("radius"),
+        RadiusCurve = values.Curve("radiusCurve"),
+        Twist = values.Number("twist"),
+        TwistCurve = values.Curve("twistCurve"),
+        Start = values.Number("start"),
+        End = values.Number("end"),
+        Tile = values.Choice("textureV", ["stretch", "tile"]) == 1,
+        TileLength = values.Number("tileLength"),
+        Exposed = ProceduralGraph.ExposedBits(values.Node.Kind, values.Node.Parameters)
+    };
+
     private static ProceduralModifier Modifier(NodeValues values, int kind)
     {
         uint Bit(string id, uint bit) => values.Has(id) && values.Flag(id) ? bit : 0;
@@ -338,7 +394,7 @@ public static class ProceduralGeometryGraph
         return new ProceduralModifier
         {
             Id = values.Node.Id,
-            Name = values.Node.Name == values.Definition.Name ? null : values.Node.Name,
+            Name = values.CustomName,
             Exposed = ProceduralGraph.ExposedBits(values.Node.Kind, values.Node.Parameters),
             Kind = kind,
             Axis = values.Has("axis") ? values.Choice("axis", Axes) : 1,
@@ -357,10 +413,12 @@ public static class ProceduralGeometryGraph
         public GraphNodeSnapshot Node => node;
         public GraphNodeDefinition Definition { get; } = GraphNodeDefinition.Find(node.Kind)!;
 
+        public string? CustomName => Node.Name == Definition.Name ? null : Node.Name;
         public bool Has(string id) => Definition.Parameters.Any(parameter => parameter.Id == id);
         public bool Flag(string id) => Read(id).GetBoolean();
         public int Whole(string id) => Read(id).GetInt32();
         public string Text(string id) => Read(id).GetString() ?? "";
+        public GpuCurveData Curve(string id) => CurveParameter.Parse(Read(id));
         public uint Count(string id) => Whole(id) is >= 0 and var value ? (uint)value : strict ? throw Invalid(id) : 1u;
         public float Number(string id) => Finite(id, Read(id).GetSingle());
         public float[] Vector(string id) => [.. Read(id).EnumerateArray().Select(value => Finite(id, value.GetSingle()))];

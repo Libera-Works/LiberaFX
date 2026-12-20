@@ -41,6 +41,9 @@
 #include "HAL/PlatformTime.h"
 #include "LiberaNativeRenderRhiTestSupport.h"
 #include "LiberaTestFrame.h"
+#include "StaticMeshResources.h"
+#include "UObject/UObjectIterator.h"
+#include "liberafx/LbCoordinateBasis.h"
 
 namespace LiberaNativeRenderRhiTests
 {
@@ -857,7 +860,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     // #192: FixedModel and ConnectedModel are a fixed and a connected model; PointModels is particles on a model's points
     // drawn as models; Petals is a model with branches (Merge, Copy to Points); PointSetPetals copies to a Point Set.
     for (const auto* sample : {TEXT("ModelOnly"), TEXT("Slash"), TEXT("Shockwave"), TEXT("Beam"), TEXT("FixedModel"),
-             TEXT("ConnectedModel"), TEXT("PointModels"), TEXT("Petals"), TEXT("PointSetPetals")})
+             TEXT("ConnectedModel"), TEXT("PointModels"), TEXT("Petals"), TEXT("PointSetPetals"), TEXT("Tornado")})
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Compiler-produced procedural package loads"), FFileHelper::LoadFileToArray(bytes,
@@ -950,6 +953,62 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         LiberaTestCapture::Save(name, capture.Target, drawn);
         component->Stop();
         spline->DestroyComponent();
+    }
+    // #192: four Sweeps in one model. The static mesh that is drawn has the vertices that Core gives in the editor.
+    {
+        auto bytes = TArray<uint8>{};
+        auto lines = TArray<FString>{};
+        auto* package = NewObject<ULiberaSpawnableAsset>(actor);
+        if (!TestTrue(TEXT("SweepShapes loads"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, TEXT("SweepShapes.lfxp"))) &&
+                FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(fixtures, TEXT("SweepShapes.vertices.txt"))) &&
+                package->SetPackageBytes(bytes) == ELiberaRuntimeResult::Ok))
+        {
+            return false;
+        }
+        auto wanted = TArray<FVector3f>{};
+        for (const auto& line : lines)
+        {
+            auto parts = TArray<FString>{};
+            if (line.ParseIntoArray(parts, TEXT(" ")) != 3) continue;
+            const double source[3] = {FCString::Atod(*parts[0]), FCString::Atod(*parts[1]), FCString::Atod(*parts[2])};
+            double host[3] = {};
+            liberafx::convertCoordinates(liberafx::CoordinateBasis::unreal(), liberafx::SpatialValueKind::Position, true, source, 3, host);
+            wanted.Add(FVector3f(FVector(host[0], host[1], host[2])));
+        }
+        component->Package = package;
+        TestEqual(TEXT("SweepShapes starts"), component->Play(), ELiberaRuntimeResult::Ok);
+        if (!WaitForShaderCompilation(*this, TEXT("SweepShapes materials")))
+        {
+            return false;
+        }
+        for (auto frame = 0; frame < 5; ++frame)
+        {
+            component->TickComponent(.02f, LEVELTICK_All, nullptr);
+            LiberaTestFrame::End();
+            FPlatformProcess::Sleep(.01f);
+        }
+        auto drawn = TArray<FColor>{};
+        TestTrue(TEXT("SweepShapes renders generated pixels"), CapturePixels(*world, capture, drawn) && HasAnyBrightPixels(drawn));
+        SavePixels(output, TEXT("SweepShapes.png"), drawn);
+        LiberaTestCapture::Save(TEXT("SweepShapes"), capture.Target, drawn);
+        // The mesh has the pivot of the model at its origin, so every vertex is moved by the same amount.
+        auto apart = MAX_flt;
+        for (TObjectIterator<UStaticMesh> mesh; mesh; ++mesh)
+        {
+            if (mesh->GetOutermost() != GetTransientPackage() || !mesh->GetRenderData() || mesh->GetRenderData()->LODResources.IsEmpty()) continue;
+            const auto& made = mesh->GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+            if (wanted.IsEmpty() || static_cast<int32>(made.GetNumVertices()) != wanted.Num() || !made.GetVertexData()) continue;
+            const auto moved = made.VertexPosition(0) - wanted[0];
+            auto most = 0.0f;
+            for (auto i = 0; i < wanted.Num(); ++i)
+            {
+                most = FMath::Max(most, (made.VertexPosition(i) - moved - wanted[i]).Size());
+            }
+            apart = FMath::Min(apart, most);
+        }
+        AddInfo(FString::Printf(TEXT("SweepShapes: %d vertices, %g cm apart"), wanted.Num(), apart));
+        TestTrue(TEXT("SweepShapes has the vertices of Core"), apart < 1e-3f);
+        component->Stop();
     }
     return !HasAnyErrors();
 }

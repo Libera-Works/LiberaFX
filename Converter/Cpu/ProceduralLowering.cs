@@ -57,7 +57,7 @@ internal static class ProceduralLowering
                     continue;
                 }
 
-                var stageValues = recipe.Modifiers.FirstOrDefault(m => m.Id == stageId)?.Values
+                var stageValues = ProceduralGeometryGraph.PinValues(recipe, stageId)
                     ?? recipe.Operations.FirstOrDefault(o => o.Id == stageId)?.Values
                     ?? new float[16];
                 var parameters = new List<NodeParameterSnapshot>(4);
@@ -88,6 +88,11 @@ internal static class ProceduralLowering
 
         return changed ? graph with { Nodes = nodes.ToArray(), Connections = connections.ToArray() } : graph;
     }
+
+    /// <summary>One bit for each value that the source of a block has a wire for; all of them if it is no composed block.</summary>
+    internal static uint WiredComponents(IEnumerable<GraphConnectionSnapshot> incoming) =>
+        incoming.Select(edge => Array.IndexOf(ComponentPorts, edge.TargetPortId)).Where(component => component >= 0)
+            .Aggregate(0u, (bits, component) => bits | 1u << component) is > 0 and var wired ? wired : 15;
 
     private static Guid ComposeNodeId(Guid nodeId, Guid stageId, int block)
     {

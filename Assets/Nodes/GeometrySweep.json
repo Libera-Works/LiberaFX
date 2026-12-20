@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89200000022",
+  "namespace": "LiberaFx",
+  "kind": "GeometrySweep",
+  "name": "Geometry Sweep",
+  "displayNameKey": "Procedural.Modifier.Sweep",
+  "descriptionKey": "Procedural.ModifierDesc.Sweep",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/Sweep",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": [
+    {"id": "path", "name": "Path", "displayNameKey": "Procedural.SweepPath", "type": "string", "defaultValue": "line", "editor": {"kind": "choices", "choices": [{"value": "line", "name": "Line", "displayNameKey": "Procedural.SweepPath.Line"}, {"value": "circle", "name": "Circle", "displayNameKey": "Procedural.SweepPath.Circle"}, {"value": "helix", "name": "Helix", "displayNameKey": "Procedural.SweepPath.Helix"}]}},
+    {"id": "length", "name": "Length of the path", "displayNameKey": "Procedural.SweepLength", "type": "float", "defaultValue": 1, "enabledWhen": {"parameter": "path", "notEquals": "circle"}},
+    {"id": "pathRadius", "name": "Radius of the path", "displayNameKey": "Procedural.SweepPathRadius", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "path", "notEquals": "line"}},
+    {"id": "pathRadiusTo", "name": "Radius at the end", "displayNameKey": "Procedural.SweepPathRadiusTo", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "path", "equals": "helix"}},
+    {"id": "turns", "name": "Turns", "displayNameKey": "Procedural.Turns", "type": "float", "defaultValue": 2, "enabledWhen": {"parameter": "path", "equals": "helix"}},
+    {"id": "segments", "name": "Segments along the path", "displayNameKey": "Procedural.SweepSegments", "type": "int", "defaultValue": 32, "editor": {"kind": "slider", "minimum": 1, "maximum": 256, "step": 1}},
+    {"id": "section", "name": "Section", "displayNameKey": "Procedural.SweepSection", "type": "string", "defaultValue": "round", "editor": {"kind": "choices", "choices": [{"value": "round", "name": "Round", "displayNameKey": "Procedural.SweepSection.Round"}, {"value": "strip", "name": "Strip", "displayNameKey": "Procedural.SweepSection.Strip"}]}},
+    {"id": "sides", "name": "Sides", "displayNameKey": "Procedural.SweepSides", "type": "int", "defaultValue": 12, "editor": {"kind": "slider", "minimum": 1, "maximum": 128, "step": 1}},
+    {"id": "sweepDegrees", "name": "Opening (degrees)", "displayNameKey": "Procedural.SweepOpening", "type": "float", "defaultValue": 360, "enabledWhen": {"parameter": "section", "equals": "round"}},
+    {"id": "capped", "name": "Cap ends", "displayNameKey": "Procedural.Capped", "type": "bool", "defaultValue": false, "enabledWhen": {"parameter": "section", "equals": "round"}},
+    {"id": "radius", "name": "Radius", "displayNameKey": "Procedural.Parameter.Radius", "type": "float", "defaultValue": 0.1},
+    {"id": "radiusCurve", "name": "Radius along the path", "displayNameKey": "Procedural.SweepRadiusCurve", "type": "curve", "defaultValue": [{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]},
+    {"id": "twist", "name": "Twist (degrees)", "displayNameKey": "Procedural.Parameter.Twist", "type": "float", "defaultValue": 0},
+    {"id": "twistCurve", "name": "Twist along the path", "displayNameKey": "Procedural.SweepTwistCurve", "type": "curve", "defaultValue": [{"time": 0, "value": 0, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]},
+    {"id": "start", "name": "Start", "displayNameKey": "Procedural.Parameter.Start", "type": "float", "defaultValue": 0},
+    {"id": "end", "name": "End", "displayNameKey": "Procedural.Parameter.End", "type": "float", "defaultValue": 1},
+    {"id": "textureV", "name": "Texture along the path", "displayNameKey": "Procedural.SweepTexture", "type": "string", "defaultValue": "stretch", "editor": {"kind": "choices", "choices": [{"value": "stretch", "name": "Stretch", "displayNameKey": "Procedural.SweepTexture.Stretch"}, {"value": "tile", "name": "Tile", "displayNameKey": "Procedural.SweepTexture.Tile"}]}},
+    {"id": "tileLength", "name": "Length of one repeat", "displayNameKey": "Procedural.SweepTileLength", "type": "float", "defaultValue": 1, "enabledWhen": {"parameter": "textureV", "equals": "tile"}}
+  ]
+}

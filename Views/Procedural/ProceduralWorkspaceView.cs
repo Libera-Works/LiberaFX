@@ -169,7 +169,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         {
             if (Model)
             {
-                return ShapeSummary(r);
+                return ModelSummary(0);
             }
             var res = $"{r.Resolution}×{r.Resolution}";
             if (ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial")
@@ -744,11 +744,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 }
                 _flowScroll.ContextMenu = new ContextMenu { ItemsSource = flowMenuItems };
             }
-            Card(T(Model ? "Shape" : "Resolution"), -1, BaseStageId, StageSummary(r, -1));
+            Card(T(Model ? KindKey(_rows[0]) : "Resolution"), -1, BaseStageId, StageSummary(r, -1));
             if (_selected == -1)
             {
-                _inspector.Children.Add(new TextBlock { Text = T(Model ? "Shape" : "Resolution"), FontSize = 17 });
-                var baseDesc = StageDescription(Model ? "ShapeDesc" : "ResolutionDesc");
+                _inspector.Children.Add(new TextBlock { Text = T(Model ? KindKey(_rows[0]) : "Resolution"), FontSize = 17 });
+                var baseDesc = StageDescription(Model ? DescriptionKey(KindKey(_rows[0])) : "ResolutionDesc");
                 if (!string.IsNullOrEmpty(baseDesc))
                 {
                     var descBlock = new TextBlock { Text = baseDesc, FontSize = 11.5, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
@@ -757,7 +757,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 }
             if (Model)
             {
-                ShapeInspector(0);
+                RowInspector(_inspector, 0);
             }
             else
             {
@@ -794,7 +794,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 }
                 var index = cell.IsChip ? _selected : cell.Rows[0];
                 var slot = index;
-                var kind = Model ? _rows[index + 1].Modifier?.Kind ?? -1 : (int)r.Operations[index].Kind;
+                var kind = Model ? _rows[index + 1].Pins?.Kind ?? -1 : (int)r.Operations[index].Kind;
                 var kindKey = Model ? KindKey(_rows[index + 1]) : "Pixel." + ProceduralResourceSchema.PixelNames[kind];
                 var customName = Model ? _rows[index + 1].CustomName : r.Operations[index].Name;
                 var title = StageLabel(index, kindKey, customName);

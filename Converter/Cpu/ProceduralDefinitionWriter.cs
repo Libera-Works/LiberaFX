@@ -37,12 +37,15 @@ internal static class ProceduralDefinitionWriter
     /// <summary>The packet of a Procedural Model: one step for each node that reaches the result.</summary>
     internal static byte[] EncodeModel(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
-        bool Connected(ProceduralModifier m) => Enumerable.Range(0, 4).Any(block => incoming[node.Id]
-            .Any(edge => edge.TargetPortId == ProceduralResourceSchema.Port(m.Id, block)));
+        // ProceduralLowering puts the wired values of a block through one node; what has no wire there stays as it is.
+        uint Wired(Guid id) => Enumerable.Range(0, 4).SelectMany(block => incoming[node.Id]
+                .Where(edge => edge.TargetPortId == ProceduralResourceSchema.Port(id, block))
+                .Select(edge => ProceduralLowering.WiredComponents(incoming[edge.SourceNodeId]) << block * 4))
+            .Aggregate(0u, (all, bits) => all | bits);
         ProceduralResourceSchema.Validate(recipe, "ProceduralModel");
         var rows = ProceduralGeometryGraph.Rows(recipe);
-        GeometryBudget.Check(rows, Connected);
-        return GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(rows, Connected));
+        GeometryBudget.Check(rows, Wired);
+        return GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(rows, Wired));
     }
 
     private static float[] Values(GraphNodeSnapshot node, Guid id, float[] defaults)

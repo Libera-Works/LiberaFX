@@ -121,7 +121,7 @@ public sealed partial class GraphNodeViewModel
                 port.Id == "matrix" ? "DebugDraw.Matrix" : "DebugDraw.Visible") }).ToArray();
             if (!ProceduralResourceSchema.IsMetadata(Definition.Kind)) return ports;
             var model = ProceduralResourceSchema.Name(Definition.Kind) == "ProceduralModel";
-            var names = model ? ProceduralResourceSchema.ModifierNames : ProceduralResourceSchema.PixelNames;
+            var names = model ? ProceduralResourceSchema.ModelStageNames : ProceduralResourceSchema.PixelNames;
             string? LocalizeHeader(string? header)
             {
                 if (string.IsNullOrEmpty(header)) return header;

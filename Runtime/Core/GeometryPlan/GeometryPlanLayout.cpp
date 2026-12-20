@@ -12,9 +12,14 @@ static_assert(sizeof(CopyRule) == sizeof(CopyRule::source) + sizeof(CopyRule::sl
     sizeof(CopyRule::moving) + sizeof(CopyRule::align) + sizeof(CopyRule::animated) + sizeof(CopyRule::seed) +
     sizeof(CopyRule::scale) + sizeof(CopyRule::rotationFrom) + sizeof(CopyRule::rotationTo),
     "CopyRule has padding or a member that is not in this sum");
+static_assert(sizeof(SweepRule) == sizeof(SweepRule::path) + sizeof(SweepRule::section) + sizeof(SweepRule::segments) +
+    sizeof(SweepRule::sides) + sizeof(SweepRule::capped) + sizeof(SweepRule::tile) + sizeof(SweepRule::animated) +
+    sizeof(SweepRule::length) + sizeof(SweepRule::pathRadius) + sizeof(SweepRule::turns) + sizeof(SweepRule::sweepDegrees) +
+    sizeof(SweepRule::tileLength) + sizeof(SweepRule::values) + sizeof(SweepRule::radiusCurve) + sizeof(SweepRule::twistCurve),
+    "SweepRule has padding or a member that is not in this sum");
 static_assert(sizeof(Step) == sizeof(Step::operation) + sizeof(Step::inputCount) + sizeof(Step::inputs) +
     sizeof(Step::group) + sizeof(Step::invertGroup) + sizeof(Step::shape) + sizeof(Step::modifier) + sizeof(Step::rule) +
-    sizeof(Step::copies),
+    sizeof(Step::copies) + sizeof(Step::sweep),
     "Step has padding or a member that is not in this sum");
 
 static auto within(const float* values, std::uint32_t count, float limit) -> bool
@@ -62,7 +67,7 @@ auto takesPoints(const Step& step, bool moving) -> bool
 
 auto validParameters(const Step& step) -> bool
 {
-    if (step.operation > Operation::CopyToPoints || step.inputCount > kLbMaxGeometryInputs || step.invertGroup > 1 ||
+    if (step.operation > Operation::Sweep || step.inputCount > kLbMaxGeometryInputs || step.invertGroup > 1 ||
         step.group < kLbNoGeometryGroup || step.group >= static_cast<std::int32_t>(kLbMaxGeometryGroups))
     {
         return false;
@@ -98,6 +103,10 @@ auto validParameters(const Step& step) -> bool
     case Operation::CopyToPoints:
         expected.copies = step.copies;
         valid = step.inputCount == (step.copies.source == PointSource::Mesh ? 2u : 1u) && validCopies(step.copies);
+        break;
+    case Operation::Sweep:
+        expected.sweep = step.sweep;
+        valid = step.inputCount == 0 && validSweep(step.sweep);
         break;
     }
     return valid && std::memcmp(&expected, &step, sizeof(step)) == 0;
@@ -246,6 +255,13 @@ static auto describe(const Step& step, const std::vector<Node>& nodes, Node& nod
         node.changesPositions = node.changesPivot = (step.shape.flags & LIBERA_PROCEDURAL_ANIMATED_BASE) != 0;
         return step.shape.pivotMode == LIBERA_PIVOT_VERTEX && step.shape.pivotVertex >= node.counts.vertices ?
             Problem::Parameters : Problem::None;
+    case Operation::Sweep:
+        node.mapping = Mapping::Source;
+        node.counts = sweepCounts(step.sweep);
+        node.pivotShape = static_cast<std::uint32_t>(nodes.size());
+        node.writesPositions = true;
+        node.changesPositions = step.sweep.animated != 0;
+        return Problem::None;
     case Operation::Modifier:
         if ((node.groups & bit) != bit)
         {
@@ -339,7 +355,7 @@ static auto groupBytes(const Node& node, std::uint32_t mask) -> std::uint64_t
     return bytes;
 }
 
-static auto retainedBytes(const Layout& layout, std::uint32_t stepCount) -> std::uint64_t
+static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t stepCount) -> std::uint64_t
 {
     auto bytes = std::uint64_t{2 * stepCount * sizeof(Step) + sizeof(PlanData) + sizeof(InstanceData)} +
         layout.nodes.size() * (sizeof(Node) + sizeof(Mesh) + 2 * sizeof(Buffers) + 2 * sizeof(Values) + sizeof(Changes) +
@@ -355,6 +371,7 @@ static auto retainedBytes(const Layout& layout, std::uint32_t stepCount) -> std:
         }
         // A mesh belongs to the node that made it: its readers count it once too often at most.
         bytes += node.used && node.keepsMesh ? meshBytes(node) : 0;
+        bytes += node.used && steps[node.step].operation == Operation::Sweep ? sweepPathBytes(steps[node.step].sweep) : 0;
         // Given points: the plan's, and the instance's when they move.
         bytes += node.used && node.inputCount == 1 ? std::uint64_t{node.points} * 2 * 2 * sizeof(model::Vec3) : 0;
         bytes += (node.used && node.writesPositions && node.changesPositions ? c.vertices * sizeof(model::Vec3) : 0) +
@@ -482,14 +499,14 @@ auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits,
     {
         const auto& step = steps[node.step];
         layout.steps |= node.used ? std::uint64_t{1} << node.step : 0;
-        layout.tangents |= node.used && step.operation == Operation::Shape &&
-            (step.shape.flags & LIBERA_PROCEDURAL_TANGENTS) != 0;
+        layout.tangents |= node.used && (step.operation == Operation::Sweep ||
+            (step.operation == Operation::Shape && (step.shape.flags & LIBERA_PROCEDURAL_TANGENTS) != 0));
     }
     const auto& result = layout.nodes[layout.result];
     layout.counts.vertices = static_cast<std::uint32_t>(result.counts.vertices);
     layout.counts.indices = static_cast<std::uint32_t>(result.counts.triangles * 3);
     layout.counts.changing = result.changes() ? 1 : 0;
-    layout.counts.retainedBytes = retainedBytes(layout, count);
+    layout.counts.retainedBytes = retainedBytes(layout, steps, count);
     return layout.counts.retainedBytes > LIBERA_PROCEDURAL_MAX_WORK_BYTES ? fail(Problem::Limit, count - 1) : Result::Ok;
 }
 

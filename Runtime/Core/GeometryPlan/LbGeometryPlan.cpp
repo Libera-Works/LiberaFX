@@ -48,6 +48,7 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
     for (auto i = std::size_t{}; i < plan.meshes.size(); ++i)
     {
         const auto& mesh = plan.meshes[i];
+        bytes += mesh.path ? sweepPathBytes(plan.steps[plan.layout.nodes[i].step].sweep) : 0;
         if (mesh.topology && plan.layout.nodes[i].mapping != Mapping::Same)
         {
             const auto& t = *mesh.topology;
@@ -411,6 +412,11 @@ static auto movesAnimatedNumbers(const Step& planned, const Step& now) -> bool
         std::copy_n(planned.copies.rotationFrom, 3, expected.copies.rotationFrom);
         std::copy_n(planned.copies.rotationTo, 3, expected.copies.rotationTo);
     }
+    else if (planned.operation == Operation::Sweep)
+    {
+        const auto first = (planned.sweep.animated & 1u) != 0 ? 0 : 2, last = (planned.sweep.animated & 2u) != 0 ? 4 : 2;
+        std::copy(planned.sweep.values + first, planned.sweep.values + last, expected.sweep.values + first);
+    }
     return std::memcmp(&expected, &planned, sizeof(planned)) == 0;
 }
 
@@ -536,7 +542,7 @@ static auto evaluateSteps(InstanceData& data, const Step* steps, double time, co
         {
             // From the shape's numbers of now.
             const auto shapeStep = layout.nodes[result.pivotShape].step;
-            status = shapePivot(steps[shapeStep].shape, data.plan->meshes[result.pivotShape],
+            status = sourcePivot(steps[shapeStep], data.plan->meshes[result.pivotShape],
                 data.values[result.pivotShape].bounds, pivot);
             failure = status == Result::Ok ? Failure{} : failureOf(status, shapeStep);
         }

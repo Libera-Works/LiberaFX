@@ -1,9 +1,10 @@
 using System.Text;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
 
-internal enum GeometryOperation : uint { Shape, Modifier, Merge, Group, Keep, CopyToPoints }
+internal enum GeometryOperation : uint { Shape, Modifier, Merge, Group, Keep, CopyToPoints, Sweep }
 
 /// <summary>How a Group step chooses its points or triangles; the numbers are those of GroupRule in LbGeometryPlan.h.</summary>
 internal sealed record GeometryGroupRule
@@ -38,6 +39,29 @@ internal sealed record GeometryCopyRule
     public float[] RotationTo { get; init; } = [0, 0, 0];
 }
 
+/// <summary>How a Sweep step makes its skin; the numbers are those of SweepRule in LbGeometryPlan.h.</summary>
+internal sealed record GeometrySweepRule
+{
+    public const int CurveSamples = 65;
+    public uint Path { get; init; }
+    public uint Section { get; init; }
+    public uint Segments { get; init; } = 32;
+    public uint Sides { get; init; } = 12;
+    public bool Capped { get; init; }
+    public bool Tile { get; init; }
+    /// <summary>Bit 0: radius and twist change while playing, bit 1: start and end.</summary>
+    public uint Animated { get; init; }
+    public float Length { get; init; } = 1;
+    public float[] PathRadius { get; init; } = [.5f, .5f];
+    public float Turns { get; init; } = 1;
+    public float SweepDegrees { get; init; } = 360;
+    public float TileLength { get; init; } = 1;
+    /// <summary>Radius, twist, start, end.</summary>
+    public float[] Values { get; init; } = [.1f, 0, 0, 1];
+    public float[] RadiusCurve { get; init; } = new float[CurveSamples];
+    public float[] TwistCurve { get; init; } = new float[CurveSamples];
+}
+
 /// <summary>One step of a geometry plan. Inputs are the numbers of earlier steps.</summary>
 internal sealed record GeometryStep(GeometryOperation Operation, params uint[] Inputs)
 {
@@ -47,6 +71,7 @@ internal sealed record GeometryStep(GeometryOperation Operation, params uint[] I
     public ProceduralModifier? Modifier { get; init; }
     public GeometryGroupRule? Rule { get; init; }
     public GeometryCopyRule? Copies { get; init; }
+    public GeometrySweepRule? Sweep { get; init; }
 }
 
 /// <summary>
@@ -60,8 +85,8 @@ internal static class GeometryPlanWriter
     internal const int MaximumSteps = 64, MaximumInputs = 8, MaximumGroups = 16, MaximumBytes = 12 * 1024;
     private const uint Tangents = 2, AnimatedBase = 8, AnimatedModifier = 16;
 
-    /// <summary>The steps of a geometry graph, one for each row; <paramref name="animated"/> says which modifiers have a connected value.</summary>
-    internal static GeometryStep[] Steps(IReadOnlyList<GeometryRow> rows, Func<ProceduralModifier, bool> animated)
+    /// <summary>The steps of a geometry graph, one for each row; <paramref name="wired"/> has a bit for each connected value of a node.</summary>
+    internal static GeometryStep[] Steps(IReadOnlyList<GeometryRow> rows, Func<Guid, uint> wired)
     {
         var sets = ProceduralGeometryGraph.PointSetRows(rows).Select(row => row.Copies!.PointSet).ToArray();
         return [.. rows.Select(row =>
@@ -70,7 +95,18 @@ internal static class GeometryPlanWriter
             if (row.Shape is { } shape) return new GeometryStep(GeometryOperation.Shape) { Shape = shape };
             if (row.Modifier is { } modifier) return new GeometryStep(GeometryOperation.Modifier, inputs)
             {
-                Modifier = animated(modifier) ? modifier with { Flags = modifier.Flags | AnimatedModifier } : modifier
+                Modifier = wired(row.Id) != 0 ? modifier with { Flags = modifier.Flags | AnimatedModifier } : modifier
+            };
+            if (row.Sweep is { } sweep) return new GeometryStep(GeometryOperation.Sweep)
+            {
+                Sweep = new GeometrySweepRule
+                {
+                    Path = (uint)sweep.Path, Section = (uint)sweep.Section, Segments = sweep.Segments, Sides = sweep.Sides, Capped = sweep.Capped,
+                    Tile = sweep.Tile, Animated = sweep.Animated(wired(row.Id)), Length = sweep.Length, PathRadius = [sweep.PathRadius, sweep.PathRadiusTo],
+                    Turns = sweep.Turns, SweepDegrees = sweep.SweepDegrees, TileLength = sweep.TileLength,
+                    Values = [sweep.Radius, sweep.Twist, sweep.Start, sweep.End],
+                    RadiusCurve = [.. Samples(sweep.RadiusCurve).Select(value => MathF.Max(value, 0))], TwistCurve = Samples(sweep.TwistCurve)
+                }
             };
             if (row.Copies is not { } copies) return new GeometryStep(GeometryOperation.Merge, inputs);
             return new GeometryStep(GeometryOperation.CopyToPoints, inputs)
@@ -82,6 +118,10 @@ internal static class GeometryPlanWriter
             };
         })];
     }
+
+    // Core reads no curve: it goes straight between these.
+    private static float[] Samples(GpuCurveData curve) => [.. Enumerable.Range(0, GeometrySweepRule.CurveSamples)
+        .Select(index => (float)curve.Evaluate(index / (GeometrySweepRule.CurveSamples - 1.0)))];
 
     internal static byte[] Encode(IReadOnlyList<GeometryStep> steps)
     {
@@ -116,6 +156,7 @@ internal static class GeometryPlanWriter
             case GeometryOperation.Modifier: Write(writer, step.Modifier!); break;
             case GeometryOperation.Group: Write(writer, step.Rule!); break;
             case GeometryOperation.CopyToPoints: Write(writer, step.Copies!); break;
+            case GeometryOperation.Sweep: Write(writer, step.Sweep!); break;
         }
     }
 
@@ -153,6 +194,16 @@ internal static class GeometryPlanWriter
         writer.Write(rule.Moving ? 1u : 0u); writer.Write(rule.Align ? 1u : 0u); writer.Write(rule.Animated ? 1u : 0u);
         writer.Write(rule.Seed);
         Write(writer, rule.Scale, 2); Write(writer, rule.RotationFrom, 3); Write(writer, rule.RotationTo, 3);
+    }
+
+    private static void Write(BinaryWriter writer, GeometrySweepRule rule)
+    {
+        writer.Write(rule.Path); writer.Write(rule.Section); writer.Write(rule.Segments); writer.Write(rule.Sides);
+        writer.Write(rule.Capped ? 1u : 0u); writer.Write(rule.Tile ? 1u : 0u); writer.Write(rule.Animated);
+        writer.Write(rule.Length); Write(writer, rule.PathRadius, 2); writer.Write(rule.Turns);
+        writer.Write(rule.SweepDegrees); writer.Write(rule.TileLength);
+        Write(writer, rule.Values, 4);
+        Write(writer, rule.RadiusCurve, GeometrySweepRule.CurveSamples); Write(writer, rule.TwistCurve, GeometrySweepRule.CurveSamples);
     }
 
     private static void Write(BinaryWriter writer, float[] values, int count)

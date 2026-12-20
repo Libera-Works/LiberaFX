@@ -197,6 +197,10 @@ static void buildCopies(const PlanData& plan, const Node& node, const Step& step
 auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scratch& scratch, Mesh& mesh) -> Result
 {
     const auto& node = plan.layout.nodes[index];
+    if (step.operation == Operation::Sweep)
+    {
+        return buildSweep(step.sweep, mesh);
+    }
     if (node.mapping == Mapping::Source)
     {
         buildShape(step, mesh);

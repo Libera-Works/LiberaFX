@@ -1,6 +1,9 @@
+using System.Globalization;
 using Avalonia.Controls;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Procedural;
 
@@ -32,6 +35,7 @@ public sealed partial class ProceduralWorkspaceView
     {
         var row = _rows[index];
         if (row.Shape is { } shape) return ShapeSummary(shape);
+        if (row.Sweep is { } sweep) return SweepSummary(sweep);
         var description = StageDescription(DescriptionKey(KindKey(row)));
         var reads = row.Inputs.Select(StepName).ToList();
         if (row.Copies?.PointSet is { } set) reads.Add(PointSetName(set));
@@ -39,7 +43,14 @@ public sealed partial class ProceduralWorkspaceView
             : $"{string.Format(T("Reads"), string.Join(", ", reads))} · {description}";
     }
 
-    private string StepName(int row) => row == 0 ? T("Shape") : $"#{Number(row - 1)}";
+    private string SweepSummary(GeometrySweep sweep) =>
+        $"{T(PathKey(sweep.Path))} · {T(SectionKey(sweep.Section))} · {sweep.Sides}×{sweep.Segments}\n{StageDescription("ModifierDesc.Sweep")}";
+
+    private static string PathKey(int path) => "SweepPath." + Capital(GeometrySweep.Paths[path]);
+    private static string SectionKey(int section) => "SweepSection." + Capital(GeometrySweep.Sections[section]);
+    private static string Capital(string name) => char.ToUpperInvariant(name[0]) + name[1..];
+
+    private string StepName(int row) => row == 0 ? T(KindKey(_rows[0])) : $"#{Number(row - 1)}";
 
     private static string PointSetName(string name) => name.Length > 0 ? "▲ " + name : LocalizationService.Shared.Get("PointSet.None");
 
@@ -79,7 +90,11 @@ public sealed partial class ProceduralWorkspaceView
     private void RowInspector(Panel parent, int index)
     {
         var current = _rows[index];
+        if (current.Shape is not null || current.Sweep is not null)
+            Choice(parent, "GeometrySource", [T("Shape"), T("Modifier.Sweep")], current.Shape is null ? 1 : 0, kind =>
+                Save(GeometryGraphEdits.SetSource(_node.ChildGraph!, current.Id, new(kind == 0 ? ProceduralGeometryGraph.ShapeKind : ProceduralGeometryGraph.SweepKind))));
         if (current.Shape is not null) ShapeInspector(index);
+        if (current.Sweep is { } sweep) SweepInspector(parent, index, sweep);
         if (current.Modifier is { } modifier) ModifierInspector(parent, index - 1, modifier);
         if (current.Copies is { } copies) CopiesInspector(parent, index, copies);
     }
@@ -102,6 +117,50 @@ public sealed partial class ProceduralWorkspaceView
         Vector(parent, "CopyRotationFrom", copies.RotationFrom, v => Edit(x => x with { RotationFrom = v }));
         Vector(parent, "CopyRotationTo", copies.RotationTo, v => Edit(x => x with { RotationTo = v }));
         Number(parent, T("Seed"), copies.Seed, v => Edit(x => x with { Seed = Whole(v, 1000000, true) }));
+    }
+
+    private void SweepInspector(Panel parent, int index, GeometrySweep sweep)
+    {
+        void Edit(Func<GeometrySweep, GeometrySweep> edit) => EditRow(index, row => row with { Sweep = edit(row.Sweep!) });
+        void Pin(int number, float value, Func<GeometrySweep, float, GeometrySweep> set)
+        {
+            var label = T("Parameter." + ProceduralResourceSchema.ModelParameterName(ProceduralResourceSchema.SweepStage, number));
+            var bit = 1u << number;
+            Number(parent, label, value, v => Edit(x => set(x, v)),
+                ExposeButton(label, (sweep.Exposed & bit) != 0, exposed => Edit(x => x with { Exposed = exposed ? x.Exposed | bit : x.Exposed & ~bit })));
+        }
+        void Curve(string key, GpuCurveData curve, Func<GeometrySweep, GpuCurveData, GeometrySweep> set)
+        {
+            parent.Children.Add(new TextBlock { Text = T(key) });
+            var editor = new CurveKeysEditor(curve);
+            editor.Committed += edited => Edit(x => set(x, edited));
+            parent.Children.Add(editor);
+        }
+        var helix = sweep.Path == 2;
+        Choice(parent, "SweepPath", Enumerable.Range(0, GeometrySweep.Paths.Length).Select(path => T(PathKey(path))), sweep.Path, path => Edit(x => x with { Path = path }));
+        if (sweep.Path != 1) Number(parent, T("SweepLength"), sweep.Length, v => Edit(x => x with { Length = v }));
+        if (sweep.Path != 0) Number(parent, T("SweepPathRadius"), sweep.PathRadius, v => Edit(x => x with { PathRadius = v }));
+        if (helix) Number(parent, T("SweepPathRadiusTo"), sweep.PathRadiusTo, v => Edit(x => x with { PathRadiusTo = v }));
+        if (helix) Number(parent, T("Turns"), sweep.Turns, v => Edit(x => x with { Turns = v }));
+        Number(parent, T("SweepSegments"), sweep.Segments, v => Edit(x => x with { Segments = Whole(v, 256) }));
+        Choice(parent, "SweepSection", Enumerable.Range(0, GeometrySweep.Sections.Length).Select(section => T(SectionKey(section))), sweep.Section,
+            section => Edit(x => x with { Section = section, Sides = section == 0 ? Math.Max(x.Sides, 3) : x.Sides }));
+        Number(parent, T("SweepSides"), sweep.Sides, v => Edit(x => x with { Sides = Whole(v, 128) }));
+        if (sweep.Section == 0)
+        {
+            Number(parent, T("SweepOpening"), sweep.SweepDegrees, v => Edit(x => x with { SweepDegrees = v }));
+            Toggle(parent, "Capped", sweep.Capped, b => Edit(x => x with { Capped = b }));
+        }
+        Pin(0, sweep.Radius, (x, v) => x with { Radius = v });
+        Curve("SweepRadiusCurve", sweep.RadiusCurve, (x, curve) => x with { RadiusCurve = curve });
+        Pin(1, sweep.Twist, (x, v) => x with { Twist = v });
+        Curve("SweepTwistCurve", sweep.TwistCurve, (x, curve) => x with { TwistCurve = curve });
+        if (sweep.FittingTwists() is { } twists)
+            parent.Children.Add(new TextBlock { Name = "SweepFittingTwists", Text = string.Format(CultureInfo.InvariantCulture, T("SweepFittingTwists"), twists.Below, twists.Above), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        Pin(2, sweep.Start, (x, v) => x with { Start = v });
+        Pin(3, sweep.End, (x, v) => x with { End = v });
+        Choice(parent, "SweepTexture", [T("SweepTexture.Stretch"), T("SweepTexture.Tile")], sweep.Tile ? 1 : 0, tile => Edit(x => x with { Tile = tile == 1 }));
+        if (sweep.Tile) Number(parent, T("SweepTileLength"), sweep.TileLength, v => Edit(x => x with { TileLength = v }));
     }
 
     private void ModifierInspector(Panel stage, int row, ProceduralModifier m)

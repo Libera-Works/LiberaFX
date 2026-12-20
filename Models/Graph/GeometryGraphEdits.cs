@@ -19,6 +19,17 @@ public static class GeometryGraphEdits
         });
     }
 
+    /// <summary>A Shape as a Sweep, or a Sweep as a Shape, with the values of a new node. Its place, name and wires stay.</summary>
+    public static GraphSnapshot SetSource(GraphSnapshot graph, Guid id, GraphNodeKind kind)
+    {
+        var made = Create(kind);
+        return With(graph, id, node => node with
+        {
+            Kind = kind, Parameters = [],
+            Name = node.Name == GraphNodeDefinition.Find(node.Kind)?.Name ? made.Name : node.Name
+        });
+    }
+
     /// <summary>A new node that reads <paramref name="after"/>, for everything that read it. A second input gets a new Shape with few points.</summary>
     public static GraphSnapshot Insert(GraphSnapshot graph, Guid after, GraphNodeKind kind, out Guid id)
     {

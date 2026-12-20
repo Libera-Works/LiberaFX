@@ -60,7 +60,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
 {
     step = {};
     words.all(step.operation, step.inputCount);
-    if (!words.ok || step.operation > Operation::CopyToPoints)
+    if (!words.ok || step.operation > Operation::Sweep)
     {
         return Problem::Packet;
     }
@@ -98,6 +98,12 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
     {
         auto& c = step.copies;
         words.all(c.source, c.slot, c.count, c.moving, c.align, c.animated, c.seed, c.scale, c.rotationFrom, c.rotationTo);
+    }
+    else if (step.operation == Operation::Sweep)
+    {
+        auto& s = step.sweep;
+        words.all(s.path, s.section, s.segments, s.sides, s.capped, s.tile, s.animated, s.length, s.pathRadius, s.turns,
+            s.sweepDegrees, s.tileLength, s.values, s.radiusCurve, s.twistCurve);
     }
     return !words.ok ? Problem::Packet : validParameters(step) ? Problem::None : Problem::Parameters;
 }

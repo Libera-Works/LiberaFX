@@ -31,6 +31,7 @@ enum class Operation : std::uint32_t {
     Group,    // writes the group `group` by Step::rule
     Keep,     // keeps the triangles of `group`, and the points they use
     CopyToPoints, // one copy of input 0 at each point of input 1 or of a Point Set, by Step::copies
+    Sweep,    // no input: a cross-section along a path, by Step::sweep
 };
 
 enum class GroupDomain : std::uint32_t { Point, Triangle };
@@ -74,6 +75,35 @@ struct CopyRule {
     float rotationFrom[3]{}, rotationTo[3]{}; // degrees
 };
 
+enum class SweepPath : std::uint32_t {
+    Line,   // up from the origin, `length` long
+    Circle, // around +Y on the ground, `pathRadius[0]` wide; closed
+    Helix,  // around +Y from `pathRadius[0]` to `pathRadius[1]`, `length` high, `turns` times round
+};
+enum class SweepSection : std::uint32_t {
+    Round, // `sides` points around the path, `sweepDegrees` of a circle
+    Strip, // flat, `sides` squares across
+};
+inline constexpr std::uint32_t kLbMaxSweepSegments = 256, kLbMaxSweepSides = 128;
+inline constexpr std::uint32_t kLbSweepCurveSamples = 65; // at equal distances along the whole path, straight between two
+
+// `segments` + 1 rings at equal distances along the part of the path that is drawn. A ring stands across the path in the
+// frame of a spline Point Set (LbPointSetCurve.cpp). The pivot is the origin.
+struct SweepRule {
+    SweepPath path = SweepPath::Line;
+    SweepSection section = SweepSection::Round;
+    std::uint32_t segments = 32, sides = 12;
+    std::uint32_t capped = 0; // 0 or 1: closes both ends of a full Round whose ends do not meet
+    std::uint32_t tile = 0;   // 0: V is 0 to 1 over the drawn part. 1: one repeat every `tileLength` of the path
+    std::uint32_t animated = 0; // bit 0: radius and twist may change while playing, bit 1: start and end (not with tile)
+    float length = 1, pathRadius[2]{.5f, .5f}, turns = 1;
+    float sweepDegrees = 360, tileLength = 1;
+    // radius (a Strip: half its width), twist in degrees, and start and end of the drawn part, 0 to 1 of the path.
+    // Changing ones are held inside their range; an end that is not after the start draws nothing.
+    float values[4]{.1f, 0, 0, 1};
+    float radiusCurve[kLbSweepCurveSamples]{}, twistCurve[kLbSweepCurveSamples]{}; // times radius and twist
+};
+
 // Points from outside, three floats each. No normals: all point along +Y.
 struct Points {
     const float* positions = nullptr;
@@ -94,6 +124,7 @@ struct Step {
     LiberaProceduralModelModifier modifier{};
     GroupRule rule{};
     CopyRule copies{};
+    SweepRule sweep{};
 };
 static_assert(std::is_trivially_copyable<Step>::value, "steps are compared and copied as bytes");
 

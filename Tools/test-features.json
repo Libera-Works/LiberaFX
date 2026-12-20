@@ -197,6 +197,7 @@
     {"paths": ["Views/Controls/IconButton.cs", "Views/Controls/EditorIconView.cs", "Views/Controls/ColorSwatch.cs", "Views/Controls/UeColorPickerView*", "Views/Controls/UeColorWheel.cs"], "tests": ["--gpu-editor", "--settings-fonts", "--window-layout"]},
     {"paths": ["Views/Controls/FontNameText.cs", "Views/Controls/LocalizedOptionText.cs", "Views/Controls/VectorComponentPanel.cs"], "tests": ["--gpu-editor", "--settings-fonts"], "driven": false, "note": "shared controls that no test constructs directly"},
     {"paths": ["Views/Controls/ParameterEditorHost.cs"], "tests": ["--inspector-plugins", "--lifecycle-authoring-ui", "--standard-modules-ui"]},
+    {"paths": ["Views/Controls/CurveKeysEditor.cs"], "tests": ["--gpu-editor", "--procedural-graphs"]},
     {"paths": ["Views/Controls/ProfilerHistoryChart.cs", "Views/Controls/ProfilerCostChart.cs", "Views/Windows/PreviewProfilerWindow*", "Assets/Translations/Profiler.*.json"], "tests": ["--runtime-integration"], "note": "ProfilerCostChart has no test of its own"},
     {"paths": ["Views/Gpu/GpuWorkspaceView.Constraints.cs"], "tests": ["--gpu-constraints"]},
     {"paths": ["Views/Gpu/GpuWorkspaceView.Fluid2D.cs", "Views/Gpu/GpuWorkspaceView.FluidFlow.cs"], "tests": ["--fluid-2d"]},
@@ -1303,6 +1304,7 @@
         "Services/Gpu/GpuGraphLayout.cs",
         "Views/Gpu/GpuConnectionCurve.cs",
         "Views/Gpu/GpuCurveCanvas.cs",
+        "Views/Controls/CurveKeysEditor.cs",
         "Views/Gpu/GpuGraphViewport.cs",
         "Views/Gpu/GpuWorkspaceView.axaml*",
         "Views/Gpu/GpuWorkspaceView.Flow.cs",
@@ -4012,6 +4014,7 @@
         "Runtime/include/liberafx/LbGeometryPlan.h",
         "Runtime/tests/GeometryPlanTests.cpp",
         "Runtime/tests/GeometryPlanPacketTests.cpp",
+        "Runtime/tests/GeometryPlanSweepTests.cpp",
         "Runtime/tests/GeometryPlanPacketFixture.h",
         "Runtime/tests/ModelPacket.h",
         "Runtime/Core/ProceduralModel/ProceduralModel*",
@@ -4022,6 +4025,8 @@
         "Models/Graph/GeometryNodeCatalog.cs",
         "Models/Graph/GeometryBudget.cs",
         "Models/Graph/GeometryGraphEdits.cs",
+        "Models/Graph/GeometrySweep.cs",
+        "Models/Graph/CurveParameter.cs",
         "Models/Graph/ProceduralGeometryGraph.cs",
         "Assets/Nodes/Geometry*.json",
         "Tests/GeometryPlanWriterTests.cs",
@@ -4030,11 +4035,11 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests"],
+        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests"],
         "dotnet": ["--geometry-plan-writer"]
       },
       "smoke": {
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests"]
+        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests"]
       }
     },
     {
@@ -4054,7 +4059,9 @@
         "Services/Procedural/**",
         "Services/Samples/ProceduralSamples.cs",
         "Services/Samples/ParticleSamples.Petals.cs",
+        "Services/Samples/ParticleSamples.Tornado.cs",
         "Assets/Samples/DirectPetals.lfxproj",
+        "Assets/Samples/DirectTornado.lfxproj",
         "Runtime/Core/ProceduralModel/**",
         "Runtime/include/liberafx/LbProceduralModel.h",
         "Runtime/include/liberafx/LbProceduralPixel.h",

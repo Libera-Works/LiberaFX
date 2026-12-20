@@ -16,11 +16,11 @@ public static class GeometryBudget
         public static Counts operator *(Counts a, ulong n) => new(a.Vertices * n, a.Triangles * n, a.Edges * n, a.Boundary * n, a.Places * n);
     }
 
-    /// <param name="connected">Whether a modifier has a wired value, so that the model changes while playing.</param>
-    public static void Check(IReadOnlyList<GeometryRow> rows, Func<ProceduralModifier, bool> connected)
+    /// <param name="wired">One bit for each value of a node that has a wire, so that the model changes while playing.</param>
+    public static void Check(IReadOnlyList<GeometryRow> rows, Func<Guid, uint> wired)
     {
         var counts = new Counts[rows.Count];
-        var changes = Changing(rows, connected);
+        var changes = Changing(rows, wired);
         for (var index = 0; index < rows.Count; index++)
         {
             var row = rows[index];
@@ -29,6 +29,11 @@ public static class GeometryBudget
                 counts[index] = Shape(shape);
                 if (shape.PivotMode == 7 && shape.PivotVertex >= counts[index].Vertices)
                     throw new InvalidDataException($"The pivot vertex of '{row.Name}' is outside its shape.");
+            }
+            else if (row.Sweep is { } sweep)
+            {
+                sweep.CheckWires(row.Name, wired(row.Id));
+                counts[index] = Sweep(sweep, sweep.Animated(wired(row.Id)));
             }
             else if (row.Copies is { } copies) // how many points a Point Set has is known when the model is built
                 counts[index] = counts[row.Inputs[0]] * (copies.PointSet is null ? counts[row.Inputs[1]].Places : 1);
@@ -46,14 +51,15 @@ public static class GeometryBudget
     }
 
     /// <summary>For each row, whether its geometry changes while playing.</summary>
-    public static bool[] Changing(IReadOnlyList<GeometryRow> rows, Func<ProceduralModifier, bool> connected)
+    public static bool[] Changing(IReadOnlyList<GeometryRow> rows, Func<Guid, uint> wired)
     {
         var changes = new bool[rows.Count];
         for (var index = 0; index < rows.Count; index++)
         {
             var row = rows[index];
             changes[index] = row.Inputs.Any(input => changes[input]) || row.Shape?.AnimatedBase == true ||
-                row.Modifier is { } modifier && Enabled(modifier) && (Changes(modifier) || connected(modifier));
+                row.Sweep is not null && wired(row.Id) != 0 ||
+                row.Modifier is { } modifier && Enabled(modifier) && (Changes(modifier) || wired(row.Id) != 0);
         }
         return changes;
     }
@@ -78,6 +84,16 @@ public static class GeometryBudget
         Solidify => new(2 * c.Vertices + 4 * c.Boundary, 2 * c.Triangles + 2 * c.Boundary, 2 * c.Edges + 5 * c.Boundary, c.Boundary * 6, 2 * c.Places),
         _ => c
     };
+
+    // sweepCounts in GeometryPlanSweep.cpp.
+    private static Counts Sweep(GeometrySweep sweep, uint animated)
+    {
+        ulong u = sweep.Sides, v = sweep.Segments;
+        var meets = sweep.Meets(animated);
+        var caps = sweep.Capped && sweep.FullRound && !meets ? 2ul : 0ul;
+        return new((u + 1) * (v + 1) + caps * (u + 2), 2 * u * v + caps * u, 3 * u * v + u + v + caps * (2 * u + 1), 2 * (u + v) + caps * (u + 2),
+            (sweep.FullRound ? u : u + 1) * (meets ? v : v + 1) + caps);
+    }
 
     private static Counts Shape(ProceduralRecipe shape)
     {

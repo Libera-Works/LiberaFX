@@ -40,6 +40,47 @@ func colored(image: Image) -> int:
 				count += 1
 	return count
 
+# #192: four Sweeps in one model. The mesh that is drawn has the vertices that Core gives in the editor, in the same order
+# (Godot's forward is -Z).
+func has_core_vertices(viewport: SubViewport, output: String) -> bool:
+	var wanted := PackedVector3Array()
+	for line in FileAccess.get_file_as_string("res://SweepShapes.vertices.txt").split("\n", false):
+		var at := line.strip_edges().split_floats(" ")
+		wanted.append(Vector3(at[0], at[1], -at[2]))
+	var owner := Node3D.new()
+	viewport.add_child(owner)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	owner.add_child(player)
+	if not require(player.play_package(FileAccess.get_file_as_bytes("res://SweepShapes.lfxp")) == 0, "Cannot play SweepShapes: " + player.get_gpu_error()):
+		return false
+	player.set_process(false)
+	for i in range(5):
+		if not require(player.advance(0.02) == 0, "Cannot advance SweepShapes"):
+			return false
+	var drawn: Image = await capture(viewport, "SweepShapes")
+	drawn.save_png(output + "/SweepShapes.png")
+	if not require(colored(drawn) > 20, "SweepShapes produced no visible pixels"):
+		return false
+	var apart := INF
+	for node in root.find_children("*", "MultiMeshInstance3D", true, false):
+		var mesh: Mesh = node.multimesh.mesh if node.multimesh != null else null
+		if mesh == null or mesh.get_surface_count() == 0:
+			continue
+		var made: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		if made.size() != wanted.size():
+			continue
+		var most := 0.0
+		for i in range(made.size()):
+			most = maxf(most, made[i].distance_to(wanted[i]))
+		apart = minf(apart, most)
+	print("LIBERAFX SWEEP VERTICES ", wanted.size(), " apart ", apart)
+	if not require(wanted.size() > 0 and apart < 1e-5, "SweepShapes: a vertex is not where Core puts it: " + str(apart)):
+		return false
+	player.stop()
+	owner.queue_free()
+	await process_frame
+	return true
+
 func run() -> void:
 	if not GDExtensionManager.is_extension_loaded("res://liberafx.gdextension"):
 		if not require(GDExtensionManager.load_extension("res://liberafx.gdextension") == GDExtensionManager.LOAD_STATUS_OK, "Cannot load procedural extension"):
@@ -65,7 +106,7 @@ func run() -> void:
 	camera.current = true
 	# #192: a fixed and a connected model, particles on a model's points drawn as models, and a model with
 	# branches (Merge, Copy to Points), also with the points of a Point Set.
-	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals"]:
+	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "Tornado"]:
 		var owner := Node3D.new()
 		viewport.add_child(owner)
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
@@ -129,5 +170,7 @@ func run() -> void:
 		owner.queue_free()
 		await process_frame
 	OS.remove_logger(log)
+	if not await has_core_vertices(viewport, output):
+		return
 	print("PASS: compiler-produced procedural samples; Vulkan compute, generated Model Draw, animation and stop disappearance")
 	quit(0)

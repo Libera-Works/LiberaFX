@@ -121,7 +121,7 @@ internal static class ProceduralProgramBindings
             var rows = ProceduralGeometryGraph.Rows(recipe);
             for (var step = 0; step < rows.Count; step++)
             {
-                if (rows[step].Modifier is not { } modifier) continue;
+                if (rows[step].Pins is not { } modifier) continue;
                 for (var block = 0; block < 4; block++)
                 {
                     if (active.GetValueOrDefault(ProceduralResourceSchema.Port(modifier.Id, block)) is { SourceNodeId: not null } input)

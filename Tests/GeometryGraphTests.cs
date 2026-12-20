@@ -15,6 +15,7 @@ internal static class GeometryGraphTests
         BranchEdits();
         Places();
         PointSets();
+        Sweeps();
         Errors();
         Console.WriteLine("Geometry graph passed: the bytes of a chain, petals, edits and free nodes, pins, limits, errors.");
     }
@@ -37,7 +38,7 @@ internal static class GeometryGraphTests
         return Encode(recipe);
     }
 
-    private static byte[] Encode(ProceduralRecipe recipe) => GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(recipe), _ => false));
+    private static byte[] Encode(ProceduralRecipe recipe) => GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(recipe), _ => 0));
 
     // One node for each modifier, in a row: the bytes of the list that a Procedural Model has kept until now.
     private static void SameAsAList()
@@ -119,12 +120,12 @@ internal static class GeometryGraphTests
     private static void Petals()
     {
         var rows = ProceduralGeometryGraph.Read(PetalGraph(12));
-        var steps = GeometryPlanWriter.Steps(rows, _ => false);
+        var steps = GeometryPlanWriter.Steps(rows, _ => 0);
         Require(steps.Select(step => step.Operation).SequenceEqual([GeometryOperation.Shape, GeometryOperation.Modifier, GeometryOperation.Shape,
             GeometryOperation.CopyToPoints, GeometryOperation.Shape, GeometryOperation.Merge]), "Every node after what it reads, in the order of the inputs.");
         Require(steps[3].Inputs is [1u, 2u] && steps[5].Inputs is [3u, 4u], "A Copy to Points reads the geometry, then the points; a Merge leaves out empty inputs.");
         Require(steps[3].Copies is { Source: 0, Count: 0, Align: true, Seed: uint.MaxValue, Scale: [.8f, 1.2f] }, "The values of the copies.");
-        GeometryBudget.Check(rows, _ => false);
+        GeometryBudget.Check(rows, _ => 0);
         var recipe = ProceduralGeometryGraph.ToRecipe(PetalGraph(12));
         Require(recipe.GeometryRows!.Count == 6 && recipe.Modifiers is [{ Kind: 1 }], "A graph with branches keeps its rows.");
         Require(Error(() => ProceduralGeometryGraph.FromRecipe(recipe, Id(500))).Contains("branches", StringComparison.Ordinal), "Branches are not a list of modifiers.");
@@ -139,7 +140,7 @@ internal static class GeometryGraphTests
         {
             var row = new GeometryRow(Id(2), new("GeometryShape"), "Points", [], new ProceduralRecipe { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, name), SegmentsU = 4, SegmentsV = 2 });
             var text = Error(() => GeometryBudget.Check([new(Id(1), new("GeometryShape"), "Plane", [], new ProceduralRecipe { Shape = 14, SegmentsU = 255, SegmentsV = 127 }),
-                row, new(Id(3), new("GeometryCopyToPoints"), "Copies", [0, 1], Copies: new(true, 1, 1, 1, [0, 0, 0], [0, 0, 0]))], _ => false));
+                row, new(Id(3), new("GeometryCopyToPoints"), "Copies", [0, 1], Copies: new(true, 1, 1, 1, [0, 0, 0], [0, 0, 0]))], _ => 0));
             var made = FormattableString.Invariant($"{256 * 128 * count:N0}");
             Require(text.Contains($"'Copies' makes {made} vertices", StringComparison.Ordinal), $"{name} has {count} places, but: {text}");
         }
@@ -188,7 +189,7 @@ internal static class GeometryGraphTests
         var row = ProceduralGeometryGraph.Read(ring)[2];
         Require(row.Copies is { PointSet: "Ring", PointSetIndex: -1, ScaleFrom: .8f, Seed: uint.MaxValue }, "The other values stay.");
         Require(ProceduralGeometryGraph.Read(GeometryGraphEdits.Set(ring, row with { Copies = row.Copies! with { Align = false } }))[2].Copies is { PointSet: "Ring", Align: false }, "An edit of a value keeps the Point Set.");
-        var steps = GeometryPlanWriter.Steps(ProceduralGeometryGraph.Read(ring), _ => false);
+        var steps = GeometryPlanWriter.Steps(ProceduralGeometryGraph.Read(ring), _ => 0);
         Require(steps[2] is { Inputs: [1u], Copies: { Source: 1, Slot: 0, Count: 0, Moving: false } }, "The step leaves the count to the runtime.");
         Encode(ring);
         // As in Nodes, where a wire to the Points input can stay: it is not read.
@@ -199,12 +200,69 @@ internal static class GeometryGraphTests
         Require(Rows(back) == Rows(graph) && Encode(GeometryGraphEdits.SetPoints(wired, Id(4), null)).SequenceEqual(Encode(graph)), "Back to a geometry: the wired one, or a new Shape.");
         // A set that two steps read has one slot.
         var both = GeometryGraphEdits.Insert(ring, Id(4), new(ProceduralGeometryGraph.CopyKind), out var second);
-        int[] Slots(string name) => [.. GeometryPlanWriter.Steps(ProceduralGeometryGraph.Read(GeometryGraphEdits.SetPoints(both, second, name)), _ => false).Where(step => step.Copies is not null).Select(step => (int)step.Copies!.Slot)];
+        int[] Slots(string name) => [.. GeometryPlanWriter.Steps(ProceduralGeometryGraph.Read(GeometryGraphEdits.SetPoints(both, second, name)), _ => 0).Where(step => step.Copies is not null).Select(step => (int)step.Copies!.Slot)];
         Require(Slots("Ring") is [0, 0] && Slots("Line") is [0, 1], "One slot for each Point Set.");
         var many = ring;
         foreach (var set in Enumerable.Range(0, ProceduralGeometryGraph.MaximumPointSets))
             many = GeometryGraphEdits.SetPoints(GeometryGraphEdits.Insert(many, Id(2), new(ProceduralGeometryGraph.CopyKind), out var added), added, "Set " + set);
         Expect(many, "A Procedural Model can copy to the points of 8 Point Sets; it has 9.");
+    }
+
+    // A Sweep starts a branch, as a Shape does: its values, its curves, its pins and its counts.
+    private static void Sweeps()
+    {
+        static GraphSnapshot Graph(params (string, string, object)[] values) => new([Node(1, "GeometrySweep", values), Node(2, "GeometryTwist"), Node(3, "GeometryResult")], [Wire(1, 2), Wire(2, 3)]);
+        var graph = Graph(("path", "string", "helix"), ("length", "float", 4f), ("pathRadius", "float", .2f), ("pathRadiusTo", "float", 1.5f), ("turns", "float", 3f),
+            ("segments", "int", 40), ("section", "string", "strip"), ("sides", "int", 2), ("sweepDegrees", "float", 90f), ("capped", "bool", true), ("radius", "float", .3f), ("twist", "float", 45f),
+            ("start", "float", .1f), ("end", "float", .9f), ("textureV", "string", "tile"), ("tileLength", "float", .5f), ("exposed", "string", "radius,end"),
+            ("radiusCurve", "curve", new object[] { new { time = 0, value = -1, interpolation = "linear" }, new { time = 1, value = 1 } }),
+            ("twistCurve", "curve", new object[] { new { time = 0, value = 2, interpolation = "constant" }, new { time = .5, value = 3, @in = 1, @out = 2 } }));
+        var row = ProceduralGeometryGraph.Read(graph)[0];
+        var rule = GeometryPlanWriter.Steps([row], _ => 1).Single().Sweep!;
+        Require(rule is { Path: 2, Section: 1, Segments: 40, Sides: 2, Capped: true, Tile: true, Animated: 1, Length: 4, PathRadius: [.2f, 1.5f], Turns: 3, SweepDegrees: 90,
+            TileLength: .5f, Values: [.3f, 45, .1f, .9f] }, "The values of a Sweep.");
+        Require(rule.RadiusCurve[16] == 0 && rule.RadiusCurve[48] == .5f && rule.RadiusCurve[64] == 1 && rule.TwistCurve[31] == 2 && rule.TwistCurve[32] == 3 && rule.TwistCurve[64] == 3,
+            "The curves at 65 places; a radius is not negative.");
+        Require(ProceduralGeometryGraph.Values(row).All(value => NodeParameter.IsValidValue(value.Type, value.Value)) &&
+            Encode(GeometryGraphEdits.Set(graph, row)).SequenceEqual(Encode(graph)), "The values of a card go to its node and come back.");
+        Require(ProceduralGeometryGraph.ToRecipe(graph) is { GeometryRows.Count: 2, Modifiers: [{ Kind: 0 }] } recipe && ProceduralGeometryGraph.PinValues(recipe, Id(1)) is [.3f, 45, .1f, .9f, ..], "The recipe keeps the rows.");
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind("ProceduralModel"))!;
+        Require(ProceduralResourceSchema.Effective(definition, null, graph).InputPorts!.Select(port => port.Id)
+            .SequenceEqual([ProceduralResourceSchema.ScalarPort(Id(1), 0), ProceduralResourceSchema.ScalarPort(Id(1), 3)]), "Radius and End are pins.");
+        // Which values change while playing.
+        uint Animated(uint wired) => row.Sweep!.Animated(wired);
+        Require(Animated(0) == 0 && Animated(1) == 1 && Animated(2) == 1 && Animated(4) == 2 && Animated(8) == 2 && Animated(9) == 3, "Radius and twist, start and end.");
+        Require(Error(() => GeometryBudget.Check([row], _ => 8)).Contains("cannot have a wire", StringComparison.Ordinal), "Tile with a moving end.");
+        GeometryBudget.Check([row], _ => 1);
+        // The card: a Shape as a Sweep and back, with its place and wires.
+        var swapped = GeometryGraphEdits.SetSource(PetalGraph(12), Id(1), new(ProceduralGeometryGraph.SweepKind));
+        Require(ProceduralGeometryGraph.Read(swapped)[0].Sweep is { Path: 0, Radius: .1f } && ProceduralGeometryGraph.Read(swapped).Count == 6, "A Shape as a Sweep.");
+        Require(ProceduralGeometryGraph.Read(GeometryGraphEdits.SetSource(swapped, Id(1), new(ProceduralGeometryGraph.ShapeKind)))[0].Shape is not null, "And back.");
+        // The numbers of points: those of Core (liberafx_geometry_plan_sweep_tests has the same cases).
+        ulong Made((string, string, object)[] values, uint wired)
+        {
+            var sweep = ProceduralGeometryGraph.Read(Graph(values))[0];
+            var text = Error(() => GeometryBudget.Check([new(Id(8), new("GeometryShape"), "Plane", [], new ProceduralRecipe { Shape = 14, SegmentsU = 255, SegmentsV = 127 }), sweep,
+                new(Id(9), new("GeometryCopyToPoints"), "Copies", [0, 1], Copies: new(true, 1, 1, 1, [0, 0, 0], [0, 0, 0]))], id => id == Id(1) ? wired : 0));
+            var made = System.Text.RegularExpressions.Regex.Match(text, "makes ([0-9,]+) vertices").Groups[1].Value.Replace(",", "", StringComparison.Ordinal);
+            return ulong.Parse(made, System.Globalization.CultureInfo.InvariantCulture) / (256 * 128);
+        }
+        (string, string, object) Text(string id, string value) => (id, "string", value);
+        (string, string, object)[] circle = [Text("path", "circle"), ("sides", "int", 4), ("segments", "int", 8), ("capped", "bool", true)];
+        Require(Made(circle, 0) == 32, "A closed path has one place for its two ends.");
+        Require(Made(circle, 4) == 4 * 9 + 2, "A part that changes has two ends, and caps.");
+        Require(Made([.. circle, ("twist", "float", 90f)], 0) == 32 && Made([.. circle, ("twist", "float", 45f)], 0) == 38, "A twist of whole sides meets.");
+        Require(Made([Text("section", "strip"), ("sides", "int", 1), ("segments", "int", 8)], 0) == 18, "A strip is open.");
+        var twisted = ProceduralGeometryGraph.Read(Graph([.. circle, ("twist", "float", 100f)]))[0].Sweep!;
+        Require(twisted.FittingTwists() is (90, 180) && (twisted with { Twist = -100 }).FittingTwists() is (-180, -90) && (twisted with { Twist = 180 }).FittingTwists() is null, "The twists that fit.");
+        void Wrong(string text, params (string, string, object)[] values) => Expect(Graph(values), text);
+        Wrong("'Sweep1' has Start 0.8 and End 0.2: End must be larger.", ("start", "float", .8f), ("end", "float", .2f));
+        Wrong("'Sweep1' needs 3 to 128 sides.", ("sides", "int", 2));
+        Wrong("'Sweep1' needs 1 to 256 segments along the path.", ("segments", "int", 257));
+        Wrong("'Sweep1' needs a path that is longer than 0.", ("length", "float", 0f));
+        Wrong("'Sweep1' needs a radius that is not negative.", ("radius", "float", -1f));
+        Wrong("invalid value for Radius along the path", ("radiusCurve", "curve", Array.Empty<object>()));
+        Wrong("invalid value for Twist along the path", ("twistCurve", "curve", new object[] { new { time = .5, value = 1 }, new { time = .5, value = 2 } }));
     }
 
     private static void Errors()

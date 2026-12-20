@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 474 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 475 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (14)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
-  - [Procedural (71)](#family-group-procedural)
+  - [Procedural (72)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
@@ -4920,6 +4920,34 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`
   - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrysweep"></span>
+#### Sweep
+
+`GeometrySweep` — Moves a cross-section along a path and makes one skin from it: a tornado, a tentacle, a tube or a flat trail.
+
+- **Inputs:** None
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Path `path` (`string`): `"line"`
+  - Length or height `length` (`float`): `1`
+  - Radius of the path `pathRadius` (`float`): `0.5`
+  - Radius at the end `pathRadiusTo` (`float`): `0.5`
+  - Turns `turns` (`float`): `2`
+  - Segments `segments` (`int`): `32`
+  - Section `section` (`string`): `"round"`
+  - Sides `sides` (`int`): `12`
+  - Opening (degrees) `sweepDegrees` (`float`): `360`
+  - Cap ends `capped` (`bool`): `false`
+  - Radius `radius` (`float`): `0.1`
+  - Radius along the path `radiusCurve` (`curve`): `[{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - Twist (degrees) `twist` (`float`): `0`
+  - Twist along the path `twistCurve` (`curve`): `[{"time": 0, "value": 0, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - Start `start` (`float`): `0`
+  - End `end` (`float`): `1`
+  - Texture along the path `textureV` (`string`): `"stretch"`
+  - Length of one repeat (m) `tileLength` (`float`): `1`
 
 <span id="node-geometryswirl"></span>
 #### Swirl

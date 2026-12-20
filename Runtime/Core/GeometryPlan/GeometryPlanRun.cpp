@@ -252,6 +252,11 @@ static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)
         runCopyToPoints(n, out);
         return;
     }
+    if (n.run.step.operation == Operation::Sweep)
+    {
+        runSweep(n.run.step.sweep, *n.mesh.path, out);
+        return;
+    }
     switch (n.node.mapping)
     {
     case Mapping::Source:
@@ -525,9 +530,14 @@ static void runGroups(const NodeRun& n, Buffers& own, Values& out, Changes& chan
     }
 }
 
-auto shapePivot(const LiberaProceduralModelDescriptor& shape, const Mesh& mesh, const model::Bounds& bounds,
-    model::Vec3& pivot) -> Result
+auto sourcePivot(const Step& step, const Mesh& mesh, const model::Bounds& bounds, model::Vec3& pivot) -> Result
 {
+    if (step.operation == Operation::Sweep)
+    {
+        pivot = {};
+        return Result::Ok;
+    }
+    const auto& shape = step.shape;
     const auto present = shape.pivotVertex < mesh.samples.size();
     const auto chosen = present ? model::basePosition(shape, mesh.samples[shape.pivotVertex]) : model::Vec3{};
     const auto status = model::resolvePivot(shape, present ? &chosen : nullptr, bounds, pivot);
@@ -543,7 +553,8 @@ static auto positionsMove(const NodeRun& n) -> bool
     }
     if (n.node.mapping == Mapping::Source)
     {
-        return run.previous == nullptr || (run.dirty && !model::sameBaseValues(run.previous->shape, run.step.shape));
+        return run.previous == nullptr || (run.dirty && (run.step.operation == Operation::Sweep ||
+            !model::sameBaseValues(run.previous->shape, run.step.shape)));
     }
     return run.previous == nullptr || run.dirty || n.moved.positions || n.groupMoved() ||
         (n.node.readsPivot && n.moved.pivot) || (n.node.readsNormals && n.moved.flips);
@@ -552,9 +563,9 @@ static auto positionsMove(const NodeRun& n) -> bool
 auto runNode(const Run& run, std::uint32_t index, Buffers& own, Values& out, Changes& changed) -> Result
 {
     const auto& node = run.plan.layout.nodes[index];
-    const auto isShape = node.mapping == Mapping::Source;
+    const auto isSource = node.mapping == Mapping::Source;
     const auto copies = run.step.operation == Operation::CopyToPoints;
-    const auto first = isShape ? index : node.inputs[0];
+    const auto first = isSource ? index : node.inputs[0];
     const auto pivotFrom = copies ? node.inputs[node.inputCount - 1] : first;
     auto n = NodeRun{run, node, run.plan.meshes[index], run.plan.meshes[first], run.values[first], {}};
     for (auto i = 0u; i < node.inputCount; ++i)
@@ -564,7 +575,7 @@ auto runNode(const Run& run, std::uint32_t index, Buffers& own, Values& out, Cha
         n.moved.flips |= input.flips;
         n.moved.groups |= copies && i != 0 ? 0 : input.groups; // the points' groups do not come along
     }
-    n.moved.pivot = !isShape && run.changes[first].pivot;
+    n.moved.pivot = !isSource && run.changes[first].pivot;
     changed = {};
     if (!node.writesPositions)
     {
@@ -585,11 +596,11 @@ auto runNode(const Run& run, std::uint32_t index, Buffers& own, Values& out, Cha
         out.positions = own.positions.data();
         changed.positions = changed.ran = true;
     }
-    if (isShape)
+    if (isSource)
     {
         const auto before = out.pivot;
         const auto status = run.previous == nullptr || run.dirty ?
-            shapePivot(run.step.shape, n.mesh, out.bounds, out.pivot) : Result::Ok;
+            sourcePivot(run.step, n.mesh, out.bounds, out.pivot) : Result::Ok;
         changed.pivot = std::memcmp(&before, &out.pivot, sizeof(before)) != 0;
         return status;
     }

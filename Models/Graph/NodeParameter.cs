@@ -80,6 +80,8 @@ public static class NodeParameter
                 return IsFiniteNumber(value);
             case "int":
                 return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out _);
+            case CurveParameter.Type:
+                return CurveParameter.IsValid(value);
             case "bool":
                 return value.ValueKind is JsonValueKind.True or JsonValueKind.False;
             case "string":

@@ -360,6 +360,16 @@ public sealed class ParameterEditorHost : ContentControl
             }
             return panel;
         }
+        if (parameter.Type == CurveParameter.Type)
+        {
+            var curve = new CurveKeysEditor(CurveParameter.Parse(parameter.InspectorValue));
+            curve.Committed += edited => parameter.TrySetInspectorValue(edited.ToJson());
+            parameter.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is null or "" or nameof(parameter.JsonValue) or nameof(parameter.ValueText)) curve.Curve = CurveParameter.Parse(parameter.InspectorValue);
+            };
+            return curve;
+        }
         if (parameter.Type == "color")
         {
             var button = new Button { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };

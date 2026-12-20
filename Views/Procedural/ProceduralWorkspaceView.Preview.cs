@@ -135,7 +135,7 @@ public sealed partial class ProceduralWorkspaceView
         {
             var r = Recipe;
             var stageTitle = _selected == -1
-                ? T("Shape")
+                ? T(KindKey(_rows[0]))
                 : Model
                     ? StageLabel(_selected, KindKey(_rows[_selected + 1]), _rows[_selected + 1].CustomName)
                     : StageLabel(_selected, "Pixel." + ProceduralResourceSchema.PixelNames[r.Operations[_selected].Kind], r.Operations[_selected].Name);

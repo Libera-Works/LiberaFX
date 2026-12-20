@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/LbGeometryPlan.h"
+#include "liberafx/LbPointSet.h"
 #include "../ProceduralModel/ProceduralModelKernels.h"
 
 namespace liberafx::geometry_plan {
@@ -15,7 +16,7 @@ enum class Mapping : std::uint32_t {
     Shell,  // Solidify: two copies, then four points and two triangles a boundary edge
     Listed, // Keep: Mesh::points and Mesh::triangles
     Joined, // Merge: the inputs after one another
-    Source, // Shape
+    Source, // Shape and Sweep
 };
 
 // One thing to run. A step is one node, except Subdivide (one a level) and steps that do nothing (none).
@@ -54,7 +55,8 @@ struct Mesh {
     std::shared_ptr<const std::vector<Uv>> uvs;
     model::Stage stage;                           // Split and Shell: the edges
     std::vector<std::uint32_t> points, triangles; // Listed; Copy to Points: the first vertex of each place of input 1
-    std::vector<model::SourceSample> samples;     // Source
+    std::vector<model::SourceSample> samples;     // Shape
+    std::shared_ptr<const point_set::PointSet> path; // Sweep
 };
 
 // What can change. Columns belong to the node that wrote them last; the others point at them.
@@ -151,8 +153,14 @@ struct Run {
 };
 auto runNode(const Run& run, std::uint32_t node, Buffers& own, Values& out, Changes& changed) -> Result;
 
-auto shapePivot(const LiberaProceduralModelDescriptor& shape, const Mesh& mesh, const model::Bounds& bounds,
-    model::Vec3& pivot) -> Result;
+// The pivot of a Shape or Sweep step.
+auto sourcePivot(const Step& step, const Mesh& mesh, const model::Bounds& bounds, model::Vec3& pivot) -> Result;
+
+auto validSweep(const SweepRule& rule) -> bool;
+auto sweepCounts(const SweepRule& rule) -> model::MeshCounts;
+auto sweepPathBytes(const SweepRule& rule) -> std::uint64_t;
+auto buildSweep(const SweepRule& rule, Mesh& mesh) -> Result;
+void runSweep(const SweepRule& rule, const point_set::PointSet& path, std::vector<model::Vec3>& out);
 
 void allocateScratch(const Layout& layout, Scratch& scratch);
 void publishFixed(const Mesh& mesh, Published& out); // UVs and colour

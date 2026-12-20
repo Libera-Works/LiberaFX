@@ -13,7 +13,8 @@ namespace liberafx::procedural_adapter {
 
 using Input = ribbon_adapter::Input;
 using Read = ribbon_adapter::Read;
-// Where a connected input of a model writes its four numbers: step = a Modifier step, block = 0..3 of its sixteen values.
+// Where a connected input of a model writes its four numbers: step = a Modifier step and block = 0..3 of its sixteen values,
+// or a Sweep step and block = 0, its only one.
 struct ModelTarget
 {
     std::uint32_t step = 0, block = 0;
@@ -356,7 +357,8 @@ private:
             return operations_[index / 3].values + index % 3 * 4;
         }
         const auto& target = definition_.targets[index];
-        return definition_.steps[target.step].modifier.values + target.block * 4;
+        auto& step = definition_.steps[target.step];
+        return step.operation == geometry_plan::Operation::Sweep ? step.sweep.values : step.modifier.values + target.block * 4;
     }
     auto validTextureSlots() const -> bool
     {

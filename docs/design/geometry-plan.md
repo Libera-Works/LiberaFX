@@ -26,6 +26,7 @@ A plan is a list of up to 64 steps. An input of a step is the number of an earli
 | Merge | 1 to 8 | The inputs after one another. Nothing is welded between them. The pivot is the first input's |
 | Group | 1 | Writes one group by a rule |
 | Keep | 1 | Keeps the triangles of a group and the points they use. `invertGroup` keeps the other triangles |
+| Sweep | 0 | A section moved along a line, circle or helix |
 | Copy to Points | 2, or 1 | One copy of the first input at each point of the second input, or at each point handed over from outside |
 
 A chain of one shape and its modifiers gives the same bits as the procedural model that the plan replaced
@@ -95,6 +96,23 @@ One evaluate of 64 copies of a 256-vertex leaf (16,384 vertices, all points move
 point moved. An Array with the same number of copies takes about 0.5 ms. (Windows, Release, best of 600, on a machine that did
 other work too.)
 
+## Sweep
+
+A step without an input: it makes a mesh from a path and a section ([the design](procedural-nodes.md#sweep-g4)).
+
+- **The path** becomes knots of a curve set, 8 for each turn, and the frames of the rings come from the code of the spline Point
+  Sets. The plan keeps that curve set, and its instances share it.
+- **The rings** are Segments + 1, at equal distances over the part from `start` to `end`. The radius and the twist of a ring are the number of the
+  step times its curve at that place of the whole path: 65 samples with straight lines between them.
+- **`animated`** says what a connected input changes: bit 0 the radius and the twist, bit 1 `start` and `end`. Its block is `radius, twist,
+  start, end`. An `end` that is not larger than `start` draws nothing: all points are at one place.
+- **The ends meet** when the path is a circle, all of it is drawn, bit 1 is off, the radius curve has equal ends and the twist is a whole
+  number of sides (a strip or an open section: whole turns). Then the last ring has the vertices of the first one, and no caps. With bit 0
+  on, the twist curve must also have equal ends, because the twist can become any number. Only the numbers of the step decide it, so
+  the index list never changes.
+- **The pivot** is the origin of the path's coordinates.
+- `tile` with bit 1 is refused: V would change while playing.
+
 ## The packet
 
 A package carries the steps as an LFGP packet: 32-bit little-endian words, at most 12 KB. A chain with 16 modifiers takes
@@ -107,6 +125,7 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Shape | the 20 words of `LiberaProceduralModelDescriptor` |
 | + Modifier | the 24 words of `LiberaProceduralModelModifier` |
 | + Group | the 18 words of `GroupRule` |
+| + Sweep | the 147 words of `SweepRule` |
 | + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
 
 The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The

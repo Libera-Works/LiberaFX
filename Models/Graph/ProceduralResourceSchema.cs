@@ -399,11 +399,15 @@ public static class ProceduralResourceSchema
             throw new InvalidDataException("Procedural Material RGBA output needs four channels, each an operation's value channel " +
                 "(1..operations, X..W) or a finite constant, and room for one more operation (at most 31).");
         }
-        if (kind == "ProceduralModel") GeometryBudget.Check(ProceduralGeometryGraph.Rows(r), _ => false);
+        if (kind == "ProceduralModel") GeometryBudget.Check(ProceduralGeometryGraph.Rows(r), _ => 0);
     }
+    /// <summary>The pins of a Sweep node stand beside those of the modifiers, under the next number after theirs.</summary>
+    public const int SweepStage = 13;
+    /// <summary>The names of the nodes of a model that can have pins, by <see cref="ProceduralModifier.Kind"/>.</summary>
+    public static readonly string[] ModelStageNames = [.. ModifierNames, "Sweep"];
     public static string? ModelParameterName(int kind, int index)
     {
-        if (index is >= 12 and <= 14) return new[] { "CenterX", "CenterY", "CenterZ" }[index - 12];
+        if (kind != SweepStage && index is >= 12 and <= 14) return new[] { "CenterX", "CenterY", "CenterZ" }[index - 12];
         string[] names = kind switch
         {
             0 or 1 => ["Angle"], 2 => ["EndScale"], 3 => ["Amplitude", "Frequency", "Phase", "Speed"],
@@ -411,7 +415,7 @@ public static class ProceduralResourceSchema
             6 => ["Blend", "Radius"], 7 => ["Distance"],
             8 => ["TranslateX", "TranslateY", "TranslateZ", "RotateX", "RotateY", "RotateZ", "ScaleX", "ScaleY", "ScaleZ"],
             10 => ["TranslateX", "TranslateY", "TranslateZ", "RotateX", "RotateY", "RotateZ", "ScaleX", "ScaleY", "ScaleZ", "Radius", "Sweep"],
-            12 => ["Thickness", "Offset"], _ => []
+            12 => ["Thickness", "Offset"], SweepStage => ["Radius", "Twist", "Start", "End"], _ => []
         };
         return index < names.Length ? names[index] : null;
     }
@@ -518,7 +522,7 @@ public static class ProceduralResourceSchema
         }
         foreach (var (modifier, index) in recipe.Modifiers.Select((m, i) => (m, i)))
         {
-            var label = string.IsNullOrWhiteSpace(modifier.Name) ? ModifierNames[modifier.Kind] : modifier.Name.Trim();
+            var label = string.IsNullOrWhiteSpace(modifier.Name) ? ModelStageNames[modifier.Kind] : modifier.Name.Trim();
             Add(modifier.Id, modifier.Values, $"{index + 1}. {label}",
                 j => ModelParameterName(modifier.Kind, j), (modifier.Flags & 2) != 0 ? 4 : 3, j => IsOuterPin(modifier, j));
         }

@@ -343,7 +343,7 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | G1 | Model data becomes a graph: shapes and modifiers as nodes, both displays. One line only, same mesh as today. The recipe class is deleted | Equal vertices for all shapes and modifiers | Nothing in flight |
 | G2 | Geometry plan: branches, **Merge**, groups, shared columns. First the library in Core, then the converter that writes plans and the callers that read them; the old procedural model functions go | Equal on every engine; no memory taken after the first frame; not slower than the old model | New Core files need the Unreal wrapper files |
 | G3 | **Copy to Points** and Point Sets as input and output, connected inputs allowed. Built ([geometry plan](geometry-plan.md#copy-to-points)), except that a model with connected inputs is still no Point Set | Petals sample; loop refused | Point Set files. Check #193 |
-| G4 | **Sweep** along a curve ([plan](#sweep-g4)) | Tornado sample | Core's curve code (#105), read only |
+| G4 | **Sweep** along a curve ([design](#sweep-g4)); Line, Circle and Helix are done | Tornado sample | Core's curve code (#105), read only |
 | G5 | **Point Compute** | Shockwave sample; bits equal to Point Attributes | `LbPointRule.cpp` (also touched by stage 4) |
 | G6 | Three times of building, frame limit, counters, measurements | Each case built when it should be; over-limit test | Limits file, engine statistics |
 | G7 | Revolve, Scatter, Extrude, tools for normals, UV and colour; hit shield sample | One test per node | None |
@@ -483,8 +483,8 @@ DirectRubberBand and FieldWebLines. The user allowed these 7 too (P8). No other 
 
 #### Sweep (G4)
 
-Plan, 2026-12-20. Nothing of it is built. The user decided P9 to P12 in section 8 the same day, all as recommended, and this
-text follows them.
+The user decided P9 to P12 in section 8 on 2026-12-20, all as recommended. **Built the same day:** Line, Circle and Helix with both
+sections and both curves. **Not yet built:** a path from a Point Set.
 
 **What the user gets.** **Sweep** moves a cross-section along a path and makes one skin from it: a tornado, a tentacle, a tube, a
 flat trail. It is one node, and one card in the stack. It starts a branch, as a Shape does, and every modifier, Merge and Copy to
@@ -492,7 +492,7 @@ Points works after it.
 
 | Group | Values |
 | --- | --- |
-| **Path** | Path from (P9): *Line* (Length), *Circle* (Radius; closed), *Helix* (Radius from and to, Height, Turns) or *Point Set* (the name of a spline in the Attribute graph). Segments: 1 to 256 |
+| **Path** | Path from (P9): *Line* (Length), *Circle* (Radius; closed), *Helix* (Radius from and to, Height, Turns) or, not yet built, *Point Set* (the name of a spline in the Attribute graph). Segments: 1 to 256 |
 | **Cross-section** | Section (P10): *Round* (Sides 3 to 128, so 3 is a triangle and 4 a square; Sweep of the circle in degrees, 360 is closed) or *Strip* (flat, Sides 1 to 128 across). Cap ends, for a closed Round on an open path |
 | **Along the path** (P11) | Radius, with a curve from start to end. Twist in degrees, with a curve from start to end. Start and End: the part of the path that is drawn, 0 to 1 |
 | **Texture** | U goes around the section, 0 to 1. V goes along the path: *Stretch* (0 to 1) or *Tile* (metres for one repeat) |
@@ -505,15 +505,21 @@ Rules that need no choice:
   the roll and up direction of the knots on top. A circle has no jump where its ends meet. The scale of a knot multiplies the
   radius.
 - **The line goes up** (+Y) from the origin, as a Cylinder with its pivot at the base. The helix turns around +Y. The circle lies on
-  the ground. A spline stays where it is. The pivot is the start of the path.
+  the ground. A spline stays where it is. The pivot is the origin of the path's coordinates: the base of a line, the middle of a
+  circle or helix. So a Taper or Twist after a helix works around its axis.
+- **A strip** faces +Z on a line and lies flat on a circle. Its width is twice the radius.
 - **Normals** follow the skin, also where the radius grows. The editor does not mend a skin that goes through itself: that happens
   when the radius is larger than the bend of the path. The docs say it.
 - **A twist on a closed path** must end on a whole step of the section (a square: 90 degrees), or the last ring does not meet the
-  first. This is a warning with the nearest fitting numbers, not an error, because it can be wanted on a Strip.
+  first. A Strip and a Round that is open need whole turns. This is a note with the nearest fitting numbers, not an error,
+  because it can be wanted.
+- **The ends of a circle are one ring** only if the whole path is drawn, Start and End have no wire, the radius curve has the same
+  value at both ends, and the twist fits (a wired radius or twist: the twist curve has the same value at both ends). Otherwise there are two ends, and Cap ends closes them.
 - **Tube shapes of today stay.** Coil, Torus and Cylinder have their own cards. They are not turned into a Sweep.
 
 **What can change while playing.** Radius, Twist, Start and End can be pins ("Expose as pin"), so a beam can grow and a tornado can
-tighten. The two curves are fixed at export. With a wired pin the limits are those of a model that changes while playing.
+tighten. The two curves are fixed at export. *Tile* with a wire on Start or End is an error for now: the V column would have to change
+too, which the path that moves brings. With a wired pin the limits are those of a model that changes while playing.
 
 **A path from a Point Set.** Only a spline can be a path: a Procedural Spline, or an Engine Spline from the game (P12). Until the game
 gives the spline, the model draws nothing, and one message names the model and the Point Set. Particles are not a path: a Ribbon
@@ -536,30 +542,36 @@ draws those, with any number of points.
 **What Core needs.**
 
 - **One new step, `Sweep`,** without an input, with its own record: the path, the section, radius, twist, start, end, texture, and
-  one radius and one twist number for each ring. The converter reads the two curves at the rings, so Core gets numbers and no
-  curve. At most 2 x 257 numbers, 2 KB of the 12 KB packet; a model with several long sweeps can reach the packet's limit, and the
-  error then says so.
+  65 numbers of each curve, evenly over the whole path, with straight lines between them. (The plan said one number for each ring. But
+  the rings move along the path when Start or End changes, so the numbers must belong to the path.) The converter reads the
+  two curves, so Core gets numbers and no curve: 0.6 KB of the 12 KB packet for each Sweep.
 - **One way to walk a path.** Line, circle and helix become knots of a curve set inside Core, and the code of the spline Point Sets
   (`LbPointSetCurve.cpp`) gives the frame at each ring, for them as for a spline. It uses the deterministic maths already, so every
-  engine gets the same bits. How exactly a circle of 8 knots a turn follows a true circle has to be measured first; more knots are
-  the remedy.
+  engine gets the same bits. Measured with 8 knots a turn: a circle of 2 m is at most 0.008 mm off its radius and
+  0.012 mm off its place along it; a helix of 1 m is 0.004 mm and 0.18 mm off.
 - **A path from outside** goes the way that part 3 makes for points: the adapter asks for the Point Set and hands it over. The plan
   keeps the curve set, whose copies share their data. A spline that moves goes to `Instance::evaluate`, like moving points.
 - **The rest of the plan stays.** The index list, the welds and the UV columns never change while playing, except V with *Tile* when
-  the length changes; so *Tile* with a changing path writes the UV column too. The counts for the limits are those of a Cylinder.
+  the length changes; so *Tile* with a changing path will write the UV column too. The counts for the limits are those of a Cylinder.
 - The sizes are in two places, as for the shapes: the layout in Core and `GeometryBudget.cs`. A test compares them for this step.
 
 **Engines** change nothing for Line, Circle and Helix: they get a mesh, as now. A path from a Point Set needs what part 3 adds.
 
+**Parameter type `curve`.** The two curves are values of the node: a list of keys with `time`, `value`, `in`, `out` and `interpolation`. The
+stack, the Inspector and the GPU editor use one curve control (`Views/Controls/CurveKeysEditor.cs`).
+
 **Sample: tornado** (`DirectTornado`). A line of 4 m, a radius curve that is narrow at the ground, a twist, then a Noise along the axis
-that moves with time. Start and End grow it out of the ground. The model tests of the three engines draw it.
+that moves with time. End grows it out of the ground. A second, wider Sweep with the same Noise is around it. Both skins are Masked
+(#343): they write depth, so there is no order of triangles to see, the inside shows through the mouth, and a noise cuts the rim and
+leaves streaks of the wider layer. The twist turns the corners of the section: 48 segments with 24 sides show teeth of 0.8 pixels in an
+outline 720 pixels high, 96 with 48 show 0.2, and more segments alone are not enough. A CPU Particle is the dust at the foot. The model tests of the three engines draw it. They also draw one model of four
+Sweeps (`SweepShapes`) and compare every vertex of the mesh in the engine with that of Core.
 
 **Tests.** Core: a line with a constant radius has the points of a Cylinder; a circle has those of a Torus within a given distance;
 no jump at a closed end; part of a path; a scale and a roll from the knots; damaged packets; no memory taken after the first
 evaluate. Converter: every field, the ring numbers of both curves. Editor: the card, the node, undo, every error.
 
-**Order of work:** (1) Sweep with Line, Circle and Helix: Core, converter, node, docs, sample. It does not touch
-`LbProceduralAdapter.h`. (2) The path from a Point Set, after part 3: first a spline that stands still, then one
+**Order of work:** (1) Sweep with Line, Circle and Helix: Core, converter, node, docs, sample. Done. (2) The path from a Point Set, after part 3: first a spline that stands still, then one
 that the game moves. Each lands alone, with a test of equal vertices in the three engines, a sample and the docs.
 
 ## 7. Considered and refused

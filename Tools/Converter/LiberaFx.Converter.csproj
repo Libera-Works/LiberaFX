@@ -210,6 +210,8 @@
     <Compile Include="..\..\Models\Graph\ProceduralGraph.cs" Link="Models\ProceduralGraph.cs" />
     <Compile Include="..\..\Models\Graph\GeometryNodeCatalog.cs" Link="Models\GeometryNodeCatalog.cs" />
     <Compile Include="..\..\Models\Graph\ProceduralGeometryGraph.cs" Link="Models\ProceduralGeometryGraph.cs" />
+    <Compile Include="..\..\Models\Graph\GeometrySweep.cs" Link="Models\GeometrySweep.cs" />
+    <Compile Include="..\..\Models\Graph\CurveParameter.cs" Link="Models\CurveParameter.cs" />
     <Compile Include="..\..\Models\Graph\GeometryBudget.cs" Link="Models\GeometryBudget.cs" />
     <Compile Include="..\..\Models\Graph\GeometryGraphEdits.cs" Link="Models\GeometryGraphEdits.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralProgramBindings.cs" Link="Services\ProceduralProgramBindings.cs" />

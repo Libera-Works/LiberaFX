@@ -56,7 +56,7 @@ auto wholeIn(const json::Value& value, double low, double high, std::uint32_t& o
     return true;
 }
 
-// A model lists its connected inputs only: the Modifier step (marked as animated) and the block of four numbers each writes.
+// A model lists its connected inputs only: the Modifier or Sweep step (marked as animated) and the block of four numbers each writes.
 auto modelTarget(Reader& reader, const json::Value& item, const std::string& path, procedural_adapter::Definition& definition) -> bool
 {
     auto target = procedural_adapter::ModelTarget{};
@@ -64,8 +64,11 @@ auto modelTarget(Reader& reader, const json::Value& item, const std::string& pat
         !wholeIn(item["block"], 0, 3, target.block))
         return reader.fail(path, "needs a step of the model and a block 0..3");
     const auto& step = definition.steps[target.step];
-    if (step.operation != geometry_plan::Operation::Modifier || (step.modifier.flags & LIBERA_MOD_ANIMATED) == 0)
-        return reader.fail(path + ".step", "not a modifier marked as animated");
+    const auto sweep = step.operation == geometry_plan::Operation::Sweep;
+    if (sweep ? step.sweep.animated == 0 :
+            step.operation != geometry_plan::Operation::Modifier || (step.modifier.flags & LIBERA_MOD_ANIMATED) == 0)
+        return reader.fail(path + ".step", "not a modifier or a sweep marked as animated");
+    if (sweep && target.block != 0) return reader.fail(path + ".block", "a sweep has one block");
     for (const auto& previous : definition.targets)
         if (previous.step == target.step && previous.block == target.block)
             return reader.fail(path, "two inputs write the same block");

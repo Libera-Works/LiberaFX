@@ -83,7 +83,7 @@ In the stack:
 * A step marked **unused** does not reach the result. It stands below **Result**.
 * Below a name, `#3` means that the step reads step 3.
 
-A model starts with a **Shape**, followed by its modifiers and the **Result**. It can
+A model starts with a **Shape** or a [Sweep](#sweep), followed by its modifiers and the **Result**. It can
 also [have branches](#merge-and-copy-to-points). A node without a wire to the result
 stays in the graph, and you see it in Nodes only.
 
@@ -151,6 +151,48 @@ Attribute Graph. So one model can stand on an engine mesh or along a spline of t
 The sample `DirectPetals.lfxproj` is one model: a bent Leaf repeated around a middle,
 merged with a Sphere, and copied to the points of a larger Sphere. The angle of its
 Bend is a pin, so **Effect Age** opens and closes all flowers.
+
+## Sweep a section along a path {#sweep}
+
+**Sweep** moves a section along a path and makes one skin from it: a tornado, a
+tentacle, a tube or a flat trail. A model starts with it instead of a Shape: on the
+first card, set **Starts from** to **Sweep**. In Nodes, add a Sweep and wire it to a
+modifier, to Merge or to Copy to Points.
+
+![The sample DirectTornado as Stack: the Sweep card, with its path in the Inspector](images/editor/procedural-model-sweep-en.png)
+
+* **Path**: a **Line** goes up from the origin, a **Circle** lies on the ground, and a
+  **Helix** turns around the up axis from one radius to another. **Segments** is the
+  number of parts along the path.
+* **Section**: **Round** has **Sides** corners, so 3 is a triangle and 4 is a square.
+  **Opening** below 360 degrees leaves a gap. **Cap ends** closes the two ends. **Strip** is
+  flat, and its width is twice the radius.
+* **Radius** and **Twist** each have a curve. The left end of a curve is the start of the
+  path and the right end is its end. The curve is multiplied by the number above it.
+* **Start** and **End** (0 to 1) choose the part of the path that is drawn.
+* **Texture along the path**: **Stretch** puts the texture once on the part that is
+  drawn. **Tile** repeats it, and one repeat has the length that you give. The first coordinate of
+  the texture goes around the section.
+
+**Radius**, **Twist**, **Start** and **End** can be pins, so a beam can grow and a tornado can
+tighten while the effect plays. The curves stay as they are. With **Tile**, Start and End
+cannot have a wire.
+
+* On a whole **Circle** the last ring joins the first one, if the radius curve has the same value
+  at both ends and the twist fits the section (a square: 90 degrees). If it
+  does not fit, the Inspector shows the nearest twists that do.
+* When the radius is larger than the bend of the path, the skin goes through itself. Use a
+  smaller radius or a wider path.
+* The limits are 256 segments and 128 sides, and those of [every model](#merge-and-copy-to-points).
+
+The sample `DirectTornado.lfxproj` is a Sweep along a line of 4 m: narrow at the ground,
+wide at the top, with a twist. A **Noise** that moves lets it sway, and **Effect Age** drives the
+pin of **End**, so it grows from the ground. A second, wider Sweep is around it. The materials of
+both are [Masked](#blending): the rim of the funnel is torn, and only streaks are left
+of the wider layer. A CPU Particle makes the dust at the foot.
+
+A twist turns the corners of the section. If you see small teeth in the outline, use more
+**Sides** as well as more **Segments** (the sample has 48 and 96).
 
 ## Play a sprite's flipbook in a Procedural Material
 

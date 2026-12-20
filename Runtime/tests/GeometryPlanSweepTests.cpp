@@ -1,0 +1,435 @@
+// #192: the Sweep step of a geometry plan: its rings stand where docs/design/geometry-plan.md says, its ends meet or are
+// closed, and what changes while playing changes nothing else.
+#include "liberafx/LbGeometryPlan.h"
+#include "TestCheck.h"
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <new>
+#include <vector>
+
+static std::atomic<std::size_t> allocations{0};
+void* operator new(std::size_t bytes)
+{
+    ++allocations;
+    if (auto* data = std::malloc(bytes == 0 ? 1 : bytes))
+    {
+        return data;
+    }
+    throw std::bad_alloc();
+}
+void operator delete(void* data) noexcept { std::free(data); }
+void operator delete(void* data, std::size_t) noexcept { std::free(data); }
+
+namespace sweep_tests {
+
+using namespace liberafx::geometry_plan;
+using liberafx::Result;
+using Steps = std::vector<Step>;
+static constexpr auto kPi = 3.14159265358979323846;
+
+struct Point {
+    double x = 0, y = 0, z = 0;
+};
+static auto operator-(Point a, Point b) -> Point { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+static auto length(Point a) -> double { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
+
+static auto sweep(SweepPath path, SweepSection section = SweepSection::Round) -> Step
+{
+    auto out = Step{};
+    out.operation = Operation::Sweep;
+    out.sweep.path = path;
+    out.sweep.section = section;
+    std::fill_n(out.sweep.radiusCurve, kLbSweepCurveSamples, 1.0f);
+    std::fill_n(out.sweep.twistCurve, kLbSweepCurveSamples, 1.0f);
+    return out;
+}
+
+// 0 to 1 along the path.
+static void ramp(float (&curve)[kLbSweepCurveSamples])
+{
+    for (auto i = 0u; i < kLbSweepCurveSamples; ++i)
+    {
+        curve[i] = static_cast<float>(i) / (kLbSweepCurveSamples - 1);
+    }
+}
+
+static auto create(const Steps& steps) -> Instance
+{
+    auto plan = Plan{};
+    auto failure = Failure{};
+    auto counts = Counts{};
+    const auto count = static_cast<std::uint32_t>(steps.size());
+    LIBERAFX_CHECK(Plan::create(steps.data(), count, {}, plan, &failure) == Result::Ok && failure.problem == Problem::None);
+    LIBERAFX_CHECK(predict(steps.data(), count, {}, counts) == Result::Ok);
+    auto out = Instance{};
+    LIBERAFX_CHECK(Instance::create(plan, out) == Result::Ok);
+    LIBERAFX_CHECK(out.view().vertexCount <= counts.vertices && out.view().indexCount <= counts.indices);
+    LIBERAFX_CHECK(out.statistics().planBytes + out.statistics().instanceBytes <= counts.retainedBytes);
+    return out;
+}
+
+static auto at(const LiberaProceduralModelView& view, std::uint32_t vertex) -> Point
+{
+    const auto* p = view.vertices[vertex].position;
+    return {p[0], p[1], p[2]};
+}
+
+static auto normalAt(const LiberaProceduralModelView& view, std::uint32_t vertex) -> Point
+{
+    const auto* n = view.vertices[vertex].normal;
+    return {n[0], n[1], n[2]};
+}
+
+// The middle of a ring: of its first `sides` points, which all count once.
+static auto center(const LiberaProceduralModelView& view, const SweepRule& rule, std::uint32_t ring) -> Point
+{
+    auto out = Point{};
+    for (auto x = 0u; x < rule.sides; ++x)
+    {
+        const auto p = at(view, ring * (rule.sides + 1) + x);
+        out = {out.x + p.x / rule.sides, out.y + p.y / rule.sides, out.z + p.z / rule.sides};
+    }
+    return out;
+}
+
+static auto refused(const Steps& steps) -> Problem
+{
+    auto counts = Counts{};
+    auto failure = Failure{};
+    LIBERAFX_CHECK(predict(steps.data(), static_cast<std::uint32_t>(steps.size()), {}, counts, &failure) != Result::Ok);
+    auto plan = Plan{};
+    auto built = Failure{};
+    LIBERAFX_CHECK(Plan::create(steps.data(), static_cast<std::uint32_t>(steps.size()), {}, plan, &built) != Result::Ok);
+    LIBERAFX_CHECK(built.problem == failure.problem && !plan);
+    return failure.problem;
+}
+
+// A line with one radius is the Cylinder shape with its base at the origin: points, normals, UVs and triangles.
+static void lineIsACylinder()
+{
+    auto line = sweep(SweepPath::Line);
+    line.sweep.segments = 5;
+    line.sweep.capped = 1;
+    line.sweep.length = 2;
+    line.sweep.values[0] = .5f;
+    auto cylinder = Step{};
+    auto& d = cylinder.shape;
+    d.version = 1; d.shape = LIBERA_SHAPE_CYLINDER; d.segmentsU = 12; d.segmentsV = 5;
+    d.size[0] = d.size[2] = 1; d.size[1] = 2;
+    d.innerRadius = .5f; d.sweepDegrees = 360; d.turns = 1; d.tubeRadius = .1f;
+    d.flags = LIBERA_PROCEDURAL_CAPPED | LIBERA_PROCEDURAL_TANGENTS;
+    const auto a = create({line}), b = create({cylinder});
+    const auto swept = a.view(), shape = b.view();
+    LIBERAFX_CHECK(swept.vertexCount == shape.vertexCount && swept.indexCount == shape.indexCount);
+    LIBERAFX_CHECK(std::memcmp(swept.indices, shape.indices, shape.indexCount * 4) == 0);
+    for (auto i = 0u; i < shape.vertexCount; ++i)
+    {
+        const auto p = at(shape, i);
+        LIBERAFX_CHECK(length(at(swept, i) - Point{p.x, p.y + 1, p.z}) < 2.e-6);
+        LIBERAFX_CHECK(length(normalAt(swept, i) - normalAt(shape, i)) < 2.e-5);
+        LIBERAFX_CHECK(std::abs(swept.vertices[i].uv[0] - shape.vertices[i].uv[0]) < 1.e-6);
+        LIBERAFX_CHECK(std::abs(swept.vertices[i].uv[1] - shape.vertices[i].uv[1]) < 1.e-6);
+    }
+    LIBERAFX_CHECK(swept.pivot[0] == 0 && swept.pivot[1] == 0 && swept.pivot[2] == 0);
+}
+
+// The knots of a circle and a helix are near enough to the true curve, and the rings are evenly spaced on it.
+static void circleAndHelixAreRound()
+{
+    auto circle = sweep(SweepPath::Circle);
+    circle.sweep.segments = 48;
+    circle.sweep.pathRadius[0] = 2;
+    const auto made = create({circle});
+    auto worst = 0.0, uneven = 0.0;
+    for (auto ring = 0u; ring <= 48; ++ring)
+    {
+        const auto c = center(made.view(), circle.sweep, ring);
+        const auto angle = 2 * kPi * ring / 48;
+        LIBERAFX_CHECK(std::abs(c.y) < 1.e-6);
+        worst = std::max(worst, std::abs(std::hypot(c.x, c.z) - 2));
+        uneven = std::max(uneven, length(c - Point{2 * std::cos(angle), 0, 2 * std::sin(angle)}));
+    }
+    std::cout << "circle of 2 m: " << worst * 1.e6 << " um off the radius, " << uneven * 1.e6 << " um off the place\n";
+    LIBERAFX_CHECK(worst < 2.e-5 && uneven < 5.e-5);
+
+    auto helix = sweep(SweepPath::Helix);
+    helix.sweep.segments = 200;
+    helix.sweep.pathRadius[0] = helix.sweep.pathRadius[1] = 1;
+    helix.sweep.length = 3;
+    helix.sweep.turns = 2.5f;
+    const auto coil = create({helix});
+    worst = uneven = 0;
+    for (auto ring = 0u; ring <= 200; ++ring)
+    {
+        const auto c = center(coil.view(), helix.sweep, ring);
+        const auto angle = 2 * kPi * 2.5 * ring / 200;
+        worst = std::max(worst, std::abs(std::hypot(c.x, c.z) - 1));
+        uneven = std::max(uneven, length(c - Point{std::cos(angle), 3.0 * ring / 200, std::sin(angle)}));
+    }
+    std::cout << "helix of 1 m: " << worst * 1.e6 << " um off the radius, " << uneven * 1.e6 << " um off the place\n";
+    LIBERAFX_CHECK(worst < 2.e-5 && uneven < 1.e-3);
+
+    helix.sweep.pathRadius[0] = 0;
+    helix.sweep.length = 0; // a flat spiral from the middle
+    const auto spiral = create({helix});
+    LIBERAFX_CHECK(length(center(spiral.view(), helix.sweep, 0)) < 1.e-6);
+    const auto last = center(spiral.view(), helix.sweep, 200);
+    LIBERAFX_CHECK(std::abs(last.x + 1) < 1.e-5 && std::abs(last.y) < 1.e-6);
+}
+
+// A closed path has no seam: the ends are one ring for the normals, also when the twist turns whole sides.
+static void closedPathMeets()
+{
+    for (const auto turn : {0.0f, 90.0f, -180.0f, 720.0f})
+    {
+        auto ring = sweep(SweepPath::Circle);
+        ring.sweep.sides = 4;
+        ring.sweep.capped = 1; // there is nothing to close
+        ring.sweep.values[1] = turn;
+        ramp(ring.sweep.twistCurve);
+        const auto made = create({ring});
+        const auto view = made.view();
+        LIBERAFX_CHECK(view.vertexCount == 33 * 5);
+        const auto shift = (static_cast<int>(turn / 90) % 4 + 4) % 4;
+        for (auto x = 0; x < 4; ++x)
+        {
+            const auto first = static_cast<std::uint32_t>((x + shift) % 4), last = static_cast<std::uint32_t>(32 * 5 + x);
+            LIBERAFX_CHECK(length(at(view, first) - at(view, last)) < 2.e-6);
+            LIBERAFX_CHECK(length(normalAt(view, first) - normalAt(view, last)) < 1.e-6);
+        }
+    }
+    auto open = sweep(SweepPath::Circle);
+    open.sweep.sides = 4;
+    open.sweep.capped = 1;
+    open.sweep.values[1] = 45; // half a side: the ends do not meet, so they are closed
+    ramp(open.sweep.twistCurve);
+    LIBERAFX_CHECK(create({open}).view().vertexCount == 33 * 5 + 2 * 6);
+    open.sweep.values[1] = 0;
+    open.sweep.animated = 2; // the part may shrink
+    LIBERAFX_CHECK(create({open}).view().vertexCount == 33 * 5 + 2 * 6);
+}
+
+static void stripIsFlat()
+{
+    auto strip = sweep(SweepPath::Line, SweepSection::Strip);
+    strip.sweep.sides = 1;
+    strip.sweep.segments = 4;
+    strip.sweep.capped = 1; // a Strip has no ends to close
+    const auto made = create({strip});
+    const auto view = made.view();
+    LIBERAFX_CHECK(view.vertexCount == 10 && view.indexCount == 24);
+    for (auto i = 0u; i < view.vertexCount; ++i)
+    {
+        LIBERAFX_CHECK(std::abs(at(view, i).z) < 1.e-7 && std::abs(std::abs(at(view, i).x) - .1) < 1.e-7);
+        LIBERAFX_CHECK(normalAt(view, i).z > .9999);
+    }
+    LIBERAFX_CHECK(at(view, 0).x < 0 && at(view, 1).x > 0);
+    // A whole turn around the path.
+    strip.sweep.values[1] = 360;
+    ramp(strip.sweep.twistCurve);
+    const auto turned = create({strip});
+    LIBERAFX_CHECK(std::abs(at(turned.view(), 3).z - .1) < 1.e-6);  // a quarter up: from +X to +Z
+    LIBERAFX_CHECK(std::abs(at(turned.view(), 5).x + .1) < 1.e-6);  // half way: to the other side
+    // On a circle it lies on the ground.
+    const auto ground = create({sweep(SweepPath::Circle, SweepSection::Strip)});
+    for (auto i = 0u; i < ground.view().vertexCount; ++i)
+    {
+        LIBERAFX_CHECK(std::abs(at(ground.view(), i).y) < 1.e-6 && std::abs(normalAt(ground.view(), i).y) > .9999);
+    }
+}
+
+// The curves belong to the whole path, so a part of it is cut out and not pressed together.
+static void partOfAPath()
+{
+    auto line = sweep(SweepPath::Line);
+    line.sweep.segments = 8;
+    line.sweep.length = 4;
+    line.sweep.values[0] = 1;
+    ramp(line.sweep.radiusCurve);
+    line.sweep.values[2] = .25f;
+    line.sweep.values[3] = .75f;
+    line.sweep.tile = 1;
+    line.sweep.tileLength = .5f;
+    const auto made = create({line});
+    const auto view = made.view();
+    for (auto ring = 0u; ring <= 8; ++ring)
+    {
+        const auto part = .25 + .5 * ring / 8;
+        const auto p = at(view, ring * 13);
+        LIBERAFX_CHECK(std::abs(p.y - part * 4) < 1.e-6 && std::abs(p.x - part) < 1.e-6);
+        LIBERAFX_CHECK(std::abs(view.vertices[ring * 13].uv[1] - .5 * ring) < 1.e-5); // two metres, half a metre each
+    }
+}
+
+static void changesWhilePlaying()
+{
+    auto steps = Steps{sweep(SweepPath::Line)};
+    auto& rule = steps[0].sweep;
+    rule.animated = 3;
+    rule.segments = 4;
+    rule.values[0] = 1;
+    ramp(rule.radiusCurve);
+    auto instance = create(steps);
+    auto changed = std::uint32_t{};
+    auto failure = Failure{};
+    const auto evaluate = [&] { return instance.evaluate(steps.data(), 1, 0, changed, &failure); };
+    LIBERAFX_CHECK(evaluate() == Result::Ok && changed == 0);
+    const auto before = allocations.load();
+    rule.values[3] = .5f;
+    LIBERAFX_CHECK(evaluate() == Result::Ok);
+    LIBERAFX_CHECK(changed == (LIBERA_PROCEDURAL_CHANGED_VERTICES | LIBERA_PROCEDURAL_CHANGED_BOUNDS));
+    LIBERAFX_CHECK(std::abs(instance.view().boundsMax[1] - .5f) < 1.e-6 && std::abs(instance.view().boundsMax[0] - .5f) < 1.e-6);
+    rule.values[0] = -2; // held at 0
+    LIBERAFX_CHECK(evaluate() == Result::Ok && instance.view().boundsMax[0] < 1.e-6);
+    rule.values[0] = 1;
+    rule.values[2] = .8f; // the end is not after the start: nothing is drawn
+    LIBERAFX_CHECK(evaluate() == Result::Ok);
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        LIBERAFX_CHECK(instance.view().boundsMin[axis] == instance.view().boundsMax[axis]);
+    }
+    LIBERAFX_CHECK(allocations.load() == before);
+    // The same numbers give the same bits whether they were planned or came while playing.
+    rule.values[2] = .1f;
+    rule.values[1] = 200;
+    LIBERAFX_CHECK(evaluate() == Result::Ok);
+    const auto planned = create(steps);
+    LIBERAFX_CHECK(std::memcmp(planned.view().vertices, instance.view().vertices,
+        planned.view().vertexCount * sizeof(LiberaProceduralModelVertex)) == 0);
+    // Only those numbers may move, and only those that were promised.
+    rule.length = 2;
+    LIBERAFX_CHECK(evaluate() == Result::InvalidArgument && failure.problem == Problem::NotAnimated);
+    rule.length = 1;
+    rule.values[0] = std::nanf("");
+    LIBERAFX_CHECK(evaluate() == Result::InvalidArgument && failure.problem == Problem::Parameters);
+    auto part = Steps{sweep(SweepPath::Line)};
+    part[0].sweep.animated = 2;
+    auto partOnly = create(part);
+    part[0].sweep.values[0] = .3f;
+    LIBERAFX_CHECK(partOnly.evaluate(part.data(), 1, 0, changed, &failure) == Result::InvalidArgument);
+    LIBERAFX_CHECK(failure.problem == Problem::NotAnimated);
+}
+
+// Other steps take a Sweep as they take a shape.
+static void withOtherSteps()
+{
+    auto noise = Step{};
+    noise.operation = Operation::Modifier;
+    noise.inputCount = 1;
+    auto& m = noise.modifier;
+    m.kind = LIBERA_MOD_SOLIDIFY; m.axis = 1; m.flags = LIBERA_MOD_ENABLED; m.count = 1;
+    m.values[0] = .02f;
+    auto closed = sweep(SweepPath::Circle);
+    const auto shell = create({closed, noise});
+    LIBERAFX_CHECK(shell.view().vertexCount == 2 * 33 * 13); // no border, so no side walls
+    auto copies = Step{};
+    copies.operation = Operation::CopyToPoints;
+    copies.inputCount = 2;
+    copies.inputs[1] = 1;
+    auto small = sweep(SweepPath::Line);
+    small.sweep.sides = 3;
+    small.sweep.segments = 1;
+    closed.sweep.sides = 3;
+    closed.sweep.segments = 4;
+    LIBERAFX_CHECK(create({small, closed, copies}).view().vertexCount == 8 * 12); // a place for each corner of four rings
+}
+
+static void refusals()
+{
+    const auto bad = [](auto edit)
+    {
+        auto step = sweep(SweepPath::Helix);
+        edit(step.sweep);
+        LIBERAFX_CHECK(refused({step}) == Problem::Parameters);
+    };
+    bad([](SweepRule& r) { r.path = static_cast<SweepPath>(3); });
+    bad([](SweepRule& r) { r.section = static_cast<SweepSection>(2); });
+    bad([](SweepRule& r) { r.segments = 0; });
+    bad([](SweepRule& r) { r.segments = kLbMaxSweepSegments + 1; });
+    bad([](SweepRule& r) { r.sides = 2; });
+    bad([](SweepRule& r) { r.sides = kLbMaxSweepSides + 1; });
+    bad([](SweepRule& r) { r.capped = 2; });
+    bad([](SweepRule& r) { r.tile = 2; });
+    bad([](SweepRule& r) { r.tile = 1; r.animated = 2; });
+    bad([](SweepRule& r) { r.animated = 4; });
+    bad([](SweepRule& r) { r.length = -1; });
+    bad([](SweepRule& r) { r.length = std::nanf(""); });
+    bad([](SweepRule& r) { r.pathRadius[1] = -1; });
+    bad([](SweepRule& r) { r.turns = 65; });
+    bad([](SweepRule& r) { r.sweepDegrees = 0; });
+    bad([](SweepRule& r) { r.tileLength = 0; });
+    bad([](SweepRule& r) { r.values[0] = -.1f; });
+    bad([](SweepRule& r) { r.values[1] = std::nanf(""); });
+    bad([](SweepRule& r) { r.values[2] = 1; });
+    bad([](SweepRule& r) { r.values[3] = 1.1f; });
+    bad([](SweepRule& r) { r.radiusCurve[64] = -1; });
+    bad([](SweepRule& r) { r.twistCurve[0] = std::nanf(""); });
+    bad([](SweepRule& r) { r.length = 0; r.pathRadius[0] = r.pathRadius[1] = 0; });
+    bad([](SweepRule& r) { r.path = SweepPath::Line; r.length = 0; });
+    auto input = sweep(SweepPath::Line);
+    input.inputCount = 1;
+    LIBERAFX_CHECK(refused({sweep(SweepPath::Line), input}) == Problem::Parameters);
+    auto shape = sweep(SweepPath::Line);
+    shape.shape.version = 1;
+    LIBERAFX_CHECK(refused({shape}) == Problem::Parameters);
+    // 257 x 129 vertices: too many only for a model that changes.
+    auto large = sweep(SweepPath::Line);
+    large.sweep.segments = kLbMaxSweepSegments;
+    large.sweep.sides = kLbMaxSweepSides;
+    LIBERAFX_CHECK(create({large}).view().vertexCount == 257 * 129);
+    large.sweep.animated = 1;
+    LIBERAFX_CHECK(refused({large}) == Problem::Limit);
+}
+
+// The same number on every platform and in every engine. The Unity, Unreal and Godot tests of DirectTornado compare their
+// vertices with Core's again.
+static void sameBitsEverywhere()
+{
+    auto hash = std::uint64_t{14695981039346656037ull};
+    for (const auto path : {SweepPath::Line, SweepPath::Circle, SweepPath::Helix})
+    {
+        for (const auto section : {SweepSection::Round, SweepSection::Strip})
+        {
+            auto step = sweep(path, section);
+            step.sweep.capped = 1;
+            step.sweep.pathRadius[1] = 1.25f;
+            step.sweep.turns = 1.7f;
+            step.sweep.values[1] = 130;
+            step.sweep.values[2] = .05f;
+            ramp(step.sweep.radiusCurve);
+            ramp(step.sweep.twistCurve);
+            const auto made = create({step});
+            const auto view = made.view();
+            for (auto i = std::size_t{}; i < view.vertexCount * sizeof(*view.vertices); i += 4)
+            {
+                auto word = std::uint32_t{};
+                std::memcpy(&word, reinterpret_cast<const std::uint8_t*>(view.vertices) + i, 4);
+                hash = (hash ^ word) * 1099511628211ull;
+            }
+        }
+    }
+    std::cout << "hash " << hash << '\n';
+    LIBERAFX_CHECK(hash == 17398935342491090492ull);
+}
+
+}
+
+int main()
+{
+    using namespace sweep_tests;
+    lineIsACylinder();
+    circleAndHelixAreRound();
+    closedPathMeets();
+    stripIsFlat();
+    partOfAPath();
+    changesWhilePlaying();
+    withOtherSteps();
+    refusals();
+    sameBitsEverywhere();
+    std::cout << "sweep tests passed\n";
+    return 0;
+}

@@ -903,7 +903,7 @@ public sealed record GraphNodeDefinition(
         // (sort-order.md §3): hidden parameters every renderer gets, project renderers too (RendererParameters).
         if (cards.Count > 0) RendererParameters.Add(parameters, cards);
         if (node.PixelOperator is not null) parameters.Add(ProceduralGraph.Exposure());
-        if (ProceduralGeometryGraph.ModifierOf(node.GeometryOperator) is not null) parameters.Add(ProceduralGraph.Exposure());
+        if (ProceduralGeometryGraph.PinStageOf(node.GeometryOperator) is not null) parameters.Add(ProceduralGraph.Exposure());
         var kind = new GraphNodeKind(BuiltInIds.GetValueOrDefault(node.TypeId) ?? node.TypeId.ToString("D"));
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)
         {

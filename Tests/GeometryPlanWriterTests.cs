@@ -44,24 +44,30 @@ internal static class GeometryPlanWriterTests
             new(GeometryOperation.Merge, 0, 1, 2),
             new(GeometryOperation.Group, 3) { Group = 2, Rule = new GeometryGroupRule() },
             new(GeometryOperation.Modifier, 4) { Group = 2, InvertGroup = true, Modifier = modifier with { Kind = 0, Flags = 1, Count = 1 } },
+            new(GeometryOperation.Sweep) { Sweep = new GeometrySweepRule { Path = 2, Section = 1, Segments = 21, Sides = 13, Capped = true,
+                Animated = 3, Length = 6.1f, PathRadius = [6.2f, 6.3f], Turns = 6.4f, SweepDegrees = 65, TileLength = 6.6f,
+                Values = [6.7f, 6.8f, .69f, .7f], RadiusCurve = Ramp(7), TwistCurve = Ramp(9) } },
+            new(GeometryOperation.Sweep) { Sweep = new GeometrySweepRule { Tile = true } },
             new(GeometryOperation.CopyToPoints, 5) { Copies = new GeometryCopyRule { Source = 1, Slot = 3, Count = 41, Moving = true,
                 Align = false, Animated = true, Seed = 78, Scale = [.8f, 1.6f], RotationFrom = [4.1f, 4.2f, 4.3f],
                 RotationTo = [5.1f, 5.2f, 5.3f] } }
         ];
     }
 
+    private static float[] Ramp(float from) => [.. Enumerable.Range(0, GeometrySweepRule.CurveSamples).Select(index => from + index * .03125f)];
+
     private static void Chain()
     {
         var animated = new ProceduralModifier { Kind = 0 };
         var recipe = new ProceduralRecipe { Modifiers = [new ProceduralModifier { Kind = 1 }, animated] };
-        var steps = GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(recipe), modifier => modifier.Id == animated.Id);
+        var steps = GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(recipe), id => id == animated.Id ? 1u : 0);
         Require(steps.Length == 3 && steps[1].Inputs is [0u] && steps[2].Inputs is [1u] && steps[1].Modifier!.Flags == 1 &&
             steps[2].Modifier!.Flags == 17, "A chain is the shape and its modifiers in order; only a connected one is animated.");
         var bytes = GeometryPlanWriter.Encode(steps);
         Require(bytes.Length == 16 + 16 + 80 + 2 * (20 + 96) && BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(12)) == bytes.Length,
             "Each step takes only what it needs, and the header has the size.");
         var full = recipe with { Modifiers = Enumerable.Range(0, 16).Select(_ => new ProceduralModifier()).ToArray() };
-        Require(GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(full), _ => true)).Length < 2048, "16 modifiers fit in 2 KB.");
+        Require(GeometryPlanWriter.Encode(GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(full), _ => 1)).Length < 2048, "16 modifiers fit in 2 KB.");
     }
 
     private static void Refusals()

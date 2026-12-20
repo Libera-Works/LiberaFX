@@ -48,7 +48,7 @@ static auto bytesOf(const Words& words) -> std::vector<std::uint8_t>
 // The same steps as in GeometryPlanWriterTests.cs.
 static auto expected() -> std::vector<Step>
 {
-    auto steps = std::vector<Step>(7);
+    auto steps = std::vector<Step>(9);
     auto& d = steps[0].shape;
     d = {1, 8, 12, 5, {1.5f, 2.5f, 3.5f}, .25f, 270, 4, .125f, 4,
         LIBERA_PROCEDURAL_CAPPED | LIBERA_PROCEDURAL_TANGENTS | LIBERA_PROCEDURAL_ANIMATED_BASE, {.5f, .6f, .7f}, 0, 0, 14, 0};
@@ -84,10 +84,25 @@ static auto expected() -> std::vector<Step>
     steps[5].modifier.kind = LIBERA_MOD_TWIST;
     steps[5].modifier.flags = LIBERA_MOD_ENABLED;
     steps[5].modifier.count = 1;
-    steps[6].operation = Operation::CopyToPoints;
-    steps[6].inputCount = 1;
-    steps[6].inputs[0] = 5;
-    steps[6].copies = {PointSource::Given, 3, 41, 1, 0, 1, 78, {.8f, 1.6f}, {4.1f, 4.2f, 4.3f}, {5.1f, 5.2f, 5.3f}};
+    steps[6].operation = steps[7].operation = Operation::Sweep;
+    auto& s = steps[6].sweep;
+    s.path = SweepPath::Helix; s.section = SweepSection::Strip;
+    s.segments = 21; s.sides = 13; s.capped = 1; s.animated = 3;
+    s.length = 6.1f; s.pathRadius[0] = 6.2f; s.pathRadius[1] = 6.3f; s.turns = 6.4f; s.sweepDegrees = 65; s.tileLength = 6.6f;
+    for (auto i = 0; i < 4; ++i)
+    {
+        s.values[i] = std::array<float, 4>{6.7f, 6.8f, .69f, .7f}[i];
+    }
+    for (auto i = 0u; i < kLbSweepCurveSamples; ++i)
+    {
+        s.radiusCurve[i] = 7 + static_cast<float>(i) * .03125f;
+        s.twistCurve[i] = 9 + static_cast<float>(i) * .03125f;
+    }
+    steps[7].sweep.tile = 1;
+    steps[8].operation = Operation::CopyToPoints;
+    steps[8].inputCount = 1;
+    steps[8].inputs[0] = 5;
+    steps[8].copies = {PointSource::Given, 3, 41, 1, 0, 1, 78, {.8f, 1.6f}, {4.1f, 4.2f, 4.3f}, {5.1f, 5.2f, 5.3f}};
     return steps;
 }
 
@@ -111,7 +126,7 @@ static void everyField()
     LIBERAFX_CHECK(counts.vertices != 0 && counts.changing == 1);
     auto plan = Plan{};
     auto instance = Instance{};
-    LIBERAFX_CHECK(Plan::create(steps.data(), 7, {}, plan) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
+    LIBERAFX_CHECK(Plan::create(steps.data(), 9, {}, plan) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
 }
 
 // Refused without taking memory, and the output is unchanged.
@@ -161,8 +176,8 @@ static void cutAndWrongHeaders()
     refused(changed(2, 0), Problem::Order);
     refused(changed(2, 65), Problem::Order);
     refused(changed(2, 0xffffffffu), Problem::Order);
-    refused(changed(2, 6), Problem::Packet); // a step left over
-    refused(changed(2, 8), Problem::Packet); // a step too few
+    refused(changed(2, 8), Problem::Packet); // a step left over
+    refused(changed(2, 10), Problem::Packet); // a step too few
     refused(changed(3, 0xffffffffu), Problem::Packet);
     refused(std::vector<std::uint8_t>(kLbMaxGeometryPacketBytes + 4), Problem::Packet);
     auto steps = std::vector<Step>{};
@@ -174,7 +189,18 @@ static void wrongSteps()
 {
     const auto group = std::size_t{28}, modifier = group + 23; // words: the header 4, the shape 24, the Group step 23
     const auto copies = fixture().size() - 15;                 // the numbers of the last step
-    refused(changed(4, 6), Problem::Packet);
+    const auto tiled = fixture().size() - 20 - 147, sweep = tiled - 4 - 147; // the numbers of the two Sweep steps
+    for (const auto field : {0u, 1u, 2u, 3u, 4u, 5u, 6u})
+    {
+        refused(changed(sweep + field, 0xffffffffu), Problem::Parameters);
+    }
+    for (const auto field : {7u, 8u, 9u, 10u, 11u, 12u, 13u, 16u, 17u, 81u, 82u, 146u})
+    {
+        refused(changed(sweep + field, 0x7fc00000u), Problem::Parameters);
+        refused(changed(sweep + field, 0xff800000u), Problem::Parameters);
+    }
+    refused(changed(sweep + 5, 1), Problem::Parameters); // a changing part with Tile
+    refused(changed(4, 7), Problem::Packet);
     refused(changed(5, 9), Problem::Order);
     refused(changed(5, 0xffffffffu), Problem::Order);
     refused(changed(group + 2, 1), Problem::Order); // its own number
@@ -229,7 +255,7 @@ static void damaged()
         if (readPacket(bytes.data(), bytes.size(), steps, counts) == Result::Ok)
         {
             ++accepted;
-            LIBERAFX_CHECK(counts.retainedBytes <= LIBERA_PROCEDURAL_MAX_WORK_BYTES && steps.size() == 7);
+            LIBERAFX_CHECK(counts.retainedBytes <= LIBERA_PROCEDURAL_MAX_WORK_BYTES && steps.size() == 9);
         }
         else
         {

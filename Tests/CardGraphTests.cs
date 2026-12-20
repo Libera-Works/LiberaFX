@@ -23,6 +23,7 @@ internal static class CardGraphTests
         Screen();
         Models();
         Branches();
+        Sweep();
         Copies();
         Console.WriteLine("Card graphs passed: cards and chips, the Stack / Nodes switch with undo, pictures, edits in both, copies.");
     }
@@ -316,6 +317,67 @@ internal static class CardGraphTests
             Require(copies.VisibleInputPorts.Count == 2, "A wired input stays in sight.");
             graph.Connections.Remove(graph.Connections.Single(edge => edge.Target == copies && edge.TargetPortId == ProceduralGeometryGraph.PointsPort));
             Require(copies.VisibleInputPorts.Select(port => port.Id).SequenceEqual(["geometry"]), "With a Point Set there is no Points input.");
+        }
+        finally { window.Close(); }
+    }
+
+    // #192: the card of a Sweep: it starts a model as a Shape does, its numbers can be pins and its curves are edited in place.
+    private static void Sweep()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.TornadoName));
+        GraphNodeViewModel Model() => graph.Nodes.Single(node => ProceduralGraph.IsModel(node.BaseDefinition.Kind) && node.Name == "Funnel");
+        GeometrySweep? Read() => ProceduralGeometryGraph.Read(Model().ChildGraph!)[0].Sweep;
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Content = view, Width = 1500, Height = 1500 };
+        window.Show();
+        try
+        {
+            graph.OpenCardDisplay(Model(), false);
+            Pump(window, () => graph.IsCardStackOpen);
+            Button[] Cards() => view.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "FlowPanel").Children.OfType<Button>().ToArray();
+            string[] Texts() => [.. view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? "")];
+            Cards()[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump(window, () => true);
+            Require(Texts().Contains(T("Modifier.Sweep")) && Texts().Any(text => text.Contains("48×96", StringComparison.Ordinal)), "The first card is the Sweep, with its numbers.");
+            Proof(view, "tornado-stack.png");
+            LiberaFx.Views.Controls.CurveKeysEditor Curve(int index) => view.GetVisualDescendants().OfType<LiberaFx.Views.Controls.CurveKeysEditor>().ElementAt(index);
+            Require(Curve(0).Curve.Keys.Count == 4 && Curve(1).Curve.Keys.Count == 2, "The curves of the radius and the twist.");
+            Curve(0).GetVisualDescendants().OfType<Button>().Last().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump(window, () => true);
+            Require(Read()!.RadiusCurve.Keys.Select(key => key.Value).SequenceEqual([0d, 1, 0]) && Read()!.TwistCurve.Keys.Count == 2, "A ready curve of the radius.");
+            Require(graph.History.Undo() && Read()!.RadiusCurve.Keys is { Count: 4 } keys && keys[3].Value == 1, "One undo brings the curve back.");
+            Pump(window, () => true);
+            ComboBox Choice(string item) => view.GetVisualDescendants().OfType<ComboBox>().Single(box => box.ItemsSource!.Cast<object>().Contains(T(item)));
+            Choice("SweepPath.Helix").SelectedIndex = 2;
+            Pump(window, () => true);
+            Require(Read()!.Path == 2 && Texts().Contains(T("SweepPathRadiusTo")), "A helix shows its radii and turns.");
+            Choice("Modifier.Sweep").SelectedIndex = 0;
+            Pump(window, () => true);
+            Require(Read() is null && ProceduralGeometryGraph.Read(Model().ChildGraph!) is [{ Shape: not null }, _], "The card starts from a Shape.");
+            Require(graph.History.Undo() && Read()!.Path == 2 && graph.History.Undo() && Read()!.Path == 0, "Both choices can be undone.");
+            Require(graph.Connections.Any(edge => edge.Target == Model()), "The wire of End is there again.");
+            graph.OpenCardDisplay(Model(), true);
+            Pump(window, () => graph.IsCardGraph && graph.Nodes.All(node => node.Picture is not null));
+            var node = graph.Nodes.Single(node => node.BaseDefinition.Kind.Value == ProceduralGeometryGraph.SweepKind);
+            Require(!node.HasPictureProblem, "The Sweep's node shows its mesh: " + node.PictureProblem);
+            graph.SetPinExposed(node, "twist", true);
+            Require(Read0().Exposed == 10, "The twist is a pin too.");
+            graph.SelectNode(node);
+            Pump(window, () => true);
+            Proof(view, "tornado-nodes.png");
+            // In the Inspector of the node.
+            var curves = graph.GetNode(node.Id).InlineParameters.Single(parameter => parameter.Id == "radiusCurve");
+            var field = new Window { Content = new LiberaFx.Views.Controls.ParameterEditorHost { DataContext = curves } };
+            field.Show();
+            Pump(field, () => true);
+            var editor = field.GetVisualDescendants().OfType<LiberaFx.Views.Controls.CurveKeysEditor>().Single();
+            editor.GetVisualDescendants().OfType<Button>().First().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump(field, () => true);
+            Require(Read0().RadiusCurve.Keys.Select(key => key.Value).SequenceEqual([0d, 1]), "The Inspector edits the same curve.");
+            Require(graph.History.Undo() && Read0().RadiusCurve.Keys.Count == 4, "And undo brings it back.");
+            field.Close();
+            GeometrySweep Read0() => ProceduralGeometryGraph.Read(graph.CreateSnapshot().Nodes.Single(n => ProceduralGraph.IsModel(n.Kind) && n.Name == "Funnel").ChildGraph!)[0].Sweep!;
         }
         finally { window.Close(); }
     }
