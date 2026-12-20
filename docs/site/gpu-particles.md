@@ -298,6 +298,36 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 * The texts leave out the CPU modules' curves (**Scale Curve**, **Alpha Curve**): add an FCurve in the kernel graph.
 * **Spawn per Unit Distance** and **Camera Offset** need no GPU text: use the CPU modules in the GPU Particle's Emission graph and in its renderer's Render Graph.
 
+### Your own GPU nodes {#own-gpu-nodes}
+
+A project can have its own GPU nodes, made from the built-in ones with a short formula. Put a file named `liberafx-node-pack.json` in a sub-folder of the project's node folder:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "studio.nodes.fx",
+  "version": "1.0.0",
+  "operators": [
+    { "id": "Pulse", "displayName": "Pulse", "typePolicy": "FloatUnary",
+      "inputs": [{ "id": "time", "type": "Float" }],
+      "graph": "0.5 + 0.5 * sin(time)" }
+  ]
+}
+```
+
+Then name the pack in the project settings file. Its id starts with the project's `owner`:
+
+```json
+"owner": "studio",
+"nodePacks": [{ "id": "studio.nodes.fx", "version": "1.0.0" }]
+```
+
+The node is now in the kernel's node search. `time` in the formula is the node's own input, not the effect's clock: wire **Time**, **Age** or anything else to it. A formula uses its inputs, numbers, `+ - * /`, the kernel functions that only depend on their inputs, and other nodes of the same pack. A node has at most 5 inputs. If a formula has a mistake, the message shows the line and marks the place.
+
+Changing a node of a pack changes every effect that uses it at the next conversion; the open preview follows at once. For a change in some effects only, add an input or a second node.
+
+A kernel with such a node has no text view. On the command line, add `--nodes` and `--project` ([Batch conversion](batch-conversion.md)).
+
 ### Random numbers {#random}
 
 GPU and CPU particles draw the same random numbers. A particle's **Seed** comes from the system's **Seed** and the order the particle was born in, so the fifth particle of a GPU Particle with Seed 1 has the same Seed as the fifth particle of a CPU Particle with Seed 1. `random(@Seed, n)` then gives the value a CPU **Random Float** node with that Seed and **Sample Index** n gives. Moving an effect from CPU to GPU keeps its random look.

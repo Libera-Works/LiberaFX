@@ -275,6 +275,36 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 * CPU のモジュールのカーブ（**Scale Curve**、**Alpha Curve**）は文に入っていません。カーネルのグラフで FCurve を足してください。
 * **Spawn per Unit Distance** と **Camera Offset** に GPU の文はありません。GPU Particle の Emission グラフと、レンダラーの Render Graph で CPU のモジュールをそのまま使います。
 
+### 自分の GPU ノード {#own-gpu-nodes}
+
+組み込みのノードを組み合わせた短い数式で、プロジェクト独自の GPU ノードを作れます。プロジェクトのノードフォルダーの中にサブフォルダーを作り、`liberafx-node-pack.json` という名前のファイルを置きます。
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "studio.nodes.fx",
+  "version": "1.0.0",
+  "operators": [
+    { "id": "Pulse", "displayName": "Pulse", "typePolicy": "FloatUnary",
+      "inputs": [{ "id": "time", "type": "Float" }],
+      "graph": "0.5 + 0.5 * sin(time)" }
+  ]
+}
+```
+
+次に、プロジェクト設定ファイルにパックの名前を書きます。パックの id は、プロジェクトの `owner` から始めます。
+
+```json
+"owner": "studio",
+"nodePacks": [{ "id": "studio.nodes.fx", "version": "1.0.0" }]
+```
+
+これで、カーネルのノード検索に出ます。数式の `time` はこのノード自身の入力で、エフェクトの時計ではありません。**Time** でも **Age** でも、好きな値をつなぎます。数式に使えるのは、自分の入力、数値、`+ - * /`、入力だけで結果が決まるカーネルの関数、同じパックの別のノードです。入力は 5 つまでです。数式に間違いがあると、その行と場所に印を付けて知らせます。
+
+パックのノードを変えると、それを使うすべてのエフェクトが、次の変換から変わります。開いているプレビューはすぐに変わります。一部のエフェクトだけを変えたいときは、入力を足すか、別のノードを作ります。
+
+このノードがあるカーネルには、テキスト表示がありません。コマンドラインでは `--nodes` と `--project` を付けます（[一括変換](batch-conversion.md)）。
+
 ### 乱数 {#random}
 
 GPU と CPU のパーティクルは、同じ乱数を引きます。パーティクルの **Seed** は、システムの **Seed** と、パーティクルが生まれた順番から作られます。たとえば Seed 1 の GPU Particle の 5 番目のパーティクルは、Seed 1 の CPU Particle の 5 番目と同じ Seed を持ちます。`random(@Seed, n)` は、同じ Seed で **Sample Index** が n の CPU の **Random Float** ノードと同じ値になります。エフェクトを CPU から GPU に移しても、乱数による見た目は変わりません。

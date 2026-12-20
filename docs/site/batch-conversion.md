@@ -103,6 +103,7 @@ an implicit input to an unattended build:
 | `--groups <directory>` | Repeatable. Resolve linked groups against their latest versions in these libraries. Missing or conflicting definitions fail instead of silently using saved copies. |
 | `--embedded-groups` | Deliberately freeze linked groups to their saved, embedded revisions. Use for a pinned-source build, not as an automatic error fallback. |
 | `--nodes <directory>` | Repeatable. Load project-specific JSON node definitions. Invalid definitions fail. This does not implement a missing native node or include its engine registration. |
+| `--project <file>` | The project settings file (`project.lfxsettings`). It chooses the node packs in the `--nodes` folders that the project uses ([Your own GPU nodes](gpu-particles.md#own-gpu-nodes)). |
 | `--force` | Replace existing target files. It does not delete obsolete outputs or make the command an incremental build. |
 
 For reproducible builds, pin the converter, SDK, projects and group/node
