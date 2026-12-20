@@ -244,8 +244,13 @@ internal static class GeometryGraphTests
         // Which values change while playing.
         uint Animated(uint wired) => row.Sweep!.Animated(wired);
         Require(Animated(0) == 0 && Animated(1) == 1 && Animated(2) == 1 && Animated(4) == 2 && Animated(8) == 2 && Animated(9) == 3, "Radius and twist, start and end.");
-        Require(Error(() => GeometryBudget.Check([row], _ => 8)).Contains("cannot have a wire", StringComparison.Ordinal), "Tile with a moving end.");
-        GeometryBudget.Check([row], _ => 1);
+        GeometryBudget.Check([row], _ => 9);
+        // A spline of the game moves, so the lower limits apply.
+        var large = row with { Sweep = new GeometrySweep { Path = GeometrySweep.PointSetPath, PointSet = "Path", Segments = 256, Sides = 64 } };
+        GeometryBudget.Check([large], _ => 0);
+        large = large with { Sweep = large.Sweep! with { Follows = true } };
+        Require(Error(() => GeometryBudget.Check([large], _ => 0)).Contains("16,705 vertices; a model that changes while playing can have 16,384", StringComparison.Ordinal), "The limit of a Sweep that follows.");
+        Require(GeometryPlanWriter.Steps([large], _ => 0).Single().Sweep is { Moving: true, Animated: 0 } && !(large.Sweep! with { Path = 0 }).Follows, "Only a spline moves.");
         // The card: a Shape as a Sweep and back, with its place and wires.
         var swapped = GeometryGraphEdits.SetSource(PetalGraph(12), Id(1), new(ProceduralGeometryGraph.SweepKind));
         Require(ProceduralGeometryGraph.Read(swapped)[0].Sweep is { Path: 0, Radius: .1f } && ProceduralGeometryGraph.Read(swapped).Count == 6, "A Shape as a Sweep.");

@@ -884,42 +884,75 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         spline->DestroyComponent();
     }
     // #192: five Sweeps in one model. The static mesh that is drawn has the vertices that Core gives in the editor.
+    // SplineBeam is one Sweep that follows a spline of the actor, which moves while it plays.
+    for (const auto* name : {TEXT("SweepShapes"), TEXT("SplineBeam")})
     {
+        const auto label = FString(name);
         auto bytes = TArray<uint8>{};
-        auto lines = TArray<FString>{};
+        auto lines = TArray<FString>{}, knotLines = TArray<FString>{};
         auto* package = NewObject<ULiberaSpawnableAsset>(actor);
-        if (!TestTrue(TEXT("SweepShapes loads"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, TEXT("SweepShapes.lfxp"))) &&
-                FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(fixtures, TEXT("SweepShapes.vertices.txt"))) &&
+        if (!TestTrue(*(label + TEXT(" loads")), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, label + TEXT(".lfxp"))) &&
+                FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(fixtures, label + TEXT(".vertices.txt"))) &&
                 package->SetPackageBytes(bytes) == ELiberaRuntimeResult::Ok))
         {
             return false;
         }
+        // Core's numbers from `first` on, in centimetres of the engine.
+        const auto hostOf = [](const FString& line, int32 first)
+        {
+            auto parts = TArray<FString>{};
+            double source[3] = {}, host[3] = {};
+            if (line.ParseIntoArray(parts, TEXT(" ")) < first + 3) return FVector::ZeroVector;
+            for (auto axis = 0; axis < 3; ++axis) source[axis] = FCString::Atod(*parts[first + axis]);
+            liberafx::convertCoordinates(liberafx::CoordinateBasis::unreal(), liberafx::SpatialValueKind::Position, true, source, 3, host);
+            return FVector(host[0], host[1], host[2]);
+        };
         auto wanted = TArray<FVector3f>{};
         for (const auto& line : lines)
         {
-            auto parts = TArray<FString>{};
-            if (line.ParseIntoArray(parts, TEXT(" ")) != 3) continue;
-            const double source[3] = {FCString::Atod(*parts[0]), FCString::Atod(*parts[1]), FCString::Atod(*parts[2])};
-            double host[3] = {};
-            liberafx::convertCoordinates(liberafx::CoordinateBasis::unreal(), liberafx::SpatialValueKind::Position, true, source, 3, host);
-            wanted.Add(FVector3f(FVector(host[0], host[1], host[2])));
+            if (!line.IsEmpty()) wanted.Add(FVector3f(hostOf(line, 0)));
+        }
+        auto* spline = label == TEXT("SplineBeam") ? NewObject<USplineComponent>(actor) : nullptr;
+        if (spline)
+        {
+            FFileHelper::LoadFileToStringArray(knotLines, *FPaths::Combine(fixtures, label + TEXT(".knots.txt")));
+            knotLines.RemoveAll([](const FString& line) { return line.IsEmpty(); });
+            spline->SetupAttachment(root);
+            spline->ClearSplinePoints(false);
+            for (auto knot = 0; knot < knotLines.Num(); ++knot)
+            {
+                // Before it moves: half a metre higher, and with 0 as Z of Core.
+                auto position = FVector{};
+                auto parts = TArray<FString>{};
+                knotLines[knot].ParseIntoArray(parts, TEXT(" "));
+                position = hostOf(FString::Printf(TEXT("%s %f 0"), *parts[0], FCString::Atod(*parts[1]) + .5), 0);
+                spline->AddSplinePoint(position, ESplineCoordinateSpace::Local, false);
+                spline->SetTangentsAtSplinePoint(knot, hostOf(knotLines[knot], 3) * -3, hostOf(knotLines[knot], 6) * 3,
+                    ESplineCoordinateSpace::Local, false);
+            }
+            spline->UpdateSpline();
+            spline->RegisterComponent();
         }
         component->Package = package;
-        TestEqual(TEXT("SweepShapes starts"), component->Play(), ELiberaRuntimeResult::Ok);
-        if (!WaitForShaderCompilation(*this, TEXT("SweepShapes materials")))
+        TestEqual(*(label + TEXT(" starts")), component->Play(), ELiberaRuntimeResult::Ok);
+        if (!WaitForShaderCompilation(*this, *(label + TEXT(" materials"))))
         {
             return false;
         }
-        for (auto frame = 0; frame < 5; ++frame)
+        for (auto frame = 0; frame < 10; ++frame)
         {
+            for (auto knot = 0; spline && frame == 5 && knot < knotLines.Num(); ++knot)
+            {
+                spline->SetLocationAtSplinePoint(knot, hostOf(knotLines[knot], 0), ESplineCoordinateSpace::Local);
+            }
             component->TickComponent(.02f, LEVELTICK_All, nullptr);
             LiberaTestFrame::End();
             FPlatformProcess::Sleep(.01f);
         }
         auto drawn = TArray<FColor>{};
-        TestTrue(TEXT("SweepShapes renders generated pixels"), CapturePixels(*world, capture, drawn) && HasAnyBrightPixels(drawn));
-        SavePixels(output, TEXT("SweepShapes.png"), drawn);
-        LiberaTestCapture::Save(TEXT("SweepShapes"), capture.Target, drawn);
+        TestTrue(*(label + TEXT(" renders generated pixels")), CapturePixels(*world, capture, drawn) && HasAnyBrightPixels(drawn));
+        SavePixels(output, *(label + TEXT(".png")), drawn);
+        LiberaTestCapture::Save(name, capture.Target, drawn);
         // The mesh has the pivot of the model at its origin, so every vertex is moved by the same amount.
         auto apart = MAX_flt;
         for (TObjectIterator<UStaticMesh> mesh; mesh; ++mesh)
@@ -935,9 +968,10 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             }
             apart = FMath::Min(apart, most);
         }
-        AddInfo(FString::Printf(TEXT("SweepShapes: %d vertices, %g cm apart"), wanted.Num(), apart));
-        TestTrue(TEXT("SweepShapes has the vertices of Core"), apart < 1e-3f);
+        AddInfo(FString::Printf(TEXT("%s: %d vertices, %g cm apart"), name, wanted.Num(), apart));
+        TestTrue(*(label + TEXT(" has the vertices of Core")), apart < 1e-3f);
         component->Stop();
+        if (spline) spline->DestroyComponent();
     }
     return !HasAnyErrors();
 }

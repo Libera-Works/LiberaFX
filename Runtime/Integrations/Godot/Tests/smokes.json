@@ -2967,6 +2967,18 @@
         {
           "from": "procedural/SweepShapes.vertices.txt",
           "to": "SweepShapes.vertices.txt"
+        },
+        {
+          "from": "procedural/SplineBeam.lfxp",
+          "to": "SplineBeam.lfxp"
+        },
+        {
+          "from": "procedural/SplineBeam.vertices.txt",
+          "to": "SplineBeam.vertices.txt"
+        },
+        {
+          "from": "procedural/SplineBeam.knots.txt",
+          "to": "SplineBeam.knots.txt"
         }
       ],
       "repoFiles": [],

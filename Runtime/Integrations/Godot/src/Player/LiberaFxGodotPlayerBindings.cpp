@@ -243,6 +243,7 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_cpu_particles", "system_id"),
         &LiberaEffectPlayer::_test_read_cpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_span_times"), &LiberaEffectPlayer::_test_span_times);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_read_model_vertices"), &LiberaEffectPlayer::_test_read_model_vertices);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_break_clock"), &LiberaEffectPlayer::_test_break_clock);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_shader_cache"), &LiberaEffectPlayer::_test_shader_cache);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_gpu_dispatch_counts"), &LiberaEffectPlayer::_test_gpu_dispatch_counts);

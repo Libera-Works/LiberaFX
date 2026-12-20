@@ -122,6 +122,21 @@ static auto mappedUvs(Mapping mapping, const std::vector<Uv>& input, const Mesh&
     return std::make_shared<const std::vector<Uv>>(std::move(out));
 }
 
+// Mesh::repeats in the same way. The sides of a Shell have a texture of their own.
+static auto mappedRepeats(Mapping mapping, const std::vector<std::uint8_t>& input, const Mesh& mesh)
+    -> std::shared_ptr<const std::vector<std::uint8_t>>
+{
+    const auto count = input.size();
+    auto out = std::vector<std::uint8_t>(mesh.topology->vertexCount);
+    for (auto i = std::size_t{}; i < out.size(); ++i)
+    {
+        out[i] = mapping == Mapping::Listed ? input[mesh.points[i]] :
+            mapping == Mapping::Split && i >= count ? input[mesh.stage.edges[i - count][0]] :
+            mapping == Mapping::Shell && i >= count * 2 ? std::uint8_t{} : input[i % count];
+    }
+    return std::make_shared<const std::vector<std::uint8_t>>(std::move(out));
+}
+
 static void buildShape(const Step& step, Mesh& mesh)
 {
     auto base = model::buildBase(step.shape); // the layout has checked the limits
@@ -140,14 +155,23 @@ static void buildMerge(const PlanData& plan, const Node& node, Mesh& mesh)
 {
     auto topologies = std::vector<const model::Topology*>{};
     auto uvs = std::vector<Uv>{};
+    auto repeats = std::vector<std::uint8_t>{};
+    auto repeated = false;
     for (auto i = 0u; i < node.inputCount; ++i)
     {
         const auto& input = plan.meshes[node.inputs[i]];
         topologies.push_back(input.topology.get());
         uvs.insert(uvs.end(), input.uvs->begin(), input.uvs->end());
+        repeats.resize(uvs.size());
+        if (input.repeats)
+        {
+            std::copy(input.repeats->begin(), input.repeats->end(), repeats.end() - static_cast<std::ptrdiff_t>(input.repeats->size()));
+            repeated = true;
+        }
     }
     uvs.shrink_to_fit();
     mesh.topology = joinedTopology(topologies);
+    mesh.repeats = repeated ? std::make_shared<const std::vector<std::uint8_t>>(std::move(repeats)) : nullptr;
     mesh.uvs = std::make_shared<const std::vector<Uv>>(std::move(uvs));
 }
 
@@ -199,7 +223,7 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     const auto& node = plan.layout.nodes[index];
     if (step.operation == Operation::Sweep)
     {
-        return buildSweep(step.sweep, plan.given[index], mesh);
+        return buildSweep(step.sweep, plan.given[index], node.step, mesh);
     }
     if (node.mapping == Mapping::Source)
     {
@@ -221,11 +245,13 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     default:
         mesh.topology = input.topology;
         mesh.uvs = input.uvs;
+        mesh.repeats = input.repeats;
         return Result::Ok;
     }
     mesh.stage.edges.shrink_to_fit();
     mesh.stage.edgeTriangles.shrink_to_fit();
     mesh.uvs = mappedUvs(node.mapping, *input.uvs, mesh);
+    mesh.repeats = input.repeats ? mappedRepeats(node.mapping, *input.repeats, mesh) : nullptr;
     return Result::Ok;
 }
 

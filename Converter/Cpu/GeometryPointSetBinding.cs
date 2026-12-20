@@ -5,7 +5,8 @@ namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
 /// #192 Copy to Points on a Point Set, and Sweep along one: resolves the name to the index in the table of the scope (the hidden "set"
-/// parameter) and refuses a set whose points move or change in number, because a model reads them once.
+/// parameter) and refuses a set whose points move or change in number, because a model reads them once. Only a Sweep follows
+/// the spline of the game, whose sections stay as many (the hidden "follows").
 /// </summary>
 internal static class GeometryPointSetBinding
 {
@@ -38,14 +39,17 @@ internal static class GeometryPointSetBinding
         if (name.Length == 0) throw new InvalidDataException($"'{reader.Name}' needs a Point Set: choose one from the Attribute Graph.");
         var index = table.IndexOf(name);
         if (index < 0) throw new InvalidDataException($"'{reader.Name}' reads the Point Set '{name}', which this effect does not have.");
-        if (reader.Kind.Value == ProceduralGeometryGraph.SweepKind && table.Sets[index] is { Curve: null, CurveSlot: null })
+        var sweep = reader.Kind.Value == ProceduralGeometryGraph.SweepKind;
+        if (sweep && table.Sets[index] is { Curve: null, CurveSlot: null })
             throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its path: it is not a spline.");
         if (Moves(table.Sets[index]) is { } reason)
             throw new InvalidDataException($"'{reader.Name}' cannot read the Point Set '{name}': {reason}.");
         return reader with
         {
-            Parameters = [.. (reader.Parameters ?? []).Where(value => value.Id != ProceduralGeometryGraph.PointSetIndex),
-                new NodeParameterSnapshot(ProceduralGeometryGraph.PointSetIndex, "float", JsonSerializer.SerializeToElement((double)index))]
+            Parameters = [.. (reader.Parameters ?? []).Where(value => value.Id is not (ProceduralGeometryGraph.PointSetIndex or ProceduralGeometryGraph.Follows)),
+                new NodeParameterSnapshot(ProceduralGeometryGraph.PointSetIndex, "float", JsonSerializer.SerializeToElement((double)index)),
+                .. sweep && table.Sets[index].CurveSlot is not null
+                    ? new[] { new NodeParameterSnapshot(ProceduralGeometryGraph.Follows, "bool", JsonSerializer.SerializeToElement(true)) } : []]
         };
     }
 

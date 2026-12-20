@@ -16,6 +16,9 @@ public sealed record GeometrySweep
     public string PointSet { get; init; } = "";
     /// <summary>Its index in the table of the scope, once the compiler has bound it (GeometryPointSetBinding).</summary>
     public int PointSetIndex { get; init; } = -1;
+    private readonly bool _follows;
+    /// <summary>The spline belongs to the game, which can move it while the model plays. Set when the compiler has bound it.</summary>
+    public bool Follows { get => _follows && Path == PointSetPath; init => _follows = value; }
     public float Length { get; init; } = 1;
     /// <summary>Of the circle, or of the helix at its start.</summary>
     public float PathRadius { get; init; } = .5f;
@@ -67,12 +70,6 @@ public sealed record GeometrySweep
             "a path that is longer than 0");
         Need(Start is >= 0 and <= 1 && End is >= 0 and <= 1, "Start and End from 0 to 1");
         if (Start >= End) throw new InvalidDataException(FormattableString.Invariant($"'{name}' has Start {Start} and End {End}: End must be larger."));
-    }
-
-    internal void CheckWires(string name, uint wired)
-    {
-        if (Tile && (wired & StartAndEnd) != 0)
-            throw new InvalidDataException($"'{name}' repeats its texture along the path, so Start and End cannot have a wire. Use Stretch, or remove the wire.");
     }
 
     /// <summary>The last ring is the first one (meetingShift in GeometryPlanSweep.cpp).</summary>

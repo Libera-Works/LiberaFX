@@ -29,11 +29,13 @@ auto validSweep(const SweepRule& rule) -> bool
 {
     const auto fixedPart = (rule.animated & 2u) == 0;
     const auto given = rule.path == SweepPath::Given;
-    return rule.path <= SweepPath::Given && rule.slot < (given ? kLbMaxGeometryPointSets : 1) && rule.closed <= (given ? 1u : 0u) &&
+    const auto outside = given ? 1u : 0u;
+    return rule.path <= SweepPath::Given && rule.slot < (given ? kLbMaxGeometryPointSets : 1) && rule.closed <= outside &&
+        rule.moving <= outside &&
         rule.section <= SweepSection::Strip &&
         rule.segments >= 1 && rule.segments <= kLbMaxSweepSegments && rule.sides <= kLbMaxSweepSides &&
         rule.sides >= (rule.section == SweepSection::Round ? 3u : 1u) &&
-        rule.capped <= 1 && rule.tile <= 1 && rule.animated <= 3 && (rule.tile == 0 || fixedPart) &&
+        rule.capped <= 1 && rule.tile <= 1 && rule.animated <= 3 &&
         inRange(&rule.length, 1, 0, 10000) && inRange(rule.pathRadius, 2, 0, 10000) && inRange(&rule.turns, 1, -64, 64) &&
         rule.sweepDegrees > 0 && rule.sweepDegrees <= 360 && rule.tileLength > 0 && rule.tileLength <= 10000 &&
         inRange(rule.values, 4, -model::kLbMaximumCoordinate, model::kLbMaximumCoordinate) &&
@@ -103,13 +105,13 @@ auto sweepCounts(const SweepRule& rule) -> model::MeshCounts
 static auto segmentsOfPath(const SweepRule& rule) -> std::uint32_t
 {
     const auto turns = rule.path == SweepPath::Circle ? 1.0f : rule.turns;
-    return rule.path == SweepPath::Line ? 1 :
+    return rule.path == SweepPath::Line || rule.path == SweepPath::Given ? 1 :
         std::max(1u, static_cast<std::uint32_t>(std::ceil(std::abs(turns) * kLbSweepTurnKnots)));
 }
 
 auto sweepPathBytes(const SweepRule& rule) -> std::uint64_t
 {
-    if (rule.path == SweepPath::Given)
+    if (rule.path == SweepPath::Given && rule.moving == 0)
     {
         return sizeof(point_set::PointSet) + 64; // the Point Set owns its curve
     }
@@ -125,11 +127,12 @@ static auto knotsOf(const SweepRule& rule) -> std::vector<point_set::CurveKnot>
     auto still = point_set::CurveKnot{};
     std::fill_n(still.scale, 3, 1.0f);
     auto knots = std::vector<point_set::CurveKnot>(rule.path == SweepPath::Circle ? segments : segments + 1, still);
-    if (rule.path == SweepPath::Line)
+    if (rule.path == SweepPath::Line || rule.path == SweepPath::Given)
     {
-        knots[0].leave[1] = rule.length / 3;
-        knots[1].arrive[1] = -rule.length / 3;
-        knots[1].position[1] = rule.length;
+        const auto length = rule.path == SweepPath::Line ? rule.length : 1.0f; // a moving curve: until the first evaluate
+        knots[0].leave[1] = length / 3;
+        knots[1].arrive[1] = -length / 3;
+        knots[1].position[1] = length;
         knots[0].up[2] = knots[1].up[2] = 1; // a Strip faces +Z, as the Plane shape does
         return knots;
     }
@@ -226,10 +229,16 @@ static auto sweepTopology(const SweepRule& rule, std::vector<Uv>& uvs, double vP
     return out;
 }
 
-auto buildSweep(const SweepRule& rule, const GivenPoints& given, Mesh& mesh) -> Result
+auto sweepRepeats(const SweepRule& rule, const point_set::PointSet& path) -> double
 {
-    auto path = given.curve;
-    if (rule.path != SweepPath::Given)
+    const auto start = std::clamp(double{rule.values[2]}, 0.0, 1.0), end = std::clamp(double{rule.values[3]}, 0.0, 1.0);
+    return std::max(end - start, 0.0) * path.area() / rule.tileLength;
+}
+
+auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t step, Mesh& mesh) -> Result
+{
+    auto path = std::shared_ptr<const point_set::PointSet>{given.curve};
+    if (!path)
     {
         const auto knots = knotsOf(rule);
         auto made = std::make_shared<point_set::PointSet>();
@@ -242,8 +251,14 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, Mesh& mesh) -> 
         path = std::move(made);
     }
     auto uvs = std::vector<Uv>{};
-    mesh.topology = sweepTopology(rule, uvs, rule.tile == 0 ? 1.0 :
-        (double{rule.values[3]} - rule.values[2]) * path->area() / rule.tileLength);
+    const auto changes = rule.tile != 0 && (rule.moving != 0 || (rule.animated & 2u) != 0);
+    mesh.topology = sweepTopology(rule, uvs, rule.tile == 0 || changes ? 1.0 : sweepRepeats(rule, *path));
+    if (changes)
+    {
+        auto repeats = std::vector<std::uint8_t>(uvs.size()); // not the caps, which come last
+        std::fill_n(repeats.begin(), (rule.segments + 1) * (rule.sides + 1), static_cast<std::uint8_t>(step + 1));
+        mesh.repeats = std::make_shared<const std::vector<std::uint8_t>>(std::move(repeats));
+    }
     mesh.uvs = std::make_shared<const std::vector<Uv>>(std::move(uvs));
     mesh.path = std::move(path);
     return Result::Ok;

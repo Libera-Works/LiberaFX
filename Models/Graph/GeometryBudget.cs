@@ -32,7 +32,6 @@ public static class GeometryBudget
             }
             else if (row.Sweep is { } sweep)
             {
-                sweep.CheckWires(row.Name, wired(row.Id));
                 counts[index] = Sweep(sweep, sweep.Animated(wired(row.Id)));
             }
             else if (row.Copies is { } copies) // how many points a Point Set has is known when the model is built
@@ -58,7 +57,7 @@ public static class GeometryBudget
         {
             var row = rows[index];
             changes[index] = row.Inputs.Any(input => changes[input]) || row.Shape?.AnimatedBase == true ||
-                row.Sweep is not null && wired(row.Id) != 0 ||
+                row.Sweep is { } sweep && (sweep.Follows || wired(row.Id) != 0) ||
                 row.Modifier is { } modifier && Enabled(modifier) && (Changes(modifier) || wired(row.Id) != 0);
         }
         return changes;

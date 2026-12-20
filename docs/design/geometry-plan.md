@@ -104,6 +104,8 @@ A step without an input: it makes a mesh from a path and a section ([the design]
   Sets. The plan keeps that curve set, and its instances share it. With the path `Given` the caller
   hands over the curve set itself (`Points::curve`, by `slot`), for example a spline Point Set, and says in `closed` whether its ends meet. A
   missing set, a set without a curve or another `closed` is `Problem::Points`.
+- **`moving`** (only with `Given`): `Instance::evaluate` takes the curve set too. Without one it keeps the last; before the first one it is
+  `Problem::Points`. The plan does not keep or compare such a curve, so instances with different curves share it. `closed` stays as it was built.
 - **The rings** are Segments + 1, at equal distances over the part from `start` to `end`. The radius and the twist of a ring are the number of the
   step times its curve at that place of the whole path: 65 samples with straight lines between them.
 - **`animated`** says what a connected input changes: bit 0 the radius and the twist, bit 1 `start` and `end`. Its block is `radius, twist,
@@ -113,7 +115,8 @@ A step without an input: it makes a mesh from a path and a section ([the design]
   on, the twist curve must also have equal ends, because the twist can become any number. Only the numbers of the step decide it, so
   the index list never changes.
 - **The pivot** is the origin of the path's coordinates.
-- `tile` with bit 1 is refused: V would change while playing.
+- **`tile`**: V runs from 0 to 1 in the steps, and every vertex keeps the step of its Sweep. The last step multiplies V by the length
+  that is drawn, divided by `tileLength`. So V follows a length that changes, and a group by UV sees 0 to 1.
 
 ## The packet
 
@@ -127,7 +130,7 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Shape | the 20 words of `LiberaProceduralModelDescriptor` |
 | + Modifier | the 24 words of `LiberaProceduralModelModifier` |
 | + Group | the 18 words of `GroupRule` |
-| + Sweep | the 149 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there |
+| + Sweep | the 150 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there |
 | + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
 
 The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The

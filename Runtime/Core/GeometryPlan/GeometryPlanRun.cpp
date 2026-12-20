@@ -254,7 +254,7 @@ static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)
     }
     if (n.run.step.operation == Operation::Sweep)
     {
-        runSweep(n.run.step.sweep, *n.mesh.path, out);
+        runSweep(n.run.step.sweep, n.run.given->curve ? *n.run.given->curve : *n.mesh.path, out);
         return;
     }
     switch (n.node.mapping)
@@ -416,7 +416,7 @@ static void testElements(const NodeRun& n, std::uint32_t count)
 {
     const auto& rule = n.run.step.rule;
     const auto& topology = *n.input.topology;
-    const auto& uvs = *n.input.uvs;
+    const auto& uvs = *n.input.uvs; // V of a Sweep whose repeats change is 0 to 1 over the drawn part
     auto& scratch = n.run.scratch;
     const auto* positions = n.in.positions;
     const auto* flips = n.in.flips;
@@ -663,13 +663,21 @@ struct VertexColumns {
     }
 };
 
-void publish(const Layout& layout, const Mesh& mesh, const Values& values, bool indices, Scratch& scratch, Published& out)
+void publish(const Layout& layout, const Mesh& mesh, const Values& values, const Repeats& repeats, bool indices, Scratch& scratch,
+    Published& out)
 {
     const auto& topology = *mesh.topology;
     const auto* flips = values.flips;
     const auto reversed = [=](std::size_t triangle) { return flips != nullptr && flips[triangle] != 0; };
     model::rebuildNormalsOf(topology, scratch.sums, layout.tangents,
         VertexColumns{{values.positions, mesh.uvs->data(), nullptr}, out.vertices.data()}, reversed);
+    // The frames above are right with V from 0 to 1 too: a longer V does not turn them.
+    for (auto i = std::size_t{}; mesh.repeats && i < out.vertices.size(); ++i)
+    {
+        const auto from = (*mesh.repeats)[i];
+        const auto v = static_cast<float>((*mesh.uvs)[i][1] * (from != 0 ? repeats[from - 1] : 1.0));
+        out.vertices[i].uv[1] = out.vertices[i].uv2[1] = v;
+    }
     for (auto triangle = std::size_t{}; indices && triangle < topology.triangles(); ++triangle)
     {
         const auto* corners = topology.indices.data() + triangle * 3;

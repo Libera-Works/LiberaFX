@@ -53,6 +53,9 @@ using Uv = model::Uv;
 struct Mesh {
     std::shared_ptr<const model::Topology> topology;
     std::shared_ptr<const std::vector<Uv>> uvs;
+    // A Sweep that tiles a length that changes has V from 0 to 1 in `uvs`. For each vertex 0, or 1 + the Sweep step whose
+    // number of repeats multiplies V when the result is published. Null: none.
+    std::shared_ptr<const std::vector<std::uint8_t>> repeats;
     model::Stage stage;                           // Split and Shell: the edges
     std::vector<std::uint32_t> points, triangles; // Listed; Copy to Points: the first vertex of each place of input 1
     std::vector<model::SourceSample> samples;     // Shape
@@ -71,7 +74,7 @@ struct Values {
 // Points from outside, in the order of the Point Set.
 struct GivenPoints {
     std::vector<model::Vec3> positions, normals;
-    std::shared_ptr<const point_set::PointSet> curve; // of a Sweep, instead
+    std::shared_ptr<point_set::PointSet> curve; // of a Sweep, instead
 };
 
 struct Buffers {
@@ -107,7 +110,7 @@ struct PlanData {
     std::vector<Mesh> meshes; // a node
     std::vector<Buffers> buffers;
     std::vector<Values> values; // at time 0
-    std::vector<GivenPoints> given; // a node; moving ones stand at the origin
+    std::vector<GivenPoints> given; // a node; moving ones stand at the origin, a moving curve is missing
     Published initial;
     std::uint64_t id = 0, bytes = 0;
 };
@@ -133,12 +136,9 @@ struct InstanceData {
 
 auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits, Layout& layout, Failure& failure) -> Result;
 auto validParameters(const Step& step) -> bool;
-// The step takes points from outside: those that move, or those that do not.
+// The step takes points, or the curve of a Sweep, from outside: those that move, or those that do not.
 auto takesPoints(const Step& step, bool moving) -> bool;
-inline auto takesCurve(const Step& step) -> bool
-{
-    return step.operation == Operation::Sweep && step.sweep.path == SweepPath::Given;
-}
+auto takesCurve(const Step& step, bool moving) -> bool;
 // The step moves by itself as time goes on.
 auto readsTime(const Step& step) -> bool;
 
@@ -164,12 +164,16 @@ auto sourcePivot(const Step& step, const Mesh& mesh, const model::Bounds& bounds
 auto validSweep(const SweepRule& rule) -> bool;
 auto sweepCounts(const SweepRule& rule) -> model::MeshCounts;
 auto sweepPathBytes(const SweepRule& rule) -> std::uint64_t;
-auto buildSweep(const SweepRule& rule, const GivenPoints& given, Mesh& mesh) -> Result;
+auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t step, Mesh& mesh) -> Result;
+// The length of the part that is drawn, in repeats of the texture.
+auto sweepRepeats(const SweepRule& rule, const point_set::PointSet& path) -> double;
 void runSweep(const SweepRule& rule, const point_set::PointSet& path, std::vector<model::Vec3>& out);
 
 void allocateScratch(const Layout& layout, Scratch& scratch);
 void publishFixed(const Mesh& mesh, Published& out); // UVs and colour
-void publish(const Layout& layout, const Mesh& mesh, const Values& values, bool indices, Scratch& scratch, Published& out);
+using Repeats = std::array<double, kLbMaxGeometrySteps>; // by step
+void publish(const Layout& layout, const Mesh& mesh, const Values& values, const Repeats& repeats, bool indices, Scratch& scratch,
+    Published& out);
 
 // Bit s of `mask` for s = 0..15.
 inline auto has(std::uint32_t mask, std::uint32_t group) -> bool { return (mask >> group & 1u) != 0; }

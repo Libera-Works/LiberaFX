@@ -53,7 +53,7 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
         {
             const auto& t = *mesh.topology;
             bytes += (t.indices.size() + t.welds.size() + t.normalGroups.size()) * 4 +
-                vectorBytes(*mesh.uvs) + vectorBytes(mesh.stage.edges) + vectorBytes(mesh.stage.edgeTriangles) +
+                vectorBytes(*mesh.uvs) + (mesh.repeats ? vectorBytes(*mesh.repeats) : 0) + vectorBytes(mesh.stage.edges) + vectorBytes(mesh.stage.edgeTriangles) +
                 vectorBytes(mesh.points) + vectorBytes(mesh.triangles) + mesh.samples.size() * sizeof(model::SourceSample);
         }
     }
@@ -64,7 +64,7 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
 struct PointSets {
     const Points* sets;
     std::uint32_t count;
-    static auto slotOf(const Step& step) -> std::uint32_t { return takesCurve(step) ? step.sweep.slot : step.copies.slot; }
+    static auto slotOf(const Step& step) -> std::uint32_t { return step.operation == Operation::Sweep ? step.sweep.slot : step.copies.slot; }
     auto of(const Step& step) const -> const Points& { return sets[slotOf(step)]; }
 };
 
@@ -78,10 +78,10 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
 {
     for (auto i = 0u; i < count; ++i)
     {
-        if (!moving && takesCurve(steps[i]))
+        if (takesCurve(steps[i], moving))
         {
             const auto* curve = points.sets != nullptr && steps[i].sweep.slot < points.count ? points.of(steps[i]).curve : nullptr;
-            if (curve == nullptr || !curve->curve() || curve->curveClosed() != (steps[i].sweep.closed != 0))
+            if (curve == nullptr || !curve->curve() || (!moving && curve->curveClosed() != (steps[i].sweep.closed != 0)))
             {
                 failure = {Problem::Points, i};
                 return Result::InvalidArgument;
@@ -133,6 +133,22 @@ static void copyPoints(const Points& points, GivenPoints& out)
     }
 }
 
+// How often each Sweep step repeats its texture now, for Mesh::repeats. `moving` holds the curves of now.
+static auto repeatsOf(const PlanData& plan, const Step* steps, const std::vector<GivenPoints>& moving) -> Repeats
+{
+    auto out = Repeats{};
+    for (auto i = std::size_t{}; i < plan.layout.nodes.size(); ++i)
+    {
+        const auto& node = plan.layout.nodes[i];
+        if (node.used && plan.meshes[i].repeats && steps[node.step].operation == Operation::Sweep)
+        {
+            const auto& curve = i < moving.size() ? moving[i].curve : nullptr;
+            out[node.step] = sweepRepeats(steps[node.step].sweep, curve ? *curve : *plan.meshes[i].path);
+        }
+    }
+    return out;
+}
+
 static auto failureOf(Result status, std::uint32_t step) -> Failure
 {
     return {status == Result::NonFinite ? Problem::NotFinite : Problem::Parameters, step};
@@ -179,9 +195,9 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
                 copyPoints(points.of(step), given);
             }
         }
-        if (takesCurve(step))
+        if (takesCurve(step, false))
         {
-            plan->given[i].curve = std::make_shared<const point_set::PointSet>(*points.of(step).curve);
+            plan->given[i].curve = std::make_shared<point_set::PointSet>(*points.of(step).curve);
         }
         const auto built = buildMesh(*plan, i, step, scratch, plan->meshes[i]);
         if (built != Result::Ok)
@@ -200,7 +216,8 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         }
     }
     publishFixed(plan->meshes[layout.result], plan->initial);
-    publish(layout, plan->meshes[layout.result], plan->values[layout.result], true, scratch, plan->initial);
+    publish(layout, plan->meshes[layout.result], plan->values[layout.result], repeatsOf(*plan, steps, plan->given), true,
+        scratch, plan->initial);
     plan->initial.pivot = plan->values[layout.result].pivot;
     for (auto i = std::size_t{}; i < nodes; ++i)
     {
@@ -256,7 +273,7 @@ static auto holdsPoints(const PlanData& plan, const PointSets& points) -> bool
         {
             return false;
         }
-        if (node.used && takesCurve(step) && plan.given[i].curve->geometry() != points.of(step).curve->geometry())
+        if (node.used && takesCurve(step, false) && plan.given[i].curve->geometry() != points.of(step).curve->geometry())
         {
             return false;
         }
@@ -378,6 +395,11 @@ static void allocateInstance(InstanceData& data)
             data.given[i] = plan.given[i];
             data.waitsForPoints = true;
         }
+        if (takesCurve(plan.steps[node.step], true))
+        {
+            data.given[i].curve = std::make_shared<point_set::PointSet>(); // its own: evaluate writes into it
+            data.waitsForPoints = true;
+        }
         const auto& topology = *plan.meshes[i].topology;
         const auto triangles = topology.triangles();
         data.buffers[i].positions.resize(node.writesPositions && node.changesPositions ? topology.vertexCount : 0);
@@ -475,6 +497,11 @@ static void takePoints(InstanceData& data, const PointSets& points, std::uint64_
             copyPoints(points.of(step), data.given[i]);
             dirty |= std::uint64_t{1} << node.step;
         }
+        if (node.used && takesCurve(step, true) && data.given[i].curve->geometry() != points.of(step).curve->geometry())
+        {
+            *data.given[i].curve = *points.of(step).curve;
+            dirty |= std::uint64_t{1} << node.step;
+        }
     }
     data.waitsForPoints = false;
 }
@@ -491,7 +518,7 @@ static auto runChanging(InstanceData& data, const Step* steps, double time, std:
         }
         const auto run = Run{plan, steps[node.step], data.rebuild ? nullptr : &data.steps[node.step], time,
             (dirty >> node.step & 1u) != 0, false, data.values.data(), data.changes.data(),
-            takesPoints(steps[node.step], true) ? &data.given[i] : &plan.given[i], data.scratch};
+            takesPoints(steps[node.step], true) || takesCurve(steps[node.step], true) ? &data.given[i] : &plan.given[i], data.scratch};
         const auto status = runNode(run, i, data.buffers[i], data.values[i], data.changes[i]);
         if (status != Result::Ok)
         {
@@ -503,14 +530,15 @@ static auto runChanging(InstanceData& data, const Step* steps, double time, std:
     return Result::Ok;
 }
 
-static auto publishChanges(InstanceData& data, const Changes& moved) -> std::uint32_t
+static auto publishChanges(InstanceData& data, const Step* steps, const Changes& moved) -> std::uint32_t
 {
     const auto& layout = data.plan->layout;
     const auto& values = data.values[layout.result];
     auto changed = std::uint32_t{};
     if (moved.positions || moved.flips)
     {
-        publish(layout, data.plan->meshes[layout.result], values, moved.flips, data.scratch, data.published);
+        publish(layout, data.plan->meshes[layout.result], values, repeatsOf(*data.plan, steps, data.given), moved.flips,
+            data.scratch, data.published);
         data.ownGeometry = true;
         ++data.vertexRevision;
         data.indexRevision += moved.flips ? 1 : 0;
@@ -577,7 +605,7 @@ static auto evaluateSteps(InstanceData& data, const Step* steps, double time, co
             moved.flips = result.changesFlips;
             moved.groups = result.changingGroups;
         }
-        published = publishChanges(data, moved);
+        published = publishChanges(data, steps, moved);
         published |= std::memcmp(&pivot, &data.published.pivot, sizeof(pivot)) != 0 ? LIBERA_PROCEDURAL_CHANGED_PIVOT : 0;
         data.published.pivot = pivot;
         data.rebuild = false;

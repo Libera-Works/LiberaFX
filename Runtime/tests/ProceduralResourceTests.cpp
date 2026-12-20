@@ -566,10 +566,34 @@ static void sweepAlongAPointSet()
     LIBERAFX_CHECK(waiting.view(view) == LIBERA_OK && view.vertexCount == 0);
     auto knots = std::vector<point_set::CurveKnot>(3);
     knots[1].position[0] = knots[2].position[0] = knots[2].position[2] = 1;
+    for (auto& knot : knots)
+    {
+        std::fill_n(knot.scale, 3, 1.0f);
+    }
     LIBERAFX_CHECK(set.configureCurve(knots.data(), 3, point_set::CurveType::CatmullRom, true) == Result::Ok);
     LIBERAFX_CHECK(waiting.update({}, .1, dirty, points) == LIBERA_OK && dirty && waiting.view(view) == LIBERA_OK);
     validGeometry(view);
     LIBERAFX_CHECK(view.vertexCount == 33 * 13);
+    // This one stands still: a curve that comes later changes nothing. A moving one follows, and stays when the game has none.
+    const auto heightOf = [&](Resource& resource)
+    {
+        LIBERAFX_CHECK(resource.update({}, .2, dirty, points) == LIBERA_OK && resource.view(view) == LIBERA_OK);
+        return view.boundsMax[1];
+    };
+    definition.steps[0].sweep.moving = 1;
+    auto following = Resource(definition);
+    LIBERAFX_CHECK(following.initialize() == LIBERA_OK && std::abs(heightOf(following) - .1f) < .01f && dirty);
+    heightOf(following);
+    LIBERAFX_CHECK(!dirty);
+    for (auto& knot : knots)
+    {
+        knot.position[1] = 5;
+    }
+    LIBERAFX_CHECK(set.configureCurve(knots.data(), 3, point_set::CurveType::CatmullRom, true) == Result::Ok);
+    LIBERAFX_CHECK(heightOf(waiting) < 1 && !dirty && heightOf(following) > 5 && dirty);
+    set = {};
+    LIBERAFX_CHECK(heightOf(following) > 5 && !dirty);
+    definition.steps[0].sweep.moving = 0;
     // A Point Set that is no spline: nothing is drawn, and one message.
     LIBERAFX_CHECK(set.configure(view) == Result::Ok);
     auto wrong = Resource(definition);

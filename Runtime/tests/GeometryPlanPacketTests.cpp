@@ -101,6 +101,7 @@ static auto expected() -> std::vector<Step>
     }
     steps[7].sweep.path = SweepPath::Given;
     steps[7].sweep.slot = 5;
+    steps[7].sweep.moving = 1;
     steps[7].sweep.tile = 1;
     steps[8].operation = Operation::CopyToPoints;
     steps[8].inputCount = 1;
@@ -198,17 +199,16 @@ static void wrongSteps()
 {
     const auto group = std::size_t{28}, modifier = group + 23; // words: the header 4, the shape 24, the Group step 23
     const auto copies = fixture().size() - 15;                 // the numbers of the last step
-    const auto tiled = fixture().size() - 20 - 149, sweep = tiled - 4 - 149; // the numbers of the two Sweep steps
-    for (const auto field : {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u})
+    const auto tiled = fixture().size() - 20 - 150, sweep = tiled - 4 - 150; // the numbers of the two Sweep steps
+    for (const auto field : {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u})
     {
         refused(changed(sweep + field, 0xffffffffu), Problem::Parameters);
     }
-    for (const auto field : {9u, 10u, 11u, 12u, 13u, 14u, 15u, 18u, 19u, 83u, 84u, 148u})
+    for (const auto field : {10u, 11u, 12u, 13u, 14u, 15u, 16u, 19u, 20u, 84u, 85u, 149u})
     {
         refused(changed(sweep + field, 0x7fc00000u), Problem::Parameters);
         refused(changed(sweep + field, 0xff800000u), Problem::Parameters);
     }
-    refused(changed(sweep + 5, 1), Problem::Parameters); // a changing part with Tile
     refused(changed(4, 7), Problem::Packet);
     refused(changed(5, 9), Problem::Order);
     refused(changed(5, 0xffffffffu), Problem::Order);

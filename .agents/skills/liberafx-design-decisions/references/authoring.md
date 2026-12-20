@@ -23,8 +23,8 @@
   - The path is chosen on the Sweep itself: line, circle, helix or spline. No separate Path node (*why:* simple cases stay one card and need no new wire type).
   - Sections: round with N sides, and a flat strip. A drawn outline can follow.
   - One curve for the radius and one for the twist along the path (*why:* two numbers give only a cone).
-  - The curves belong to the whole path, not to the part that is drawn. The pivot is the origin of the path's coordinates (*why:* a modifier after a helix works around its axis). *Tile* with a wired Start or End is an error until the changing UV column exists.
-  - It follows an Engine Spline that the game moves, with at most 16,384 vertices. Copy to Points does not follow: there the number of points can change.
+  - The curves belong to the whole path, not to the part that is drawn. The pivot is the origin of the path's coordinates (*why:* a modifier after a helix works around its axis).
+  - It follows an Engine Spline that the game moves, with at most 16,384 vertices. Copy to Points does not follow: there the number of points can change. When the game takes the spline away the last shape stays. Whether the two ends join is fixed by the first spline (*why:* the index list never changes).
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).
 - **A Procedural Model on the points of a Point Set** (#192; 2026-12-20; `docs/design/procedural-nodes.md` "The first geometry graph"): built at the first update that has the points, empty until then, one message with both names, never an error. The points are read once. Such a model is not shared between effects, and it cannot be the source of a Point Set (*why:* no circle can be made, and nothing has to follow).
 

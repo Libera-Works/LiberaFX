@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace liberafx::godot_adapter {
 class ProceduralPackageRenderer final
@@ -36,6 +37,10 @@ public:
     // with equal materials (#300); it gets the time to write there.
     auto bindMaterial(const std::uint8_t* container, std::uint64_t instance,
         const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material, float* particleTime = nullptr) const -> bool;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    // #192: the meshes of all Procedural Models that play, as they are drawn. A Direct Draw has no node to find them by.
+    auto testModelMeshes() const -> std::vector<godot::Ref<godot::Mesh>>;
+#endif
     // Tests set it false to compare with the time as a material parameter.
     static inline bool timePerParticle = true;
 private:

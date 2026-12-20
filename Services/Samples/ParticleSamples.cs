@@ -21,7 +21,7 @@ public static partial class ParticleSamples
             "CpuEventFireworks", "CpuEventRainSplash", "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats, GpuStandardModules,
-            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName];
+            ElementHitsName, BulletHellName, PetalsName, TornadoName, VineName, SplineBeamName];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
 
@@ -76,6 +76,7 @@ public static partial class ParticleSamples
         if (name == PetalsName) return Petals();
         if (name == TornadoName) return Tornado();
         if (name == VineName) return Vine();
+        if (name == SplineBeamName) return SplineBeam();
         if (name == SharedChandelierName) return SharedChandelier();
         if (name == SharedChainsName) return SharedChains();
         if (name is "CpuEventFireworks" or "CpuEventRainSplash") return EventPointsSample(name);

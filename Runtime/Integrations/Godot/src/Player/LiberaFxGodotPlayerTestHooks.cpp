@@ -27,6 +27,18 @@ Dictionary LiberaEffectPlayer::_test_span_times()
     return out;
 }
 
+godot::Array LiberaEffectPlayer::_test_read_model_vertices()
+{
+    auto out = godot::Array{};
+    const auto* procedural = playback_ && playback_->renderer ? playback_->renderer->testProcedural() : nullptr;
+    if (!procedural) return out;
+    for (const auto& mesh : procedural->testModelMeshes())
+    {
+        if (mesh.is_valid() && mesh->get_surface_count() != 0) out.append(mesh->surface_get_arrays(0)[godot::Mesh::ARRAY_VERTEX]);
+    }
+    return out;
+}
+
 int LiberaEffectPlayer::_test_break_clock()
 {
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);

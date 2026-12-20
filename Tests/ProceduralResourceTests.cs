@@ -415,9 +415,31 @@ internal static class ProceduralResourceTests
         return gpu with { Nodes = [.. gpu.Nodes.Select(n => n.Id == made.Id ? made : n), GraphLayers.Find(ParticleSamples.Create("CpuCurveRibbon"), GraphLayer.Attribute)!] };
     }
 
+    // #192: the spline that the engine tests give DirectSplineBeam, and move: position, arrive and leave of each knot in metres.
+    // It is flat, so that the frames need no up direction, which each engine gives in its own way.
+    private static readonly float[][] BeamKnots =
+    [
+        [-1.5f, .5f, -.5f, -.25f, 0, 0, .25f, 0, .5f],
+        [-.5f, .5f, .75f, -.5f, 0, 0, .5f, 0, 0],
+        [.5f, .5f, -.25f, -.25f, 0, .5f, .25f, 0, -.5f],
+        [1.5f, .5f, .5f, -.25f, 0, -.5f, .25f, 0, 0]
+    ];
+
+    // Before it moves the spline is flat on z = 0, and half a metre higher.
+    private static void WriteMoved(string directory, string name, byte[] package, byte[] render)
+    {
+        static float[] Knots(Func<float[], float[]> place) => [.. BeamKnots.SelectMany(knot => (float[])[.. place(knot), .. knot[3..], 0, 0, 0, 0, 1, 1, 1])];
+        var vertices = ProceduralModelPlayback.Vertices(package, render, 0, ParticleSamples.SplineBeamSlot,
+            [Knots(knot => [knot[0], knot[1] + .5f, 0]), Knots(knot => knot[..3])]);
+        Write(Path.Combine(directory, name + ".vertices.txt"), vertices);
+        Write(Path.Combine(directory, name + ".knots.txt"), BeamKnots);
+    }
+
+    private static void Write(string path, float[][] rows) =>
+        File.WriteAllLines(path, rows.Select(row => string.Join(' ', row.Select(value => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))));
+
     private static void WriteVertices(string path, byte[] package, byte[] render, int model) =>
-        File.WriteAllLines(path, ProceduralModelPlayback.Vertices(package, render, model)
-            .Select(at => FormattableString.Invariant($"{at[0]:R} {at[1]:R} {at[2]:R}")));
+        Write(path, ProceduralModelPlayback.Vertices(package, render, model));
 
     // The index and the name of each Point Set go with the model; sets that a model cannot read say why.
     private static void ModelsOfPointSets()
@@ -447,6 +469,11 @@ internal static class ProceduralResourceTests
                 [new("path", "string", JsonSerializer.SerializeToElement("pointSet")), new("pointSet", "string", JsonSerializer.SerializeToElement("Places"))] })] } })] };
         Require(Error(Along(good)) == "'Tube' cannot use the Point Set 'Places' as its path: it is not a spline.", Error(Along(good)));
         SpawnableGroupPackage.Compile(Along(SplinePetals()));
+        // Only the spline of the game moves: that Sweep has the lower limits.
+        static GraphSnapshot Fine(GraphSnapshot effect) => effect with { Nodes = [.. effect.Nodes.Select(n => !ProceduralGraph.IsModel(n.Kind) ? n : n with { ChildGraph = n.ChildGraph! with {
+            Nodes = [.. n.ChildGraph!.Nodes.Select(c => c.Kind.Value != ProceduralGeometryGraph.SweepKind ? c : c with { Parameters = [.. c.Parameters!.Where(value => value.Id is not ("segments" or "sides")),
+                new("segments", "int", JsonSerializer.SerializeToElement(256)), new("sides", "int", JsonSerializer.SerializeToElement(64))] })] } })] };
+        Require(Error(Fine(ParticleSamples.Create(ParticleSamples.SplineBeamName))).Contains("a model that changes while playing can have 16,384", StringComparison.Ordinal), "The limit of a moving spline.");
         // The source of a Point Set cannot be a model that changes, or one that reads a Point Set itself.
         GraphSnapshot Source(Func<GraphSnapshot, GraphSnapshot> edit) => good with { Nodes = [.. good.Nodes.Select(n => n.Kind != GraphLayers.AttributeKind ? n :
             n with { ChildGraph = n.ChildGraph! with { Nodes = [.. n.ChildGraph!.Nodes.Select(m => ProceduralGraph.IsModel(m.Kind) ? m with { ChildGraph = edit(m.ChildGraph!) } : m)] } })] };
@@ -462,10 +489,10 @@ internal static class ProceduralResourceTests
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use a new isolated absolute fixture directory.");
         Directory.CreateDirectory(directory);
-        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "Vine", "SweepShapes" })
+        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "Vine", "SweepShapes", "SplineBeam" })
         {
             var shapes = default(GraphNodeSnapshot);
-            var snapshot = name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
+            var snapshot = name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "SplineBeam" ? ParticleSamples.Create(ParticleSamples.SplineBeamName) : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
                 ProceduralSamples.Create(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
             if (name is "FixedModel" or "ConnectedModel") snapshot = Reshaped(snapshot, connected: name == "ConnectedModel");
             if (name == "ModelOnly")
@@ -496,6 +523,7 @@ internal static class ProceduralResourceTests
             }
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (shapes is not null) WriteVertices(Path.Combine(directory, name + ".vertices.txt"), bytes, package.RootRenderConfiguration, 0);
+            if (name == "SplineBeam") WriteMoved(directory, name, bytes, package.RootRenderConfiguration);
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), bytes);
             File.WriteAllBytes(Path.Combine(directory, name + ".render.json"), package.RootRenderConfiguration);
         }

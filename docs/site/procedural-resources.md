@@ -176,8 +176,7 @@ modifier, to Merge or to Copy to Points.
   the texture goes around the section.
 
 **Radius**, **Twist**, **Start** and **End** can be pins, so a beam can grow and a tornado can
-tighten while the effect plays. The curves stay as they are. With **Tile**, Start and End
-cannot have a wire.
+tighten while the effect plays. The curves stay as they are.
 
 * On a whole **Circle** or closed spline the last ring joins the first one, if the radius curve has the same value
   at both ends and the twist fits the section (a square: 90 degrees). If it
@@ -203,16 +202,25 @@ that the game gives.
 
 * The skin stays where the spline is. The up direction and the roll of the knots turn the
   section, and the scale of a knot multiplies the radius.
-* The spline is read once, when it is there. The model does not follow a spline that
-  changes later. Play the effect again to read it again.
 * The model draws nothing until the game has given the spline. The engine's log then has
   one message with the names of the model and the Point Set.
+* The skin follows an **Engine Spline**: move the spline or its knots while the effect plays,
+  and the skin moves too, also with a new number of knots. It costs nothing while the
+  spline rests. A model that follows can have 16,384 vertices, or 32,768 triangles.
+* When the game takes the spline away, the skin stays as it was last.
+* Whether the two ends join is decided by the first spline. If the game opens or closes the
+  spline later, play the effect again.
+* With **Texture along the path** set to **Tile**, one repeat keeps its length when the spline
+  gets longer.
 * Such a model cannot itself be the source of a Point Set. The local preview cannot show
   it: play the effect in an engine.
 
 The sample `DirectVine.lfxproj` has a **Procedural Spline** with the name Path. A Sweep makes
 the stem along it, and **Copy to Points** puts a leaf on each knot of the same Point Set.
 **Effect Age** drives the pin of **End**, so the vine grows.
+
+The sample `DirectSplineBeam.lfxproj` has an **Engine Spline** with the slot Path. Put a
+spline on the object that plays the effect: the beam appears on it and follows it.
 
 ## Play a sprite's flipbook in a Procedural Material
 

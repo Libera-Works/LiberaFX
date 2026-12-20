@@ -282,6 +282,8 @@ public:
     // #257: the span times (SpanTimes, ms summed over the frames since the last call) as process, world, complete,
     // render and frames; reading resets them.
     Dictionary _test_span_times();
+    // #192: the vertices of each Procedural Model that plays, as they are drawn (PackedVector3Array, the mesh's space).
+    godot::Array _test_read_model_vertices();
     // #290: moves the host's clock ahead, so every later advance fails (time may not go back).
     int _test_break_clock();
     // #268: compute shaders compiled and reused through the SPIR-V cache since the process started (compiles, hits).

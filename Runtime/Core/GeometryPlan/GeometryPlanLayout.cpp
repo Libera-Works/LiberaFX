@@ -14,7 +14,7 @@ static_assert(sizeof(CopyRule) == sizeof(CopyRule::source) + sizeof(CopyRule::sl
     "CopyRule has padding or a member that is not in this sum");
 static_assert(sizeof(SweepRule) == sizeof(SweepRule::path) + sizeof(SweepRule::section) + sizeof(SweepRule::segments) +
     sizeof(SweepRule::sides) + sizeof(SweepRule::capped) + sizeof(SweepRule::tile) + sizeof(SweepRule::animated) +
-    sizeof(SweepRule::slot) + sizeof(SweepRule::closed) +
+    sizeof(SweepRule::slot) + sizeof(SweepRule::closed) + sizeof(SweepRule::moving) +
     sizeof(SweepRule::length) + sizeof(SweepRule::pathRadius) + sizeof(SweepRule::turns) + sizeof(SweepRule::sweepDegrees) +
     sizeof(SweepRule::tileLength) + sizeof(SweepRule::values) + sizeof(SweepRule::radiusCurve) + sizeof(SweepRule::twistCurve),
     "SweepRule has padding or a member that is not in this sum");
@@ -64,6 +64,11 @@ auto takesPoints(const Step& step, bool moving) -> bool
 {
     return step.operation == Operation::CopyToPoints && step.copies.source == PointSource::Given &&
         (step.copies.moving != 0) == moving;
+}
+
+auto takesCurve(const Step& step, bool moving) -> bool
+{
+    return step.operation == Operation::Sweep && step.sweep.path == SweepPath::Given && (step.sweep.moving != 0) == moving;
 }
 
 auto validParameters(const Step& step) -> bool
@@ -261,7 +266,7 @@ static auto describe(const Step& step, const std::vector<Node>& nodes, Node& nod
         node.counts = sweepCounts(step.sweep);
         node.pivotShape = static_cast<std::uint32_t>(nodes.size());
         node.writesPositions = true;
-        node.changesPositions = step.sweep.animated != 0;
+        node.changesPositions = step.sweep.animated != 0 || step.sweep.moving != 0;
         return Problem::None;
     case Operation::Modifier:
         if ((node.groups & bit) != bit)
@@ -334,7 +339,7 @@ static void keepColumns(std::vector<Node>& nodes, std::uint32_t index)
 static auto meshBytes(const Node& node) -> std::uint64_t
 {
     const auto& c = node.counts;
-    const auto topologyAndUvs = c.triangles * 12 + c.vertices * 16;
+    const auto topologyAndUvs = c.triangles * 12 + c.vertices * 17; // with `repeats`, which few meshes have
     switch (node.mapping)
     {
     case Mapping::Same: return 0;

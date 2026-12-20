@@ -20,7 +20,9 @@ namespace LiberaFx.Unity.Editor
         // #192: a model on the points of a spline that the game adds after Play, drawn by the CPU and by the GPU.
         private static readonly string[] SplineSamples = { "SplinePetals", "GpuSplinePetals" };
         // #192: five Sweeps in one model; the mesh has the vertices of Core.
-        private const string SweepSample = "SweepShapes";
+        // SplineBeam is one Sweep that follows a spline, which moves while it plays.
+        private static readonly string[] SweepSamples = { "SweepShapes", SplineBeam };
+        private const string SplineBeam = "SplineBeam";
         private static void Require(bool condition, string message)
         {
             if (!condition) throw new InvalidOperationException(message);
@@ -43,7 +45,7 @@ namespace LiberaFx.Unity.Editor
                 Require(shader && !ShaderUtil.ShaderHasError(shader), "Procedural draw shader failed.");
                 LiberaFxProceduralCacheVerification.Run();
                 Directory.CreateDirectory("Assets/ProceduralFixtures");
-                foreach (var name in Samples.Concat(SplineSamples).Append(SweepSample))
+                foreach (var name in Samples.Concat(SplineSamples).Concat(SweepSamples))
                     File.Copy(Path.Combine(fixtures, name + ".lfxp"), "Assets/ProceduralFixtures/" + name + ".lfxp", true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 cameraObject = new GameObject("Procedural verification camera") { tag = "MainCamera" };
@@ -84,9 +86,12 @@ namespace LiberaFx.Unity.Editor
                     await AppearsWithItsPoints(owner, name, camera, target, image, output);
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;
                 }
-                owner = new GameObject("Procedural " + SweepSample) { layer = 8 };
-                await HasCoreVertices(owner, File.ReadAllLines(Path.Combine(fixtures, SweepSample + ".vertices.txt")), camera, target, image, output);
-                UnityEngine.Object.DestroyImmediate(owner); owner = null;
+                foreach (var name in SweepSamples)
+                {
+                    owner = new GameObject("Procedural " + name) { layer = 8 };
+                    await HasCoreVertices(owner, name, Path.Combine(fixtures, name), camera, target, image, output);
+                    UnityEngine.Object.DestroyImmediate(owner); owner = null;
+                }
                 LiberaFxProceduralCacheVerification.RunSharedShader(); // #272: after the captures (it adds textures)
                 File.WriteAllText(Path.Combine(output, "proof.txt"), "PASS: compiler-produced Slash/Shockwave/Beam packages; D3D11 compute, Model Draw, animated frames and stop disappearance.\n");
                 Debug.Log("LIBERAFX PROCEDURAL VERIFICATION PASS");
@@ -103,29 +108,47 @@ namespace LiberaFx.Unity.Editor
             }
         }
         // The mesh that is drawn has the vertices that Core gives in the editor, in the same order.
-        private static async Task HasCoreVertices(GameObject owner, string[] lines, Camera camera, RenderTexture target, Texture2D image, string output)
+        private static float[][] Numbers(string path) => File.ReadAllLines(path)
+            .Select(line => line.Split(' ').Select(part => float.Parse(part, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToArray();
+        private static async Task HasCoreVertices(GameObject owner, string name, string fixture, Camera camera, RenderTexture target, Texture2D image, string output)
         {
-            var wanted = lines.Select(line => line.Split(' ').Select(part => float.Parse(part, System.Globalization.CultureInfo.InvariantCulture)).ToArray())
-                .Select(at => new Vector3(at[0], at[1], at[2])).ToArray();
-            var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ProceduralFixtures/" + SweepSample + ".lfxp");
+            var wanted = Numbers(fixture + ".vertices.txt").Select(at => new Vector3(at[0], at[1], at[2])).ToArray();
+            var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
             Require(package, "Package importer did not produce a compiled asset.");
             owner.SetActive(false);
             var player = owner.AddComponent<LiberaFxSpawnableComponent>();
             Require(player.ConfigureForSession(package, LiberaPerViewVerification.GpuBindings(package.PackageBytes), true) == NativeResult.Ok, "Configure failed.");
             owner.SetActive(true);
             Require(player.Play() == NativeResult.Ok, "Play: " + player.LastError);
-            for (var i = 1; i <= 5; ++i)
-                Require(player.AdvancePreview(i * .02) == NativeResult.Ok, SweepSample + ": " + player.LastError);
+#if LIBERA_UNITY_SPLINES
+            var spline = name == SplineBeam ? owner.AddComponent<SplineContainer>().Spline : null;
+            void Place(bool moved)
+            {
+                if (spline == null) return;
+                spline.Clear();
+                foreach (var knot in Numbers(fixture + ".knots.txt"))
+                    spline.Add(new BezierKnot(new float3(knot[0], knot[1] + (moved ? 0 : .5f), moved ? knot[2] : 0),
+                        new float3(knot[3], knot[4], knot[5]), new float3(knot[6], knot[7], knot[8]), quaternion.identity), TangentMode.Broken);
+            }
+            Place(false);
+#endif
+            for (var i = 1; i <= 10; ++i)
+            {
+#if LIBERA_UNITY_SPLINES
+                if (i == 6) Place(true);
+#endif
+                Require(player.AdvancePreview(i * .02) == NativeResult.Ok, name + ": " + player.LastError);
+            }
             await NextFrame();
             var drawn = Capture(camera, target, image);
-            File.WriteAllBytes(Path.Combine(output, SweepSample + ".png"), image.EncodeToPNG());
-            LiberaTestCapture.Save(image, SweepSample);
-            Require(drawn.Count(c => c.r > 2 || c.g > 2 || c.b > 2) > 20, SweepSample + " produced no visible pixels.");
+            File.WriteAllBytes(Path.Combine(output, name + ".png"), image.EncodeToPNG());
+            LiberaTestCapture.Save(image, name);
+            Require(drawn.Count(c => c.r > 2 || c.g > 2 || c.b > 2) > 20, name + " produced no visible pixels.");
             var made = Resources.FindObjectsOfTypeAll<Mesh>().Where(mesh => mesh.vertexCount == wanted.Length && mesh.isReadable).Select(mesh => mesh.vertices).ToArray();
             Require(made.Length > 0, "No mesh of " + wanted.Length + " vertices.");
             var apart = made.Min(vertices => vertices.Zip(wanted, (a, b) => (a - b).magnitude).Max());
-            Require(apart < 1e-5f, SweepSample + ": a vertex is " + apart + " m from the place that Core gives.");
-            Debug.Log("LIBERAFX SWEEP VERTICES " + wanted.Length + " apart " + apart);
+            Require(apart < 1e-5f, name + ": a vertex is " + apart + " m from the place that Core gives.");
+            Debug.Log("LIBERAFX SWEEP VERTICES " + name + " " + wanted.Length + " apart " + apart);
             Require(player.Stop() == NativeResult.Ok, "Stop failed.");
         }
         // Until its points are there the model draws nothing and says so once; then it appears without a restart.

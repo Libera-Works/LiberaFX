@@ -100,9 +100,10 @@ struct SweepRule {
     std::uint32_t segments = 32, sides = 12;
     std::uint32_t capped = 0; // 0 or 1: closes both ends of a full Round whose ends do not meet
     std::uint32_t tile = 0;   // 0: V is 0 to 1 over the drawn part. 1: one repeat every `tileLength` of the path
-    std::uint32_t animated = 0; // bit 0: radius and twist may change while playing, bit 1: start and end (not with tile)
+    std::uint32_t animated = 0; // bit 0: radius and twist may change while playing, bit 1: start and end
     // Given: which of the points handed over, and 1 when its curve is closed. A packet says 0, as nobody knows yet.
     std::uint32_t slot = 0, closed = 0;
+    std::uint32_t moving = 0; // Given, 1: the curve may be another one at every evaluate. Whether its ends are one ring stays as built
     float length = 1, pathRadius[2]{.5f, .5f}, turns = 1;
     float sweepDegrees = 360, tileLength = 1;
     // radius (a Strip: half its width), twist in degrees, and start and end of the drawn part, 0 to 1 of the path.
@@ -187,7 +188,8 @@ class LIBERA_RUNTIME_CORE_API Plan final {
 public:
     // Builds every mesh that stays fixed, and the result at time 0, or takes the plan of the same steps and limits that
     // is in use already. Any thread. On an error `plan` is unchanged. `points` is indexed by CopyRule::slot and SweepRule::slot; they are
-    // copied, and belong to the plan like the steps. Moving ones are not read here.
+    // copied, and belong to the plan like the steps. Moving ones are not read here: until the first evaluate, copies
+    // stand at the origin and a Sweep follows a line.
     static Result create(const Step* steps, std::uint32_t count, const Limits& limits, Plan& plan,
         Failure* failure = nullptr, const Points* points = nullptr, std::uint32_t pointSets = 0) noexcept;
     explicit operator bool() const noexcept { return data_ != nullptr; }
@@ -221,7 +223,7 @@ public:
     // `steps` are the plan's, with new numbers in steps marked animated; null with count 0 for the plan's own numbers.
     // Works out only the steps whose numbers changed
     // and those that read what they change. `changed` takes LIBERA_PROCEDURAL_CHANGED_* and kLbGeometryChangedGroups.
-    // `points` are those of the moving Copy to Points, by CopyRule::slot; they are copied and compared. The first
+    // `points` are those of the moving Copy to Points and Sweep steps, by slot; they are copied and compared. The first
     // evaluate needs them, later ones may leave them out (null) to keep the last ones.
     // On an error the view stays.
     Result evaluate(const Step* steps, std::uint32_t count, double time, std::uint32_t& changed,

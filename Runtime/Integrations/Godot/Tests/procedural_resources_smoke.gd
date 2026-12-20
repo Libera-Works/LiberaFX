@@ -41,45 +41,58 @@ func colored(image: Image) -> int:
 	return count
 
 # #192: five Sweeps in one model. The mesh that is drawn has the vertices that Core gives in the editor, in the same order
-# (Godot's forward is -Z).
-func has_core_vertices(viewport: SubViewport, output: String) -> bool:
+# (Godot's forward is -Z). SplineBeam follows a Path3D, which moves while it plays: one Sweep.
+func has_core_vertices(viewport: SubViewport, output: String, sample: String) -> bool:
 	var wanted := PackedVector3Array()
-	for line in FileAccess.get_file_as_string("res://SweepShapes.vertices.txt").split("\n", false):
-		var at := line.strip_edges().split_floats(" ")
+	for at in numbers("res://" + sample + ".vertices.txt"):
 		wanted.append(Vector3(at[0], at[1], -at[2]))
 	var owner := Node3D.new()
 	viewport.add_child(owner)
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	owner.add_child(player)
-	if not require(player.play_package(FileAccess.get_file_as_bytes("res://SweepShapes.lfxp")) == 0, "Cannot play SweepShapes: " + player.get_gpu_error()):
+	if not require(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
 	player.set_process(false)
-	for i in range(5):
-		if not require(player.advance(0.02) == 0, "Cannot advance SweepShapes"):
+	var knots := numbers("res://" + sample + ".knots.txt") if sample == "SplineBeam" else []
+	var path := Path3D.new()
+	path.curve = Curve3D.new()
+	for knot in knots:
+		path.curve.add_point(Vector3(knot[0], knot[1] + 0.5, 0), Vector3(knot[3], knot[4], -knot[5]), Vector3(knot[6], knot[7], -knot[8]))
+	owner.add_child(path)
+	for i in range(10):
+		if i == 5:
+			for k in range(knots.size()):
+				path.curve.set_point_position(k, Vector3(knots[k][0], knots[k][1], -knots[k][2]))
+		if not require(player.advance(0.02) == 0, "Cannot advance " + sample):
 			return false
-	var drawn: Image = await capture(viewport, "SweepShapes")
-	drawn.save_png(output + "/SweepShapes.png")
-	if not require(colored(drawn) > 20, "SweepShapes produced no visible pixels"):
+	var drawn: Image = await capture(viewport, sample)
+	drawn.save_png(output + "/" + sample + ".png")
+	if not require(colored(drawn) > 20, sample + " produced no visible pixels"):
 		return false
 	var apart := INF
+	# A Direct Draw (SplineBeam) has no node, GPU particles (SweepShapes) have one.
+	var found: Array = player._test_read_model_vertices()
 	for node in root.find_children("*", "MultiMeshInstance3D", true, false):
-		var mesh: Mesh = node.multimesh.mesh if node.multimesh != null else null
-		if mesh == null or mesh.get_surface_count() == 0:
-			continue
-		var made: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		if node.multimesh != null and node.multimesh.mesh != null and node.multimesh.mesh.get_surface_count() != 0:
+			found.append(node.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	for made: PackedVector3Array in found:
 		if made.size() != wanted.size():
 			continue
 		var most := 0.0
 		for i in range(made.size()):
 			most = maxf(most, made[i].distance_to(wanted[i]))
 		apart = minf(apart, most)
-	print("LIBERAFX SWEEP VERTICES ", wanted.size(), " apart ", apart)
-	if not require(wanted.size() > 0 and apart < 1e-5, "SweepShapes: a vertex is not where Core puts it: " + str(apart)):
+	print("LIBERAFX SWEEP VERTICES ", sample, " ", wanted.size(), " apart ", apart)
+	if not require(wanted.size() > 0 and apart < 1e-5, sample + ": a vertex is not where Core puts it: " + str(apart)):
 		return false
 	player.stop()
 	owner.queue_free()
 	await process_frame
 	return true
+
+func numbers(file: String) -> Array:
+	return Array(FileAccess.get_file_as_string(file).split("\n", false)).map(func(line: String) -> PackedFloat64Array:
+		return line.strip_edges().split_floats(" "))
 
 func run() -> void:
 	if not GDExtensionManager.is_extension_loaded("res://liberafx.gdextension"):
@@ -170,7 +183,8 @@ func run() -> void:
 		owner.queue_free()
 		await process_frame
 	OS.remove_logger(log)
-	if not await has_core_vertices(viewport, output):
-		return
+	for sample in ["SweepShapes", "SplineBeam"]:
+		if not await has_core_vertices(viewport, output, sample):
+			return
 	print("PASS: compiler-produced procedural samples; Vulkan compute, generated Model Draw, animation and stop disappearance")
 	quit(0)

@@ -432,6 +432,7 @@ public:
     // the GPU path (same particles) and compares the instances and channels (LiberaFxGodotCpuSpritesGpu.cpp).
     // model: a CPU model draw on the GPU route (#285 stage 2) instead of a sprite.
     auto testCpuSpriteParity(SpawnableHost& host, godot::Dictionary& out, bool model = false) -> Result;
+    auto testProcedural() const -> const ProceduralPackageRenderer* { return procedural_.get(); }
 private:
 #endif
     // A Procedural Material sprite's particle values (and custom extras) into its material's textures.

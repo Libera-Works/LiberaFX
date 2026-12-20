@@ -429,6 +429,106 @@ static void givenCurve()
     LIBERAFX_CHECK(Plan::create(&step, 1, {}, other, &failure) == Result::InvalidArgument && failure.problem == Problem::Points);
 }
 
+// The game moves the curve: as a plan of that curve, without memory, and V keeps the length of a repeat.
+static void movingCurve()
+{
+    auto knots = std::vector<liberafx::point_set::CurveKnot>(3);
+    for (auto i = 0u; i < 3; ++i)
+    {
+        std::fill_n(knots[i].scale, 3, 1.0f);
+        knots[i].position[0] = static_cast<float>(i);
+    }
+    const auto curveOf = [&]
+    {
+        auto out = liberafx::point_set::PointSet{};
+        LIBERAFX_CHECK(out.configureCurve(knots.data(), static_cast<std::uint32_t>(knots.size()),
+            liberafx::point_set::CurveType::CatmullRom, false) == Result::Ok);
+        return out;
+    };
+    const auto first = curveOf();
+    knots[1].position[2] = 1.5f;
+    knots.push_back(knots[2]);
+    knots[3].position[1] = 2;
+    const auto second = curveOf();
+    auto points = Points{};
+    auto step = sweep(SweepPath::Given);
+    step.sweep.tile = 1;
+    step.sweep.tileLength = .25f;
+    step.sweep.capped = 1;
+    step.sweep.animated = 2;
+    step.sweep.moving = 1;
+    step.sweep.values[2] = .2f;
+    step.sweep.values[3] = .7f;
+    step.sweep.length = 0; // of another path: it does nothing
+    auto split = Step{}, shell = Step{}, merge = Step{}, resting = sweep(SweepPath::Line);
+    const auto modifier = [](Step& out, std::uint32_t kind, std::uint32_t input)
+    {
+        out.operation = Operation::Modifier;
+        out.inputCount = 1;
+        out.inputs[0] = input;
+        out.modifier.kind = kind; out.modifier.axis = 1; out.modifier.flags = LIBERA_MOD_ENABLED; out.modifier.count = 1;
+        if (kind != LIBERA_MOD_SUBDIVIDE) out.modifier.values[0] = .02f;
+    };
+    resting.sweep.tile = 1;
+    resting.sweep.tileLength = .5f;
+    modifier(split, LIBERA_MOD_SUBDIVIDE, 0);
+    modifier(shell, LIBERA_MOD_SOLIDIFY, 1);
+    merge.operation = Operation::Merge;
+    merge.inputCount = 2;
+    merge.inputs[0] = 2;
+    merge.inputs[1] = 3;
+    const auto steps = Steps{step, split, shell, resting, merge};
+    const auto count = static_cast<std::uint32_t>(steps.size());
+    auto plan = Plan{};
+    auto instance = Instance{};
+    auto failure = Failure{};
+    LIBERAFX_CHECK(Plan::create(steps.data(), count, {}, plan, &failure) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
+    auto changed = std::uint32_t{};
+    LIBERAFX_CHECK(instance.evaluate(nullptr, 0, 0, changed, &failure) == Result::InvalidArgument && failure.problem == Problem::Points);
+    const auto before = allocations.load();
+    const auto follow = [&](const liberafx::point_set::PointSet& curve)
+    {
+        points.curve = &curve;
+        return instance.evaluate(nullptr, 0, 0, changed, &failure, &points, 1);
+    };
+    LIBERAFX_CHECK(follow(first) == Result::Ok && changed != 0);
+    LIBERAFX_CHECK(follow(first) == Result::Ok && changed == 0); // the same curve: nothing to do
+    LIBERAFX_CHECK(follow(second) == Result::Ok && changed == (LIBERA_PROCEDURAL_CHANGED_VERTICES | LIBERA_PROCEDURAL_CHANGED_BOUNDS));
+    LIBERAFX_CHECK(instance.evaluate(nullptr, 0, 0, changed) == Result::Ok && changed == 0); // keeps the last one
+    LIBERAFX_CHECK(allocations.load() == before);
+    // A plan of the same curve at rest has the same points; V is the same but for the last bits.
+    auto still = steps;
+    still[0].sweep.animated = still[0].sweep.moving = 0;
+    auto wantedPlan = Plan{};
+    auto wanted = Instance{};
+    LIBERAFX_CHECK(Plan::create(still.data(), count, {}, wantedPlan, &failure, &points, 1) == Result::Ok &&
+        Instance::create(wantedPlan, wanted) == Result::Ok);
+    const auto a = instance.view(), b = wanted.view();
+    LIBERAFX_CHECK(a.vertexCount == b.vertexCount && a.indexCount == b.indexCount);
+    auto longest = 0.0f;
+    for (auto i = 0u; i < a.vertexCount; ++i)
+    {
+        const auto &x = a.vertices[i], &y = b.vertices[i];
+        LIBERAFX_CHECK(std::memcmp(x.position, y.position, sizeof(x.position)) == 0 && std::memcmp(x.normal, y.normal, sizeof(x.normal)) == 0);
+        LIBERAFX_CHECK(x.uv[0] == y.uv[0] && std::abs(x.uv[1] - y.uv[1]) < 2.e-6f && x.uv2[1] == x.uv[1]);
+        LIBERAFX_CHECK(length({double{x.tangent[0]} - y.tangent[0], double{x.tangent[1]} - y.tangent[1], double{x.tangent[2]} - y.tangent[2]}) < 1.e-3);
+        LIBERAFX_CHECK(x.tangent[3] == y.tangent[3]);
+        longest = std::max(longest, x.uv[1]);
+    }
+    LIBERAFX_CHECK(std::abs(longest - second.area() * .5 / .25) < 1.e-4);
+    const auto missing = Points{};
+    LIBERAFX_CHECK(instance.evaluate(nullptr, 0, 0, changed, &failure, &missing, 1) == Result::InvalidArgument && failure.problem == Problem::Points);
+    // Start and End move V too.
+    auto line = Steps{sweep(SweepPath::Line)};
+    line[0].sweep.tile = 1;
+    line[0].sweep.animated = 2;
+    line[0].sweep.length = 4;
+    auto growing = create(line);
+    line[0].sweep.values[3] = .5f;
+    LIBERAFX_CHECK(growing.evaluate(line.data(), 1, 0, changed) == Result::Ok);
+    LIBERAFX_CHECK(growing.view().vertices[32 * 13].uv[1] == 2 && growing.view().vertices[16 * 13].uv[1] == 1);
+}
+
 static void refusals()
 {
     const auto bad = [](auto edit)
@@ -440,8 +540,10 @@ static void refusals()
     bad([](SweepRule& r) { r.path = static_cast<SweepPath>(4); });
     bad([](SweepRule& r) { r.slot = 1; }); // only for a curve from outside
     bad([](SweepRule& r) { r.closed = 1; });
+    bad([](SweepRule& r) { r.moving = 1; });
     bad([](SweepRule& r) { r.path = SweepPath::Given; r.slot = kLbMaxGeometryPointSets; });
     bad([](SweepRule& r) { r.path = SweepPath::Given; r.closed = 2; });
+    bad([](SweepRule& r) { r.path = SweepPath::Given; r.moving = 2; });
     bad([](SweepRule& r) { r.section = static_cast<SweepSection>(2); });
     bad([](SweepRule& r) { r.segments = 0; });
     bad([](SweepRule& r) { r.segments = kLbMaxSweepSegments + 1; });
@@ -449,7 +551,6 @@ static void refusals()
     bad([](SweepRule& r) { r.sides = kLbMaxSweepSides + 1; });
     bad([](SweepRule& r) { r.capped = 2; });
     bad([](SweepRule& r) { r.tile = 2; });
-    bad([](SweepRule& r) { r.tile = 1; r.animated = 2; });
     bad([](SweepRule& r) { r.animated = 4; });
     bad([](SweepRule& r) { r.length = -1; });
     bad([](SweepRule& r) { r.length = std::nanf(""); });
@@ -524,6 +625,7 @@ int main()
     changesWhilePlaying();
     withOtherSteps();
     givenCurve();
+    movingCurve();
     refusals();
     sameBitsEverywhere();
     std::cout << "sweep tests passed\n";

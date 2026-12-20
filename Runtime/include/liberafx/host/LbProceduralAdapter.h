@@ -177,7 +177,8 @@ public:
     }
     // Pixel operation arrays remain borrowed until next update; engine GPU adapters
     // copy changed contents into retained upload storage before submitting RT work.
-    // A model that reads Point Sets is built at the first update where `points` has them all, and reads them only then.
+    // A model that reads Point Sets is built at the first update where `points` has them all, and reads them only then, except
+    // the curve of a Sweep that moves: that one is read at every update, and the last one stays while there is none.
     // Until then, and when it cannot be built with them, it is empty and the update succeeds: see takeMessage.
     auto update(const Read& source, double time, bool& dirty, const ReadPoints& points = {}) -> LiberaResult
     {
@@ -208,9 +209,11 @@ public:
                 dirty = false;
                 return LIBERA_OK;
             }
+            followCurves(points);
             auto changed = std::uint32_t{};
             const auto result = model_.evaluate(definition_.steps.empty() ? nullptr : definition_.steps.data(),
-                static_cast<std::uint32_t>(definition_.steps.size()), time, changed);
+                static_cast<std::uint32_t>(definition_.steps.size()), time, changed, nullptr,
+                curves_.empty() ? nullptr : curves_.data(), static_cast<std::uint32_t>(curves_.size()));
             dirty = changed != 0 || first_;
             if (result == Result::Ok)
             {
@@ -319,6 +322,7 @@ private:
             points[slot] = {positions[slot].data(), normals[slot].data(), static_cast<std::uint32_t>(positions[slot].size() / 3),
                 given[slot].curve() ? &given[slot] : nullptr};
         }
+        auto moving = std::uint32_t{};
         for (auto& step : definition_.steps)
         {
             if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
@@ -328,6 +332,7 @@ private:
             else if (step.operation == geometry_plan::Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
             {
                 step.sweep.closed = given[step.sweep.slot].curveClosed() ? 1 : 0;
+                moving |= step.sweep.moving << step.sweep.slot;
             }
         }
         auto counts = geometry_plan::Counts{};
@@ -341,6 +346,16 @@ private:
             result = buildModel(points);
         }
         state_ = result == Result::Ok ? State::Built : State::Refused;
+        if (state_ == State::Built && moving != 0)
+        {
+            movingSlots_ = moving;
+            held_ = std::move(given);
+            curves_.resize(sets);
+            for (auto slot = std::size_t{}; slot < sets; ++slot)
+            {
+                curves_[slot].curve = held_[slot].curve() ? &held_[slot] : nullptr;
+            }
+        }
         if (state_ == State::Refused)
         {
             auto names = std::string{};
@@ -353,6 +368,17 @@ private:
                 " it has too many vertices or triangles, or takes too much memory." : " a point is too far away or not a number, or the Point Set of a Sweep is not a spline."));
         }
         return state_ == State::Built;
+    }
+    // The curves of now. The data is shared, so this takes no memory.
+    void followCurves(const ReadPoints& read)
+    {
+        for (auto slot = std::size_t{}; slot < curves_.size(); ++slot)
+        {
+            if ((movingSlots_ >> slot & 1u) != 0 && read && read(definition_.pointSets[slot].index, next_) && next_.curve())
+            {
+                std::swap(held_[slot], next_);
+            }
+        }
     }
     auto about(const std::string& text) const -> std::string
     {
@@ -384,6 +410,11 @@ private:
     std::vector<LiberaProceduralPixelOperation> operations_;
     geometry_plan::Instance model_;
     State state_ = State::Built; // a model of Point Sets starts as Waiting
+    // Point Sets with a curve that moves: a bit for each slot, the sets as last read, and what the plan takes of them.
+    std::uint32_t movingSlots_ = 0;
+    std::vector<point_set::PointSet> held_;
+    point_set::PointSet next_;
+    std::vector<geometry_plan::Points> curves_;
     std::optional<double> waitingSince_;
     bool told_ = false;
     std::string message_;

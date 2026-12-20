@@ -466,6 +466,22 @@ auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, 
     return false;
 }
 
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+auto ProceduralPackageRenderer::testModelMeshes() const -> std::vector<godot::Ref<godot::Mesh>>
+{
+    auto meshes = std::vector<godot::Ref<godot::Mesh>>{};
+    if (!impl_) return meshes;
+    for (const auto& scope : impl_->scopes)
+    {
+        for (const auto& [id, resource] : scope->resources)
+        {
+            if (resource && resource->mesh) meshes.push_back(resource->mesh->mesh());
+        }
+    }
+    return meshes;
+}
+#endif
+
 auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* container, std::uint64_t instance,
     const std::string& resourceId, procedural_adapter::Blend& blend, bool& doubleSided, bool* readsLodFade) const -> bool
 {

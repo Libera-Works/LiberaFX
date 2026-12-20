@@ -46,7 +46,8 @@ Added later (each frozen at the commit that added the sample):
 - 2026-12-20: `DirectPetals` (#192; a Procedural Model with branches: Merge and Copy to Points, with a wired Bend).
 - 2026-12-20: `ReferenceToonFlame` (#343; a Masked Procedural Material, frozen at 486ccd2c).
 - 2026-12-20: `DirectTornado` (#192; two Sweeps with two curves and a wired End, an animated Noise, Masked materials and dust).
-- 2026-12-20: `DirectVine` (#192; a Sweep and a Copy to Points that read one spline Point Set).
+- 2026-12-20: `DirectVine` (#192; a Sweep and a Copy to Points that read one spline Point Set) and `DirectSplineBeam` (#192; a Sweep along
+  an Engine Spline, with a texture that tiles).
 
 ### The exceptions
 

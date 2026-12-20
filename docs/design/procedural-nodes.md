@@ -484,7 +484,7 @@ DirectRubberBand and FieldWebLines. The user allowed these 7 too (P8). No other 
 #### Sweep (G4)
 
 The user decided P9 to P12 in section 8 on 2026-12-20, all as recommended. **Built:** every path with both
-sections and both curves. **Not yet built:** a spline that the game moves while the model plays.
+sections and both curves, and the spline that the game moves.
 
 **What the user gets.** **Sweep** moves a cross-section along a path and makes one skin from it: a tornado, a tentacle, a tube, a
 flat trail. It is one node, and one card in the stack. It starts a branch, as a Shape does, and every modifier, Merge and Copy to
@@ -518,11 +518,13 @@ Rules that need no choice:
 - **Tube shapes of today stay.** Coil, Torus and Cylinder have their own cards. They are not turned into a Sweep.
 
 **What can change while playing.** Radius, Twist, Start and End can be pins ("Expose as pin"), so a beam can grow and a tornado can
-tighten. The two curves are fixed at export. *Tile* with a wire on Start or End is an error for now: the V column would have to change
-too, which the path that moves brings. With a wired pin the limits are those of a model that changes while playing.
+tighten. The two curves are fixed at export. *Tile* with a wire on Start or End changes the V column too. With a wired pin the limits are those of a model that changes while playing.
 
 **A path from a Point Set.** Only a spline can be a path: a Procedural Spline, or an Engine Spline from the game (P12). Until the game
-gives the spline, the model draws nothing, and one message names the model and the Point Set. Particles are not a path: a Ribbon
+gives the spline, the model draws nothing, and one message names the model and the Point Set. A Procedural Spline stands still, so the
+model reads it once. An Engine Spline is followed (P12): the model is made again in each update in which the game gave another
+curve, so it has the limits of a model that changes while playing. Without a curve it keeps the last one. Whether the ends meet is
+fixed by the first curve, because the index list never changes. Particles are not a path: a Ribbon
 draws those, with any number of points.
 
 | Limit | Value |
@@ -551,10 +553,11 @@ draws those, with any number of points.
   0.012 mm off its place along it; a helix of 1 m is 0.004 mm and 0.18 mm off.
 - **A path from outside** goes the way that part 3 makes for points: the adapter asks for the Point Set and hands it over. The plan
   keeps the curve set, whose copies share their data. Whether the curve is closed is known only then: the adapter puts it into the
-  step, as it does with the number of points. Two plans of the same curve data have one identity. A spline that moves will go to
-  `Instance::evaluate`, like moving points.
-- **The rest of the plan stays.** The index list, the welds and the UV columns never change while playing, except V with *Tile* when
-  the length changes; so *Tile* with a changing path will write the UV column too. The counts for the limits are those of a Cylinder.
+  step, as it does with the number of points. Two plans of the same curve data have one identity. A spline that moves goes to
+  `Instance::evaluate` at every update; the same curve data does nothing. Nothing of a curve that moves is in the identity of a plan.
+- **The rest of the plan stays.** The index list, the welds and the UV columns never change while playing. *Tile* keeps that: V runs from 0 to 1 inside
+  the plan, and each vertex knows the Sweep that it comes from. The number of repeats is multiplied in at the end, so a group by UV
+  sees 0 to 1. The counts for the limits are those of a Cylinder.
 - The sizes are in two places, as for the shapes: the layout in Core and `GeometryBudget.cs`. A test compares them for this step.
 
 **Engines** change nothing for Line, Circle and Helix: they get a mesh, as now. For a path from a Point Set they hand over the
@@ -573,12 +576,15 @@ Sweeps (`SweepShapes`, the last one along a closed spline) and compare every ver
 **Sample: vine** (`DirectVine`). A Procedural Spline with the name Path. A Sweep along it, thick at the start and thin at the end, and a
 Leaf on each knot: two nodes of one model read the same Point Set. End grows it.
 
+**Sample: beam** (`DirectSplineBeam`). An Engine Spline with the slot Path, and a Sweep along it with *Tile*. The tests of the three engines
+give it a spline, move its knots while it plays, and compare every vertex with that of Core.
+
 **Tests.** Core: a line with a constant radius has the points of a Cylinder; a circle has those of a Torus within a given distance;
 no jump at a closed end; part of a path; a scale and a roll from the knots; damaged packets; no memory taken after the first
 evaluate. Converter: every field, the ring numbers of both curves. Editor: the card, the node, undo, every error.
 
-**Order of work:** (1) Sweep with Line, Circle and Helix: Core, converter, node, docs, sample. Done. (2) The path from a Point Set: first a spline that stands still (done), then one
-that the game moves. Each lands alone, with a test of equal vertices in the three engines, a sample and the docs.
+**Order of work:** (1) Sweep with Line, Circle and Helix: Core, converter, node, docs, sample. Done. (2) The path from a Point Set: first a spline that stands still, then one
+that the game moves. Done. Each landed alone, with a test of equal vertices in the three engines, a sample and the docs.
 
 ## 7. Considered and refused
 

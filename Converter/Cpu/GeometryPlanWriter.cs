@@ -53,6 +53,8 @@ internal sealed record GeometrySweepRule
     public uint Animated { get; init; }
     /// <summary>Path 3: which of the Point Sets of the model.</summary>
     public uint Slot { get; init; }
+    /// <summary>Path 3: the game may move the curve while the model plays.</summary>
+    public bool Moving { get; init; }
     public float Length { get; init; } = 1;
     public float[] PathRadius { get; init; } = [.5f, .5f];
     public float Turns { get; init; } = 1;
@@ -104,7 +106,7 @@ internal static class GeometryPlanWriter
             {
                 Sweep = new GeometrySweepRule
                 {
-                    Path = (uint)sweep.Path, Slot = Slot(row), Section = (uint)sweep.Section, Segments = sweep.Segments, Sides = sweep.Sides, Capped = sweep.Capped,
+                    Path = (uint)sweep.Path, Slot = Slot(row), Moving = sweep.Follows, Section = (uint)sweep.Section, Segments = sweep.Segments, Sides = sweep.Sides, Capped = sweep.Capped,
                     Tile = sweep.Tile, Animated = sweep.Animated(wired(row.Id)), Length = sweep.Length, PathRadius = [sweep.PathRadius, sweep.PathRadiusTo],
                     Turns = sweep.Turns, SweepDegrees = sweep.SweepDegrees, TileLength = sweep.TileLength,
                     Values = [sweep.Radius, sweep.Twist, sweep.Start, sweep.End],
@@ -203,7 +205,7 @@ internal static class GeometryPlanWriter
     {
         writer.Write(rule.Path); writer.Write(rule.Section); writer.Write(rule.Segments); writer.Write(rule.Sides);
         writer.Write(rule.Capped ? 1u : 0u); writer.Write(rule.Tile ? 1u : 0u); writer.Write(rule.Animated);
-        writer.Write(rule.Slot); writer.Write(0u); // whether the curve is closed is known when it is there
+        writer.Write(rule.Slot); writer.Write(0u); writer.Write(rule.Moving ? 1u : 0u); // 0: whether the curve is closed is known when it is there
         writer.Write(rule.Length); Write(writer, rule.PathRadius, 2); writer.Write(rule.Turns);
         writer.Write(rule.SweepDegrees); writer.Write(rule.TileLength);
         Write(writer, rule.Values, 4);
