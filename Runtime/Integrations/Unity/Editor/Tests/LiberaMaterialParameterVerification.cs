@@ -502,8 +502,9 @@ ENDCG } } }
             image.Apply();
             RenderTexture.active = previous;
             var pixels = image.GetPixels();
+            if (item.ribbon || item.name.Contains("metaball")) LiberaTestCapture.Save(image, item.name.Replace(", ", " ").Replace(' ', '-'));
             Object.DestroyImmediate(image);
-            int lit = 0, wrong = 0;
+            int lit = 0, wrong = 0, astray = 0;
             string first = null;
             var columns = new HashSet<int>();
             var values = new HashSet<int>();
@@ -514,6 +515,7 @@ ENDCG } } }
                 ++lit;
                 var at = new Vector2((index % Size + .5f) / 64f - 4, (index / Size + .5f) / 64f - 1);
                 columns.Add(Mathf.RoundToInt((at.x + 3) / 2));
+                if (!places.Any(place => Math.Abs(at.x - place) < .5f)) ++astray;
                 values.Add(Mathf.RoundToInt((color.g + 2 * color.r) * 200));
                 if (right(at, color)) continue;
                 ++wrong;
@@ -522,6 +524,7 @@ ENDCG } } }
             report += item.name + ", mode " + mode + ": " + lit + " pixels, " + values.Count + " values, " + wrong + " wrong " + first + "\n";
             var shapes = item.name.EndsWith("metaball", StringComparison.Ordinal) ? 1 : 2; // a metaball joins its effect's particles
             Check(lit > 4 * shapes * 100 && columns.Count >= 4, item.name + ", mode " + mode + ": the four effects draw (" + lit + " pixels, " + columns.Count + " columns)");
+            Check(astray == 0 || item.package.Contains("direct"), item.name + ", mode " + mode + ": " + astray + " pixels are not at their effect's place");
             Check(wrong == 0, item.name + ", mode " + mode + ": " + wrong + " of " + lit + " pixels show other values, the first " + first);
             if (!item.plain && !item.color && !item.values && !item.ribbon && (mode == 0 && item.shader != "Gone" || mode == 1 && !item.glowOnly))
                 Check(values.Count >= 8, item.name + ", mode " + mode + ": particles show their own values (" + values.Count + ")");

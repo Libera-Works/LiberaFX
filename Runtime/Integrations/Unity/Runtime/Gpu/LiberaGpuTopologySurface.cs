@@ -19,7 +19,7 @@ namespace LiberaFx.Unity
             SegmentCapacityId = Shader.PropertyToID("_SegmentCapacity"), WidthToHostId = Shader.PropertyToID("_WidthToHost"),
             MaxVerticesId = Shader.PropertyToID("_MaxVertices"), MeshVerticesId = Shader.PropertyToID("_MeshVertices"),
             MeshArgsId = Shader.PropertyToID("_MeshArgs"), FlipWindingId = Shader.PropertyToID("_FlipWinding"),
-            SegmentUvId = Shader.PropertyToID("_SegmentUv");
+            SegmentUvId = Shader.PropertyToID("_SegmentUv"), OriginId = Shader.PropertyToID("_Origin");
         static readonly VertexAttributeDescriptor[] Layout =
         {
             new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
@@ -129,12 +129,19 @@ namespace LiberaFx.Unity
             expand.Dispatch(expandKernel, (MaxVertices / 6 + 63) / 64, 1, 1);
             // The quads' corner order follows the strip, not the camera: each triangle is turned to face its normal.
             glue.SetInt(FlipWindingId, 2);
-            glue.Dispatch(copyVertices, (MaxVertices + 63) / 64, 1, 1);
             glue.Dispatch(writeArgs, 1, 1, 1);
             properties.SetFloat(LiberaFxRibbonValues.RepeatId, LiberaFxRibbonValues.Repeat(draw.uvMode));
             if (ValueRows == 0) return;
             properties.SetBuffer(LiberaFxRibbonValues.BufferId, points);
             properties.SetVector(LiberaFxRibbonValues.LayoutId, LiberaFxRibbonValues.GpuLayout(pointCapacity, ValueRows));
+        }
+
+        // Copies the surface built last into the mesh, relative to origin: Graphics.RenderMeshIndirect places a mesh at its
+        // bounds' centre, so its vertices are relative to it; a command buffer draws it where it is (origin zero).
+        void Place(Vector3 origin)
+        {
+            glue.SetVector(OriginId, origin);
+            glue.Dispatch(copyVertices, (MaxVertices + 63) / 64, 1, 1);
         }
 
         // Draws the surface built last for camera; worldBounds bounds every vertex.
@@ -151,6 +158,7 @@ namespace LiberaFx.Unity
                 shadowCastingMode = ShadowCastingMode.Off,
                 receiveShadows = false
             };
+            Place(worldBounds.center);
             Graphics.RenderMeshIndirect(parameters, mesh, meshArgs, 1, 0);
             DrawCount++;
         }
@@ -160,6 +168,7 @@ namespace LiberaFx.Unity
         {
             if (disposed || mesh == null) return;
             material.Refresh(properties);
+            Place(Vector3.zero);
             commands.DrawMeshInstancedIndirect(mesh, 0, drawMaterial, 0, meshArgs, 0, properties);
             DrawCount++;
         }

@@ -32,6 +32,7 @@ RWStructuredBuffer<LiberaIndexedArgs> _MeshArgs;
 uint _MaxVertices;
 uint _FlipWinding;
 uint _SegmentUv;
+float4 _Origin; // the mesh's vertices are relative to it: RenderMeshIndirect draws them at the bounds' centre
 
 [numthreads(64,1,1)]
 void CopyVertices(uint3 id : SV_DispatchThreadID)
@@ -51,7 +52,7 @@ void CopyVertices(uint3 id : SV_DispatchThreadID)
     uint source = flip && corner != 0u ? (corner == 1u ? i + 1u : i - 1u) : i;
     LiberaMetaballVertex v = _Vertices[source];
     uint o = i * (_SegmentUv != 0u ? 56u : 48u);
-    _MeshVertices.Store3(o, asuint(v.position.xyz));
+    _MeshVertices.Store3(o, asuint(v.position.xyz - _Origin.xyz));
     _MeshVertices.Store3(o + 12u, asuint(v.normal.xyz));
     _MeshVertices.Store4(o + 24u, asuint(v.color));
     _MeshVertices.Store2(o + 40u, asuint(v.uv0.xy));

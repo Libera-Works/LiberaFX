@@ -21,7 +21,7 @@ namespace LiberaFx.Unity
             IsoLevelId = Shader.PropertyToID("_IsoLevel"), VoxelSizeId = Shader.PropertyToID("_VoxelSize"),
             MaxGridResolutionId = Shader.PropertyToID("_MaxGridResolution"), MaxVerticesId = Shader.PropertyToID("_MaxVertices"),
             RowsId = Shader.PropertyToID("_Rows"), MeshVerticesId = Shader.PropertyToID("_MeshVertices"),
-            MeshArgsId = Shader.PropertyToID("_MeshArgs"), FlipWindingId = Shader.PropertyToID("_FlipWinding");
+            MeshArgsId = Shader.PropertyToID("_MeshArgs"), FlipWindingId = Shader.PropertyToID("_FlipWinding"), OriginId = Shader.PropertyToID("_Origin");
         static readonly VertexAttributeDescriptor[] Layout =
         {
             new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
@@ -155,8 +155,15 @@ namespace LiberaFx.Unity
             kernels.Dispatch(march, cellGroups, cellGroups, cellGroups);
             kernels.Dispatch(finalizeDraw, 1, 1, 1);
             glue.SetInt(FlipWindingId, effectToWorld.determinant < 0 ? 1 : 0);
-            glue.Dispatch(copyVertices, (MaxVertices + 63) / 64, 1, 1);
             glue.Dispatch(writeArgs, 1, 1, 1);
+        }
+
+        // Copies the surface built last into the mesh, relative to origin: Graphics.RenderMeshIndirect places a mesh at its
+        // bounds' centre, so its vertices are relative to it; a command buffer draws it where it is (origin zero).
+        void Place(Vector3 origin)
+        {
+            glue.SetVector(OriginId, origin);
+            glue.Dispatch(copyVertices, (MaxVertices + 63) / 64, 1, 1);
         }
 
         // Draws the surface built last for camera; worldBounds bounds every vertex.
@@ -177,6 +184,7 @@ namespace LiberaFx.Unity
                 shadowCastingMode = ShadowCastingMode.On,
                 receiveShadows = true
             };
+            Place(worldBounds.center);
             Graphics.RenderMeshIndirect(parameters, mesh, meshArgs, 1, 0);
             DrawCount++;
         }
@@ -187,6 +195,7 @@ namespace LiberaFx.Unity
         {
             if (disposed || mesh == null) return;
             material.Refresh(properties);
+            Place(Vector3.zero);
             commands.DrawMeshInstancedIndirect(mesh, 0, draw.Blended(material.material), draw.Pass(material.material), meshArgs, 0, properties);
             DrawCount++;
         }

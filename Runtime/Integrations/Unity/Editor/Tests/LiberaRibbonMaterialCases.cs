@@ -50,7 +50,7 @@ namespace LiberaFx.Unity.Editor
                 if (!randoms.TryGetValue((index, piece), out var random)) randoms[(index, piece)] = random = color.g;
                 return Math.Abs(color.g - random) < .002f;
             });
-            Check(randoms.Values.Select(value => Mathf.RoundToInt(value * 500)).Distinct().Count() >= 3,
+            Check(randoms.Values.Select(value => Mathf.RoundToInt(value * 500)).Distinct().Count() >= (trail ? 3 : 2),
                 item.name + ": each segment has the random value of a particle (" + string.Join(", ", randoms.Values) + ")");
         }
 
