@@ -2,6 +2,7 @@
 exactly what the runner does later, also while the runner uses its worktree."""
 import dataclasses
 import fnmatch
+import functools
 import io
 import re
 import subprocess
@@ -50,6 +51,13 @@ def resolve(ci: Ci, name: str, at: Path | str = '') -> str:
 
 def is_ancestor(ci: Ci, old: str, new: str) -> bool:
     return run(ci, 'merge-base', '--is-ancestor', old, new, check=False).code == 0
+
+
+@functools.lru_cache(maxsize=64)
+def history(ci: Ci, commit: str) -> frozenset[str]:
+    """A commit (its full hash) and all before it, which never changes. For many questions about one commit: is_ancestor starts
+    git for each."""
+    return frozenset(run(ci, 'rev-list', commit).lines)
 
 
 def short(commit: str) -> str:
@@ -207,11 +215,11 @@ def stacked_on(ci: Ci, commit: str, branch: str, request: str = '') -> list[dict
             continue
         if other['state'] == 'landed':
             landed = (store.read_json(ci.file(other['id'], 'result.json')) or {}).get('landed')
-            if not landed or not is_ancestor(ci, landed, head):   # the branch was made anew, without it
+            if landed not in history(ci, head):   # the branch was made anew, without it
                 continue
         elif ci.taken_back(other['id']):
             continue
-        if is_ancestor(ci, other['commit'], commit):
+        if other['commit'] in history(ci, commit):
             found.append(other)
     return found
 
