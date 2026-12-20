@@ -541,6 +541,10 @@ public:
     // #110: the root effect's Point Set `index` in the frozen layout (CpuParticleWorld::freezePointSet).
     Result freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
         std::uint8_t& primitive) const;
+    // #192: the places and normals of the scope's Point Set `index` (CpuParticleWorld::pointSetPlaces), for the copies of a
+    // Procedural Model. NotReady while it has no points.
+    Result pointSetPlaces(const SpawnableScope& scope, std::size_t index, std::vector<float>& positions,
+        std::vector<float>& normals) const;
     Result setPointSetPoints(const char* slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept;
     Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;

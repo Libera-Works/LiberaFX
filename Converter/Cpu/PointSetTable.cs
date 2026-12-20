@@ -14,6 +14,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     // #193: the merged branch a Constraint link set builds (-1: Topology Points, one branch only).
     public int TopologyBranch { get; init; } = -1;
     public TopologyLayer.ParticleRoute? TopologyRoute { get; init; }
+    // A Procedural Model that changes while playing.
+    public bool Changes { get; init; }
     // Engine Mesh: the engine asset identity the host supplies the mesh for.
     public string? EngineMesh { get; init; }
     // #103 phase 5: the engine mesh is a skeletal mesh; the engine supplies its skin and each pose.
@@ -504,8 +506,13 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 throw new InvalidDataException($"Point Set '{name}' needs a Procedural Model, Engine Mesh, Particle Points or Topology Points as its Source.");
             if (incoming[model.Id].Any())
                 throw new InvalidDataException($"Point Set '{name}': connected Procedural Model parameters are not supported yet; set them in its Flow.");
-            sets.Add(new PointSetDefinition(name, Convert.FromBase64String(ProceduralDefinitionWriter.Encode("ProceduralModel",
-                ProceduralResourceSchema.ReadEffective(model), model, incoming))) { Tags = tags, Weighting = weighting });
+            if (GeometryPointSetBinding.ReadsPointSets(model))
+                throw new InvalidDataException($"Point Set '{name}': its Procedural Model copies to the points of a Point Set. Such a model cannot be the source of a Point Set.");
+            var recipe = ProceduralResourceSchema.ReadEffective(model);
+            sets.Add(new PointSetDefinition(name, ProceduralDefinitionWriter.EncodeModel(recipe, model, incoming))
+            {
+                Tags = tags, Weighting = weighting, Changes = GeometryBudget.Changing(ProceduralGeometryGraph.Rows(recipe), _ => false)[^1]
+            });
         }
         if (columns.Count > PointAttributeColumns.MaximumColumns)
             throw new InvalidDataException($"The Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all. Share names between Point Sets or remove some.");

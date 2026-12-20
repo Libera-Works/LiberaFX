@@ -1,11 +1,63 @@
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
 
+#include <array>
 #include <cmath>
+#include <map>
 #include <new>
 
-// #110 frozen Point Sets: the data a set is built from, read back as the runtime sees it, and built again.
+// #110 frozen Point Sets: the data a set is built from, read back as the runtime sees it, and built again. And #192: only
+// the places of its points, for the copies of a Procedural Model.
 namespace liberafx::point_set {
+
+Result places(const PointSet& set, std::vector<float>& positions, std::vector<float>& normals)
+{
+    positions.clear();
+    normals.clear();
+    const auto count = set.pickCount(Domain::Point);
+    const auto mesh = set.count(Domain::Primitive) != 0 && !set.lines() && !set.curve();
+    auto known = std::map<std::array<float, 3>, std::size_t>{};
+    for (auto i = 0u; i < count; ++i)
+    {
+        auto location = Location{};
+        double lanes[2][4]{};
+        auto status = set.sample(0, Domain::Point, i, 0, 0, 0, location);
+        status = status == Result::Ok ? set.read(location, static_cast<std::uint32_t>(Attribute::Position), lanes[0]) : status;
+        status = status == Result::Ok ? set.read(location, static_cast<std::uint32_t>(Attribute::Normal), lanes[1]) : status;
+        auto place = std::array<float, 3>{};
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            place[axis] = static_cast<float>(lanes[0][axis]) + 0.0f; // -0 is the same place as 0
+            status = status == Result::Ok && !(std::isfinite(place[axis]) && std::isfinite(lanes[1][axis])) ? Result::NonFinite : status;
+        }
+        if (status != Result::Ok)
+        {
+            return status;
+        }
+        const auto next = positions.size();
+        const auto at = mesh ? known.emplace(place, next).first->second : next;
+        if (at == next)
+        {
+            positions.insert(positions.end(), place.begin(), place.end());
+            normals.resize(normals.size() + 3);
+        }
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            normals[at + axis] += static_cast<float>(lanes[1][axis]);
+        }
+    }
+    for (auto at = std::size_t{}; at < normals.size(); at += 3)
+    {
+        auto* normal = normals.data() + at;
+        const auto length = std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+        const auto flat = !(length > 1.e-6f);
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            normal[axis] = flat ? (axis == 1 ? 1.0f : 0.0f) : normal[axis] / length;
+        }
+    }
+    return Result::Ok;
+}
 
 Result freeze(const PointSet& set, std::vector<float>& points, std::vector<std::uint32_t>& indices, std::uint8_t& primitive)
 {

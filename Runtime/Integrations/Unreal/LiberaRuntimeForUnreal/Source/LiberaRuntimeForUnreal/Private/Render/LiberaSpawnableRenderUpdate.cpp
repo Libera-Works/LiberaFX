@@ -112,6 +112,12 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                         output[i] = value[i];
                     }
                     return LIBERA_OK;
+                },
+                [this, &instance](std::uint32_t set, std::vector<float>& positions, std::vector<float>& normals)
+                {
+                    const auto child = instance->Container.IsValid();
+                    return Owner.ReadPointSetPlaces(instance->Container, child ? instance->Id : 0, set, positions, normals) ==
+                        ELiberaRuntimeResult::Ok;
                 }, time - instance->Started, error))
             {
                 return Fail(error);

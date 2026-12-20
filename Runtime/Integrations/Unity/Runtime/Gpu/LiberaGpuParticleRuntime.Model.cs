@@ -30,7 +30,9 @@ namespace LiberaFx.Unity
         // #181: a Procedural Model's draw (its scope's mesh, whose triangles may change) and its Procedural Material.
         bool proceduralModelDraw;
         uint proceduralModelIndexCount;
-        LiberaFxProceduralResource proceduralModelPixels;
+        LiberaFxProceduralResource proceduralModelPixels, proceduralModelProducer;
+        // #192: its Point Set has no points yet, so its mesh is empty.
+        bool ModelIsEmpty => proceduralModelDraw && proceduralModelIndexCount == 0;
 
         // A GPU Model Renderer with a Procedural Model on its Model pin: the scope's mesh, drawn by procedural instancing
         // with the Procedural GPU Model shader (its Procedural Material's pixels, or white, times the Render Graph colour).
@@ -66,6 +68,7 @@ namespace LiberaFx.Unity
             proceduralModelDraw = true;
             proceduralModelIndexCount = producer.mesh.GetIndexCount(0);
             proceduralModelPixels = pixels;
+            proceduralModelProducer = producer;
         }
 
         // Each frame before a Procedural Model draws: its material's pixel program, and the draw arguments when the mesh
@@ -77,6 +80,7 @@ namespace LiberaFx.Unity
             var indices = modelMesh.GetIndexCount(0);
             if (indices == proceduralModelIndexCount) return;
             proceduralModelIndexCount = indices;
+            modelProperties[0].SetVector("_LiberaPivot", proceduralModelProducer.pivot);
             modelArgs.SetData(new[] { indices, (uint)program.capacity, modelMesh.GetIndexStart(0), modelMesh.GetBaseVertex(0), 0u });
         }
 
@@ -194,6 +198,7 @@ namespace LiberaFx.Unity
         {
             if (modelMesh == null) return;
             if (!dispatched) DispatchModel(state);
+            if (ModelIsEmpty) return;
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
@@ -211,6 +216,7 @@ namespace LiberaFx.Unity
         // Under a Render Texture target: every submesh into the slot with its slot-blended material (after DispatchModel).
         void RecordModel(CommandBuffer commands, LiberaFxRenderTargetMeshDraw draw)
         {
+            if (ModelIsEmpty) return;
             for (var slot = 0; slot < modelMaterials.Length; ++slot)
                 commands.DrawMeshInstancedIndirect(modelMesh, slot, draw.Blended(modelMaterials[slot]), draw.Pass(modelMaterials[slot]),
                     modelArgs, slot * 5 * sizeof(uint), modelProperties[slot]);
@@ -283,7 +289,7 @@ namespace LiberaFx.Unity
             modelMesh = null;
             ModelDrawCount = 0;
             proceduralModelDraw = false;
-            proceduralModelPixels = null;
+            proceduralModelPixels = proceduralModelProducer = null;
         }
     }
 }

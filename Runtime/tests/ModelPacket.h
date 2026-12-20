@@ -77,6 +77,34 @@ inline auto write(const LiberaProceduralModelDescriptor& shape, const std::vecto
     return out;
 }
 
+// A shape copied to the points of Point Set slot 0, 1, ... in turn, each step onto the result of the last one.
+inline auto writeCopies(const LiberaProceduralModelDescriptor& shape, std::uint32_t sets, std::uint32_t count = 0)
+    -> std::vector<std::uint8_t>
+{
+    auto out = write(shape);
+    const auto word = [&](std::uint32_t value)
+    {
+        const auto at = out.size();
+        out.resize(at + sizeof(value));
+        std::memcpy(out.data() + at, &value, sizeof(value));
+    };
+    for (auto slot = 0u; slot < sets; ++slot)
+    {
+        for (const auto value : {static_cast<std::uint32_t>(geometry_plan::Operation::CopyToPoints), 1u, slot, ~0u, 0u,
+            static_cast<std::uint32_t>(geometry_plan::PointSource::Given), slot, count, 0u, 0u, 0u, 0u, 0x3f800000u, 0x3f800000u})
+        {
+            word(value);
+        }
+        for (auto turn = 0; turn < 6; ++turn)
+        {
+            word(0);
+        }
+    }
+    const std::uint32_t sizes[]{sets + 1, static_cast<std::uint32_t>(out.size())};
+    std::memcpy(out.data() + 8, sizes, sizeof(sizes));
+    return out;
+}
+
 // A box without modifiers from before #192.
 inline auto old() -> std::vector<std::uint8_t>
 {

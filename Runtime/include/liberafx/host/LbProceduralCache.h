@@ -49,7 +49,8 @@ inline auto staticIdentity(const Definition& definition) -> Identity
     append(&definition.kind, sizeof(definition.kind));
     if (definition.kind == 0)
     {
-        if (!definition.inputs.empty() || definition.counts.changing != 0) // a model has only its connected inputs
+        // A model has only its connected inputs. One that reads Point Sets has the points of its own effect: not shared.
+        if (!definition.inputs.empty() || definition.counts.changing != 0 || !definition.pointSets.empty())
         {
             return {};
         }

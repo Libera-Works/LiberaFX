@@ -1,5 +1,22 @@
 extends SceneTree
 
+class WarningLog:
+	extends Logger
+	var lock := Mutex.new()
+	var lines: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool,
+			_error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		lock.lock()
+		lines.append(code + " " + rationale)
+		lock.unlock()
+
+	func count(text: String) -> int:
+		lock.lock()
+		var found := lines.filter(func(line: String) -> bool: return line.contains(text)).size()
+		lock.unlock()
+		return found
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -47,8 +64,8 @@ func run() -> void:
 	camera.size = 5.0
 	camera.current = true
 	# #192: a fixed and a connected model, particles on a model's points drawn as models, and a model with
-	# branches (Merge, Copy to Points).
-	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals"]:
+	# branches (Merge, Copy to Points), also with the points of a Point Set.
+	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals"]:
 		var owner := Node3D.new()
 		viewport.add_child(owner)
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
@@ -74,5 +91,43 @@ func run() -> void:
 			return
 		owner.queue_free()
 		await process_frame
+	# #192: a model on the points of a spline that the game adds after Play, drawn by the CPU and by the GPU: until then it
+	# draws nothing and says so once, then it appears without a restart.
+	var log := WarningLog.new()
+	OS.add_logger(log)
+	var told := 0
+	for sample in ["SplinePetals", "GpuSplinePetals"]:
+		var owner := Node3D.new()
+		viewport.add_child(owner)
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		owner.add_child(player)
+		if not require(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
+			return
+		player.set_process(false)
+		for i in range(5):
+			if not require(player.advance(0.02) == 0, "Cannot advance " + sample + " without its spline"):
+				return
+		var waiting: Image = await capture(viewport)
+		if not require(colored(waiting) == 0, sample + " drew something without points"):
+			return
+		told += 1
+		if not require(log.count("draws nothing until the Point Set 'Places' has points.") == told, sample + " must say once why it draws nothing: " + str(log.lines)):
+			return
+		var path := Path3D.new()
+		path.curve = Curve3D.new()
+		for point in [Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)]:
+			path.curve.add_point(point)
+		owner.add_child(path)
+		for i in range(5):
+			if not require(player.advance(0.02) == 0, "Cannot advance " + sample + " with its spline"):
+				return
+		var drawn: Image = await capture(viewport, sample)
+		drawn.save_png(output + "/" + sample + ".png")
+		if not require(colored(drawn) > 20, sample + " did not appear with its points"):
+			return
+		player.stop()
+		owner.queue_free()
+		await process_frame
+	OS.remove_logger(log)
 	print("PASS: compiler-produced procedural samples; Vulkan compute, generated Model Draw, animation and stop disappearance")
 	quit(0)

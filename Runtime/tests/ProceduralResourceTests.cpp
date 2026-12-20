@@ -471,6 +471,74 @@ static void modelResources()
     LIBERAFX_CHECK(libera_geometry_plan_view(instance, &view) == LIBERA_OK && view.vertices == expected.vertices);
     libera_geometry_plan_release(instance);
 }
+// #192: a model that copies to Point Sets is empty until they all have points, says so once, and is then like any other.
+static void modelsOfPointSets()
+{
+    using namespace liberafx;
+    using namespace liberafx::procedural_adapter;
+    const auto bytes = model_packet::writeCopies(model_packet::simpleShape(LIBERA_SHAPE_BOX), 2);
+    auto definition = Definition{};
+    LIBERAFX_CHECK(procedural_adapter::decode(bytes.data(), bytes.size(), definition) == LIBERA_OK);
+    definition.name = "Crowd";
+    definition.pointSets = {{4, "Ring"}, {7, "Line"}};
+    LIBERAFX_CHECK(staticIdentity(definition).empty());
+    auto ring = std::uint32_t{}, line = std::uint32_t{};
+    auto reads = 0;
+    const auto points = ReadPoints([&](std::uint32_t index, std::vector<float>& positions, std::vector<float>& normals)
+    {
+        LIBERAFX_CHECK(index == 4 || index == 7);
+        ++reads;
+        const auto count = index == 4 ? ring : line;
+        for (auto i = 0u; i < count; ++i)
+        {
+            positions.insert(positions.end(), {static_cast<float>(i), 0, 0});
+            normals.insert(normals.end(), {0, 1, 0});
+        }
+        return count != 0;
+    });
+    auto dirty = true;
+    auto view = LiberaProceduralModelView{};
+    const auto empty = [&](Resource& model, double time)
+    {
+        dirty = true;
+        LIBERAFX_CHECK(model.update({}, time, dirty, points) == LIBERA_OK && !dirty);
+        LIBERAFX_CHECK(model.view(view) == LIBERA_OK && view.vertexCount == 0 && view.indexCount == 0);
+    };
+    auto model = Resource(definition);
+    LIBERAFX_CHECK(model.initialize() == LIBERA_OK);
+    empty(model, 0);
+    empty(model, 0);
+    LIBERAFX_CHECK(model.takeMessage().empty()); // the sets may come in the same frame
+    ring = 3;
+    empty(model, .1);
+    LIBERAFX_CHECK(model.takeMessage() == "The Procedural Model 'Crowd' draws nothing until the Point Set 'Line' has points.");
+    empty(model, .2);
+    LIBERAFX_CHECK(model.takeMessage().empty());
+    line = 5;
+    LIBERAFX_CHECK(model.update({}, .3, dirty, points) == LIBERA_OK && dirty);
+    const auto done = reads;
+    LIBERAFX_CHECK(model.view(view) == LIBERA_OK);
+    validGeometry(view);
+    const auto single = model_packet::build(model_packet::steps(model_packet::simpleShape(LIBERA_SHAPE_BOX)));
+    LIBERAFX_CHECK(view.vertexCount == single.view().vertexCount * 15);
+    line = 9;
+    LIBERAFX_CHECK(model.update({}, .4, dirty, points) == LIBERA_OK && !dirty && reads == done && model.takeMessage().empty());
+
+    // Points that make too much: empty, and one message with the counts.
+    line = 100000;
+    auto large = Resource(definition);
+    LIBERAFX_CHECK(large.initialize() == LIBERA_OK);
+    empty(large, 0);
+    LIBERAFX_CHECK(large.takeMessage().find("'Crowd' is not drawn: with 3 points of the Point Set 'Ring', 100000 points of") != std::string::npos);
+    empty(large, 1);
+    LIBERAFX_CHECK(large.takeMessage().empty());
+    line = 5;
+    definition.maximumBytes = 1000;
+    auto limited = Resource(definition);
+    LIBERAFX_CHECK(limited.initialize() == LIBERA_OK);
+    empty(limited, 0);
+    LIBERAFX_CHECK(limited.takeMessage().find("takes too much memory") != std::string::npos);
+}
 static void solidifyClosesSeams()
 {
     for (const auto shape : {LIBERA_SHAPE_PLANE, LIBERA_SHAPE_BOX, LIBERA_SHAPE_SPHERE, LIBERA_SHAPE_CYLINDER, LIBERA_SHAPE_TORUS})
@@ -523,7 +591,7 @@ int main()
 #if defined(_WIN32)
     _set_error_mode(_OUT_TO_STDERR);
 #endif
-    procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::animationAndIsolation();
+    procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::modelsOfPointSets(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndLimits(); procedural_tests::pixels();
     procedural_tests::particlePixels();
     procedural_tests::sceneFades();

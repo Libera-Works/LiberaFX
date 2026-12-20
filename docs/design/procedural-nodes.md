@@ -342,7 +342,7 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | --- | --- | --- | --- |
 | G1 | Model data becomes a graph: shapes and modifiers as nodes, both displays. One line only, same mesh as today. The recipe class is deleted | Equal vertices for all shapes and modifiers | Nothing in flight |
 | G2 | Geometry plan: branches, **Merge**, groups, shared columns. First the library in Core, then the converter that writes plans and the callers that read them; the old procedural model functions go | Equal on every engine; no memory taken after the first frame; not slower than the old model | New Core files need the Unreal wrapper files |
-| G3 | **Copy to Points** and Point Sets as input and output, connected inputs allowed. The Core part is in ([geometry plan](geometry-plan.md#copy-to-points)); nodes and Point Set names are not | Petals sample; loop refused | Point Set files. Check #193 |
+| G3 | **Copy to Points** and Point Sets as input and output, connected inputs allowed. Built ([geometry plan](geometry-plan.md#copy-to-points)), except that a model with connected inputs is still no Point Set | Petals sample; loop refused | Point Set files. Check #193 |
 | G4 | **Sweep** along a curve ([plan](#sweep-g4)) | Tornado sample | Core's curve code (#105), read only |
 | G5 | **Point Compute** | Shockwave sample; bits equal to Point Attributes | `LbPointRule.cpp` (also touched by stage 4) |
 | G6 | Three times of building, frame limit, counters, measurements | Each case built when it should be; over-limit test | Limits file, engine statistics |
@@ -383,9 +383,9 @@ in `CardGraph.OpensAsNodes`.
 
 #### The first geometry graph (G1 with Merge and Copy to Points)
 
-This is the plan of what the user gets first. Parts 1 and 2 of the order below are built: the graph with Shape, the modifiers,
-Merge and Copy to Points from a geometry (`ProceduralGeometryGraph`, `Assets/Nodes/Geometry*.json`). Points from a Point Set
-are not. The Core part is in: [geometry plan](geometry-plan.md).
+This is what the user gets first. All three parts of the order below are built: the graph with Shape, the modifiers,
+Merge and Copy to Points from a geometry (`ProceduralGeometryGraph`, `Assets/Nodes/Geometry*.json`), and points from a Point
+Set (`Converter/Cpu/GeometryPointSetBinding.cs`). The Core part: [geometry plan](geometry-plan.md).
 
 A Procedural Model opens like a texture or a material: as **Stack** or as **Nodes**, with the same switch, undo and "Expose
 as pin" (P1). Its graph has these nodes. All wires between them are of a new type, **Geometry**.
@@ -395,7 +395,7 @@ as pin" (P1). Its graph has these nodes. All wires between them are of a new typ
 | **Shape** | None | What the first card has today: one of 24 shapes, segments, size, caps, pivot |
 | **13 modifiers** (Twist to Solidify) | Geometry | As today. Each is its own node. Noise also shows its Octaves: without it, its Roughness does nothing |
 | **Merge** | Geometry 1 to 8; a new input appears when the last one is wired | None. The pivot is the first input's |
-| **Copy to Points** | Geometry, Points | Along normals, Scale from and to, Rotation from and to, Seed. With part 3 also Points from: *Geometry* or *Point Set* (then a name, and the Points input goes away) |
+| **Copy to Points** | Geometry, Points | Along normals, Scale from and to, Rotation from and to, Seed. Points from: *Geometry* or *Point Set* (then a name, and the Points input goes away) |
 | **Geometry Result** | Geometry | None |
 
 Groups (Group and Keep in Core) get no nodes in this version.
@@ -419,7 +419,7 @@ that must be wired first. The editor hides the port until then. The converter re
 | Steps that reach the result | 64 (today 16 modifiers) |
 | Vertices and triangles | As today: 65,536 and 131,072, or 16,384 and 32,768 for a model that changes while playing. They hold for every step, so the error names the node |
 | Values that can be pins | Those of the modifiers, as today. Not those of Shape, and not yet those of Copy to Points |
-| Point Sets a Copy to Points can read | Those with a fixed number of points that stand still: a Procedural Model, an Engine Mesh that is not skinned, a spline |
+| Point Sets a Copy to Points can read | Those with a fixed number of points that stand still: a Procedural Model, an Engine Mesh that is not skinned, a spline. Up to 8 in one model |
 | A model with wired pins as a Point Set | Still refused, as today |
 
 | Error | Text |
@@ -429,9 +429,17 @@ that must be wired first. The editor hides the port until then. The converter re
 | A circle | 'Bend' reads its own value: the geometry nodes are wired in a circle. |
 | Too many steps | The graph of a Procedural Model can have 64 nodes; it has 70. |
 | Too many vertices | 'Copy to Points' makes 81,920 vertices; a model that changes while playing can have 16,384. |
+| No Point Set chosen | 'Copy to Points' needs a Point Set: choose one from the Attribute Graph. |
 | Unknown Point Set | 'Copy to Points' reads the Point Set 'Ring', which this effect does not have. |
-| Point Set that moves | 'Copy to Points' cannot read the Point Set 'Sparks': its points are particles, and their number changes. |
-| Point Set made from this model | 'Copy to Points' reads the Point Set 'Petals', which is made from this model. |
+| Point Set that moves or changes | 'Copy to Points' cannot read the Point Set 'Sparks': its points are particles, and their number changes. The end says why: also for events, topology, a skeleton, a Constraint, points from the game or from another effect, and a model that changes while playing |
+| Point Set made from a model that reads one (so no circle is possible) | Point Set 'Petals': its Procedural Model copies to the points of a Point Set. Such a model cannot be the source of a Point Set. |
+
+Two messages come while playing, in the log of the engine, once each:
+
+| When | Text |
+| --- | --- |
+| The Point Set has no points yet | The Procedural Model 'Flowers' draws nothing until the Point Set 'Path' has points. |
+| With its points the model is too large, or cannot be made | The Procedural Model 'Flowers' is not drawn: with 5000 points of the Point Set 'Path' it has too many vertices or triangles, or takes too much memory. |
 
 **Sample: petals** (`DirectPetals`). A Leaf is laid down, bent and repeated around a middle by a radial Array. A small Sphere is
 merged in: one flower. Copy to Points puts a flower on each point of a Sphere with few segments, standing along the normals.
@@ -442,19 +450,32 @@ edge. `procedural_resources` and its twins in Unreal and Unity draw the sample.
 **How it is built.** One evaluator and one packet, as now:
 
 - The graph becomes steps of the packet, one for each node. The converter makes them in one place; the preview uses the same.
-- `LbProceduralAdapter.h` asks the engine for a Point Set by name, beside the values it asks for now, and hands its points to
-  the plan. This is the only thing that engines add.
-- The converter does not know how many points an engine mesh has. So the packet will allow the number 0, which means "as many as
-  the Point Set has"; the adapter puts the number in before it creates the plan. The limits are then checked when the points
-  arrive, and the message names the model.
+- `LbProceduralAdapter.h` asks for the places of a Point Set by its index in the scope, beside the values it asks for, and hands
+  them to the plan. Core answers that itself (`SpawnableHost::pointSetPlaces`); an engine only passes the question on.
+- The converter does not know how many points an engine mesh has. So the packet may say 0, which means "as many as the Point Set
+  has"; the adapter puts the number in before it creates the plan. The limits are then checked when the points arrive, and the
+  message names the model.
 - A model with points from a Point Set is built at the first update that has them, and draws nothing until then, as with a missing
   Engine Mesh. One message names the Procedural Model and the Point Set. Points that arrive after Play make the model appear.
-- The points are read once: a Copy to Points does not follow points that move. A model without a Point Set keeps today's way and
-  cost.
+  While it waits, the adapter gives an empty mesh and no error; the waiting state is in the adapter. The C ABI got one new
+  function, `libera_procedural_adapter_message`, so that Unity can log the text. No function of before changed.
+- **The points are read once.** A Copy to Points does not follow points that move, and a Point Set that gets other points later
+  does not change the model. Play starts again with the new ones.
+- **What the points are.** The vertices of a mesh, where vertices at the same place are one point with the middle of their
+  normals. The knots of a spline, with the normal of its frame there ([spline Point Sets](spline-point-sets.md)), so a copy
+  stands at a right angle to the spline, on its upper side. With weights, only points with a weight
+  above 0. They are taken in the space of the effect as they are.
+- **Sharing.** A model that reads a Point Set belongs to its effect instance and is not shared (the simpler one of two ways).
+  A model without one keeps today's way and cost: ready right after it is created, and shared by its definition.
+- **Memory.** Waiting models of an effect share the part of its 64 MB that is left. The statistics and budgets of an engine count
+  such a model as if its Point Set had one point.
+- The local preview has no effect around it and so no Point Set: it says that in place of a picture.
+- `enabledWhen` of a parameter in a node file is now also there for an input port: the Points input is there only while the points
+  come from a geometry.
 - The saved recipe of a Procedural Model goes away, as it did for textures and materials. The same script converts projects.
 
 **Order of work:** (1) the graph replaces the recipe with the same geometry from every model, Shape and modifiers only; (2) Merge
-and Copy to Points from a geometry, with the sample; (3) points from a Point Set. Each lands alone.
+and Copy to Points from a geometry, with the sample; (3) points from a Point Set. Each lands alone. All are built.
 
 **Past assets:** 18 of them hold an edited Procedural Model, and step 1 changes them. 11 are among the 18 files of #114 and may be
 converted (P8). 7 are not: CpuMeshSurface, CpuPointAttributes, CpuPointSetField, CpuPointSetFieldTopology, CpuPointSetTopology,

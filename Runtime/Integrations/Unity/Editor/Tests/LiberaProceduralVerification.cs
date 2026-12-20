@@ -5,14 +5,20 @@ using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+#if LIBERA_UNITY_SPLINES
+using Unity.Mathematics;
+using UnityEngine.Splines;
+#endif
 
 namespace LiberaFx.Unity.Editor
 {
     public static class LiberaProceduralVerification
     {
         // #192: a fixed and a connected model, particles on a model's points drawn as models, and a model with branches
-        // (Merge, Copy to Points).
-        private static readonly string[] Samples = { "Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals" };
+        // (Merge, Copy to Points), also with the points of a Point Set.
+        private static readonly string[] Samples = { "Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals" };
+        // #192: a model on the points of a spline that the game adds after Play, drawn by the CPU and by the GPU.
+        private static readonly string[] SplineSamples = { "SplinePetals", "GpuSplinePetals" };
         private static void Require(bool condition, string message)
         {
             if (!condition) throw new InvalidOperationException(message);
@@ -35,7 +41,7 @@ namespace LiberaFx.Unity.Editor
                 Require(shader && !ShaderUtil.ShaderHasError(shader), "Procedural draw shader failed.");
                 LiberaFxProceduralCacheVerification.Run();
                 Directory.CreateDirectory("Assets/ProceduralFixtures");
-                foreach (var name in Samples)
+                foreach (var name in Samples.Concat(SplineSamples))
                     File.Copy(Path.Combine(fixtures, name + ".lfxp"), "Assets/ProceduralFixtures/" + name + ".lfxp", true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 cameraObject = new GameObject("Procedural verification camera") { tag = "MainCamera" };
@@ -70,6 +76,12 @@ namespace LiberaFx.Unity.Editor
                     Require(Capture(camera, target, image).All(c => c.r <= 2 && c.g <= 2 && c.b <= 2), "Stopped producer left visible draw pixels.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;
                 }
+                foreach (var name in SplineSamples)
+                {
+                    owner = new GameObject("Procedural " + name) { layer = 8 };
+                    await AppearsWithItsPoints(owner, name, camera, target, image, output);
+                    UnityEngine.Object.DestroyImmediate(owner); owner = null;
+                }
                 LiberaFxProceduralCacheVerification.RunSharedShader(); // #272: after the captures (it adds textures)
                 File.WriteAllText(Path.Combine(output, "proof.txt"), "PASS: compiler-produced Slash/Shockwave/Beam packages; D3D11 compute, Model Draw, animated frames and stop disappearance.\n");
                 Debug.Log("LIBERAFX PROCEDURAL VERIFICATION PASS");
@@ -84,6 +96,51 @@ namespace LiberaFx.Unity.Editor
                 if (image) UnityEngine.Object.DestroyImmediate(image);
                 EditorApplication.Exit(exit);
             }
+        }
+        // Until its points are there the model draws nothing and says so once; then it appears without a restart.
+        private static async Task AppearsWithItsPoints(GameObject owner, string name, Camera camera, RenderTexture target,
+            Texture2D image, string output)
+        {
+#if LIBERA_UNITY_SPLINES
+            var told = 0;
+            void Count(string text, string stack, LogType type)
+            {
+                if (type == LogType.Warning && text.Contains("draws nothing until the Point Set 'Places' has points.")) ++told;
+            }
+            Application.logMessageReceived += Count;
+            try
+            {
+                var package = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
+                Require(package, "Package importer did not produce a compiled asset.");
+                owner.SetActive(false);
+                var player = owner.AddComponent<LiberaFxSpawnableComponent>();
+                Require(player.ConfigureForSession(package, LiberaPerViewVerification.GpuBindings(package.PackageBytes), true) == NativeResult.Ok, "Configure failed.");
+                owner.SetActive(true);
+                Require(player.Play() == NativeResult.Ok, "Play: " + player.LastError);
+                for (var i = 1; i <= 5; ++i)
+                    Require(player.AdvancePreview(i * .02) == NativeResult.Ok, name + " without its spline: " + player.LastError);
+                await NextFrame();
+                Require(Capture(camera, target, image).All(c => c.r <= 2 && c.g <= 2 && c.b <= 2), name + " drew something without points.");
+                Require(told == 1, name + " must say once why it draws nothing, not " + told + " times.");
+                var container = owner.AddComponent<SplineContainer>();
+                var spline = container.Spline;
+                spline.Clear();
+                foreach (var point in new[] { new float3(-1, 0, 0), new float3(0, 0, 1), new float3(1, 0, 0) })
+                    spline.Add(new BezierKnot(point), TangentMode.Linear);
+                for (var i = 6; i <= 10; ++i)
+                    Require(player.AdvancePreview(i * .02) == NativeResult.Ok, name + " with its spline: " + player.LastError);
+                await NextFrame();
+                var drawn = Capture(camera, target, image);
+                File.WriteAllBytes(Path.Combine(output, name + ".png"), image.EncodeToPNG());
+                LiberaTestCapture.Save(image, name);
+                Require(drawn.Count(c => c.r > 2 || c.g > 2 || c.b > 2) > 20, name + " did not appear with its points.");
+                Require(told == 1 && player.Stop() == NativeResult.Ok, name + ": stop, or its message came again.");
+            }
+            finally { Application.logMessageReceived -= Count; }
+#else
+            await Task.CompletedTask;
+            throw new InvalidOperationException("Install com.unity.splines (2.0 or later) in the verification project.");
+#endif
         }
         private static Task NextFrame()
         {

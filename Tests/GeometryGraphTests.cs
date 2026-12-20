@@ -14,6 +14,7 @@ internal static class GeometryGraphTests
         Petals();
         BranchEdits();
         Places();
+        PointSets();
         Errors();
         Console.WriteLine("Geometry graph passed: the bytes of a chain, petals, edits and free nodes, pins, limits, errors.");
     }
@@ -174,6 +175,36 @@ internal static class GeometryGraphTests
         var row = ProceduralGeometryGraph.Read(graph)[3];
         var changed = ProceduralGeometryGraph.Read(GeometryGraphEdits.Set(graph, row with { Name = "Ring", Copies = row.Copies! with { Align = false } }))[3];
         Require(changed is { Name: "Ring", Copies: { Align: false, ScaleTo: 1.2f, Seed: uint.MaxValue } } && changed.CustomName == "Ring", "The values of a card go to its node.");
+    }
+
+    // Copy to Points on Point Sets: no Points input, a slot for each set, and a count that the runtime puts in.
+    private static void PointSets()
+    {
+        var graph = PetalGraph(12);
+        string Rows(GraphSnapshot edited) => string.Join(' ', ProceduralGeometryGraph.Read(edited).Select(row => row.Kind.Value["Geometry".Length..] + (row.Inputs.Count == 0 ? "" : $"({string.Join(',', row.Inputs)})")));
+        var ring = GeometryGraphEdits.SetPoints(graph, Id(4), "Ring");
+        Require(Rows(ring) == "Shape Bend(0) CopyToPoints(1) Shape Merge(2,3)" && ring.Nodes.All(node => node.Id != Id(3)), "The points of before go: " + Rows(ring));
+        Require(ring.Nodes.Any(node => node.Id == Id(8)), "A free node stays.");
+        var row = ProceduralGeometryGraph.Read(ring)[2];
+        Require(row.Copies is { PointSet: "Ring", PointSetIndex: -1, ScaleFrom: .8f, Seed: uint.MaxValue }, "The other values stay.");
+        Require(ProceduralGeometryGraph.Read(GeometryGraphEdits.Set(ring, row with { Copies = row.Copies! with { Align = false } }))[2].Copies is { PointSet: "Ring", Align: false }, "An edit of a value keeps the Point Set.");
+        var steps = GeometryPlanWriter.Steps(ProceduralGeometryGraph.Read(ring), _ => false);
+        Require(steps[2] is { Inputs: [1u], Copies: { Source: 1, Slot: 0, Count: 0, Moving: false } }, "The step leaves the count to the runtime.");
+        Encode(ring);
+        // As in Nodes, where a wire to the Points input can stay: it is not read.
+        var wired = graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == Id(4) ? ring.Nodes.Single(item => item.Id == Id(4)) : node)] };
+        Require(Encode(wired).SequenceEqual(Encode(ring)), "The wire of an input that is not read does nothing.");
+        Require(Rows(GeometryGraphEdits.Remove(wired, Id(4))) == "Shape Bend(0) Shape Merge(1,2)", "Such a step can go.");
+        var back = GeometryGraphEdits.SetPoints(ring, Id(4), null);
+        Require(Rows(back) == Rows(graph) && Encode(GeometryGraphEdits.SetPoints(wired, Id(4), null)).SequenceEqual(Encode(graph)), "Back to a geometry: the wired one, or a new Shape.");
+        // A set that two steps read has one slot.
+        var both = GeometryGraphEdits.Insert(ring, Id(4), new(ProceduralGeometryGraph.CopyKind), out var second);
+        int[] Slots(string name) => [.. GeometryPlanWriter.Steps(ProceduralGeometryGraph.Read(GeometryGraphEdits.SetPoints(both, second, name)), _ => false).Where(step => step.Copies is not null).Select(step => (int)step.Copies!.Slot)];
+        Require(Slots("Ring") is [0, 0] && Slots("Line") is [0, 1], "One slot for each Point Set.");
+        var many = ring;
+        foreach (var set in Enumerable.Range(0, ProceduralGeometryGraph.MaximumPointSets))
+            many = GeometryGraphEdits.SetPoints(GeometryGraphEdits.Insert(many, Id(2), new(ProceduralGeometryGraph.CopyKind), out var added), added, "Set " + set);
+        Expect(many, "A Procedural Model can copy to the points of 8 Point Sets; it has 9.");
     }
 
     private static void Errors()

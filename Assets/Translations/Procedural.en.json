@@ -53,6 +53,8 @@
   "Procedural.GeometryMergeDesc": "Joins up to eight geometries into one model. The pivot is the first one's.",
   "Procedural.CopyToPoints": "Copy to Points",
   "Procedural.CopyToPointsDesc": "Puts one copy of the geometry on each point of another geometry.",
+  "Procedural.PointsFrom": "Points from",
+  "Procedural.PointSetPreview": "The points come from a Point Set. See the model in the preview of the effect.",
   "Procedural.CopyAlign": "Stand along normals",
   "Procedural.CopyScaleFrom": "Scale from",
   "Procedural.CopyScaleTo": "Scale to",

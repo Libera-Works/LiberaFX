@@ -93,11 +93,22 @@ internal static class ProceduralProgramBindings
             {
                 throw new InvalidDataException("Procedural Material samples an unconnected texture slot.");
             }
-            result.Add(new { nodeId = node.Id, kind, recipe, inputs, textures,
-                definition = ProceduralDefinitionWriter.Encode(kind, recipe, node, incoming) });
+            var definition = ProceduralDefinitionWriter.Encode(kind, recipe, node, incoming);
+            var pointSets = kind == "ProceduralModel" ? PointSets(recipe) : [];
+            result.Add(pointSets.Length == 0 ? new { nodeId = node.Id, kind, recipe, inputs, textures, definition }
+                : new { nodeId = node.Id, kind, name = Short(node.Name), recipe, inputs, textures, definition, pointSets });
         }
         return result.ToArray();
     }
+
+    // The Point Sets a model copies to, in the order of their slots in the packet: the runtime hands over their points.
+    private static object[] PointSets(ProceduralRecipe recipe) =>
+        [.. ProceduralGeometryGraph.PointSetRows(ProceduralGeometryGraph.Rows(recipe)).Select(row => row.Copies!.PointSetIndex >= 0
+            ? (object)new { index = row.Copies.PointSetIndex, name = Short(row.Copies.PointSet!) }
+            : throw new InvalidDataException($"'{row.Name}' reads the Point Set '{row.Copies.PointSet}', which this effect does not have."))];
+
+    // Names for messages.
+    private static string Short(string name) => name.Length <= 200 ? name : name[..(char.IsHighSurrogate(name[199]) ? 199 : 200)];
 
     private static object[] ResourceInputs(GraphNodeSnapshot node, string kind, ProceduralRecipe recipe,
         GraphNodeDefinition effective, IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes, ILookup<Guid, GraphConnectionSnapshot> incoming)

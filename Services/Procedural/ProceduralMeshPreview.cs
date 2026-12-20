@@ -32,8 +32,13 @@ internal static class ProceduralMeshPreview
     /// <summary>The same for two models that look the same.</summary>
     public static string Key(GraphNodeSnapshot node) => Convert.ToBase64String(Plan(node));
 
-    private static byte[] Plan(GraphNodeSnapshot node) => ProceduralDefinitionWriter.EncodeModel(ProceduralResourceSchema.ReadEffective(node), node,
-        Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
+    private static byte[] Plan(GraphNodeSnapshot node)
+    {
+        if (GeometryPointSetBinding.ReadsPointSets(node)) // only the effect has the points
+            throw new InvalidDataException(Settings.LocalizationService.Shared.Get("Procedural.PointSetPreview"));
+        return ProceduralDefinitionWriter.EncodeModel(ProceduralResourceSchema.ReadEffective(node), node,
+            Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
+    }
 
     public static ProceduralMeshPreviewFrame Render(GraphNodeSnapshot node, double time, CancellationToken cancellation)
     {

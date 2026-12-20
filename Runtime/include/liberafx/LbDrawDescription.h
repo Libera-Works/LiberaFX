@@ -282,6 +282,7 @@ struct RowBinding final {
 enum class ProceduralKind : std::uint32_t { Model = 0, Texture = 1, Material = 2 };
 inline constexpr std::size_t kLbMaxProceduralResources = 64, kLbMaxProceduralInputs = 128;
 inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128, kLbMaxProceduralDefinitionChars = 16384;
+inline constexpr std::size_t kLbMaxProceduralNameBytes = 1024;
 inline constexpr std::uint64_t kLbMaxProceduralBytes = 64ull * 1024 * 1024;
 
 // A Procedural Model, Texture or Material node of the scope. Draws name it by nodeId (Draw::proceduralModel,
@@ -296,7 +297,9 @@ struct ProceduralResource final {
     // Constant resources only (no connected input, no animation; a material's textures constant too): equal bytes
     // mean equal output, so adapters may share one result between effects. Empty otherwise.
     procedural_adapter::Identity identity;
-    std::uint64_t retainedBytes = 0; // what the evaluated model or the output texture keeps
+    // What the evaluated model or the output texture keeps. A model that reads Point Sets: the least; definition.maximumBytes
+    // is the most.
+    std::uint64_t retainedBytes = 0;
 };
 
 struct RenderDescription final {

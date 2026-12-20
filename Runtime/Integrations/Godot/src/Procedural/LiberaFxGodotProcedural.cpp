@@ -194,7 +194,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             }
             if (phase == 0)
             {
-                auto view = LiberaProceduralModelView{};
+                auto view = LiberaProceduralModelView{}; // empty while its Point Set has no points: update makes the mesh
                 resource.mesh = std::make_unique<ProceduralMesh>();
                 if (resource.native->view(view) != LIBERA_OK || !resource.mesh->initialize(view, basis))
                 {
@@ -298,6 +298,17 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
             return static_cast<LiberaResult>(scope->instance == 0 ? host.rootValue(source.data(), values, width) :
                 host.childValue(scope->container.data(), scope->instance, source.data(), values, width));
         };
+        auto hostScope = SpawnableScope{};
+        if (scope->instance != 0)
+        {
+            hostScope.kind = SpawnableScopeKind::Instance;
+            std::copy(scope->container.begin(), scope->container.end(), hostScope.containerId);
+            hostScope.instanceId = scope->instance;
+        }
+        const auto points = [&](std::uint32_t set, std::vector<float>& positions, std::vector<float>& normals)
+        {
+            return host.pointSetPlaces(hostScope, set, positions, normals) == Result::Ok;
+        };
         const auto localTime = std::max(0.0, time - scope->started);
         for (auto phase = 0u; phase < 3; ++phase)
         {
@@ -314,7 +325,9 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
                     continue;
                 }
                 auto dirty = false;
-                const auto result = resource.native->update(read, localTime, dirty);
+                const auto result = resource.native->update(read, localTime, dirty, points);
+                if (const auto message = resource.native->takeMessage(); !message.empty())
+                    UtilityFunctions::push_warning(String("LIBERA FX: ") + String::utf8(message.c_str()));
                 resource.localTime = localTime;
                 if (result != LIBERA_OK)
                 {

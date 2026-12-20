@@ -3,7 +3,11 @@
 #include "liberafx/LbProceduralPixel.h"
 #include "liberafx/host/LbRibbonAdapter.h"
 #include <cstring>
+#include <functional>
 #include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 
 namespace liberafx::procedural_adapter {
 
@@ -19,6 +23,15 @@ struct ModelTarget
 // where its opacity is the cutoff (header[7], 0..1) or more, and nothing where it is less.
 enum class Blend : std::uint32_t { Alpha = 0, Additive = 1, Opaque = 2, Masked = 3 };
 constexpr auto writesDepth(Blend blend) -> bool { return blend >= Blend::Opaque; }
+// A Point Set whose points a model copies its geometry to: its index in the table of the scope, and its name for messages.
+struct PointSetInput
+{
+    std::uint32_t index = 0;
+    std::string name;
+};
+// The points of a Point Set of the scope, three floats each. False while it has none: the game or the engine has not given
+// them yet.
+using ReadPoints = std::function<bool(std::uint32_t index, std::vector<float>& positions, std::vector<float>& normals)>;
 struct Definition
 {
     std::uint32_t kind = 0, resolution = 256;
@@ -31,6 +44,11 @@ struct Definition
     std::vector<geometry_plan::Step> steps;
     geometry_plan::Counts counts;
     std::vector<ModelTarget> targets;
+    // A model with Copy to Points on Point Sets: the sets by CopyRule::slot, the name of the model for messages, and the
+    // most memory it may keep (0: only the limit of a model), as its size is known only when the points are there.
+    std::vector<PointSetInput> pointSets;
+    std::string name;
+    std::uint64_t maximumBytes = 0;
     // A texture or material: three inputs for each operation.
     LiberaProceduralPixelProgram pixel{};
     std::vector<LiberaProceduralPixelOperation> operations;
@@ -157,7 +175,9 @@ public:
     }
     // Pixel operation arrays remain borrowed until next update; engine GPU adapters
     // copy changed contents into retained upload storage before submitting RT work.
-    auto update(const Read& source, double time, bool& dirty) -> LiberaResult
+    // A model that reads Point Sets is built at the first update where `points` has them all, and reads them only then.
+    // Until then, and when it cannot be built with them, it is empty and the update succeeds: see takeMessage.
+    auto update(const Read& source, double time, bool& dirty, const ReadPoints& points = {}) -> LiberaResult
     {
         if (!std::isfinite(time) || std::abs(time) > 1e9)
         {
@@ -181,6 +201,11 @@ public:
         }
         if (definition_.kind == 0)
         {
+            if (state_ != State::Built && !buildWithPoints(points, time))
+            {
+                dirty = false;
+                return LIBERA_OK;
+            }
             auto changed = std::uint32_t{};
             const auto result = model_.evaluate(definition_.steps.empty() ? nullptr : definition_.steps.data(),
                 static_cast<std::uint32_t>(definition_.steps.size()), time, changed);
@@ -206,17 +231,29 @@ public:
         first_ = false; previousTime_ = time;
         return LIBERA_OK;
     }
+    // A model without its points yet has no vertices: draw nothing, and size the buffers when an update says dirty.
     auto view(LiberaProceduralModelView& output) const -> LiberaResult
     {
         output = model_.view();
+        if (state_ != State::Built)
+        {
+            return LIBERA_OK;
+        }
         return output.vertices != nullptr ? LIBERA_OK : LIBERA_INVALID_HANDLE;
     }
     auto operations() const -> const std::vector<LiberaProceduralPixelOperation>& { return operations_; }
     // Without the steps of a model that has no inputs: its plan holds them.
     auto definition() const -> const Definition& { return definition_; }
+    // Why a model is not drawn, for the log of the engine: once, and empty afterwards.
+    auto takeMessage() -> std::string
+    {
+        return std::exchange(message_, {});
+    }
     // A pixel program that reads the local time (known from initialize on).
     auto usesTime() const -> bool { return usesTime_ != 0; }
 private:
+    enum class State { Built, Waiting, Refused };
+
     auto initializeModel() -> LiberaResult
     {
         if (definition_.inputs.size() != definition_.targets.size())
@@ -230,9 +267,18 @@ private:
                 return LIBERA_INVALID_ARGUMENT;
             }
         }
+        if (!definition_.pointSets.empty())
+        {
+            state_ = State::Waiting;
+            return LIBERA_OK;
+        }
+        return static_cast<LiberaResult>(buildModel({}));
+    }
+    auto buildModel(const std::vector<geometry_plan::Points>& points) -> Result
+    {
         auto plan = geometry_plan::Plan{};
-        auto result = geometry_plan::Plan::create(definition_.steps.data(),
-            static_cast<std::uint32_t>(definition_.steps.size()), {}, plan);
+        auto result = geometry_plan::Plan::create(definition_.steps.data(), static_cast<std::uint32_t>(definition_.steps.size()),
+            {}, plan, nullptr, points.data(), static_cast<std::uint32_t>(points.size()));
         if (result == Result::Ok)
         {
             result = geometry_plan::Instance::create(plan, model_);
@@ -241,7 +287,67 @@ private:
         {
             definition_.steps = {};
         }
-        return static_cast<LiberaResult>(result);
+        return result;
+    }
+    auto buildWithPoints(const ReadPoints& read, double time) -> bool
+    {
+        if (state_ == State::Refused)
+        {
+            return false;
+        }
+        const auto sets = definition_.pointSets.size();
+        auto positions = std::vector<std::vector<float>>(sets), normals = std::vector<std::vector<float>>(sets);
+        auto points = std::vector<geometry_plan::Points>(sets);
+        for (auto slot = std::size_t{}; slot < sets; ++slot)
+        {
+            const auto& set = definition_.pointSets[slot];
+            if (!read || !read(set.index, positions[slot], normals[slot]) || positions[slot].empty())
+            {
+                // Not at the first update: the sets of the scope may be made in the same frame.
+                if (waitingSince_ && time > *waitingSince_ && !told_)
+                {
+                    message_ = about("draws nothing until the Point Set '" + set.name + "' has points.");
+                    told_ = true;
+                }
+                waitingSince_ = waitingSince_.value_or(time);
+                return false;
+            }
+            points[slot] = {positions[slot].data(), normals[slot].data(), static_cast<std::uint32_t>(positions[slot].size() / 3)};
+        }
+        for (auto& step : definition_.steps)
+        {
+            if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
+            {
+                step.copies.count = points[step.copies.slot].count;
+            }
+        }
+        auto counts = geometry_plan::Counts{};
+        auto result = geometry_plan::predict(definition_.steps.data(), static_cast<std::uint32_t>(definition_.steps.size()), {}, counts);
+        if (result == Result::Ok && definition_.maximumBytes != 0 && counts.retainedBytes > definition_.maximumBytes)
+        {
+            result = Result::InsufficientWork;
+        }
+        if (result == Result::Ok)
+        {
+            result = buildModel(points);
+        }
+        state_ = result == Result::Ok ? State::Built : State::Refused;
+        if (state_ == State::Refused)
+        {
+            auto given = std::string{};
+            for (auto slot = std::size_t{}; slot < sets; ++slot)
+            {
+                given += (slot == 0 ? "" : ", ") + std::to_string(points[slot].count) + " points of the Point Set '" +
+                    definition_.pointSets[slot].name + "'";
+            }
+            message_ = about("is not drawn: with " + given + (result == Result::InsufficientWork ?
+                " it has too many vertices or triangles, or takes too much memory." : " a copy is too far away, or a point is not a number."));
+        }
+        return state_ == State::Built;
+    }
+    auto about(const std::string& text) const -> std::string
+    {
+        return "The Procedural Model '" + definition_.name + "' " + text;
     }
     auto inputValues(std::size_t index) -> float*
     {
@@ -267,6 +373,10 @@ private:
     Definition definition_;
     std::vector<LiberaProceduralPixelOperation> operations_;
     geometry_plan::Instance model_;
+    State state_ = State::Built; // a model of Point Sets starts as Waiting
+    std::optional<double> waitingSince_;
+    bool told_ = false;
+    std::string message_;
     std::uint32_t usesTime_ = 0;
     bool first_ = true;
     bool pixelValid_ = true;

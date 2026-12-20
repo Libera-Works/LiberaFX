@@ -740,11 +740,13 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             // #181: the scope's Procedural Model as a static mesh, instanced with its material (PICD 0-3 = colour).
             auto error = FString{};
             auto* mesh = instance.Procedural ? instance.Procedural->GetModelMesh(model.ProceduralModel, error) : nullptr;
-            if (!mesh) return Fail(error.IsEmpty() ? TEXT("A GPU Model Renderer's Procedural Model has no scope.") : error);
+            const auto waits = !mesh && instance.Procedural && instance.Procedural->IsEmptyModel(model.ProceduralModel);
+            if (!mesh && !waits) return Fail(error.IsEmpty() ? TEXT("A GPU Model Renderer's Procedural Model has no scope.") : error);
             instance.GpuSpriteMaterials.Emplace();
             instance.GpuModels.Emplace();
             instance.GpuModelMaterials.Emplace();
-            if (!CreateGpuProceduralModel(instance, instance.GpuModels.Num() - 1, mesh)) return false;
+            // An empty model (its Point Set has no points yet) gets its primitive in WriteGpuModels, with its first mesh.
+            if (mesh && !CreateGpuProceduralModel(instance, instance.GpuModels.Num() - 1, mesh)) return false;
             continue;
         }
         instance.GpuSpriteMaterials.Emplace();

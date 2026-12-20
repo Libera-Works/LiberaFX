@@ -43,6 +43,40 @@ auto snapshots(const PointSet& set) -> std::vector<LiberaCpuParticleSnapshot>
     return out;
 }
 
+// #192 places: what a Procedural Model copies its geometry to.
+auto placesOfAMesh() -> void
+{
+    const auto box = model_packet::build(model_packet::steps(model_packet::simpleShape(LIBERA_SHAPE_BOX)));
+    const auto& view = box.view();
+    auto set = PointSet{};
+    LIBERAFX_CHECK(set.configure(view) == Result::Ok);
+    auto positions = std::vector<float>{}, normals = std::vector<float>{};
+    LIBERAFX_CHECK(places(set, positions, normals) == Result::Ok && positions.size() == normals.size());
+    LIBERAFX_CHECK(positions.size() / 3 < view.vertexCount); // the corners and edges are split between the faces
+    for (auto i = std::size_t{}; i < positions.size(); i += 3)
+    {
+        auto length = 0.0f;
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            const auto at = positions[i + axis], n = normals[i + axis];
+            length += n * n;
+            LIBERAFX_CHECK(std::abs(std::abs(at) - .5f) > 1e-5f ? std::abs(n) < 1e-5f : n * at > 0); // out of every face it is on
+        }
+        LIBERAFX_CHECK(std::abs(length - 1) < 1e-5f);
+        for (auto other = i + 3; other < positions.size(); other += 3)
+            LIBERAFX_CHECK(positions[i] != positions[other] || positions[i + 1] != positions[other + 1] || positions[i + 2] != positions[other + 2]);
+    }
+    // Points without faces stay as they are, also two at one place.
+    auto loose = std::vector<LiberaProceduralModelVertex>(view.vertices, view.vertices + 2);
+    loose[1] = loose[0];
+    loose[1].normal[0] = loose[1].normal[1] = loose[1].normal[2] = 0;
+    auto two = LiberaProceduralModelView{};
+    two.vertices = loose.data();
+    two.vertexCount = 2;
+    LIBERAFX_CHECK(set.configure(two) == Result::Ok);
+    LIBERAFX_CHECK(places(set, positions, normals) == Result::Ok && positions.size() == 6 && normals[4] == 1);
+}
+
 auto pointOrder(const std::vector<LiberaCpuParticleSnapshot>& points, std::vector<std::uint32_t>& starts,
     std::vector<std::uint32_t>* flags = nullptr, bool closed = false) -> std::vector<LiberaRibbonPoint>
 {
@@ -75,6 +109,7 @@ using namespace point_set_sort_tests_detail;
 
 int main()
 {
+    placesOfAMesh();
     // A procedural Disk (radius 1, 32 segments, 2 rings): its points come row by row from the centre out, each row in
     // angle order around Y with the seam point repeated at the end.
     auto descriptor = LiberaProceduralModelDescriptor{};

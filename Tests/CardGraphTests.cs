@@ -290,6 +290,18 @@ internal static class CardGraphTests
             Require(Rows() == "Shape Transform Bend Array Transform Shape Twist Merge", "The points go with the Copy to Points: " + Rows());
             Require(graph.History.Undo() && graph.History.Undo(), "Both edits can be undone.");
             Require(Rows() == "Shape Transform Bend Array Transform Shape Merge Shape CopyToPoints" && graph.Connections.Any(edge => edge.Target == Model()), "Undo brings the branches back.");
+            // The points from a Point Set that the effect does not have yet: the Points input, and what only it read, go.
+            Pump(window, () => true);
+            Cards()[8].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump(window, () => true);
+            ComboBox PointsFrom() => view.GetVisualDescendants().OfType<ComboBox>().Single(box => box.ItemsSource!.Cast<object>().Contains("Point Set"));
+            PointsFrom().SelectedIndex = 1;
+            Pump(window, () => true);
+            Require(Rows() == "Shape Transform Bend Array Transform Shape Merge CopyToPoints" &&
+                Cards()[7].GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text!.Contains("#6, ", StringComparison.Ordinal)), "The card names its Point Set: " + Rows());
+            Proof(view, "petals-point-set.png");
+            Require(graph.History.Undo(), "The choice can be undone.");
+            Pump(window, () => true);
             graph.OpenCardDisplay(Model(), true);
             Pump(window, () => graph.IsCardGraph && graph.Nodes.All(node => node.Picture is not null));
             Require(graph.Nodes.All(node => node is { Picture: not null, HasPictureProblem: false }), "Every node shows its mesh: " +
@@ -299,6 +311,11 @@ internal static class CardGraphTests
             Require(merge.VisibleInputPorts.Select(port => port.Id).SequenceEqual(["geometry1", "geometry2", "geometry3"]), "A Merge shows one free input.");
             graph.Connections.Remove(graph.Connections.Single(edge => edge.Target == merge && edge.TargetPortId == "geometry2"));
             Require(merge.VisibleInputPorts.Count == 2, "A freed input takes the next one away.");
+            var copies = graph.Nodes.Single(node => node.BaseDefinition.Kind.Value == ProceduralGeometryGraph.CopyKind);
+            graph.SetParameter(copies, ProceduralGeometryGraph.PointsFrom, System.Text.Json.JsonSerializer.SerializeToElement(ProceduralGeometryGraph.FromPointSet));
+            Require(copies.VisibleInputPorts.Count == 2, "A wired input stays in sight.");
+            graph.Connections.Remove(graph.Connections.Single(edge => edge.Target == copies && edge.TargetPortId == ProceduralGeometryGraph.PointsPort));
+            Require(copies.VisibleInputPorts.Select(port => port.Id).SequenceEqual(["geometry"]), "With a Point Set there is no Points input.");
         }
         finally { window.Close(); }
     }

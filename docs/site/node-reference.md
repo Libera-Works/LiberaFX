@@ -4760,6 +4760,8 @@ This reference covers 474 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Geometry `value`: `Geometry`
 - **Usable in:** Procedural Model
 - **Settings and defaults:**
+  - Points from `pointsFrom` (`string`): `"geometry"`
+  - Point Set `pointSet` (`string`): `""`
   - Stand along normals `align` (`bool`): `true`
   - Scale from `scaleFrom` (`float`): `1`
   - Scale to `scaleTo` (`float`): `1`

@@ -164,6 +164,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     instance->GpuFadeVariants.Remove(index); // #249 recreated with the new mesh
                     if (!CreateGpuProceduralModel(*instance, index, mesh)) continue;
                 }
+                if (!primitive) continue; // nothing to draw yet
             }
             if ((model.bSprite || model.bMetaball || model.bRibbonSurface || !model.ProceduralModel.IsEmpty()) &&
                 !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&

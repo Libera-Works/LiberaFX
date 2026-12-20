@@ -4760,6 +4760,8 @@ title: 標準ノード図鑑
 - **出力:** ジオメトリ `value`: `Geometry`
 - **使える場所:** Procedural Model
 - **設定と既定値:**
+  - 点の元 `pointsFrom` (`string`): `"geometry"`
+  - Point Set `pointSet` (`string`): `""`
   - 法線に沿って立てる `align` (`bool`): `true`
   - スケール（から） `scaleFrom` (`float`): `1`
   - スケール（まで） `scaleTo` (`float`): `1`

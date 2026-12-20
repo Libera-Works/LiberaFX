@@ -63,7 +63,9 @@ enum class PointSource : std::uint32_t {
 // point. Scale and rotation lie between two ends; where is decided by the seed and the number of the point alone.
 struct CopyRule {
     PointSource source = PointSource::Mesh;
-    std::uint32_t slot = 0, count = 0;  // Given: which of the points handed over, and exactly how many it has
+    // Given: which of the points handed over, and exactly how many it has. 0, not for moving ones: not known yet. A packet
+    // and predict take that (the counts are then those of one point), create refuses it.
+    std::uint32_t slot = 0, count = 0;
     std::uint32_t moving = 0;           // Given, 0 or 1: evaluate gets the points, not create
     std::uint32_t align = 1;            // 0 or 1: +Y of the mesh turns to the point's normal
     std::uint32_t animated = 0;         // 0 or 1: the numbers below may change while playing

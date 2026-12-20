@@ -61,8 +61,10 @@ internal static class GeometryPlanWriter
     private const uint Tangents = 2, AnimatedBase = 8, AnimatedModifier = 16;
 
     /// <summary>The steps of a geometry graph, one for each row; <paramref name="animated"/> says which modifiers have a connected value.</summary>
-    internal static GeometryStep[] Steps(IReadOnlyList<GeometryRow> rows, Func<ProceduralModifier, bool> animated) =>
-        [.. rows.Select(row =>
+    internal static GeometryStep[] Steps(IReadOnlyList<GeometryRow> rows, Func<ProceduralModifier, bool> animated)
+    {
+        var sets = ProceduralGeometryGraph.PointSetRows(rows).Select(row => row.Copies!.PointSet).ToArray();
+        return [.. rows.Select(row =>
         {
             var inputs = row.Inputs.Select(input => (uint)input).ToArray();
             if (row.Shape is { } shape) return new GeometryStep(GeometryOperation.Shape) { Shape = shape };
@@ -73,10 +75,13 @@ internal static class GeometryPlanWriter
             if (row.Copies is not { } copies) return new GeometryStep(GeometryOperation.Merge, inputs);
             return new GeometryStep(GeometryOperation.CopyToPoints, inputs)
             {
-                Copies = new GeometryCopyRule { Align = copies.Align, Seed = copies.Seed, Scale = [copies.ScaleFrom, copies.ScaleTo],
+                // A count of 0: as many as the Point Set has when the runtime hands its points over.
+                Copies = new GeometryCopyRule { Source = copies.PointSet is null ? 0u : 1u,
+                    Slot = copies.PointSet is null ? 0u : (uint)Array.IndexOf(sets, copies.PointSet), Align = copies.Align, Seed = copies.Seed, Scale = [copies.ScaleFrom, copies.ScaleTo],
                     RotationFrom = copies.RotationFrom, RotationTo = copies.RotationTo }
             };
         })];
+    }
 
     internal static byte[] Encode(IReadOnlyList<GeometryStep> steps)
     {

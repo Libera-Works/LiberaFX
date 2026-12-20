@@ -2939,6 +2939,18 @@
         {
           "from": "procedural/Petals.lfxp",
           "to": "Petals.lfxp"
+        },
+        {
+          "from": "procedural/PointSetPetals.lfxp",
+          "to": "PointSetPetals.lfxp"
+        },
+        {
+          "from": "procedural/SplinePetals.lfxp",
+          "to": "SplinePetals.lfxp"
+        },
+        {
+          "from": "procedural/GpuSplinePetals.lfxp",
+          "to": "GpuSplinePetals.lfxp"
         }
       ],
       "repoFiles": [],

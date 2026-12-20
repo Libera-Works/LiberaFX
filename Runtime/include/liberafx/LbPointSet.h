@@ -312,6 +312,10 @@ private:
 // Curve sets are refused (InvalidArgument): they stay live. thaw configures `out` from that data.
 LIBERA_RUNTIME_CORE_API Result freeze(const PointSet& set, std::vector<float>& points, std::vector<std::uint32_t>& indices,
     std::uint8_t& primitive);
+// #192 the places of a set's points and their normals, three floats each, in the order an index pick counts them (a
+// weighted set: those above weight 0). Points of a mesh at one place, split by a seam or a hard edge, are one, with the
+// mean normal; a spline gives its knots.
+LIBERA_RUNTIME_CORE_API Result places(const PointSet& set, std::vector<float>& positions, std::vector<float>& normals);
 LIBERA_RUNTIME_CORE_API Result thaw(const float* points, std::uint32_t count, const std::uint32_t* indices,
     std::uint32_t indexCount, std::uint8_t primitive, PointSet& out);
 // #140 GPU sources (docs/design/gpu-point-set-sources.md): a reserved set has no CPU data in the block. Its header points

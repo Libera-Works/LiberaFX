@@ -47,7 +47,8 @@ static auto validCopies(const CopyRule& rule) -> bool
 {
     const auto given = rule.source == PointSource::Given;
     return rule.source <= PointSource::Given && rule.moving <= 1 && rule.align <= 1 && rule.animated <= 1 &&
-        (given ? rule.slot < kLbMaxGeometryPointSets && rule.count != 0 && rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES :
+        (given ? rule.slot < kLbMaxGeometryPointSets && rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES &&
+                (rule.count != 0 || rule.moving == 0) :
             rule.slot == 0 && rule.count == 0 && rule.moving == 0) &&
         within(rule.scale, 2, model::kLbMaximumCoordinate) && rule.scale[0] >= 0 && rule.scale[1] >= 0 &&
         within(rule.rotationFrom, 3, model::kLbMaximumCoordinate) && within(rule.rotationTo, 3, model::kLbMaximumCoordinate);
@@ -214,7 +215,7 @@ static void describeCopies(const Step& step, const std::vector<Node>& nodes, Nod
     node.mapping = Mapping::Copies;
     node.readsPivot = true;
     node.changesPositions |= rule.animated != 0 || rule.moving != 0 || node.changesPivot;
-    node.points = rule.count;
+    node.points = std::max(rule.count, 1u); // 0: not known yet, so the counts are the least it can make
     if (rule.source == PointSource::Mesh)
     {
         const auto& points = nodes[node.inputs[1]];

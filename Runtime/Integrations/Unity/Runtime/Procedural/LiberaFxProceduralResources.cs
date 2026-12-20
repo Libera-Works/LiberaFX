@@ -89,6 +89,8 @@ namespace LiberaFx.Unity
         private uint outputRegister;
         private double previousTime = double.NaN;
         private readonly bool model;
+        /// <summary>#192: a model whose Point Set has no points yet: its mesh is empty, and its first Upload sizes it.</summary>
+        internal bool Empty => uploadVertices == null || uploadVertices.Length == 0;
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private long reservedBytes;
         private bool connected;
@@ -113,19 +115,9 @@ namespace LiberaFx.Unity
                 if (model)
                 {
                     LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_model(adapter, out var view), "model");
-                    indices = new uint[view.indexCount];
-                    uploadVertices = new UploadVertex[view.vertexCount];
                     mesh = new Mesh { name = "Libera FX Procedural Model" };
                     if (definition.identity == null) mesh.MarkDynamic();
-                    mesh.SetVertexBufferParams(uploadVertices.Length,
-                        new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
-                        new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3),
-                        new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.Float32, 4),
-                        new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.Float32, 4),
-                        new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2),
-                        new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 2));
-                    mesh.SetIndexBufferParams(indices.Length, IndexFormat.UInt32);
-                    Upload(view);
+                    if (view.vertexCount != 0) Upload(view);
                 }
                 else
                 {
@@ -187,8 +179,9 @@ namespace LiberaFx.Unity
                 if (dirty != 0)
                 {
                     LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_model(adapter, out var view), "model");
-                    Upload(view);
+                    if (view.vertexCount != 0) Upload(view);
                 }
+                if (Empty) LogMessage();
                 return;
             }
             var changed = dirty != 0;
@@ -285,8 +278,33 @@ namespace LiberaFx.Unity
             for (var slot = 0; slot < 4; ++slot)
                 block.SetTexture(TextureIds[slot], fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
         }
+        // Why an empty model is not drawn; Core gives each text once.
+        private void LogMessage()
+        {
+            var query = LiberaProceduralNative.libera_procedural_adapter_message(adapter, null, 0, out var count);
+            if (query != NativeDescriptions.InsufficientWork) LiberaProceduralNative.Check(query, "message");
+            if (count == 0) return;
+            var text = new byte[count];
+            fixed (byte* destination = text)
+                LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_message(adapter, destination, count, out _), "message");
+            Debug.LogWarning("LIBERA FX: " + System.Text.Encoding.UTF8.GetString(text));
+        }
+        private void Size(LiberaProceduralView view)
+        {
+            uploadVertices = new UploadVertex[view.vertexCount];
+            indices = new uint[view.indexCount];
+            mesh.SetVertexBufferParams(uploadVertices.Length,
+                new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
+                new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3),
+                new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.Float32, 4),
+                new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.Float32, 4),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 2));
+            mesh.SetIndexBufferParams(indices.Length, IndexFormat.UInt32);
+        }
         private void Upload(LiberaProceduralView view)
         {
+            if (Empty) Size(view);
             if (view.vertexCount != uploadVertices.Length || view.indexCount != indices.Length)
                 throw new InvalidOperationException("Procedural topology changed during playback.");
             var flags = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;

@@ -40,6 +40,8 @@ auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const Coo
     flip_ = determinant > 0;
     tangentSign_ = static_cast<float>(determinant);
     vertexCount_ = view.vertexCount; indexCount_ = view.indexCount;
+    if (mesh_.is_null()) mesh_.instantiate();
+    if (vertexCount_ == 0) return true;
     auto vertices = PackedVector3Array{}, normals = PackedVector3Array{};
     auto tangents = PackedFloat32Array{};
     auto uv = PackedVector2Array{}, uv2 = PackedVector2Array{};
@@ -69,7 +71,6 @@ auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const Coo
     auto arrays = Array{}; arrays.resize(Mesh::ARRAY_MAX);
     arrays[Mesh::ARRAY_VERTEX] = vertices; arrays[Mesh::ARRAY_NORMAL] = normals; arrays[Mesh::ARRAY_TANGENT] = tangents;
     arrays[Mesh::ARRAY_TEX_UV] = uv; arrays[Mesh::ARRAY_TEX_UV2] = uv2; arrays[Mesh::ARRAY_COLOR] = colors; arrays[Mesh::ARRAY_INDEX] = indices;
-    mesh_.instantiate();
     mesh_->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, {}, Dictionary{}, Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE);
     auto* server = RenderingServer::get_singleton();
     if (!server || mesh_->get_surface_count() != 1)
@@ -101,6 +102,7 @@ auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const Coo
 }
 auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
 {
+    if (vertexCount_ == 0) return initialize(view, CoordinateBasis(basis_));
     auto* server = RenderingServer::get_singleton();
     if (!server || mesh_.is_null() || view.vertexCount != vertexCount_ || view.indexCount != indexCount_)
     {

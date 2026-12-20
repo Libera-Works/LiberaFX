@@ -53,6 +53,8 @@
   "Procedural.GeometryMergeDesc": "最大8つのジオメトリを1つのモデルにまとめます。ピボットは最初のものを使います。",
   "Procedural.CopyToPoints": "点にコピー",
   "Procedural.CopyToPointsDesc": "別のジオメトリの各点に、ジオメトリのコピーを1つずつ置きます。",
+  "Procedural.PointsFrom": "点の元",
+  "Procedural.PointSetPreview": "点は Point Set から来ます。モデルはエフェクトのプレビューで確かめてください。",
   "Procedural.CopyAlign": "法線に沿って立てる",
   "Procedural.CopyScaleFrom": "スケール（から）",
   "Procedural.CopyScaleTo": "スケール（まで）",

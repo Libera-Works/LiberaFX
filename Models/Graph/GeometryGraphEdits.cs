@@ -30,20 +30,31 @@ public static class GeometryGraphEdits
         graph = PutAfter(graph, after, id);
         foreach (var port in GraphNodeDefinition.Find(kind)!.InputPorts!.Skip(1).Take(1))
         {
-            var copies = kind.Value == ProceduralGeometryGraph.CopyKind;
-            var shape = Create(new(ProceduralGeometryGraph.ShapeKind));
-            shape = shape with { Parameters = [Value("shape", copies ? "Cylinder" : "Sphere"), Value("segmentsU", copies ? 8 : 16), Value("segmentsV", copies ? 1 : 8), Value("capped", !copies)] };
-            (x, y) = FreePlace(graph, source.X, source.Y + ProceduralGeometryGraph.RowHeight);
-            graph = graph with
-            {
-                Nodes = [.. graph.Nodes, shape with { X = x, Y = y }],
-                Connections = [.. graph.Connections, new(shape.Id, id, port.Id, "value")]
-            };
+            graph = AddShape(graph, id, port.Id, source);
         }
         // The result stays the last one to the right.
         var right = Node(graph, id).X + ProceduralGeometryGraph.ColumnWidth;
         return graph.Nodes.FirstOrDefault(node => ProceduralGeometryGraph.IsResult(node.Kind)) is { } result && result.X < right &&
             graph.Connections.Any(edge => edge.SourceNodeId == made.Id && edge.TargetNodeId == result.Id) ? With(graph, result.Id, node => node with { X = right }) : graph;
+    }
+
+    /// <summary>
+    /// Where a Copy to Points has its points from: a Point Set by name, or (null) its Points input, which gets a new Shape
+    /// when nothing is wired to it. What only that input read goes when it is not read any more.
+    /// </summary>
+    public static GraphSnapshot SetPoints(GraphSnapshot graph, Guid id, string? pointSet)
+    {
+        var before = Needed(graph);
+        string[] own = [ProceduralGeometryGraph.PointsFrom, ProceduralGeometryGraph.PointSet, ProceduralGeometryGraph.PointSetIndex];
+        NodeParameterSnapshot[] values = pointSet is null ? [] :
+            [Value(ProceduralGeometryGraph.PointsFrom, ProceduralGeometryGraph.FromPointSet), Value(ProceduralGeometryGraph.PointSet, pointSet)];
+        graph = With(graph, id, node => node with { Parameters = [.. (node.Parameters ?? []).Where(value => !own.Contains(value.Id)), .. values] });
+        bool IsPoints(GraphConnectionSnapshot edge) => edge.TargetNodeId == id && edge.TargetPortId == ProceduralGeometryGraph.PointsPort;
+        if (pointSet is null)
+            return graph.Connections.Any(IsPoints) ? graph
+                : AddShape(graph, id, ProceduralGeometryGraph.PointsPort, Node(graph, FirstSource(graph, id)?.SourceNodeId ?? id));
+        graph = graph with { Connections = [.. graph.Connections.Where(edge => !IsPoints(edge))] };
+        return Without(graph, [.. before.Except(Needed(graph))]);
     }
 
     /// <summary>Without the node: what read it reads its first input. What only this node read goes with it.</summary>
@@ -57,12 +68,7 @@ public static class GeometryGraphEdits
                 if (reader.Kind.Value != ProceduralGeometryGraph.MergeKind || graph.Connections.All(edge => edge.TargetNodeId != reader.Id || edge.SourceNodeId == id))
                     throw new InvalidDataException($"'{reader.Name}' needs '{node.Name}'. Remove '{reader.Name}' first.");
         graph = TakeOut(graph, id);
-        var gone = before.Except(Needed(graph)).Append(id).ToHashSet();
-        return graph with
-        {
-            Nodes = [.. graph.Nodes.Where(item => !gone.Contains(item.Id))],
-            Connections = [.. graph.Connections.Where(edge => !gone.Contains(edge.SourceNodeId) && !gone.Contains(edge.TargetNodeId))]
-        };
+        return Without(graph, [.. before.Except(Needed(graph)), id]);
     }
 
     /// <summary>
@@ -80,6 +86,26 @@ public static class GeometryGraphEdits
             return graph with { Connections = [.. graph.Connections.Where(edge => edge != source), source with { TargetNodeId = id, TargetPortId = FirstPort(graph, id) },
                 source with { SourceNodeId = id }] };
         return PutAfter(graph, place, id);
+    }
+
+    private static GraphSnapshot Without(GraphSnapshot graph, HashSet<Guid> gone) => graph with
+    {
+        Nodes = [.. graph.Nodes.Where(item => !gone.Contains(item.Id))],
+        Connections = [.. graph.Connections.Where(edge => !gone.Contains(edge.SourceNodeId) && !gone.Contains(edge.TargetNodeId))]
+    };
+
+    // A new Shape with few points in the second input of a Merge or a Copy to Points, below the first one.
+    private static GraphSnapshot AddShape(GraphSnapshot graph, Guid reader, string port, GraphNodeSnapshot above)
+    {
+        var copies = Node(graph, reader).Kind.Value == ProceduralGeometryGraph.CopyKind;
+        var shape = Create(new(ProceduralGeometryGraph.ShapeKind));
+        shape = shape with { Parameters = [Value("shape", copies ? "Cylinder" : "Sphere"), Value("segmentsU", copies ? 8 : 16), Value("segmentsV", copies ? 1 : 8), Value("capped", !copies)] };
+        var (x, y) = FreePlace(graph, above.X, above.Y + ProceduralGeometryGraph.RowHeight);
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, shape with { X = x, Y = y }],
+            Connections = [.. graph.Connections, new(shape.Id, reader, port, "value")]
+        };
     }
 
     private static NodeParameterSnapshot Value(string id, object value) =>
@@ -104,7 +130,7 @@ public static class GeometryGraphEdits
 
     // The wire of the input that the node changes: a Merge's first wired one.
     private static GraphConnectionSnapshot? FirstSource(GraphSnapshot graph, Guid id) =>
-        (GraphNodeDefinition.Find(Node(graph, id).Kind)!.InputPorts ?? []).Select(port =>
+        ProceduralGeometryGraph.Ports(Node(graph, id)).Select(port =>
             graph.Connections.FirstOrDefault(edge => edge.TargetNodeId == id && edge.TargetPortId == port.Id)).FirstOrDefault(edge => edge is not null);
 
     // Out of its branch: what read the node reads its first input, and that input is free.

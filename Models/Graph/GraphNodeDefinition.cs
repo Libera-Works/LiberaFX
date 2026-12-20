@@ -722,7 +722,7 @@ public sealed record GraphNodeDefinition(
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal input ports must use the Signal type.");
                 inputs.Add(new GraphInputPortDefinition(port.Id!, port.Name, port.PortType, portCategory, defaultValue)
-                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced, Hidden = port.Hidden, After = port.After });
+                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced, Hidden = port.Hidden, After = port.After, EnabledWhen = Condition(port.EnabledWhen) });
             }
         }
         List<GraphOutputPortDefinition>? outputs = null;
@@ -798,18 +798,10 @@ public sealed record GraphNodeDefinition(
                     throw new InvalidDataException("String choices require distinct labelled values and a matching default.");
                 editor = new NodeParameterEditorDefinition(config.Kind, config.Minimum, config.Maximum, config.Step, config.Choices);
             }
-            if (parameter.EnabledWhen is { } check &&
-                (check.Expected.ValueKind == JsonValueKind.Undefined) == (check.NotExpected.ValueKind == JsonValueKind.Undefined))
-                throw new InvalidDataException("Parameter enable condition requires exactly one of equals or notEquals.");
-            var condition = parameter.EnabledWhen is { } when
-                ? when.Expected.ValueKind != JsonValueKind.Undefined
-                    ? new NodeParameterCondition(when.Parameter ?? "", when.Expected.Clone())
-                    : new NodeParameterCondition(when.Parameter ?? "", when.NotExpected.Clone(), Negate: true)
-                : null;
             parameters.Add(new NodeParameterDefinition(parameter.Id!, parameter.Name, parameter.Type,
                 parameter.DefaultValue.Clone())
             {
-                Editor = editor, EnabledWhen = condition, DisplayNameKey = parameter.DisplayNameKey,
+                Editor = editor, EnabledWhen = Condition(parameter.EnabledWhen), DisplayNameKey = parameter.DisplayNameKey,
                 Hidden = parameter.Hidden, Advanced = parameter.Advanced
             });
         }
@@ -843,11 +835,12 @@ public sealed record GraphNodeDefinition(
                     pinGroup.PortType, pinCategory, pinGroup.DefaultCount, pinGroup.MinCount, pinGroup.MaxCount));
             }
         }
-        foreach (var parameter in parameters)
+        foreach (var (id, when) in parameters.Select(parameter => (parameter.Id, parameter.EnabledWhen))
+                     .Concat((inputs ?? []).Select(port => ("", port.EnabledWhen))))
         {
-            if (parameter.EnabledWhen is not { } condition) continue;
+            if (when is not { } condition) continue;
             var dependency = parameters.FirstOrDefault(item => item.Id == condition.Parameter);
-            if (dependency is null || dependency.Id == parameter.Id ||
+            if (dependency is null || dependency.Id == id ||
                 !condition.Values.Any() || !condition.Values.All(value => NodeParameter.IsValidValue(dependency.Type, value)))
                 throw new InvalidDataException("Invalid parameter enable condition.");
         }
@@ -1014,6 +1007,7 @@ public sealed record GraphNodeDefinition(
         public bool Advanced { get; set; }
         public bool Hidden { get; set; }
         public string? After { get; set; }
+        public ParameterConditionFile? EnabledWhen { get; set; }
         public string? PortType { get; set; }
         public string? Category { get; set; }
         public JsonElement DefaultValue { get; set; }
@@ -1049,6 +1043,15 @@ public sealed record GraphNodeDefinition(
         public ParameterConditionFile? EnabledWhen { get; set; }
     }
 
+    private static NodeParameterCondition? Condition(ParameterConditionFile? when)
+    {
+        if (when is null) return null;
+        var expected = when.Expected.ValueKind != JsonValueKind.Undefined;
+        if (expected == (when.NotExpected.ValueKind != JsonValueKind.Undefined))
+            throw new InvalidDataException("An enable condition requires exactly one of equals or notEquals.");
+        return new(when.Parameter ?? "", (expected ? when.Expected : when.NotExpected).Clone(), Negate: !expected);
+    }
+
     private sealed class ParameterConditionFile
     {
         public string? Parameter { get; set; }
@@ -1079,6 +1082,8 @@ public sealed record GraphInputPortDefinition(
     public bool Hidden { get; init; }
     // Shown only while this other input is wired: a row of inputs that grows as it is filled (#192, Geometry Merge).
     public string? After { get; init; }
+    // Read only while a parameter of the node has this value; otherwise shown only when something is wired to it.
+    public NodeParameterCondition? EnabledWhen { get; init; }
     public string ToolTip { get => _toolTip ?? Name; init => _toolTip = value; }
     public bool HasGroupHeader => !string.IsNullOrEmpty(GroupHeader);
 }

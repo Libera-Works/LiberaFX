@@ -385,6 +385,28 @@ void proceduralModels()
     auto cut = live;
     cut.pop_back();
     rejects(proceduralConfig(modelResource(node, "", cut)));
+    // Copies to the points of Point Sets: the list names each set once, by slot, and the size is open until they have points.
+    const auto copies = [&](const std::string& extra, std::uint32_t sets = 2, std::uint32_t count = 0)
+    {
+        auto json = modelResource(node, "", model_packet::writeCopies(box, sets, count));
+        json.pop_back();
+        return proceduralConfig(json + extra + "}");
+    };
+    const auto ring = std::string("{\"index\":3,\"name\":\"Ring\"}"), line = std::string("{\"index\":0,\"name\":\"Line\"}");
+    const auto named = std::string(",\"name\":\"Crowd\",\"pointSets\":[");
+    require(describe(copies(named + ring + "," + line + "]"), description) == Result::Ok);
+    const auto& crowd = description.procedural[0];
+    require(crowd.identity.empty() && crowd.definition.name == "Crowd" && crowd.definition.pointSets.size() == 2 &&
+        crowd.definition.pointSets[0].index == 3 && crowd.definition.pointSets[1].name == "Line" &&
+        crowd.definition.maximumBytes == kLbMaxProceduralBytes);
+    rejects(copies(""));                                            // a step without its set
+    rejects(copies(named + ring + "]"));
+    rejects(copies(named + ring + "," + line + "," + ring + "]"));  // a set without a step
+    rejects(copies(named + "]", 0));
+    rejects(copies(named + ring + "]", 1, 5));                      // the count is not the package's to say
+    rejects(copies(",\"pointSets\":[" + ring + "]", 1));            // no name
+    rejects(copies(named + "{\"index\":-1,\"name\":\"Ring\"}]", 1));
+    rejects(copies(named + "{\"index\":1}]", 1));
     // An effect exported before #192 says what to do instead of showing nothing.
     auto error = DescribeError{};
     require(describe(proceduralConfig(modelResource(node, "", model_packet::old())), description, &error) == Result::UnsupportedBinary);

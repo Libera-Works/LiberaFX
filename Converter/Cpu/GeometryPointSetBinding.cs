@@ -1,0 +1,61 @@
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Converter.Cpu;
+
+/// <summary>
+/// #192 Copy to Points on a Point Set: resolves the name to the index in the table of the scope (the hidden "set"
+/// parameter) and refuses a set whose points move or change in number, because a model reads them once.
+/// </summary>
+internal static class GeometryPointSetBinding
+{
+    /// <summary>Whether a Procedural Model of this scope copies to a Point Set.</summary>
+    public static bool ReadsPointSets(GraphSnapshot scope) => scope.Nodes.Any(ReadsPointSets);
+
+    public static bool ReadsPointSets(GraphNodeSnapshot model) => ProceduralGraph.IsModel(model.Kind) && model.ChildGraph is { } child &&
+        ProceduralGeometryGraph.PointSetReaders(child).Any();
+
+    public static GraphSnapshot Bind(GraphSnapshot graph, PointSetTable table) =>
+        graph.Nodes.Any(Contains) ? graph with { Nodes = [.. graph.Nodes.Select(node => Bind(node, table))] } : graph;
+
+    // A model in the Attribute graph is the source of a Point Set: PointSetTable refuses one that reads another.
+    private static bool Contains(GraphNodeSnapshot node) => !GraphLayers.IsLayer(node.Kind) &&
+        (ProceduralGraph.IsModel(node.Kind) ? ReadsPointSets(node) : node.ChildGraph is { } child && child.Nodes.Any(Contains));
+
+    private static GraphNodeSnapshot Bind(GraphNodeSnapshot node, PointSetTable table)
+    {
+        if (!Contains(node)) return node;
+        var child = node.ChildGraph!;
+        if (!ProceduralGraph.IsModel(node.Kind)) return node with { ChildGraph = Bind(child, table) };
+        var readers = ProceduralGeometryGraph.PointSetReaders(child).Select(reader => reader.Id).ToHashSet();
+        return node with { ChildGraph = child with { Nodes = [.. child.Nodes.Select(reader => readers.Contains(reader.Id) ? Resolved(reader, table) : reader)] } };
+    }
+
+    private static GraphNodeSnapshot Resolved(GraphNodeSnapshot reader, PointSetTable table)
+    {
+        var name = reader.Parameters?.FirstOrDefault(value => value.Id == ProceduralGeometryGraph.PointSet)?.Value is { ValueKind: JsonValueKind.String } text
+            ? (text.GetString() ?? "").Trim() : "";
+        if (name.Length == 0) throw new InvalidDataException($"'{reader.Name}' needs a Point Set: choose one from the Attribute Graph.");
+        var index = table.IndexOf(name);
+        if (index < 0) throw new InvalidDataException($"'{reader.Name}' reads the Point Set '{name}', which this effect does not have.");
+        if (Moves(table.Sets[index]) is { } reason)
+            throw new InvalidDataException($"'{reader.Name}' cannot read the Point Set '{name}': {reason}.");
+        return reader with
+        {
+            Parameters = [.. (reader.Parameters ?? []).Where(value => value.Id != ProceduralGeometryGraph.PointSetIndex),
+                new NodeParameterSnapshot(ProceduralGeometryGraph.PointSetIndex, "float", JsonSerializer.SerializeToElement((double)index))]
+        };
+    }
+
+    // Null for points that stand still and keep their number: a model, an engine mesh, a spline, baked points.
+    private static string? Moves(PointSetDefinition set) =>
+        set.Constraint is not null ? "a Constraint moves its points"
+        : set.Events != 0 ? "its points are events, and their number changes"
+        : set.ParticleSystem is not null ? "its points are particles, and their number changes"
+        : set.Topology is not null ? "its points are those of a topology, and their number changes"
+        : set.Skinned ? "a skeleton moves its points"
+        : set.Shared is not null ? "its points come from another effect, and their number changes"
+        : set.PointSlot is not null ? "its points come from the game, and their number changes"
+        : set.Changes ? "its Procedural Model changes while playing"
+        : null;
+}

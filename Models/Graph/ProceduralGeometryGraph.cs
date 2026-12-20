@@ -3,7 +3,13 @@ using System.Text.Json;
 namespace LiberaFx.Models.Graph;
 
 /// <summary>What a Copy to Points node sets.</summary>
-public sealed record GeometryCopies(bool Align, uint Seed, float ScaleFrom, float ScaleTo, float[] RotationFrom, float[] RotationTo);
+public sealed record GeometryCopies(bool Align, uint Seed, float ScaleFrom, float ScaleTo, float[] RotationFrom, float[] RotationTo)
+{
+    /// <summary>The Point Set whose points it copies to ("" while none is chosen), or null: its Points input.</summary>
+    public string? PointSet { get; init; }
+    /// <summary>Its index in the table of the scope, once the compiler has bound it (GeometryPointSetBinding).</summary>
+    public int PointSetIndex { get; init; } = -1;
+}
 
 /// <summary>
 /// One geometry node that reaches the result. <paramref name="Inputs"/> are indices of earlier rows. One of
@@ -27,6 +33,9 @@ public static class ProceduralGeometryGraph
     /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
     public const int MaximumNodes = 64;
     public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints";
+    internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet";
+    /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
+    public const int MaximumPointSets = 8;
     private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints";
     internal const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
     private static readonly Guid ShapeStage = new("89e9b18d-9ea2-48c0-bb26-a890000000fe"), ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
@@ -133,6 +142,30 @@ public static class ProceduralGeometryGraph
             .Select(node => Modifier(new NodeValues(node, strict: false), Modifier(node.Kind)!.Value))];
     }
 
+    /// <summary>The Copy to Points steps that read a Point Set, one for each set, in the order of the steps: their place is the slot of the plan.</summary>
+    internal static GeometryRow[] PointSetRows(IReadOnlyList<GeometryRow> rows)
+    {
+        var sets = rows.Where(row => row.Copies?.PointSet is not null).DistinctBy(row => row.Copies!.PointSet, StringComparer.Ordinal).ToArray();
+        return sets.Length <= MaximumPointSets ? sets
+            : throw new InvalidDataException($"A Procedural Model can copy to the points of {MaximumPointSets} Point Sets; it has {sets.Length}.");
+    }
+
+    /// <summary>The nodes that reach the result and copy to a Point Set.</summary>
+    internal static IEnumerable<GraphNodeSnapshot> PointSetReaders(GraphSnapshot graph) =>
+        graph.Nodes.Any(ReadsPointSet) ? Reached(graph).Where(ReadsPointSet) : [];
+
+    private static bool ReadsPointSet(GraphNodeSnapshot node) => node.Kind.Value == CopyKind &&
+        node.Parameters?.FirstOrDefault(value => value.Id == PointsFrom)?.Value is { ValueKind: JsonValueKind.String } from && from.GetString() == FromPointSet;
+
+    /// <summary>The inputs that the node reads with its present values.</summary>
+    internal static IReadOnlyList<GraphInputPortDefinition> Ports(GraphNodeSnapshot node)
+    {
+        var definition = GraphNodeDefinition.Find(node.Kind);
+        return [.. (definition?.InputPorts ?? []).Where(port => port.EnabledWhen is not { } condition || condition.IsMet(
+            node.Parameters?.FirstOrDefault(value => value.Id == condition.Parameter)?.Value ??
+            definition!.Parameters.Single(parameter => parameter.Id == condition.Parameter).DefaultValue))];
+    }
+
     /// <summary>The nodes that reach the result, each after its inputs, as far as the wires can be followed.</summary>
     internal static List<GraphNodeSnapshot> Reached(GraphSnapshot graph)
     {
@@ -145,7 +178,7 @@ public static class ProceduralGeometryGraph
         void Enter(GraphNodeSnapshot node)
         {
             if (seen.Add(node.Id))
-                open.Push((node, new((GraphNodeDefinition.Find(node.Kind)?.InputPorts ?? []).SelectMany(port =>
+                open.Push((node, new(Ports(node).SelectMany(port =>
                     incoming[node.Id].Where(edge => edge.TargetPortId == port.Id).Select(edge => nodes.GetValueOrDefault(edge.SourceNodeId)).OfType<GraphNodeSnapshot>()))));
         }
         if (graph.Nodes.FirstOrDefault(node => IsResult(node.Kind)) is { } result) Enter(result);
@@ -186,7 +219,8 @@ public static class ProceduralGeometryGraph
         [
             Value("align", "bool", copies.Align), Value("scaleFrom", "float", copies.ScaleFrom), Value("scaleTo", "float", copies.ScaleTo),
             Value("rotationFrom", "vector3", copies.RotationFrom), Value("rotationTo", "vector3", copies.RotationTo),
-            Value("seed", "int", unchecked((int)copies.Seed))
+            Value("seed", "int", unchecked((int)copies.Seed)),
+            .. copies.PointSet is { } set ? new[] { Value(PointsFrom, "string", FromPointSet), Value(PointSet, "string", set) } : []
         ]
         : [];
 
@@ -237,7 +271,7 @@ public static class ProceduralGeometryGraph
     private static GraphNodeSnapshot[] Sources(GraphNodeSnapshot node, Func<string, GraphNodeSnapshot?> source)
     {
         var merge = Operator(node) == MergeOperator; // a node of another kind has ports of its own, and says what it is first
-        var ports = GraphNodeDefinition.Find(node.Kind)!.InputPorts ?? [];
+        var ports = Ports(node);
         var found = new List<GraphNodeSnapshot>();
         foreach (var port in ports)
         {
@@ -285,7 +319,11 @@ public static class ProceduralGeometryGraph
     private static GeometryCopies Copies(NodeValues values)
     {
         var copies = new GeometryCopies(values.Flag("align"), unchecked((uint)values.Whole("seed")), values.Number("scaleFrom"),
-            values.Number("scaleTo"), values.Vector("rotationFrom"), values.Vector("rotationTo"));
+            values.Number("scaleTo"), values.Vector("rotationFrom"), values.Vector("rotationTo"))
+        {
+            PointSet = ReadsPointSet(values.Node) ? values.Text(PointSet).Trim() : null,
+            PointSetIndex = (int)values.Number(PointSetIndex)
+        };
         if (copies.ScaleFrom < 0 || copies.ScaleTo < 0) throw new InvalidDataException($"'{values.Node.Name}' needs scales that are not negative.");
         return copies;
     }
@@ -322,6 +360,7 @@ public static class ProceduralGeometryGraph
         public bool Has(string id) => Definition.Parameters.Any(parameter => parameter.Id == id);
         public bool Flag(string id) => Read(id).GetBoolean();
         public int Whole(string id) => Read(id).GetInt32();
+        public string Text(string id) => Read(id).GetString() ?? "";
         public uint Count(string id) => Whole(id) is >= 0 and var value ? (uint)value : strict ? throw Invalid(id) : 1u;
         public float Number(string id) => Finite(id, Read(id).GetSingle());
         public float[] Vector(string id) => [.. Read(id).EnumerateArray().Select(value => Finite(id, value.GetSingle()))];

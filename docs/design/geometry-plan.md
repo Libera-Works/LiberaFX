@@ -60,7 +60,8 @@ The result replaces what the group holds, or is joined to it, cut with it or tak
 
 ## Copy to Points
 
-The points come from one of two places:
+The points come from one of two places. The node picks: its input, or a Point Set by name
+([procedural-nodes.md](procedural-nodes.md#the-first-geometry-graph-g1-with-merge-and-copy-to-points)).
 
 | Points | What they are |
 | --- | --- |
@@ -86,7 +87,9 @@ is refused (`Points`). Given points are of two kinds:
 | 0 | `Plan::create`. They belong to the plan like the steps: the same steps and points are the same plan | Fixed mesh |
 | 1 | `Instance::evaluate`. They are copied and compared, so points that did not move cost no work. The first `evaluate` needs them; later ones may leave them out | Changing mesh |
 
-No caller hands points over yet. A package whose plan needs them does not draw, and `Failure` says `Points`.
+**A number that is not known yet.** In a packet the `count` of points that do not move may be 0: nobody knows yet how many
+points an engine mesh has. `read` and `predict` take such a step and count one point. `Plan::create` refuses it (`Points`); the
+caller puts the number in first. `LbProceduralAdapter.h` does that when the Point Set has its points.
 
 One evaluate of 64 copies of a 256-vertex leaf (16,384 vertices, all points moved) takes about 0.45 ms, and 0.0004 ms when no
 point moved. An Array with the same number of copies takes about 0.5 ms. (Windows, Release, best of 600, on a machine that did
@@ -160,6 +163,6 @@ The limits hold for every step, not only for the result. `predict` gives upper b
 
 ## What comes next
 
-The nodes that write Group and Keep, and the callers that hand a Point Set to a Copy to Points.
+The nodes that write Group and Keep, and callers that hand over points that move.
 
 UV1 and colour have no column yet, because no step writes them: UV1 repeats UV0 and the colour is white, as in every shape.

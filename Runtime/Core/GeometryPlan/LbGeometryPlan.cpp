@@ -81,7 +81,7 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
             continue;
         }
         const auto& rule = steps[i].copies;
-        auto good = points.sets != nullptr && rule.slot < points.count && points.of(steps[i]).count == rule.count &&
+        auto good = rule.count != 0 && points.sets != nullptr && rule.slot < points.count && points.of(steps[i]).count == rule.count &&
             points.of(steps[i]).positions != nullptr;
         for (auto point = 0u; good && point < rule.count; ++point)
         {

@@ -74,13 +74,15 @@ public static partial class CpuParticleCompilation
         var topologyPointSets = graph.Nodes.Any(node => RibbonRendererSchema.Is(node.Kind) && TopologyLayer.ParticleRoute.Decode(node)?.PointSet >= 0);
         // #101: an Emission graph's Point Set Count reads the counts the CPU world publishes, also for GPU systems.
         var countPointSets = GraphLayers.ContainsPointSets(graph) && ContainsPointSetCount(graph);
-        var pointSets = gpuPointSets || topologyPointSets || countPointSets || pointSetTable.PublishesToWorldField ||
+        // #192: a Procedural Model that copies to a Point Set gets its points from the CPU world.
+        var geometryPointSets = GeometryPointSetBinding.ReadsPointSets(graph);
+        var pointSets = gpuPointSets || topologyPointSets || countPointSets || geometryPointSets || pointSetTable.PublishesToWorldField ||
             systems.Any(system => system.ChildGraph is { } child && GraphLayers.ContainsPointSets(child));
         var pointSetsUsed = new HashSet<string>(StringComparer.Ordinal);
         // #193: each Constraint Solver's shapes, by the name of the hidden set that builds its first Stretch links.
         var solverShapes = new Dictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>>(StringComparer.Ordinal);
         // A GPU-only effect still needs the CPU world, which collects and packs the Fields and Point Sets its GPU particles read.
-        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !countPointSets && !pointSetTable.PublishesToWorldField)
+        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !countPointSets && !geometryPointSets && !pointSetTable.PublishesToWorldField)
         {
             return (graph, [], new Dictionary<Guid, Guid>());
         }

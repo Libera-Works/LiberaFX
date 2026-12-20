@@ -217,6 +217,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = GpuEventSpawnLowering.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
         // Point Set Count nodes (#101) read the same table by index.
         graph = PointSetCountBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
+        // #192 Procedural Models that copy to the points of a Point Set.
+        graph = GeometryPointSetBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
         // #140 GPU particle systems and GPU topologies that are Point Set sources publish them on the GPU.
         graph = GpuPointSetSources.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
         // #193 GPU Constraint Solvers build their link topologies (publish-only draws next to the system's draws).

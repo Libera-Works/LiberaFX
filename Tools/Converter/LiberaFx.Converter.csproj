@@ -153,6 +153,7 @@
     <Compile Include="..\..\Converter\Cpu\GpuDiscontinuityLowering.cs" Link="Services\GpuDiscontinuityLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\PointSetTable.cs" Link="Services\PointSetTable.cs" />
     <Compile Include="..\..\Converter\Cpu\PointSetConstraintCompilation.cs" Link="Services\PointSetConstraintCompilation.cs" />
+    <Compile Include="..\..\Converter\Cpu\GeometryPointSetBinding.cs" Link="Services\GeometryPointSetBinding.cs" />
     <Compile Include="..\..\Converter\Cpu\PointSetCountBinding.cs" Link="Services\PointSetCountBinding.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
     <Compile Include="..\..\Converter\Cpu\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />

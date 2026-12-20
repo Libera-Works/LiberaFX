@@ -29,7 +29,9 @@ public:
     FLiberaProceduralScope();
     ~FLiberaProceduralScope();
     bool Create(ULiberaSpawnableComponent& owner, const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error);
-    bool Update(const liberafx::procedural_adapter::Read& read, double time, FString& error);
+    // points: the Point Sets of the scope, for the models that copy to them; such a model is empty until they have points.
+    bool Update(const liberafx::procedural_adapter::Read& read, const liberafx::procedural_adapter::ReadPoints& points,
+        double time, FString& error);
     UTexture* GetResourceTexture(const FString& resourceId) const;
     // #181: a Model Renderer's Procedural Model (CPU and GPU) as a static mesh in host units with its pivot at the origin, rebuilt
     // when the model's vertices or triangles change (compare the pointer). Null when it is not a model of this scope.

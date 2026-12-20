@@ -709,6 +709,10 @@ public:
     // #193: the links the Constraint of a CPU system (field -1) or of a Point Set (its field source) broke: two ids a link.
     ELiberaRuntimeResult ReadCpuBrokenLinks(FGuid containerId, int64 instanceId, FGuid systemId, int32 field,
         std::vector<uint64_t>& pairs) const;
+    // #192: the places and normals (effect space) of Point Set `index` of the scope, for the copies of a Procedural Model;
+    // NotReady while it has no points.
+    ELiberaRuntimeResult ReadPointSetPlaces(FGuid containerId, int64 instanceId, SIZE_T index,
+        std::vector<float>& positions, std::vector<float>& normals) const;
     // Render Graph inputs (simulation space); custom receives customStride slots per particle.
     ELiberaRuntimeResult ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,

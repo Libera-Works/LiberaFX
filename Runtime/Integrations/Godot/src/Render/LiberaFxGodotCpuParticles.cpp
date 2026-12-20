@@ -444,6 +444,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         {
             return Result::InvalidBinary;
         }
+        if (mesh->get_surface_count() == 0) return Result::Ok; // its Point Set has no points yet: nothing to draw
         if (renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
         {
             renderable.spriteMaterial.instantiate();

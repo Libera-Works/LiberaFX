@@ -147,6 +147,71 @@ void procedural(const char* path)
     std::printf("procedural: %u resources\n", count);
 }
 
+// #192: a model that copies to the points of a spline that the game gives: empty and one message until the spline is there.
+void modelOfASpline(const char* path)
+{
+    const auto bytes = load(path);
+    auto host = LiberaSpawnableHostHandle{};
+    require(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 64 * 1024 * 1024, 1024, 10000, &host) == LIBERA_OK);
+    auto size = uint64_t{};
+    require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, nullptr, 0, &size) == LIBERA_OK);
+    auto json = std::vector<uint8_t>(size);
+    require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json.data(), size, &size) == LIBERA_OK);
+    auto description = LiberaRenderDescriptionHandle{};
+    char text[512];
+    require(libera_render_describe(json.data(), size, 0, &description, text, sizeof(text)) == LIBERA_OK);
+    auto count = 0u;
+    require(libera_render_description_procedural_count(description, &count) == LIBERA_OK);
+    auto adapter = LiberaProceduralAdapterHandle{};
+    for (auto index = 0u; index < count && !adapter; ++index) {
+        auto resource = LiberaProceduralResource{};
+        resource.structSize = sizeof(resource);
+        require(libera_render_description_procedural(description, index, &resource) == LIBERA_OK);
+        if (resource.kind == LIBERA_PROCEDURAL_KIND_MODEL)
+            require(!resource.constant && libera_procedural_adapter_create(description, index, &adapter) == LIBERA_OK);
+    }
+    require(adapter);
+    auto frame = 0;
+    auto dirty = 0u;
+    auto view = LiberaProceduralModelView{};
+    const auto step = [&]() {
+        ++frame;
+        require(libera_spawnable_host_advance(host, frame / 60.0, 1 / 60.0) == LIBERA_OK);
+        require(libera_procedural_adapter_update(adapter, host, nullptr, frame / 60.0, &dirty) == LIBERA_OK);
+        require(libera_procedural_adapter_model(adapter, &view) == LIBERA_OK);
+    };
+    auto messages = std::vector<std::string>{};
+    const auto listen = [&]() {
+        auto length = uint64_t{};
+        const auto status = libera_procedural_adapter_message(adapter, nullptr, 0, &length);
+        require(status == (length != 0 ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));
+        if (length == 0) return;
+        require(libera_procedural_adapter_message(adapter, text, sizeof(text), &length) == LIBERA_OK);
+        messages.emplace_back(text, length);
+    };
+    for (auto warm = 0; warm < 5; ++warm) {
+        step();
+        require(dirty == 0 && view.vertexCount == 0 && view.indexCount == 0);
+        listen();
+    }
+    require(messages.size() == 1 && messages[0] == "The Procedural Model 'Flowers' draws nothing until the Point Set 'Places' has points.");
+    float knots[3][16]{};
+    for (auto& knot : knots) knot[13] = knot[14] = knot[15] = 1; // scale
+    knots[1][0] = knots[2][0] = knots[2][2] = 2;
+    require(libera_spawnable_host_set_point_set_curve(host, "Path", 0, 1, 0, knots[0], 3) == LIBERA_OK);
+    step();
+    if (view.vertexCount == 0) step(); // a spline is read by the next advance
+    require(dirty == 1 && view.vertexCount > 0 && view.vertexCount % 3 == 0 && view.boundsMax[0] > 1.5f && view.boundsMax[2] > 1.5f);
+    const auto vertices = view.vertexCount;
+    step();
+    listen();
+    require(view.vertexCount == vertices && messages.size() == 1);
+    libera_procedural_adapter_destroy(adapter);
+    libera_render_description_destroy(description);
+    require(libera_spawnable_host_release(host) == LIBERA_OK);
+    std::printf("model of a spline: %u vertices\n", vertices);
+}
+
 // #285: a camera-facing ribbon whose Render Graph colours it by the camera (red at X >= 0, green below): the strip of the
 // last update is for its own camera, build_view gives another camera's, and a skipped build draws nothing while the
 // topology keeps running.
@@ -271,13 +336,15 @@ void ribbonViews(const char* path)
 
 int main(int argc, char** argv)
 {
-    if (argc < 3) {
+    if (argc < 5) {
         std::puts("interop adapters: no fixtures given");
         return 77;
     }
     ribbon(argv[1]);
     procedural(argv[2]);
-    for (auto index = 3; index < argc; ++index) ribbonViews(argv[index]);
+    modelOfASpline(argv[3]);
+    modelOfASpline(argv[4]); // drawn by the GPU
+    for (auto index = 5; index < argc; ++index) ribbonViews(argv[index]);
     std::puts("interop adapters: ok");
     return 0;
 }

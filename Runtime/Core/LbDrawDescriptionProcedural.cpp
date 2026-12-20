@@ -111,6 +111,39 @@ auto inputs(Reader& reader, const json::Value& list, const std::string& where, p
     return true;
 }
 
+// The Point Sets of a model by the slot that its Copy to Points steps name; each such step leaves the count of points open.
+auto pointSets(Reader& reader, const json::Value& item, const std::string& where, procedural_adapter::Definition& definition) -> bool
+{
+    const auto& list = item["pointSets"];
+    if (!list.isNull())
+    {
+        const auto& name = item["name"];
+        if (definition.kind != 0 || !list.isArray() || list.size() == 0 || list.size() > geometry_plan::kLbMaxGeometryPointSets)
+            return reader.fail(where + ".pointSets", "expected 1 to 8 Point Sets of a model");
+        if (!name.isString() || name.string().size() > kLbMaxProceduralNameBytes)
+            return reader.fail(where + ".name", "needs a name of at most 1024 bytes");
+        definition.name = std::string(name.string());
+    }
+    for (const auto& entry : list.items())
+    {
+        auto set = procedural_adapter::PointSetInput{};
+        if (!entry.isObject() || !wholeIn(entry["index"], 0, 1000000, set.index) || !entry["name"].isString() ||
+            entry["name"].string().size() > kLbMaxProceduralNameBytes)
+            return reader.fail(where + ".pointSets", "each needs an index and a name of at most 1024 bytes");
+        set.name = std::string(entry["name"].string());
+        definition.pointSets.push_back(std::move(set));
+    }
+    auto used = 0u;
+    for (const auto& step : definition.steps)
+    {
+        if (step.operation != geometry_plan::Operation::CopyToPoints || step.copies.source != geometry_plan::PointSource::Given) continue;
+        if (step.copies.slot >= definition.pointSets.size() || step.copies.count != 0 || step.copies.moving != 0)
+            return reader.fail(where + ".pointSets", "a step copies to points that the model does not list");
+        used |= 1u << step.copies.slot;
+    }
+    return used + 1 == 1u << definition.pointSets.size() || reader.fail(where + ".pointSets", "no step copies to one of them");
+}
+
 auto kindName(ProceduralKind kind) -> const char*
 {
     return kind == ProceduralKind::Model ? "ProceduralModel" : kind == ProceduralKind::Texture ? "ProceduralTexture"
@@ -135,6 +168,7 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
     out.kind = static_cast<ProceduralKind>(definition.kind);
     if (item["kind"].string() != kindName(out.kind)) return reader.fail(where + ".kind", "does not match the definition");
     if (!inputs(reader, item["inputs"], where + ".inputs", definition)) return false;
+    if (!pointSets(reader, item, where, definition)) return false;
     if (out.kind != ProceduralKind::Model && definition.inputs.size() != definition.operations.size() * 3)
         return reader.fail(where + ".inputs", "three inputs per pixel operation");
     const auto& textures = item["textures"];
@@ -171,6 +205,7 @@ auto detail::procedural(Reader& reader, const json::Value& root, RenderDescripti
     if (!list.isArray() || list.size() > kLbMaxProceduralResources)
         return reader.fail("proceduralResources", "at most 64 resources");
     auto byNode = std::map<Id, std::size_t>{};
+    auto waiting = std::uint64_t{};
     for (auto index = std::size_t{}; index < list.size(); ++index)
     {
         const auto where = "proceduralResources[" + std::to_string(index) + "]";
@@ -181,8 +216,13 @@ auto detail::procedural(Reader& reader, const json::Value& root, RenderDescripti
         out.proceduralBytes += item.retainedBytes;
         if (out.proceduralBytes > kLbMaxProceduralBytes)
             return reader.fail(where, "procedural resources exceed 64 MiB", Result::InsufficientWork);
+        waiting += item.definition.pointSets.empty() ? 0 : 1;
         out.procedural.push_back(std::move(item));
     }
+    // A model that reads Point Sets has its size only when they have points: these models share what the others leave.
+    for (auto& item : out.procedural)
+        if (!item.definition.pointSets.empty())
+            item.definition.maximumBytes = item.retainedBytes + (kLbMaxProceduralBytes - out.proceduralBytes) / waiting;
     // A material's textures come from Procedural Texture resources of the same configuration; it is constant only when
     // they are.
     for (auto& item : out.procedural)

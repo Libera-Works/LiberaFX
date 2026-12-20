@@ -29,7 +29,8 @@ namespace LiberaFx.Unity
         private readonly Mesh mesh;
         private readonly Material[] materials;
         private readonly Texture[] generatedTextures;
-        private readonly Matrix4x4 pivot = Matrix4x4.identity;
+        private Matrix4x4 pivot = Matrix4x4.identity;
+        private LiberaFxProceduralResource waitingModel; // #192: the Procedural Model while its Point Set has no points
         private readonly LiberaFxProceduralResource pixelMaterial;
         private Material ownedMaterial;
         // #300: the draw passes parameters, or a material asks for the colour (the mark); the CPU path's rows, one per drawn particle.
@@ -56,6 +57,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("CPU model Procedural Model is outside this resource scope.");
                 mesh = producer.mesh;
                 pivot = Matrix4x4.Translate(-producer.pivot);
+                if (producer.Empty) waitingModel = producer;
                 if (materials == null || materials.Length == 0 || !materials[0])
                 {
                     var shader = Resources.Load<Shader>("LiberaProcedural");
@@ -137,6 +139,12 @@ namespace LiberaFx.Unity
             if (count > 1000000)
                 throw new InvalidOperationException("CPU particle count exceeds the native system capacity limit.");
             var total = (int)count;
+            if (waitingModel != null && !waitingModel.Empty)
+            {
+                pivot = Matrix4x4.Translate(-waitingModel.pivot);
+                waitingModel = null;
+            }
+            if (waitingModel != null) total = 0; // nothing to draw yet
             // Effect world is the host world under the coordinate basis, relative to O (#144 stage 5); an unconnected Draw Matrix is identity
             // (the owner's transform is applied only when the graph wires Owner Matrix).
             var effectToWorld = host.EffectToHostMatrix();

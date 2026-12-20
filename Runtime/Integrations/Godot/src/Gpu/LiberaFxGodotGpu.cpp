@@ -461,8 +461,14 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
                 godot::UtilityFunctions::push_error(godot::String("GPU Procedural Model is unavailable in this scope: ") + emitter.proceduralModel.c_str());
                 return Result::InvalidBinary;
             }
-            if (resourceOwner.multiMesh.is_valid() && resourceOwner.multiMesh->get_mesh() != mesh)
+            // Set with its first surface only (its Point Set may have no points yet): Godot makes the indirect commands of a
+            // MultiMesh when its mesh is set. The copies for other cameras get it too.
+            if (mesh->get_surface_count() != 0 && resourceOwner.multiMesh.is_valid() && resourceOwner.multiMesh->get_mesh() != mesh)
+            {
                 resourceOwner.multiMesh->set_mesh(mesh);
+                for (auto& variant : resourceOwner.viewVariants)
+                    if (variant.multiMesh.is_valid()) variant.multiMesh->set_mesh(mesh);
+            }
             emitter.material->set_shader_parameter("libera_pivot", pivot);
             if (emitter.proceduralMaterial.empty()) continue;
         }

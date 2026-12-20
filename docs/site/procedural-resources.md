@@ -114,6 +114,8 @@ modifier, in the stack or in Nodes.
 
 Settings of **Copy to Points**:
 
+* **Points from**: **Geometry** takes the points of the second input. **Point Set** takes
+  them [from a Point Set of the effect](#copy-to-a-point-set); the input then goes away.
 * **Stand along normals**: the +Y direction of each copy points away from the surface.
   Off: every copy stands upright.
 * **Scale from / to** and **Rotation from / to (degrees)**: each copy gets a
@@ -127,6 +129,24 @@ Copy to Points, the first input stays and the branch that was only there for it 
 Copies multiply the size of a model. The limit is 65,536 vertices and 131,072
 triangles, or 16,384 and 32,768 when a pin of the model is wired. It holds for each
 step, and the error names the step that is too large.
+
+### Copy to the points of a Point Set {#copy-to-a-point-set}
+
+Set **Points from** to **Point Set** and choose a [Point Set](point-sets.md) of the
+Attribute Graph. So one model can stand on an engine mesh or along a spline of the game.
+
+* It can read a Procedural Model, an engine mesh without a skeleton, and a spline
+  (one copy on each knot, standing on the upper side of the spline). Particles and other points that move or
+  change their number cannot be read; the error says why.
+* The points are read once, when they are there. The model does not follow a mesh or
+  spline that changes later. Play the effect again to read it again.
+* The model draws nothing until the game has given the mesh or the spline. The engine's
+  log then has one message with the names of the model and the Point Set. The model
+  appears as soon as the points are there.
+* The limits are checked with the real number of points. If the model is too large, it is
+  not drawn, and one message says so.
+* Such a model cannot itself be the source of a Point Set. The local preview cannot show
+  it: play the effect in an engine.
 
 The sample `DirectPetals.lfxproj` is one model: a bent Leaf repeated around a middle,
 merged with a Sphere, and copied to the points of a larger Sphere. The angle of its

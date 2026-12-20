@@ -184,7 +184,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         // The GPU Particles' bindings (their ids are fresh per compile: read them from the package manifest), or null.
-        static LiberaFxUnityBindingAsset GpuBindings(byte[] package)
+        internal static LiberaFxUnityBindingAsset GpuBindings(byte[] package)
         {
             var programs = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(package),
                 @"\{""nodeId"":""([0-9a-f-]{36})"",""delivery""");

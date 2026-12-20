@@ -1075,6 +1075,22 @@ static void givenPointsBelongToThePlan()
     LIBERAFX_CHECK(create(steps, &points, 1).view().definitionId != third.view().definitionId);
 }
 
+// A count of 0 is not known yet: predict gives the least, for one point, and no plan is made.
+static void unknownCount()
+{
+    const float positions[6]{}, normals[]{0, 1, 0, 0, 1, 0};
+    const auto points = Points{positions, normals, 2};
+    const auto steps = Steps{stick(), copiesToGiven(0, 0)};
+    auto open = Counts{}, one = Counts{};
+    LIBERAFX_CHECK(predict(steps.data(), 2, {}, open) == Result::Ok);
+    const auto known = Steps{stick(), copiesToGiven(0, 1)};
+    LIBERAFX_CHECK(predict(known.data(), 2, {}, one) == Result::Ok && std::memcmp(&open, &one, sizeof(one)) == 0);
+    auto plan = Plan{};
+    auto failure = Failure{};
+    LIBERAFX_CHECK(Plan::create(steps.data(), 2, {}, plan, &failure, &points, 1) == Result::InvalidArgument && !plan);
+    LIBERAFX_CHECK(failure.problem == Problem::Points && failure.step == 1);
+}
+
 static void copyRefusals()
 {
     const auto base = shape(LIBERA_SHAPE_PLANE);
@@ -1097,7 +1113,7 @@ static void copyRefusals()
     }
     bad([](CopyRule& r) { r.count = 4; }, false);
     bad([](CopyRule& r) { r.moving = 1; }, false);
-    bad([](CopyRule& r) { r.count = 0; }, true);
+    bad([](CopyRule& r) { r.count = 0; r.moving = 1; }, true);
     bad([](CopyRule& r) { r.count = LIBERA_PROCEDURAL_MAX_VERTICES + 1; }, true);
     auto one = copies(0, 0);
     one.inputCount = 1;
@@ -1160,6 +1176,7 @@ int main()
     copiesRunOnlyWhenNeeded();
     movingPoints();
     givenPointsBelongToThePlan();
+    unknownCount();
     copyRefusals();
     copiesSameBitsEverywhere();
     std::cout << "geometry plan tests passed\n";

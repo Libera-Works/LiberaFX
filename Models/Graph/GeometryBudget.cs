@@ -20,20 +20,18 @@ public static class GeometryBudget
     public static void Check(IReadOnlyList<GeometryRow> rows, Func<ProceduralModifier, bool> connected)
     {
         var counts = new Counts[rows.Count];
-        var changes = new bool[rows.Count];
+        var changes = Changing(rows, connected);
         for (var index = 0; index < rows.Count; index++)
         {
             var row = rows[index];
-            changes[index] = row.Inputs.Any(input => changes[input]) || row.Shape?.AnimatedBase == true ||
-                row.Modifier is { } modifier && Enabled(modifier) && (Changes(modifier) || connected(modifier));
             if (row.Shape is { } shape)
             {
                 counts[index] = Shape(shape);
                 if (shape.PivotMode == 7 && shape.PivotVertex >= counts[index].Vertices)
                     throw new InvalidDataException($"The pivot vertex of '{row.Name}' is outside its shape.");
             }
-            else if (row.Copies is not null)
-                counts[index] = counts[row.Inputs[0]] * counts[row.Inputs[1]].Places;
+            else if (row.Copies is { } copies) // how many points a Point Set has is known when the model is built
+                counts[index] = counts[row.Inputs[0]] * (copies.PointSet is null ? counts[row.Inputs[1]].Places : 1);
             else
                 counts[index] = row.Inputs.Select(input => counts[input]).Aggregate((a, b) => a + b);
             if (row.Modifier is { } step && Enabled(step))
@@ -45,6 +43,19 @@ public static class GeometryBudget
                 }
             Limit(row, counts[index], changes[index]);
         }
+    }
+
+    /// <summary>For each row, whether its geometry changes while playing.</summary>
+    public static bool[] Changing(IReadOnlyList<GeometryRow> rows, Func<ProceduralModifier, bool> connected)
+    {
+        var changes = new bool[rows.Count];
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var row = rows[index];
+            changes[index] = row.Inputs.Any(input => changes[input]) || row.Shape?.AnimatedBase == true ||
+                row.Modifier is { } modifier && Enabled(modifier) && (Changes(modifier) || connected(modifier));
+        }
+        return changes;
     }
 
     private static bool Enabled(ProceduralModifier modifier) => (modifier.Flags & 1) != 0;

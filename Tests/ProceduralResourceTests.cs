@@ -165,6 +165,7 @@ internal static class ProceduralResourceTests
         UntouchedProducers();
         VectorComposition();
         SpriteFlipbook();
+        ModelsOfPointSets();
         foreach (var name in new[] { "Slash", "Shockwave", "Beam" })
         {
             var sample = ProceduralSamples.Create(name);
@@ -349,14 +350,78 @@ internal static class ProceduralResourceTests
                 new(model.Id, particles.Id, modelPin, "value"), new(material.Id, particles.Id, materialPin, "value")]
         };
     }
+    // #192: the Petals sample with a flower on each point of a Point Set: the same Sphere, or a spline that the game gives.
+    private static GraphSnapshot PointSetPetals(string sourceKind, params NodeParameterSnapshot[] values)
+    {
+        var petals = ParticleSamples.Create(ParticleSamples.PetalsName);
+        var model = petals.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind));
+        var copies = model.ChildGraph!.Nodes.Single(n => n.Kind.Value == ProceduralGeometryGraph.CopyKind);
+        var ball = ProceduralGeometryGraph.Read(model.ChildGraph!).Single(row => row.Name == "Places").Shape!;
+        var layer = GraphLayers.Find(ParticleSamples.Create("CpuMeshSurface"), GraphLayer.Attribute)!;
+        var attributes = layer.ChildGraph!;
+        var output = attributes.Nodes.Single(n => n.Kind.Value == PointSetTable.OutputKind);
+        var source = attributes.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind));
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind(sourceKind))!;
+        var made = new GraphNodeSnapshot(source.Id, definition.Kind, definition.Name, source.X, source.Y, definition.PortType, definition.PortCategory, Parameters: values);
+        if (ProceduralGraph.IsModel(definition.Kind)) made = ProceduralGraph.WithRecipe(made, ball);
+        var name = new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement("Places"));
+        output = output with { Parameters = [.. (output.Parameters ?? []).Where(value => value.Id != name.Id), name] };
+        attributes = new([made, output], [new(made.Id, output.Id, "model", definition.OutputPorts?.FirstOrDefault()?.Id ?? "value")]);
+        model = model with { ChildGraph = GeometryGraphEdits.SetPoints(model.ChildGraph!, copies.Id, "Places") };
+        return petals with { Nodes = [.. petals.Nodes.Select(n => n.Id == model.Id ? model : n), layer with { ChildGraph = attributes }] };
+    }
+
+    private static GraphSnapshot SplinePetals() => PointSetPetals(PointSetTable.EngineSplineKind, new NodeParameterSnapshot("slot", "string", JsonSerializer.SerializeToElement("Path")));
+
+    // The same model drawn by a GPU Model Renderer.
+    private static GraphSnapshot GpuSplinePetals()
+    {
+        var petals = SplinePetals();
+        var flowers = petals.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind));
+        var gpu = GpuModelRendererTests.ProceduralSample(out _);
+        return gpu with { Nodes = [.. gpu.Nodes.Select(n => ProceduralGraph.IsModel(n.Kind) ? n with { Name = flowers.Name, ChildGraph = flowers.ChildGraph } : n),
+            GraphLayers.Find(petals, GraphLayer.Attribute)!] };
+    }
+
+    // The index and the name of each Point Set go with the model; sets that a model cannot read say why.
+    private static void ModelsOfPointSets()
+    {
+        var render = JsonDocument.Parse(SpawnableGroupPackage.Compile(PointSetPetals("ProceduralModel")).RootRenderConfiguration).RootElement;
+        var resource = render.GetProperty("proceduralResources").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "ProceduralModel");
+        Require(resource.GetProperty("name").GetString() == "Flowers" && resource.GetProperty("pointSets").EnumerateArray().Single() is var set &&
+            set.GetProperty("index").GetInt32() == 0 && set.GetProperty("name").GetString() == "Places", "A model names its Point Sets: " + resource.GetProperty("pointSets"));
+        SpawnableGroupPackage.Compile(SplinePetals());
+        static string Error(GraphSnapshot graph)
+        {
+            try { SpawnableGroupPackage.Compile(graph); }
+            catch (InvalidDataException error) { return error.Message; }
+            throw new InvalidOperationException("An error was expected.");
+        }
+        var good = PointSetPetals("ProceduralModel");
+        GraphSnapshot Model(Func<GraphNodeSnapshot, GraphNodeSnapshot> edit) => good with { Nodes = [.. good.Nodes.Select(n => ProceduralGraph.IsModel(n.Kind) ? edit(n) : n)] };
+        GraphSnapshot Named(string name) => Model(n => n with { ChildGraph = GeometryGraphEdits.SetPoints(n.ChildGraph!, n.ChildGraph!.Nodes.Single(c => c.Kind.Value == ProceduralGeometryGraph.CopyKind).Id, name) });
+        Require(Error(Named("Ring")) == "'A flower on each point' reads the Point Set 'Ring', which this effect does not have.", Error(Named("Ring")));
+        Require(Error(Named("")) == "'A flower on each point' needs a Point Set: choose one from the Attribute Graph.", Error(Named("")));
+        var points = PointSetPetals(PointSetTable.ExternalPointsKind, new NodeParameterSnapshot("slot", "string", JsonSerializer.SerializeToElement("Enemies")));
+        Require(Error(points) == "'A flower on each point' cannot read the Point Set 'Places': its points come from the game, and their number changes.", Error(points));
+        // The source of a Point Set cannot be a model that changes, or one that reads a Point Set itself.
+        GraphSnapshot Source(Func<GraphSnapshot, GraphSnapshot> edit) => good with { Nodes = [.. good.Nodes.Select(n => n.Kind != GraphLayers.AttributeKind ? n :
+            n with { ChildGraph = n.ChildGraph! with { Nodes = [.. n.ChildGraph!.Nodes.Select(m => ProceduralGraph.IsModel(m.Kind) ? m with { ChildGraph = edit(m.ChildGraph!) } : m)] } })] };
+        var waving = Source(g => { g = GeometryGraphEdits.Insert(g, g.Nodes[0].Id, new("GeometryWave"), out var id);
+            return g with { Nodes = [.. g.Nodes.Select(n => n.Id == id ? n with { Parameters = [new("speed", "float", JsonSerializer.SerializeToElement(1f))] } : n)] }; });
+        Require(Error(waving).EndsWith("'Places': its Procedural Model changes while playing.", StringComparison.Ordinal), Error(waving));
+        var circle = Source(g => { g = GeometryGraphEdits.Insert(g, g.Nodes[0].Id, new(ProceduralGeometryGraph.CopyKind), out var id); return GeometryGraphEdits.SetPoints(g, id, "Places"); });
+        Require(Error(circle).StartsWith("Point Set 'Places': its Procedural Model copies to the points of a Point Set.", StringComparison.Ordinal), Error(circle));
+    }
+
     public static void WriteFixtures(string directory)
     {
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use a new isolated absolute fixture directory.");
         Directory.CreateDirectory(directory);
-        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals" })
+        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals" })
         {
-            var snapshot = name == "PointModels" ? PointModels() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
+            var snapshot = name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
                 ProceduralSamples.Create(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
             if (name is "FixedModel" or "ConnectedModel") snapshot = Reshaped(snapshot, connected: name == "ConnectedModel");
             if (name == "ModelOnly")
@@ -376,9 +441,9 @@ internal static class ProceduralResourceTests
             var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
             using (var render = JsonDocument.Parse(package.RootRenderConfiguration))
             {
-                // Every Procedural Model a Direct Draw draws ships with its resource, with or without a Procedural Material.
-                var models = render.RootElement.GetProperty("cpuParticles").EnumerateArray()
-                    .Select(draw => draw.GetProperty("proceduralModel").GetGuid()).ToArray();
+                // Every Procedural Model that is drawn ships with its resource, with or without a Procedural Material.
+                var models = name == "GpuSplinePetals" ? [graph.CreateSnapshot().Nodes.Single(n => n.Name == "Flowers").Id]
+                    : render.RootElement.GetProperty("cpuParticles").EnumerateArray().Select(draw => draw.GetProperty("proceduralModel").GetGuid()).ToArray();
                 var resources = render.RootElement.GetProperty("proceduralResources").EnumerateArray()
                     .Select(resource => resource.GetProperty("nodeId").GetGuid()).ToHashSet();
                 if (models.Length == 0 || !models.All(resources.Contains))

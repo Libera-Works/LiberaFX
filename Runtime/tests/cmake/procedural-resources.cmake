@@ -11,6 +11,8 @@ if(LIBERAFX_BUILD_INTEROP)
         add_test(NAME liberafx_interop_adapters_tests COMMAND liberafx_interop_adapters_tests
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuRibbonFaceCamera.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/Beam.render.json"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/SplinePetals.lfxp"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/GpuSplinePetals.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/draw-order/per-view-ribbon.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/draw-order/per-view-chain-ribbon.lfxp")
         set_tests_properties(liberafx_interop_adapters_tests PROPERTIES SKIP_RETURN_CODE 77)

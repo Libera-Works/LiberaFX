@@ -1154,6 +1154,11 @@ and refreshes the graph context before the next shared message.
   `points`), wired into `GeometryResult`. Limits: 64 nodes that reach the
   result; 65,536 vertices, or 16,384 when a value is driven while playing
   (copies multiply them). Sample `DirectPetals`; docs procedural-resources.
+  Copy to Points can also take its points from a Point Set of the Attribute
+  Graph: `pointsFrom` = `pointSet` and `pointSet` = its name, without a
+  `points` wire. Only a Procedural Model, an engine mesh without a skeleton or
+  a spline; the points are read once, and the model draws nothing until they
+  are there.
 
 ## GPU particles
 

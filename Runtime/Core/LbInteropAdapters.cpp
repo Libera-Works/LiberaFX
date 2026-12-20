@@ -24,6 +24,7 @@ struct LiberaRibbonAdapter final {
 struct LiberaProceduralAdapter final {
     std::thread::id owner = std::this_thread::get_id();
     liberafx::procedural_adapter::Resource resource;
+    std::string message; // asked for, not copied yet
     explicit LiberaProceduralAdapter(const liberafx::procedural_adapter::Definition& source) : resource(source) {}
 };
 
@@ -373,7 +374,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_update(LiberaProcedur
     }
     return guardedSpawnable(host, [&]() -> LiberaResult {
         auto& native = *findSpawnableHost(host);
-        return finish(adapter->resource.update(valueReader(native, readFrom), time, dirty));
+        const auto points = [&](std::uint32_t set, std::vector<float>& positions, std::vector<float>& normals) {
+            return native.pointSetPlaces(readFrom, set, positions, normals) == liberafx::Result::Ok;
+        };
+        return finish(adapter->resource.update(valueReader(native, readFrom), time, dirty, points));
     });
 }
 
@@ -384,6 +388,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_model(LiberaProcedura
     if (!outView) return LIBERA_INVALID_ARGUMENT;
     if (adapter->resource.definition().kind != LIBERA_PROCEDURAL_KIND_MODEL) return LIBERA_INVALID_ARGUMENT;
     return adapter->resource.view(*outView);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_message(LiberaProceduralAdapterHandle adapter,
+    char* destination, uint64_t capacity, uint64_t* outByteCount)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (!outByteCount || (!destination && capacity != 0)) return LIBERA_INVALID_ARGUMENT;
+    return guardedAdapter([&]() -> LiberaResult {
+        if (adapter->message.empty()) adapter->message = adapter->resource.takeMessage();
+        *outByteCount = adapter->message.size();
+        if (capacity < adapter->message.size()) return LIBERA_INSUFFICIENT_WORK;
+        std::copy(adapter->message.begin(), adapter->message.end(), destination);
+        adapter->message.clear();
+        return LIBERA_OK;
+    });
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_pixel(LiberaProceduralAdapterHandle adapter,

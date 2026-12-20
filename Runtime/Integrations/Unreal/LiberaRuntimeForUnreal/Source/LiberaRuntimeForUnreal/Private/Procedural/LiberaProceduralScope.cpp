@@ -186,11 +186,17 @@ struct FLiberaProceduralScope::FImpl
         {
             return true;
         }
+        if (view.vertexCount == 0) // no points yet (Point Sets): the first mesh sizes the geometry
+        {
+            return true;
+        }
         auto& upload = resource.Uploads[resource.NextUpload];
-        if (!upload.Fence.IsFenceComplete() || upload.Vertices.Num() != view.vertexCount || upload.Indices.Num() != view.indexCount)
+        if (!upload.Fence.IsFenceComplete())
         {
             return false;
         }
+        upload.Vertices.SetNumUninitialized(view.vertexCount);
+        upload.Indices.SetNumUninitialized(view.indexCount);
         const auto mirrors = Mirrors(basis);
         for (auto i = 0u; i < view.vertexCount; ++i)
         {
@@ -265,16 +271,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             }
             if (phase == 0)
             {
-                auto view = LiberaProceduralModelView{};
-                if (resource->Native->view(view) != LIBERA_OK)
-                {
-                    return false;
-                }
                 resource->Geometry = MakeShared<FLiberaProceduralGeometry, ESPMode::ThreadSafe>(owner.GetWorld()->GetFeatureLevel());
-                for (auto& upload : resource->Uploads)
-                {
-                    upload.Vertices.SetNumUninitialized(view.vertexCount); upload.Indices.SetNumUninitialized(view.indexCount);
-                }
                 if (!Impl->Upload(*resource))
                 {
                     error = TEXT("Cannot upload procedural model.");
@@ -303,7 +300,8 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
     Impl->Owner = &owner;
     return true;
 }
-bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& read, double time, FString& error)
+bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& read,
+    const liberafx::procedural_adapter::ReadPoints& points, double time, FString& error)
 {
     if (!Impl->Definition)
     {
@@ -324,7 +322,11 @@ bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& re
                 continue;
             }
             auto dirty = false;
-            const auto result = resource->Native->update(read, time, dirty);
+            const auto result = resource->Native->update(read, time, dirty, points);
+            if (const auto message = resource->Native->takeMessage(); !message.empty())
+            {
+                UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), UTF8_TO_TCHAR(message.c_str()));
+            }
             resource->LocalTime = time;
             if (result != LIBERA_OK)
             {

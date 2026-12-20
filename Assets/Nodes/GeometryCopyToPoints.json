@@ -14,12 +14,21 @@
   "geometryOperator": "libera.nodes.geometry/CopyToPoints",
   "inputPorts": [
     {"id": "geometry", "name": "Geometry", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"},
-    {"id": "points", "name": "Points", "displayNameKey": "Procedural.GeometryPoints", "portType": "Geometry"}
+    {"id": "points", "name": "Points", "displayNameKey": "Procedural.GeometryPoints", "portType": "Geometry",
+      "enabledWhen": {"parameter": "pointsFrom", "equals": "geometry"}}
   ],
   "outputPorts": [
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
   ],
   "parameters": [
+    {"id": "pointsFrom", "name": "Points from", "displayNameKey": "Procedural.PointsFrom", "type": "string", "defaultValue": "geometry",
+      "editor": {"kind": "choices", "choices": [
+        {"value": "geometry", "name": "Geometry", "displayNameKey": "Procedural.Geometry"},
+        {"value": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet"}]}},
+    {"id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "",
+      "enabledWhen": {"parameter": "pointsFrom", "equals": "pointSet"},
+      "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "set", "name": "Set index", "type": "float", "defaultValue": -1, "hidden": true},
     {"id": "align", "name": "Stand along normals", "displayNameKey": "Procedural.CopyAlign", "type": "bool", "defaultValue": true},
     {"id": "scaleFrom", "name": "Scale from", "displayNameKey": "Procedural.CopyScaleFrom", "type": "float", "defaultValue": 1},
     {"id": "scaleTo", "name": "Scale to", "displayNameKey": "Procedural.CopyScaleTo", "type": "float", "defaultValue": 1},

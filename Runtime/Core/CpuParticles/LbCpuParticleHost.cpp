@@ -31,6 +31,23 @@ auto SpawnableHost::freezePointSet(std::size_t index, std::vector<float>& points
     try { return impl_->cpuParticles->freezePointSet(index, points, indices, primitive); }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
+auto SpawnableHost::pointSetPlaces(const SpawnableScope& scope, std::size_t index, std::vector<float>& positions,
+    std::vector<float>& normals) const -> Result
+{
+    if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    const auto* world = impl_->cpuParticles.get();
+    if (scope.kind == SpawnableScopeKind::Instance)
+    {
+        auto state = impl_->findTemplate(scope.containerId);
+        auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
+        world = instance ? instance->cpuParticles.get() : nullptr;
+    }
+    if (!world) return Result::InvalidHandle;
+    try { return world->pointSetPlaces(index, positions, normals); }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
 auto SpawnableHost::cpuWorldFieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const -> Result
 {
     if (impl_->operationActive) return Result::Busy;

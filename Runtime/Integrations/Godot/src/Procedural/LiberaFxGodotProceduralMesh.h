@@ -11,6 +11,8 @@ class ProceduralMesh final
 public:
     // #162: the vertices are effect-space metres; they are turned into the host's axes and units, so the mesh is in
     // host units and axes like an engine mesh (the CPU and GPU model draws take both back to effect space).
+    // An empty view (the Point Set of the model has no points yet) gives a mesh without surfaces; the first update with
+    // vertices makes its surface.
     auto initialize(const LiberaProceduralModelView& view, const CoordinateBasis& basis) -> bool;
     auto update(const LiberaProceduralModelView& view) -> bool;
     auto mesh() const -> godot::Ref<godot::ArrayMesh> { return mesh_; }

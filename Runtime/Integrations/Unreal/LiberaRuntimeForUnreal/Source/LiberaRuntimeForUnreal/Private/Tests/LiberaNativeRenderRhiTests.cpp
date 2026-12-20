@@ -11,6 +11,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
+#include "Components/SplineComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMesh.h"
@@ -854,9 +855,9 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     const auto cameraPosition = FVector(400, -500, 350);
     capture.Actor->SetActorLocationAndRotation(cameraPosition, (FVector(0, 0, 80) - cameraPosition).Rotation());
     // #192: FixedModel and ConnectedModel are a fixed and a connected model; PointModels is particles on a model's points
-    // drawn as models; Petals is a model with branches (Merge, Copy to Points).
+    // drawn as models; Petals is a model with branches (Merge, Copy to Points); PointSetPetals copies to a Point Set.
     for (const auto* sample : {TEXT("ModelOnly"), TEXT("Slash"), TEXT("Shockwave"), TEXT("Beam"), TEXT("FixedModel"),
-             TEXT("ConnectedModel"), TEXT("PointModels"), TEXT("Petals")})
+             TEXT("ConnectedModel"), TEXT("PointModels"), TEXT("Petals"), TEXT("PointSetPetals")})
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Compiler-produced procedural package loads"), FFileHelper::LoadFileToArray(bytes,
@@ -911,6 +912,44 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         component->Stop();
         auto stopped = TArray<FColor>{}; CapturePixels(*world, capture, stopped);
         TestFalse(TEXT("Stopping removes procedural draw pixels"), HasAnyBrightPixels(stopped));
+    }
+    // #192: a model on the points of a spline that the actor gets after Play, drawn by the CPU and by the GPU. Until then
+    // it draws nothing and says so once; then it appears without a restart.
+    AddExpectedError(TEXT("The Procedural Model 'Flowers' draws nothing until the Point Set 'Places' has points."),
+        EAutomationExpectedErrorFlags::Contains, 2);
+    for (const auto* name : {TEXT("SplinePetals"), TEXT("GpuSplinePetals")})
+    {
+        auto bytes = TArray<uint8>{};
+        auto* package = NewObject<ULiberaSpawnableAsset>(actor);
+        if (!TestTrue(*(FString(name) + TEXT(" loads")), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, FString(name) + TEXT(".lfxp"))) &&
+                package->SetPackageBytes(bytes) == ELiberaRuntimeResult::Ok))
+        {
+            return false;
+        }
+        component->Package = package;
+        TestEqual(*(FString(name) + TEXT(" starts without its spline")), component->Play(), ELiberaRuntimeResult::Ok);
+        const auto frames = [&](TArray<FColor>& pixels)
+        {
+            for (auto frame = 0; frame < 5; ++frame)
+            {
+                component->TickComponent(.02f, LEVELTICK_All, nullptr);
+                LiberaTestFrame::End();
+                FPlatformProcess::Sleep(.01f);
+            }
+            return CapturePixels(*world, capture, pixels);
+        };
+        auto waiting = TArray<FColor>{}, drawn = TArray<FColor>{};
+        TestTrue(*(FString(name) + TEXT(" draws nothing without points")), frames(waiting) && !HasAnyBrightPixels(waiting));
+        TestTrue(*(FString(name) + TEXT(" keeps playing")), component->bIsPlaying);
+        auto* spline = NewObject<USplineComponent>(actor);
+        spline->SetupAttachment(root);
+        spline->SetSplinePoints({FVector(-60, 0, 0), FVector(0, 0, 60), FVector(60, 0, 0)}, ESplineCoordinateSpace::Local);
+        spline->RegisterComponent();
+        TestTrue(*(FString(name) + TEXT(" appears with its points")), frames(drawn) && HasAnyBrightPixels(drawn));
+        SavePixels(output, *(FString(name) + TEXT(".png")), drawn);
+        LiberaTestCapture::Save(name, capture.Target, drawn);
+        component->Stop();
+        spline->DestroyComponent();
     }
     return !HasAnyErrors();
 }

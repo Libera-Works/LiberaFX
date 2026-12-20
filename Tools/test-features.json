@@ -4015,6 +4015,7 @@
         "Runtime/Core/ProceduralModel/ProceduralModel*",
         "Runtime/include/liberafx/LbProceduralModel.h",
         "Converter/Cpu/GeometryPlanWriter.cs",
+        "Converter/Cpu/GeometryPointSetBinding.cs",
         "Models/Graph/ProceduralGraph.cs",
         "Models/Graph/GeometryNodeCatalog.cs",
         "Models/Graph/GeometryBudget.cs",

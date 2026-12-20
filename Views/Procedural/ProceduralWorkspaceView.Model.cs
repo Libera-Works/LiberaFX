@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Views.Procedural;
 
@@ -32,11 +33,15 @@ public sealed partial class ProceduralWorkspaceView
         var row = _rows[index];
         if (row.Shape is { } shape) return ShapeSummary(shape);
         var description = StageDescription(DescriptionKey(KindKey(row)));
-        return row.Inputs is [var input] && input == index - 1 ? description
-            : $"{string.Format(T("Reads"), string.Join(", ", row.Inputs.Select(StepName)))} · {description}";
+        var reads = row.Inputs.Select(StepName).ToList();
+        if (row.Copies?.PointSet is { } set) reads.Add(PointSetName(set));
+        return reads.Count == 1 && row.Inputs is [var input] && input == index - 1 ? description
+            : $"{string.Format(T("Reads"), string.Join(", ", reads))} · {description}";
     }
 
     private string StepName(int row) => row == 0 ? T("Shape") : $"#{Number(row - 1)}";
+
+    private static string PointSetName(string name) => name.Length > 0 ? "▲ " + name : LocalizationService.Shared.Get("PointSet.None");
 
     private void EditRow(int index, Func<GeometryRow, GeometryRow> edit) =>
         Save(GeometryGraphEdits.Set(_node.ChildGraph!, edit(_rows[index])));
@@ -82,6 +87,15 @@ public sealed partial class ProceduralWorkspaceView
     private void CopiesInspector(Panel parent, int index, GeometryCopies copies)
     {
         void Edit(Func<GeometryCopies, GeometryCopies> edit) => EditRow(index, row => row with { Copies = edit(row.Copies!) });
+        void Points(string? set) => Save(GeometryGraphEdits.SetPoints(_node.ChildGraph!, _rows[index].Id, set));
+        var names = _workspace.Document.PointSetNames().ToList();
+        Choice(parent, "PointsFrom", [T("Geometry"), LocalizationService.Shared.Get("PointSet.PointSet")], copies.PointSet is null ? 0 : 1,
+            from => Points(from == 0 ? null : names.FirstOrDefault() ?? ""));
+        if (copies.PointSet is { } chosen)
+        {
+            names = [.. names.Append(chosen).Prepend("").Distinct(StringComparer.Ordinal)]; // one that is gone stays in sight
+            ChoiceText(parent, LocalizationService.Shared.Get("PointSet.PointSet"), names.Select(PointSetName), names.IndexOf(chosen), item => Points(names[item]));
+        }
         Toggle(parent, "CopyAlign", copies.Align, b => Edit(x => x with { Align = b }));
         Number(parent, T("CopyScaleFrom"), copies.ScaleFrom, v => Edit(x => x with { ScaleFrom = v }));
         Number(parent, T("CopyScaleTo"), copies.ScaleTo, v => Edit(x => x with { ScaleTo = v }));
