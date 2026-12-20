@@ -2,8 +2,12 @@
 exactly what the runner does later, also while the runner uses its worktree."""
 import dataclasses
 import fnmatch
+import io
 import re
 import subprocess
+import sys
+import tarfile
+import tempfile
 from pathlib import Path
 
 from .. import engine_run, processes
@@ -22,11 +26,11 @@ class Done:
         return [line for line in self.out.decode('utf-8', errors='replace').splitlines() if line]
 
 
-def run(ci: Ci, *arguments: str, at: Path | str = '', check: bool = True, given: bytes = b'') -> Done:
-    """at: a checkout; without it the command works on the repository alone."""
+def run(ci: Ci, *arguments: str, at: Path | str = '', check: bool = True, given: bytes = b'', index: Path | None = None) -> Done:
+    """at: a checkout; without it the command works on the repository alone, with index as its index file."""
     place = ['-C', str(at)] if at else [f'--git-dir={ci.git_dir}']
     # git sets these in a hook; they would point every call at that checkout.
-    clean = engine_run.environment({'GIT_DIR': None, 'GIT_WORK_TREE': None, 'GIT_INDEX_FILE': None})
+    clean = engine_run.environment({'GIT_DIR': None, 'GIT_WORK_TREE': None, 'GIT_INDEX_FILE': str(index) if index else None})
     done = subprocess.run(['git', *place, *arguments], cwd=ci.root, input=given, capture_output=True, env=clean, **processes.hidden_window())
     error = done.stderr.decode('utf-8', errors='replace').strip()
     if done.returncode and check:
@@ -58,6 +62,11 @@ class Conflict:
     request: dict
     commit: str         # the one that does not fit
     files: list[str]
+    text: str = ''      # what else is wrong with it, when no file conflicts
+
+    @property
+    def why(self) -> str:
+        return f'commit {short(self.commit)}' + (f': {self.text}' if self.text else f" conflicts in {', '.join(self.files[:8])}")
 
 
 @dataclasses.dataclass
@@ -83,27 +92,109 @@ class Candidate:
 def replay(ci: Ci, onto: str, commits: list[str]) -> tuple[str, str, list[str]]:
     """Puts commits on top of onto, one by one. Gives the last new commit and, at a conflict, the commit that does not fit and its
     files. A commit that already sits there keeps its hash; one whose change is already there is dropped. Author, date and message
-    stay as they are, so the same input always gives the same hashes."""
+    stay as they are, so the same input always gives the same hashes. A conflict in generated pages alone leaves them as they were;
+    regenerate() writes them."""
     for commit in commits:
         parent = line(ci, 'rev-parse', f'{commit}^')
         if parent == onto:
             onto = commit
             continue
         merge = run(ci, 'merge-tree', '--write-tree', '--name-only', '--no-messages', f'--merge-base={parent}', onto, commit, check=False)
-        if merge.code == 1:
-            return onto, commit, list(dict.fromkeys(merge.lines[1:]))
-        if merge.code:
+        if merge.code not in (0, 1):
             raise RuntimeError(f'git merge-tree failed for {commit}: {merge.error}')
         tree = merge.lines[0]
+        if merge.code == 1:
+            files = list(dict.fromkeys(merge.lines[1:]))
+            pages = {page.path: object_id(ci, onto, page.path) for page in GENERATED if object_id(ci, tree, page.script)}
+            if not all(pages.get(file) for file in files):
+                return onto, commit, files
+            tree = with_files(ci, tree, {file: pages[file] for file in files})
         if tree == line(ci, 'rev-parse', f'{onto}^{{tree}}'):
             continue
-        # As bytes: a message may be in any encoding.
-        header, gap, message = run(ci, 'cat-file', 'commit', commit).out.partition(b'\n\n')
-        header = re.sub(rb'(?m)^tree [0-9a-f]+$', b'tree ' + tree.encode(), header)
-        header = re.sub(rb'(?m)^parent [0-9a-f]+$', b'parent ' + onto.encode(), header)
-        header = re.sub(rb'(?m)^gpgsig(-sha256)? .*(\n .*)*\n?', b'', header)   # the signature is one of the old commit
-        onto = line(ci, 'hash-object', '-t', 'commit', '-w', '--stdin', given=header.rstrip(b'\n') + gap + message)
+        onto = rewritten(ci, commit, tree, onto)
     return onto, '', []
+
+
+def rewritten(ci: Ci, commit: str, tree: str, parent: str) -> str:
+    """The commit with other files on another parent."""
+    # As bytes: a message may be in any encoding.
+    header, gap, message = run(ci, 'cat-file', 'commit', commit).out.partition(b'\n\n')
+    header = re.sub(rb'(?m)^tree [0-9a-f]+$', b'tree ' + tree.encode(), header)
+    header = re.sub(rb'(?m)^parent [0-9a-f]+$', b'parent ' + parent.encode(), header)
+    header = re.sub(rb'(?m)^gpgsig(-sha256)? .*(\n .*)*\n?', b'', header)   # the signature is one of the old commit
+    return line(ci, 'hash-object', '-t', 'commit', '-w', '--stdin', given=header.rstrip(b'\n') + gap + message)
+
+
+# --- Generated pages -------------------------------------------------------------------------------------------------------
+@dataclasses.dataclass(frozen=True)
+class Page:
+    """A committed file that a script writes from others. Two requests that both change it never conflict for that."""
+    path: str
+    script: str
+    sources: tuple[str, ...]   # all that the script reads
+
+
+GENERATED = (Page('docs/design/feature-graph.md', 'Tools/Write-FeatureGraph.py', ('Tools/test-features.json', 'Assets/Translations')),)
+GENERATOR_SECONDS = 60
+_written: dict[tuple[str, ...], str] = {}   # what the same script made of the same sources
+
+
+def object_id(ci: Ci, tree: str, path: str) -> str:
+    """'' when the tree or commit does not have it."""
+    return line(ci, 'rev-parse', '--verify', '--quiet', f'{tree}:{path}', check=False)
+
+
+def with_files(ci: Ci, tree: str, blobs: dict[str, str]) -> str:
+    """The tree with other contents at these paths."""
+    with tempfile.TemporaryDirectory(prefix='index-', dir=ci.root) as folder:
+        index = Path(folder, 'index')
+        run(ci, 'read-tree', tree, index=index)
+        for path, blob in blobs.items():
+            run(ci, 'update-index', '--add', '--cacheinfo', f'100644,{blob},{path}', index=index)
+        return line(ci, 'write-tree', index=index)
+
+
+def regenerate(ci: Ci, before: str, commit: str) -> tuple[str, str]:
+    """The last commit of a request (it starts after before) with its generated pages as their scripts write them now, so that
+    what is tested is what lands. The second value says why a script cannot."""
+    for page in GENERATED:
+        if commit == before or not object_id(ci, commit, page.script) or \
+                not run(ci, 'diff-tree', '-r', '--quiet', before, commit, '--', page.path, page.script, *page.sources, check=False).code:
+            continue
+        blob, error = _write(ci, commit, page)
+        if error:
+            return commit, f'{page.script} cannot write {page.path}: {error}'
+        if blob != object_id(ci, commit, page.path):
+            commit = rewritten(ci, commit, with_files(ci, commit, {page.path: blob}), line(ci, 'rev-parse', f'{commit}^'))
+    return commit, ''
+
+
+def _write(ci: Ci, commit: str, page: Page) -> tuple[str, str]:
+    """Runs the commit's own script on the commit's own sources, in a folder with nothing else: the blob it wrote, or its error."""
+    inputs = {path: found for path in (page.script, *page.sources) if (found := object_id(ci, commit, path))}
+    key = (page.path, *(f'{path} {found}' for path, found in inputs.items()))
+    if key in _written:
+        return _written[key], ''
+    with tempfile.TemporaryDirectory(prefix='generated-', dir=ci.root, ignore_cleanup_errors=True) as name:
+        folder = Path(name).resolve()
+        with tarfile.open(fileobj=io.BytesIO(run(ci, 'archive', '--format=tar', commit, '--', *inputs).out)) as archive:
+            archive.extractall(folder, filter='data')
+        target = folder / page.path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        clean = engine_run.environment({'GIT_DIR': None, 'GIT_WORK_TREE': None, 'GIT_INDEX_FILE': None, 'PYTHONIOENCODING': 'utf-8'})
+        try:
+            done = subprocess.run([sys.executable, '-B', str(folder / page.script)], cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, env=clean, timeout=GENERATOR_SECONDS, **processes.hidden_window())
+        except subprocess.TimeoutExpired:
+            return '', f'it did not end in {GENERATOR_SECONDS} s'
+        if done.returncode:
+            text = ' | '.join(done.stdout.decode('utf-8', errors='replace').split('\n')[-12:])
+            return '', f"it ended with {done.returncode}: {' '.join(text.split())[-800:]}"
+        if not target.is_file():
+            return '', 'it ended with 0 and wrote nothing'
+        blob = line(ci, 'hash-object', '-w', '--stdin', given=target.read_bytes().replace(b'\r\n', b'\n'))
+    _written[key] = blob
+    return blob, ''
 
 
 def stacked_on(ci: Ci, commit: str, branch: str, request: str = '') -> list[dict]:
@@ -136,8 +227,11 @@ def make_candidate(ci: Ci, base: str, requests: list[dict]) -> Candidate:
     for request in requests:
         stacked = stacked_on(ci, request['commit'], request['branch'], request['id'])
         commit, refused, files = replay(ci, candidate.commit, own_commits(ci, request['commit'], base, stacked))
-        if refused:
-            candidate.conflicts.append(Conflict(request, refused, files))
+        text = ''
+        if not refused:
+            commit, text = regenerate(ci, candidate.commit, commit)
+        if refused or text:
+            candidate.conflicts.append(Conflict(request, refused or request['commit'], files, text))
             continue
         candidate.steps.append(Step(request, candidate.commit, commit))
         candidate.commit = commit

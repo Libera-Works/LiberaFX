@@ -139,6 +139,19 @@ only the new ones. After landing, the commits may have new hashes. The result th
 
 A stacked hand-in made before that rebase also works: the CI knows the old commits as landed.
 
+## Generated pages
+
+`docs/design/feature-graph.md` is written from `Tools/test-features.json`, and nearly every request changes both. Two requests never conflict for such a
+page: when a commit conflicts in generated pages only, the CI replays it without them, and at the end of each request that touches a page or its
+sources it runs the page's script and puts the result into the request's last commit. So the page also comes right when its author forgot it, and what
+was tested is what lands. A conflict in any other file, `test-features.json` included, is refused as before. A script that fails refuses the request
+with its text.
+
+- The list is `GENERATED` in `Tools/liberatools/local_ci/git.py`: the page, its script, and **all** that the script reads. The script is the candidate's own. It
+  runs in a throw-away folder in the CI's root that holds only those files, never in a checkout, so a script that starts to read more fails there until
+  the list says so. `submit` does the same, hence it runs the script of waiting requests too.
+- The suite `docs-links` still checks the page in the candidate's checkout (`--check`).
+
 ## When something stops in the middle
 
 - One runner: it holds `runner.lock` open, and the system frees it when the process ends, however it ends.

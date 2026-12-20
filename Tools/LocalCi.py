@@ -103,7 +103,7 @@ def refuse_conflicts(ci: Ci, new: dict, stacked: list[dict]) -> None:
         """Where the new request does not fit on top of these, '' when it does."""
         for found in git.make_candidate(ci, tip.commit, [*before, new]).conflicts:
             if found.request is new:
-                return f"commit {git.short(found.commit)} in {', '.join(found.files)}. Nothing was queued."
+                return f'{found.why}. Nothing was queued.'
         return ''
     if why := conflict([below for below in stacked if below['state'] in ('waiting', 'testing')]):
         raise Refused(f'CONFLICT with {tip.text}: {why} Rebase and hand in again.')

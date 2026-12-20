@@ -167,12 +167,11 @@ class _LandRun:
 
     def _sort_conflicts(self, tip: Tip, candidate: Candidate) -> None:
         for conflict in candidate.conflicts:
-            name, paths = conflict.request['id'], ', '.join(conflict.files[:8])
+            name = conflict.request['id']
             if git.make_candidate(self.ci, tip.commit, [conflict.request]).conflicts:
-                store.close_request(self.ci, name, 'conflict', f'it no longer applies to {tip.text}: commit {git.short(conflict.commit)} '
-                                                               f'conflicts in {paths}. Rebase and hand in again.')
+                store.close_request(self.ci, name, 'conflict', f'it no longer applies to {tip.text}: {conflict.why}. Rebase and hand in again.')
             else:
-                store.set_state(self.ci, name, 'waiting', f'conflicts in {paths} with a request before it; tried again after that one')
+                store.set_state(self.ci, name, 'waiting', f'together with a request before it: {conflict.why}; tried again after that one')
 
     def _common(self, tip: Tip, wanted: list[str], outcome: Outcome) -> dict:
         """What the results of all requests of this run say."""

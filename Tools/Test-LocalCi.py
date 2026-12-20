@@ -554,6 +554,80 @@ def handed_in_again_after_green(world: World) -> None:
     check(world.git('rev-list', '--count', f'main..{BATCH}') == '2', 'each change landed once')
 
 
+GRAPH, GRAPH_DATA, GRAPH_SCRIPT = 'docs/design/feature-graph.md', 'Tools/test-features.json', 'Tools/Write-FeatureGraph.py'
+WRITE_GRAPH = """import json, pathlib, sys
+root = pathlib.Path(__file__).resolve().parent.parent
+data = json.loads((root / 'Tools/test-features.json').read_text())
+if data['a'] == data['b'] == 'changed' or 'impossible' in data.values():
+    sys.exit('a and b do not go together')
+(root / 'docs/design/feature-graph.md').write_text(' '.join(data.values()) + '\\n', newline='\\n')
+"""
+
+
+def graph(page: bool = True, **values: str) -> dict[str, str]:
+    """The data one line each, so that changes to a and b merge; the page is one line, so that they conflict there."""
+    data = {name: values.get(name, 'old') for name in ('a', 'm', 'n', 'o', 'b', 'p', 'q', 'r', 'c')}
+    return {GRAPH_DATA: json.dumps(data, indent=1) + '\n'} | ({GRAPH: ' '.join(data.values()) + '\n'} if page else {})
+
+
+def generated_page(world: World) -> None:
+    world.move_batch({GRAPH_SCRIPT: WRITE_GRAPH, **graph()})
+    world.change('one', {'features/a.txt': BETTER, **graph(a='first')})
+    world.change('two', {'features/b.txt': BETTER, **graph(b='second')})
+    world.write(world.repo, {'notes.md': 'the page is not in the last commit'})
+    world.git('add', '-A')
+    world.git('commit', '-q', '-m', 'notes', '--author', 'Somebody <somebody@example.invalid>')
+    a, b = world.submit('one'), world.submit('two')
+    world.run_once()
+    world.is_state(green=(a, b))
+    world.review(a, b)
+    world.run_once()
+    world.is_state(landed=(a, b))
+    check(world.in_batch(GRAPH) == 'first old old old second old old old old', f'the page fits the data of both: {world.in_batch(GRAPH)}')
+    check(len(world.calls()) == 1 and world.head().startswith(world.calls()[0].split()[0]), f'what was tested is what landed: {world.head()} {world.calls()}')
+    check(world.git('log', '-4', '--format=%an %s', BATCH).splitlines()[:3] == ['Somebody notes', 'Test change two', 'Test change one'], 'the commits keep author and message')
+    check(not world.git('status', '--porcelain', at=world.batch), 'the batch worktree is clean')
+    # No conflict, but the author forgot the page. The commit is already on top of the batch.
+    world.change('three', {'features/c.txt': BETTER, **graph(page=False, a='first', b='second', c='third')})
+    c = world.submit('three')
+    world.review(c)
+    world.run_once()
+    world.is_state(landed=c)
+    check(world.in_batch(GRAPH).endswith('third'), f'the page was written again: {world.in_batch(GRAPH)}')
+    check(not [*world.root.glob('generated-*'), *world.root.glob('index-*')], 'no folder is left behind')
+
+
+def generated_page_beside_a_conflict(world: World) -> None:
+    world.move_batch({GRAPH_SCRIPT: WRITE_GRAPH, **graph()})
+    world.change('one', {'shared.txt': 'ONE\ntwo\nthree\n', **graph(a='first')})
+    world.change('file', {'shared.txt': 'other\ntwo\nthree\n', **graph(b='second')})
+    world.change('data', graph(a='other'))
+    first = world.submit('one')
+    for name, path, not_named in (('file', 'shared.txt', GRAPH_DATA), ('data', GRAPH_DATA, 'shared.txt')):
+        refused = world.ci('submit', '--commit', name, '--batch', BATCH)
+        check(refused.code == 1 and f'CONFLICT with waiting request {first}' in refused.text and path in refused.text and not_named not in refused.text,
+              f'{name} is refused for {path}: {refused.text}')
+    check(len(list((world.root / 'requests').iterdir())) == 1, 'nothing was queued')
+
+
+def generator_that_fails(world: World) -> None:
+    world.move_batch({GRAPH_SCRIPT: WRITE_GRAPH, **graph()})
+    why = 'a and b do not go together'
+    bad = world.change('bad', graph(page=False, c='impossible'))
+    refused = world.ci('submit', '--commit', 'bad', '--batch', BATCH)
+    check(refused.code == 1 and 'CONFLICT with batch head' in refused.text and why in refused.text and bad[:9] in refused.text, f'the text is told: {refused.text}')
+    # Each is good; together they are not.
+    world.change('one', graph(a='changed'))
+    world.change('two', graph(b='changed'))
+    first = world.submit('one')
+    refused = world.ci('submit', '--commit', 'two', '--batch', BATCH)
+    check(refused.code == 1 and f'CONFLICT with waiting request {first}' in refused.text and why in refused.text, f'the other request is named: {refused.text}')
+    world.move_batch(graph(b='changed'))
+    world.run_once()
+    world.is_state(conflict=first)
+    check(why in world.detail(first), f'the runner tells it too: {world.detail(first)}')
+
+
 def stacked_work(world: World) -> None:
     world.change('zero', {'features/d.txt': BETTER})
     world.change('one', {'shared.txt': 'first\ntwo\nthree\n'})
@@ -748,6 +822,7 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     a_gap_that_shows_late, retest_affected_only, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing,
+    generated_page, generated_page_beside_a_conflict, generator_that_fails,
     stale_build, a_commit_from_before_an_ignore_rule, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
 
 # file, text, what it becomes, the scenario that must notice, what is broken
@@ -758,6 +833,11 @@ MUTATIONS = [
     ('landing', "if notes and not any(", "if False and not any(", older_failure, 'notes need no acceptance'),
     ('landing', "back = [entry['id'] for entry in entries if ci.taken_back(entry['id'])]", "back = []", taken_back_after_green, 'a rejected request lands'),
     ('git', "if merge.code == 1:", "if False:", conflict_at_submit, 'conflicts are not seen'),
+    ('git', "if not all(pages.get(file) for file in files):", "if True:", generated_page, 'a generated page conflicts'),
+    ('git', "if not all(pages.get(file) for file in files):", "if not any(pages.get(file) for file in files):", generated_page_beside_a_conflict, 'a real conflict hides behind the page'),
+    ('git', "if blob != object_id(ci, commit, page.path):", "if False:", generated_page, 'the old page lands'),
+    ('git', "if refused or text:", "if refused:", generator_that_fails, 'a generator that fails is ignored'),
+    ('git', "if done.returncode:", "if False:", generator_that_fails, 'the text of the generator is lost'),
     ('git', "own_commits(ci, request['commit'], base, stacked)", "own_commits(ci, request['commit'], base, [])", stacked_work, 'stacked commits are replayed twice'),
     ('git', "elif ci.taken_back(other['id']):", "elif False:", handed_in_again_after_green, 'a withdrawn request keeps its commits'),
     ('git', " or any(ci.taken_back(entry['id']) for entry in store.listed(candidate['requests'])):", ":", handed_in_again_after_green, 'a candidate that falls apart is built on'),
