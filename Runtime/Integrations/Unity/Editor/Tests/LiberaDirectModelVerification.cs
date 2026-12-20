@@ -90,15 +90,21 @@ namespace LiberaFx.Unity.Editor
                 component.Stop();
             }
             Require(component.RenderStatistics.activeSubmissions == 0, "Stopping the effect retained its model submissions.");
-            VerifyShrink(component, package, Path.Combine(Path.GetDirectoryName(path), "direct-shrink.lfxp"));
+            VerifyShrink(bindings, Path.Combine(Path.GetDirectoryName(path), "direct-shrink.lfxp"));
         }
 
         // Every renderer with a Draw Matrix whose scale (or one axis of it) falls to 0 in the first second: the effect
         // goes on. Fixture: --direct-draw-fixture direct-shrink.lfxp shrink, beside the model fixture.
-        private static void VerifyShrink(LiberaFxSpawnableComponent component, LiberaFxSpawnableAsset package, string path)
+        private static void VerifyShrink(LiberaFxUnityBindingAsset bindings, string path)
         {
             Require(File.Exists(path), "direct-shrink.lfxp is missing beside the model fixture.");
+            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
             package.SetPackageBytes(File.ReadAllBytes(path));
+            var owner = new GameObject("Shrinking Direct Draws");
+            owner.SetActive(false);
+            var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+            Require(component.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "The shrinking package is refused."); // true: AdvancePreview moves the time
+            owner.SetActive(true);
             Require(component.Play() == NativeResult.Ok, "The shrinking Direct Draws failed to play: " + component.LastError);
             for (var frame = 1; frame <= 75; ++frame)
                 Require(component.AdvancePreview(frame / 30d) == NativeResult.Ok && string.IsNullOrEmpty(component.LastError),

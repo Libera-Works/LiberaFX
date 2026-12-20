@@ -77,6 +77,10 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
     if (!TestEqual(TEXT("The shrinking package validates"), shrink->SetPackageBytes(shrinking), ELiberaRuntimeResult::Ok))
         return false;
     component->Package = shrink;
+    auto* camera = NewObject<UCameraComponent>(actor); // its ribbon faces the camera
+    camera->RegisterComponent();
+    camera->SetWorldLocation(FVector(-500, 0, 100));
+    component->EffectCameraOverride = camera;
     if (!TestEqual(*FString::Printf(TEXT("The shrinking Direct Draws play: %s"), *component->LastError),
         component->Play(), ELiberaRuntimeResult::Ok)) return false;
     for (auto frame = 1; frame <= 75; ++frame)
