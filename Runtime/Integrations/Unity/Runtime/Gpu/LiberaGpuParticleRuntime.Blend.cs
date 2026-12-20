@@ -109,16 +109,16 @@ namespace LiberaFx.Unity
             }
         }
 
-        // Test: the previous step (null before one is copied) and the drawn particles, 20 words a slot.
+        // Test: the previous step (null before one is copied) and the drawn particles, LiberaGpuLayout.ParticleWords a slot.
         internal bool ReadRenderBlendForTest(out float[] previous, out float[] drawn)
         {
             previous = drawn = null;
             if (blendDrawn == null) return false;
-            drawn = new float[program.capacity * 20];
+            drawn = new float[program.capacity * LiberaGpuLayout.ParticleWords];
             blendDrawn.GetData(drawn);
             if (blendPreviousValid)
             {
-                previous = new float[program.capacity * 20];
+                previous = new float[program.capacity * LiberaGpuLayout.ParticleWords];
                 blendPrevious.GetData(previous);
             }
             return true;

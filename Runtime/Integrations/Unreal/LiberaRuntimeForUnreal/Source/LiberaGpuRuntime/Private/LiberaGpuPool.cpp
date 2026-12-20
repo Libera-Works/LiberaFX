@@ -74,7 +74,7 @@ void ClearSlots(FRDGBuilder& graph, const FLiberaGpuPool& pool, FRDGBufferRef pa
     uint32 first, uint32 count)
 {
     auto zeros = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4,
-        FMath::Max(count * pool.Capacity * 20, count * pool.CustomWords)), TEXT("LiberaGpu.PoolZeros"));
+        FMath::Max(count * pool.Capacity * liberafx::gpu::kLbGpuParticleWords, count * pool.CustomWords)), TEXT("LiberaGpu.PoolZeros"));
     AddClearUAVPass(graph, graph.CreateUAV(zeros), 0u);
     AddCopyBufferPass(graph, particles, uint64(first) * pool.Capacity * kLbGpuParticleStrideBytes, zeros, 0, uint64(count) * pool.Capacity * kLbGpuParticleStrideBytes);
     AddCopyBufferPass(graph, custom, uint64(first) * pool.CustomWords * 4, zeros, 0, uint64(count) * pool.CustomWords * 4);

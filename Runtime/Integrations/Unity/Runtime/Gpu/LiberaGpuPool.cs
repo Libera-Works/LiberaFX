@@ -409,7 +409,7 @@ namespace LiberaFx.Unity
                 pool.traceStandIn = new ComputeBuffer(1, 4);
                 pool.traceStandIn.SetData(new uint[1]);
                 pool.eventsStandIn = new ComputeBuffer(1, LiberaGpuLayout.ParticleStride);
-                pool.eventsStandIn.SetData(new byte[80]);
+                pool.eventsStandIn.SetData(new byte[LiberaGpuLayout.ParticleStride]);
                 pool.spawnStateStandIn = new ComputeBuffer(LiberaGpuParticleRuntime.EventSpawnStateWords, 4);
                 pool.spawnStateStandIn.SetData(new uint[LiberaGpuParticleRuntime.EventSpawnStateWords]);
                 var shader = pool.simulate;

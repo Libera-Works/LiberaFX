@@ -7,6 +7,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "SceneInterface.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 
 bool FLiberaSpawnableRenderState::FImpl::ValidateGpuScope(const FInstance& instance, bool registered)
 {
@@ -334,7 +335,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         // #140: each published Point Set's snapshot and its readback ring.
         for (const auto& publish : asset->GetPointSetPublishes())
             topologyBytes += (uint64(publish.RegionWords) * 4 + publish.ScratchWords) * 4;
-        const auto requiredBytes = uint64(asset->GetCapacity()) * (80 + registers * 4) + packetBytes + topologyBytes; // #225: register words
+        const auto requiredBytes = uint64(asset->GetCapacity()) * (liberafx::gpu::kLbGpuParticleStrideBytes + registers * 4) + packetBytes + topologyBytes; // #225: register words
         if (requiredBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));
         definition.GpuBytes += requiredBytes;
