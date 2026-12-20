@@ -51,6 +51,16 @@ internal static partial class Program
                 Check(GpuOperationRegistry.Operations[GpuOp.DecomposeTransform].Outputs.Select(output => output.Id)
                     .SequenceEqual(GpuOperationRegistry.DecomposeOutputs) && GpuOperationRegistry.Built, "The first operator builds them");
             });
+            Run("validation reports a node of any type, and never throws (#320)", () =>
+            {
+                foreach (var (op, descriptor) in GpuOperationRegistry.Operations)
+                    foreach (var type in Enum.GetValues<GpuType>())
+                    {
+                        var problems = GpuCompiler.Validate(One(new GpuNode { Id = "n", Op = op, Type = type,
+                            Inputs = [.. Enumerable.Repeat("", descriptor.MinInputs)] }));
+                        Check(type != GpuType.Quaternion || problems.Any(problem => problem.NodeId == "n"), $"{op} accepts the type Quaternion.");
+                    }
+            });
             Run("every operator accepts its own unconnected inputs (#322)", () =>
             {
                 foreach (var (op, descriptor) in GpuOperationRegistry.Operations)

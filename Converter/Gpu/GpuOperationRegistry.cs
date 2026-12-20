@@ -163,8 +163,8 @@ public static partial class GpuOperationRegistry
             return preferredResult == GpuType.Float3 ? [In(d.Inputs[0].Id, GpuType.Float3, 0)] : d.Inputs;
         if (d.Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.Select or TypePolicy.VectorUnary or TypePolicy.Remap))
             return d.Inputs;
-        // A Matrix result is never valid here (#182); validation reports the type mismatch.
-        if (preferredResult == GpuType.Matrix) return d.Inputs;
+        // A Matrix (#182) or Quaternion result is never valid here; validation reports it.
+        if (preferredResult is GpuType.Matrix or GpuType.Quaternion) return d.Inputs;
         if (!Float(preferredResult) && preferredResult is not (GpuType.Int or GpuType.UInt or GpuType.Bool))
             throw new ArgumentOutOfRangeException(nameof(preferredResult));
         var defaults = Array.AsReadOnly(d.Inputs.Select((input, i) =>
