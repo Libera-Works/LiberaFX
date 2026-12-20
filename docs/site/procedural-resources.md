@@ -51,16 +51,15 @@ This editor capture shows how to select a step and edit its settings. It shows t
    renderer directly.
 
 No imported engine mesh or image is required for these generated resources.
-Continuous numeric values can also be driven by graph connections. A Procedural
-Model has a pin for each of them. A Procedural Texture or Material has a pin only
-for the values you expose: select the step, and in the Inspector click the pin
+Continuous numeric values can also be driven by graph connections. A node has a pin
+only for the values you expose: select the step (for a model, a modifier), and in the Inspector click the pin
 icon right of the value (**Expose as pin**). Click it again to remove the pin and
 its wire.
 
-## Show a texture or material as Stack or Nodes {#stack-and-nodes}
+## Show a model, texture or material as Stack or Nodes {#stack-and-nodes}
 
-A Procedural Texture or Material is one graph with two displays. The switch
-**Stack / Nodes** is at the top of the editor while the texture or material is open.
+A Procedural Model, Texture or Material is one graph with two displays. The switch
+**Stack / Nodes** is at the top of the editor while it is open.
 
 * **Stack** shows the steps as cards from top to bottom. It is the quick way for
   a few steps after each other.
@@ -68,7 +67,7 @@ A Procedural Texture or Material is one graph with two displays. The switch
   its result. Use it to branch, to mix two results, or to read one result twice.
 
 An edit in one display is in the other at once. The choice is saved on the node, so
-it opens the same way next time. A new texture or material opens as Stack. The
+it opens the same way next time. A new one opens as Stack. The
 display never changes the result.
 
 In the stack:
@@ -79,8 +78,12 @@ In the stack:
 * A step marked **unused** does not reach the result. It stands below **Result**.
 * Below a name, `#3` means that the step reads step 3.
 
+A model is one line of nodes: a **Shape**, its modifiers and the **Result**. Its stack
+shows that line. A modifier without a wire to the result stays in the graph, and you see
+it in Nodes only.
+
 In both displays, **Expose as pin** right of a value in the Inspector gives the
-texture or material a pin for that value in the parent graph.
+model, texture or material a pin for that value in the parent graph.
 
 In Nodes, the Inspector shows the resolution, the blend settings and the preview of
 the result while no node is selected.
@@ -178,7 +181,7 @@ The local preview evaluates the resource recipe without an engine connection. Li
 
 ## Limits and resource behavior
 
-The model flow supports up to 16 modifiers. Static model output is bounded at
+A model can have 63 modifiers (64 nodes with its shape). Static model output is bounded at
 65,536 vertices / 131,072 triangles; animated output is bounded at 16,384
 vertices / 32,768 triangles. The model pivot resolves against the undeformed
 source shape and remains stable while modifiers animate.

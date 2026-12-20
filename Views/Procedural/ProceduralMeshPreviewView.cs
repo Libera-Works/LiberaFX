@@ -27,6 +27,8 @@ public sealed class ProceduralMeshPreviewView : Control
 
     // The Point Set viewer: draw points as dots, and mark the selected points and triangles.
     public bool ShowPoints { get; set; }
+    /// <summary>The mark that tells which way is up.</summary>
+    public bool ShowAxis { get; set; } = true;
     public void Highlight(IReadOnlySet<int> points, IReadOnlySet<int> primitives)
     {
         _highlightPoints = points; _highlightPrimitives = primitives; InvalidateVisual();
@@ -219,6 +221,7 @@ public sealed class ProceduralMeshPreviewView : Control
         foreach (var v in _highlightPoints)
             if (v >= 0 && v < vertexCount)
                 context.DrawEllipse(accent, new Pen(Brushes.Black, 1), new Point(sx[v], sy[v]), 4.5, 4.5);
+        if (!ShowAxis) return;
         var font = new Typeface("Arial");
         context.DrawText(new FormattedText("Y ↑", System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight, font, 11, Brushes.LightGreen), new Point(6, 6));

@@ -75,7 +75,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public bool ShowPublish => !IsMaterialSlot && _exposed is null && (_graph.CanPublishGroupParameter(_node, Id) || ExposesPin);
     private bool ExposesPin => _exposed is null && _graph.CanExposePin(_node, Id);
     /// <summary>#114: the value of an image node is a pin of its Texture or Material.</summary>
-    public bool IsPinExposed => ExposesPin && ProceduralPixelGraph.IsExposed(_node.Parameters, Id);
+    public bool IsPinExposed => ExposesPin && ProceduralGraph.IsExposed(_node.Parameters, Id);
     public string DisconnectHint => LocalizationService.Shared.Get("Panels.DisconnectParameter", Name);
     public string ConnectionHint => LocalizationService.Shared.Get(
         HasConnection ? "Panels.DisconnectParameter" : "Panels.ParameterNotConnected", Name);

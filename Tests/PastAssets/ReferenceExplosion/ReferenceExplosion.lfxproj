@@ -17017,14 +17017,120 @@
       "X": 0,
       "Y": 1050,
       "Curve": null,
-      "ChildGraph": null,
-      "Parameters": [
-        {
-          "Id": "proceduralState",
-          "Type": "proceduralState",
-          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:4,\u0022segmentsU\u0022:64,\u0022segmentsV\u0022:1,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.85,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:3,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[],\u0022outputRegister\u0022:0,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
-        }
-      ],
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "fb45a847-7243-0e6e-b5ce-78750af7db8b",
+            "Kind": "GeometryShape",
+            "Name": "Geometry Shape",
+            "X": 80,
+            "Y": 80,
+            "PortType": "Geometry",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "shape",
+                "Type": "string",
+                "Value": "Ring"
+              },
+              {
+                "Id": "segmentsU",
+                "Type": "int",
+                "Value": 64
+              },
+              {
+                "Id": "segmentsV",
+                "Type": "int",
+                "Value": 1
+              },
+              {
+                "Id": "size",
+                "Type": "vector3",
+                "Value": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "Id": "innerRadius",
+                "Type": "float",
+                "Value": 0.85
+              },
+              {
+                "Id": "sweepDegrees",
+                "Type": "float",
+                "Value": 360
+              },
+              {
+                "Id": "turns",
+                "Type": "float",
+                "Value": 2
+              },
+              {
+                "Id": "tubeRadius",
+                "Type": "float",
+                "Value": 0.1
+              },
+              {
+                "Id": "capped",
+                "Type": "bool",
+                "Value": true
+              },
+              {
+                "Id": "pivotMode",
+                "Type": "string",
+                "Value": "Origin"
+              },
+              {
+                "Id": "pivot",
+                "Type": "vector3",
+                "Value": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "Id": "pivotVertex",
+                "Type": "int",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "e6f0f682-f20e-129b-a0ac-a73301cac1df",
+            "Kind": "GeometryResult",
+            "Name": "Geometry Result",
+            "X": 480,
+            "Y": 80,
+            "PortType": "Geometry",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "fb45a847-7243-0e6e-b5ce-78750af7db8b",
+            "TargetNodeId": "e6f0f682-f20e-129b-a0ac-a73301cac1df",
+            "TargetPortId": "geometry",
+            "SourcePortId": "value"
+          }
+        ]
+      },
+      "Parameters": [],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -35120,14 +35226,120 @@
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
-              "ChildGraph": null,
-              "Parameters": [
-                {
-                  "Id": "proceduralState",
-                  "Type": "proceduralState",
-                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:4,\u0022segmentsU\u0022:64,\u0022segmentsV\u0022:1,\u0022size\u0022:[1,1,1],\u0022innerRadius\u0022:0.85,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:3,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[],\u0022resolution\u0022:256,\u0022operations\u0022:[],\u0022outputRegister\u0022:0,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
-                }
-              ],
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "fb45a847-7243-0e6e-b5ce-78750af7db8b",
+                    "Kind": "GeometryShape",
+                    "Name": "Geometry Shape",
+                    "X": 80,
+                    "Y": 80,
+                    "PortType": "Geometry",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "shape",
+                        "Type": "string",
+                        "Value": "Ring"
+                      },
+                      {
+                        "Id": "segmentsU",
+                        "Type": "int",
+                        "Value": 64
+                      },
+                      {
+                        "Id": "segmentsV",
+                        "Type": "int",
+                        "Value": 1
+                      },
+                      {
+                        "Id": "size",
+                        "Type": "vector3",
+                        "Value": [
+                          1,
+                          1,
+                          1
+                        ]
+                      },
+                      {
+                        "Id": "innerRadius",
+                        "Type": "float",
+                        "Value": 0.85
+                      },
+                      {
+                        "Id": "sweepDegrees",
+                        "Type": "float",
+                        "Value": 360
+                      },
+                      {
+                        "Id": "turns",
+                        "Type": "float",
+                        "Value": 2
+                      },
+                      {
+                        "Id": "tubeRadius",
+                        "Type": "float",
+                        "Value": 0.1
+                      },
+                      {
+                        "Id": "capped",
+                        "Type": "bool",
+                        "Value": true
+                      },
+                      {
+                        "Id": "pivotMode",
+                        "Type": "string",
+                        "Value": "Origin"
+                      },
+                      {
+                        "Id": "pivot",
+                        "Type": "vector3",
+                        "Value": [
+                          0,
+                          0,
+                          0
+                        ]
+                      },
+                      {
+                        "Id": "pivotVertex",
+                        "Type": "int",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "e6f0f682-f20e-129b-a0ac-a73301cac1df",
+                    "Kind": "GeometryResult",
+                    "Name": "Geometry Result",
+                    "X": 480,
+                    "Y": 80,
+                    "PortType": "Geometry",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "fb45a847-7243-0e6e-b5ce-78750af7db8b",
+                    "TargetNodeId": "e6f0f682-f20e-129b-a0ac-a73301cac1df",
+                    "TargetPortId": "geometry",
+                    "SourcePortId": "value"
+                  }
+                ]
+              },
+              "Parameters": [],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,

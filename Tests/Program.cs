@@ -184,10 +184,11 @@ internal static class Program
             LiberaFx.Tests.ProceduralResourceTests.Run();
             return;
         }
-        if (args is ["--procedural-program-bytes"] or ["--procedural-program-fixture", _])
+        if (args is ["--procedural-program-bytes"] or ["--procedural-program-fixture" or "--geometry-plan-fixture", _])
         {
             InitializeIsolatedUi();
-            ProceduralProgramBytesTests.Run(args.Length == 2 ? args[1] : null);
+            if (args.Length == 2) ProceduralProgramBytesTests.Run(args[0] == "--geometry-plan-fixture", args[1]);
+            else ProceduralProgramBytesTests.Run();
             return;
         }
         if (args is ["--procedural-graphs"])

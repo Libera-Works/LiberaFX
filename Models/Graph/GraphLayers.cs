@@ -169,7 +169,11 @@ public static class GraphLayers
     }
 
     private static bool FindRule(GraphSnapshot? graph, Guid id) =>
-        graph?.Nodes.FirstOrDefault(item => item.Id == id) is { } node && RenderGraphSchema.IsRenderer(node.Kind);
+        graph?.Nodes.FirstOrDefault(item => item.Id == id) is { } node && HasCanvas(node.Kind);
+
+    // Nodes with an ordinary node graph inside, in every layer: a card with a rule or value graph, and a procedural
+    // resource. A Procedural Model is also a source of Point Sets in the Attribute Graph (#192).
+    private static bool HasCanvas(GraphNodeKind kind) => RenderGraphSchema.IsRenderer(kind) || CardGraph.IsOwner(kind);
 
     /// <summary>Whether a graph path ends inside a scope's Local Topology graph (#202).</summary>
     public static bool IsLocalTopologyPath(GraphSnapshot root, IReadOnlyList<Guid> path)
@@ -336,8 +340,7 @@ public static class GraphLayers
                     continue;
                 }
                 CheckNode(node, layer);
-                // A Custom Topology's rule graph is an ordinary node graph.
-                if (node.ChildGraph is { } child) CheckScope(child, RenderGraphSchema.IsRenderer(node.Kind) ? GraphLayer.Effect : layer, node);
+                if (node.ChildGraph is { } child) CheckScope(child, HasCanvas(node.Kind) ? GraphLayer.Effect : layer, node);
             }
         }
 

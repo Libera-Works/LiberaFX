@@ -1,8 +1,8 @@
-"""Tests Tools/Convert-ProceduralGraphs.py on temporary copies, away from the repository (#114).
+"""Tests Tools/Convert-ProceduralGraphs.py on temporary copies, away from the repository (#114, #192).
 
     python Tools/Test-ConvertProceduralGraphs.py [--write-table]
 
---write-table writes the script's table of image nodes from Assets/Nodes; the test fails when it is out of date.
+--write-table writes the script's table of image and geometry nodes from Assets/Nodes; the test fails when it is out of date.
 """
 import json
 import pathlib
@@ -21,18 +21,23 @@ NOISE, TINT = (f"1140000{i}-0000-4000-8000-0000000000aa" for i in range(2))
 
 
 def with_table(text):
-    """The script's text with the table of the image nodes as Assets/Nodes has them."""
-    nodes = {}
-    for file in (ROOT / "Assets/Nodes").glob("Image*.json"):
-        node = json.loads(file.read_text(encoding="utf-8"))
-        if "pixelOperator" not in node:
-            continue
-        assert (node["portType"], node["portCategory"]) == ("FloatX4", "Parameter"), file
-        nodes[int(node["typeId"][-8:], 16)] = (node["kind"], node["name"], tuple(port["id"] for port in node["inputPorts"]),
-                                               tuple((item["id"], item["type"], item["name"]) for item in node["parameters"]))
-    assert len(nodes) >= 50
-    table = "NODES = {\n" + "".join(f"    {number}: {nodes[number]!r},\n" for number in sorted(nodes)) + "}\n"
-    return re.sub(r"(?<=# <table>\n).*?(?=# </table>\n)", lambda _: table, text, flags=re.S)
+    """The script's text with the tables of the image and geometry nodes as Assets/Nodes has them."""
+    def table(name, prefix, operator, port, first):
+        nodes = {}
+        for file in (ROOT / "Assets/Nodes").glob(prefix + "*.json"):
+            node = json.loads(file.read_text(encoding="utf-8"))
+            if operator not in node:
+                continue
+            assert (node["portType"], node["portCategory"]) == (port, "Parameter"), file
+            nodes[int(node["typeId"][-8:], 16) + first] = (
+                node["kind"], node["name"], tuple(item["id"] for item in node["inputPorts"]),
+                tuple((item["id"], item["type"], item["name"]) for item in node["parameters"]))
+        return nodes, f"{name} = {{\n" + "".join(f"    {number}: {nodes[number]!r},\n" for number in sorted(nodes)) + "}\n"
+
+    images, image_text = table("NODES", "Image", "pixelOperator", "FloatX4", 0)
+    geometry, geometry_text = table("GEOMETRY", "Geometry", "geometryOperator", "Geometry", -1)
+    assert len(images) >= 50 and sorted(geometry) == list(range(-1, 13))
+    return re.sub(r"(?<=# <table>\n).*?(?=# </table>\n)", lambda _: image_text + geometry_text, text, flags=re.S)
 
 
 def run(*arguments):
@@ -116,6 +121,35 @@ class Convert(unittest.TestCase):
         radial = changed["Nodes"][0]["ChildGraph"]["Nodes"][0]
         self.assertEqual(radial["Parameters"][-1], {"Id": "exposed", "Type": "string", "Value": "scale"})
         self.assertEqual(changed["Connections"][0]["TargetPortId"], f"stage_{radial['Id'].replace('-', '')}_p2")
+
+    def test_model(self):
+        twist, taper = NOISE, TINT
+        def modifier(identity, kind, **more):
+            return {"id": identity, "kind": kind, "axis": 1, "count": 1, "seed": 1, "flags": 1, "values": [0] * 16, **more}
+        recipe = {"shape": 1, "segmentsU": 4, "size": [2, 1, 1], "pivotMode": 5, "modifiers": [
+            modifier(twist, 0, name="Turn", values=[80] + [0] * 11 + [1, 2, 3, 0], flags=3), modifier(taper, 5, axis=2, count=3, seed=3000000000)]}
+        document = {"Nodes": [{"Id": OWNER, "Kind": "ProceduralModel", "Name": "M", "ChildGraph": None, "Parameters": [
+            {"Id": "proceduralState", "Type": "proceduralState", "Value": json.dumps(recipe)},
+            {"Id": f"stage_{taper.replace('-', '')}_0", "Type": "vector4", "Value": [.5, 2, 0, 1]}]}], "Connections": [
+            {"SourceNodeId": READER, "TargetNodeId": OWNER, "TargetPortId": f"stage_{twist.replace('-', '')}_p13"}]}
+        path = self.write("a.lfxproj", document)
+        result = run(path)
+        self.assertIn("1 of 1 files changed", result.stdout, result.stderr)
+        changed = json.loads(path.read_text(encoding="utf-8"))
+        owner = changed["Nodes"][0]
+        self.assertEqual(owner["Parameters"], [])
+        nodes, wires = owner["ChildGraph"]["Nodes"], owner["ChildGraph"]["Connections"]
+        self.assertEqual([node["Kind"] for node in nodes], ["GeometryShape", "GeometryTwist", "GeometryNoise", "GeometryResult"])
+        self.assertEqual([(edge["SourceNodeId"], edge["TargetNodeId"]) for edge in wires], [(a["Id"], b["Id"]) for a, b in zip(nodes, nodes[1:])])
+        shape, turn, noise = ({item["Id"]: item["Value"] for item in node["Parameters"]} for node in nodes[:3])
+        self.assertEqual((shape["shape"], shape["segmentsU"], shape["segmentsV"], shape["size"], shape["pivotMode"]), ("Slash", 4, 8, [2, 1, 1], "Start"))
+        self.assertEqual((nodes[1]["Name"], turn["angle"], turn["customPivot"], turn["centerZ"], turn["exposed"]), ("Turn", 80, True, 3, "centerY"))
+        self.assertEqual((noise["axis"], noise["count"], noise["seed"], noise["amplitude"], noise["speed"]), ("Z", 3, 3000000000 - (1 << 32), .5, 1))
+        self.assertEqual(changed["Connections"][0]["TargetPortId"], f"stage_{nodes[1]['Id'].replace('-', '')}_p13")
+        self.assertIn("0 of 1 files changed", run(path).stdout)
+        recipe["animatedBase"] = True
+        document["Nodes"][0]["Parameters"][0]["Value"] = json.dumps(recipe)
+        self.assertEqual(run(self.write("b.lfxproj", document)).returncode, 1)
 
     def test_compressed_history(self):
         path = self.write("a.lfxproj", project([{"Id": "a", "Count": 1, "Data": "AAAA"}]), newline="\n")

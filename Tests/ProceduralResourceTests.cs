@@ -145,12 +145,12 @@ internal static class ProceduralResourceTests
             Require(inputs.Length == 4 && inputs.Select(input => input.SelectedIndex).SequenceEqual(new[] { 1, 3, 4, 5 }),
                 "Compose Vector4 must show independent X/Y/Z/W selectors.");
             inputs[3].SelectedIndex = 2; Dispatcher.UIThread.RunJobs();
-            Require(ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters, graph.GetNode(material.Id).ChildGraph).Operations[^1].Values[1] == 2,
+            Require(ProceduralResourceSchema.ReadEffective(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters, graph.GetNode(material.Id).ChildGraph).Operations[^1].Values[1] == 2,
                 "Editing W must persist its source register.");
             Require(graph.History.Undo(), "Editing W must support Undo.");
-            Require(ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters, graph.GetNode(material.Id).ChildGraph).Operations[^1].Values[1] == 5,
+            Require(ProceduralResourceSchema.ReadEffective(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters, graph.GetNode(material.Id).ChildGraph).Operations[^1].Values[1] == 5,
                 "Undo must restore W's previous source.");
-            var editedRecipe = ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters, graph.GetNode(material.Id).ChildGraph);
+            var editedRecipe = ProceduralResourceSchema.ReadEffective(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters, graph.GetNode(material.Id).ChildGraph);
             var renamedOps = (ProceduralPixelOperation[])editedRecipe.Operations.Clone();
             renamedOps[0] = renamedOps[0] with { Name = "Base UV", Exposed = 1 };
             graph.ApplyProceduralRecipe(graph.GetNode(material.Id), editedRecipe with { Operations = renamedOps });
@@ -189,10 +189,10 @@ internal static class ProceduralResourceTests
             }
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(sample);
             var model = graph.Nodes.Single(n => ProceduralResourceSchema.Name(n.Definition.Kind) == "ProceduralModel");
-            var recipe = ProceduralResourceSchema.Read(model.BaseDefinition, model.Parameters, model.ChildGraph);
+            var recipe = ProceduralResourceSchema.ReadEffective(model.BaseDefinition, model.Parameters, model.ChildGraph);
             graph.ApplyProceduralRecipe(model, recipe with { PivotMode = 4, Pivot = [2, 3, 4] });
-            Require(ProceduralResourceSchema.Read(model.BaseDefinition, model.Parameters, model.ChildGraph).Pivot[0] == 2, "Pivot edits must persist.");
-            Require(graph.History.Undo() && ProceduralResourceSchema.Read(model.BaseDefinition, graph.Nodes.Single(n => n.Id == model.Id).Parameters, null).PivotMode == recipe.PivotMode,
+            Require(ProceduralResourceSchema.ReadEffective(model.BaseDefinition, model.Parameters, model.ChildGraph).Pivot[0] == 2, "Pivot edits must persist.");
+            Require(graph.History.Undo() && ProceduralResourceSchema.ReadEffective(model.BaseDefinition, model.Parameters, graph.Nodes.Single(n => n.Id == model.Id).ChildGraph).PivotMode == recipe.PivotMode,
                 "Pivot edits must undo atomically.");
             Require(graph.History.Redo(), "Pivot edits must redo.");
             model = graph.Nodes.Single(n => n.Id == model.Id);
@@ -212,7 +212,7 @@ internal static class ProceduralResourceTests
             var addTaper = addMenu.ItemsSource!.OfType<MenuItem>().Single(m => Equals(m.Header, LocalizationService.Shared.Get("Procedural.Modifier.Taper")));
             addTaper.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); Dispatcher.UIThread.RunJobs();
             Require(flow.Children.OfType<Button>().Count() == recipe.Modifiers.Length + 3, "Context-menu additions must add real ordered stages.");
-            Require(ProceduralResourceSchema.Read(graph.GetNode(model.Id).BaseDefinition, graph.GetNode(model.Id).Parameters, graph.GetNode(model.Id).ChildGraph).Modifiers[0].Kind == 2,
+            Require(ProceduralResourceSchema.ReadEffective(graph.GetNode(model.Id).BaseDefinition, graph.GetNode(model.Id).Parameters, graph.GetNode(model.Id).ChildGraph).Modifiers[0].Kind == 2,
                 "Adding from a selected/target card menu must insert right below that card.");
             Require(graph.History.Undo(), "Context-menu additions must support Undo."); Dispatcher.UIThread.RunJobs();
             Require(flow.Children.OfType<Button>().Count() == recipe.Modifiers.Length + 2, "Undo must refresh the Flow after restoring the producer.");
@@ -248,10 +248,6 @@ internal static class ProceduralResourceTests
             Require(SpawnableGroupPackage.Compile(graph.CreateSnapshot()).RootRenderConfiguration.Length > 0,
                 "Pasted resource edges must compile in their new identities.");
         }
-        var large = ProceduralResourceSchema.Encode(new ProceduralRecipe { Operations = Enumerable.Range(0, 32)
-            .Select(_ => ProceduralResourceSchema.CreatePixel(1, 0)).ToArray(), OutputRegister = 32 });
-        Require(large.Length > 4096 && NodeParameter.IsValidValue("proceduralState", JsonSerializer.SerializeToElement(large)),
-            "Internal procedural state must support a full stack beyond the ordinary string limit.");
         Console.WriteLine("Procedural authoring, lowering, persistence and history passed.");
     }
     private static void UntouchedProducers()
@@ -288,7 +284,7 @@ internal static class ProceduralResourceTests
         graph.ApplyProceduralRecipe(model, new ProceduralRecipe
         {
             Shape = 14,
-            Modifiers = [new() { Id = waveId, Kind = 3, Values = [0.25f, 2f, 0.5f, 1.5f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], Flags = 1 }]
+            Modifiers = [new() { Id = waveId, Kind = 3, Exposed = 0b1001, Values = [0.25f, 2f, 0.5f, 1.5f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], Flags = 1 }]
         });
         var amp = Add("Float"); var speed = Add("Float");
         Require(graph.TryConnectNodes(amp, model, out var ampErr, targetPortId: ProceduralResourceSchema.ScalarPort(waveId, 0)), ampErr ?? "Scalar Amplitude connection failed.");
@@ -318,11 +314,10 @@ internal static class ProceduralResourceTests
             return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 800, definition.PortType, definition.PortCategory);
         }
         var model = snapshot.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralModel");
-        var twist = Modifier(0, 0, 1, 80);
+        var twist = Modifier(0, 0, 1, 80) with { Exposed = 1 };
         var recipe = new ProceduralRecipe { Shape = 1, SegmentsU = 32, SegmentsV = 8, Size = [2, 1, 1], PivotMode = 5,
             Modifiers = [twist, Modifier(3, 2, 1, .1f, 3, .25f), Modifier(12, 1, 1, .05f), Modifier(10, 1, 3, 0, .5f, 0, 0, 20, 0, .9f, .9f, .9f)] };
-        var reshaped = model with { Parameters = [new("proceduralState", "proceduralState",
-            JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
+        var reshaped = ProceduralGraph.WithRecipe(model with { ChildGraph = null }, recipe);
         snapshot = snapshot with { Nodes = snapshot.Nodes.Select(n => n.Id == model.Id ? reshaped : n).ToArray() };
         if (!connected) return snapshot;
         var age = Node("EffectAge"); var speed = Node("Multiply");
@@ -344,9 +339,8 @@ internal static class ProceduralResourceTests
             Connections = [.. child.Connections.Where(edge => edge.TargetNodeId != sprite.Id), .. modelChild.Connections]
         };
         var definition = GraphNodeDefinition.All.Single(d => d.TypeName == "ProceduralModel");
-        var model = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Cone", 0, 400, definition.PortType, definition.PortCategory, Parameters:
-            [new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(
-                new ProceduralRecipe { Shape = 9, SegmentsU = 6, SegmentsV = 1, Size = [1, 2, 1] })))]);
+        var model = ProceduralGraph.WithRecipe(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Cone", 0, 400, definition.PortType, definition.PortCategory),
+            new ProceduralRecipe { Shape = 9, SegmentsU = 6, SegmentsV = 1, Size = [1, 2, 1] });
         var material = snapshot.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralMaterial");
         return snapshot with
         {
@@ -370,8 +364,7 @@ internal static class ProceduralResourceTests
                 var model = snapshot.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralModel");
                 var draw = snapshot.Nodes.Single(n => DirectDrawSchema.IsNode(n.Kind));
                 var modelWire = snapshot.Connections.Single(c => c.SourceNodeId == model.Id && c.TargetNodeId == draw.Id);
-                model = model with { Parameters = [new("proceduralState", "string", JsonSerializer.SerializeToElement(
-                    ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 15, SegmentsU = 2, SegmentsV = 2 })))] };
+                model = ProceduralGraph.WithRecipe(model with { ChildGraph = null }, new ProceduralRecipe { Shape = 15, SegmentsU = 2, SegmentsV = 2 });
                 snapshot = new([model, draw], [modelWire]) { AutoDestroyWhenIdle = false };
             }
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(snapshot);

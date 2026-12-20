@@ -81,6 +81,8 @@ internal static class PointSetLibraryTests
             var output = attributes.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
             var asset = store.Create(PointSetLibrary.FromOutput(attributes, output.Id, "Chandelier"));
             Require(store.Load(asset.Id).Outputs.SequenceEqual([PointSetTable.OutputName(output)]), "The asset keeps the output's name.");
+            Require(store.Load(asset.Id).Graph.Nodes.Where(node => ProceduralGraph.IsOwner(node.Kind)).All(node => node.ChildGraph is { Nodes.Count: > 0 }) &&
+                asset.Graph.Nodes.Any(node => ProceduralGraph.IsOwner(node.Kind)), "A Procedural Model in a library keeps its graph.");
             Require(File.Exists(Path.Combine(directory, asset.Id.ToString("N") + PointSetLibrary.FileExtension)), "One .lfxpoints file per asset.");
             var renamed = asset.Graph with
             {

@@ -139,10 +139,8 @@ public static partial class ParticleSamples
     private static GraphSnapshot MorphShapes()
     {
         var attributes = new Builder();
-        var sphere = attributes.Add("ProceduralModel", "Sphere", ("proceduralState", "proceduralState",
-            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 })));
-        var torus = attributes.Add("ProceduralModel", "Torus", ("proceduralState", "proceduralState",
-            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 7, Size = [3, 3, 3], SegmentsU = 48, SegmentsV = 16, TubeRadius = .35f })));
+        var sphere = attributes.AddProcedural("ProceduralModel", "Sphere", new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 });
+        var torus = attributes.AddProcedural("ProceduralModel", "Torus", new ProceduralRecipe { Shape = 7, Size = [3, 3, 3], SegmentsU = 48, SegmentsV = 16, TubeRadius = .35f });
         var fromOutput = attributes.Add(PointSetTable.OutputKind, "From", ("name", "string", MorphFromPointSet));
         var toOutput = attributes.Add(PointSetTable.OutputKind, "To", ("name", "string", MorphToPointSet));
         attributes.Wire(sphere, fromOutput, "model", "value");

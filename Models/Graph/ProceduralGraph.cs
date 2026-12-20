@@ -1,0 +1,119 @@
+using System.Text.Json;
+
+namespace LiberaFx.Models.Graph;
+
+/// <summary>
+/// The graph that every procedural producer keeps (docs/design/procedural-nodes.md): image nodes of a Texture or Material
+/// (<see cref="ProceduralPixelGraph"/>), geometry nodes of a Model (<see cref="ProceduralGeometryGraph"/>).
+/// </summary>
+public static class ProceduralGraph
+{
+    public const string StateParameter = "proceduralState";
+    /// <summary>The values of a node that are pins of its producer: their parameter ids, with commas.</summary>
+    public const string ExposedParameter = "exposed";
+
+    public static bool IsOwner(GraphNodeKind kind) => ProceduralResourceSchema.IsMetadata(kind);
+    public static bool IsModel(GraphNodeKind kind) => ProceduralResourceSchema.Name(kind) == "ProceduralModel";
+    public static bool IsResult(GraphNodeKind kind) => ProceduralPixelGraph.IsResult(kind) || ProceduralGeometryGraph.IsResult(kind);
+
+    public static GraphSnapshot CreateDefault(GraphNodeKind kind, Guid owner) => IsModel(kind)
+        ? ProceduralGeometryGraph.FromRecipe(ProceduralResourceSchema.Default("ProceduralModel"), owner, ownStages: false)
+        : ProceduralPixelGraph.CreateDefault(kind, owner);
+
+    /// <summary>The node with <paramref name="recipe"/> as its graph and parameters. Stages keep their ids and positions.</summary>
+    public static GraphNodeSnapshot WithRecipe(GraphNodeSnapshot node, ProceduralRecipe recipe, bool ownStages = true) => IsModel(node.Kind)
+        ? node with { ChildGraph = ProceduralGeometryGraph.FromRecipe(recipe, node.Id, node.ChildGraph, ownStages) }
+        : ProceduralPixelGraph.WithRecipe(node, recipe, ownStages);
+
+    /// <summary>
+    /// Gives every producer that was saved without a graph (never edited) the default graph. A saved recipe is an older
+    /// preview's form: it is converted once by a script, never read here.
+    /// </summary>
+    public static GraphSnapshot Complete(GraphSnapshot graph)
+    {
+        GraphNodeSnapshot[]? nodes = null;
+        for (var i = 0; i < graph.Nodes.Count; i++)
+        {
+            if (graph.Nodes[i] is not { } node) continue;
+            var completed = node;
+            if (IsOwner(node.Kind))
+            {
+                RejectRecipe(node.Name, node.Parameters);
+                if (node.ChildGraph is null) completed = node with { ChildGraph = CreateDefault(node.Kind, node.Id) };
+            }
+            else if (node.ChildGraph is { } child && Complete(child) is var inner && !ReferenceEquals(inner, child))
+                completed = node with { ChildGraph = inner };
+            if (ReferenceEquals(completed, node)) continue;
+            nodes ??= graph.Nodes.ToArray();
+            nodes[i] = completed;
+        }
+        return nodes is null ? graph : graph with { Nodes = nodes };
+    }
+
+    internal static void RejectRecipe(string name, IReadOnlyList<NodeParameterSnapshot>? parameters)
+    {
+        if (parameters?.Any(parameter => parameter is not null && (parameter.Id == StateParameter ||
+                parameter.Id?.StartsWith("stage_", StringComparison.Ordinal) == true)) == true)
+            throw new InvalidDataException($"'{name}' was saved by an older preview, which kept its stages as a list. " +
+                "Convert the file once with Tools/Convert-ProceduralGraphs.py.");
+    }
+
+    /// <summary>The producer with <paramref name="shown"/> as its result, and only the nodes that make it: its picture.</summary>
+    public static GraphNodeSnapshot Showing(GraphNodeSnapshot owner, Guid shown)
+    {
+        var graph = owner.ChildGraph!;
+        var needed = new HashSet<Guid>();
+        var open = new Stack<Guid>([shown]);
+        while (open.TryPop(out var id))
+            if (needed.Add(id))
+                foreach (var edge in graph.Connections.Where(edge => edge.TargetNodeId == id)) open.Push(edge.SourceNodeId);
+        var result = graph.Nodes.First(node => IsResult(node.Kind)) with { Parameters = null };
+        return owner with { ChildGraph = graph with
+        {
+            Nodes = [.. graph.Nodes.Where(node => needed.Contains(node.Id) && !IsResult(node.Kind)), result],
+            Connections = [.. graph.Connections.Where(edge => needed.Contains(edge.TargetNodeId) && edge.TargetNodeId != result.Id),
+                new(shown, result.Id, IsModel(owner.Kind) ? "geometry" : "color", "value")]
+        } };
+    }
+
+    internal static NodeParameterDefinition Exposure() =>
+        new(ExposedParameter, "Exposed", "string", JsonSerializer.SerializeToElement("")) { Hidden = true };
+
+    // The values of a node that can be pins, each with the bit of its number.
+    private static IEnumerable<(string Id, uint Bit)> Exposable(GraphNodeKind kind)
+    {
+        Func<int, string?>? name = ProceduralPixelGraph.Operator(kind) is { } operation
+            ? index => ProceduralResourceSchema.CanExpose(operation, index) ? ProceduralResourceSchema.PixelParameterName((int)operation, index) : null
+            : ProceduralGeometryGraph.Modifier(kind) is { } modifier ? index => ProceduralResourceSchema.ModelParameterName(modifier, index) : null;
+        for (var index = 0; name is not null && index < 16; index++)
+            if (name(index) is { } value) yield return (ParameterId(value), 1u << index);
+    }
+
+    private static string[] Exposed(IReadOnlyList<NodeParameterSnapshot>? parameters) =>
+        parameters?.FirstOrDefault(item => item.Id == ExposedParameter)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString()!.Split(',') : [];
+
+    public static bool CanExpose(GraphNodeKind kind, string parameterId) => Exposable(kind).Any(value => value.Id == parameterId);
+
+    public static bool IsExposed(IReadOnlyList<NodeParameterSnapshot>? parameters, string parameterId) => Exposed(parameters).Contains(parameterId);
+
+    /// <summary>The value of <see cref="ExposedParameter"/> with one value exposed or not.</summary>
+    public static JsonElement WithExposed(GraphNodeKind kind, IReadOnlyList<NodeParameterSnapshot>? parameters, string parameterId, bool exposed) =>
+        JsonSerializer.SerializeToElement(string.Join(',', Exposable(kind).Select(value => value.Id)
+            .Where(id => id == parameterId ? exposed : IsExposed(parameters, id))));
+
+    /// <summary>The exposed values of a node as bits, and back as the parameter; null when there is none.</summary>
+    internal static uint ExposedBits(GraphNodeKind kind, IReadOnlyList<NodeParameterSnapshot>? parameters)
+    {
+        var exposed = Exposed(parameters);
+        return Exposable(kind).Where(value => exposed.Contains(value.Id)).Aggregate(0u, (bits, value) => bits | value.Bit);
+    }
+
+    internal static NodeParameterSnapshot? ExposedValue(GraphNodeKind kind, uint bits)
+    {
+        var exposed = string.Join(',', Exposable(kind).Where(value => (bits & value.Bit) != 0).Select(value => value.Id));
+        return exposed.Length > 0 ? new(ExposedParameter, "string", JsonSerializer.SerializeToElement(exposed)) : null;
+    }
+
+    /// <summary>The node parameter of a value's name (ScaleU: scaleU).</summary>
+    public static string ParameterId(string name) => char.ToLowerInvariant(name[0]) + name[1..];
+}

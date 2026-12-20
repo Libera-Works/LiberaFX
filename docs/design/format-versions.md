@@ -71,6 +71,8 @@ All of these follow the same rule.
   opens. An image node's `exposed` parameter names the values that are pins of the Texture or Material; a wire to another
   value is an error. A project that still has the older stage list (`proceduralState`) is refused, and converted with
   `python Tools/Convert-ProceduralGraphs.py <project or folder>`. The compiled package format did not change.
+- **Procedural Models (#192)** are stored in the same way: a child graph of geometry nodes (Shape, one node for each
+  modifier, Geometry Result) and no parameters of their own. The same script converts them.
 - **Topology settings** name their feature with `kind`; the version does not encode it.
 - **Render configuration** carries `renderView` per scope (absent = `Game`; #127).
 - **Reserved `properties` section (#127 step 8).** The GPU executable payload and the render configuration may later gain a top-level `properties` member: inputs from external Properties to GPU Spawn / Update. Its shape is not fixed before RC. Today no package writes it, and every reader looks members up by name, so a package that carries it stays readable by these readers; adding it later does not change the version.

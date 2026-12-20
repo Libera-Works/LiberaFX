@@ -8,7 +8,8 @@ using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Procedural;
 
-// #114: which cards and chips the stack shows. The rows of a texture or material are a graph; a model is one line.
+// #114: which cards and chips the stack shows. The rows of a texture or material are a graph; a model is
+// one line: what does not reach its result shows in Nodes only.
 public sealed partial class ProceduralWorkspaceView
 {
     private IReadOnlyList<CardGraph.Cell> StackOf(ProceduralRecipe r)

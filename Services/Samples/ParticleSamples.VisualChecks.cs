@@ -103,8 +103,7 @@ public static partial class ParticleSamples
                 ("position", "vector3", new[] { x, VisualCheckRibbonHeight, VisualCheckRibbonZ })), draw, "drawMatrix", "value");
         }
         var attributes = new Builder();
-        var disk = attributes.Add("ProceduralModel", "Disk", ("proceduralState", "proceduralState",
-            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 6, Size = [2, 1, 2], SegmentsU = 96, SegmentsV = 1 })));
+        var disk = attributes.AddProcedural("ProceduralModel", "Disk", new ProceduralRecipe { Shape = 6, Size = [2, 1, 2], SegmentsU = 96, SegmentsV = 1 });
         var sort = attributes.Add(PointSetTable.SortKind, "Around Y, a strip a ring", ("sortBy", "string", "angle"), ("axis", "string", "y"),
             ("strips", "string", "attribute"), ("stripAttribute", "string", "UV0"), ("stripLane", "string", "y"), ("stripStep", "float", .5d));
         var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", set));

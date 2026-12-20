@@ -52,8 +52,8 @@ public static class PreviewProtocol
                 }
                 curves.Add(new(path, node.Id, node.Curve));
             }
-            // An image graph is compiled into the package's pixel program: its edits need a new package.
-            if (ProceduralPixelGraph.IsOwner(node.Kind) && oldNode.ChildGraph is not null &&
+            // A procedural graph is compiled into the package's pixel program or geometry plan: its edits need a new package.
+            if (ProceduralGraph.IsOwner(node.Kind) && oldNode.ChildGraph is not null &&
                 !GraphSnapshot.ContentEquals(oldNode.ChildGraph, node.ChildGraph!)) return false;
             if (oldNode.ChildGraph is not null && !Collect(oldNode.ChildGraph, node.ChildGraph!, [.. path, node.Id], changes, curves))
                 return false;

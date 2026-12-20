@@ -28,7 +28,7 @@ public static partial class ParticleSamples
         var material = child.Nodes.Single(node => CpuParticleSchema.IsRendererInput(node.Kind));
         var particle = root.AddChild("CpuParticle", "Shock wave", child,
             ("capacity", "int", 8), ("burst", "int", 1), ("rate", "float", 0.5));
-        var ring = root.AddPixels("ProceduralMaterial", "Distortion Ring (built-in)",
+        var ring = root.AddProcedural("ProceduralMaterial", "Distortion Ring (built-in)",
             ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset));
         root.Wire(ring, particle, CpuParticleSchema.PortId(material.Id), "value");
         root.Comment("Distortion Shockwave: one quad every two seconds under the Render Texture target \"Distortion\". " +
@@ -63,7 +63,7 @@ public static partial class ParticleSamples
             OutputChannels = [new() { Register = 1, Channel = 0 }, new() { Register = 1, Channel = 1 },
                 new() { Register = 1, Channel = 2 }, new() { Register = 1, Channel = 3 }]
         };
-        var fadeMaterial = root.AddPixels("ProceduralMaterial", "Fade factor material", fadeRecipe);
+        var fadeMaterial = root.AddProcedural("ProceduralMaterial", "Fade factor material", fadeRecipe);
         for (var channel = 0; channel < 4; channel++)
             root.Wire(factor, fadeMaterial, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(fadeMaterial, constant), channel), "value");
         var fadeChild = DirectDrawSchema.CreateChild();
@@ -92,7 +92,7 @@ public static partial class ParticleSamples
         {
             Operations = ringRecipe.Operations.Select(op => op.Id == ringStage ? op with { Exposed = 1 << 2 } : op).ToArray()
         };
-        var ring = root.AddPixels("ProceduralMaterial", "Distortion Ring (built-in)", ringRecipe);
+        var ring = root.AddProcedural("ProceduralMaterial", "Distortion Ring (built-in)", ringRecipe);
         root.Wire(strength, ring, ProceduralResourceSchema.ScalarPort(ProceduralPixelGraph.StageId(ring, ringStage), 2));
         root.Wire(ring, trail, DirectDrawSchema.SpriteMaterialPin(trailChild)!, "value");
         root.Comment("Distortion Trail Fade: set the Distortion slot's Clear to InUse (Settings > Render Targets, and the " +

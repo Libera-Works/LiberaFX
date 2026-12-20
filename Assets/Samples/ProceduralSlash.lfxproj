@@ -11,14 +11,324 @@
       "X": 0,
       "Y": 0,
       "Curve": null,
-      "ChildGraph": null,
-      "Parameters": [
-        {
-          "Id": "proceduralState",
-          "Type": "proceduralState",
-          "Value": "{\u0022version\u0022:1,\u0022shape\u0022:1,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[2,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:5,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[{\u0022id\u0022:\u00224253f370-769c-4831-b4f3-e7c55bd261e3\u0022,\u0022kind\u0022:0,\u0022axis\u0022:0,\u0022flags\u0022:1,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[20,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u0022867bb649-5f4b-4570-a886-d1165b747231\u0022,\u0022kind\u0022:3,\u0022axis\u0022:2,\u0022flags\u0022:17,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[0.06,3,0,2,0,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u0022d962fc75-10f3-4511-bd17-e5ab72a1b7a1\u0022,\u0022kind\u0022:12,\u0022axis\u0022:1,\u0022flags\u0022:1,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[0.02,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022resolution\u0022:256,\u0022operations\u0022:[],\u0022outputRegister\u0022:0,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
-        }
-      ],
+      "ChildGraph": {
+        "Nodes": [
+          {
+            "Id": "487ce7a4-b9d9-f752-935a-6cb5cebd9dfc",
+            "Kind": "GeometryShape",
+            "Name": "Geometry Shape",
+            "X": 80,
+            "Y": 80,
+            "PortType": "Geometry",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "shape",
+                "Type": "string",
+                "Value": "Slash"
+              },
+              {
+                "Id": "segmentsU",
+                "Type": "int",
+                "Value": 32
+              },
+              {
+                "Id": "segmentsV",
+                "Type": "int",
+                "Value": 8
+              },
+              {
+                "Id": "size",
+                "Type": "vector3",
+                "Value": [
+                  2,
+                  1,
+                  1
+                ]
+              },
+              {
+                "Id": "innerRadius",
+                "Type": "float",
+                "Value": 0.6
+              },
+              {
+                "Id": "sweepDegrees",
+                "Type": "float",
+                "Value": 360
+              },
+              {
+                "Id": "turns",
+                "Type": "float",
+                "Value": 2
+              },
+              {
+                "Id": "tubeRadius",
+                "Type": "float",
+                "Value": 0.1
+              },
+              {
+                "Id": "capped",
+                "Type": "bool",
+                "Value": true
+              },
+              {
+                "Id": "pivotMode",
+                "Type": "string",
+                "Value": "Start"
+              },
+              {
+                "Id": "pivot",
+                "Type": "vector3",
+                "Value": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "Id": "pivotVertex",
+                "Type": "int",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "52bfac3d-c98c-f734-f12d-34c5fdf399e6",
+            "Kind": "GeometryTwist",
+            "Name": "Geometry Twist",
+            "X": 480,
+            "Y": 80,
+            "PortType": "Geometry",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "enabled",
+                "Type": "bool",
+                "Value": true
+              },
+              {
+                "Id": "animated",
+                "Type": "bool",
+                "Value": false
+              },
+              {
+                "Id": "axis",
+                "Type": "string",
+                "Value": "X"
+              },
+              {
+                "Id": "angle",
+                "Type": "float",
+                "Value": 20
+              },
+              {
+                "Id": "customPivot",
+                "Type": "bool",
+                "Value": false
+              },
+              {
+                "Id": "centerX",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "centerY",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "centerZ",
+                "Type": "float",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "1933f1f5-d567-90a5-f399-0918109874c4",
+            "Kind": "GeometryWave",
+            "Name": "Geometry Wave",
+            "X": 780,
+            "Y": 80,
+            "PortType": "Geometry",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "enabled",
+                "Type": "bool",
+                "Value": true
+              },
+              {
+                "Id": "animated",
+                "Type": "bool",
+                "Value": true
+              },
+              {
+                "Id": "axis",
+                "Type": "string",
+                "Value": "Z"
+              },
+              {
+                "Id": "amplitude",
+                "Type": "float",
+                "Value": 0.06
+              },
+              {
+                "Id": "frequency",
+                "Type": "float",
+                "Value": 3
+              },
+              {
+                "Id": "phase",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "speed",
+                "Type": "float",
+                "Value": 2
+              },
+              {
+                "Id": "customPivot",
+                "Type": "bool",
+                "Value": false
+              },
+              {
+                "Id": "centerX",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "centerY",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "centerZ",
+                "Type": "float",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "b7ad81cf-f91f-0fac-5612-2edcfdbf05a9",
+            "Kind": "GeometrySolidify",
+            "Name": "Geometry Solidify",
+            "X": 1080,
+            "Y": 80,
+            "PortType": "Geometry",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [
+              {
+                "Id": "enabled",
+                "Type": "bool",
+                "Value": true
+              },
+              {
+                "Id": "animated",
+                "Type": "bool",
+                "Value": false
+              },
+              {
+                "Id": "thickness",
+                "Type": "float",
+                "Value": 0.02
+              },
+              {
+                "Id": "offset",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "customPivot",
+                "Type": "bool",
+                "Value": false
+              },
+              {
+                "Id": "centerX",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "centerY",
+                "Type": "float",
+                "Value": 0
+              },
+              {
+                "Id": "centerZ",
+                "Type": "float",
+                "Value": 0
+              }
+            ],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          },
+          {
+            "Id": "9a94bccb-2980-b580-c505-58e65140a87b",
+            "Kind": "GeometryResult",
+            "Name": "Geometry Result",
+            "X": 1380,
+            "Y": 80,
+            "PortType": "Geometry",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null
+          }
+        ],
+        "Connections": [
+          {
+            "SourceNodeId": "487ce7a4-b9d9-f752-935a-6cb5cebd9dfc",
+            "TargetNodeId": "52bfac3d-c98c-f734-f12d-34c5fdf399e6",
+            "TargetPortId": "geometry",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "52bfac3d-c98c-f734-f12d-34c5fdf399e6",
+            "TargetNodeId": "1933f1f5-d567-90a5-f399-0918109874c4",
+            "TargetPortId": "geometry",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "1933f1f5-d567-90a5-f399-0918109874c4",
+            "TargetNodeId": "b7ad81cf-f91f-0fac-5612-2edcfdbf05a9",
+            "TargetPortId": "geometry",
+            "SourcePortId": "value"
+          },
+          {
+            "SourceNodeId": "b7ad81cf-f91f-0fac-5612-2edcfdbf05a9",
+            "TargetNodeId": "9a94bccb-2980-b580-c505-58e65140a87b",
+            "TargetPortId": "geometry",
+            "SourcePortId": "value"
+          }
+        ]
+      },
+      "Parameters": [],
       "GroupAsset": null,
       "IsPolymorphic": false,
       "GroupOverrides": null,
@@ -592,14 +902,324 @@
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
-              "ChildGraph": null,
-              "Parameters": [
-                {
-                  "Id": "proceduralState",
-                  "Type": "proceduralState",
-                  "Value": "{\u0022version\u0022:1,\u0022shape\u0022:1,\u0022segmentsU\u0022:32,\u0022segmentsV\u0022:8,\u0022size\u0022:[2,1,1],\u0022innerRadius\u0022:0.6,\u0022sweepDegrees\u0022:360,\u0022turns\u0022:2,\u0022tubeRadius\u0022:0.1,\u0022pivotMode\u0022:5,\u0022pivot\u0022:[0,0,0],\u0022pivotVertex\u0022:0,\u0022capped\u0022:true,\u0022animatedBase\u0022:false,\u0022modifiers\u0022:[{\u0022id\u0022:\u00224253f370-769c-4831-b4f3-e7c55bd261e3\u0022,\u0022kind\u0022:0,\u0022axis\u0022:0,\u0022flags\u0022:1,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[20,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u0022867bb649-5f4b-4570-a886-d1165b747231\u0022,\u0022kind\u0022:3,\u0022axis\u0022:2,\u0022flags\u0022:17,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[0.06,3,0,2,0,0,0,0,0,0,0,0,0,0,0,0]},{\u0022id\u0022:\u0022d962fc75-10f3-4511-bd17-e5ab72a1b7a1\u0022,\u0022kind\u0022:12,\u0022axis\u0022:1,\u0022flags\u0022:1,\u0022count\u0022:1,\u0022seed\u0022:1,\u0022values\u0022:[0.02,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],\u0022resolution\u0022:256,\u0022operations\u0022:[],\u0022outputRegister\u0022:0,\u0022blend\u0022:\u0022alpha\u0022,\u0022doubleSided\u0022:true,\u0022emission\u0022:1}"
-                }
-              ],
+              "ChildGraph": {
+                "Nodes": [
+                  {
+                    "Id": "487ce7a4-b9d9-f752-935a-6cb5cebd9dfc",
+                    "Kind": "GeometryShape",
+                    "Name": "Geometry Shape",
+                    "X": 80,
+                    "Y": 80,
+                    "PortType": "Geometry",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "shape",
+                        "Type": "string",
+                        "Value": "Slash"
+                      },
+                      {
+                        "Id": "segmentsU",
+                        "Type": "int",
+                        "Value": 32
+                      },
+                      {
+                        "Id": "segmentsV",
+                        "Type": "int",
+                        "Value": 8
+                      },
+                      {
+                        "Id": "size",
+                        "Type": "vector3",
+                        "Value": [
+                          2,
+                          1,
+                          1
+                        ]
+                      },
+                      {
+                        "Id": "innerRadius",
+                        "Type": "float",
+                        "Value": 0.6
+                      },
+                      {
+                        "Id": "sweepDegrees",
+                        "Type": "float",
+                        "Value": 360
+                      },
+                      {
+                        "Id": "turns",
+                        "Type": "float",
+                        "Value": 2
+                      },
+                      {
+                        "Id": "tubeRadius",
+                        "Type": "float",
+                        "Value": 0.1
+                      },
+                      {
+                        "Id": "capped",
+                        "Type": "bool",
+                        "Value": true
+                      },
+                      {
+                        "Id": "pivotMode",
+                        "Type": "string",
+                        "Value": "Start"
+                      },
+                      {
+                        "Id": "pivot",
+                        "Type": "vector3",
+                        "Value": [
+                          0,
+                          0,
+                          0
+                        ]
+                      },
+                      {
+                        "Id": "pivotVertex",
+                        "Type": "int",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "52bfac3d-c98c-f734-f12d-34c5fdf399e6",
+                    "Kind": "GeometryTwist",
+                    "Name": "Geometry Twist",
+                    "X": 480,
+                    "Y": 80,
+                    "PortType": "Geometry",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "enabled",
+                        "Type": "bool",
+                        "Value": true
+                      },
+                      {
+                        "Id": "animated",
+                        "Type": "bool",
+                        "Value": false
+                      },
+                      {
+                        "Id": "axis",
+                        "Type": "string",
+                        "Value": "X"
+                      },
+                      {
+                        "Id": "angle",
+                        "Type": "float",
+                        "Value": 20
+                      },
+                      {
+                        "Id": "customPivot",
+                        "Type": "bool",
+                        "Value": false
+                      },
+                      {
+                        "Id": "centerX",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "centerY",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "centerZ",
+                        "Type": "float",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "1933f1f5-d567-90a5-f399-0918109874c4",
+                    "Kind": "GeometryWave",
+                    "Name": "Geometry Wave",
+                    "X": 780,
+                    "Y": 80,
+                    "PortType": "Geometry",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "enabled",
+                        "Type": "bool",
+                        "Value": true
+                      },
+                      {
+                        "Id": "animated",
+                        "Type": "bool",
+                        "Value": true
+                      },
+                      {
+                        "Id": "axis",
+                        "Type": "string",
+                        "Value": "Z"
+                      },
+                      {
+                        "Id": "amplitude",
+                        "Type": "float",
+                        "Value": 0.06
+                      },
+                      {
+                        "Id": "frequency",
+                        "Type": "float",
+                        "Value": 3
+                      },
+                      {
+                        "Id": "phase",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "speed",
+                        "Type": "float",
+                        "Value": 2
+                      },
+                      {
+                        "Id": "customPivot",
+                        "Type": "bool",
+                        "Value": false
+                      },
+                      {
+                        "Id": "centerX",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "centerY",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "centerZ",
+                        "Type": "float",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "b7ad81cf-f91f-0fac-5612-2edcfdbf05a9",
+                    "Kind": "GeometrySolidify",
+                    "Name": "Geometry Solidify",
+                    "X": 1080,
+                    "Y": 80,
+                    "PortType": "Geometry",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [
+                      {
+                        "Id": "enabled",
+                        "Type": "bool",
+                        "Value": true
+                      },
+                      {
+                        "Id": "animated",
+                        "Type": "bool",
+                        "Value": false
+                      },
+                      {
+                        "Id": "thickness",
+                        "Type": "float",
+                        "Value": 0.02
+                      },
+                      {
+                        "Id": "offset",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "customPivot",
+                        "Type": "bool",
+                        "Value": false
+                      },
+                      {
+                        "Id": "centerX",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "centerY",
+                        "Type": "float",
+                        "Value": 0
+                      },
+                      {
+                        "Id": "centerZ",
+                        "Type": "float",
+                        "Value": 0
+                      }
+                    ],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  },
+                  {
+                    "Id": "9a94bccb-2980-b580-c505-58e65140a87b",
+                    "Kind": "GeometryResult",
+                    "Name": "Geometry Result",
+                    "X": 1380,
+                    "Y": 80,
+                    "PortType": "Geometry",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null
+                  }
+                ],
+                "Connections": [
+                  {
+                    "SourceNodeId": "487ce7a4-b9d9-f752-935a-6cb5cebd9dfc",
+                    "TargetNodeId": "52bfac3d-c98c-f734-f12d-34c5fdf399e6",
+                    "TargetPortId": "geometry",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "52bfac3d-c98c-f734-f12d-34c5fdf399e6",
+                    "TargetNodeId": "1933f1f5-d567-90a5-f399-0918109874c4",
+                    "TargetPortId": "geometry",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "1933f1f5-d567-90a5-f399-0918109874c4",
+                    "TargetNodeId": "b7ad81cf-f91f-0fac-5612-2edcfdbf05a9",
+                    "TargetPortId": "geometry",
+                    "SourcePortId": "value"
+                  },
+                  {
+                    "SourceNodeId": "b7ad81cf-f91f-0fac-5612-2edcfdbf05a9",
+                    "TargetNodeId": "9a94bccb-2980-b580-c505-58e65140a87b",
+                    "TargetPortId": "geometry",
+                    "SourcePortId": "value"
+                  }
+                ]
+              },
+              "Parameters": [],
               "GroupAsset": null,
               "IsPolymorphic": false,
               "GroupOverrides": null,

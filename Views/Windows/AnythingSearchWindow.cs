@@ -200,7 +200,7 @@ public sealed class AnythingSearchWindow : Window
         foreach (var node in graph.Nodes)
         {
             yield return (node, parent, prefix + node.Name);
-            if (node.ChildGraph is null || ProceduralPixelGraph.IsOwner(node.Kind)) continue;
+            if (node.ChildGraph is null || ProceduralGraph.IsOwner(node.Kind)) continue;
             foreach (var nested in Nodes(node.ChildGraph, [.. parent, node.Id], prefix + node.Name + " / "))
                 yield return nested;
         }

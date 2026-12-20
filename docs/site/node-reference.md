@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 455 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 470 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (13)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
-  - [Procedural (54)](#family-group-procedural)
+  - [Procedural (69)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
@@ -2443,7 +2443,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Bool`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2454,7 +2454,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Color`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2465,7 +2465,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2476,7 +2476,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2487,7 +2487,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Matrix`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="node-groupinputsignal"></span>
 #### Group Input (Signal)
@@ -2496,7 +2496,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Signal`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="node-groupinputvector2"></span>
 #### Group Input (Vector2)
@@ -2505,7 +2505,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX2`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2516,7 +2516,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2527,7 +2527,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2538,7 +2538,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2549,7 +2549,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Color`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2560,7 +2560,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2571,7 +2571,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Int32`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2582,7 +2582,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="node-groupoutputsignal"></span>
 #### Group Output (Signal)
@@ -2591,7 +2591,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="node-groupoutputvector2"></span>
 #### Group Output (Vector2)
@@ -2600,7 +2600,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX2`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2611,7 +2611,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX3`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2622,7 +2622,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX4`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -4331,7 +4331,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Name `name` (`string`): `"Var"`
 
@@ -4342,7 +4342,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -4353,7 +4353,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Procedural Texture, Procedural Material, Procedural Model
 
 <span id="family-group-noise"></span>
 ### Noise
@@ -4670,6 +4670,298 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 
 <span id="family-group-procedural"></span>
 ### Procedural
+
+<span id="node-geometryarray"></span>
+#### Array
+
+`GeometryArray` — Duplicates the mesh in a linear or radial array.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Axis `axis` (`string`): `"Y"`
+  - Count `count` (`int`): `1`
+  - Radial array `radial` (`bool`): `false`
+  - Translate X `translateX` (`float`): `0`
+  - Translate Y `translateY` (`float`): `0`
+  - Translate Z `translateZ` (`float`): `0`
+  - Rotate X `rotateX` (`float`): `0`
+  - Rotate Y `rotateY` (`float`): `0`
+  - Rotate Z `rotateZ` (`float`): `0`
+  - Scale X `scaleX` (`float`): `1`
+  - Scale Y `scaleY` (`float`): `1`
+  - Scale Z `scaleZ` (`float`): `1`
+  - Radius `radius` (`float`): `0`
+  - Sweep (degrees) `sweep` (`float`): `0`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrybend"></span>
+#### Bend
+
+`GeometryBend` — Bends the mesh along the chosen axis.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Axis `axis` (`string`): `"Y"`
+  - Angle (degrees) `angle` (`float`): `0`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometryinflate"></span>
+#### Inflate
+
+`GeometryInflate` — Pushes vertices outward along normals (negative shrinks).
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Distance `distance` (`float`): `0`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrymirror"></span>
+#### Mirror
+
+`GeometryMirror` — Mirrors geometry across the selected axis.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Axis `axis` (`string`): `"Y"`
+  - Keep original `keepOriginal` (`bool`): `true`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrynoise"></span>
+#### Noise
+
+`GeometryNoise` — Adds pseudo-random noise displacement to vertices.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Axis `axis` (`string`): `"Y"`
+  - Octaves (1–8) `count` (`int`): `1`
+  - Seed `seed` (`int`): `1`
+  - Amplitude `amplitude` (`float`): `0.1`
+  - Frequency `frequency` (`float`): `2`
+  - Phase `phase` (`float`): `0`
+  - Speed `speed` (`float`): `1`
+  - Roughness `roughness` (`float`): `0.5`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometryresult"></span>
+#### Result
+
+`GeometryResult` — The finished model: wire a geometry to it.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** None
+- **Usable in:** Procedural Model
+
+<span id="node-geometryround"></span>
+#### Round
+
+`GeometryRound` — Spherizes vertices toward a rounded profile.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Blend `blend` (`float`): `0.5`
+  - Radius `radius` (`float`): `0.5`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometryshape"></span>
+#### Shape
+
+`GeometryShape` — Configure base mesh shape, segments, size, and pivot.
+
+- **Inputs:** None
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Shape `shape` (`string`): `"Plane"`
+  - U segments `segmentsU` (`int`): `32`
+  - V segments `segmentsV` (`int`): `8`
+  - Size `size` (`vector3`): `[1, 1, 1]`
+  - Inner radius ratio `innerRadius` (`float`): `0.6`
+  - Sweep (degrees) `sweepDegrees` (`float`): `360`
+  - Turns `turns` (`float`): `2`
+  - Tube radius `tubeRadius` (`float`): `0.1`
+  - Cap ends `capped` (`bool`): `true`
+  - Pivot `pivotMode` (`string`): `"Center"`
+  - Pivot position `pivot` (`vector3`): `[0, 0, 0]`
+  - Source vertex index `pivotVertex` (`int`): `0`
+
+<span id="node-geometrysolidify"></span>
+#### Solidify
+
+`GeometrySolidify` — Extrudes surface thickness into a solid shell.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Thickness `thickness` (`float`): `0.05`
+  - Offset `offset` (`float`): `0`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrysubdivide"></span>
+#### Subdivide
+
+`GeometrySubdivide` — Subdivides triangles for smoother deformation.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Count `count` (`int`): `1`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometryswirl"></span>
+#### Swirl
+
+`GeometrySwirl` — Rotates vertices in a radial swirl around the center.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Axis `axis` (`string`): `"Y"`
+  - Angle (degrees) `angle` (`float`): `0`
+  - Radius `radius` (`float`): `0`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrytaper"></span>
+#### Taper
+
+`GeometryTaper` — Scales cross-sections toward the tip.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Axis `axis` (`string`): `"Y"`
+  - End scale `endScale` (`float`): `1`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrytransform"></span>
+#### Transform
+
+`GeometryTransform` — Translates, rotates, and scales the mesh.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Translate X `translateX` (`float`): `0`
+  - Translate Y `translateY` (`float`): `0`
+  - Translate Z `translateZ` (`float`): `0`
+  - Rotate X `rotateX` (`float`): `0`
+  - Rotate Y `rotateY` (`float`): `0`
+  - Rotate Z `rotateZ` (`float`): `0`
+  - Scale X `scaleX` (`float`): `1`
+  - Scale Y `scaleY` (`float`): `1`
+  - Scale Z `scaleZ` (`float`): `1`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrytwist"></span>
+#### Twist
+
+`GeometryTwist` — Twists vertices smoothly around the chosen axis.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Axis `axis` (`string`): `"Y"`
+  - Angle (degrees) `angle` (`float`): `0`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrywave"></span>
+#### Wave
+
+`GeometryWave` — Displaces vertices with a sine wave.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Enabled `enabled` (`bool`): `true`
+  - Animate values `animated` (`bool`): `false`
+  - Axis `axis` (`string`): `"Y"`
+  - Amplitude `amplitude` (`float`): `0.1`
+  - Frequency `frequency` (`float`): `2`
+  - Phase `phase` (`float`): `0`
+  - Speed `speed` (`float`): `1`
+  - Use custom modifier center `customPivot` (`bool`): `false`
+  - Center X `centerX` (`float`): `0`
+  - Center Y `centerY` (`float`): `0`
+  - Center Z `centerZ` (`float`): `0`
 
 <span id="node-imageadd"></span>
 #### Add
@@ -5003,7 +5295,7 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 <span id="node-imageparticlecolor"></span>
 #### Particle Color
 
-`ImageParticleColor` — Reads per-particle vertex color.
+`ImageParticleColor` — The colour this draw has after its Render Graph: the particle's own colour, unless the Render Graph changes it.
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `FloatX4`
@@ -5082,14 +5374,14 @@ This reference covers 455 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Map R, G, B, A separately (render targets) `channels` (`bool`): `false`
-  - R component `rComponent` (`int`): `0`
-  - R constant `rConstant` (`float`): `0`
-  - G component `gComponent` (`int`): `1`
-  - G constant `gConstant` (`float`): `0`
-  - B component `bComponent` (`int`): `2`
-  - B constant `bConstant` (`float`): `0`
-  - A component `aComponent` (`int`): `3`
-  - A constant `aConstant` (`float`): `0`
+  - R: channel (0 = X/R to 3 = W/A) `rComponent` (`int`): `0`
+  - R: value without a wire `rConstant` (`float`): `0`
+  - G: channel (0 = X/R to 3 = W/A) `gComponent` (`int`): `1`
+  - G: value without a wire `gConstant` (`float`): `0`
+  - B: channel (0 = X/R to 3 = W/A) `bComponent` (`int`): `2`
+  - B: value without a wire `bConstant` (`float`): `0`
+  - A: channel (0 = X/R to 3 = W/A) `aComponent` (`int`): `3`
+  - A: value without a wire `aConstant` (`float`): `0`
 
 <span id="node-imageridged"></span>
 #### Ridged

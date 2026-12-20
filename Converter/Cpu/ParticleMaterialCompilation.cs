@@ -135,7 +135,7 @@ internal static class ParticleMaterialCompilation
                         else values[3] = 2;
                         return op with { Values = values };
                     }).ToArray() };
-                    node = ProceduralPixelGraph.WithRecipe(node, recipe);
+                    node = ProceduralGraph.WithRecipe(node, recipe);
                 }
                 var width = WriterWidth(node.Kind);
                 if (width == 0)

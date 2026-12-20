@@ -35,9 +35,9 @@ internal static class ProceduralGraphTests
         var template = Node("ImageTransformUV");
         var input = GraphNodeDefinition.Find(template.Kind)!.InputPorts![0].Id;
         var chain = Enumerable.Range(0, count).Select(i => template with { Id = Guid.NewGuid(), Name = "Stage " + i }).ToArray();
-        chain[0] = chain[0] with { Parameters = [.. (chain[0].Parameters ?? []).Where(item => item.Id != ProceduralPixelGraph.ExposedParameter),
-            new(ProceduralPixelGraph.ExposedParameter, "string", ProceduralPixelGraph.WithExposed(template.Kind, null,
-                GraphNodeDefinition.Find(template.Kind)!.Parameters.First(item => ProceduralPixelGraph.CanExpose(template.Kind, item.Id)).Id, true))] };
+        chain[0] = chain[0] with { Parameters = [.. (chain[0].Parameters ?? []).Where(item => item.Id != ProceduralGraph.ExposedParameter),
+            new(ProceduralGraph.ExposedParameter, "string", ProceduralGraph.WithExposed(template.Kind, null,
+                GraphNodeDefinition.Find(template.Kind)!.Parameters.First(item => ProceduralGraph.CanExpose(template.Kind, item.Id)).Id, true))] };
         var wires = Enumerable.Range(1, count - 1).Select(i => new GraphConnectionSnapshot(chain[i - 1].Id, chain[i].Id, input, "value")).ToArray();
         GraphNodeSnapshot With(IEnumerable<GraphNodeSnapshot> nodes, IEnumerable<GraphConnectionSnapshot> edges) => owner with
         {
@@ -106,7 +106,7 @@ internal static class ProceduralGraphTests
             Require(definition is not null && ProceduralPixelGraph.Operator(definition.Kind) == kind, $"The image node '{name}' is missing.");
             Require(definition!.InputPorts!.Count == ProceduralResourceSchema.PixelInputCount(kind), $"{name} has the wrong inputs.");
             var named = Enumerable.Range(0, 12).Select(index => ProceduralResourceSchema.PixelParameterName((int)kind, index)).OfType<string>()
-                .Select(ProceduralPixelGraph.ParameterId).ToArray();
+                .Select(ProceduralGraph.ParameterId).ToArray();
             Require(named.All(id => definition.Parameters.Any(parameter => parameter.Id == id)), $"{name} misses a value.");
             Require(NodeAvailability.IsUsable(definition, NodePlace.ProceduralMaterial) &&
                 NodeAvailability.IsUsable(definition, NodePlace.ProceduralTexture) != ProceduralResourceSchema.IsMaterialOnly(kind) &&
@@ -114,7 +114,7 @@ internal static class ProceduralGraphTests
                 $"{name} is usable in the wrong places.");
             // The stack and the nodes use the same words.
             Require(Enumerable.Range(0, 12).Select(index => ProceduralResourceSchema.PixelParameterName((int)kind, index)).OfType<string>()
-                .All(value => definition.Parameters.Single(parameter => parameter.Id == ProceduralPixelGraph.ParameterId(value)).DisplayNameKey is not { } key ||
+                .All(value => definition.Parameters.Single(parameter => parameter.Id == ProceduralGraph.ParameterId(value)).DisplayNameKey is not { } key ||
                     key == ProceduralResourceSchema.ParameterLabelKey(false, value)), $"{name} has another label in the stack.");
             // A node without saved values is the operator as the palette adds it.
             var material = Node("ProceduralMaterial");
@@ -194,7 +194,7 @@ internal static class ProceduralGraphTests
         Rejected(() => ProceduralResourceSchema.ReadEffective(With(child with { Nodes = [.. child.Nodes, reroute],
             Connections = [child.Connections[0], new(reroute.Id, result.Id, "color", "value")] })), "cannot be used", "A node the compiler cannot read yet");
         Rejected(() => ProceduralResourceSchema.ReadEffective(node with { Parameters =
-            [new(ProceduralPixelGraph.StateParameter, "string", JsonSerializer.SerializeToElement("{}"))] }), "Convert-ProceduralGraphs.py", "A saved stage list");
+            [new(ProceduralGraph.StateParameter, "string", JsonSerializer.SerializeToElement("{}"))] }), "Convert-ProceduralGraphs.py", "A saved stage list");
     }
 
     // Never edited, so saved without a graph: the document opens with the default one and compiles to the same program.
@@ -204,11 +204,11 @@ internal static class ProceduralGraphTests
         {
             var plain = Node(kind) with { ChildGraph = null };
             var group = Node("GraphGroup") with { ChildGraph = new GraphSnapshot([plain], []) };
-            var completed = ProceduralPixelGraph.Complete(new GraphSnapshot([group], []));
+            var completed = ProceduralGraph.Complete(new GraphSnapshot([group], []));
             GraphValidator.ValidateDocument(completed);
-            Require(ReferenceEquals(completed, ProceduralPixelGraph.Complete(completed)), "A complete document must stay as it is.");
+            Require(ReferenceEquals(completed, ProceduralGraph.Complete(completed)), "A complete document must stay as it is.");
             var node = completed.Nodes[0].ChildGraph!.Nodes[0];
-            Require(GraphSnapshot.ContentEquals(completed, ProceduralPixelGraph.Complete(new GraphSnapshot([group], []))), "Default node ids must be the same each time.");
+            Require(GraphSnapshot.ContentEquals(completed, ProceduralGraph.Complete(new GraphSnapshot([group], []))), "Default node ids must be the same each time.");
             Require(Program(node) == Program(plain), "The default graph must compile to the default program.");
         }
     }
@@ -260,7 +260,7 @@ internal static class ProceduralGraphTests
         graph.PasteSnapshot(source, 0, 600);
         var pasted = graph.CreateSnapshot();
         GraphValidator.ValidateDocument(pasted);
-        var copy = pasted.Nodes.Last(node => ProceduralPixelGraph.IsOwner(node.Kind));
+        var copy = pasted.Nodes.Last(node => ProceduralGraph.IsOwner(node.Kind));
         var wire = pasted.Connections.Single(edge => edge.TargetNodeId == copy.Id);
         Require(copy.Id != material.Id && wire.TargetPortId != pin &&
             SpawnableGroupSchema.Effective(GraphNodeDefinition.Find(copy.Kind)!, copy.ChildGraph).InputPorts!.Any(port => port.Id == wire.TargetPortId),

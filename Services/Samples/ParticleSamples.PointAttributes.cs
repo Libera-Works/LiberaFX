@@ -19,8 +19,7 @@ public static partial class ParticleSamples
             "The Attribute Graph flows from top to bottom: a procedural sphere → Point Attributes → Point Set Weight → Point Set Output Patches. Point Attributes (Edit Graph on its card) gives every point a colour from Point Noise. Point Set Weight keeps the points whose red is at least 0.55, so the sparks are born only on the bright patches and take each point's colour. Change the noise Seed or Frequency to move the patches; double-click the Output card to see the coloured points.\n" +
             "Attribute Graph は上から下へ流れます。球 → Point Attributes → Point Set Weight → Point Set Output「Patches」。Point Attributes（カードの「グラフを編集」）が Point Noise で各点に色を付けます。Point Set Weight が赤が 0.55 以上の点だけを残すので、火花は明るいまだらの上だけに生まれ、点の色になります。ノイズの Seed や Frequency を変えると模様が動きます。Output カードをダブルクリックすると色の付いた点を確認できます。");
         var attributes = new Builder();
-        var mesh = attributes.Add("ProceduralModel", "Sphere", ("proceduralState", "proceduralState",
-            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 48, SegmentsV = 24 })));
+        var mesh = attributes.AddProcedural("ProceduralModel", "Sphere", new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 48, SegmentsV = 24 });
         var colour = attributes.AddChild(PointSetTable.AttributesKind, "Noise colour", NoiseColourGraph());
         var weight = attributes.Add(PointSetTable.WeightKind, "Bright patches only", ("attribute", "string", "Color"), ("lane", "string", "x"),
             ("low", "float", .55), ("high", "float", .55));

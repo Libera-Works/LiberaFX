@@ -167,7 +167,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // document, so an engine plays what the editor shows; GPU programs carry no initial burst of their own.
         if (HasLegacyBurst(graph) || MissingEmission(graph)) graph = ParticleEmission.Migrate(graph);
         // #114: a Procedural Texture or Material made without a graph has the default one, as the editor gives it.
-        graph = ProceduralPixelGraph.Complete(graph);
+        graph = ProceduralGraph.Complete(graph);
         UnknownNodes.RequireNone(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);

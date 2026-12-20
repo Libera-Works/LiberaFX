@@ -64,6 +64,28 @@ internal static partial class PreviewProtocolTests
         task.GetAwaiter().GetResult();
     }
 
+    /// <summary>
+    /// A model lists its connected blocks and no other: the packet holds every other number, and Core refuses an input
+    /// without a source or one for a step that the packet does not mark as animated (LbDrawDescriptionProcedural.cpp).
+    /// </summary>
+    private static void VerifyModelInputs(GraphSnapshot snapshot, JsonElement resource, int count)
+    {
+        var model = snapshot.Nodes.Single(node => node.Id == resource.GetProperty("nodeId").GetGuid());
+        var modifiers = ProceduralResourceSchema.ReadEffective(model).Modifiers;
+        var connected = snapshot.Connections.Where(edge => edge.TargetNodeId == model.Id)
+            .Select(edge => ProceduralResourceSchema.TryParseScalarPort(edge.TargetPortId!, out var stage, out var index)
+                ? (Step: System.Array.FindIndex(modifiers, modifier => modifier.Id == stage) + 1, Block: index / 4) : default).Where(item => item.Step > 0).Distinct().Order().ToArray();
+        var listed = resource.GetProperty("inputs").EnumerateArray()
+            .Select(input => (Step: input.GetProperty("step").GetInt32(), Block: input.GetProperty("block").GetInt32())).Order().ToArray();
+        if (connected.Length != count || !listed.SequenceEqual(connected))
+            throw new InvalidOperationException($"A Procedural Model must list its {count} connected blocks; it lists {listed.Length}.");
+        // The packet: a step for the shape and for each modifier; those with an input, and no other, are marked as animated.
+        var plan = LiberaFx.Converter.Cpu.GeometryPlanWriter.Encode(LiberaFx.Converter.Cpu.GeometryPlanWriter.Chain(
+            ProceduralResourceSchema.ReadEffective(model), modifier => listed.Any(input => modifiers[input.Step - 1].Id == modifier.Id)));
+        if (!plan.SequenceEqual(resource.GetProperty("definition").GetBytesFromBase64()) || BitConverter.ToInt32(plan, 8) != modifiers.Length + 1)
+            throw new InvalidOperationException("The inputs of a Procedural Model do not fit the steps of its geometry plan.");
+    }
+
     private static void VerifyPackageParameterDelta()
     {
         var fountainPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "CpuFountain.lfxproj");
@@ -88,12 +110,34 @@ internal static partial class PreviewProtocolTests
             foreach (var proc in beamScene.RootElement.GetProperty("proceduralResources").EnumerateArray())
             {
                 var procKind = proc.GetProperty("kind").GetString();
-                // A model lists only its connected inputs (none here); a texture or material three blocks for each operation.
-                var blocks = procKind == "ProceduralModel" ? 0 : 3 * proc.GetProperty("recipe").GetProperty("operations").GetArrayLength();
-                if (proc.GetProperty("inputs").GetArrayLength() != blocks)
+                if (procKind == "ProceduralModel") { VerifyModelInputs(beamSnapshot, proc, 0); continue; }
+                if (proc.GetProperty("inputs").GetArrayLength() != 3 * proc.GetProperty("recipe").GetProperty("operations").GetArrayLength())
                     throw new InvalidOperationException($"Procedural resource {procKind} input block count mismatch.");
             }
         }
+        // The same with two values of one modifier exposed and wired: they are one block of its step.
+        var beamModel = beamSnapshot.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
+        var wiredStage = ProceduralResourceSchema.ReadEffective(beamModel).Modifiers[^1].Id;
+        var wiredNode = beamModel.ChildGraph!.Nodes.Single(node => node.Id == wiredStage);
+        foreach (var index in new[] { 0, 1 })
+        {
+            var value = ProceduralGraph.ParameterId(ProceduralResourceSchema.ModelParameterName(ProceduralGeometryGraph.Modifier(wiredNode.Kind)!.Value, index)!);
+            wiredNode = wiredNode with { Parameters = [.. (wiredNode.Parameters ?? []).Where(item => item.Id != ProceduralGraph.ExposedParameter),
+                new(ProceduralGraph.ExposedParameter, "string", ProceduralGraph.WithExposed(wiredNode.Kind, wiredNode.Parameters, value, true))] };
+        }
+        var pinnedModel = beamModel with { ChildGraph = beamModel.ChildGraph with {
+            Nodes = [.. beamModel.ChildGraph.Nodes.Select(node => node.Id == wiredStage ? wiredNode : node)] } };
+        var ageDefinition = GraphNodeDefinition.Find(new GraphNodeKind("EffectAge"))!;
+        var age = new GraphNodeSnapshot(Guid.NewGuid(), ageDefinition.Kind, ageDefinition.Name, 0, 0, ageDefinition.PortType, ageDefinition.PortCategory);
+        var wiredSnapshot = beamSnapshot with
+        {
+            Nodes = [.. beamSnapshot.Nodes.Select(node => node.Id == beamModel.Id ? pinnedModel : node), age],
+            Connections = [.. beamSnapshot.Connections, .. new[] { 0, 1 }.Select(index =>
+                new GraphConnectionSnapshot(age.Id, beamModel.Id, ProceduralResourceSchema.ScalarPort(wiredStage, index), "value"))]
+        };
+        using (var wiredScene = JsonDocument.Parse(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(wiredSnapshot).RootRenderConfiguration))
+            VerifyModelInputs(wiredSnapshot, wiredScene.RootElement.GetProperty("proceduralResources").EnumerateArray()
+                .Single(proc => proc.GetProperty("kind").GetString() == "ProceduralModel"), 1);
 
         var floatDef = LiberaFx.Models.Graph.GraphNodeDefinition.Find(new LiberaFx.Models.Graph.GraphNodeKind("Float"))!;
         var floatNode = new LiberaFx.Models.Graph.GraphNodeSnapshot(

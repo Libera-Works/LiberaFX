@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89200000009",
+  "namespace": "LiberaFx",
+  "kind": "GeometryTransform",
+  "name": "Geometry Transform",
+  "displayNameKey": "Procedural.Modifier.Transform",
+  "descriptionKey": "Procedural.ModifierDesc.Transform",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/Transform",
+  "inputPorts": [
+    {"id": "geometry", "name": "Geometry", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": [
+    {"id": "enabled", "name": "Enabled", "displayNameKey": "Procedural.Enabled", "type": "bool", "defaultValue": true},
+    {"id": "animated", "name": "Animate values", "displayNameKey": "Procedural.Animated", "type": "bool", "defaultValue": false},
+    {"id": "translateX", "name": "Translate X", "displayNameKey": "Procedural.Parameter.TranslateX", "type": "float", "defaultValue": 0},
+    {"id": "translateY", "name": "Translate Y", "displayNameKey": "Procedural.Parameter.TranslateY", "type": "float", "defaultValue": 0},
+    {"id": "translateZ", "name": "Translate Z", "displayNameKey": "Procedural.Parameter.TranslateZ", "type": "float", "defaultValue": 0},
+    {"id": "rotateX", "name": "Rotate X", "displayNameKey": "Procedural.Parameter.RotateX", "type": "float", "defaultValue": 0},
+    {"id": "rotateY", "name": "Rotate Y", "displayNameKey": "Procedural.Parameter.RotateY", "type": "float", "defaultValue": 0},
+    {"id": "rotateZ", "name": "Rotate Z", "displayNameKey": "Procedural.Parameter.RotateZ", "type": "float", "defaultValue": 0},
+    {"id": "scaleX", "name": "Scale X", "displayNameKey": "Procedural.Parameter.ScaleX", "type": "float", "defaultValue": 1},
+    {"id": "scaleY", "name": "Scale Y", "displayNameKey": "Procedural.Parameter.ScaleY", "type": "float", "defaultValue": 1},
+    {"id": "scaleZ", "name": "Scale Z", "displayNameKey": "Procedural.Parameter.ScaleZ", "type": "float", "defaultValue": 1},
+    {"id": "customPivot", "name": "Use custom modifier center", "displayNameKey": "Procedural.CustomPivot", "type": "bool", "defaultValue": false},
+    {"id": "centerX", "name": "Center X", "displayNameKey": "Procedural.Parameter.CenterX", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},
+    {"id": "centerY", "name": "Center Y", "displayNameKey": "Procedural.Parameter.CenterY", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},
+    {"id": "centerZ", "name": "Center Z", "displayNameKey": "Procedural.Parameter.CenterZ", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}}
+  ]
+}

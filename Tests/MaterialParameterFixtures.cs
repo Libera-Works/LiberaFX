@@ -114,8 +114,8 @@ internal static class MaterialParameterFixtures
             ? Gpu(model, "", red: 1, metaball) : Cpu(model, "", red: 1, metaball);
         Func<GraphNodeKind, bool> card = renderer.StartsWith("gpu", StringComparison.Ordinal) ? GpuRenderGraph.IsRenderer : CpuParticleSchema.IsRenderer;
         system = Changed(system, card, White);
-        var material = Node("ProceduralMaterial", Parameter("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(
-            new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(37, 0)], OutputRegister = 1 })));
+        var material = ProceduralGraph.WithRecipe(Node("ProceduralMaterial"),
+            new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(37, 0)], OutputRegister = 1 });
         var owner = Node("OwnerMatrix");
         var nodes = new List<GraphNodeSnapshot> { owner, material, system };
         var edges = new List<GraphConnectionSnapshot> { new(owner.Id, system.Id, "drawMatrix", "value"), new(material.Id, system.Id, materialPin, "value") };

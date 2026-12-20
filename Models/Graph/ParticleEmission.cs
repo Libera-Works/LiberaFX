@@ -152,7 +152,7 @@ public static class ParticleEmission
     /// <summary>Deterministic identities preserve connections and every undo-history branch during migration.</summary>
     public static GraphSnapshot Migrate(GraphSnapshot graph)
     {
-        graph = ProceduralPixelGraph.Complete(graph);
+        graph = ProceduralGraph.Complete(graph);
         var ports = new Dictionary<(Guid, string), string>();
         var nodes = graph.Nodes.Select(original =>
         {

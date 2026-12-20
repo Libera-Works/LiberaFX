@@ -37,7 +37,7 @@ public static class PointSetCardStats
         var procedural = ProceduralResourceSchema.Name(source.Kind) == "ProceduralModel";
         var spline = source.Kind.Value == PointSetTable.ProceduralSplineKind;
         if (!procedural && !spline) return null;
-        var key = source.Id.ToString("N") + JsonSerializer.Serialize(source.Parameters);
+        var key = source.Id.ToString("N") + JsonSerializer.Serialize(source.Parameters) + (procedural ? JsonSerializer.Serialize(source.ChildGraph) : "");
         if (Cache.TryGetValue(key, out var known)) return known;
         if (Pending.TryAdd(key, 0))
             _ = Task.Run(() =>

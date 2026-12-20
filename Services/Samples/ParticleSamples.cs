@@ -87,8 +87,7 @@ public static partial class ParticleSamples
             {
                 // The Attribute Graph: a procedural sphere named as a Point Set, which the particles emit from.
                 var attributes = new Builder();
-                var mesh = attributes.Add("ProceduralModel", "Emitter sphere", ("proceduralState", "proceduralState",
-                    ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 })));
+                var mesh = attributes.AddProcedural("ProceduralModel", "Emitter sphere", new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 });
                 var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", MeshSurfacePointSet));
                 attributes.Wire(mesh, output, "model", "value");
                 root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
@@ -221,8 +220,7 @@ public static partial class ParticleSamples
             "The Attribute Graph names a procedural sphere as the Point Set Body and tags it Libera.Body (the Tags… button on its Point Set Output card). The World Field graph's Body collects Libera.Body points within 0.4. The sparks glow while they cross the sphere's shell.\n" +
             "Attribute Graph の球を Point Set「Body」にして Libera.Body タグを付けます（Point Set Output カードの「タグ…」ボタン）。World Field グラフの Body がその点を 0.4 以内で集め、火花は球の殻を通る間だけ光ります。");
         var attributes = new Builder();
-        var mesh = attributes.Add("ProceduralModel", "Body sphere", ("proceduralState", "proceduralState",
-            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 })));
+        var mesh = attributes.AddProcedural("ProceduralModel", "Body sphere", new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 });
         var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", PointSetFieldName));
         attributes.Wire(mesh, output, "model", "value");
         var attributeGraph = attributes.Graph;
@@ -263,8 +261,7 @@ public static partial class ParticleSamples
             "The Attribute Graph names a procedural sphere as the Point Set Shell. The Topology graph joins each Shell point to its nearest neighbours (Spatial) as the topology Web, which the Direct Ribbon Renderer draws. Topology Points turn Web back into the Point Set Web Lines, and the sparks are born evenly along those lines.\n" +
             "Attribute Graph の球を Point Set「Shell」にします。Topology グラフが Shell の各点を近い点とつなぎ（Spatial）、トポロジー「Web」として Direct Ribbon Renderer が描きます。Topology Points が Web を Point Set「Web Lines」に戻し、火花はその線に沿って均等に生まれます。");
         var attributes = new Builder();
-        var mesh = attributes.Add("ProceduralModel", "Shell sphere", ("proceduralState", "proceduralState",
-            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 16, SegmentsV = 8 })));
+        var mesh = attributes.AddProcedural("ProceduralModel", "Shell sphere", new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 16, SegmentsV = 8 });
         var shell = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", PointSetTopologyShell));
         attributes.Wire(mesh, shell, "model", "value");
         var lines = attributes.Add(PointSetTable.TopologyKind, "Web as points", ("topology", "string", PointSetTopologyName));
@@ -300,8 +297,7 @@ public static partial class ParticleSamples
             "The Attribute Graph names a procedural torus as the Point Set Torus and tags it Libera.Seeds. The World Field graph's Seeds remembers the Libera.Seeds points within 3 of the effect. The Topology graph joins what Seeds holds to its nearest neighbours as the topology Lattice, which the Direct Ribbon Renderer draws. Topology Points turn Lattice into the Point Set Lattice Lines, and the sparks are born along it.\n" +
             "Attribute Graph のトーラスを Point Set「Torus」にして Libera.Seeds タグを付けます。World Field グラフの Seeds がエフェクトから 3 以内の Libera.Seeds の点を覚えます。Topology グラフが Seeds の中身を近い点とつなぎ、トポロジー「Lattice」として Direct Ribbon Renderer が描きます。Topology Points が Lattice を Point Set「Lattice Lines」にし、火花はそれに沿って生まれます。");
         var attributes = new Builder();
-        var mesh = attributes.Add("ProceduralModel", "Seed torus", ("proceduralState", "proceduralState",
-            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 7, Size = [2, .6f, 2], SegmentsU = 24, SegmentsV = 8 })));
+        var mesh = attributes.AddProcedural("ProceduralModel", "Seed torus", new ProceduralRecipe { Shape = 7, Size = [2, .6f, 2], SegmentsU = 24, SegmentsV = 8 });
         var seeds = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", PointSetFieldTopologyTorus));
         attributes.Wire(mesh, seeds, "model", "value");
         var lines = attributes.Add(PointSetTable.TopologyKind, "Lattice as points", ("topology", "string", PointSetFieldTopologyName));
@@ -703,11 +699,11 @@ public static partial class ParticleSamples
                         ? element.Clone() : JsonSerializer.SerializeToElement(value.Value))).ToArray())));
             return id;
         }
-        // A Procedural Texture or Material with the image graph of a recipe.
-        public Guid AddPixels(string kind, string name, ProceduralRecipe recipe)
+        // A Procedural Texture, Material or Model with the graph of a recipe.
+        public Guid AddProcedural(string kind, string name, ProceduralRecipe recipe)
         {
             var id = Add(kind, name);
-            _nodes[^1] = ProceduralPixelGraph.WithRecipe(_nodes[^1] with { ChildGraph = null }, recipe, ownStages: false);
+            _nodes[^1] = ProceduralGraph.WithRecipe(_nodes[^1] with { ChildGraph = null }, recipe, ownStages: false);
             return id;
         }
         // #170: a standard module with its settings as Group instance values.

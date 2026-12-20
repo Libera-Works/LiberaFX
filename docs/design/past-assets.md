@@ -60,6 +60,13 @@ Procedural Texture or Material were converted once with `python Tools/Convert-Pr
 list of stages became a graph of image nodes, and no reader for the list is kept. Nothing else in the files changed,
 `asset.json` and `expected.json` stayed, and the recorded summaries still match.
 
+**Procedural models as graphs (2026-12-20, #192).** The 18 frozen projects with an edited Procedural Model were converted
+once with the same script, which now converts models too: CpuMeshSurface, CpuPointAttributes, CpuPointSetField,
+CpuPointSetFieldTopology, CpuPointSetTopology, DirectBeamBetweenPoints, DirectRubberBand, FieldWebLines, ProceduralBeam,
+ProceduralShockwave, ProceduralSlash and the References Aura, Beam, Explosion, HitImpact, MagicCircle, Portal and Splash.
+`asset.json` and `expected.json` stayed. The ids of modifiers in the packages may differ; the geometry may not
+(`--procedural-program-bytes` compares it with `Tests/Fixtures/Procedural/GeometryPlans.json`).
+
 ## What one run does
 
 For each folder, `--past-assets`:

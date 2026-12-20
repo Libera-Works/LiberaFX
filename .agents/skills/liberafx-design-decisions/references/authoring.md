@@ -14,11 +14,12 @@
 - A new node is a domain's entrance or exit, not a single-purpose effect node (`liberafx-new-feature` §1.7).
 - **Root of an effect is a card view** (2026-12-07): no Field / Topology / Effect tabs; navigation by breadcrumb; World Field → Effect Graph, World Field → World Topology → Effect Graph; every card that enters a graph has an "Edit Graph" button.
 - Connections can start from an input port as well as an output port; settings use a category tree on the left (2026-12-08).
-- **Procedural Texture and Material: one graph, two displays** (#114; user, 2026-12-20; `docs/design/procedural-nodes.md` §8):
+- **Procedural Texture, Material and Model: one graph, two displays** (#114, and #192 for models; user, 2026-12-20; `docs/design/procedural-nodes.md` §8):
   - Only values chosen with **Expose as pin** are pins in the parent graph (*why:* with nodes there can be a hundred values, and only exposed ones tell what can change while playing).
   - Maths shows as a small chip in the Stack; its detailed editing is mostly done in Nodes.
   - A new one opens as Stack; after that the node remembers the last display.
   - The old past assets were converted once for this change. It is not a precedent for editing frozen projects.
+- **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).
 
 ## Project and team data
 

@@ -29,12 +29,16 @@ internal static class ProceduralMeshPreview
 
     public const int VertexFloats = 18;
 
+    /// <summary>The same for two models that look the same.</summary>
+    public static string Key(GraphNodeSnapshot node) => Convert.ToBase64String(Plan(node));
+
+    private static byte[] Plan(GraphNodeSnapshot node) => ProceduralDefinitionWriter.EncodeModel(ProceduralResourceSchema.ReadEffective(node), node,
+        Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
+
     public static ProceduralMeshPreviewFrame Render(GraphNodeSnapshot node, double time, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        var recipe = ProceduralResourceSchema.ReadEffective(node);
-        var bytes = ProceduralDefinitionWriter.EncodeModel(recipe, node,
-            Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
+        var bytes = Plan(node);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var view = Marshal.AllocHGlobal(88);
         nint instance = 0;

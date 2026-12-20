@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8920000000d",
+  "namespace": "LiberaFx",
+  "kind": "GeometrySolidify",
+  "name": "Geometry Solidify",
+  "displayNameKey": "Procedural.Modifier.Solidify",
+  "descriptionKey": "Procedural.ModifierDesc.Solidify",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/Solidify",
+  "inputPorts": [
+    {"id": "geometry", "name": "Geometry", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": [
+    {"id": "enabled", "name": "Enabled", "displayNameKey": "Procedural.Enabled", "type": "bool", "defaultValue": true},
+    {"id": "animated", "name": "Animate values", "displayNameKey": "Procedural.Animated", "type": "bool", "defaultValue": false},
+    {"id": "thickness", "name": "Thickness", "displayNameKey": "Procedural.Parameter.Thickness", "type": "float", "defaultValue": 0.05},
+    {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.Parameter.Offset", "type": "float", "defaultValue": 0},
+    {"id": "customPivot", "name": "Use custom modifier center", "displayNameKey": "Procedural.CustomPivot", "type": "bool", "defaultValue": false},
+    {"id": "centerX", "name": "Center X", "displayNameKey": "Procedural.Parameter.CenterX", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},
+    {"id": "centerY", "name": "Center Y", "displayNameKey": "Procedural.Parameter.CenterY", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},
+    {"id": "centerZ", "name": "Center Z", "displayNameKey": "Procedural.Parameter.CenterZ", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}}
+  ]
+}

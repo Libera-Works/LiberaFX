@@ -5,8 +5,8 @@ is step G2, and the Core part of G3, of
 [issue #192](https://github.com/Libera-Works/LiberaFX/issues/192). This page is for people who work on Core or on the
 converter.
 
-**State.** Every procedural model in a package is a geometry plan: a Procedural Model node becomes a Shape step and one
-Modifier step for each modifier. Merge, Group, Keep and Copy to Points are in Core and in the packet, but no node
+**State.** Every procedural model in a package is a geometry plan: the graph of a Procedural Model becomes a Shape step and one
+Modifier step for each modifier node ([procedural-nodes.md](procedural-nodes.md) §6). Merge, Group, Keep and Copy to Points are in Core and in the packet, but no node
 writes them yet. Tests:
 `liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`.
 

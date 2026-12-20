@@ -154,7 +154,7 @@ public sealed class GroupAssetLibrary
         {
             throw new InvalidDataException("Group asset contains invalid JSON.", ex);
         }
-        if (asset.Graph is not null) asset = asset with { Graph = ProceduralPixelGraph.Complete(asset.Graph) };
+        if (asset.Graph is not null) asset = asset with { Graph = ProceduralGraph.Complete(asset.Graph) };
         Validate(asset);
         return asset;
     }

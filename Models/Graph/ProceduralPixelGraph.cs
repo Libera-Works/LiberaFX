@@ -7,15 +7,12 @@ namespace LiberaFx.Models.Graph;
 /// <summary>
 /// The graph of a Procedural Texture or Material (#114, docs/design/procedural-nodes.md): image nodes wired to one
 /// Image Result. The compiler and the card editor read it as a <see cref="ProceduralRecipe"/>, one row per image
-/// node. Procedural Model nodes have no graph; they keep their recipe in a parameter.
+/// node. What it has in common with a Model's graph is in <see cref="ProceduralGraph"/>.
 /// </summary>
 public static class ProceduralPixelGraph
 {
     public const string OperatorPrefix = "libera.nodes.image/";
     public const string ResultKind = "ImageResult";
-    public const string StateParameter = "proceduralState";
-    /// <summary>The values of an image node that are pins of its Texture or Material: their parameter ids, with commas.</summary>
-    public const string ExposedParameter = "exposed";
     private const string LinkParameter = "link";
     private const string Lanes = "rgba";
     private const double RowHeight = 280;
@@ -24,7 +21,6 @@ public static class ProceduralPixelGraph
     // Particle Param's values 0-3, 4-7 and 8-11, which the compiler sets between its passes.
     private static readonly string[] ParticleParamBlocks = ["source", "lanes", "laneComponents"];
 
-    public static bool IsOwner(GraphNodeKind kind) => ProceduralResourceSchema.Name(kind) is "ProceduralTexture" or "ProceduralMaterial";
     public static bool IsResult(GraphNodeKind kind) => kind.Value == ResultKind;
 
     /// <summary>The operator kind an image node runs (an index of <see cref="ProceduralResourceSchema.PixelNames"/>), or null.</summary>
@@ -45,39 +41,6 @@ public static class ProceduralPixelGraph
 
     public static GraphSnapshot CreateDefault(GraphNodeKind kind, Guid owner) =>
         FromRecipe(ProceduralResourceSchema.Default(ProceduralResourceSchema.Name(kind)!), owner, ownStages: false);
-
-    /// <summary>
-    /// Gives every Procedural Texture and Material that was saved without a graph (never edited) the default graph. A
-    /// saved recipe is an older preview's form: it is converted once by a script, never read here.
-    /// </summary>
-    public static GraphSnapshot Complete(GraphSnapshot graph)
-    {
-        GraphNodeSnapshot[]? nodes = null;
-        for (var i = 0; i < graph.Nodes.Count; i++)
-        {
-            if (graph.Nodes[i] is not { } node) continue;
-            var completed = node;
-            if (IsOwner(node.Kind))
-            {
-                RejectRecipe(node.Name, node.Parameters);
-                if (node.ChildGraph is null) completed = node with { ChildGraph = CreateDefault(node.Kind, node.Id) };
-            }
-            else if (node.ChildGraph is { } child && Complete(child) is var inner && !ReferenceEquals(inner, child))
-                completed = node with { ChildGraph = inner };
-            if (ReferenceEquals(completed, node)) continue;
-            nodes ??= graph.Nodes.ToArray();
-            nodes[i] = completed;
-        }
-        return nodes is null ? graph : graph with { Nodes = nodes };
-    }
-
-    internal static void RejectRecipe(string name, IReadOnlyList<NodeParameterSnapshot>? parameters)
-    {
-        if (parameters?.Any(parameter => parameter is not null && (parameter.Id == StateParameter ||
-                parameter.Id?.StartsWith("stage_", StringComparison.Ordinal) == true)) == true)
-            throw new InvalidDataException($"'{name}' was saved by an older preview, which kept its stages as a list. " +
-                "Convert the file once with Tools/Convert-ProceduralGraphs.py.");
-    }
 
     /// <summary>The node with <paramref name="recipe"/> as its graph and parameters. Stages keep their ids and positions.</summary>
     public static GraphNodeSnapshot WithRecipe(GraphNodeSnapshot node, ProceduralRecipe recipe, bool ownStages = true) => node with
@@ -267,24 +230,6 @@ public static class ProceduralPixelGraph
         parameters?.FirstOrDefault(item => item.Id == LinkParameter)?.Value is { ValueKind: JsonValueKind.String } value &&
         Guid.TryParse(value.GetString(), out var link) && link != Guid.Empty ? link : null;
 
-    /// <summary>The owner with <paramref name="shown"/> as its result, and only the nodes that make it: its picture.</summary>
-    public static GraphNodeSnapshot Showing(GraphNodeSnapshot owner, Guid shown)
-    {
-        var graph = owner.ChildGraph!;
-        var needed = new HashSet<Guid>();
-        var open = new Stack<Guid>([shown]);
-        while (open.TryPop(out var id))
-            if (needed.Add(id))
-                foreach (var edge in graph.Connections.Where(edge => edge.TargetNodeId == id)) open.Push(edge.SourceNodeId);
-        var result = graph.Nodes.First(node => IsResult(node.Kind)) with { Parameters = null };
-        return owner with { ChildGraph = graph with
-        {
-            Nodes = [.. graph.Nodes.Where(node => needed.Contains(node.Id) && !IsResult(node.Kind)), result],
-            Connections = [.. graph.Connections.Where(edge => needed.Contains(edge.TargetNodeId) && edge.TargetNodeId != result.Id),
-                new(shown, result.Id, "color", "value")]
-        } };
-    }
-
     /// <summary>Puts the image nodes in rows. Not strict: wires and nodes that cannot be read count as no input.</summary>
     private sealed class Rows(GraphSnapshot graph, bool strict)
     {
@@ -364,40 +309,19 @@ public static class ProceduralPixelGraph
         }
     }
 
-    internal static NodeParameterDefinition Exposure() =>
-        new(ExposedParameter, "Exposed", "string", JsonSerializer.SerializeToElement("")) { Hidden = true };
-
-    private static IEnumerable<(string Id, uint Bit)> Exposable(uint kind) => Enumerable.Range(0, 12)
-        .Where(index => ProceduralResourceSchema.CanExpose(kind, index))
-        .Select(index => (ParameterId(ProceduralResourceSchema.PixelParameterName((int)kind, index)!), 1u << index));
-
-    private static string[] Exposed(IReadOnlyList<NodeParameterSnapshot>? parameters) =>
-        parameters?.FirstOrDefault(item => item.Id == ExposedParameter)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString()!.Split(',') : [];
-
-    public static bool CanExpose(GraphNodeKind kind, string parameterId) =>
-        Operator(kind) is { } operation && Exposable(operation).Any(value => value.Id == parameterId);
-
-    public static bool IsExposed(IReadOnlyList<NodeParameterSnapshot>? parameters, string parameterId) => Exposed(parameters).Contains(parameterId);
-
-    /// <summary>The value of <see cref="ExposedParameter"/> with one value exposed or not.</summary>
-    public static JsonElement WithExposed(GraphNodeKind kind, IReadOnlyList<NodeParameterSnapshot>? parameters, string parameterId, bool exposed) =>
-        JsonSerializer.SerializeToElement(string.Join(',', Exposable(Operator(kind)!.Value).Select(value => value.Id)
-            .Where(id => id == parameterId ? exposed : IsExposed(parameters, id))));
-
     private static ProceduralPixelOperation Operation(GraphNodeSnapshot node, GraphNodeDefinition definition, uint kind)
     {
         var values = new float[12];
         for (var index = 0; index < values.Length; index++)
             if (ProceduralResourceSchema.PixelParameterName((int)kind, index) is { } name)
-                values[index] = Number(node.Parameters, definition, ParameterId(name));
+                values[index] = Number(node.Parameters, definition, ProceduralGraph.ParameterId(name));
         if (kind == 38)
             for (var block = 0; block < ParticleParamBlocks.Length; block++)
                 Read(node.Parameters, definition, ParticleParamBlocks[block]).EnumerateArray().Select(value => value.GetSingle())
                     .ToArray().CopyTo(values, block * 4);
-        var exposed = Exposed(node.Parameters);
         return new()
         {
-            Exposed = Exposable(kind).Where(value => exposed.Contains(value.Id)).Aggregate(0u, (bits, value) => bits | value.Bit),
+            Exposed = ProceduralGraph.ExposedBits(node.Kind, node.Parameters),
             Id = node.Id,
             Name = node.Name == definition.Name ? null : node.Name,
             Kind = kind,
@@ -415,7 +339,7 @@ public static class ProceduralPixelGraph
         for (var index = 0; index < op.Values.Length; index++)
         {
             if (ProceduralResourceSchema.PixelParameterName((int)op.Kind, index) is not { } name) continue;
-            var parameter = definition.Parameters.Single(item => item.Id == ParameterId(name));
+            var parameter = definition.Parameters.Single(item => item.Id == ProceduralGraph.ParameterId(name));
             result.Add(parameter.Type != "int" ? Value(parameter.Id, parameter.Type, op.Values[index])
                 : op.Values[index] == (int)op.Values[index] ? Value(parameter.Id, "int", (int)op.Values[index])
                 : throw new InvalidDataException($"'{definition.Name}' takes a whole number for {parameter.Name}."));
@@ -429,16 +353,12 @@ public static class ProceduralPixelGraph
                 result.Add(Value(ParticleParamBlocks[block], "vector4", op.Values.Skip(block * 4).Take(4).ToArray()));
         }
         if (definition.Parameters.Any(parameter => parameter.Id == "seed")) result.Add(Value("seed", "int", unchecked((int)op.Seed)));
-        var exposed = string.Join(',', Exposable(op.Kind).Where(value => (op.Exposed & value.Bit) != 0).Select(value => value.Id));
-        if (exposed.Length > 0) result.Add(Value(ExposedParameter, "string", exposed));
+        if (ProceduralGraph.ExposedValue(definition.Kind, op.Exposed) is { } exposed) result.Add(exposed);
         return result.ToArray();
     }
 
     // A seed is 32 bits without a sign; node values are signed whole numbers.
     private static uint Seed(JsonElement value) => unchecked((uint)value.GetInt32());
-
-    /// <summary>The node parameter of a value's name (ScaleU: scaleU).</summary>
-    public static string ParameterId(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
     private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
     private static JsonElement Read(IReadOnlyList<NodeParameterSnapshot>? parameters, GraphNodeDefinition definition, string id)

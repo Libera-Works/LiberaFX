@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a892000000ff",
+  "namespace": "LiberaFx",
+  "kind": "GeometryResult",
+  "name": "Geometry Result",
+  "displayNameKey": "Procedural.Result",
+  "descriptionKey": "Procedural.GeometryResultDesc",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "inputPorts": [
+    {"id": "geometry", "name": "Geometry", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "outputPorts": [],
+  "parameters": []
+}

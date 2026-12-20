@@ -22,6 +22,7 @@ internal static class GeometryPlanWriterTests
                 string.Join("\n", text.Chunk(8).Select(row => "    " + string.Join(" ", row.Select(word => $"0x{word}u,")))));
         Chain();
         Refusals();
+        GeometryGraphTests.Run();
         Console.WriteLine("Geometry plan writer passed: every field, a chain of modifiers, refusals.");
     }
 

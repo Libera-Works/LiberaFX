@@ -57,12 +57,12 @@ public static class SpawnableGroupSchema
                         return CpuParticleSchema.PortId(clone.Nodes[index].Id);
             return port;
         }
-        if (ProceduralPixelGraph.IsOwner(original.Kind))
+        if (ProceduralGraph.IsOwner(original.Kind))
         {
             if (original.ChildGraph is not { } stages || clone is null ||
                 !ProceduralResourceSchema.TryParseScalarPort(port, out var stage, out var value)) return port;
             if (stages.Nodes.Count != clone.Nodes.Count)
-                throw new InvalidDataException("A cloned image graph must preserve its node order.");
+                throw new InvalidDataException("A cloned procedural graph must preserve its node order.");
             for (var index = 0; index < stages.Nodes.Count; index++)
                 if (stages.Nodes[index].Id == stage) return ProceduralResourceSchema.ScalarPort(clone.Nodes[index].Id, value);
             return port;
@@ -91,7 +91,7 @@ public static class SpawnableGroupSchema
         {
             return CpuParticleSchema.Effective(definition, child);
         }
-        if (ProceduralPixelGraph.IsOwner(definition.Kind)) return ProceduralResourceSchema.Effective(definition, null, child);
+        if (ProceduralGraph.IsOwner(definition.Kind)) return ProceduralResourceSchema.Effective(definition, null, child);
         if (LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(definition.Kind)) return ParticleEmission.Effective(definition, child);
         if (definition.Kind != GraphNodeKind.SpawnableGroup || child is null) return definition;
         // #262: an Effect node's copy keeps its own Matrix pin as its instance matrix, so it has no Instance Matrix pin.

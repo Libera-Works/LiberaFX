@@ -162,13 +162,13 @@ public static class RenderGraphSchema
     }
 
     /// <summary>
-    /// A renderer node created in code gets the default Render Graph, a Procedural Texture or Material the default image
+    /// A renderer node created in code gets the default Render Graph, a procedural producer its default
     /// graph; other nodes are unchanged.
     /// </summary>
     public static GraphNodeSnapshot WithDefault(GraphNodeSnapshot node) =>
         node.ChildGraph is not null ? node :
         IsRenderer(node.Kind) ? node with { ChildGraph = CreateDefault(node.Kind) } :
-        ProceduralPixelGraph.IsOwner(node.Kind) ? node with { ChildGraph = ProceduralPixelGraph.CreateDefault(node.Kind, node.Id) } : node;
+        ProceduralGraph.IsOwner(node.Kind) ? node with { ChildGraph = ProceduralGraph.CreateDefault(node.Kind, node.Id) } : node;
 
     /// <summary>
     /// Keeps an authored Render Graph when a renderer changes type: Render Output is

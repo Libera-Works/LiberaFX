@@ -40,7 +40,7 @@ public static class PackageCostWeight
     }
 
     // #114: the image nodes of a Procedural Texture or Material run on the GPU per pixel, not as nodes of the program.
-    private static GraphSnapshot? WorkGraph(GraphNodeSnapshot node) => ProceduralPixelGraph.IsOwner(node.Kind) ? null : node.ChildGraph;
+    private static GraphSnapshot? WorkGraph(GraphNodeSnapshot node) => ProceduralGraph.IsOwner(node.Kind) ? null : node.ChildGraph;
 
     private static int Count(GraphSnapshot? graph) =>
         graph?.Nodes?.Sum(node => node is null ? 0 : 1 + Count(WorkGraph(node))) ?? 0;

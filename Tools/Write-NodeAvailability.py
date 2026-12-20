@@ -23,7 +23,7 @@ PAGES = ("render-graph.md",)
 
 PLACES = ("effect", "spawnable", "emission", "particle", "cpuStage", "gpuStage", "cpuRender", "gpuRender",
           "customTopology", "pointAttributes", "field", "topology", "attribute", "localField",
-          "proceduralTexture", "proceduralMaterial")
+          "proceduralTexture", "proceduralMaterial", "proceduralModel")
 DEFAULT_PLACES = ("effect", "spawnable", "emission", "cpuStage", "cpuRender", "customTopology", "pointAttributes")
 USES = ("usable", "lowered", "unusable")
 # Graph plumbing that is usable everywhere; the pages say so once instead of listing it.

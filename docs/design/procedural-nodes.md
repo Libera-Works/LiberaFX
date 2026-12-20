@@ -380,6 +380,68 @@ in `CardGraph.OpensAsNodes`.
   stack still works on rows and does not rewire as 2.1 says. Pictures on nodes are drawn at time 0. Chips have no colours
   by value type until stage 5.
 
+#### The first geometry graph (G1 with Merge and Copy to Points)
+
+This is the plan of what the user gets first. Part 1 of the order below is built: the graph with Shape and the modifiers
+(`ProceduralGeometryGraph`, `Assets/Nodes/Geometry*.json`). Merge and Copy to Points are not. The Core part is in:
+[geometry plan](geometry-plan.md).
+
+A Procedural Model opens like a texture or a material: as **Stack** or as **Nodes**, with the same switch, undo and "Expose
+as pin" (P1). Its graph has these nodes. All wires between them are of a new type, **Geometry**.
+
+| Node | Inputs | Values |
+| --- | --- | --- |
+| **Shape** | None | What the first card has today: one of 24 shapes, segments, size, caps, pivot |
+| **13 modifiers** (Twist to Solidify) | Geometry | As today. Each is its own node. Noise also shows its Octaves: without it, its Roughness does nothing |
+| **Merge** | Geometry 1 to 8; a new input appears when the last one is wired | None. The pivot is the first input's |
+| **Copy to Points** | Geometry, Points | Points from: *Geometry* or *Point Set* (then a name, and the Points input goes away), Along normals, Scale from and to, Rotation from and to, Seed |
+| **Geometry Result** | Geometry | None |
+
+Groups (Group and Keep in Core) get no nodes in this version.
+
+**In the stack,** a model of one line looks as it does today. Nodes that do not reach the result stay in the graph and are
+shown in Nodes only. A Merge or a Copy to Points is a card that names the steps it
+reads, as a card with two inputs does in a texture.
+
+| Limit | Value |
+| --- | --- |
+| Steps that reach the result | 64 (today 16 modifiers) |
+| Vertices and triangles | As today: 65,536 and 131,072, or 16,384 and 32,768 for a model that changes while playing. They hold for every step, so the error names the node |
+| Values that can be pins | Those of the modifiers, as today. Not those of Shape, and not yet those of Copy to Points |
+| Point Sets a Copy to Points can read | Those with a fixed number of points that stand still: a Procedural Model, an Engine Mesh that is not skinned, a spline |
+| A model with wired pins as a Point Set | Still refused, as today |
+
+| Error | Text |
+| --- | --- |
+| Nothing is wired to the result | Wire a geometry node to 'Geometry Result'. |
+| An input is empty | 'Copy to Points' needs a geometry in its 'Points' input. |
+| A circle | 'Bend' reads its own value: the geometry nodes are wired in a circle. |
+| Too many steps | The graph of a Procedural Model can have 64 nodes; it has 70. |
+| Too many vertices | 'Copy to Points' makes 81,920 vertices; a model that changes while playing can have 16,384. |
+| Unknown Point Set | 'Copy to Points' reads the Point Set 'Ring', which this effect does not have. |
+| Point Set that moves | 'Copy to Points' cannot read the Point Set 'Sparks': its points are particles, and their number changes. |
+| Point Set made from this model | 'Copy to Points' reads the Point Set 'Petals', which is made from this model. |
+
+**Sample: petals.** A Leaf with a Bend is copied to the points of a low open Cylinder, so that the petals stand outwards. Scale
+and rotation vary a little. A Sphere in the middle is merged in. The bend is a pin that opens the flower.
+
+**How it is built.** One evaluator and one packet, as now:
+
+- The graph becomes steps of the packet, one for each node. The converter makes them in one place; the preview uses the same.
+- `LbProceduralAdapter.h` asks the engine for a Point Set by name, beside the values it asks for now, and hands its points to
+  the plan. This is the only thing that engines add.
+- The converter does not know how many points an engine mesh has. So the packet will allow the number 0, which means "as many as
+  the Point Set has"; the adapter puts the number in before it creates the plan. The limits are then checked at load, and the
+  effect log names the node.
+- The saved recipe of a Procedural Model goes away, as it did for textures and materials. The same script converts projects.
+
+**Order of work:** (1) the graph replaces the recipe with the same geometry from every model, Shape and modifiers only; (2) Merge
+and Copy to Points from a geometry, with the sample; (3) points from a Point Set. Each lands alone.
+
+**Past assets:** 18 of them hold an edited Procedural Model, and step 1 changes them. 11 are among the 18 files of #114 and may be
+converted (P8). 7 are not: CpuMeshSurface, CpuPointAttributes, CpuPointSetField, CpuPointSetFieldTopology, CpuPointSetTopology,
+DirectRubberBand and FieldWebLines. The user allowed these 7 too (P8). No other past asset may change.
+
 ## 7. Considered and refused
 
 - **A new "Complex" node.** Already refused in #114.
@@ -399,7 +461,7 @@ in `CardGraph.OpensAsNodes`.
 Why: with nodes there can be a hundred values, and only exposed ones tell us what can change while playing.
 
 **Answered on 2026-12-20: (a).** An image node keeps its choice in the hidden parameter `exposed` (parameter ids with
-commas). The script exposes the values that have a wire. Procedural Models keep every pin until #192 makes them graphs.
+commas). The script exposes the values that have a wire. Procedural Models follow the same rule since they are graphs (#192).
 
 **P2. In the stack, are Multiply, Saturate and Invert cards or calculations?** They are cards today.
 
@@ -456,6 +518,27 @@ Why: the cost depends on how much of the screen is covered, which only the autho
 | (c) | Point Compute first (free movement), shapes later |
 
 Why: Merge and Copy to Points work with every shape of today, so they give the most new looks for the least work.
+
+**Answered on 2026-12-20: (a).** Merge and Copy to Points first, then Sweep, then Point Compute.
+
+**P8. May the script also convert the Procedural Models in the 18 past assets of #114, once?** (asked for step 1 of the first
+geometry graph)
+
+| | Option |
+| --- | --- |
+| **(a) recommended** | Yes, once, as for #114. The packages made from them must have the same bytes before and after |
+| (b) | No. Remove them from the test |
+
+Why: a second way to read a model, only for these files, would stay in the editor for ever.
+
+**Answered on 2026-12-20: yes.** Only these files and this change, and the packages made from them must have the same bytes before
+and after. The question said that all edited models are in these files. That was wrong: 11 of the files have one, and 7 more files
+with one are outside. Asked again the same day, the user answered **yes for those 7 too**, under the same condition. These 18 files
+are all past assets with an edited model. Any other file needs a new answer.
+
+**The condition changed the same day:** the bytes of these packages may change, as long as the intended shape comes out.
+Why: what counts is to move on to geometry graphs (SOP), and the modifiers get new ids. What must hold for all 18 files: the
+same geometry (equal LFGP packets, or an equal evaluated mesh where a packet differs) and the results in `expected.json`.
 
 **P7. After stage 2, what comes first?**
 

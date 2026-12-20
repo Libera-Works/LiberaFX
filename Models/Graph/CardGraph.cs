@@ -4,8 +4,8 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>
 /// #114: an owner whose graph has two displays, Stack (cards) and Nodes (the node canvas). Both show the same graph; which
-/// one opens is an editor setting of the owner, never part of the compiled data. Today the owners are Procedural Texture
-/// and Material; nothing here is about images.
+/// one opens is an editor setting of the owner, never part of the compiled data. The owners are Procedural Texture,
+/// Material and Model; nothing here is about images or geometry.
 /// </summary>
 public static class CardGraph
 {
@@ -14,7 +14,7 @@ public static class CardGraph
     public const string StackDisplay = "stack";
     public const string NodesDisplay = "nodes";
 
-    public static bool IsOwner(GraphNodeKind kind) => ProceduralPixelGraph.IsOwner(kind);
+    public static bool IsOwner(GraphNodeKind kind) => ProceduralGraph.IsOwner(kind);
 
     /// <summary>The display the owner opens with: the last one chosen on it, and Stack for a new node.</summary>
     public static bool OpensAsNodes(IReadOnlyList<NodeParameterSnapshot>? parameters) =>

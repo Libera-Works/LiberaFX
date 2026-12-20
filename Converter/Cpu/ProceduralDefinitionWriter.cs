@@ -38,10 +38,9 @@ internal static class ProceduralDefinitionWriter
     {
         bool Connected(ProceduralModifier m) => Enumerable.Range(0, 4).Any(block => incoming[node.Id]
             .Any(edge => edge.TargetPortId == ProceduralResourceSchema.Port(m.Id, block)));
-        var effective = recipe with { Modifiers = recipe.Modifiers.Select(m => m with { Values = Values(node, m.Id, m.Values) }).ToArray() };
-        ProceduralResourceSchema.Validate(effective, "ProceduralModel");
-        ProceduralResourceSchema.ValidateModelBudget(effective, recipe.Modifiers.Any(Connected));
-        return GeometryPlanWriter.Encode(GeometryPlanWriter.Chain(effective, Connected));
+        ProceduralResourceSchema.Validate(recipe, "ProceduralModel");
+        ProceduralResourceSchema.ValidateModelBudget(recipe, recipe.Modifiers.Any(Connected));
+        return GeometryPlanWriter.Encode(GeometryPlanWriter.Chain(recipe, Connected));
     }
 
     private static float[] Values(GraphNodeSnapshot node, Guid id, float[] defaults)

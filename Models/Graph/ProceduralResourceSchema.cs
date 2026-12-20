@@ -13,6 +13,8 @@ public sealed record ProceduralModifier
     public uint Flags { get; init; } = 1;
     public uint Count { get; init; } = 1;
     public uint Seed { get; init; } = 1;
+    /// <summary>One bit for each value that is a pin of the Model node ("Expose as pin").</summary>
+    [JsonIgnore] public uint Exposed { get; init; }
     public float[] Values { get; init; } = new float[16];
 }
 
@@ -291,69 +293,22 @@ public static class ProceduralResourceSchema
         _ => throw new ArgumentException($"Unknown Procedural Material preset '{id}'. Known: {string.Join(", ", MaterialPresets)}.")
     };
 
-    /// <summary>The recipe of a producer node: a Model's saved one, a Texture's or Material's read from its graph.</summary>
-    public static ProceduralRecipe ReadEffective(GraphNodeSnapshot node) =>
-        ReadEffective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters, node.ChildGraph);
-    public static ProceduralRecipe Read(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters,
-        GraphSnapshot? child)
-    {
-        if (ProceduralPixelGraph.IsOwner(definition.Kind))
-        {
-            var kind = Name(definition.Kind)!;
-            ProceduralPixelGraph.RejectRecipe(definition.Name, parameters);
-            var pixels = child is null ? Default(kind) : ProceduralPixelGraph.ToRecipe(definition.Kind, child, parameters);
-            Validate(pixels, kind);
-            return pixels;
-        }
-        var text = parameters?.FirstOrDefault(p => p.Id == "proceduralState")?.Value;
-        if (text is null || text.Value.ValueKind == JsonValueKind.String && string.IsNullOrEmpty(text.Value.GetString()))
-        {
-            return Default(Name(definition.Kind) ?? throw new InvalidDataException("Not a procedural producer."));
-        }
-        if (text.Value.ValueKind != JsonValueKind.String || text.Value.GetString()!.Length > MaximumRecipeCharacters)
-        {
-            throw new InvalidDataException("Invalid procedural recipe size or type.");
-        }
-        try
-        {
-            var recipe = JsonSerializer.Deserialize<ProceduralRecipe>(text.Value.GetString()!, JsonOptions)
-                ?? throw new InvalidDataException("Missing procedural recipe.");
-            Validate(recipe, Name(definition.Kind)!);
-            return recipe;
-        }
-        catch (JsonException error)
-        {
-            throw new InvalidDataException("Invalid procedural recipe JSON.", error);
-        }
-    }
+    /// <summary>The recipe of a producer, read from its graph (<paramref name="child"/>).</summary>
     public static ProceduralRecipe ReadEffective(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters,
         GraphSnapshot? child)
     {
-        var recipe = Read(definition, parameters, child);
-        if (ProceduralPixelGraph.IsOwner(definition.Kind)) return recipe;
-        float[] Merge(Guid id, float[] defaults)
-        {
-            var result = (float[])defaults.Clone();
-            for (var block = 0; block < result.Length / 4; ++block)
-            {
-                var saved = parameters?.SingleOrDefault(p => p.Id == Port(id, block));
-                if (saved is null) continue;
-                if (saved.Type != "vector4" || !NodeParameter.IsValidValue("vector4", saved.Value))
-                    throw new InvalidDataException("Invalid procedural default block.");
-                var components = saved.Value.EnumerateArray().ToArray();
-                for (var c = 0; c < 4; ++c)
-                {
-                    if (!components[c].TryGetSingle(out var value) || !float.IsFinite(value))
-                        throw new InvalidDataException("Procedural values must be finite Float32 numbers.");
-                    result[block * 4 + c] = value;
-                }
-            }
-            return result;
-        }
-        var effective = recipe with { Modifiers = recipe.Modifiers.Select(m => m with { Values = Merge(m.Id, m.Values) }).ToArray() };
-        Validate(effective, Name(definition.Kind)!);
-        return effective;
+        var kind = Name(definition.Kind) ?? throw new InvalidDataException("Not a procedural producer.");
+        ProceduralGraph.RejectRecipe(definition.Name, parameters);
+        var recipe = child is null ? Default(kind)
+            : ProceduralGraph.IsModel(definition.Kind) ? ProceduralGeometryGraph.ToRecipe(child)
+            : ProceduralPixelGraph.ToRecipe(definition.Kind, child, parameters);
+        Validate(recipe, kind);
+        return recipe;
     }
+
+    public static ProceduralRecipe ReadEffective(GraphNodeSnapshot node) =>
+        ReadEffective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters, node.ChildGraph);
+
     /// <summary>The most stages a Procedural Texture or Material can have.</summary>
     public const int MaximumOperations = 32;
 
@@ -362,7 +317,7 @@ public static class ProceduralResourceSchema
         static bool Finite(float[]? values, int count) => values is not null && values.Length == count &&
             values.All(x => float.IsFinite(x) && Math.Abs(x) <= 1000000);
         if (r.Version != 1 || r.Modifiers is null || r.Operations is null || !Finite(r.Size, 3) ||
-            !Finite(r.Pivot, 3) || r.Modifiers.Length > 16 || r.Operations.Length > MaximumOperations ||
+            !Finite(r.Pivot, 3) || r.Modifiers.Length >= ProceduralGeometryGraph.MaximumNodes || r.Operations.Length > MaximumOperations ||
             r.Shape is < 0 or >= 24 || r.SegmentsU is < 1 or > 256 || r.SegmentsV is < 1 or > 128 ||
             r.Size.Any(x => x < 0 || x > 10000) || !float.IsFinite(r.InnerRadius) || r.InnerRadius is < 0 or > 1 ||
             !float.IsFinite(r.SweepDegrees) || r.SweepDegrees is <= 0 or > 360 ||
@@ -523,7 +478,11 @@ public static class ProceduralResourceSchema
     /// <summary>Whether a value of an image node is a pin of its Procedural Texture or Material: only if the user exposed it.</summary>
     public static bool IsOuterPin(ProceduralPixelOperation op, int index) => CanExpose(op.Kind, index) && (op.Exposed >> index & 1) != 0;
 
-    /// <summary>A producer with the pins of its stages. A Texture's and Material's come from their graph (<paramref name="child"/>).</summary>
+    /// <summary>Whether a value of a modifier is a pin of its Procedural Model: only if the user exposed it.</summary>
+    public static bool IsOuterPin(ProceduralModifier modifier, int index) =>
+        ModelParameterName(modifier.Kind, index) is not null && (modifier.Exposed >> index & 1) != 0;
+
+    /// <summary>A producer with the pins of its stages. They come from its graph (<paramref name="child"/>).</summary>
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters,
         GraphSnapshot? child) => EffectiveCore(definition, parameters, child, scalarPins: true);
 
@@ -537,11 +496,9 @@ public static class ProceduralResourceSchema
         {
             return definition;
         }
-        var recipe = child is not null && ProceduralPixelGraph.IsOwner(definition.Kind)
-            ? new ProceduralRecipe { Operations = ProceduralPixelGraph.PinOperations(child).ToArray() }
-            : Read(definition, parameters, child);
-        // A Model keeps wired blocks' values in hidden parameters of its own; an image node keeps its values itself.
-        var blockValues = !scalarPins || !ProceduralPixelGraph.IsOwner(definition.Kind);
+        var recipe = child is null ? Default(Name(definition.Kind)!)
+            : ProceduralGraph.IsModel(definition.Kind) ? new ProceduralRecipe { Modifiers = ProceduralGeometryGraph.PinModifiers(child).ToArray() }
+            : new ProceduralRecipe { Operations = ProceduralPixelGraph.PinOperations(child).ToArray() };
         var ports = (definition.InputPorts ?? []).ToList();
         if (Name(definition.Kind) == "ProceduralMaterial")
         {
@@ -569,7 +526,7 @@ public static class ProceduralResourceSchema
                 if (slotNames.Length == 0) continue;
                 var key = Port(id, block);
                 var fullName = $"{label} · {string.Join(" / ", slotNames)}";
-                if (blockValues) values.Add(new NodeParameterDefinition(key, fullName, "vector4", JsonSerializer.SerializeToElement(data.Skip(block * 4).Take(4))) { Hidden = true });
+                if (!scalarPins) values.Add(new NodeParameterDefinition(key, fullName, "vector4", JsonSerializer.SerializeToElement(data.Skip(block * 4).Take(4))) { Hidden = true });
                 if (scalarPins)
                 {
                     for (var c = 0; c < 4; ++c)
@@ -595,7 +552,7 @@ public static class ProceduralResourceSchema
         {
             var label = string.IsNullOrWhiteSpace(modifier.Name) ? ModifierNames[modifier.Kind] : modifier.Name.Trim();
             Add(modifier.Id, modifier.Values, $"{index + 1}. {label}",
-                j => ModelParameterName((int)modifier.Kind, j), (modifier.Flags & 2) != 0 ? 4 : 3);
+                j => ModelParameterName(modifier.Kind, j), (modifier.Flags & 2) != 0 ? 4 : 3, j => IsOuterPin(modifier, j));
         }
         foreach (var (op, index) in recipe.Operations.Select((op, i) => (op, i)))
         {

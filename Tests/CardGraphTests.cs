@@ -21,6 +21,7 @@ internal static class CardGraphTests
         Layout();
         Switching();
         Screen();
+        Models();
         Copies();
         Console.WriteLine("Card graphs passed: cards and chips, the Stack / Nodes switch with undo, pictures, edits in both, copies.");
     }
@@ -208,6 +209,41 @@ internal static class CardGraphTests
             graph.NavigateBack();
             Pump(window, () => graph.IsCardGraph);
             Require(graph.IsCardGraph, "Back must show the display that was open before.");
+        }
+        finally { window.Close(); }
+    }
+
+    // #192: a Procedural Model of the Attribute Graph opens as Nodes too, with a picture of the mesh on every node.
+    private static void Models()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        Require(graph.EnterLayer(GraphLayer.Attribute), "The Attribute Graph opens.");
+        var model = graph.CreateNode(new("ProceduralModel"), 0, 0);
+        graph.ApplyProceduralRecipe(model, new ProceduralRecipe { Shape = 8, Size = [1, 3, 1], Modifiers = [ProceduralGeometryGraph.CreateModifier(0), ProceduralGeometryGraph.CreateModifier(5)] });
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Content = view, Width = 1300, Height = 900 };
+        window.Show();
+        try
+        {
+            graph.OpenCardDisplay(graph.GetNode(model.Id), true);
+            Require(graph is { IsCardGraph: true, CurrentLayer: GraphLayer.Effect } && graph.Nodes.Count == 4, $"The model's own graph is an ordinary canvas: {graph.IsCardGraph} {graph.CurrentLayer} {graph.Nodes.Count} {string.Join(',', graph.GraphPath)}.");
+            Pump(window, () => graph.Nodes.All(node => node.Picture is not null));
+            Require(graph.Nodes.All(node => node is { Picture: not null, HasPictureProblem: false }), "Every geometry node must show its mesh: " +
+                string.Join("; ", graph.Nodes.Select(node => node.PictureProblem)));
+            if (Environment.GetEnvironmentVariable("LIBERAFX_PROCEDURAL_UI_PROOF") is { Length: > 0 } capture)
+            {
+                Directory.CreateDirectory(capture);
+                using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(1300, 900));
+                bitmap.Render(view);
+                bitmap.Save(Path.Combine(capture, "model-nodes.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            }
+            var bend = graph.CreateNode(new("GeometryBend"), 300, 600);
+            Pump(window, () => bend.HasPictureProblem);
+            Require(bend.PictureProblem.Contains("needs a geometry", StringComparison.Ordinal), "A node without a wire says what it needs.");
+            var twist = graph.Nodes.Single(node => node.BaseDefinition.Kind.Value == "GeometryTwist");
+            graph.SetPinExposed(twist, "angle", true);
+            var snapshot = GraphLayers.Find(graph.CreateSnapshot(), GraphLayer.Attribute)!.ChildGraph!.Nodes.Single(node => node.Id == model.Id);
+            Require(ProceduralResourceSchema.ReadEffective(snapshot).Modifiers is [{ Exposed: 1 }, { Exposed: 0 }], "The unwired node is kept and not in the model; the angle is a pin.");
         }
         finally { window.Close(); }
     }

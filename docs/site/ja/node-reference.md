@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 455 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 470 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (13)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
-  - [プロシージャル (54)](#family-group-procedural)
+  - [プロシージャル (69)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (44)](#standard-modules)
@@ -2443,7 +2443,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2454,7 +2454,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Color`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2465,7 +2465,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2476,7 +2476,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Int32`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2487,7 +2487,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Matrix`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="node-groupinputsignal"></span>
 #### Group 入力 (Signal)
@@ -2496,7 +2496,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="node-groupinputvector2"></span>
 #### Group 入力 (Vector2)
@@ -2505,7 +2505,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX2`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2516,7 +2516,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2527,7 +2527,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2538,7 +2538,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2549,7 +2549,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Color`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2560,7 +2560,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2571,7 +2571,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Int32`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2582,7 +2582,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="node-groupoutputsignal"></span>
 #### Group 出力 (Signal)
@@ -2591,7 +2591,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="node-groupoutputvector2"></span>
 #### Group 出力 (Vector2)
@@ -2600,7 +2600,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX2`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2611,7 +2611,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2622,7 +2622,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -4331,7 +4331,7 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Name `name` (`string`): `"Var"`
 
@@ -4342,7 +4342,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 - **設定と既定値:**
   - Name `name` (`string`): `""`
 
@@ -4353,7 +4353,7 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、Procedural Texture、Procedural Material、Procedural Model
 
 <span id="family-group-noise"></span>
 ### ノイズ
@@ -4671,13 +4671,305 @@ title: 標準ノード図鑑
 <span id="family-group-procedural"></span>
 ### プロシージャル
 
+<span id="node-geometryarray"></span>
+#### 並べる
+
+`GeometryArray` — 直線または円形にメッシュを複数複製して並べます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 軸 `axis` (`string`): `"Y"`
+  - 回数 `count` (`int`): `1`
+  - 円形に並べる `radial` (`bool`): `false`
+  - 移動 X `translateX` (`float`): `0`
+  - 移動 Y `translateY` (`float`): `0`
+  - 移動 Z `translateZ` (`float`): `0`
+  - 回転 X `rotateX` (`float`): `0`
+  - 回転 Y `rotateY` (`float`): `0`
+  - 回転 Z `rotateZ` (`float`): `0`
+  - 拡大 X `scaleX` (`float`): `1`
+  - 拡大 Y `scaleY` (`float`): `1`
+  - 拡大 Z `scaleZ` (`float`): `1`
+  - 半径 `radius` (`float`): `0`
+  - 開き角度 `sweep` (`float`): `0`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrybend"></span>
+#### 曲げる
+
+`GeometryBend` — 指定軸に沿ってメッシュを滑らかに曲げます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 軸 `axis` (`string`): `"Y"`
+  - 角度 `angle` (`float`): `0`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometryinflate"></span>
+#### 膨らませる
+
+`GeometryInflate` — 法線方向に頂点を押し出して膨らませます（負値で収縮）。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 距離 `distance` (`float`): `0`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrymirror"></span>
+#### ミラー
+
+`GeometryMirror` — 指定軸を基準にメッシュを反転コピーします。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 軸 `axis` (`string`): `"Y"`
+  - 元の形も残す `keepOriginal` (`bool`): `true`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrynoise"></span>
+#### ゆらぎ
+
+`GeometryNoise` — 頂点位置にランダムなゆらぎ（ノイズ変位）を加えます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 軸 `axis` (`string`): `"Y"`
+  - 重ねる回数（1～8） `count` (`int`): `1`
+  - シード `seed` (`int`): `1`
+  - 振幅 `amplitude` (`float`): `0.1`
+  - 周波数 `frequency` (`float`): `2`
+  - 位相 `phase` (`float`): `0`
+  - 速度 `speed` (`float`): `1`
+  - 粗さ `roughness` (`float`): `0.5`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometryresult"></span>
+#### 結果
+
+`GeometryResult` — 完成したモデルです。ジオメトリをつなぎます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** なし
+- **使える場所:** Procedural Model
+
+<span id="node-geometryround"></span>
+#### 丸める
+
+`GeometryRound` — 頂点を球面方向に寄せて形状を丸めます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 混合率 `blend` (`float`): `0.5`
+  - 半径 `radius` (`float`): `0.5`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometryshape"></span>
+#### 基本形状
+
+`GeometryShape` — 基本メッシュの形状・分割数・サイズ・ピボットを設定します。
+
+- **入力:** なし
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 基本形状 `shape` (`string`): `"Plane"`
+  - U 分割数 `segmentsU` (`int`): `32`
+  - V 分割数 `segmentsV` (`int`): `8`
+  - サイズ `size` (`vector3`): `[1, 1, 1]`
+  - 内径の比率 `innerRadius` (`float`): `0.6`
+  - 開き角度 `sweepDegrees` (`float`): `360`
+  - 巻き数 `turns` (`float`): `2`
+  - 管の半径 `tubeRadius` (`float`): `0.1`
+  - 端を閉じる `capped` (`bool`): `true`
+  - ピボット `pivotMode` (`string`): `"Center"`
+  - ピボットの位置 `pivot` (`vector3`): `[0, 0, 0]`
+  - 元形状の頂点番号 `pivotVertex` (`int`): `0`
+
+<span id="node-geometrysolidify"></span>
+#### 厚みをつける
+
+`GeometrySolidify` — 面に厚みを付けて立体化します。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 厚み `thickness` (`float`): `0.05`
+  - 内外の配分 `offset` (`float`): `0`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrysubdivide"></span>
+#### 細かくする
+
+`GeometrySubdivide` — ポリゴンを細分化して滑らかな変形に備えます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 回数 `count` (`int`): `1`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometryswirl"></span>
+#### 渦巻き
+
+`GeometrySwirl` — 中心からの距離に応じて渦を巻くように回転させます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 軸 `axis` (`string`): `"Y"`
+  - 角度 `angle` (`float`): `0`
+  - 半径 `radius` (`float`): `0`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrytaper"></span>
+#### 先細り
+
+`GeometryTaper` — 先端に向かって太さ・スケールを先細り（または拡大）させます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 軸 `axis` (`string`): `"Y"`
+  - 先端の倍率 `endScale` (`float`): `1`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrytransform"></span>
+#### 移動・回転・拡大
+
+`GeometryTransform` — メッシュ全体を平行移動・回転・拡大縮小します。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 移動 X `translateX` (`float`): `0`
+  - 移動 Y `translateY` (`float`): `0`
+  - 移動 Z `translateZ` (`float`): `0`
+  - 回転 X `rotateX` (`float`): `0`
+  - 回転 Y `rotateY` (`float`): `0`
+  - 回転 Z `rotateZ` (`float`): `0`
+  - 拡大 X `scaleX` (`float`): `1`
+  - 拡大 Y `scaleY` (`float`): `1`
+  - 拡大 Z `scaleZ` (`float`): `1`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrytwist"></span>
+#### ねじる
+
+`GeometryTwist` — 指定軸の周りに頂点をねじって螺旋状の変形を加えます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 軸 `axis` (`string`): `"Y"`
+  - 角度 `angle` (`float`): `0`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrywave"></span>
+#### 波うち
+
+`GeometryWave` — 正弦波で頂点を波打たせます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 有効 `enabled` (`bool`): `true`
+  - 値のアニメーションを許可 `animated` (`bool`): `false`
+  - 軸 `axis` (`string`): `"Y"`
+  - 振幅 `amplitude` (`float`): `0.1`
+  - 周波数 `frequency` (`float`): `2`
+  - 位相 `phase` (`float`): `0`
+  - 速度 `speed` (`float`): `1`
+  - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
+  - 中心 X `centerX` (`float`): `0`
+  - 中心 Y `centerY` (`float`): `0`
+  - 中心 Z `centerZ` (`float`): `0`
+
 <span id="node-imageadd"></span>
 #### 加算
 
 `ImageAdd` — 2 つの入力を加算します（A + B）。
 
 - **入力:** 入力 A `a`: `FloatX4`, 入力 B `b`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagealphamask"></span>
@@ -4686,7 +4978,7 @@ title: 標準ノード図鑑
 `ImageAlphaMask` — RGB の色に別のアルファマスクを適用します。
 
 - **入力:** 入力 A `color`: `FloatX4`, 入力 B `mask`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagecamerafade"></span>
@@ -4695,7 +4987,7 @@ title: 標準ノード図鑑
 `ImageCameraFade` — カメラからフェードの開始より近いと 0、フェードの長さをかけて 1 になります。アルファに掛けると、カメラにぶつかる前に粒が消えます。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - フェードの開始 (m) `fadeStart` (`float`): `0.2`
@@ -4707,7 +4999,7 @@ title: 標準ノード図鑑
 `ImageCellEdges` — セルの境界線（亀裂・網目）を抽出します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 周波数 U `frequencyU` (`float`): `8`
@@ -4722,7 +5014,7 @@ title: 標準ノード図鑑
 `ImageCellular` — 細胞状・ボロノイ風のセルパターンを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 周波数 U `frequencyU` (`float`): `8`
@@ -4737,7 +5029,7 @@ title: 標準ノード図鑑
 `ImageChannel` — RGBA から指定チャンネル（R/G/B/A）を取り出します。
 
 - **入力:** 入力 A `a`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 取り出す成分 `channel` (`int`): `0`
@@ -4748,7 +5040,7 @@ title: 標準ノード図鑑
 `ImageChecker` — 格子状（市松模様）のパターンを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 繰り返し U `repeatU` (`float`): `8`
@@ -4760,7 +5052,7 @@ title: 標準ノード図鑑
 `ImageColorRamp` — グレースケール値に色のグラデーションを割り当てます。
 
 - **入力:** 入力 A `a`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 開始色 赤 `startRed` (`float`): `0`
@@ -4780,7 +5072,7 @@ title: 標準ノード図鑑
 `ImageComposeVector2` — 2 つの数値から Vector2 を組み立てます。
 
 - **入力:** X（U） `x`: `FloatX4`, Y（V） `y`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagecomposevector3"></span>
@@ -4789,7 +5081,7 @@ title: 標準ノード図鑑
 `ImageComposeVector3` — 3 つの数値から Vector3 を組み立てます。
 
 - **入力:** X（U） `x`: `FloatX4`, Y（V） `y`: `FloatX4`, Z（B） `z`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagecomposevector4"></span>
@@ -4798,7 +5090,7 @@ title: 標準ノード図鑑
 `ImageComposeVector4` — 4 つの数値から Vector4 を組み立てます。
 
 - **入力:** X（U） `x`: `FloatX4`, Y（V） `y`: `FloatX4`, Z（B） `z`: `FloatX4`, W（A） `w`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imageconstant"></span>
@@ -4807,7 +5099,7 @@ title: 標準ノード図鑑
 `ImageConstant` — 固定の色・数値を生成します。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 赤 `red` (`float`): `1`
@@ -4821,7 +5113,7 @@ title: 標準ノード図鑑
 `ImageCurl` — 渦を巻くようなカールノイズパターンを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 周波数 U `frequencyU` (`float`): `8`
@@ -4836,7 +5128,7 @@ title: 標準ノード図鑑
 `ImageDepthFade` — ピクセルのすぐ後ろにシーンがある所で 0、フェードの距離で 1 になります。アルファに掛けると、煙が地面と交わる線がぼけます。シーンの深度を読めないエンジンでは 1 です。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - フェードの距離 (m) `fadeDistance` (`float`): `0.5`
@@ -4847,7 +5139,7 @@ title: 標準ノード図鑑
 `ImageDistortionRing` — 衝撃波リングの屈折オフセットを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 半径 `radius` (`float`): `0.65`
@@ -4860,7 +5152,7 @@ title: 標準ノード図鑑
 `ImageFlipbookUV` — 連番スプライトシート用のセル UV を計算します。
 
 - **入力:** UV `uv`: `FloatX4`, 位相（フレーム） `phase`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - 列数 `columns` (`int`): `1`
@@ -4874,7 +5166,7 @@ title: 標準ノード図鑑
 `ImageFractal` — 複数オクターブを重ねたフラクタルノイズを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 周波数 U `frequencyU` (`float`): `8`
@@ -4891,7 +5183,7 @@ title: 標準ノード図鑑
 `ImageGradientNoise` — パーリン風の自然なグラディエントノイズを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 周波数 U `frequencyU` (`float`): `8`
@@ -4906,7 +5198,7 @@ title: 標準ノード図鑑
 `ImageInvert` — 値を反転します（1 - A）。
 
 - **入力:** 入力 A `a`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagelerp"></span>
@@ -4915,7 +5207,7 @@ title: 標準ノード図鑑
 `ImageLerp` — 補間率に応じて A と B を線形補間します。
 
 - **入力:** 入力 A `a`: `FloatX4`, 入力 B `b`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 混合率 `blend` (`float`): `0.5`
@@ -4926,12 +5218,12 @@ title: 標準ノード図鑑
 `ImageLinear` — 一方向の線形グラデーションを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 方向 U `directionU` (`float`): `1`
   - 方向 V `directionV` (`float`): `0`
-  - 内外の配分 `offset` (`float`): `0`
+  - オフセット `offset` (`float`): `0`
 
 <span id="node-imagelodfade"></span>
 #### LOD フェード
@@ -4939,7 +5231,7 @@ title: 標準ノード図鑑
 `ImageLodFade` — この描画の LOD の切り替わりを、描かれる視点ごとに 3 つのチャンネルで返します。フェード（1 で完全に表示。現れるときは 0 から上がり、消えるときは 0 へ下がる）、進み（切り替えの間に 0 から 1。それ以外は 1）、向き（+1 現れる、-1 消える、0 切り替えなし）。チャンネル で 1 つ取り出し、フェードをアルファに掛けます。マテリアルがこれを読む描画は、LOD 設定の切り替え時間のあいだ描かれ続けます。プレビューでは 1、1、0 です。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 
 <span id="node-imagemax"></span>
@@ -4948,7 +5240,7 @@ title: 標準ノード図鑑
 `ImageMax` — 2 つの入力の大きい方を選びます。
 
 - **入力:** 入力 A `a`: `FloatX4`, 入力 B `b`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagemin"></span>
@@ -4957,7 +5249,7 @@ title: 標準ノード図鑑
 `ImageMin` — 2 つの入力の小さい方を選びます。
 
 - **入力:** 入力 A `a`: `FloatX4`, 入力 B `b`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagemultiply"></span>
@@ -4966,7 +5258,7 @@ title: 標準ノード図鑑
 `ImageMultiply` — 2 つの入力を乗算します（A × B）。
 
 - **入力:** 入力 A `a`: `FloatX4`, 入力 B `b`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagenormalmap"></span>
@@ -4975,7 +5267,7 @@ title: 標準ノード図鑑
 `ImageNormalMap` — 高さ情報から法線マップ（ノーマルマップ）を生成します。
 
 - **入力:** 入力 A `height`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 強度 `strength` (`float`): `2`
@@ -4988,7 +5280,7 @@ title: 標準ノード図鑑
 `ImageOutput` — 最終出力としてカラーとアルファをまとめます。
 
 - **入力:** 入力 A `a`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imageparticleage"></span>
@@ -4997,16 +5289,16 @@ title: 標準ノード図鑑
 `ImageParticleAge` — パーティクルの経過時間（秒）を取得します。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 
 <span id="node-imageparticlecolor"></span>
 #### パーティクルカラー
 
-`ImageParticleColor` — パーティクルの頂点カラーを取得します。
+`ImageParticleColor` — この描画が Render Graph を通ったあとの色です。Render Graph で変えなければ、パーティクル自身の色になります。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 
 <span id="node-imageparticlelife"></span>
@@ -5015,7 +5307,7 @@ title: 標準ノード図鑑
 `ImageParticleLife` — パーティクルの寿命（秒）を取得します。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 
 <span id="node-imageparticlenormalizedage"></span>
@@ -5024,7 +5316,7 @@ title: 標準ノード図鑑
 `ImageParticleNormalizedAge` — パーティクルの正規化寿命（0〜1）を取得します。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 
 <span id="node-imageparticleparam"></span>
@@ -5033,7 +5325,7 @@ title: 標準ノード図鑑
 `ImageParticleParam` — パーティクルのカスタムパラメータを取得します。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - パラメーター名 `parameterName` (`string`): `"Parameter"`
@@ -5045,7 +5337,7 @@ title: 標準ノード図鑑
 `ImageParticleSeed` — パーティクルごとの固有ランダムシードを取得します。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 
 <span id="node-imagepower"></span>
@@ -5054,7 +5346,7 @@ title: 標準ノード図鑑
 `ImagePower` — 入力 A を B 乗してコントラストを調整します。
 
 - **入力:** 入力 A `a`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 指数 `power` (`float`): `2`
@@ -5065,7 +5357,7 @@ title: 標準ノード図鑑
 `ImageRadial` — 中心から外側へ広がる放射グラデーションを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 中心 U `centerU` (`float`): `0.5`
@@ -5082,14 +5374,14 @@ title: 標準ノード図鑑
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - R・G・B・A を個別に割り当てる (レンダーターゲット用) `channels` (`bool`): `false`
-  - R component `rComponent` (`int`): `0`
-  - R constant `rConstant` (`float`): `0`
-  - G component `gComponent` (`int`): `1`
-  - G constant `gConstant` (`float`): `0`
-  - B component `bComponent` (`int`): `2`
-  - B constant `bConstant` (`float`): `0`
-  - A component `aComponent` (`int`): `3`
-  - A constant `aConstant` (`float`): `0`
+  - R：使う成分（0 = X/R 〜 3 = W/A） `rComponent` (`int`): `0`
+  - R：線がないときの値 `rConstant` (`float`): `0`
+  - G：使う成分（0 = X/R 〜 3 = W/A） `gComponent` (`int`): `1`
+  - G：線がないときの値 `gConstant` (`float`): `0`
+  - B：使う成分（0 = X/R 〜 3 = W/A） `bComponent` (`int`): `2`
+  - B：線がないときの値 `bConstant` (`float`): `0`
+  - A：使う成分（0 = X/R 〜 3 = W/A） `aComponent` (`int`): `3`
+  - A：線がないときの値 `aConstant` (`float`): `0`
 
 <span id="node-imageridged"></span>
 #### リッジ
@@ -5097,7 +5389,7 @@ title: 標準ノード図鑑
 `ImageRidged` — 鋭い尾根（稲妻・炎の筋）を持つリッジノイズを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 周波数 U `frequencyU` (`float`): `8`
@@ -5114,7 +5406,7 @@ title: 標準ノード図鑑
 `ImageRing` — 中心と半径・太さを指定したリングマスクを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 中心 U `centerU` (`float`): `0.5`
@@ -5129,7 +5421,7 @@ title: 標準ノード図鑑
 `ImageSaturate` — 値を 0〜1 の範囲にクランプします。
 
 - **入力:** 入力 A `a`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagesmoothstep"></span>
@@ -5138,7 +5430,7 @@ title: 標準ノード図鑑
 `ImageSmoothstep` — 滑らかな S 字カーブで 0〜1 にしきい値補間します。
 
 - **入力:** 入力 A `a`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 下限 `lower` (`float`): `0`
@@ -5150,7 +5442,7 @@ title: 標準ノード図鑑
 `ImageSpriteFlipbook` — スプライトの現在セルと次セルをブレンドして取得します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - テクスチャスロット（0～3） `textureSlot` (`int`): `0`
@@ -5161,7 +5453,7 @@ title: 標準ノード図鑑
 `ImageSpriteFlipbookUV` — スプライトのセル UV を取得します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - セル `spriteCell` (`int`): `0`
@@ -5172,7 +5464,7 @@ title: 標準ノード図鑑
 `ImageSpriteTime` — スプライトの再生位相やブレンド値を取得します。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - 値 `spriteValue` (`int`): `0`
@@ -5183,7 +5475,7 @@ title: 標準ノード図鑑
 `ImageStripes` — 一定間隔の縞模様パターンを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 周波数 U `frequencyU` (`float`): `8`
@@ -5196,7 +5488,7 @@ title: 標準ノード図鑑
 `ImageSubtract` — 入力 A から入力 B を減算します（A - B）。
 
 - **入力:** 入力 A `a`: `FloatX4`, 入力 B `b`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagetexturesample"></span>
@@ -5205,7 +5497,7 @@ title: 標準ノード図鑑
 `ImageTextureSample` — 外部または接続されたテクスチャスロットを参照します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - テクスチャスロット（0～3） `textureSlot` (`int`): `0`
@@ -5216,7 +5508,7 @@ title: 標準ノード図鑑
 `ImageTime` — エフェクトの経過時間（秒）を出力します。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagetransformuv"></span>
@@ -5225,7 +5517,7 @@ title: 標準ノード図鑑
 `ImageTransformUV` — UV 座標を移動・回転・拡大縮小します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - U 倍率 `scaleU` (`float`): `1`
@@ -5242,7 +5534,7 @@ title: 標準ノード図鑑
 `ImageUV` — 0〜1 のテクスチャ座標（UV）を生成します。
 
 - **入力:** なし
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagevaluenoise"></span>
@@ -5251,7 +5543,7 @@ title: 標準ノード図鑑
 `ImageValueNoise` — 滑らかな値のノイズパターンを生成します。
 
 - **入力:** UV `uv`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 周波数 U `frequencyU` (`float`): `8`
@@ -5265,8 +5557,8 @@ title: 標準ノード図鑑
 
 `ImageWarpUV` — 別の入力値で UV 座標をゆがませます（ディストーション）。
 
-- **入力:** UV `uv`: `FloatX4`, 内外の配分 `offset`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX4`, オフセット `offset`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 振幅 `amplitude` (`float`): `0.1`

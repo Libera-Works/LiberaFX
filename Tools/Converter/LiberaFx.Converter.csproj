@@ -205,6 +205,9 @@
     <Compile Include="..\..\Models\Graph\CardGraph.cs" Link="Models\CardGraph.cs" />
     <Compile Include="..\..\Models\Graph\ProceduralPixelGraph.cs" Link="Models\ProceduralPixelGraph.cs" />
     <Compile Include="..\..\Models\Graph\ImageNodeCatalog.cs" Link="Models\ImageNodeCatalog.cs" />
+    <Compile Include="..\..\Models\Graph\ProceduralGraph.cs" Link="Models\ProceduralGraph.cs" />
+    <Compile Include="..\..\Models\Graph\GeometryNodeCatalog.cs" Link="Models\GeometryNodeCatalog.cs" />
+    <Compile Include="..\..\Models\Graph\ProceduralGeometryGraph.cs" Link="Models\ProceduralGeometryGraph.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralProgramBindings.cs" Link="Services\ProceduralProgramBindings.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralLowering.cs" Link="Services\ProceduralLowering.cs" />
     <Compile Include="..\..\Converter\Cpu\ProceduralDefinitionWriter.cs" Link="Services\ProceduralDefinitionWriter.cs" />

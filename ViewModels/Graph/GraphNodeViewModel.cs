@@ -69,7 +69,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public IReadOnlyList<GroupInstanceValue>? GroupOverrides { get; private set; }
     public GroupAssetReference? GroupAsset { get; private set; }
     // A Procedural Texture or Material opens as Stack or Nodes (CardGraph), not as a group.
-    public bool IsGraphGroup => ChildGraph is not null && !ProceduralPixelGraph.IsOwner(BaseDefinition.Kind);
+    public bool IsGraphGroup => ChildGraph is not null && !ProceduralGraph.IsOwner(BaseDefinition.Kind);
     public bool IsSpawnableGroup => Definition.Kind == GraphNodeKind.SpawnableGroup;
     /// <summary>#180: an Effect node (a Spawnable Group that plays another .lfxproj); null for any other node.</summary>
     public EffectNodeSchema.Link? EffectLink => IsSpawnableGroup ? EffectNodeSchema.TryParse(
@@ -161,8 +161,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value);
     public IBrush UnknownNodeBrush => ThemeSettingsService.EditorBrush("GraphSignal");
     public bool IsGpuParticle => GpuParticleEditorService.IsGpu(Definition.Kind);
-    /// <summary>#114: an image node shows a small picture of its result; Image Result shows the whole picture.</summary>
-    public bool HasPicture => !IsUnknownNode && (BaseDefinition.PixelOperator is not null || ProceduralPixelGraph.IsResult(BaseDefinition.Kind));
+    /// <summary>An image or geometry node shows a small picture of its result; the Result node shows the whole one (#114, #192).</summary>
+    public bool HasPicture => !IsUnknownNode && (BaseDefinition.PixelOperator is not null || BaseDefinition.GeometryOperator is not null ||
+        ProceduralGraph.IsResult(BaseDefinition.Kind));
     private IImage? _picture;
     private string _pictureProblem = "";
     public IImage? Picture => _picture;
@@ -717,7 +718,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         _signalKeys = signalKeys;
         ChildGraph = definition.Kind == GraphNodeKind.GraphGroup || definition.Kind == GraphNodeKind.SpawnableGroup ||
             (CpuParticleSchema.HasChild(definition.Kind) || GpuParticleEditorService.IsGpu(definition.Kind))
-            ? childGraph ?? (ProceduralPixelGraph.IsOwner(definition.Kind) ? ProceduralPixelGraph.CreateDefault(definition.Kind, Id) :
+            ? childGraph ?? (ProceduralGraph.IsOwner(definition.Kind) ? ProceduralGraph.CreateDefault(definition.Kind, Id) :
                 CpuParticleSchema.HasChild(definition.Kind) ? CpuParticleSchema.CreateChild(definition.Kind) :
                 definition.Kind == GraphNodeKind.SpawnableGroup ? GraphDefaults.CreateEffect() : new GraphSnapshot([], [])) : null;
         if (ParticleEmission.IsContainer(definition.Kind))

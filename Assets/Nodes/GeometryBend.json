@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89200000002",
+  "namespace": "LiberaFx",
+  "kind": "GeometryBend",
+  "name": "Geometry Bend",
+  "displayNameKey": "Procedural.Modifier.Bend",
+  "descriptionKey": "Procedural.ModifierDesc.Bend",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/Bend",
+  "inputPorts": [
+    {"id": "geometry", "name": "Geometry", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": [
+    {"id": "enabled", "name": "Enabled", "displayNameKey": "Procedural.Enabled", "type": "bool", "defaultValue": true},
+    {"id": "animated", "name": "Animate values", "displayNameKey": "Procedural.Animated", "type": "bool", "defaultValue": false},
+    {"id": "axis", "name": "Axis", "displayNameKey": "Procedural.Axis", "type": "string", "defaultValue": "Y", "editor": {"kind": "choices", "choices": [{"value": "X", "name": "X"}, {"value": "Y", "name": "Y"}, {"value": "Z", "name": "Z"}]}},
+    {"id": "angle", "name": "Angle", "displayNameKey": "Procedural.Parameter.Angle", "type": "float", "defaultValue": 0},
+    {"id": "customPivot", "name": "Use custom modifier center", "displayNameKey": "Procedural.CustomPivot", "type": "bool", "defaultValue": false},
+    {"id": "centerX", "name": "Center X", "displayNameKey": "Procedural.Parameter.CenterX", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},
+    {"id": "centerY", "name": "Center Y", "displayNameKey": "Procedural.Parameter.CenterY", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},
+    {"id": "centerZ", "name": "Center Z", "displayNameKey": "Procedural.Parameter.CenterZ", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}}
+  ]
+}

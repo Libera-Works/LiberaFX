@@ -19,14 +19,5 @@
       "portType": "Model"
     }
   ],
-  "parameters": [
-    {
-      "id": "proceduralState",
-      "name": "Flow",
-      "displayNameKey": "Procedural.Flow",
-      "type": "proceduralState",
-      "hidden": true,
-      "defaultValue": ""
-    }
-  ]
+  "parameters": []
 }

@@ -104,7 +104,7 @@ public sealed record GraphNodeDefinition(
     public static IReadOnlyDictionary<GraphNodeKind, GraphNodeDefinition> ByKind =>
         KindIndexes.GetValue(All, static definitions => definitions.ToDictionary(d => d.Kind));
     public static GraphNodeDefinition? Find(GraphNodeKind kind) => ByKind.GetValueOrDefault(kind);
-    private static readonly Dictionary<Guid, string> BuiltInIds = ImageNodeCatalog.WithBuiltInIds(CpuParticleNodeCatalog.WithBuiltInIds(QuaternionRandomNodeCatalog.WithBuiltInIds(new()
+    private static readonly Dictionary<Guid, string> BuiltInIds = GeometryNodeCatalog.WithBuiltInIds(ImageNodeCatalog.WithBuiltInIds(CpuParticleNodeCatalog.WithBuiltInIds(QuaternionRandomNodeCatalog.WithBuiltInIds(new()
     {
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000001")] = "DebugText",
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000002")] = "DebugModel",
@@ -440,7 +440,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000012")] = "MatrixRuntimeOrderedTransformRow3",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000013")] = "MatrixRuntimeDecomposeQuaternion",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000020")] = "ExtractTRMatrix"
-    })));
+    }))));
 
     private static readonly List<string> Warnings = [];
     private static readonly object RegistryLock = new();
@@ -485,6 +485,8 @@ public sealed record GraphNodeDefinition(
     /// libera.nodes.image/Ring; ProceduralPixelGraph.Operator). Null: not an image node.
     /// </summary>
     public string? PixelOperator { get; init; }
+    /// <summary>The step this geometry node makes in its Procedural Model's plan (#192).</summary>
+    public string? GeometryOperator { get; init; }
     /// <summary>
     /// #114: in an owner with a card graph (CardGraph) this node is a small calculation, not a card of its own: the stack
     /// draws connected calculations as one chip (node JSON "calculation").
@@ -754,7 +756,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "PostProcessScreen" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       "RenderOutput" or "ImageResult" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
+                       "RenderOutput" or "ImageResult" or "GeometryResult" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }
@@ -905,7 +907,8 @@ public sealed record GraphNodeDefinition(
         // Every renderer card sits under one Target (post-process.md §1.2) and has a place in the Draw Stack
         // (sort-order.md §3): hidden parameters every renderer gets, project renderers too (RendererParameters).
         if (cards.Count > 0) RendererParameters.Add(parameters, cards);
-        if (node.PixelOperator is not null) parameters.Add(ProceduralPixelGraph.Exposure());
+        if (node.PixelOperator is not null) parameters.Add(ProceduralGraph.Exposure());
+        if (ProceduralGeometryGraph.ModifierOf(node.GeometryOperator) is not null) parameters.Add(ProceduralGraph.Exposure());
         var kind = new GraphNodeKind(BuiltInIds.GetValueOrDefault(node.TypeId) ?? node.TypeId.ToString("D"));
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)
         {
@@ -916,6 +919,7 @@ public sealed record GraphNodeDefinition(
             Keywords = ParseKeywords(node.Keywords),
             RendererTarget = node.RendererTarget,
             PixelOperator = node.PixelOperator,
+            GeometryOperator = node.GeometryOperator,
             IsCalculation = node.Calculation,
             Places = NodePlaces.Parse(node.Places, renderer: !string.IsNullOrEmpty(node.RendererTarget)),
             RenderGraph = renderGraph,
@@ -966,6 +970,7 @@ public sealed record GraphNodeDefinition(
         public List<string>? Keywords { get; set; }
         public string? RendererTarget { get; set; }
         public string? PixelOperator { get; set; }
+        public string? GeometryOperator { get; set; }
         public bool Calculation { get; set; }
         public JsonElement Places { get; set; }
         public string? PortType { get; set; }

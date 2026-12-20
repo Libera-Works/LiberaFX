@@ -10,7 +10,8 @@ using LiberaFx.Services.Project;
 /// <summary>
 /// #114 (docs/design/procedural-nodes.md section 10): the pixel program of every Procedural Texture and Material in the
 /// samples and the past assets, byte for byte as the compiler wrote it before the recipe became a graph
-/// (Tests/Fixtures/Procedural/PixelPrograms.json, recorded at 3d57a5dd9).
+/// (Tests/Fixtures/Procedural/PixelPrograms.json, recorded at 3d57a5dd9). And #192: the geometry plan of every Procedural
+/// Model in the same files (GeometryPlans.json, recorded at fd777e8c6), as it was before that recipe became a graph.
 /// </summary>
 internal static class ProceduralProgramBytesTests
 {
@@ -31,10 +32,16 @@ internal static class ProceduralProgramBytesTests
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    public static void Run(string? recordTo)
+    public static void Run()
+    {
+        Run(models: false, null);
+        Run(models: true, null);
+    }
+
+    public static void Run(bool models, string? recordTo)
     {
         var root = RepositoryRoot();
-        var actual = Compile(root);
+        var actual = Compile(root, models);
         if (recordTo is not null)
         {
             File.WriteAllText(recordTo, JsonSerializer.Serialize(actual, Options).ReplaceLineEndings("\n") + "\n");
@@ -42,7 +49,7 @@ internal static class ProceduralProgramBytesTests
             return;
         }
         var expected = JsonSerializer.Deserialize<Record>(File.ReadAllText(
-            Path.Combine(root, "Tests", "Fixtures", "Procedural", "PixelPrograms.json")), Options)!;
+            Path.Combine(root, "Tests", "Fixtures", "Procedural", models ? "GeometryPlans.json" : "PixelPrograms.json")), Options)!;
         var found = actual.Nodes.ToDictionary(entry => (entry.File, entry.Node));
         var failures = new List<string>();
         var pixels = 0;
@@ -58,10 +65,10 @@ internal static class ProceduralProgramBytesTests
         }
         if (failures.Count > 0)
             throw new InvalidOperationException($"{failures.Count} procedural programs differ from the record:\n  " + string.Join("\n  ", failures));
-        Console.WriteLine($"Procedural program bytes passed: {expected.Nodes.Length - pixels} textures and materials have the recorded bytes, {pixels} the recorded pixels.");
+        Console.WriteLine($"Procedural program bytes passed: {expected.Nodes.Length - pixels} {(models ? "models" : "textures and materials")} have the recorded bytes, {pixels} the recorded pixels.");
     }
 
-    private static Record Compile(string root)
+    private static Record Compile(string root, bool models)
     {
         var programs = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var entries = new List<Entry>();
@@ -80,11 +87,11 @@ internal static class ProceduralProgramBytesTests
                 var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
                 foreach (var node in graph.Nodes)
                 {
-                    if (ProceduralResourceSchema.Name(node.Kind) is { } kind && kind != "ProceduralModel")
+                    if (ProceduralResourceSchema.Name(node.Kind) is { } kind && kind == "ProceduralModel" == models)
                     {
-                        var recipe = ProceduralPixelCompilation.Compile(
-                            ProceduralResourceSchema.ReadEffective(node));
-                        var program = ProceduralDefinitionWriter.Encode(kind, recipe, node, incoming);
+                        var recipe = ProceduralResourceSchema.ReadEffective(node);
+                        var program = models ? Convert.ToBase64String(ProceduralDefinitionWriter.EncodeModel(recipe, node, incoming))
+                            : ProceduralDefinitionWriter.Encode(kind, ProceduralPixelCompilation.Compile(recipe), node, incoming);
                         var key = Convert.ToHexString(SHA256.HashData(Convert.FromBase64String(program)), 0, 8).ToLowerInvariant();
                         programs[key] = program;
                         entries.Add(new(file, node.Id, kind, key));

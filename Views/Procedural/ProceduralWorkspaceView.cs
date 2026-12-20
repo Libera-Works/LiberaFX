@@ -627,7 +627,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         }
         parent.Children.Add(row);
     }
-    // #114: a value is a pin of the Texture or Material node only if it is exposed.
+    // #114: a value is a pin of the producer node only if it is exposed.
     private Button ExposeButton(string label, bool exposed, Action<bool> set)
     {
         var button = Controls.ParameterEditorHost.CreateActionButton("ExposePin", Models.Appearance.EditorIcon.Pin);
@@ -664,7 +664,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         row.Children.Add(box);
         parent.Children.Add(row);
     }
-    // #114: an image graph the cards cannot show (a node that is not installed, a circle, no result). The editor changes
+    // #114: a graph the cards cannot show (a node that is not installed, a circle, no result). The editor changes
     // nothing in it; undo, replacing the node or installing its definition brings the cards back.
     private void ShowUnreadable(string problem)
     {
@@ -705,7 +705,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             }
             ProceduralRecipe r;
             try { r = Recipe; }
-            catch (InvalidDataException error) when (!Model) { ShowUnreadable(error.Message); return; }
+            catch (InvalidDataException error) { ShowUnreadable(error.Message); return; }
             _texturePreview.IsVisible = true;
             var stageCount = Model ? r.Modifiers.Length : r.Operations.Length;
             if (_selectedStage is { } selectedId)
@@ -837,6 +837,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     Toggle(stage, "Animated", (m.Flags & 16) != 0, b => Modify(slot, x => x with { Flags = b ? x.Flags | 16u : x.Flags & ~16u }));
                     if (m.Kind is <= 5 or 9 or 10) Choice(stage, "Axis", new[] { "X", "Y", "Z" }, m.Axis, a => Modify(slot, x => x with { Axis = a }));
                     if (m.Kind is 10 or 11) Number(stage, T("Count"), m.Count, v => Modify(slot, x => x with { Count = Whole(v, 64) }));
+                    if (m.Kind == 5) Number(stage, T("Parameter.Octaves"), m.Count, v => Modify(slot, x => x with { Count = Whole(v, 8) }));
                     if (m.Kind == 5) Number(stage, T("Seed"), m.Seed, v => Modify(slot, x => x with { Seed = Whole(v, 1000000, true) }));
                     Toggle(stage, "CustomPivot", (m.Flags & 2) != 0, b => Modify(slot, x => x with { Flags = b ? x.Flags | 2u : x.Flags & ~2u }));
                     if (m.Kind == 9) Toggle(stage, "KeepOriginal", (m.Flags & 8) != 0, b => Modify(slot, x => x with { Flags = b ? x.Flags | 8u : x.Flags & ~8u }));
@@ -882,7 +883,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     {
                         if (Model) Modify(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });
                         else Pixel(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });
-                    }, Model || !ProceduralResourceSchema.CanExpose((uint)kind, j) ? null
+                    }, Model ? ExposeButton(label, ProceduralResourceSchema.IsOuterPin(r.Modifiers[index], j), exposed => Modify(slot, x => x with
+                        {
+                            Exposed = exposed ? x.Exposed | 1u << component : x.Exposed & ~(1u << component)
+                        }))
+                        : !ProceduralResourceSchema.CanExpose((uint)kind, j) ? null
                         : ExposeButton(label, ProceduralResourceSchema.IsOuterPin(r.Operations[index], j), exposed => Pixel(slot, x => x with
                         {
                             Exposed = exposed ? x.Exposed | 1u << component : x.Exposed & ~(1u << component)
@@ -969,13 +974,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         if (Model)
         {
             var insertIndex = Math.Clamp(insertAt ?? (_selected >= -1 ? _selected + 1 : r.Modifiers.Length), 0, r.Modifiers.Length);
-            var values = new float[16];
-            if (kind is 8 or 10) values[6] = values[7] = values[8] = 1;
-            if (kind == 2) values[0] = 1;
-            if (kind is 3 or 5) { values[0] = .1f; values[1] = 2; values[3] = 1; values[4] = .5f; }
-            if (kind == 6) { values[0] = .5f; values[1] = .5f; }
-            if (kind == 12) values[0] = .05f;
-            var created = new ProceduralModifier { Kind = kind, Values = values, Flags = kind == 9 ? 9u : 1u };
+            var created = ProceduralGeometryGraph.CreateModifier(kind);
             var list = r.Modifiers.ToList();
             list.Insert(insertIndex, created);
             _selected = insertIndex;

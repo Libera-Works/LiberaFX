@@ -8,12 +8,13 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Procedural;
 
 namespace LiberaFx.Views.Graph;
 
 /// <summary>
 /// #114: the small picture of its result on each node of the graph on the canvas, when that is the graph of a Procedural
-/// Texture or Material. Pictures follow every edit; one whose program did not change is not drawn again.
+/// Texture, Material or Model. Pictures follow every edit; one whose program did not change is not drawn again.
 /// </summary>
 internal sealed class CardGraphPictures
 {
@@ -21,7 +22,7 @@ internal sealed class CardGraphPictures
     private GraphWorkspaceViewModel? _graph;
     private CancellationTokenSource? _work;
     private bool _queued;
-    private readonly Dictionary<GraphNodeViewModel, (string Key, WriteableBitmap? Picture)> _drawn = [];
+    private readonly Dictionary<GraphNodeViewModel, (string Key, Bitmap? Picture)> _drawn = [];
 
     /// <summary>Follows <paramref name="graph"/>; null stops and frees the pictures.</summary>
     public void Attach(GraphWorkspaceViewModel? graph)
@@ -85,19 +86,25 @@ internal sealed class CardGraphPictures
             var known = _drawn.TryGetValue(node, out var drawn) ? drawn.Key : null;
             string key;
             ProceduralTexturePreviewFrame? frame = null;
+            ProceduralMeshPreviewFrame? mesh = null;
             var problem = "";
             try
             {
-                (key, frame) = await Task.Run(() =>
+                (key, frame, mesh) = await Task.Run<(string, ProceduralTexturePreviewFrame?, ProceduralMeshPreviewFrame?)>(() =>
                 {
+                    var shown = ProceduralGraph.IsResult(node.BaseDefinition.Kind) ? source.Owner : ProceduralGraph.Showing(source.Owner, id);
+                    if (ProceduralGraph.IsModel(shown.Kind))
+                    {
+                        var plan = ProceduralMeshPreview.Key(shown);
+                        return (plan, null, plan == known ? null : ProceduralMeshPreview.Render(shown, 0, token));
+                    }
                     if (textures is null)
                     {
                         textures = source.Textures.Select(texture => texture is null ? null : ProceduralTexturePreview.Render(texture, 0, token, asInput: true)).ToArray();
                         textureKey = string.Join('|', source.Textures.Select(texture => texture is null ? "" : ProceduralTexturePreview.Key(texture)));
                     }
-                    var shown = ProceduralPixelGraph.IsResult(node.BaseDefinition.Kind) ? source.Owner : ProceduralPixelGraph.Showing(source.Owner, id);
                     var program = ProceduralTexturePreview.Key(shown) + '|' + textureKey;
-                    return (program, program == known ? null : ProceduralTexturePreview.Render(shown, 0, token, Size, textures));
+                    return (program, program == known ? null : ProceduralTexturePreview.Render(shown, 0, token, Size, textures), null);
                 }, token);
             }
             catch (OperationCanceledException) { return; } // a newer edit draws
@@ -109,14 +116,25 @@ internal sealed class CardGraphPictures
             }
             if (token.IsCancellationRequested) return;
             if (key == known) continue;
-            var picture = frame is null ? null : Bitmap(frame);
+            var picture = frame is not null ? Bitmap(frame) : mesh is not null ? Bitmap(mesh) : null;
             node.SetPicture(picture, problem, frame?.ValueRange);
             drawn.Picture?.Dispose();
             _drawn[node] = (key, picture);
         }
     }
 
-    internal static WriteableBitmap Bitmap(ProceduralTexturePreviewFrame frame)
+    private static Bitmap Bitmap(ProceduralMeshPreviewFrame mesh)
+    {
+        var view = new ProceduralMeshPreviewView { ShowAxis = false };
+        view.Show(mesh);
+        view.Measure(new(Size, Size));
+        view.Arrange(new(0, 0, Size, Size));
+        var bitmap = new RenderTargetBitmap(new PixelSize(Size, Size));
+        bitmap.Render(view);
+        return bitmap;
+    }
+
+    internal static Bitmap Bitmap(ProceduralTexturePreviewFrame frame)
     {
         var bitmap = new WriteableBitmap(new PixelSize(frame.Width, frame.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         using var buffer = bitmap.Lock();

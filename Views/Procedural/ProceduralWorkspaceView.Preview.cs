@@ -166,7 +166,7 @@ public sealed partial class ProceduralWorkspaceView
             node.PortType, node.BaseDefinition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters);
         var canPreviewSelected = _selected >= 0 || (_selected == -1 && Model);
         var mainSnapshot = _previewSelectedStage && canPreviewSelected
-            ? BuildSlicedSnapshot(node, snapshot, _selected)
+            ? BuildSlicedSnapshot(snapshot, _selected)
             : snapshot;
         var time = (double)(_texturePreviewTime.Value ?? 0);
         _texturePreviewBusy = true;
@@ -178,7 +178,7 @@ public sealed partial class ProceduralWorkspaceView
                 if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
                 _meshPreview.Show(mesh);
                 _texturePreviewStatus.Text = T("MeshPreviewHelp");
-                await RenderExpandedStagePreviewsAsync(node, snapshot, time, token, generation, renderedInputs: null);
+                await RenderExpandedStagePreviewsAsync(snapshot, time, token, generation, renderedInputs: null);
                 return;
             }
             var textureInputs = new GraphNodeSnapshot?[4];
@@ -211,7 +211,7 @@ public sealed partial class ProceduralWorkspaceView
                 edge.TargetPortId?.StartsWith("stage_", StringComparison.Ordinal) == true)
                 ? T("PreviewDefaults") : T("PreviewLocal");
             if (frame.ValueRange is { } range) _texturePreviewStatus.Text += "\n" + string.Format(T("PictureValues"), $"{range:0.###}") + ". " + T("PictureValuesHelp");
-            await RenderExpandedStagePreviewsAsync(node, snapshot, time, token, generation, renderedInputs);
+            await RenderExpandedStagePreviewsAsync(snapshot, time, token, generation, renderedInputs);
         }
         catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or
@@ -234,22 +234,16 @@ public sealed partial class ProceduralWorkspaceView
         return bitmap;
     }
 
-    private GraphNodeSnapshot BuildSlicedSnapshot(GraphNodeViewModel node, GraphNodeSnapshot snapshot, int stageIndex)
+    private GraphNodeSnapshot BuildSlicedSnapshot(GraphNodeSnapshot snapshot, int stageIndex)
     {
         var baseRecipe = ProceduralResourceSchema.ReadEffective(snapshot);
         var sliced = Model
             ? baseRecipe with { Modifiers = stageIndex < 0 ? [] : baseRecipe.Modifiers[..(stageIndex + 1)] }
             : baseRecipe with { Operations = baseRecipe.Operations[..(stageIndex + 1)], OutputRegister = (uint)(stageIndex + 1), OutputChannels = null };
-        if (!Model) return ProceduralPixelGraph.WithRecipe(snapshot, sliced);
-        var baseParams = (node.Parameters ?? []).Where(p => p.Id != "proceduralState").ToList();
-        var stageParams = new List<NodeParameterSnapshot>(baseParams)
-        {
-            new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(sliced)))
-        };
-        return snapshot with { Parameters = stageParams };
+        return ProceduralGraph.WithRecipe(snapshot, sliced);
     }
 
-    private async Task RenderExpandedStagePreviewsAsync(GraphNodeViewModel node, GraphNodeSnapshot snapshot, double time,
+    private async Task RenderExpandedStagePreviewsAsync(GraphNodeSnapshot snapshot, double time,
         CancellationToken token, int generation, ProceduralTexturePreviewFrame?[]? renderedInputs)
     {
         if (_stagePreviewSlots.Count == 0) return;
@@ -258,7 +252,7 @@ public sealed partial class ProceduralWorkspaceView
         foreach (var (_, slot) in slots)
         {
             if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
-            var stageSnapshot = BuildSlicedSnapshot(node, snapshot, slot.StageIndex);
+            var stageSnapshot = BuildSlicedSnapshot(snapshot, slot.StageIndex);
             try
             {
                 if (slot.MeshPreview is { } meshView)

@@ -24,6 +24,7 @@ PLACE_NAMES = {
     "localField": ("Local Field", "Local Field"),
     "proceduralTexture": ("Procedural Texture", "Procedural Texture"),
     "proceduralMaterial": ("Procedural Material", "Procedural Material"),
+    "proceduralModel": ("Procedural Model", "Procedural Model"),
 }
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.

@@ -84,7 +84,8 @@ public static class PointSetLibrary
     {
         if (graph.Nodes.FirstOrDefault(node => InstanceKinds.Contains(node.Kind.Value)) is { } bad)
             throw new InvalidDataException($"'{bad.Name}': a Point Set library holds sets every effect builds the same way (Procedural Model, Procedural Spline, Engine Mesh). Particles, topologies, game slots, skinned meshes and constraints stay in the effect.");
-        if (graph.Nodes.FirstOrDefault(node => node.ChildGraph is not null || GraphLayers.IsHidden(node.Kind)) is { } nested)
+        if (graph.Nodes.FirstOrDefault(node =>
+                node.ChildGraph is not null && !CardGraph.IsOwner(node.Kind) || GraphLayers.IsHidden(node.Kind)) is { } nested)
             throw new InvalidDataException($"'{nested.Name}': a Point Set library holds Attribute-graph cards only.");
         var outputs = graph.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind).ToArray();
         if (outputs.Length is 0 or > MaximumOutputs)

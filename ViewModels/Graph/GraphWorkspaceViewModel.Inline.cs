@@ -210,8 +210,10 @@ public sealed partial class GraphWorkspaceViewModel
         _document._restoringNavigation = true;
         try
         {
-            _document.NavigateToGraph(0);
-            foreach (var id in path.Append(node.Id))
+            // From the level both paths share, not from the root: the container of a layer graph is no node of the root's canvas.
+            var shared = path.Zip(_document._graphPath).TakeWhile(step => step.First == step.Second).Count();
+            _document.NavigateToGraph(shared);
+            foreach (var id in path.Skip(shared).Append(node.Id))
             {
                 var target = _document.Nodes.FirstOrDefault(candidate => candidate.Id == id);
                 if (target is null || !_document.EnterGraphCore(target, inspectLocked: true))

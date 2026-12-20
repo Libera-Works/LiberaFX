@@ -131,8 +131,7 @@ public static partial class ParticleSamples
         var attributes = new Builder();
         foreach (var (name, logo, engine) in new[] { (LogoFromPointSet, LogoRing(), engineTextureA), (LogoToPointSet, LogoDisc(), null) })
         {
-            var plane = attributes.Add("ProceduralModel", name + " plane", ("proceduralState", "proceduralState",
-                ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 14, Size = [3, 3, 1], SegmentsU = 64, SegmentsV = 64 })));
+            var plane = attributes.AddProcedural("ProceduralModel", name + " plane", new ProceduralRecipe { Shape = 14, Size = [3, 3, 1], SegmentsU = 64, SegmentsV = 64 });
             var colour = attributes.AddChild(PointSetTable.AttributesKind, name + " colours", LogoColourGraph(name, logo, engine));
             var weight = attributes.Add(PointSetTable.WeightKind, "Inside " + name, ("attribute", "string", "Color"), ("lane", "string", "w"),
                 ("low", "float", .5), ("high", "float", .5));
@@ -156,7 +155,7 @@ public static partial class ParticleSamples
         var output = graph.Add(RenderGraphSchema.OutputKind, "Render Output", (RenderGraphSchema.RendererTypeParameter, "string", owner.TypeId.ToString("D")));
         if (engineTexture is null)
         {
-            var texture = graph.AddPixels("ProceduralTexture", name + " logo", logo);
+            var texture = graph.AddProcedural("ProceduralTexture", name + " logo", logo);
             graph.Wire(texture, read, "proceduralTexture", "value");
         }
         graph.Wire(read, output, "color", "color");

@@ -133,8 +133,7 @@ public static class GameEffectTemplates
                     Modifiers = [new() { Kind = 5, Axis = 1, Seed = 31, Flags = 1,
                         Values = [.18f, 9, 0, .8f, .5f, 0,0,0,0,0,0,0,0,0,0,0] }]
                 };
-                return node with { Name = "Lightning zigzag", Parameters =
-                    [new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
+                return ProceduralGraph.WithRecipe(node with { Name = "Lightning zigzag", ChildGraph = null }, recipe, ownStages: false);
             }
             return node;
         }).ToArray() };

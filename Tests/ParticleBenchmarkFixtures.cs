@@ -19,8 +19,7 @@ internal static class ParticleBenchmarkFixtures
             {
                 var recipe = new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12,
                     Modifiers = [new() { Kind = 3, Values = [.4f, 2f, 0f, 1f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }] };
-                return node with { Parameters = [new("proceduralState", "proceduralState",
-                    JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
+                return ProceduralGraph.WithRecipe(node with { ChildGraph = null }, recipe, ownStages: false);
             }
             if (CpuParticleSchema.IsContainer(node.Kind))
             {

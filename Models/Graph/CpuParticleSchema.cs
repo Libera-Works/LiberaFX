@@ -9,7 +9,7 @@ public static class CpuParticleSchema
     public static bool IsContainer(GraphNodeKind kind) => Name(kind) == "CpuParticle";
     public static bool IsStage(GraphNodeKind kind) => Name(kind) is "CpuParticleSpawn" or "CpuParticleUpdate";
     public static bool HasChild(GraphNodeKind kind) => IsContainer(kind) || DirectDrawSchema.IsNode(kind) || IsStage(kind) || ParticleEmission.IsStage(kind) ||
-        RenderGraphSchema.IsRenderer(kind) || ProceduralPixelGraph.IsOwner(kind);
+        RenderGraphSchema.IsRenderer(kind) || ProceduralGraph.IsOwner(kind);
     public static string Name(GraphNodeKind kind) =>
         GraphNodeDefinition.Find(kind)?.TypeName ?? kind.Value;
     public static bool IsBoundary(GraphNodeKind kind) => Name(kind).StartsWith("CpuParticleInput", StringComparison.Ordinal) ||
@@ -114,7 +114,7 @@ public static class CpuParticleSchema
                     new NodeParameterSnapshot(v.Id, v.Type, JsonSerializer.SerializeToElement(v.Value))).ToArray());
         }
         if (RenderGraphSchema.IsRenderer(kind)) return RenderGraphSchema.CreateDefault(kind);
-        if (ProceduralPixelGraph.IsOwner(kind)) return ProceduralPixelGraph.CreateDefault(kind, Guid.NewGuid());
+        if (ProceduralGraph.IsOwner(kind)) return ProceduralGraph.CreateDefault(kind, Guid.NewGuid());
         if (DirectDrawSchema.IsNode(kind)) return DirectDrawSchema.CreateChild();
         if (IsContainer(kind))
         {

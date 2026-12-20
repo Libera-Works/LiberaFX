@@ -387,10 +387,8 @@ internal static class PointSetGpuTests
         var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
         var child = layer.ChildGraph!;
         var model = child.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
-        var state = ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [size, size, size], SegmentsU = 24, SegmentsV = 12 });
-        var parameters = (model.Parameters ?? []).Where(p => p.Id != "proceduralState")
-            .Append(new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(state))).ToArray();
-        child = child with { Nodes = child.Nodes.Select(node => node.Id == model.Id ? node with { Parameters = parameters } : node).ToArray() };
+        var sphere = ProceduralGraph.WithRecipe(model, new ProceduralRecipe { Shape = 11, Size = [size, size, size], SegmentsU = 24, SegmentsV = 12 });
+        child = child with { Nodes = child.Nodes.Select(node => node.Id == model.Id ? sphere : node).ToArray() };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
     }
 
