@@ -359,15 +359,22 @@ public static partial class CpuParticleCompilation
                     else if (set.ParticleSystem is { } name)
                     {
                         // 1 CPU Particle Points (the system's id), 9 GPU Particle Points (#140: u32 points, u8 flags; #175 also
-                        // GPU Event Points: the program publishes them from its Events buffer), 11 #152 Event Points (u8 event
+                        // GPU Event Points: the program publishes them from its Events buffer; flag 2, #193: broken links, then u8 the
+                        // columns of PointA and PointB), 11 #152 Event Points (u8 event
                         // kinds, the system's id; for broken links, #193, also u8 the columns of PointA and PointB).
                         var source = Services.Gpu.GpuPointSetSources.ParticleSource(scope, name, set.Name);
                         if (Services.Gpu.GpuPointSetSources.IsGpuSystem(source))
                         {
                             Services.Gpu.GpuPointSetSources.RequireNoCpuRules(set);
                             source_.Write((byte)9);
-                            source_.Write((uint)Services.Gpu.GpuPointSetSources.ParticlePoints(source));
-                            source_.Write((byte)(set.CpuRead ? 1 : 0));
+                            source_.Write((uint)Services.Gpu.GpuPointSetSources.ParticlePoints(source, set.Events));
+                            var links = set.Events == PointSetTable.BrokenEvents;
+                            source_.Write((byte)((set.CpuRead ? 1 : 0) | (links ? 2 : 0)));
+                            if (links)
+                            {
+                                source_.Write((byte)set.EndColumns.A);
+                                source_.Write((byte)set.EndColumns.B);
+                            }
                         }
                         else
                         {

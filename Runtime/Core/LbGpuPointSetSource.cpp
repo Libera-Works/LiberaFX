@@ -126,13 +126,14 @@ auto topologyLines(const LiberaRibbonPoint* points, std::uint32_t pointCount, co
 
 void publishParticles(const Particle* particles, std::uint32_t slots, std::uint32_t points, std::vector<std::uint32_t>& region,
     std::uint32_t events) {
-    region.assign(regionWords(points, 0), 0u);
+    const auto links = events == kLbEventLinks;
+    region.assign(regionWords(points, 0, links), 0u);
     // Count, Scan and Write of the shader: chunks of kLbChunk slots, each written from its running offset.
     auto written = std::uint32_t{};
     for (auto slot = 0u; slot < slots; ++slot) {
         const auto& p = particles[slot];
         if (!liveParticle(p)) continue;
-        if (events != 0 && (events & (slot < slots / 2 ? 2u : 1u)) == 0) continue;
+        if (links ? slot < slots / kLbLinkEventCopies * kLbEventCopies : events != 0 && (events & (slot < slots / 2 ? 2u : 1u)) == 0) continue;
         if (written < points) {
             const float velocity[3] = {p.velocityLifetime[0], p.velocityLifetime[1], p.velocityLifetime[2]};
             const auto speed = std::sqrt(velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2]);
@@ -141,14 +142,20 @@ void publishParticles(const Particle* particles, std::uint32_t slots, std::uint3
                 for (auto lane = 0; lane < 3; ++lane) normal[lane] = velocity[lane] / speed;
             const float tangent[4] = {1, 0, 0, 1};
             const auto life = p.velocityLifetime[3];
-            const float uv0[2] = {life > 0 ? std::clamp(p.positionAge[3] / life, 0.0f, 1.0f) : 0.0f, particleRandom(p.seedAlive[0])};
+            const float along = life > 0 ? std::clamp(p.positionAge[3] / life, 0.0f, 1.0f) : 0.0f;
+            const float uv0[2] = {links ? p.positionAge[3] : along, particleRandom(p.seedAlive[0])};
             writePoint(region.data(), points, written, p.positionAge, normal, tangent, uv0, p.sizeRotation, p.color);
+            if (links) {
+                const auto ends = kLbRegionHeaderWords + kLbPointWords * points + 4 * written;
+                region[ends] = bits(life);
+                region[ends + 4 * points] = bits(p.sizeRotation[2]);
+            }
         }
         ++written;
     }
     region[0] = std::min(written, points);
     region[3] = points;
-    region[5] = kLbKindParticles;
+    region[5] = links ? kLbKindLinks : kLbKindParticles;
 }
 
 void publishTopology(const TopologyPoint* points, std::uint32_t built, const std::uint32_t* segments, std::uint32_t segmentCount,
@@ -220,9 +227,11 @@ void publishTopology(const TopologyPoint* points, std::uint32_t built, const std
 }
 
 auto decode(const std::uint32_t* words, std::uint64_t count, std::uint32_t points, std::uint32_t primitives, std::uint32_t kind,
-    point_set::PointSet& out) -> Result {
-    if (!words || count != regionWords(points, primitives) || words[3] != points || words[4] != primitives || words[5] != kind ||
-        words[0] > points || words[1] > primitives || (kind == kLbKindParticles && words[1] != 0) || kind > kLbKindTopology)
+    point_set::PointSet& out, const std::uint32_t* endColumns) -> Result {
+    const auto links = kind == kLbKindLinks;
+    if (!words || count != regionWords(points, primitives, links) || words[3] != points || words[4] != primitives || words[5] != kind ||
+        words[0] > points || words[1] > primitives || (kind != kLbKindTopology && words[1] != 0) ||
+        kind > kLbKindLinks || (links && (!endColumns || std::max(endColumns[0], endColumns[1]) >= point_set::kLbMaxUserColumns)))
         return Result::InvalidArgument;
     try {
         std::vector<LiberaProceduralModelVertex> vertices(words[0]);
@@ -251,7 +260,16 @@ auto decode(const std::uint32_t* words, std::uint64_t count, std::uint32_t point
         view.vertexCount = words[0];
         view.indices = indices.data();
         view.indexCount = static_cast<std::uint32_t>(indices.size());
-        return out.configure(view, kind == kLbKindTopology);
+        if (const auto status = out.configure(view, kind == kLbKindTopology); status != Result::Ok || !links) return status;
+        auto columns = std::vector<std::vector<float>>(std::max(endColumns[0], endColumns[1]) + std::size_t{1});
+        for (auto end = 0u; end < 2; ++end) {
+            auto& column = columns[endColumns[end]];
+            for (auto lane = 0u; lane < 4 * words[0]; ++lane) {
+                column.push_back(real(words[corners + 4 * points * end + lane]));
+                if (!std::isfinite(column.back())) return Result::InvalidArgument;
+            }
+        }
+        return out.setUserColumns(std::move(columns));
     } catch (const std::bad_alloc&) {
         return Result::InsufficientWork;
     }

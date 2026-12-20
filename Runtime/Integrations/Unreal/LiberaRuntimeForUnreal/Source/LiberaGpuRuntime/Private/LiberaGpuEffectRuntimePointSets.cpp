@@ -3,13 +3,22 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuState.h"
 #include "LiberaGpuPointSetPublish.h"
+#include "liberafx/LbGpuPointSetSource.h"
 #include "RenderGraphUtils.h"
 
 using liberafx::gpu::kLbGpuParticleStrideBytes;
 
 bool FLiberaGpuState::RecordsEvents() const
 {
-    return PointSetPublishes.ContainsByPredicate([](const auto& publish) { return publish->Desc.Events != 0; });
+    return EventCopies() != 0;
+}
+
+uint32 FLiberaGpuState::EventCopies() const
+{
+    auto copies = 0u;
+    for (const auto& publish : PointSetPublishes)
+        if (publish->Desc.Events != 0) copies = FMath::Max(copies, liberafx::gpu_point_set::publishCopies(publish->Desc.Events));
+    return copies;
 }
 
 void FLiberaGpuState::AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBack,

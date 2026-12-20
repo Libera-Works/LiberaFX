@@ -405,7 +405,7 @@
     },
     {
       "module": "gpu-constraint",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuConstraint.usf",
       "bindings": [
@@ -442,6 +442,11 @@
         {
           "name": "TopologyCounters",
           "engineName": "LiberaGpuConstraintTopologyCounters",
+          "slot": -1
+        },
+        {
+          "name": "Events",
+          "engineName": "LiberaGpuConstraintEvents",
           "slot": -1
         },
         {
@@ -575,8 +580,8 @@
           "slot": -1
         },
         {
-          "name": "Reserved0",
-          "engineName": "LiberaGpuConstraintReserved0",
+          "name": "BreakEvents",
+          "engineName": "LiberaGpuConstraintBreakEvents",
           "slot": -1
         },
         {

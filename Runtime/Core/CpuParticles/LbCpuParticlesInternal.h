@@ -632,6 +632,7 @@ struct PointSetSource final {
     // (gpuPoints x gpuPrimitives); `set` is the CPU copy the engine reads back while gpuReadBack (CPU readers exist).
     std::uint8_t gpuSource = 0; // 0 none, 1 particles, 2 topology
     bool gpuReadBack = false;
+    bool gpuLinks = false; // #193 the broken links of a GPU Constraint: endColumns name their user columns
     std::uint32_t gpuPoints = 0, gpuPrimitives = 0;
     // Engine Mesh (#103): the asset identity the host supplies a mesh for (empty until it does).
     bool engineMesh = false;

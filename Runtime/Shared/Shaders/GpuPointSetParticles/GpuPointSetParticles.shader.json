@@ -5,10 +5,13 @@
   // the order threads run in. liberafx::gpu_point_set::publishParticles (LbGpuPointSetSource.cpp) is the C++ reference.
   // Region: words 0 points, 1 primitives (0), 2 total length (0), 3 capacity, 4 0, 5 kind (0); then the columns
   // Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 words a point, each Source.y points long.
+  // Broken links (#193, Source.w = 4): kind 2 and, after Color, the columns PointA and PointB, 4 words a point each.
   // Scratch: chunk counts, then chunk offsets (Source.z words each).
   // #175 Event Points (Source.w = kinds, 1 deaths | 2 Emit Event): Particles is the system's Events buffer (2 x capacity
   // copies, Source.x of them: Emit Event copies, then deaths); a copy is live when its alive word is set and its half is
   // a wanted kind. The simulation clears the Events buffer before its first step of a frame (after the snapshot read it).
+  // #193 Broken links (Source.w = 4): Particles is the Events buffer with 10 x capacity copies; the last eight capacities
+  // are the links GpuConstraint broke (its LiberaConstraintRecordBreak says which field holds what).
   "schemaVersion": 1,
   "id": "gpu-point-set-particles",
   "version": 1,
@@ -21,7 +24,7 @@
     { "name": "Scratch", "kind": "rwBuffer", "type": "uint" }
   ],
   "constants": [
-    // x particle slots (the capacity; 2 x capacity for events), y region points (min(capacity, 65536)), z chunks of
+    // x particle slots (the capacity; 2 x capacity for events, 10 x for broken links), y region points (min(capacity, 65536)), z chunks of
     // 64 slots, w event kinds (0: the live particles).
     { "name": "Source", "type": "uint4" }
   ],

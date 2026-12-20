@@ -22,7 +22,7 @@
   // A particle's link slots are sorted by partner spawn id, so a step sums the same links in the same order everywhere.
   "schemaVersion": 1,
   "id": "gpu-constraint",
-  "version": 2,
+  "version": 3,
   "prefix": "LiberaGpuConstraint",
   "source": "GpuConstraint.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
@@ -45,7 +45,10 @@
     // float4 a shape: center and kind (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size.
     { "name": "TopologyPoints", "kind": "buffer", "type": "float4" },
     { "name": "TopologySegments", "kind": "buffer", "type": "uint" },
-    { "name": "TopologyCounters", "kind": "buffer", "type": "uint" }
+    { "name": "TopologyCounters", "kind": "buffer", "type": "uint" },
+    // The system's GpuParticle Events buffer. With BreakEvents above 0 Solve writes each link it breaks here, into one of
+    // the eight copies of the end with the lower spawn id (GpuPointSetParticles reads them); otherwise a stand-in.
+    { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle" }
   ],
   // 112 bytes (Godot push constants).
   "constants": [
@@ -84,7 +87,8 @@
     // For all shapes: metres a particle keeps from each surface, and the share of its sliding a substep takes.
     { "name": "CollideRadius", "type": "float" },
     { "name": "CollideFriction", "type": "float" },
-    { "name": "Reserved0", "type": "uint" },
+    // The first broken link copy in Events (2 x Capacity, after the particle events); 0 = nobody reads broken links.
+    { "name": "BreakEvents", "type": "uint" },
     { "name": "Reserved1", "type": "uint" }
   ],
   "kernels": [

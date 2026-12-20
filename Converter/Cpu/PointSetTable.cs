@@ -691,7 +691,16 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which is not a particle system or a Point Set of this effect.");
         if (systems.Length > 1) throw new InvalidDataException($"Point Set '{set.Name}': more than one particle system is named '{source}'. Rename one.");
         if (Services.Gpu.GpuPointSetSources.IsGpuSystem(systems[0]))
-            throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which is a GPU particle system: Broken links works on CPU particles and Point Sets for now.");
+        {
+            // A GPU system's Constraint is a section of its program; a fluid has none.
+            var constraints = Services.Gpu.GpuParticleEditorService.IsFluid(systems[0].Kind) ? null
+                : Services.Gpu.GpuParticleEditorService.ReadState(systems[0]).Program.Constraints;
+            if (constraints is null)
+                throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which has no Constraint. Add the Constraints section to its GPU program.");
+            if (constraints.BreakStretch == 0)
+                throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', but its Constraints section never breaks a link. Set Break Stretch above 1.");
+            return set with { ParticleSystem = source };
+        }
         var solver = CpuParticleCompilation.FindConstraintSolver(systems[0])
             ?? throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which has no Constraint. Put a Constraint Solver in its Update.");
         if (EffectiveValue(solver, "breakStretch") is { ValueKind: System.Text.Json.JsonValueKind.Number } stretch && stretch.GetDouble() == 0)

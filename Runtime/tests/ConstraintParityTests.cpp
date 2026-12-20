@@ -15,6 +15,7 @@
 //   k 18-23  a rope pinned at k 18 whose end k 23 is kicked away at step 10 (in Update), so its links break;
 //   k 24     alone (its partner k 25 is not born yet), falling freely; k 25 is born at step 60 beside it and links
 //            from step 61 (the topology of the end of step 60 holds it).
+// The links a step breaks are compared too: the CPU's list against the Events copies the GPU Solve pass writes (#193).
 // Step 45 has dt = 0 (links only bind). Each step compares positions, velocities, Tension and the link words.
 // collideShapes then drops two ropes on every kind of Constraint Shape, outside and inside, with a radius and friction.
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
@@ -27,7 +28,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
-#include <memory>
 #include <memory>
 #include <vector>
 
@@ -70,6 +70,8 @@ struct float4 {
     float4(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
     float4(float3 v, float d) : x(v.x), y(v.y), z(v.z), w(d) {}
 };
+inline float4 operator+(float4 a, float4 b) { return {a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w}; }
+inline float4 operator*(float4 a, float s) { return {a.x * s, a.y * s, a.z * s, a.w * s}; }
 inline bool isfinite(float v) { return std::isfinite(v); }
 inline float length(float3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
 inline uint max(uint a, uint b) { return a > b ? a : b; }
@@ -92,12 +94,13 @@ inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; wor
         std::vector<uint> Links;                                                                            \
         std::vector<float4> TopologyPoints;                                                                 \
         std::vector<uint> TopologySegments, TopologyCounters;                                               \
+        std::vector<LiberaParticle> Events;                                                                 \
         uint Capacity = 0, SpawnTotal = 0, CustomStride = 0, IdOffset = 0, PrevOffset = 0, RestOffset = 0;  \
         uint InvMassOffset = 0, LinkOffset = 0, RestScaleOffset = 0, TensionOffset = 0, Pass = 0;           \
         uint Iterations = 1, Substeps = 1, LinkClass = 0, SegmentCapacity = 0, PointCapacity = 0;           \
         float DeltaTime = 0, SubstepTime = 0, Compliance = 0, BendCompliance = 0, Damping = 0;              \
         float BreakStretch = 0, Relaxation = 0;                                                             \
-        uint ShapeCount = 0;                                                                                \
+        uint ShapeCount = 0, BreakEvents = 0;                                                               \
         float CollideRadius = 0, CollideFriction = 0;                                                       \
     };                                                                                                      \
     inline Context* g = nullptr;
@@ -173,6 +176,7 @@ struct Cpu {
     {
         const auto channels = ConstraintSolver::channels + (scaled ? 1 : 0);
         storage.initialize(kCapacity, channels);
+        solver.core.recordBreaks = true;
         solver.reserve(kCapacity);
         solver.scaled = scaled;
         if (solver.bind(storage, channels) != liberafx::Result::Ok) std::abort();
@@ -241,6 +245,7 @@ struct Gpu {
         context.Relaxation = 1.5f;
         context.Iterations = kIterations;
         context.Substeps = kSubsteps;
+        context.BreakEvents = 2 * kCapacity; // after the Emit Events and deaths
     }
     // A GPU Spawn: zeroed custom words, InvMass written, the ring cursor's absolute count advanced.
     void spawn(std::uint32_t k, const Particle& particle)
@@ -304,6 +309,7 @@ struct Gpu {
         context.DeltaTime = static_cast<float>(dt);
         context.SubstepTime = static_cast<float>(dt / kSubsteps);
         const auto passes = kSubsteps * kIterations;
+        context.Events.assign(10 * kCapacity, lfx_lsl::LiberaParticleEmpty()); // an engine clears them every step
         context.TopologyPoints = shapes; // an engine binds them in the place of the topology's points
         for (auto pass = 0u; pass < passes; ++pass) {
             context.Pass = pass;
@@ -348,6 +354,33 @@ void update(int step, double dt, const std::vector<bool>& driven, const std::vec
 double distance(const double* a, const double* b)
 {
     return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+}
+
+// The links this step broke: the same pairs on both sides, each once, owned by its lower spawn id, with the same values.
+std::size_t compareBreaks(const Cpu& cpu, const Gpu& gpu, int step)
+{
+    auto found = std::size_t{};
+    for (auto index = 0u; index < 10 * kCapacity; ++index) {
+        const auto& p = gpu.context.Events[index];
+        if (!LiberaParticleGetAlive(p)) continue;
+        const auto owner = index < 2 * kCapacity ? kCapacity : (index - 2 * kCapacity) / 8;
+        check(owner < kCapacity, "a broken link is in the particle events", step, index);
+        const auto a = static_cast<std::uint64_t>(LiberaParticleGetLifetime(p)), b = static_cast<std::uint64_t>(LiberaParticleGetRotation(p));
+        check(a == owner + 1 && a < b, "the lower spawn id does not own the broken link", step, owner);
+        ++found;
+        const auto& breaks = cpu.solver.core.breaks;
+        const auto same = std::count_if(breaks.begin(), breaks.end(), [&](const auto& item) { return item.a == a && item.b == b; });
+        check(same == 1, "the GPU broke a link the CPU did not", step, owner);
+        if (same != 1) continue;
+        const auto& item = *std::find_if(breaks.begin(), breaks.end(), [&](const auto& value) { return value.a == a && value.b == b; });
+        const lfx_lsl::float3 middle = LiberaParticleGetPosition(p), direction = LiberaParticleGetVelocity(p);
+        const double at[3] = {middle.x, middle.y, middle.z}, to[3] = {direction.x, direction.y, direction.z};
+        check(distance(item.middle, at) < 2e-3 && distance(item.direction, to) < 1e-2, "a broken link's middle or direction differs", step, owner);
+        check(std::abs(item.rest - LiberaParticleGetSize(p).x) < 1e-4 && std::abs(item.stretch - LiberaParticleGetAge(p)) < 2e-2,
+            "a broken link's rest length or stretch differs", step, owner);
+    }
+    check(found == cpu.solver.core.breaks.size(), "the CPU broke a link the GPU did not", step, 0);
+    return found;
 }
 
 // One step on both sides: Update, the solvers, then the topology for the next step.
@@ -530,6 +563,7 @@ int main()
     for (auto k = 0u; k < 25; ++k) newborn[k] = true;
     auto maxPositionError = 0.0, maxVelocityError = 0.0;
     auto velocity16 = 0.0;
+    auto broken = std::size_t{};
     for (auto step = 0; step < static_cast<int>(kSteps); ++step) {
         const auto dt = step == 45 ? 0.0 : 1.0 / 60;
         if (step == 30) {
@@ -595,6 +629,7 @@ int main()
                 LiberaParticleSetVelocity(p, lfx_lsl::float3(static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2])));
             });
         gpu.solve(dt);
+        broken += compareBreaks(cpu, gpu, step);
         std::fill(newborn.begin(), newborn.end(), false);
         // The end of the step: both topologies are rebuilt from the live particles (read by the next step).
         cpu.topology(alive);
@@ -693,6 +728,8 @@ int main()
     // The rope hanging from the NaN and negative pins really swings down; the plane holds the long rope's end.
     check(cpu.storage.position[1][11] < -0.1, "the hanging rope does not swing down", kSteps, 11);
     check(std::abs(cpu.storage.position[1][22] - kFloor) < 0.2 && cpu.storage.position[1][22] >= kFloor - 1e-6, "the plane does not hold the rope", kSteps, 22);
+    check(broken == cpu.solver.core.broke && broken >= 2, "the links broken in all steps differ", kSteps, 23);
+    std::printf("constraint parity: %zu broken links\n", broken);
     std::printf("constraint parity: %u steps, max position error %.3g m, max velocity error %.3g m/s\n", kSteps, maxPositionError, maxVelocityError);
     if (failures != 0) {
         std::fprintf(stderr, "%d constraint parity checks failed\n", failures);

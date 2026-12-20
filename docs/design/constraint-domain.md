@@ -388,7 +388,7 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
 - 2026-12-20: Broken links on the CPU (§11.1). `ConstraintCore` lists the links a step broke by id pair
   (`recordBreaks`); a particle system records them as event kind 4 (table kind 11 and the two user columns), a
   constrained Point Set hands them to table kind 14 (`u32` its index, the two columns). Tests
-  `liberafx_constrained_points_tests`, `--constraints`, `--constrain-points`. Not yet: GPU.
+  `liberafx_constrained_points_tests`, `--constraints`, `--constrain-points`.
 - 2026-12-20: the torn ribbon on the CPU (§11.1 choice 3). The compiler writes `tear: 1` into the ribbon's `topology`, and
   0x80 into a Topology Points entry's topology kind, only for the ◆ of a Constraint with Break Stretch above 0; every
   other package keeps its bytes. The host reads the pairs (`SpawnableHost::cpuBrokenLinks`) and hands them to the topology
@@ -417,6 +417,13 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
   without one the bytes are unchanged. Sample `DirectSharedChains`; tests `liberafx_constrained_points_tests`,
   `--shared-chains`, and in the engines `Libera.Runtime.SharedChains`, `LiberaSharedChainsVerification` and `shared_chains_smoke` (three lamps, one moves, one goes).
 - 2026-12-20: the particle's Constraint graph (§12). Tests `--constraints`, `--node-availability`, `Test-ConvertConstraints.py`.
+- 2026-12-20: Broken links on the GPU (§11.1). Solve writes a link it breaks, once, from the end with the lower spawn id,
+  into the system's Events buffer, which then holds ten copies a particle: the two of the particle events, then eight links.
+  The GPU Event Points kernels publish them (events 4, region kind 2 with `PointA` and `PointB`), so GPU readers, CPU readers
+  (one readback late) and spawning from events work as for deaths. Table kind 9, flag 2, then the two user columns. At most
+  min(8 x capacity, 4096) links a frame. The torn ribbon of a GPU topology is still open (choice 3: CPU first).
+  Tests `liberafx_constraint_parity_tests` (the same links, middles and stretch as the CPU), `liberafx_gpu_point_set_source_tests`,
+  `--gpu-point-set-sources`, and the GPU Event Points checks of the three engines.
 - Not planned: a topology without a Constraint that leaves removed shared points out at once (choice 6 is about Constrain
   Points only). It would change what effects draw today, so it is a question of its own.
 

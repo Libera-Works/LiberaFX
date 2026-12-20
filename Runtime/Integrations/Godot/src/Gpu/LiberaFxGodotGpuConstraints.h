@@ -56,11 +56,13 @@ struct GpuConstraintPipelines {
 
 // One emitter's solver resources: the Positions scratch (5 x capacity float4; contents need no init), the persistent
 // Links buffer (4 + 9 x capacity words, cleared at setup), stand-ins for the topology buffers, one uniform set per
-// kernel (0 Particles, 1 CustomData, 2 Positions, 3 Links, 4-6 the topology's Points, Segments, Counters) and the
+// kernel (0 Particles, 1 CustomData, 2 Positions, 3 Links, 4-6 the topology's Points, Segments, Counters, 7 Events) and the
 // Gather sets of the link topology draws (by draw index; made on first use). shapes: the Constraint Shapes, only when there
-// are any; the Solve set reads them in the place of the topology's Points. Freed by releaseConstraints only.
+// are any; the Solve set reads them in the place of the topology's Points. events: the system's (or its one-copy stand-in, not
+// owned here); breakEvents: the first broken link copy in it, 0 when nobody reads broken links. Freed by releaseConstraints only.
 struct GpuConstraintResources {
-    godot::RID positions, links, emptyPoints, emptyWords, shapes;
+    godot::RID positions, links, emptyPoints, emptyWords, shapes, events;
+    std::uint32_t breakEvents = 0;
     std::array<godot::RID, GpuConstraintPipelines::Count> uniforms{};
     std::vector<godot::RID> gathers;
 
@@ -74,7 +76,8 @@ struct GpuConstraintStep {
 };
 
 auto setupConstraints(godot::RenderingDevice& device, const GpuConstraintPipelines& pipelines, const godot::RID& particles,
-    const godot::RID& customData, std::uint32_t capacity, const std::vector<float>& shapes, GpuConstraintResources& out, godot::String& error) -> Result;
+    const godot::RID& customData, const godot::RID& events, std::uint32_t eventCopies, std::uint32_t capacity,
+    const std::vector<float>& shapes, GpuConstraintResources& out, godot::String& error) -> Result;
 // Begin, between the Spawn and Update interpreter dispatches of an open compute list. Leaves the Begin
 // pipeline bound: the caller rebinds the interpreter pipeline.
 void recordConstraintBegin(godot::RenderingDevice& device, std::int64_t list, const GpuConstraintPipelines& pipelines,

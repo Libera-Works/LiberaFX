@@ -1,6 +1,7 @@
 // A GPU particle program as an asset (#139): Core reads and checks the program JSON (liberafx/gpu/LbGpuPayload.h);
 // this file only turns Core's Program into the asset's saved fields and resolves its textures to UTexture2D.
 #include "LiberaGpuEffectAsset.h"
+#include "liberafx/LbGpuPointSetSource.h"
 #include "Engine/Texture2D.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -321,7 +322,7 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         desc.RegionWords = publish.regionWords;
         desc.ScratchWords = publish.scratchWords;
         desc.Events = publish.events;
-        const auto slots = desc.Topology < 0 ? program.capacity * (desc.Events != 0 ? 2u : 1u)
+        const auto slots = desc.Topology < 0 ? program.capacity * liberafx::gpu_point_set::publishCopies(desc.Events)
             : newTopologyDraws.IsValidIndex(desc.Topology) && newTopologyDraws[desc.Topology].bPublishOnly
                 ? FMath::Max(newTopologyDraws[desc.Topology].PointCapacity(static_cast<int32>(program.capacity)), 2u) : 0u;
         if (slots == 0 || slots != desc.Slots || desc.RegionWords == 0)

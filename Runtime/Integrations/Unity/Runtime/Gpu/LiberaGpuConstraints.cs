@@ -62,6 +62,7 @@ namespace LiberaFx.Unity
             DampingId = Shader.PropertyToID("_Damping"), BreakStretchId = Shader.PropertyToID("_BreakStretch"),
             RelaxationId = Shader.PropertyToID("_Relaxation"), IterationsId = Shader.PropertyToID("_Iterations"),
             SubstepsId = Shader.PropertyToID("_Substeps"), ShapeCountId = Shader.PropertyToID("_ShapeCount"),
+            EventsId = Shader.PropertyToID("_Events"), BreakEventsId = Shader.PropertyToID("_BreakEvents"),
             CollideRadiusId = Shader.PropertyToID("_CollideRadius"), CollideFrictionId = Shader.PropertyToID("_CollideFriction");
 
         readonly LiberaGpuConstraintMetadata settings;
@@ -144,7 +145,7 @@ namespace LiberaFx.Unity
         }
 
         // Binds this step's particle and custom-data buffers (the interpreter's) and the step constants.
-        void Bind(ComputeBuffer particles, ComputeBuffer custom, uint spawnTotal, float deltaTime)
+        void Bind(ComputeBuffer particles, ComputeBuffer custom, ComputeBuffer events, uint spawnTotal, float deltaTime)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaGpuConstraintPasses));
             // No per-step allocations: the interpreter's steps are allocation-free.
@@ -152,6 +153,7 @@ namespace LiberaFx.Unity
             {
                 shader.SetBuffer(kernel, ParticlesId, particles);
                 shader.SetBuffer(kernel, CustomDataId, custom);
+                shader.SetBuffer(kernel, EventsId, events);
             }
             shader.SetInt(SpawnTotalId, unchecked((int)spawnTotal));
             shader.SetFloat(DeltaTimeId, deltaTime);
@@ -159,19 +161,21 @@ namespace LiberaFx.Unity
         }
 
         // Between the Spawn and Update interpreter dispatches.
-        internal void Begin(ComputeBuffer particles, ComputeBuffer custom, uint spawnTotal)
+        internal void Begin(ComputeBuffer particles, ComputeBuffer custom, ComputeBuffer events, uint spawnTotal)
         {
-            Bind(particles, custom, spawnTotal, 0);
+            Bind(particles, custom, events, spawnTotal, 0);
             shader.SetInt(PassId, 0);
             shader.Dispatch(begin, groups, 1, 1);
         }
 
-        // After the Update interpreter dispatch: Solve x passes, then Finish.
-        internal void Solve(ComputeBuffer particles, ComputeBuffer custom, uint spawnTotal, float deltaTime)
+        // After the Update interpreter dispatch: Solve x passes, then Finish. breakEvents: the first copy of `events` that takes
+        // the links this step breaks (0: nobody reads them).
+        internal void Solve(ComputeBuffer particles, ComputeBuffer custom, ComputeBuffer events, int breakEvents, uint spawnTotal, float deltaTime)
         {
             var passes = settings.Passes;
             if (passes <= 0) return;
-            Bind(particles, custom, spawnTotal, deltaTime);
+            Bind(particles, custom, events, spawnTotal, deltaTime);
+            shader.SetInt(BreakEventsId, breakEvents);
             for (var pass = 0; pass < passes; ++pass)
             {
                 shader.SetInt(PassId, pass);
@@ -182,9 +186,9 @@ namespace LiberaFx.Unity
         }
 
         // After the step's topology builds: Reset, Gather each built link topology (one thread a segment), Link.
-        internal void Link(ComputeBuffer particles, ComputeBuffer custom, uint spawnTotal, IReadOnlyList<LiberaGpuTopology> topologies)
+        internal void Link(ComputeBuffer particles, ComputeBuffer custom, ComputeBuffer events, uint spawnTotal, IReadOnlyList<LiberaGpuTopology> topologies)
         {
-            Bind(particles, custom, spawnTotal, 0);
+            Bind(particles, custom, events, spawnTotal, 0);
             shader.SetInt(PassId, 0);
             shader.Dispatch(reset, groups, 1, 1);
             foreach (var topology in topologies)

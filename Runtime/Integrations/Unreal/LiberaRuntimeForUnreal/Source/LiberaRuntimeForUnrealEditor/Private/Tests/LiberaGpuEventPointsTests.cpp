@@ -17,6 +17,7 @@
 #include "Misc/ScopeExit.h"
 #include "UObject/UObjectHash.h"
 #include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/gpu/LbGpuLayout.generated.h"
 
 #include <vector>
 
@@ -27,19 +28,22 @@
 // "Echo" spawns on the read-back deaths. Checks, every 1/60 s frame: each snapshot region equals Core's
 // publishParticles with the kinds over the read-back Events copies (the header exactly, the written points' words within
 // 1e-5); every spark dies exactly once at its own position; Emit Event copies appear; Copy ends on a death + (0, 1, 0);
-// only Spark deaths is read back. Fixture: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
+// only Spark deaths is read back. #193 broken links: GPU "Pairs" snaps the links of its four pairs at 0.25 s. "Snapped
+// links" holds each link once: the middle (0.25, 0, 0.5 k), stretch 4, PointA 2 k + 1, PointB 2 k + 2; GPU "Link copy"
+// puts particle k at (PointA, PointB, stretch) of link k, CPU "Link echo" reads them back. Fixture: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuEventPointsTest, "Libera.Runtime.GpuEventPoints",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 namespace
 {
-// Whether a column word (Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4, each `capacity` points long) belongs to
+// Whether a column word (Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4, then PointA 4 and PointB 4 of broken
+// links, each `capacity` points long) belongs to
 // one of the first `written` points: readers stop at the count, and the region keeps older rows past it.
 bool UsedEventWord(uint32 word, uint32 capacity, uint32 written)
 {
     const auto at = word - liberafx::gpu_point_set::kLbRegionHeaderWords;
     auto start = 0u;
-    for (const auto width : {3u, 3u, 4u, 2u, 2u, 4u})
+    for (const auto width : {3u, 3u, 4u, 2u, 2u, 4u, 4u, 4u})
     {
         if (at < start + width * capacity) return (at - start) / width < written;
         start += width * capacity;
@@ -136,7 +140,7 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
     {
         effect->Stop();
     };
-    ULiberaGpuEffectRuntime *sparks = nullptr, *copy = nullptr;
+    ULiberaGpuEffectRuntime *sparks = nullptr, *copy = nullptr, *pairs = nullptr, *linkCopy = nullptr;
     {
         TArray<UObject *> objects;
         GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
@@ -146,9 +150,12 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
             if (!runtime || !runtime->HasRuntimeState()) continue;
             if (runtime->GetPointSetPublishCount() == 2) sparks = runtime;
             else if (runtime->GetPointSetPublishCount() == 0 && runtime->GetParticleCapacity() == 16) copy = runtime;
+            else if (runtime->GetPointSetPublishCount() == 1 && runtime->GetParticleCapacity() == 8) pairs = runtime;
+            else if (runtime->GetPointSetPublishCount() == 0 && runtime->GetParticleCapacity() == 4) linkCopy = runtime;
         }
     }
-    if (!TestNotNull(TEXT("Sparks runtime (two publishes)"), sparks) || !TestNotNull(TEXT("Copy runtime"), copy))
+    if (!TestNotNull(TEXT("Sparks runtime (two publishes)"), sparks) || !TestNotNull(TEXT("Copy runtime"), copy) ||
+        !TestNotNull(TEXT("Pairs runtime (one publish)"), pairs) || !TestNotNull(TEXT("Link copy runtime"), linkCopy))
     {
         return false;
     }
@@ -164,7 +171,11 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
         return false;
     }
     constexpr auto sparkCount = 16;
-    TMap<int32, int32> died;
+    if (!TestEqual(TEXT("Pairs publishes its broken links"), pairs->GetPointSetPublish(0)->Events, liberafx::gpu_point_set::kLbEventLinks))
+    {
+        return false;
+    }
+    TMap<int32, int32> died, snapped;
     auto emitted = 0u;
     for (auto frame = 1; frame <= 90; ++frame)
     {
@@ -212,6 +223,38 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
                 died.FindOrAdd(spark) += 1;
             }
         }
+        const auto &desc = *pairs->GetPointSetPublish(0);
+        TArray<uint32> region, segments, counters;
+        TArray<uint8> copies;
+        TArray<FVector4f> points;
+        FString report, first;
+        if (!TestTrue(TEXT("Broken links snapshot readback"), pairs->ReadPointSetPublishForTest(0, region, copies, points, segments, counters, report)))
+        {
+            AddInfo(report);
+            return false;
+        }
+        std::vector<std::uint32_t> reference;
+        liberafx::gpu_point_set::publishParticles(reinterpret_cast<const liberafx::gpu_point_set::Particle *>(copies.GetData()),
+                                                  desc.Slots, desc.Points, reference, desc.Events);
+        const auto mismatches = CompareEventRegion(region, reference, desc.Points, first);
+        if (!TestEqual(FString::Printf(TEXT("Frame %d broken links: region = Core's publishParticles %s"), frame, *first), mismatches, 0))
+        {
+            return false;
+        }
+        const auto value = [&](uint32 column, uint32 index) { return *reinterpret_cast<const float *>(&region[8 + column * desc.Points + index]); };
+        for (auto link = 0u; link < region[0]; ++link)
+        {
+            const auto at = FVector3f(value(0, link * 3), value(0, link * 3 + 1), value(0, link * 3 + 2));
+            const auto pair = FMath::RoundToInt(at.Z / 0.5f);
+            const auto stretch = value(10, link * 2), rest = value(12, link * 2), a = value(18, link * 4), b = value(22, link * 4);
+            if (!TestTrue(FString::Printf(TEXT("Link %u of frame %d: %s, stretch %f, rest %f, ends %f and %f"), link, frame, *at.ToString(), stretch, rest, a, b),
+                    pair >= 0 && pair < 4 && (at - FVector3f(0.25f, 0, 0.5f * pair)).Length() < 1e-3f && FMath::Abs(stretch - 4) < 1e-2f &&
+                        FMath::Abs(rest - 0.1f) < 1e-4f && a == 2 * pair + 1 && b == 2 * pair + 2))
+            {
+                return false;
+            }
+            snapped.FindOrAdd(pair) += 1;
+        }
     }
     if (!TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty()))
     {
@@ -236,6 +279,23 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
     TestTrue(FString::Printf(TEXT("Copy particle 0 sits on a death + (0, 1, 0): %s"), *at.ToString()),
         (at - FVector3f(0.25f * spark - 2.0f, 2, 0)).Length() < 1e-4f);
     TestTrue(TEXT("Spark deaths (Echo reads it on the CPU) is handed over"), sparks->GetPointSetHandOffs(deathsIndex) > 0);
+    auto snappedOnce = snapped.Num() == 4;
+    for (const auto &pair : snapped) snappedOnce = snappedOnce && pair.Value == 1;
+    TestTrue(FString::Printf(TEXT("Every link breaks exactly once (%d seen)"), snapped.Num()), snappedOnce);
+    TestTrue(TEXT("The broken links (Link echo reads them on the CPU) are handed over"), pairs->GetPointSetHandOffs(0) > 0);
+    TArray<uint8> linkParticles;
+    if (!TestTrue(TEXT("Link copy particles"), linkCopy->ReadParticlesForTest(4, linkParticles, report)))
+    {
+        AddInfo(report);
+        return false;
+    }
+    for (auto pair = 0; pair < 4; ++pair)
+    {
+        const auto values = liberafx::gpu::readGpuParticle(linkParticles.GetData(), pair);
+        const auto ends = FVector3f(values.position[0], values.position[1], values.position[2]);
+        TestTrue(FString::Printf(TEXT("Link copy %d reads PointA, PointB and the stretch: %s"), pair, *ends.ToString()),
+            (ends - FVector3f(2 * pair + 1, 2 * pair + 2, 4)).Length() < 1e-2f);
+    }
     TestEqual(TEXT("Spark emits (no CPU reader) is never read back"), sparks->GetPointSetReadbacksQueued(emitsIndex), 0);
     return true;
 }

@@ -33,6 +33,7 @@ struct GpuPointSetPublishConfig {
     std::uint32_t set = 0, topology = 0xffffffffu, points = 0, primitives = 0;
     std::uint32_t slots = 0, regionWords = 0, scratchWords = 0;
     // #175 Event Points: the kinds (1 deaths | 2 Emit Event); the publish walks the system's Events buffer (2 x capacity).
+    // 4 (#193, alone): the links its Constraint broke (10 x capacity; the last eight capacities).
     std::uint32_t events = 0;
     auto particles() const -> bool { return topology == 0xffffffffu; }
 };

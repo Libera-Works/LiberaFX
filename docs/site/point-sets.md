@@ -206,7 +206,7 @@ Samples:
 
 ### Broken links {#broken-links}
 
-With Events **Broken links**, each link that a [Constraint](constraints.md) broke in the last frame is one point, for example to throw sparks or fibres where a rope tears. As **Particle system**, pick a CPU particle system with a Constraint Solver, or a Point Set with Constrain Points. Its **Break Stretch** must be above 1.
+With Events **Broken links**, each link that a [Constraint](constraints.md) broke in the last frame is one point, for example to throw sparks or fibres where a rope tears. As **Particle system**, pick a CPU particle system with a Constraint Solver, a GPU particle system with the Constraints section, or a Point Set with Constrain Points. Its **Break Stretch** must be above 1.
 
 | Attribute | Value |
 | --- | --- |
@@ -217,7 +217,7 @@ With Events **Broken links**, each link that a [Constraint](constraints.md) brok
 | **UV1.x** | Its rest length in metres. |
 | **PointA**, **PointB** | The link's two ends: the spawn number (ID) of a particle, or the point's Index in the Point Set (as Point Set Sample counts it). Exact up to 16,777,216. |
 
-A link breaks once, so it is one event. The events of a frame are in the order of the links' ends, not of the solver's passes. GPU particles do not give broken links yet.
+A link breaks once, so it is one event. The events of a frame are in the order of the links' ends, not of the solver's passes. For a GPU particle system they are in slot order, recorded on the GPU as in the next section: at most 4096 a frame.
 
 ### GPU particles as the source {#gpu-event-points}
 

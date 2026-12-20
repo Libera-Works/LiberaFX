@@ -27,6 +27,9 @@ struct FLiberaGpuConstraintBuffers
     FRDGBufferRef EmptyPoints = nullptr;
     FRDGBufferRef EmptyWords = nullptr;
     FRDGBufferRef Shapes = nullptr;
+    // The system's Events buffer (or its stand-in) and the first broken link copy in it (0: nobody reads broken links).
+    FRDGBufferRef Events = nullptr;
+    uint32 BreakEvents = 0;
 };
 FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, const FLiberaGpuConstraints& constraints,
     TRefCountPtr<FRDGPooledBuffer>& links, uint32 capacity);

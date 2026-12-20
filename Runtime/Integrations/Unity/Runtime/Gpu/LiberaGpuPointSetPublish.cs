@@ -9,10 +9,16 @@ namespace LiberaFx.Unity
     // publish-only topologyDraws entry (0xffffffff: the particles), points / primitives = the region's capacities,
     // slots = the elements the kernels walk, regionWords / scratchWords = the snapshot's sizes. #175 events = the Event
     // Points kinds (1 deaths | 2 Emit Event): the kernels walk the system's Events buffer (slots = 2 x capacity).
+    // 4 (#193, alone) = the links its Constraint broke (slots = 10 x capacity; the last eight capacities).
     internal sealed class LiberaGpuPointSetPublishPayload
     {
         internal const uint NoTopology = 0xffffffffu;
         public uint set, topology, points, primitives, slots, regionWords, scratchWords, events;
+
+        // Core gpu_point_set::kLbEventLinks, kLbEventCopies, kLbLinkEventCopies, publishCopies.
+        internal const uint EventLinks = 4;
+        internal const int EventCopies = 2, LinkEventCopies = 10;
+        internal int Copies => events == EventLinks ? LinkEventCopies : events != 0 ? EventCopies : 1;
 
         internal bool IsTopology => topology != NoTopology;
 

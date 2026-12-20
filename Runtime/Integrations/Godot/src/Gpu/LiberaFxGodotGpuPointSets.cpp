@@ -185,8 +185,8 @@ auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines&
                 return fail(error, "A GPU Point Set names a topology this system does not build", Result::InvalidBinary);
             topology = &topologies[config.topology];
         }
-        const auto slots = topology ? topology->pointCapacity : emitter.capacity * (config.events != 0 ? 2u : 1u);
-        if (config.slots != slots || config.regionWords != gpu_point_set::regionWords(config.points, config.primitives) ||
+        const auto slots = topology ? topology->pointCapacity : emitter.capacity * gpu_point_set::publishCopies(config.events);
+        if (config.slots != slots || config.regionWords != gpu_point_set::regionWords(config.points, config.primitives, config.events == gpu_point_set::kLbEventLinks) ||
             config.scratchWords != gpu_point_set::scratchWords(slots, topology ? slots : 0u))
             return fail(error, "A GPU Point Set's sizes do not match its source", Result::InvalidBinary);
         auto snapshot = std::make_shared<GpuPointSetSnapshot>();

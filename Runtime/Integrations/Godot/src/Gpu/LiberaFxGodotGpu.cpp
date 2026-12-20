@@ -366,7 +366,8 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                     if (topologies == Result::Ok && emitter.constraints.enabled)
                         topologies = setupConstraints(*impl_->device, impl_->constraintPipelines, emitter.particles,
-                            emitter.customStorage, emitter.capacity, emitter.constraints.shapes, emitter.constraintSolver, error);
+                            emitter.customStorage, emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints.shapes,
+                            emitter.constraintSolver, error);
                     if (topologies == Result::Ok)
                         topologies = setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
                             emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
@@ -806,8 +807,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             // #212: this frame's first step takes the installed Event Points. #290: none after Finish at the root; a
             // Spawnable instance is not ended by it.
             emitter.eventSpawnTake = !(impl_->finishRequested && emitter.instanceId == 0);
-            if (resourceOwner.recordsEvents &&
-                device.buffer_clear(resourceOwner.events, 0, emitter.capacity * 2u * kLbParticleStride) != OK)
+            if (resourceOwner.eventCopies != 0 &&
+                device.buffer_clear(resourceOwner.events, 0, emitter.capacity * resourceOwner.eventCopies * kLbParticleStride) != OK)
                 return fail(error, "Could not clear GPU Event Points", Result::NotReady);
         }
         // #231 (quality-lod.md §8.1): a system's first stopped frame clears every particle and its spawn carry; the clock

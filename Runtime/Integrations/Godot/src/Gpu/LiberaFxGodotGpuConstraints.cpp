@@ -4,6 +4,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuTopology.h"
 #include "Shaders/LiberaGpuConstraint.h"
+#include "liberafx/LbGpuPointSetSource.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>
@@ -23,7 +24,8 @@ namespace {
 // The gpu-constraint push constant block (std430, 28 x 4 bytes): Capacity, SpawnTotal, CustomStride, IdOffset,
 // PrevOffset, RestOffset, InvMassOffset, LinkOffset, RestScaleOffset, TensionOffset, Pass, Iterations, Substeps,
 // LinkClass, SegmentCapacity, PointCapacity (uint), DeltaTime, SubstepTime, Compliance, BendCompliance, Damping,
-// BreakStretch, Relaxation (float), ShapeCount (uint), CollideRadius, CollideFriction (float), two reserved words. Godot requires the size to equal the
+// BreakStretch, Relaxation (float), ShapeCount (uint), CollideRadius, CollideFriction (float), BreakEvents (uint), a reserved
+// word. Godot requires the size to equal the
 // reflected block exactly.
 constexpr auto constraintPushBytes = 112u;
 
@@ -38,7 +40,7 @@ auto compile(RenderingDevice& device, const char* source, const char* name, RID&
 }
 
 auto constants(const GpuConstraintConfig& c, const GpuConstraintStep& step, float deltaTime, std::uint32_t pass,
-    const GatherDraw& gather = {}) -> PackedByteArray
+    std::uint32_t breakEvents = 0, const GatherDraw& gather = {}) -> PackedByteArray
 {
     auto bytes = PackedByteArray{};
     if (bytes.resize(constraintPushBytes) != OK) return bytes;
@@ -54,6 +56,7 @@ auto constants(const GpuConstraintConfig& c, const GpuConstraintStep& step, floa
     putWord(data + 92, static_cast<std::uint32_t>(c.shapes.size() / 8));
     putFloat(data + 96, c.collideRadius);
     putFloat(data + 100, c.collideFriction);
+    putWord(data + 104, breakEvents);
     return bytes;
 }
 
@@ -79,6 +82,7 @@ auto bind(RenderingDevice& device, const GpuConstraintPipelines& pipelines, GpuC
     bindings.append(gpu_runtime_detail::storageUniform(4, points));
     bindings.append(gpu_runtime_detail::storageUniform(5, segments));
     bindings.append(gpu_runtime_detail::storageUniform(6, counters));
+    bindings.append(gpu_runtime_detail::storageUniform(7, resources.events));
     return device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
 }
 
@@ -111,10 +115,13 @@ auto GpuConstraintPipelines::create(RenderingDevice& device, String& error) -> R
 }
 
 auto setupConstraints(RenderingDevice& device, const GpuConstraintPipelines& pipelines, const RID& particles,
-    const RID& customData, std::uint32_t capacity, const std::vector<float>& shapes, GpuConstraintResources& out, String& error) -> Result
+    const RID& customData, const RID& events, std::uint32_t eventCopies, std::uint32_t capacity, const std::vector<float>& shapes,
+    GpuConstraintResources& out, String& error) -> Result
 {
-    if (!pipelines.ready() || !particles.is_valid() || !customData.is_valid())
+    if (!pipelines.ready() || !particles.is_valid() || !customData.is_valid() || !events.is_valid())
         return fail(error, "GPU constraint pipelines or particle storage are not ready", Result::NotReady);
+    out.events = events;
+    out.breakEvents = eventCopies == gpu_point_set::kLbLinkEventCopies ? capacity * gpu_point_set::kLbEventCopies : 0u;
     const auto bytes = std::uint64_t{std::max(capacity, 1u)} * 5u * 16u;
     const auto linkBytes = (4u + 9u * std::uint64_t{std::max(capacity, 1u)}) * 4u;
     if (bytes > std::numeric_limits<std::uint32_t>::max() || linkBytes > std::numeric_limits<std::uint32_t>::max())
@@ -163,7 +170,7 @@ void recordConstraintSolve(RenderingDevice& device, std::int64_t list, const Gpu
     if (passes == 0 || step.capacity == 0 || step.customStride == 0) return;
     for (auto pass = 0u; pass <= passes; ++pass)
     {
-        const auto push = constants(config, step, step.deltaTime, pass);
+        const auto push = constants(config, step, step.deltaTime, pass, resources.breakEvents);
         if (push.size() != constraintPushBytes) return;
         const auto kernel = pass < passes ? GpuConstraintPipelines::Solve : GpuConstraintPipelines::Finish;
         dispatch(device, list, pipelines, resources.uniforms[kernel], kernel, push, step.capacity);
@@ -202,7 +209,7 @@ auto recordConstraintLinks(RenderingDevice& device, const GpuConstraintPipelines
     {
         if (draws[index].links == 0) continue;
         const auto capacity = topologies[index].pointCapacity;
-        const auto push = constants(config, step, 0.0f, 0u, GatherDraw{draws[index].links == 2 ? 1u : 0u, capacity, capacity});
+        const auto push = constants(config, step, 0.0f, 0u, 0u, GatherDraw{draws[index].links == 2 ? 1u : 0u, capacity, capacity});
         dispatch(device, list, pipelines, resources.gathers[index], GpuConstraintPipelines::Gather, push, capacity);
     }
     dispatch(device, list, pipelines, resources.uniforms[GpuConstraintPipelines::Link], GpuConstraintPipelines::Link, reset, step.capacity);
@@ -226,6 +233,7 @@ void releaseConstraints(RenderingDevice& device, GpuConstraintResources& resourc
         if (buffer->is_valid()) device.free_rid(*buffer);
         *buffer = RID{};
     }
+    resources.events = RID{}; // the emitter frees it
 }
 
 } // namespace liberafx::godot_adapter::gpu_detail

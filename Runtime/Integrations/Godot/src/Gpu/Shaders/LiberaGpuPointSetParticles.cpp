@@ -213,6 +213,8 @@ void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 bool LiberaPointSetParticleTaken(LiberaParticle p, uint slot, uvec4 source)
 {
     if (source.w == 0u) return LiberaPointSetParticleLive(p);
+    // #193 broken links (kind 4): after the particle events, two tenths of the copies.
+    if (source.w == 4u) return slot >= source.x / 10u * 2u && LiberaPointSetParticleLive(p);
     uint kind = slot < source.x / 2u ? 2u : 1u;
     return (source.w & kind) != 0u && LiberaPointSetParticleLive(p);
 }
@@ -240,18 +242,18 @@ void ScanMain(uvec3 id)
         _Scratch[source.z + chunk]=offset;
         offset += _Scratch[chunk];
     }
-    _Region[0u]=min(offset, source.y);
+)LFX"
+R"LFX(    _Region[0u]=min(offset, source.y);
     _Region[1u]=0u;
     _Region[2u]=0u;
     _Region[3u]=source.y;
     _Region[4u]=0u;
-    _Region[5u]=0u;
+    _Region[5u]=source.w == 4u ? 2u : 0u;
     _Region[6u]=0u;
     _Region[7u]=0u;
 }
 
-)LFX"
-R"LFX(void WriteMain(uvec3 id)
+void WriteMain(uvec3 id)
 {
     uint chunk = id.x;
     uvec4 source = pc.Source;
@@ -268,6 +270,7 @@ R"LFX(void WriteMain(uvec3 id)
         vec3 normal = speed > 0.0 ? velocity / speed : vec3(0.0, 1.0, 0.0);
         float life = LiberaParticleGetLifetime(p);
         vec2 uv0 = vec2(life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(LiberaParticleGetSeed(p)));
+        if (source.w == 4u) uv0.x = LiberaParticleGetAge(p);
         // Columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 (liberafx::gpu_point_set::kLbColumnStart).
         LiberaPointSetParticleStore(8u + written * 3u, 3u, vec4(LiberaParticleGetPosition(p), 0.0));
         LiberaPointSetParticleStore(8u + 3u * points + written * 3u, 3u, vec4(normal, 0.0));
@@ -275,6 +278,12 @@ R"LFX(void WriteMain(uvec3 id)
         LiberaPointSetParticleStore(8u + 10u * points + written * 2u, 2u, vec4(uv0, 0.0, 0.0));
         LiberaPointSetParticleStore(8u + 12u * points + written * 2u, 2u, vec4(LiberaParticleGetSize(p), 0.0, 0.0));
         LiberaPointSetParticleStore(8u + 14u * points + written * 4u, 4u, LiberaParticleGetColor(p));
+        // #193 broken links: the user columns PointA and PointB.
+        if (source.w == 4u)
+        {
+            LiberaPointSetParticleStore(8u + 18u * points + written * 4u, 4u, vec4(life, 0.0, 0.0, 0.0));
+            LiberaPointSetParticleStore(8u + 22u * points + written * 4u, 4u, vec4(LiberaParticleGetRotation(p), 0.0, 0.0, 0.0));
+        }
         written += 1u;
     }
 }
@@ -496,6 +505,8 @@ void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 bool LiberaPointSetParticleTaken(LiberaParticle p, uint slot, uvec4 source)
 {
     if (source.w == 0u) return LiberaPointSetParticleLive(p);
+    // #193 broken links (kind 4): after the particle events, two tenths of the copies.
+    if (source.w == 4u) return slot >= source.x / 10u * 2u && LiberaPointSetParticleLive(p);
     uint kind = slot < source.x / 2u ? 2u : 1u;
     return (source.w & kind) != 0u && LiberaPointSetParticleLive(p);
 }
@@ -523,19 +534,19 @@ void ScanMain(uvec3 id)
         _Scratch[source.z + chunk]=offset;
         offset += _Scratch[chunk];
     }
-    _Region[0u]=min(offset, source.y);
+)LFX"
+R"LFX(    _Region[0u]=min(offset, source.y);
     _Region[1u]=0u;
     _Region[2u]=0u;
     _Region[3u]=source.y;
     _Region[4u]=0u;
-    _Region[5u]=0u;
+    _Region[5u]=source.w == 4u ? 2u : 0u;
     _Region[6u]=0u;
     _Region[7u]=0u;
 }
 
 void WriteMain(uvec3 id)
-)LFX"
-R"LFX({
+{
     uint chunk = id.x;
     uvec4 source = pc.Source;
     if (chunk >= source.z) return;
@@ -551,6 +562,7 @@ R"LFX({
         vec3 normal = speed > 0.0 ? velocity / speed : vec3(0.0, 1.0, 0.0);
         float life = LiberaParticleGetLifetime(p);
         vec2 uv0 = vec2(life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(LiberaParticleGetSeed(p)));
+        if (source.w == 4u) uv0.x = LiberaParticleGetAge(p);
         // Columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 (liberafx::gpu_point_set::kLbColumnStart).
         LiberaPointSetParticleStore(8u + written * 3u, 3u, vec4(LiberaParticleGetPosition(p), 0.0));
         LiberaPointSetParticleStore(8u + 3u * points + written * 3u, 3u, vec4(normal, 0.0));
@@ -558,6 +570,12 @@ R"LFX({
         LiberaPointSetParticleStore(8u + 10u * points + written * 2u, 2u, vec4(uv0, 0.0, 0.0));
         LiberaPointSetParticleStore(8u + 12u * points + written * 2u, 2u, vec4(LiberaParticleGetSize(p), 0.0, 0.0));
         LiberaPointSetParticleStore(8u + 14u * points + written * 4u, 4u, LiberaParticleGetColor(p));
+        // #193 broken links: the user columns PointA and PointB.
+        if (source.w == 4u)
+        {
+            LiberaPointSetParticleStore(8u + 18u * points + written * 4u, 4u, vec4(life, 0.0, 0.0, 0.0));
+            LiberaPointSetParticleStore(8u + 22u * points + written * 4u, 4u, vec4(LiberaParticleGetRotation(p), 0.0, 0.0, 0.0));
+        }
         written += 1u;
     }
 }
@@ -779,6 +797,8 @@ void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 bool LiberaPointSetParticleTaken(LiberaParticle p, uint slot, uvec4 source)
 {
     if (source.w == 0u) return LiberaPointSetParticleLive(p);
+    // #193 broken links (kind 4): after the particle events, two tenths of the copies.
+    if (source.w == 4u) return slot >= source.x / 10u * 2u && LiberaPointSetParticleLive(p);
     uint kind = slot < source.x / 2u ? 2u : 1u;
     return (source.w & kind) != 0u && LiberaPointSetParticleLive(p);
 }
@@ -806,18 +826,18 @@ void ScanMain(uvec3 id)
         _Scratch[source.z + chunk]=offset;
         offset += _Scratch[chunk];
     }
-    _Region[0u]=min(offset, source.y);
+)LFX"
+R"LFX(    _Region[0u]=min(offset, source.y);
     _Region[1u]=0u;
     _Region[2u]=0u;
     _Region[3u]=source.y;
     _Region[4u]=0u;
-    _Region[5u]=0u;
+    _Region[5u]=source.w == 4u ? 2u : 0u;
     _Region[6u]=0u;
     _Region[7u]=0u;
 }
 
-)LFX"
-R"LFX(void WriteMain(uvec3 id)
+void WriteMain(uvec3 id)
 {
     uint chunk = id.x;
     uvec4 source = pc.Source;
@@ -834,6 +854,7 @@ R"LFX(void WriteMain(uvec3 id)
         vec3 normal = speed > 0.0 ? velocity / speed : vec3(0.0, 1.0, 0.0);
         float life = LiberaParticleGetLifetime(p);
         vec2 uv0 = vec2(life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(LiberaParticleGetSeed(p)));
+        if (source.w == 4u) uv0.x = LiberaParticleGetAge(p);
         // Columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 (liberafx::gpu_point_set::kLbColumnStart).
         LiberaPointSetParticleStore(8u + written * 3u, 3u, vec4(LiberaParticleGetPosition(p), 0.0));
         LiberaPointSetParticleStore(8u + 3u * points + written * 3u, 3u, vec4(normal, 0.0));
@@ -841,6 +862,12 @@ R"LFX(void WriteMain(uvec3 id)
         LiberaPointSetParticleStore(8u + 10u * points + written * 2u, 2u, vec4(uv0, 0.0, 0.0));
         LiberaPointSetParticleStore(8u + 12u * points + written * 2u, 2u, vec4(LiberaParticleGetSize(p), 0.0, 0.0));
         LiberaPointSetParticleStore(8u + 14u * points + written * 4u, 4u, LiberaParticleGetColor(p));
+        // #193 broken links: the user columns PointA and PointB.
+        if (source.w == 4u)
+        {
+            LiberaPointSetParticleStore(8u + 18u * points + written * 4u, 4u, vec4(life, 0.0, 0.0, 0.0));
+            LiberaPointSetParticleStore(8u + 22u * points + written * 4u, 4u, vec4(LiberaParticleGetRotation(p), 0.0, 0.0, 0.0));
+        }
         written += 1u;
     }
 }

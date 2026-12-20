@@ -232,7 +232,7 @@ struct FLiberaGpuParticleResources
     TRefCountPtr<FRDGPooledBuffer> CustomData;
     TRefCountPtr<FRDGPooledBuffer> Registers;
     TRefCountPtr<FRDGPooledBuffer> ExecutionTrace;
-    // #175: the GPU Event Points copies (2 x capacity) when a publish of the program has events.
+    // #175: the GPU Event Points copies (EventCopies x capacity) when a publish of the program has events.
     TRefCountPtr<FRDGPooledBuffer> Events;
     // #212: SpawnState (16 words, LbGpuEventSpawn.h) when the program spawns per GPU event.
     TRefCountPtr<FRDGPooledBuffer> SpawnState;
@@ -400,6 +400,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetPublishes;
     // #175: a publish has Event Points, so the packets record events into the Events buffer.
     bool RecordsEvents() const;
+    // The Events buffer's copies in capacities (0 without Event Points): 2, or 10 when a publish has broken links (#193).
+    uint32 EventCopies() const;
     // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per event of the Event Points set at scope
     // index EventSpawnSet (EventSpawnPerEvent 0: none); EventSpawnSeen = that set's snapshot count last taken.
     uint32 EventSpawnSet = 0, EventSpawnPerEvent = 0;

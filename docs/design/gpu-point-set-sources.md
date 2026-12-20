@@ -53,10 +53,12 @@ A GPU source owns a **region** of `regionWords(P, S) = 8 + 18 P + 4 S` words (P 
 | 1 | primitives written |
 | 2 | total segment length (float bits; 0 for particles) |
 | 3, 4 | P, S |
-| 5 | kind (0 particles, 1 topology) |
+| 5 | kind (0 particles, 1 topology, 2 broken links) |
 | 6, 7 | 0 |
 | 8 | Position (3 P), Normal (3 P), Tangent (4 P), UV0 (2 P), UV1 (2 P), Color (4 P) |
 | 8 + 18 P | primitive corners (3 S), then the running length table (S floats) |
+
+Kind 2 (#193, the broken links of a GPU Constraint) has 8 P words more, after the 18 P: the Float columns `PointA` and `PointB`, 4 floats a point each as in the GPU block's user columns.
 
 `gpu_point_set::publishParticles` / `publishTopology` are the C++ reference of the shader kernels (same order, same formulas); `gpu_point_set::decode` turns a region back into a `PointSet` (`configure`, lines for topology). Unit tests compare CPU capture, the reference publisher and decode.
 
@@ -74,7 +76,7 @@ The Point Set shader module does not change: a published set reads like any othe
 
 Point Set table source kinds (after kind 8 Baked Points):
 
-- **9 GPU Particle Points:** u32 P, u8 flags (1 = CPU readers: read back).
+- **9 GPU Particle Points:** u32 P, u8 flags (1 = CPU readers: read back; 2 = broken links, then u8 the user column of `PointA` and u8 of `PointB`).
 - **10 GPU Topology Points:** u32 P, u32 S, u8 flags.
 
 Then the usual tags, the weighting byte (must be 0) and the Point Attributes length (must be 0).

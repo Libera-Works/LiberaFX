@@ -581,7 +581,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gp
    particles: `slots` particles of 80 bytes (the GPU particle layout); topology: GpuTopology's points (12 floats each,
    pointCapacity of them), segment starts (segmentCount) and built point count. out receives regionWords(points,
    primitives) words; *words is set to that count (call with out = NULL to size). #175 events (0..3): with event kinds the
-   particles are a system's Events buffer (slots = 2 x capacity: Emit Event copies, then deaths). */
+   particles are a system's Events buffer (slots = 2 x capacity: Emit Event copies, then deaths). 4 (#193): its broken links
+   (slots = 10 x capacity; 8 words a point more for PointA and PointB). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_point_set_reference_particles(
     const void* particles, uint32_t slots, uint32_t points, uint32_t events, uint32_t* out, uint64_t capacity, uint64_t* words);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_point_set_reference_topology(

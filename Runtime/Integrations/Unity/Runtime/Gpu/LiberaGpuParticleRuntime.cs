@@ -525,7 +525,7 @@ namespace LiberaFx.Unity
             spawnTotal += spawnCount;
             BuildTopologies(state, elapsed, camera);
             // #193: the link topologies just built become the link slots the next step solves with.
-            constraintPasses?.Link(state.particles, state.custom, constraintSpawnTotal, topologies);
+            constraintPasses?.Link(state.particles, state.custom, EventsBinding, constraintSpawnTotal, topologies);
             ReduceFieldSource(state);
             GatherParticleFields(state); // #120
             StepDecals(state, camera); // #175
@@ -668,7 +668,7 @@ namespace LiberaFx.Unity
             var spawnTotal = constraints != null ? AdvanceConstraintSpawnTotal(spawnStart, spawnCount) : 0u;
             for (var stage = 0; stage < 2; ++stage)
             {
-                if (stage == 1) constraints?.Begin(state.particles, state.custom, spawnTotal);
+                if (stage == 1) constraints?.Begin(state.particles, state.custom, EventsBinding, spawnTotal);
                 if (traced)
                 {
                     if (state.executionPasses == uint.MaxValue)
@@ -686,7 +686,7 @@ namespace LiberaFx.Unity
                 simulate.Dispatch(simulateKernel, groups, 1, 1);
                 LiberaGpuPool.SimulationDispatches++;
                 LiberaGpuPool.SimulationGroups += groups;
-                if (stage == 1) constraints?.Solve(state.particles, state.custom, spawnTotal, deltaTime);
+                if (stage == 1) constraints?.Solve(state.particles, state.custom, EventsBinding, BreakEvents, spawnTotal, deltaTime);
             }
         }
 

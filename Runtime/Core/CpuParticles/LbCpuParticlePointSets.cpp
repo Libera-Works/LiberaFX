@@ -238,17 +238,20 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                          std::size_t& suffixLeft) -> Result {
         if (kind == 9 || kind == 10) {
             // #140 GPU Particle Points (9): u32 points; GPU Topology Points (10): u32 points, u32 segments; then u8 flags
-            // (1: CPU readers, read back). The GPU fills a reserved region; `set` is the CPU copy the engine hands back.
+            // (1: CPU readers, read back; 2, only on 9: broken links, #193, then u8 the user columns of PointA and PointB).
+            // The GPU fills a reserved region; `set` is the CPU copy the engine hands back.
             auto source = std::make_unique<PointSetSource>();
             source->gpuSource = kind == 9 ? 1 : 2;
             if (!readU32(at, rest, source->gpuPoints) || (kind == 10 && !readU32(at, rest, source->gpuPrimitives)) ||
                 source->gpuPoints == 0 || source->gpuPoints > gpu_point_set::kLbMaxPoints ||
                 source->gpuPrimitives > gpu_point_set::kLbMaxPrimitives || (kind == 10 && source->gpuPrimitives == 0) ||
-                rest < 1 || *at > 1)
+                rest < 1 || *at > (kind == 9 ? 3 : 1))
                 return Result::InvalidBinary;
-            source->gpuReadBack = *at == 1;
+            source->gpuReadBack = (*at & 1) != 0;
+            source->gpuLinks = (*at & 2) != 0;
             ++at;
             --rest;
+            if (source->gpuLinks && (source->gpuPoints > gpu_point_set::kLbMaxBrokenLinks || !readEnds(at, rest, *source))) return Result::InvalidBinary;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}, kind == 10); status != Result::Ok) return status;
             source->set = std::move(empty);
@@ -776,7 +779,8 @@ auto CpuParticleWorld::setGpuPointSet(std::size_t index, const std::uint32_t* wo
     auto& source = *library.sources[index];
     auto set = std::make_shared<point_set::PointSet>();
     if (const auto status = gpu_point_set::decode(words, count, source.gpuPoints, source.gpuPrimitives,
-            source.gpuSource == 2 ? gpu_point_set::kLbKindTopology : gpu_point_set::kLbKindParticles, *set);
+            source.gpuSource == 2 ? gpu_point_set::kLbKindTopology : source.gpuLinks ? gpu_point_set::kLbKindLinks : gpu_point_set::kLbKindParticles,
+            *set, source.endColumns);
         status != Result::Ok)
         return status == Result::NonFinite ? Result::InvalidArgument : status;
     if (const auto status = source.adopt(std::move(set), library.textures()); status != Result::Ok) return status;
@@ -815,6 +819,8 @@ void CpuParticleWorld::Impl::rebuildGpuData()
         reservation.lines = source->gpuSource == 2;
         reservation.points = source->gpuPoints;
         reservation.primitives = source->gpuPrimitives;
+        reservation.links = source->gpuLinks;
+        std::copy_n(source->endColumns, 2, reservation.endColumns);
     }
     auto tail = std::uint32_t{};
     gpuFieldData[point_set::kLbGpuBlockWord] = point_set::packGpu(sets.data(), sets.size(), gpuFieldData, reservations.data(), &tail);

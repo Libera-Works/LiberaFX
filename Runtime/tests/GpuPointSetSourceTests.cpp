@@ -105,6 +105,46 @@ int main() {
     publishParticles(slots.data(), 10, 16, region, 3u); // both, Emit Events first
     LIBERAFX_CHECK(region[0] == 6);
 
+    // #193 broken links: ten copies a particle, the last eight its links; 4 words a point more for PointA and for PointB.
+    // The copy carries the link as GpuConstraint writes it: middle, direction, stretch (Age), rest length (Size.x), ends.
+    LIBERAFX_CHECK(publishCopies(0) == 1 && publishCopies(3) == 2 && publishCopies(4) == 10 && regionWords(10, 0, true) == 8 + 260);
+    auto copies = std::vector<Particle>(20); // capacity 2: 0..3 particle events, 4..19 links
+    copies[1] = copies[3] = slots[0];
+    const auto link = [](float x, float stretch, float rest, float a, float b) {
+        auto values = liberafx::gpu::LbGpuParticleValues{{x, 1, 2}, {0, 0, -1}, {0.5f, 0.25f, 0, 1}, {rest, 0}};
+        values.age = stretch;
+        values.lifetime = a;
+        values.rotation = b;
+        values.seed = 77;
+        values.alive = true;
+        auto p = Particle{};
+        liberafx::gpu::writeGpuParticle(&p, 0, values);
+        return p;
+    };
+    copies[4] = link(3, 0.75f, 0.2f, 1, 2);
+    copies[13] = link(4, 1.5f, 0.3f, 2, 900000);
+    publishParticles(copies.data(), 20, 16, region, kLbEventLinks);
+    LIBERAFX_CHECK(region.size() == regionWords(16, 0, true) && region[0] == 2 && region[1] == 0 && region[5] == kLbKindLinks);
+    const std::uint32_t ends[2] = {3, 1};
+    LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindLinks, set, ends) == Result::Ok);
+    const float expectedLinks[2][3] = {{3, 0.75f, 0.2f}, {4, 1.5f, 0.3f}};
+    const float expectedEnds[2][2] = {{1, 2}, {2, 900000}};
+    for (auto index = 0u; index < 2; ++index) {
+        const auto at = point_set::Location{0, point_set::Domain::Point, index};
+        double lanes[4] = {};
+        LIBERAFX_CHECK(set.read(at, 0, lanes) == Result::Ok && lanes[0] == expectedLinks[index][0] && lanes[1] == 1 && lanes[2] == 2);
+        LIBERAFX_CHECK(set.read(at, 1, lanes) == Result::Ok && lanes[0] == 0 && lanes[1] == 0 && lanes[2] == -1);
+        LIBERAFX_CHECK(set.read(at, 3, lanes) == Result::Ok && near(lanes[0], expectedLinks[index][1]) && near(lanes[1], particleRandom(77)));
+        LIBERAFX_CHECK(set.read(at, 4, lanes) == Result::Ok && near(lanes[0], expectedLinks[index][2]) && lanes[1] == 0);
+        const auto& columns = *set.userColumns();
+        LIBERAFX_CHECK(columns[3][index * 4] == expectedEnds[index][0] && columns[1][index * 4] == expectedEnds[index][1]);
+    }
+    LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindLinks, set) == Result::InvalidArgument); // no columns named
+    LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindParticles, set) == Result::InvalidArgument);
+    publishParticles(copies.data(), 20, 1, region, kLbEventLinks);
+    LIBERAFX_CHECK(region[0] == 1 && decode(region.data(), region.size(), 1, 0, kLbKindLinks, set, ends) == Result::Ok);
+    publishParticles(slots.data(), 10, 16, region, 3u);
+
     // Decode rejects regions that do not match the package or are damaged.
     LIBERAFX_CHECK(decode(region.data(), region.size(), 5, 0, kLbKindParticles, set) == Result::InvalidArgument);
     LIBERAFX_CHECK(decode(region.data(), region.size(), 4, 0, kLbKindTopology, set) == Result::InvalidArgument);

@@ -325,6 +325,9 @@ LIBERA_RUNTIME_CORE_API Result thaw(const float* points, std::uint32_t count, co
 struct GpuReservation final {
     bool reserved = false, lines = false;
     std::uint32_t points = 0, primitives = 0;
+    // #193 broken links: the region has two more columns, and these user columns (PointA, PointB) read them.
+    bool links = false;
+    std::uint32_t endColumns[2] = {};
 };
 inline constexpr std::uint32_t kLbGpuPublishedFlag = 16;
 // World Field pack header word 27 (#140): the first GPU-written word (0 = none); engines upload only the words before it.

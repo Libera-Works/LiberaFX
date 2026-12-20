@@ -147,7 +147,7 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 
 ## GPU パーティクル
 
-GPU パーティクルでは、GPU パーティクルのプログラムにある **Constraints** セクションを使います。解くこと自体が全粒に対する独立したパスだからです。つながりは同じようにパーティクルの ◆ トポロジーから来ます（Stretch と Bend のつながり、Break Stretch、Constraint Shape、`RestScale`、`Tension`）。GPU パーティクルのリンクは 1 粒あたり最大 8 本です。[GPU パーティクル](gpu-particles.md#gpu-constraints) を参照してください。
+GPU パーティクルでは、GPU パーティクルのプログラムにある **Constraints** セクションを使います。解くこと自体が全粒に対する独立したパスだからです。つながりは同じようにパーティクルの ◆ トポロジーから来ます（Stretch と Bend のつながり、Break Stretch、Constraint Shape、`RestScale`、`Tension`）。GPU パーティクルのリンクは 1 粒あたり最大 8 本です。切れたつながりは [イベントの点](point-sets.md#broken-links) でも読めます。[GPU パーティクル](gpu-particles.md#gpu-constraints) を参照してください。
 
 ## 次のステップ
 

@@ -69,22 +69,21 @@ public static class GpuConstraintSamples
     /// </summary>
     public static GpuProgram CreateBreak(int pairs = 4)
     {
-        var spawn = GpuDsl.Compile($$"""
-            let along = mod(particleId, 2);
-            let row = floor(particleId / 2);
-            @Position = emitterPosition + float3(along * {{Spacing}}, 0, row * 0.5);
-            @Velocity = float3(0, 0, 0);
-            @Lifetime = 1000;
-            @Size = float2(0.03, 0.03);
-            @Color = float4(1, 0.3, 0.3, 1);
-            @InvMass = along;
-            """, "spawn", KernelStage.Spawn, options: Options);
         var update = GpuDsl.Compile("""
             @Position += float3(6, 0, 0) * dt * @InvMass * min(floor(@Age * 24), 1);
             """, "update", KernelStage.Update, options: Options);
-        return Program("constraintBreak", (uint)(pairs * 2), spawn, update,
+        return Program("constraintBreak", (uint)(pairs * 2), PairSpawn(), update,
             new GpuConstraintSettings { StretchTopology = Links, Iterations = 4, Damping = 0, BreakStretch = 1.5 });
     }
+
+    /// <summary>
+    /// Pairs whose link snaps at 0.25 s, whatever the frame rate (the gpu-event-points fixture): from then on every step
+    /// moves particle 1 of each pair 0.4 further along +X, so the first such step stretches the link from 0.1 to 0.5.
+    /// </summary>
+    public static GpuProgram CreateSnap(int pairs = 4) => Program("constraintSnap", (uint)(pairs * 2), PairSpawn(), GpuDsl.Compile("""
+        @Position += float3(0.4, 0, 0) * @InvMass * saturate((@Age - 0.25) * 100000);
+        """, "update", KernelStage.Update, options: Options),
+        new GpuConstraintSettings { StretchTopology = Links, Iterations = 4, Damping = 0, BreakStretch = 1.5 });
 
     /// <summary>
     /// The CPU/GPU solver rules on an engine (docs/design/constraints.md): 5 particles, Chain strand 4, 4 substeps x
@@ -118,6 +117,18 @@ public static class GpuConstraintSamples
             Shapes = [new() { Shape = "sphere", Center = [0.2, -0.3, 0], Radius = 0.15 }]
         }
     } : throw new InvalidOperationException();
+
+    // Pairs 0.1 apart along +X, 0.5 from one to the next in Z; the first particle of each is pinned.
+    private static KernelGraph PairSpawn() => GpuDsl.Compile($$"""
+        let along = mod(particleId, 2);
+        let row = floor(particleId / 2);
+        @Position = emitterPosition + float3(along * {{Spacing}}, 0, row * 0.5);
+        @Velocity = float3(0, 0, 0);
+        @Lifetime = 1000;
+        @Size = float2(0.03, 0.03);
+        @Color = float4(1, 0.3, 0.3, 1);
+        @InvMass = along;
+        """, "spawn", KernelStage.Spawn, options: Options);
 
     private static KernelGraph Gravity() => GpuDsl.Compile("""
         @Velocity += float3(0, -9.81, 0) * dt * @InvMass;

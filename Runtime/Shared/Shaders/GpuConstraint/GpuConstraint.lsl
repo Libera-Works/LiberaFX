@@ -181,6 +181,32 @@ float3 LiberaConstraintRub(float3 start, float3 x)
     return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * LIBERA_CONST(CollideFriction));
 }
 
+// Broken links as Event Points: the end with the lower spawn id (slot i) writes the link it just broke to slot j into its
+// first free copy of this frame. The fields of the copy, as GpuPointSetParticles reads them: Position the link's middle,
+// Velocity its direction to the other end, Age the stretch, Size.x the rest length, Lifetime and Rotation the two spawn
+// numbers (from 1, as the CPU's particle ids).
+void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, float3 xi, float3 d, float len, float rest)
+{
+    uint first = LIBERA_CONST(BreakEvents) + i * 8u;
+    uint target = 8u;
+    LIBERA_LOOP for (uint copy = 0u; copy < 8u; ++copy)
+        if (target == 8u && !LiberaParticleGetAlive(LIBERA_LOAD(Events, first + copy))) target = copy;
+    if (target == 8u) return;
+    LiberaParticle a = LIBERA_LOAD(Particles, i);
+    LiberaParticle b = LIBERA_LOAD(Particles, j);
+    LiberaParticle p = LiberaParticleEmpty();
+    LiberaParticleSetPosition(p, xi - d * 0.5);
+    LiberaParticleSetVelocity(p, d * (-1.0 / len));
+    LiberaParticleSetColor(p, (LiberaParticleGetColor(a) + LiberaParticleGetColor(b)) * 0.5);
+    LiberaParticleSetSize(p, float2(rest, 0.0));
+    LiberaParticleSetAge(p, rest > 0.0 ? len / rest - 1.0 : 0.0);
+    LiberaParticleSetLifetime(p, float(idI));
+    LiberaParticleSetRotation(p, float(idJ));
+    LiberaParticleSetSeed(p, LiberaParticleGetSeed(a) * 1664525u + LiberaParticleGetSeed(b));
+    LiberaParticleSetAlive(p, true);
+    LIBERA_STORE(Events, first + target, p);
+}
+
 LIBERA_KERNELS
 
 // Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
@@ -286,6 +312,8 @@ void SolveMain(uint3 id)
         if (LIBERA_CONST(BreakStretch) > 0.0 && len > scaled * LIBERA_CONST(BreakStretch))
         {
             LiberaConstraintStoreWord(i, LIBERA_CONST(RestOffset) + link, asuint(-2.0));
+            if (LIBERA_CONST(BreakEvents) != 0u && boundId < partner + 1u)
+                LiberaConstraintRecordBreak(i, j, boundId, partner + 1u, xi, d, len, scaled);
             continue;
         }
         if (!(len > 0.0)) continue;

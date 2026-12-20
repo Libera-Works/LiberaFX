@@ -7,6 +7,9 @@ extends SceneTree
 # Checks, every frame: each snapshot region equals, word for word, the Core reference (publishParticles with the kinds)
 # over the very Events copies it read; all 16 sparks die exactly once across the frames, at their own positions; Emit
 # Event copies appear; Copy ends on a death + (0, 1, 0); only Spark deaths is read back; Echo spawns.
+# #193 broken links: GPU "Pairs" (8 slots) snaps the links of its four pairs at 0.25 s. "Snapped links" holds each link once:
+# the middle (0.25, 0, 0.5 k), stretch 4, PointA 2 k + 1, PointB 2 k + 2. GPU "Link copy" puts particle k at
+# (PointA, PointB, stretch) of link k; CPU "Link echo" spawns on the read-back links.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy gpu-event-points.lfxp and gpu-event-points.nodes.txt
 # next to this script. Needs a real RenderingDevice (not headless) and test hooks.
 
@@ -27,11 +30,14 @@ func run() -> void:
 	if not check(not bytes.is_empty(), "Fixture exists"):
 		return
 	var echo := ""
+	var link_echo := ""
 	for line in FileAccess.get_file_as_string("res://gpu-event-points.nodes.txt").split("\n", false):
 		var words := line.strip_edges().split(" ", false)
 		if words.size() == 2 and words[0] == "Echo":
 			echo = words[1]
-	if not check(not echo.is_empty(), "gpu-event-points.nodes.txt names Echo"):
+		elif words.size() == 2 and words[0] == "Linkecho":
+			link_echo = words[1]
+	if not check(not echo.is_empty() and not link_echo.is_empty(), "gpu-event-points.nodes.txt names Echo and Link echo"):
 		return
 	bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
 	var holder := Node3D.new()
@@ -46,6 +52,11 @@ func run() -> void:
 		return
 	var sparks := -1
 	var copy := -1
+	var pairs := -1
+	var link_copy := -1
+	var snapped: Dictionary = {} # pair index -> times its link was seen breaking
+	var links_item: Dictionary = {}
+	var link_echoes := 0
 	var died: Dictionary = {} # spark index -> frames it was seen dying
 	var emitted := 0
 	var deaths_item: Dictionary = {}
@@ -54,7 +65,7 @@ func run() -> void:
 	for frame in 90:
 		await process_frame
 		if sparks < 0:
-			for index in 4:
+			for index in 6:
 				var state: Dictionary = player.call("_test_read_gpu_particles", index)
 				if state.get("result", -1) != 0:
 					break
@@ -62,7 +73,11 @@ func run() -> void:
 					sparks = index
 				elif state["capacity"] == SPARKS:
 					copy = index
-			if not check(sparks >= 0 and copy >= 0, "Sparks and Copy are GPU systems"):
+				elif state["capacity"] == 8:
+					pairs = index
+				elif state["capacity"] == 4:
+					link_copy = index
+			if not check(sparks >= 0 and copy >= 0 and pairs >= 0 and link_copy >= 0, "Sparks, Copy, Pairs and Link copy are GPU systems"):
 				return
 		var sets: Dictionary = player.call("_test_read_gpu_point_sets", sparks)
 		if not check(sets.get("result", -1) == 0, "GPU Point Set readback: " + str(sets.get("error", ""))):
@@ -89,6 +104,17 @@ func run() -> void:
 			died[spark] = died.get(spark, 0) + 1
 		emitted += (emits_item["region"] as PackedByteArray).decode_u32(0)
 		echoes = (player.call("_test_read_cpu_particles", echo) as PackedFloat64Array).size() / 10
+		var link_sets: Dictionary = player.call("_test_read_gpu_point_sets", pairs)
+		if not check(link_sets.get("result", -1) == 0, "Broken links readback: " + str(link_sets.get("error", ""))):
+			return
+		if not check((link_sets["publishes"] as Array).size() == 1 and link_sets["publishes"][0]["events"] == 4, "Pairs publishes its broken links"):
+			return
+		links_item = link_sets["publishes"][0]
+		if not check(compare(links_item), "Frame %d: the broken links equal the Core reference" % frame):
+			return
+		if not check_links(links_item, snapped, frame):
+			return
+		link_echoes = maxi(link_echoes, (player.call("_test_read_cpu_particles", link_echo) as PackedFloat64Array).size() / 10)
 	print("OBS: deaths seen ", died, ", Emit Event points seen ", emitted, ", Echo particles ", echoes,
 		"; deaths read_back ", deaths_item["read_back"], ", handed over ", deaths_item["handed_over"],
 		"; emits read_back ", emits_item["read_back"], ", queued ", emits_item["queued"])
@@ -111,12 +137,47 @@ func run() -> void:
 		return
 	if not check(echoes > 0, "CPU Echo spawns on the read-back deaths"):
 		return
+	print("OBS: links seen breaking ", snapped, ", Link echo particles ", link_echoes, ", handed over ", links_item["handed_over"])
+	if not check(snapped.size() == 4 and snapped.values().all(func(count): return count == 1), "Every link breaks exactly once"):
+		return
+	if not check(links_item["read_back"] and links_item["handed_over"] > 0 and link_echoes > 0, "CPU Link echo spawns on the read-back links"):
+		return
+	var link_state: Dictionary = player.call("_test_read_gpu_particles", link_copy)
+	if not check(link_state.get("result", -1) == 0, "Link copy readback"):
+		return
+	var ends: PackedFloat32Array = link_state["state"]
+	var stride := ends.size() / 4
+	for k in 4:
+		var at := Vector3(ends[k * stride], ends[k * stride + 1], ends[k * stride + 2])
+		if not check(at.distance_to(Vector3(2 * k + 1, 2 * k + 2, 4)) < 1e-2, "Link copy %d reads PointA, PointB and the stretch: %s" % [k, at]):
+			return
 	player.stop()
 	holder.queue_free()
 	camera.queue_free()
 	await process_frame
 	print("PASS: Godot GPU Event Points match the Core reference")
 	quit(0)
+
+
+# The broken links of one frame: the region's PointA and PointB columns follow the 18 words a point of every region.
+func check_links(item: Dictionary, snapped: Dictionary, frame: int) -> bool:
+	var region: PackedByteArray = item["region"]
+	var capacity: int = item["points"]
+	if not check(capacity == 64, "Pairs has room for 8 links a particle (%d)" % capacity):
+		return false
+	for i in region.decode_u32(0):
+		var at := point(region, capacity, i)
+		var pair := roundi(at.z / 0.5)
+		var stretch := region.decode_float((8 + 10 * capacity + i * 2) * 4)
+		var rest := region.decode_float((8 + 12 * capacity + i * 2) * 4)
+		var a := region.decode_float((8 + 18 * capacity + i * 4) * 4)
+		var b := region.decode_float((8 + 22 * capacity + i * 4) * 4)
+		if not check(pair >= 0 and pair < 4 and at.distance_to(Vector3(0.25, 0, 0.5 * pair)) < 1e-3 and absf(stretch - 4.0) < 1e-2
+				and absf(rest - 0.1) < 1e-4 and a == 2 * pair + 1 and b == 2 * pair + 2,
+				"Link %d of frame %d: %s, stretch %f, rest %f, ends %f and %f" % [i, frame, at, stretch, rest, a, b]):
+			return false
+		snapped[pair] = snapped.get(pair, 0) + 1
+	return true
 
 
 func point(region: PackedByteArray, capacity: int, i: int) -> Vector3:
@@ -150,12 +211,12 @@ func compare(item: Dictionary) -> bool:
 	return mismatches == 0
 
 
-# Whether a column word of a region (columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4, each `capacity`
+# Whether a column word of a region (columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4; broken links also PointA 4, PointB 4; each `capacity`
 # points long) belongs to one of the first `written` points.
 func used(word: int, capacity: int, written: int) -> bool:
 	var at := word - 8
 	var start := 0
-	for width in [3, 3, 4, 2, 2, 4]:
+	for width in [3, 3, 4, 2, 2, 4, 4, 4]:
 		if at < start + width * capacity:
 			return (at - start) / width < written
 		start += width * capacity

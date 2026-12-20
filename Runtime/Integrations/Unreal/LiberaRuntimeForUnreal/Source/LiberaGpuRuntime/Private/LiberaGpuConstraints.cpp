@@ -4,7 +4,7 @@
 #include "LiberaGpuTopology.h"
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
-    // Generated from Runtime/Shared/Shaders/GpuConstraint (gpu-constraint@2). Every kernel binds the whole set, in the
+    // Generated from Runtime/Shared/Shaders/GpuConstraint (gpu-constraint@3). Every kernel binds the whole set, in the
     // module's order.
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuConstraintParticles)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuConstraintCustomData)
@@ -13,6 +13,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuConstraintTopologyPoints)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuConstraintTopologySegments)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuConstraintTopologyCounters)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuConstraintEvents)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintSpawnTotal)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintCustomStride)
@@ -39,7 +40,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuConstraintShapeCount)
     SHADER_PARAMETER(float, LiberaGpuConstraintCollideRadius)
     SHADER_PARAMETER(float, LiberaGpuConstraintCollideFriction)
-    SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved0)
+    SHADER_PARAMETER(uint32, LiberaGpuConstraintBreakEvents)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved1)
 END_SHADER_PARAMETER_STRUCT()
 
@@ -111,6 +112,7 @@ static FLiberaGpuConstraintParameters* ConstraintParameters(FRDGBuilder& graph, 
     parameters->LiberaGpuConstraintTopologyPoints = graph.CreateSRV(buffers.EmptyPoints);
     parameters->LiberaGpuConstraintTopologySegments = graph.CreateSRV(buffers.EmptyWords);
     parameters->LiberaGpuConstraintTopologyCounters = graph.CreateSRV(buffers.EmptyWords);
+    parameters->LiberaGpuConstraintEvents = graph.CreateUAV(buffers.Events);
     parameters->LiberaGpuConstraintCapacity = capacity;
     parameters->LiberaGpuConstraintSpawnTotal = spawnTotal;
     parameters->LiberaGpuConstraintCustomStride = customStride;
@@ -137,7 +139,7 @@ static FLiberaGpuConstraintParameters* ConstraintParameters(FRDGBuilder& graph, 
     parameters->LiberaGpuConstraintShapeCount = uint32(c.Shapes.Num() / 2);
     parameters->LiberaGpuConstraintCollideRadius = c.CollideRadius;
     parameters->LiberaGpuConstraintCollideFriction = c.CollideFriction;
-    parameters->LiberaGpuConstraintReserved0 = 0;
+    parameters->LiberaGpuConstraintBreakEvents = buffers.BreakEvents;
     parameters->LiberaGpuConstraintReserved1 = 0;
     return parameters;
 }

@@ -55,7 +55,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_point_set_reference_particles(
     const void* particles, uint32_t slots, uint32_t points, uint32_t events, uint32_t* out, uint64_t capacity, uint64_t* words)
 {
     namespace gps = liberafx::gpu_point_set;
-    if (!words || (!particles && slots) || points > gps::kLbMaxPoints || events > 3) return LIBERA_INVALID_ARGUMENT;
+    if (!words || (!particles && slots) || points > gps::kLbMaxPoints || events > gps::kLbEventLinks) return LIBERA_INVALID_ARGUMENT;
     try {
         std::vector<gps::Particle> copy(slots);
         if (slots) std::memcpy(copy.data(), particles, sizeof(gps::Particle) * slots);

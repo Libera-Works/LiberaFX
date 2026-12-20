@@ -330,7 +330,7 @@ struct EmitterResources {
         swap(particleGathers, other.particleGathers);
         swap(pointSetSnapshots, other.pointSetSnapshots);
         swap(events, other.events);
-        swap(recordsEvents, other.recordsEvents);
+        swap(eventCopies, other.eventCopies);
         swap(spawnState, other.spawnState);
         swap(prepareSpawnUniforms, other.prepareSpawnUniforms);
     }
@@ -365,9 +365,10 @@ struct EmitterResources {
     GpuLiveResources live; // #295 only the live instances are drawn (LiberaFxGodotGpuLive.cpp)
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
-    // #175 GPU Event Points (binding 6): 2 x capacity copies when a publish has events, else one zeroed copy.
+    // #175 GPU Event Points (binding 6): eventCopies x capacity copies when a publish has events (2, or 10 with broken
+    // links, #193), else one zeroed copy.
     godot::RID events;
-    bool recordsEvents = false;
+    std::uint32_t eventCopies = 0;
     // #212 (binding 13): SpawnState, 16 words; a zeroed stand-in without an event spawn. PrepareSpawn's uniform set.
     godot::RID spawnState, prepareSpawnUniforms;
     // World Fields the program reads (W6-1/W8): the host's packed bindings of this scope, staged on

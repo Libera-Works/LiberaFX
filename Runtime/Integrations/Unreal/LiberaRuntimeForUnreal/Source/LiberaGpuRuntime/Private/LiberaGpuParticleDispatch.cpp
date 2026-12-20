@@ -2,6 +2,7 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuConstraints.h"
 #include "LiberaGpuPointSetPublish.h"
+#include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/gpu/LbGpuBatch.h"
 #include "liberafx/gpu/LbGpuEventSpawn.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
@@ -298,11 +299,12 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     // #175 GPU Event Points: the copies the last frame recorded were read by this frame's snapshot (recorded before the
     // systems step), so the frame's first step starts from a cleared buffer; a cleared stand-in without events.
     auto events = FRDGBufferRef{};
-    if (RecordsEvents())
+    const auto eventCopies = EventCopies();
+    if (eventCopies != 0)
     {
         if (!resourceOwner->Events)
         {
-            events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, uint32(Capacity) * 2u), TEXT("LiberaGpu.Events"));
+            events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, uint32(Capacity) * eventCopies), TEXT("LiberaGpu.Events"));
             resourceOwner->Events = graph.ConvertToExternalBuffer(events);
         }
         else
@@ -345,8 +347,12 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     // #108: Begin after Spawn, Solve x passes and Finish after Update (one transient scratch per step); #193: the
     // persistent Links buffer the link passes fill after the topology builds.
-    const auto constraintBuffers = Constraints.bEnabled ? CreateLiberaGpuConstraintBuffers(graph, Constraints, ConstraintLinks, uint32(Capacity))
+    auto constraintBuffers = Constraints.bEnabled ? CreateLiberaGpuConstraintBuffers(graph, Constraints, ConstraintLinks, uint32(Capacity))
         : FLiberaGpuConstraintBuffers{};
+    // Solve writes the links it breaks after the particle events, when an Event Points set reads them.
+    constraintBuffers.Events = events;
+    constraintBuffers.BreakEvents = eventCopies == liberafx::gpu_point_set::kLbLinkEventCopies
+        ? uint32(Capacity) * liberafx::gpu_point_set::kLbEventCopies : 0u;
     const auto spawnTotal = Constraints.bEnabled
         ? LiberaGpuConstraintSpawnTotal(ConstraintSpawnTotal, frame.SpawnStart, frame.SpawnCount, uint32(Capacity)) : 0u;
     if (Constraints.bEnabled) ConstraintSpawnTotal = spawnTotal;

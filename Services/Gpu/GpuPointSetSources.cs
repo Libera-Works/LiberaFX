@@ -17,6 +17,8 @@ public static class GpuPointSetSources
     /// <summary>The most points (and segments) one GPU source publishes (limit gpu-point-set-points).</summary>
     public const int MaximumPoints = 65536;
     public const int MaximumPublishes = 8;
+    /// <summary>#193: the most broken links of one GPU Constraint that reach a Point Set in a frame (limit event-points-per-frame).</summary>
+    public const int MaximumBrokenLinks = 4096;
     /// <summary>Async readback arrives this many frames after the snapshot (a ring of three, like Particle Field).</summary>
     public const int MinimumLatencyFrames = GpuParticleFieldBinding.MinimumLatencyFrames, MaximumLatencyFrames = GpuParticleFieldBinding.MaximumLatencyFrames;
     /// <summary>Compile-time only: the Point Sets a GPU particle node publishes, as JSON text.</summary>
@@ -25,7 +27,12 @@ public static class GpuPointSetSources
     private sealed record Pending(int Set, string? Route, int Events = 0);
 
     /// <summary>Region words of a source (Core gpu_point_set::regionWords).</summary>
-    public static long RegionWords(int points, int primitives) => 8 + 18L * points + 4L * primitives;
+    public static long RegionWords(int points, int primitives, bool links = false) => 8 + (links ? 26L : 18L) * points + 4L * primitives;
+    /// <summary>The copies a publish walks, in capacities (Core gpu_point_set::publishCopies).</summary>
+    private static int Copies(int events) => events == PointSetTable.BrokenEvents ? 10 : events != 0 ? 2 : 1;
+    /// <summary>The points a system's particles, events or broken links fill at most.</summary>
+    private static int PointsOf(uint capacity, int events) =>
+        (int)(events == PointSetTable.BrokenEvents ? Math.Min(capacity * 8L, MaximumBrokenLinks) : Math.Min(capacity, (uint)MaximumPoints));
     /// <summary>Scratch words after the region in the engine's snapshot (Core gpu_point_set::scratchWords).</summary>
     public static long ScratchWords(int slots, int segments) => 2L * Chunks(slots) + 4L * Chunks(segments) + 4;
     private static long Chunks(int elements) => (elements + 63L) / 64;
@@ -62,9 +69,8 @@ public static class GpuPointSetSources
 
     public static bool IsGpuSystem(GraphNodeSnapshot node) => node.KindDomain == "GpuParticle";
 
-    /// <summary>The region's point capacity for a GPU particle system.</summary>
-    public static int ParticlePoints(GraphNodeSnapshot system) =>
-        (int)Math.Min(GpuParticleEditorService.ReadState(system).Program.Capacity, (uint)MaximumPoints);
+    /// <summary>The region's point capacity for a GPU particle system (its broken links with <paramref name="events"/> 4).</summary>
+    public static int ParticlePoints(GraphNodeSnapshot system, int events = 0) => PointsOf(GpuParticleEditorService.ReadState(system).Program.Capacity, events);
 
     /// <summary>Rejects Point Set Weight and Point Attributes on a GPU source: Core runs them on the CPU copy only.</summary>
     public static void RequireNoCpuRules(PointSetDefinition set)
@@ -163,7 +169,7 @@ public static class GpuPointSetSources
         {
             if (item.Route is null)
             {
-                entries.Add(new GpuPointSetPublish(item.Set, -1, (int)Math.Min(capacity, (uint)MaximumPoints), 0) { Events = item.Events });
+                entries.Add(new GpuPointSetPublish(item.Set, -1, PointsOf(capacity, item.Events), 0) { Events = item.Events });
                 continue;
             }
             var route = JsonSerializer.Deserialize<TopologyLayer.ParticleRoute>(item.Route, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
@@ -206,13 +212,14 @@ public static class GpuPointSetSources
         foreach (var item in pending)
         {
             var topology = item.Route is null ? null : JsonSerializer.Deserialize<TopologyLayer.ParticleRoute>(item.Route, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            var slots = topology is null ? (int)capacity * (item.Events != 0 ? 2 : 1) : TopologyPointCapacity(topology, (int)capacity);
-            var points = Math.Min(topology is null ? (int)capacity : slots, MaximumPoints);
-            var region = RegionWords(points, topology is null ? 0 : points);
+            var slots = topology is null ? checked((int)capacity * Copies(item.Events)) : TopologyPointCapacity(topology, (int)capacity);
+            var points = topology is null ? PointsOf(capacity, item.Events) : Math.Min(slots, MaximumPoints);
+            var region = RegionWords(points, topology is null ? 0 : points, item.Events == PointSetTable.BrokenEvents);
             bytes += (ulong)(region + ScratchWords(slots, topology is null ? 0 : slots) + region * MaximumLatencyFrames) * 4;
         }
-        // #175: the system's Events buffer (two particle records per slot) when an Event Points set reads it.
-        if (pending.Any(item => item.Events != 0)) bytes += (ulong)capacity * 2 * GpuParticleLayout.Stride;
+        // #175: the system's Events buffer (two particle records per slot, ten with broken links) when an Event Points set reads it.
+        if (pending.Where(item => item.Events != 0).Select(item => Copies(item.Events)).DefaultIfEmpty().Max() is > 0 and var copies)
+            bytes += (ulong)capacity * (ulong)copies * GpuParticleLayout.Stride;
         return bytes;
     }
 

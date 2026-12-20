@@ -168,10 +168,38 @@ internal static class GpuPointSetSourceTests
         Check(Export<Create>("libera_spawnable_host_create")(bytesOut, (ulong)bytesOut.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
         Check(Export<Release>("libera_spawnable_host_release")(host));
 
+        // #193: Pairs publishes the links its Constraint breaks, 8 a particle; its packets record no particle events.
+        var links = table.IndexOf(ParticleSamples.GpuEventLinks);
+        Require(links >= 0 && table.Sets[links].Events == PointSetTable.BrokenEvents && table.Sets[links].ParticleSystem == ParticleSamples.GpuEventPairs,
+            "Event Points of GPU Pairs: broken links.");
+        var pairs = FindProgram(json, "pointSetPublishes", skip: 1) ?? throw new InvalidOperationException("Pairs publishes no Point Sets.");
+        var linkPublish = pairs.GetProperty("pointSetPublishes").EnumerateArray().Single();
+        Require(linkPublish.GetProperty("set").GetInt32() == links && linkPublish.GetProperty("events").GetInt32() == 4 &&
+            linkPublish.GetProperty("points").GetInt32() == 64 && linkPublish.GetProperty("primitives").GetInt32() == 0,
+            "Pairs publishes its broken links (events 4), 8 x 8 points: " + linkPublish);
+        foreach (var kernel in pairs.GetProperty("registerKernels").EnumerateArray())
+            Require(BitConverter.ToUInt32(Convert.FromBase64String(kernel.GetProperty("base64").GetString()!), 56) == 0, "Pairs' packets record no events.");
+        GraphSnapshot WithPairs(Func<GpuConstraintSettings, GpuConstraintSettings?> change) => graph with
+        {
+            Nodes = graph.Nodes.Select(node =>
+            {
+                if (node.Name != ParticleSamples.GpuEventPairs) return node;
+                var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(node);
+                state = state with { Program = state.Program with { Constraints = change(state.Program.Constraints!) } };
+                return node with
+                {
+                    Parameters = node.Parameters!.Select(parameter => parameter.Id == LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId
+                        ? parameter with { Value = JsonSerializer.SerializeToElement(state, LiberaFx.Services.Gpu.GpuParticleEditorService.Json) } : parameter).ToArray()
+                };
+            }).ToArray()
+        };
+        Expect(() => PointSetTable.Extract(WithPairs(_ => null)), "which has no Constraint");
+        Expect(() => PointSetTable.Extract(WithPairs(item => item with { BreakStretch = 0 })), "never breaks a link");
+
         // The running count of GPU events is not available on the CPU; this frame's points are.
         Expect(() => PointSetCountBinding.Bind(WithEventCount(graph, "events"), table), "running count (Events) is not available on the CPU");
         PointSetCountBinding.Bind(WithEventCount(graph, "points"), table);
-        Console.WriteLine("GPU Event Points: compile, packet flag, Core load and the CPU-only count passed.");
+        Console.WriteLine("GPU Event Points: compile, packet flag, broken links, Core load and the CPU-only count passed.");
     }
 
     // A Point Set Count of Spark deaths (domain "events" or "points") next to the systems.
@@ -196,13 +224,14 @@ internal static class GpuPointSetSourceTests
         File.WriteAllLines(Path.Combine(directory, "gpu-point-set-source.nodes.txt"),
             graph.Nodes.Where(node => node.Name is ParticleSamples.GpuPointSetSwarm or ParticleSamples.GpuPointSetCopy or "Echo")
                 .Select(node => $"{node.Name} {node.Id:D}"));
-        // #175 GPU Event Points: "Sparks <id>", "Copy <id>", "Echo <id>".
+        // #175 GPU Event Points: "Sparks <id>", "Copy <id>", "Echo <id>"; #193 "Pairs", "Linkcopy", "Linkecho".
         var events = ParticleSamples.GpuEventPointSources();
         File.WriteAllBytes(Path.Combine(directory, "gpu-event-points.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(events)));
         File.WriteAllLines(Path.Combine(directory, "gpu-event-points.nodes.txt"),
-            events.Nodes.Where(node => node.Name is ParticleSamples.GpuEventSparks or ParticleSamples.GpuPointSetCopy or "Echo")
-                .Select(node => $"{node.Name} {node.Id:D}"));
+            events.Nodes.Where(node => node.Name is ParticleSamples.GpuEventSparks or ParticleSamples.GpuPointSetCopy or "Echo"
+                    or ParticleSamples.GpuEventPairs or ParticleSamples.GpuEventLinkCopy or ParticleSamples.GpuEventLinkEcho)
+                .Select(node => $"{node.Name.Replace(" ", "")} {node.Id:D}"));
         // #212 indirect GPU spawn: the GpuFireworks sample, "Rockets <id>", "Sparks <id>".
         var fireworks = ParticleSamples.GpuFireworks();
         File.WriteAllBytes(Path.Combine(directory, "gpu-fireworks.lfxp"),

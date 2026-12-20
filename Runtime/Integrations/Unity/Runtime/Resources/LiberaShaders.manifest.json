@@ -322,7 +322,7 @@
     },
     {
       "module": "gpu-constraint",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuConstraint.compute",
       "bindings": [
@@ -359,6 +359,11 @@
         {
           "name": "TopologyCounters",
           "engineName": "_TopologyCounters",
+          "slot": -1
+        },
+        {
+          "name": "Events",
+          "engineName": "_Events",
           "slot": -1
         },
         {
@@ -492,8 +497,8 @@
           "slot": -1
         },
         {
-          "name": "Reserved0",
-          "engineName": "_Reserved0",
+          "name": "BreakEvents",
+          "engineName": "_BreakEvents",
           "slot": -1
         },
         {

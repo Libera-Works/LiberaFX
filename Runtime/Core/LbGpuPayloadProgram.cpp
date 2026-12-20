@@ -3,6 +3,7 @@
 #include "LbDrawDescriptionDetail.h"
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/LbFormatVersions.h"
+#include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/LbParticleSprite.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 
@@ -189,6 +190,9 @@ auto constraintLinks(Reader& reader, const std::string& where, const Program& pr
                 draw.rule == TopologyRule::Radial))
             return reader.fail(where + ".topologyDraws", "a link topology is publish-only, without Loop or Filter, and not a Trail or Radial");
     }
+    for (const auto& publish : program.pointSetPublishes)
+        if (publish.events == gpu_point_set::kLbEventLinks && (!program.constraints || !(program.constraints->breakStretch > 0)))
+            return reader.fail(where + ".pointSetPublishes", "broken links need constraints with a breakStretch");
     if (!program.constraints) return stretch || bend ? reader.fail(where + ".topologyDraws", "link topologies need constraints") : true;
     if (!stretch) return reader.fail(where + ".topologyDraws", "the constraint solver needs a Stretch link topology");
     for (const auto& publish : program.pointSetPublishes)

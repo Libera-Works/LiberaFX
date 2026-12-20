@@ -350,7 +350,7 @@
     },
     {
       "module": "gpu-constraint",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuConstraint.h",
       "sources": [
@@ -391,6 +391,11 @@
           "name": "TopologyCounters",
           "engineName": "_TopologyCounters",
           "slot": 6
+        },
+        {
+          "name": "Events",
+          "engineName": "_Events",
+          "slot": 7
         },
         {
           "name": "Capacity",
@@ -523,8 +528,8 @@
           "slot": -1
         },
         {
-          "name": "Reserved0",
-          "engineName": "pc.Reserved0",
+          "name": "BreakEvents",
+          "engineName": "pc.BreakEvents",
           "slot": -1
         },
         {

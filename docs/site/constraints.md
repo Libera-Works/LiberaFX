@@ -147,7 +147,7 @@ With **Break Stretch** above 1, a Ribbon that draws the ◆ topology of **Stretc
 
 ## GPU particles
 
-GPU particles use a **Constraints** section on the GPU particle program, because the solve is its own pass over all particles. It takes its links from a ◆ topology of the particle in the same way (Stretch and Bend links, Break Stretch, Constraint Shapes, `RestScale`, `Tension`); a GPU particle has at most 8 links. See [GPU particles](gpu-particles.md#gpu-constraints).
+GPU particles use a **Constraints** section on the GPU particle program, because the solve is its own pass over all particles. It takes its links from a ◆ topology of the particle in the same way (Stretch and Bend links, Break Stretch, Constraint Shapes, `RestScale`, `Tension`); a GPU particle has at most 8 links. [Event Points](point-sets.md#broken-links) hold its broken links too. See [GPU particles](gpu-particles.md#gpu-constraints).
 
 ## Next steps
 

@@ -596,7 +596,7 @@ public static class GpuProgramDeliveryService
             {
                 delivery = delivery with { TopologyDraws = published.Draws, PointSetPublishes = published.Publishes };
                 // #175: the packets record deaths and Emit Events only when an Event Points set reads this system.
-                if (published.Publishes.Any(publish => publish.Events != 0))
+                if (published.Publishes.Any(publish => (publish.Events & 3) != 0)) // broken links come from the Constraint
                     delivery = delivery with
                     {
                         RegisterKernels = compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,

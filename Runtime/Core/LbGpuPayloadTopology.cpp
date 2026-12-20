@@ -178,8 +178,9 @@ auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::s
             !reader.whole(entry["points"], 1, gpu_point_set::kLbMaxPoints, points) ||
             !reader.whole(entry["primitives"], 0, gpu_point_set::kLbMaxPrimitives, primitives))
             return reader.fail(path(where, index), "needs a set below 64, a topology draw or -1, and 1..65536 points");
-        if (!entry["events"].isNull() && (!reader.whole(entry["events"], 1, 3, events) || topology >= 0))
-            return reader.fail(path(where, index), "events are 1 (deaths), 2 (Emit Event) or 3, of the particles");
+        if (!entry["events"].isNull() && (!reader.whole(entry["events"], 1, gpu_point_set::kLbEventLinks, events) || topology >= 0))
+            return reader.fail(path(where, index), "events are 1 (deaths), 2 (Emit Event), 3 or 4 (broken links), of the particles");
+        const auto links = events == gpu_point_set::kLbEventLinks;
         auto row = PointSetPublish{};
         row.set = static_cast<std::uint32_t>(set);
         row.points = static_cast<std::uint32_t>(points);
@@ -187,10 +188,12 @@ auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::s
         row.events = static_cast<std::uint32_t>(events);
         if (topology < 0)
         {
-            // #175: Event Points walk 2 x capacity copies (Emit Event, then deaths) into the same region.
-            row.slots = events != 0 ? capacity * 2 : capacity;
-            if (row.points != std::min(capacity, gpu_point_set::kLbMaxPoints) || row.primitives != 0)
-                return reader.fail(path(where, index), "particles publish min(capacity, 65536) points and no primitives");
+            // #175: Event Points walk 2 x capacity copies (Emit Event, then deaths) into the same region; #193 broken links
+            // 10 x capacity (the eight links a particle are the last of them).
+            row.slots = capacity * gpu_point_set::publishCopies(row.events);
+            if (row.points != (links ? std::min(capacity * 8, gpu_point_set::kLbMaxBrokenLinks) : std::min(capacity, gpu_point_set::kLbMaxPoints)) ||
+                row.primitives != 0)
+                return reader.fail(path(where, index), "particles publish min(capacity, 65536) points, broken links min(8 x capacity, 4096), and no primitives");
         }
         else
         {
@@ -204,7 +207,7 @@ auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::s
         }
         for (const auto& other : out)
             if (other.set == row.set) return reader.fail(path(where, index), "publishes a Point Set twice");
-        row.regionWords = static_cast<std::uint32_t>(gpu_point_set::regionWords(row.points, row.primitives));
+        row.regionWords = static_cast<std::uint32_t>(gpu_point_set::regionWords(row.points, row.primitives, links));
         row.scratchWords = static_cast<std::uint32_t>(gpu_point_set::scratchWords(row.slots, row.topology == kLbNoTopologyDraw ? 0u : row.slots));
         out.push_back(row);
     }
@@ -217,7 +220,7 @@ auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::s
 auto recordsEvents(Reader& reader, const std::string& where, const Program& program) -> bool
 {
     const auto wanted = std::any_of(program.pointSetPublishes.begin(), program.pointSetPublishes.end(),
-        [](const PointSetPublish& row) { return row.events != 0; });
+        [](const PointSetPublish& row) { return (row.events & 3) != 0; });
     for (const auto& kernel : program.kernels)
     {
         const auto& packet = kernel.packet;

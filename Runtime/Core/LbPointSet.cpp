@@ -658,6 +658,11 @@ auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::ui
     for (auto index = std::size_t{}; index < count; ++index) {
         std::uint32_t header[kLbGpuSetWords] = {};
         if (sets[index] && !reserved(index)) sets[index]->appendGpu(out, block, header);
+        if (reserved(index) && reservations[index].links) {
+            // #193: the table of user columns is uploaded; the GPU writes only the columns it points at.
+            header[24] = static_cast<std::uint32_t>(out.size() - block);
+            out.resize(out.size() + kLbMaxUserColumns);
+        }
         std::copy_n(header, kLbGpuSetWords, out.begin() + block + 1 + kLbGpuSetWords * index);
     }
     // #140: the GPU-written regions come last, so engines upload only the words before them.
@@ -671,10 +676,13 @@ auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::ui
         header[8] = start + gpu_point_set::kLbPointWords * r.points;
         header[9] = header[8] + 3 * r.primitives;
         header[11] = (r.lines ? 1u : 0u) | kLbGpuPublishedFlag;
-        out.resize(out.size() + gpu_point_set::regionWords(r.points, r.primitives));
+        if (r.links)
+            for (auto end = 0u; end < 2; ++end) out[block + header[24] + r.endColumns[end]] = header[8] + gpu_point_set::kLbEndWords / 2 * r.points * end;
+        out.resize(out.size() + gpu_point_set::regionWords(r.points, r.primitives, r.links));
         out[block + start - gpu_point_set::kLbRegionHeaderWords + 3] = r.points;
         out[block + start - gpu_point_set::kLbRegionHeaderWords + 4] = r.primitives;
-        out[block + start - gpu_point_set::kLbRegionHeaderWords + 5] = r.lines ? gpu_point_set::kLbKindTopology : gpu_point_set::kLbKindParticles;
+        out[block + start - gpu_point_set::kLbRegionHeaderWords + 5] =
+            r.lines ? gpu_point_set::kLbKindTopology : r.links ? gpu_point_set::kLbKindLinks : gpu_point_set::kLbKindParticles;
     }
     return block;
 }
