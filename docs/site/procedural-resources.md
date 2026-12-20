@@ -87,6 +87,13 @@ A model starts with a **Shape** or a [Sweep](#sweep), followed by its modifiers 
 also [have branches](#merge-and-copy-to-points). A node without a wire to the result
 stays in the graph, and you see it in Nodes only.
 
+**Twist**, **Wave** and **Noise** have a **Speed**: the model moves while the effect plays, without a wire.
+For Twist it is in degrees per second, 0 by default. The twist travels along the axis and never gets
+tighter, so on a twisted band the thin places, where you see its edge, run along it. Without an
+Angle the whole model turns around the axis. A model that moves has the
+[lower limits](#merge-and-copy-to-points). It can be the source of a [Point Set](point-sets.md), whose points then
+move with it for particles, but **Copy to Points** cannot read that Point Set.
+
 In both displays, **Expose as pin** right of a value in the Inspector gives the
 model, texture or material a pin for that value in the parent graph.
 
@@ -127,7 +134,7 @@ Modifiers below a card belong to that card's branch. When you remove a Merge or 
 Copy to Points, the first input stays and the branch that was only there for it goes.
 
 Copies multiply the size of a model. The limit is 65,536 vertices and 131,072
-triangles, or 16,384 and 32,768 when a pin of the model is wired. It holds for each
+triangles, or 16,384 and 32,768 when a pin of the model is wired or a **Speed** moves it. It holds for each
 step, and the error names the step that is too large.
 
 ### Copy to the points of a Point Set {#copy-to-a-point-set}

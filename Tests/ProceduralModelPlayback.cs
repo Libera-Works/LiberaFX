@@ -8,8 +8,8 @@ internal static class ProceduralModelPlayback
     /// <summary>The places (effect space, metres) of the vertices of procedural resource <paramref name="index"/> at time 0.</summary>
     public static float[][] Vertices(byte[] package, byte[] render, int index) => Vertices(package, render, index, "", []);
 
-    /// <summary>The same for a model that follows a spline of the game: the last one of <paramref name="splines"/>, after it played with the others.</summary>
-    public static float[][] Vertices(byte[] package, byte[] render, int index, string slot, float[][] splines)
+    /// <summary>The same for a model that follows a spline of the game: the last one of <paramref name="splines"/>, after it played with the others. The last frame is at <paramref name="end"/> seconds.</summary>
+    public static float[][] Vertices(byte[] package, byte[] render, int index, string slot, float[][] splines, double? end = null)
     {
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var view = Marshal.AllocHGlobal(88);
@@ -25,8 +25,9 @@ internal static class ProceduralModelPlayback
             {
                 if (step < splines.Length)
                     Check(Export<SetCurve>("libera_spawnable_host_set_point_set_curve")(host, slot, 0, 0, 0, splines[step], (uint)splines[step].Length / 16));
-                Check(Export<Advance>("libera_spawnable_host_advance")(host, step / 50.0, step == 0 ? 0 : 1 / 50.0));
-                Check(Export<Update>("libera_procedural_adapter_update")(adapter, host, 0, step / 50.0, out _));
+                var time = step == splines.Length - 1 && end is { } last ? last : step / 50.0;
+                Check(Export<Advance>("libera_spawnable_host_advance")(host, time, step == 0 ? 0 : time - (step - 1) / 50.0));
+                Check(Export<Update>("libera_procedural_adapter_update")(adapter, host, 0, time, out _));
             }
             Check(Export<Model>("libera_procedural_adapter_model")(adapter, view));
             var floats = new float[Marshal.ReadInt32(view, 16) * 18];

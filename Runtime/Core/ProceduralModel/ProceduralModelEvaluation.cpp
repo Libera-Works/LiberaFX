@@ -89,7 +89,11 @@ static auto deformPoint(const LiberaProceduralModelModifier& m, Vec3 p, float u,
     switch (m.kind)
     {
     case LIBERA_MOD_TWIST:
-        return pivot + rotateAxis(relative, m.axis, m.values[0] * kLbDegrees * relative[m.axis] / extent);
+    {
+        // Speed turns every place alike, so the twist travels along the axis and is never wound up tighter.
+        const auto turn = static_cast<float>(std::fmod(time * m.values[1], 360.0));
+        return pivot + rotateAxis(relative, m.axis, m.values[0] * kLbDegrees * relative[m.axis] / extent + turn * kLbDegrees);
+    }
     case LIBERA_MOD_BEND:
     {
         const auto curvature = m.values[0] * kLbDegrees / extent;

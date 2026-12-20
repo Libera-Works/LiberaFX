@@ -5015,7 +5015,7 @@ title: 標準ノード図鑑
 <span id="node-geometrytwist"></span>
 #### ねじる
 
-`GeometryTwist` — 指定軸の周りに頂点をねじって螺旋状の変形を加えます。
+`GeometryTwist` — 指定軸の周りに頂点をねじって螺旋状の変形を加えます。速度（毎秒の角度）を入れると、ねじれが軸に沿って流れます。
 
 - **入力:** ジオメトリ `geometry`: `Geometry`
 - **出力:** ジオメトリ `value`: `Geometry`
@@ -5025,6 +5025,7 @@ title: 標準ノード図鑑
   - 値のアニメーションを許可 `animated` (`bool`): `false`
   - 軸 `axis` (`string`): `"Y"`
   - 角度 `angle` (`float`): `0`
+  - 速度 `speed` (`float`): `0`
   - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
   - 中心 X `centerX` (`float`): `0`
   - 中心 Y `centerY` (`float`): `0`

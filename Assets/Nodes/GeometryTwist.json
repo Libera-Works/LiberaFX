@@ -23,6 +23,7 @@
     {"id": "animated", "name": "Animate values", "displayNameKey": "Procedural.Animated", "type": "bool", "defaultValue": false},
     {"id": "axis", "name": "Axis", "displayNameKey": "Procedural.Axis", "type": "string", "defaultValue": "Y", "editor": {"kind": "choices", "choices": [{"value": "X", "name": "X"}, {"value": "Y", "name": "Y"}, {"value": "Z", "name": "Z"}]}},
     {"id": "angle", "name": "Angle", "displayNameKey": "Procedural.Parameter.Angle", "type": "float", "defaultValue": 0},
+    {"id": "speed", "name": "Speed", "displayNameKey": "Procedural.Parameter.Speed", "type": "float", "defaultValue": 0},
     {"id": "customPivot", "name": "Use custom modifier center", "displayNameKey": "Procedural.CustomPivot", "type": "bool", "defaultValue": false},
     {"id": "centerX", "name": "Center X", "displayNameKey": "Procedural.Parameter.CenterX", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},
     {"id": "centerY", "name": "Center Y", "displayNameKey": "Procedural.Parameter.CenterY", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},

@@ -5015,7 +5015,7 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
 <span id="node-geometrytwist"></span>
 #### Twist
 
-`GeometryTwist` — Twists vertices smoothly around the chosen axis.
+`GeometryTwist` — Twists vertices smoothly around the chosen axis. Speed (degrees per second) makes the twist travel along it.
 
 - **Inputs:** Geometry `geometry`: `Geometry`
 - **Outputs:** Geometry `value`: `Geometry`
@@ -5025,6 +5025,7 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
   - Animate values `animated` (`bool`): `false`
   - Axis `axis` (`string`): `"Y"`
   - Angle (degrees) `angle` (`float`): `0`
+  - Speed `speed` (`float`): `0`
   - Use custom modifier center `customPivot` (`bool`): `false`
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`

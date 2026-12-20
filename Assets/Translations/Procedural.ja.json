@@ -354,7 +354,7 @@
   "Procedural.AnimatedTag": "アニメ",
   "Procedural.ShapeDesc": "基本メッシュの形状・分割数・サイズ・ピボットを設定します。",
   "Procedural.ResolutionDesc": "出力解像度やマテリアルの合成・発光・両面描画を設定します。",
-  "Procedural.ModifierDesc.Twist": "指定軸の周りに頂点をねじって螺旋状の変形を加えます。",
+  "Procedural.ModifierDesc.Twist": "指定軸の周りに頂点をねじって螺旋状の変形を加えます。速度（毎秒の角度）を入れると、ねじれが軸に沿って流れます。",
   "Procedural.ModifierDesc.Bend": "指定軸に沿ってメッシュを滑らかに曲げます。",
   "Procedural.ModifierDesc.Taper": "先端に向かって太さ・スケールを先細り（または拡大）させます。",
   "Procedural.ModifierDesc.Wave": "正弦波で頂点を波打たせます。",

@@ -121,13 +121,18 @@ auto validParameters(const Step& step) -> bool
 static auto timed(const Step& step) -> bool
 {
     const auto& m = step.modifier;
-    return step.operation == Operation::Modifier && (m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) &&
-        m.values[3] != 0;
+    if (step.operation != Operation::Modifier)
+    {
+        return false;
+    }
+    return m.kind == LIBERA_MOD_TWIST ? m.values[1] != 0 :
+        (m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) && m.values[3] != 0;
 }
 
 auto readsTime(const Step& step) -> bool
 {
-    return timed(step) && step.modifier.values[0] != 0;
+    // A Wave or Noise without an amplitude does nothing; a Twist without an angle still turns.
+    return timed(step) && (step.modifier.kind == LIBERA_MOD_TWIST || step.modifier.values[0] != 0);
 }
 
 static auto addsPoints(const LiberaProceduralModelModifier& m) -> bool

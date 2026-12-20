@@ -55,6 +55,28 @@ void models() {
     LIBERAFX_CHECK(first->count(Domain::Point) == 9 * 5 && moving.sources[0]->sharedKey.empty());
     LIBERAFX_CHECK(fixed.refresh(.5) == Result::Ok && moving.refresh(.5) == Result::Ok);
     LIBERAFX_CHECK(fixed.sources[0]->set == still && moving.sources[0]->set != first);
+    // A Twist with a Speed moves its points too: half a second at 90 degrees a second is an eighth of a turn.
+    auto twist = LiberaProceduralModelModifier{};
+    twist.kind = LIBERA_MOD_TWIST; twist.axis = 1; twist.flags = LIBERA_MOD_ENABLED; twist.count = 1;
+    twist.values[0] = 45;
+    auto held = cpu_particle_detail::PointSetLibrary{}, turning = cpu_particle_detail::PointSetLibrary{};
+    LIBERAFX_CHECK(held.load(modelTable(model_packet::write(sphere, {twist}))) == Result::Ok);
+    twist.values[1] = 90;
+    LIBERAFX_CHECK(turning.load(modelTable(model_packet::write(sphere, {twist}))) == Result::Ok);
+    LIBERAFX_CHECK(!held.sources[0]->sharedKey.empty() && turning.sources[0]->sharedKey.empty());
+    LIBERAFX_CHECK(held.refresh(.5) == Result::Ok && turning.refresh(.5) == Result::Ok);
+    auto farthest = 0.0;
+    for (auto i = 0u; i < turning.sources[0]->set->count(Domain::Point); ++i)
+    {
+        double before[4] = {}, after[4] = {};
+        LIBERAFX_CHECK(held.sources[0]->set->read({0, Domain::Point, i, 0, 0}, 0, before) == Result::Ok &&
+            turning.sources[0]->set->read({0, Domain::Point, i, 0, 0}, 0, after) == Result::Ok);
+        const auto radius = std::hypot(before[0], before[2]);
+        const auto moved = std::hypot(after[0] - before[0], after[2] - before[2]);
+        LIBERAFX_CHECK(std::abs(after[1] - before[1]) < 1e-6 && std::abs(moved - radius * 2 * std::sin(std::acos(-1.0) / 8)) < 1e-5);
+        farthest = std::max(farthest, moved);
+    }
+    LIBERAFX_CHECK(farthest > .1);
     // A model of an older converter is refused by name of the reason, not as a broken file.
     auto old = cpu_particle_detail::PointSetLibrary{}, broken = cpu_particle_detail::PointSetLibrary{};
     LIBERAFX_CHECK(old.load(modelTable(model_packet::old())) == Result::UnsupportedBinary);

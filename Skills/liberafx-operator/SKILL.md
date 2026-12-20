@@ -1155,6 +1155,7 @@ and refreshes the graph context before the next shared message.
   and **Copy to Points** (`GeometryCopyToPoints`, inputs `geometry` and
   `points`), wired into `GeometryResult`. Limits: 64 nodes that reach the
   result; 65,536 vertices, or 16,384 when a value is driven while playing
+  or a Twist, Wave or Noise has a `speed` (Twist: degrees per second)
   (copies multiply them). Sample `DirectPetals`; docs procedural-resources.
   Copy to Points can also take its points from a Point Set of the Attribute
   Graph: `pointsFrom` = `pointSet` and `pointSet` = its name, without a

@@ -64,7 +64,8 @@ public static class GeometryBudget
     }
 
     private static bool Enabled(ProceduralModifier modifier) => (modifier.Flags & 1) != 0;
-    private static bool Changes(ProceduralModifier modifier) => (modifier.Flags & 16) != 0 || modifier.Kind is 3 or 5 && modifier.Values[3] != 0;
+    private static bool Changes(ProceduralModifier modifier) => (modifier.Flags & 16) != 0 || (modifier.Kind is 3 or 5 && modifier.Values[3] != 0) ||
+        (modifier.Kind == 0 && modifier.Values[1] != 0);
 
     private static void Limit(GeometryRow row, Counts counts, bool changes)
     {

@@ -354,7 +354,7 @@
   "Procedural.AnimatedTag": "Animated",
   "Procedural.ShapeDesc": "Configure base mesh shape, segments, size, and pivot.",
   "Procedural.ResolutionDesc": "Configure output resolution and material blend (Opaque ignores opacity; Masked draws a pixel where opacity is the Cutoff or more), emission, and double-sided rendering.",
-  "Procedural.ModifierDesc.Twist": "Twists vertices smoothly around the chosen axis.",
+  "Procedural.ModifierDesc.Twist": "Twists vertices smoothly around the chosen axis. Speed (degrees per second) makes the twist travel along it.",
   "Procedural.ModifierDesc.Bend": "Bends the mesh along the chosen axis.",
   "Procedural.ModifierDesc.Taper": "Scales cross-sections toward the tip.",
   "Procedural.ModifierDesc.Wave": "Displaces vertices with a sine wave.",

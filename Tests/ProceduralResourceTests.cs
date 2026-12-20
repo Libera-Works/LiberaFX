@@ -426,11 +426,25 @@ internal static class ProceduralResourceTests
     ];
 
     // Before it moves the spline is flat on z = 0, and half a metre higher.
+    // DirectSplineBeam with a Twist that travels: a model that a spline and the time move.
+    private static GraphSnapshot TwistingBeam()
+    {
+        var beam = ParticleSamples.Create(ParticleSamples.SplineBeamName);
+        return beam with { Nodes = [.. beam.Nodes.Select(n => !ProceduralGraph.IsModel(n.Kind) ? n : n with { ChildGraph = Twisted(n.ChildGraph!, 40, 90) })] };
+    }
+
+    private static GraphSnapshot Twisted(GraphSnapshot model, float angle, float speed)
+    {
+        static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
+        model = GeometryGraphEdits.Insert(model, model.Nodes[0].Id, new("GeometryTwist"), out var id);
+        return model with { Nodes = [.. model.Nodes.Select(n => n.Id == id ? n with { Parameters = [Value("axis", "string", "X"), Value("angle", "float", angle), Value("speed", "float", speed)] } : n)] };
+    }
+
     private static void WriteMoved(string directory, string name, byte[] package, byte[] render)
     {
         static float[] Knots(Func<float[], float[]> place) => [.. BeamKnots.SelectMany(knot => (float[])[.. place(knot), .. knot[3..], 0, 0, 0, 0, 1, 1, 1])];
         var vertices = ProceduralModelPlayback.Vertices(package, render, 0, ParticleSamples.SplineBeamSlot,
-            [Knots(knot => [knot[0], knot[1] + .5f, 0]), Knots(knot => knot[..3])]);
+            [Knots(knot => [knot[0], knot[1] + .5f, 0]), Knots(knot => knot[..3])], end: .2); // ten frames of 0.02 s
         Write(Path.Combine(directory, name + ".vertices.txt"), vertices);
         Write(Path.Combine(directory, name + ".knots.txt"), BeamKnots);
     }
@@ -480,6 +494,26 @@ internal static class ProceduralResourceTests
         var waving = Source(g => { g = GeometryGraphEdits.Insert(g, g.Nodes[0].Id, new("GeometryWave"), out var id);
             return g with { Nodes = [.. g.Nodes.Select(n => n.Id == id ? n with { Parameters = [new("speed", "float", JsonSerializer.SerializeToElement(1f))] } : n)] }; });
         Require(Error(waving).EndsWith("'Places': its Procedural Model changes while playing.", StringComparison.Ordinal), Error(waving));
+        Require(Error(Source(g => Twisted(g, 0, 90))) == Error(waving), "A Twist with a Speed changes while playing.");
+        // Only Copy to Points refuses such a Point Set: particles on the CPU and on the GPU read its moving points.
+        foreach (var name in new[] { "CpuMeshSurface", "GpuPointSetMorph" })
+        {
+            var sample = ParticleSamples.Create(name);
+            var twisted = 0;
+            sample = sample with { Nodes = [.. sample.Nodes.Select(n => n.Kind != GraphLayers.AttributeKind ? n : n with { ChildGraph = n.ChildGraph! with { Nodes = [.. n.ChildGraph!.Nodes.Select(m =>
+            {
+                if (!ProceduralGraph.IsModel(m.Kind)) return m;
+                twisted++;
+                return m with { ChildGraph = Twisted(m.ChildGraph!, 45, 90) };
+            })] } })] };
+            Require(twisted > 0 && SpawnableGroupPackage.Compile(sample).RootRenderConfiguration.Length > 0, name + " on a model that twists while playing.");
+        }
+        SpawnableGroupPackage.Compile(Source(g => Twisted(g, 45, 0)));
+        var twisting = Twisted(ParticleSamples.Create(ParticleSamples.VineName).Nodes.First(n => ProceduralGraph.IsModel(n.Kind)).ChildGraph!, 45, 0);
+        var twist = twisting.Nodes.Single(n => n.Kind.Value == "GeometryTwist");
+        twisting = twisting with { Nodes = [.. twisting.Nodes.Select(n => n.Id == twist.Id ? n with { Parameters = [.. n.Parameters!, new(ProceduralGraph.ExposedParameter, "string", ProceduralGraph.WithExposed(n.Kind, n.Parameters, "speed", true))] } : n)] };
+        var ports = LiberaFx.ViewModels.Graph.GraphNodeViewModel.EffectiveDefinition(GraphNodeDefinition.Find(new("ProceduralModel"))!, null, twisting).InputPorts!;
+        Require(ports.Any(port => port.Id == ProceduralResourceSchema.ScalarPort(twist.Id, 1)), "The Speed of a Twist can be a pin: " + string.Join(" ", ports.Select(port => port.Id)));
         var circle = Source(g => { g = GeometryGraphEdits.Insert(g, g.Nodes[0].Id, new(ProceduralGeometryGraph.CopyKind), out var id); return GeometryGraphEdits.SetPoints(g, id, "Places"); });
         Require(Error(circle).StartsWith("Point Set 'Places': its Procedural Model reads a Point Set.", StringComparison.Ordinal), Error(circle));
     }
@@ -492,7 +526,7 @@ internal static class ProceduralResourceTests
         foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "Vine", "SweepShapes", "SplineBeam" })
         {
             var shapes = default(GraphNodeSnapshot);
-            var snapshot = name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "SplineBeam" ? ParticleSamples.Create(ParticleSamples.SplineBeamName) : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
+            var snapshot = name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "SplineBeam" ? TwistingBeam() : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
                 ProceduralSamples.Create(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
             if (name is "FixedModel" or "ConnectedModel") snapshot = Reshaped(snapshot, connected: name == "ConnectedModel");
             if (name == "ModelOnly")

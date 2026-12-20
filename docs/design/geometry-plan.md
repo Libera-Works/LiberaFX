@@ -151,7 +151,7 @@ effect again". `PFX1` stays the format of procedural textures and materials.
 
 ## What runs when
 
-A step is **changing** when its own numbers are marked as animated, when time moves it (Wave and Noise with a speed), or
+A step is **changing** when its own numbers are marked as animated, when time moves it (Twist, Wave and Noise with a speed), or
 when it reads something that changes. Everything else is
 built once, when the plan is created, and instances share it. A plan with the same steps as one in use is that plan. An
 instance of a plan without changing steps keeps no copy of the steps.

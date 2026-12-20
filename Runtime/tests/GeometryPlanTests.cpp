@@ -540,6 +540,38 @@ static void onlyChangedStepsRun()
     LIBERAFX_CHECK(b.view().vertices != a.view().vertices);
 }
 
+// Twist with a Speed: every place turns by the same angle on top of its own, so after a whole turn the mesh is as at the start.
+static void twistTravels()
+{
+    auto steps = Steps{shape(LIBERA_SHAPE_BOX), modifier(LIBERA_MOD_TWIST, 0)};
+    const auto still = create(steps);
+    steps[1].modifier.values[1] = 90;
+    auto moving = create(steps);
+    same(moving.view(), still.view()); // at time 0
+    const auto close = [&](const auto& found, std::uint32_t i)
+    {
+        // A quarter turn around Y, the axis of the twist, which goes through the middle of the box.
+        const auto* a = still.view().vertices[i].position;
+        const auto* b = found.vertices[i].position;
+        const auto x = a[0] - still.view().pivot[0], z = a[2] - still.view().pivot[2];
+        const auto u = b[0] - still.view().pivot[0], v = b[2] - still.view().pivot[2];
+        LIBERAFX_CHECK(std::abs(b[1] - a[1]) < 1e-6f && std::abs(u - z) < 1e-5f && std::abs(v + x) < 1e-5f);
+    };
+    LIBERAFX_CHECK((evaluate(moving, steps, 1) & LIBERA_PROCEDURAL_CHANGED_VERTICES) != 0);
+    for (auto i = 0u; i < still.view().vertexCount; ++i) { close(moving.view(), i); }
+    evaluate(moving, steps, 4);
+    same(moving.view(), still.view());
+    evaluate(moving, steps, 360001); // long effects stay exact
+    for (auto i = 0u; i < still.view().vertexCount; ++i) { close(moving.view(), i); }
+    // Without an angle the mesh turns as a whole; without a speed it is fixed.
+    steps[1].modifier.values[0] = 0;
+    auto turning = create(steps);
+    LIBERAFX_CHECK((evaluate(turning, steps, .5) & LIBERA_PROCEDURAL_CHANGED_VERTICES) != 0);
+    steps[1].modifier.values[1] = 0;
+    auto fixed = create(steps);
+    LIBERAFX_CHECK(evaluate(fixed, steps, .5) == 0);
+}
+
 static void shapeAndValuesCountApart()
 {
     auto steps = Steps{shape(LIBERA_SHAPE_CYLINDER), modifier(LIBERA_MOD_TRANSFORM, 0, LIBERA_MOD_ANIMATED),
@@ -1161,6 +1193,7 @@ int main()
     groupsFollowTheMesh();
     keepSplitsAMesh();
     onlyChangedStepsRun();
+    twistTravels();
     shapeAndValuesCountApart();
     pivots();
     thePlansOwnNumbers();
