@@ -1,0 +1,139 @@
+{
+  "asset": "ReferenceToonFlame",
+  "load": {
+    "problems": [],
+    "nodes": 136,
+    "connections": 147,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 35980,
+    "packageSha256": "a3c1707f9ae1abba4bae15587479e5522e193a43ec5cc38e83395a03a1fa9695"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Toon flames",
+            "count": 13,
+            "min": [
+              -0.2276,
+              -0.1858,
+              -0.0115
+            ],
+            "max": [
+              0.2087,
+              0.7109,
+              0.0348
+            ],
+            "mean": [
+              -0.0556,
+              0.321,
+              0.0056
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Toon flames",
+            "count": 24,
+            "min": [
+              -0.2183,
+              -0.1364,
+              -0.055
+            ],
+            "max": [
+              0.2056,
+              1.5022,
+              0.0711
+            ],
+            "mean": [
+              -0.0575,
+              0.6109,
+              0.0043
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Toon flames",
+            "count": 23,
+            "min": [
+              -0.2217,
+              -0.0884,
+              -0.0799
+            ],
+            "max": [
+              0.236,
+              1.938,
+              0.0817
+            ],
+            "mean": [
+              -0.0127,
+              0.7168,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Toon flames",
+            "count": 26,
+            "min": [
+              -0.219,
+              -0.0078,
+              -0.0994
+            ],
+            "max": [
+              0.2192,
+              1.5822,
+              0.0791
+            ],
+            "mean": [
+              -0.0155,
+              0.6442,
+              -0.0047
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
