@@ -223,6 +223,26 @@ internal static class UnknownNodeTests
         Console.WriteLine("Missing GPU operator load, marks, save, export guard and replace passed.");
     }
 
+    /// <summary>The command line stops such an effect too. Called by the project settings suite, which has the converter program.</summary>
+    public static void RunCommand(string root)
+    {
+        Directory.CreateDirectory(root);
+        string effect = Path.Combine(root, "pulse.lfxproj"), output = Path.Combine(root, "pulse.lfxp");
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(WithMissingGpuOperator(out _));
+        // Into memory first: waiting here for a real file's writes would block the UI thread they continue on.
+        using var saved = new MemoryStream();
+        new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
+        File.WriteAllBytes(effect, saved.ToArray());
+        var start = new System.Diagnostics.ProcessStartInfo(TestEnvironment.ConverterExecutable(), ["convert", effect, output])
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Require(process.ExitCode == 1 && !File.Exists(output) && error.Contains("node \"pulse\"") && error.Contains("needs node pack 'studio.nodes.fx', which is not installed"),
+            $"The command line must stop and name the node and the pack ({process.ExitCode}): {error}");
+    }
+
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

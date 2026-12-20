@@ -30,6 +30,7 @@ internal static class ProjectSettingsTests
             QualityAndLod(root);
             MaterialParameterTests.Run(root);
             MaterialParameterTests.RunCommand(root);
+            UnknownNodeTests.RunCommand(Path.Combine(root, "unknown"));
         }
         finally
         {
