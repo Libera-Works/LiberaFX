@@ -200,7 +200,7 @@ public sealed partial class SpriteEditorViewModel
         foreach (var cell in data.Cells) Cells.Add(cell);
         Frames.Clear();
         foreach (var frame in data.Frames) Frames.Add(frame);
-        _sequenceFps = data.Fps.ToString("G17", CultureInfo.InvariantCulture);
+        _sequenceFps = data.Fps.ToString("R", CultureInfo.InvariantCulture);
         _rangeStart = data.StartFrame.ToString(CultureInfo.InvariantCulture);
         _rangeEnd = data.EndFrame.ToString(CultureInfo.InvariantCulture);
         _loop = data.Loop;

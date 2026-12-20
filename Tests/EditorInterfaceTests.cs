@@ -30,6 +30,54 @@ using LiberaFx.Views.Windows;
 
 internal static class EditorInterfaceTests
 {
+    /// <summary>A number is shown in its shortest form that gives the same value again, and showing it changes nothing.</summary>
+    public static void VerifyShortNumbers()
+    {
+        foreach (var (kind, type, numbers, texts) in new[]
+        {
+            ("Float", "float", new[] { .45 }, new[] { .45.ToString() }),
+            ("Float", "float", [-9.81], [(-9.81).ToString()]),
+            ("Float", "float", [.1 + .2], [(.1 + .2).ToString()]), // all its digits are needed
+            ("FloatX3", "vector3", [.45, -9.81, 1d / 3], [.45.ToString(), (-9.81).ToString(), (1d / 3).ToString()])
+        })
+        {
+            var made = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var id = made.CreateNode(new GraphNodeKind(kind)).Id;
+            var saved = made.CreateSnapshot();
+            var value = type == "float" ? JsonSerializer.SerializeToElement(numbers[0]) : JsonSerializer.SerializeToElement(numbers);
+            saved = saved with { Nodes = [.. saved.Nodes.Select(node => node with { Parameters = [new("value", type, value)] })] };
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            graph.InitializeFromSnapshot(saved);
+            var before = (Graph: JsonSerializer.Serialize(graph.CreateSnapshot()), graph.History.CurrentNodeId);
+            var view = new GraphNodeView { DataContext = graph.GetNode(id) };
+            var leave = new Button { Content = "Leave" };
+            var window = new Window { Width = 420, Height = 320, Content = new StackPanel { Children = { view, leave } } };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                var fields = view.GetVisualDescendants().OfType<ParameterEditorHost>()
+                    .Where(host => host.Compact).SelectMany(host => host.GetVisualDescendants().OfType<TextBox>()).ToArray();
+                if (!fields.Select(field => field.Text).SequenceEqual(texts))
+                    throw new InvalidOperationException($"{kind} shows {string.Join(", ", fields.Select(field => field.Text))}, not {string.Join(", ", texts)}.");
+                foreach (var field in fields)
+                {
+                    field.Focus();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                leave.Focus();
+                Dispatcher.UIThread.RunJobs();
+                if (JsonSerializer.Serialize(graph.CreateSnapshot()) != before.Graph || graph.History.CurrentNodeId != before.CurrentNodeId)
+                    throw new InvalidOperationException(kind + ": showing a number changed the document.");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+    }
+
     public static void VerifyConstantEditors()
     {
         foreach (var (kind, count) in new[] { ("Float", 1), ("Int32", 1), ("FloatX2", 2), ("FloatX3", 3), ("FloatX4", 4) })
@@ -81,6 +129,7 @@ internal static class EditorInterfaceTests
     public static void Run()
     {
         VerifyEditorCrashGuards();
+        VerifyShortNumbers();
         VerifyConstantEditors();
         VerifyGraphToolbars();
         VerifyParameterRows();

@@ -270,7 +270,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     {
         get => Type switch
         {
-            "float" => Value.GetDouble().ToString("G17", CultureInfo.CurrentCulture),
+            "float" => Value.GetDouble().ToString("R", CultureInfo.CurrentCulture),
             "int" => Value.GetInt32().ToString(CultureInfo.CurrentCulture),
             "string" => Value.GetString() ?? string.Empty,
             _ => JsonValue
@@ -427,7 +427,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private string Component(int index)
     {
         if (Value.ValueKind != JsonValueKind.Array || index >= Value.GetArrayLength()) return string.Empty;
-        return Value[index].GetDouble().ToString("G17", CultureInfo.CurrentCulture);
+        return Value[index].GetDouble().ToString("R", CultureInfo.CurrentCulture);
     }
 
     private void SetComponent(int index, string? text)

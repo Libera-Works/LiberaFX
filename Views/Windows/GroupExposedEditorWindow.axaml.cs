@@ -85,5 +85,5 @@ public partial class GroupExposedEditorWindow : Window
         return value;
     }
 
-    private static string Format(double? value) => value?.ToString("G17", CultureInfo.CurrentCulture) ?? "";
+    private static string Format(double? value) => value?.ToString("R", CultureInfo.CurrentCulture) ?? "";
 }
