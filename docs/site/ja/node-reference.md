@@ -2847,7 +2847,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
-`CpuParticleSpriteDraw` — 生存しているすべての CPU パーティクルに四角形をマテリアル（Engine Material または Procedural Material）で描きます。マテリアルがなければ組み込みのソフトな点（Alpha / Additive）を使います。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。パーティクルの並べ替えで、通常合成の煙を奥から順（奥行きか距離）や古い順・新しい順に描けます。
+`CpuParticleSpriteDraw` — 生存しているすべての CPU パーティクルに四角形をマテリアル（Engine Material または Procedural Material）で描きます。マテリアルがなければパーティクルの色の無地の四角（アルファ合成。光らせるには、合成方式を「加算」にした Procedural Material をつなぎます）を使います。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。パーティクルの並べ替えで、通常合成の煙を奥から順（奥行きか距離）や古い順・新しい順に描けます。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
@@ -2861,7 +2861,6 @@ title: 標準ノード図鑑
   - ソフト距離 (m) `softDistance` (`float`): `0`
   - カメラフェード開始 (m) `cameraFadeStart` (`float`): `0`
   - カメラフェード長さ (m) `cameraFadeLength` (`float`): `0`
-  - 合成方式 `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
 
 <span id="node-directdraw"></span>
@@ -2933,7 +2932,6 @@ title: 標準ノード図鑑
   - 末端の比率 (0-1) `tailRatio` (`float`): `0.25`
   - 先端の U 終端 (3 スライス) `headU` (`float`): `0.25`
   - 末端の U 幅 (3 スライス) `tailU` (`float`): `0.25`
-  - 加算 `additive` (`bool`): `false`
 
 <span id="family-group-ribbon"></span>
 ### リボン

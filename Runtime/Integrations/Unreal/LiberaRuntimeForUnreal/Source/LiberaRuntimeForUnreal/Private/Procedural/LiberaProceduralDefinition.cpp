@@ -32,4 +32,11 @@ void Prepare(const liberafx::draw::RenderDescription& description, TSharedPtr<FL
     output = MoveTemp(definition);
 }
 uint64 Bytes(const TSharedPtr<FLiberaProceduralDefinition>& definition) { return definition ? definition->Bytes : 0; }
+FSurface Surface(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& materialId)
+{
+    if (!definition) return {};
+    const auto found = definition->Resources.find(materialId);
+    if (found == definition->Resources.end()) return {};
+    return {found->second.Native.blend, found->second.Native.doubleSided};
+}
 }

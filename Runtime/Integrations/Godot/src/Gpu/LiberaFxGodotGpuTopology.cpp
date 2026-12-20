@@ -48,16 +48,6 @@ auto buffer(RenderingDevice& device, std::uint64_t bytes) -> RID
     return device.storage_buffer_create(static_cast<std::uint32_t>(bytes), zero);
 }
 
-auto materialShader(bool additive) -> Ref<Shader>
-{
-    auto shader = Ref<Shader>{};
-    shader.instantiate();
-    shader->set_code(String("shader_type spatial;\n"
-        "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, depth_test_disabled, ") +
-        (additive ? "blend_add;\n" : "blend_mix;\n") + liberafx::gpu::shaders::kLbGpuTopologyStrip + topologyMaterialSource);
-    return shader;
-}
-
 void putWords(std::uint8_t* bytes, std::initializer_list<std::uint32_t> values)
 {
     for (const auto value : values)
@@ -76,7 +66,25 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
     }
 }
 
+// Built once per process; released when the extension unloads.
+std::array<Ref<Shader>, 2> topologyShaders;
 } // namespace
+
+auto topologyShader(int blend) -> Ref<Shader>
+{
+    auto& shader = topologyShaders[blend == 1 ? 1 : 0];
+    if (shader.is_valid()) return shader;
+    shader.instantiate();
+    shader->set_code(String("shader_type spatial;\n"
+        "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, depth_test_disabled, ") +
+        (blend == 1 ? "blend_add;\n" : "blend_mix;\n") + liberafx::gpu::shaders::kLbGpuTopologyStrip + topologyMaterialSource);
+    return shader;
+}
+
+void releaseTopologyShaders()
+{
+    for (auto& shader : topologyShaders) shader.unref();
+}
 
 auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Result
 {
@@ -284,7 +292,7 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         topology.texture.instantiate();
         topology.texture->set_texture_rd_rid(topology.output);
         topology.material.instantiate();
-        topology.material->set_shader(materialShader(draw.additive));
+        topology.material->set_shader(topologyShader(0));
         const auto steps = std::clamp(draw.subdivisions, 1u, 16u);
         topology.material->set_shader_parameter("topology_state", topology.texture);
         topology.material->set_shader_parameter("topology_width", static_cast<int>(topology.width));

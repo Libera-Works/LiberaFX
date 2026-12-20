@@ -1940,6 +1940,138 @@
       "$comment": "#300: four effects of one template per renderer draw with one material whose shader reads named parameters (text shader and the Libera Parameter node); every particle shows its own values and the defaults; unknown parameters are refused by name, materials that show none are said once, plain effects use nothing.",
       "files": [
         {
+          "from": "material-parameters/surface-cpu-sprite.lfxp",
+          "to": "surface-cpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-sprite-alpha.lfxp",
+          "to": "surface-cpu-sprite-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-sprite-additive.lfxp",
+          "to": "surface-cpu-sprite-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-model.lfxp",
+          "to": "surface-cpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-model-alpha.lfxp",
+          "to": "surface-cpu-model-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-model-additive.lfxp",
+          "to": "surface-cpu-model-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-metaball.lfxp",
+          "to": "surface-cpu-metaball.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-metaball-alpha.lfxp",
+          "to": "surface-cpu-metaball-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-metaball-additive.lfxp",
+          "to": "surface-cpu-metaball-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-sprite.lfxp",
+          "to": "surface-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-sprite-alpha.lfxp",
+          "to": "surface-gpu-sprite-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-sprite-additive.lfxp",
+          "to": "surface-gpu-sprite-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-model.lfxp",
+          "to": "surface-gpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-model-alpha.lfxp",
+          "to": "surface-gpu-model-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-model-additive.lfxp",
+          "to": "surface-gpu-model-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-metaball.lfxp",
+          "to": "surface-gpu-metaball.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-metaball-alpha.lfxp",
+          "to": "surface-gpu-metaball-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-metaball-additive.lfxp",
+          "to": "surface-gpu-metaball-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-ribbon.lfxp",
+          "to": "surface-gpu-ribbon.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-ribbon-alpha.lfxp",
+          "to": "surface-gpu-ribbon-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-ribbon-additive.lfxp",
+          "to": "surface-gpu-ribbon-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-sprite.lfxp",
+          "to": "surface-direct-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-sprite-alpha.lfxp",
+          "to": "surface-direct-sprite-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-sprite-additive.lfxp",
+          "to": "surface-direct-sprite-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-model.lfxp",
+          "to": "surface-direct-model.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-model-alpha.lfxp",
+          "to": "surface-direct-model-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-model-additive.lfxp",
+          "to": "surface-direct-model-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-metaball.lfxp",
+          "to": "surface-direct-metaball.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-metaball-alpha.lfxp",
+          "to": "surface-direct-metaball-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-metaball-additive.lfxp",
+          "to": "surface-direct-metaball-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-ribbon.lfxp",
+          "to": "surface-direct-ribbon.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-ribbon-alpha.lfxp",
+          "to": "surface-direct-ribbon-alpha.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-ribbon-additive.lfxp",
+          "to": "surface-direct-ribbon-additive.lfxp"
+        },
+        {
           "from": "material-parameters/color-cpu-sprite.lfxp",
           "to": "color-cpu-sprite.lfxp"
         },

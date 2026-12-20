@@ -119,7 +119,10 @@ Limits in this version:
 
 - Two effects at exactly the same distance from the camera can interleave
   where they overlap.
-- Global Order 0 leaves a material's own priority as it is.
+- Global Order 0 leaves a material's own priority as it is. In Unity any other
+  value draws with a copy of the material that differs only in its render queue
+  (blending, depth and sides stay the material's) and takes over the shader,
+  properties and keywords of the original every frame.
 - Opaque draws ignore the order.
 
 The particles inside one CPU Sprite or Model renderer are ordered by that

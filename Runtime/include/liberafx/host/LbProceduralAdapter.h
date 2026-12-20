@@ -14,9 +14,12 @@ struct ModelTarget
 {
     std::uint32_t step = 0, block = 0;
 };
+// How a material goes onto what is behind it (header[4] of a PFX1 block). Only the material decides it (#342).
+enum class Blend : std::uint32_t { Alpha = 0, Additive = 1 };
 struct Definition
 {
-    std::uint32_t kind = 0, resolution = 256, blend = 0;
+    std::uint32_t kind = 0, resolution = 256;
+    Blend blend = Blend::Alpha;
     bool doubleSided = true;
     float emission = 1;
     std::uint32_t textureMask = 0;
@@ -65,7 +68,7 @@ inline auto decode(const std::uint8_t* bytes, std::size_t count, Definition& out
         return LIBERA_UNSUPPORTED_BINARY;
     }
     auto candidate = Definition{};
-    candidate.kind = header[2]; candidate.resolution = header[3]; candidate.blend = header[4];
+    candidate.kind = header[2]; candidate.resolution = header[3]; candidate.blend = static_cast<Blend>(header[4]);
     candidate.doubleSided = header[5] != 0; candidate.emission = emission;
     std::memcpy(&candidate.pixel, bytes + 32, sizeof(candidate.pixel));
     const auto size = candidate.pixel.operationCount;

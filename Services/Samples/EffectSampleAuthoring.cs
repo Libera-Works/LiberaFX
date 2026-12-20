@@ -3,6 +3,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Sprite;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Services.Samples;
@@ -59,7 +60,7 @@ public static class EffectSampleAuthoring
             var fps = style switch { "sprite" => 0, "hitmark" => cells / duration, _ => metadata.FramesPerSecond };
             var animation = DirectDrawAuthoring.Grid(asset.Width, asset.Height, metadata.AtlasColumns, metadata.AtlasRows, fps);
             if (style == "hitmark") animation = animation with { Loop = false };
-            parts = DirectDrawAuthoring.Sprite($"Sample: {style}", asset.Path, style == "hitmark" ? "Additive" : "Alpha",
+            parts = DirectDrawAuthoring.Sprite($"Sample: {style}", asset.Path, style == "hitmark" ? SpriteMaterial.DefaultAdditive : SpriteMaterial.DefaultAlpha,
                 animation, x0, 30);
             if (style == "hitmark")
                 parts = parts with { Draw = DirectDrawAuthoring.WithFade(parts.Draw, duration, [2, 1.4, 0.6]) };

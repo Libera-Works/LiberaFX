@@ -401,7 +401,6 @@ struct FCpuParticleDraw
     liberafx::ParticleSortMode SortMode = liberafx::ParticleSortMode::None;
     liberafx::ParticleSortMethod SortMethod = liberafx::ParticleSortMethod::Exact; // #226
     uint32 SortResolution = 0;
-    bool bAdditive = false;
     TStrongObjectPtr<UStaticMesh> Mesh;
     TStrongObjectPtr<UMaterialInterface> Material;
     FString ProceduralMaterial;
@@ -749,18 +748,20 @@ struct FLiberaSpawnableRenderState::FImpl
     // Local Field: the live fluid runtime an ancestor scope of this instance owns, or null.
     ULiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer, bool volume) const;
 
-    bool ReadCpuModel(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    bool ReadCpuModel(const liberafx::draw::Draw& description, const FDefinition& definition, FCpuParticleDraw& draw);
+    bool ReadProceduralModelMaster(const FDefinition& definition, FCpuParticleDraw& draw);
     void ConfigureCpuModelOnGpu(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
     bool UpdateCpuProceduralModel(const FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch);
     bool SpawnCpuModel(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool MakeModelMaterials(const FDraw& draw, TArray<TStrongObjectPtr<UMaterialInterface>>& materials);
     // CPU Sprite Renderer: quad instances drawn with its material (LiberaSpawnableRenderCpuSprites.cpp).
-    bool ReadCpuSprite(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    bool ReadCpuSprite(const liberafx::draw::Draw& description, const FDefinition& definition, FCpuParticleDraw& draw);
     // The material a sprite quad draws with (CPU and GPU sprites); procedural: the Procedural Material id or empty.
     bool ReadSpriteMaterialChoice(const FString& material, const FString& procedural,
         const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
-        const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft, FCpuParticleDraw& draw);
+        const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft,
+        const FDefinition& definition, FCpuParticleDraw& draw);
     UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system);
     // #300: nothing sets this renderer's material after it is made (no pixel program, no animated parameter), so every
     // effect of the template draws with one instance (LiberaSharedMaterials).
@@ -840,7 +841,8 @@ struct FLiberaSpawnableRenderState::FImpl
     bool UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
     // CPU Metaball Renderer (LiberaSpawnableRenderCpuMetaballs.cpp).
-    bool ReadCpuMetaball(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    bool ReadCpuMetaball(const liberafx::draw::Draw& description, const FDefinition& definition, FCpuParticleDraw& draw);
+    bool ReadMetaballProcedural(const FDefinition& definition, FCpuParticleDraw& draw);
     bool SpawnCpuMetaball(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     UMaterialInstanceDynamic* MakeMetaballMaterial(const FCpuParticleDraw& system);
     bool UpdateCpuMetaball(FInstance& instance, const FCpuParticleDraw& system,

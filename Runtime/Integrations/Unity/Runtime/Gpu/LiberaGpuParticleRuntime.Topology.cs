@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
@@ -42,17 +43,14 @@ namespace LiberaFx.Unity
                     }
                     else
                     {
-                        topology = new LiberaGpuTopology(draws[index], null);
-                        if (prepared != null && !string.IsNullOrEmpty(prepared.proceduralMaterial))
-                        {
-                            if (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out var procedural) ||
-                                procedural.definition?.kind != "ProceduralMaterial")
-                            {
-                                topology.Dispose();
-                                throw new InvalidOperationException("GPU ribbon procedural material is outside this resource scope.");
-                            }
-                            topologyProcedurals[topology] = procedural;
-                        }
+                        LiberaFxProceduralResource procedural = null;
+                        if (prepared != null && !string.IsNullOrEmpty(prepared.proceduralMaterial) &&
+                            (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out procedural) ||
+                                procedural.definition?.kind != "ProceduralMaterial"))
+                            throw new InvalidOperationException("GPU ribbon procedural material is outside this resource scope.");
+                        topology = new LiberaGpuTopology(draws[index], null, null, // #342: the material decides the blending
+                            procedural != null && procedural.definition.additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha);
+                        if (procedural != null) topologyProcedurals[topology] = procedural;
                     }
                     topologies.Add(topology);
                     // A Ribbon renderer under a Render Texture target draws into its slot instead of the scene (#132).

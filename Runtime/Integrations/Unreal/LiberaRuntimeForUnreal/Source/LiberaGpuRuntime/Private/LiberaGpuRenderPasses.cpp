@@ -223,7 +223,6 @@ FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRV
 void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPassParameters *parameters,
                                            FIntRect rect, int32 count, ERHIFeatureLevel::Type featureLevel,
                                            const TCHAR *profileName,
-                                           ELiberaGpuBillboardBlend blend,
                                            const FLiberaGpuRenderView &render,
                                            FRDGBufferRef spriteBuffer, uint32 spriteParts,
                                            bool spriteEnabled,
@@ -287,7 +286,7 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
     RDG_EVENT_SCOPE(graph, "LiberaGpu.Billboards");
     graph.AddPass(
         RDG_EVENT_NAME("%s.Billboards", profileName), parameters, ERDGPassFlags::Raster,
-        [parameters, vertexShader, pixelShader, rect, count, blend, spriteParts, consumer, completion](FRHICommandList &commandList)
+        [parameters, vertexShader, pixelShader, rect, count, spriteParts, consumer, completion](FRHICommandList &commandList)
         {
             // Register only executed passes: a culled RDG pass never writes
             // its fence and must not leave an unwritten retirement dependency.
@@ -302,9 +301,7 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
             }
             FGraphicsPipelineStateInitializer pipeline;
             commandList.ApplyCachedRenderTargets(pipeline);
-            pipeline.BlendState = blend == ELiberaGpuBillboardBlend::Additive ?
-                TStaticBlendState<CW_RGBA, BO_Add, BF_SourceAlpha, BF_One, BO_Add, BF_One, BF_One>::GetRHI() :
-                TStaticBlendState<CW_RGBA, BO_Add, BF_SourceAlpha, BF_InverseSourceAlpha,
+            pipeline.BlendState = TStaticBlendState<CW_RGBA, BO_Add, BF_SourceAlpha, BF_InverseSourceAlpha,
                     BO_Add, BF_One, BF_InverseSourceAlpha>::GetRHI();
             pipeline.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
             pipeline.DepthStencilState = TStaticDepthStencilState<false, CF_Always>::GetRHI();

@@ -146,10 +146,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
         if (!ReadRenderTarget(item.target, particles.TargetSlot, &particles.TargetBlend) ||
             !ReadPlacement(item.target, item.bounds, definition, particles.Placement))
             return false;
-        const auto ok = item.kind == draw::Kind::Metaball ? ReadCpuMetaball(item, particles)
+        const auto ok = item.kind == draw::Kind::Metaball ? ReadCpuMetaball(item, definition, particles)
             : item.kind == draw::Kind::Decal ? ReadCpuDecal(item, particles)
-            : item.kind == draw::Kind::Model ? ReadCpuModel(item, particles)
-            : ReadCpuSprite(item, particles);
+            : item.kind == draw::Kind::Model ? ReadCpuModel(item, definition, particles)
+            : ReadCpuSprite(item, definition, particles);
         if (!ok) return false;
         particles.ViewDependent = item.viewDependent;
         definition.CpuParticles.Add(MoveTemp(particles));

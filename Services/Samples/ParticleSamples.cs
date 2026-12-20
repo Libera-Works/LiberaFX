@@ -386,7 +386,7 @@ public static partial class ParticleSamples
         var debris = root.AddChild("CpuParticle", "Debris", AkiraDebris(), ("capacity", "int", 512), ("burst", "int", 48),
             ("rate", "float", 40d));
         var procTex = root.Add("ProceduralTexture", "Glow texture");
-        var procMat = root.Add("ProceduralMaterial", "Glow material");
+        var procMat = root.Add("ProceduralMaterial", "Glow material", ("blend", "string", "additive"));
         root.Wire(procTex, procMat, "texture0", "value");
         var debrisNode = root.Graph.Nodes.Single(node => node.Id == debris);
         var material = debrisNode.ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleInputMaterial");
@@ -483,7 +483,7 @@ public static partial class ParticleSamples
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
         var material = particle.Add("CpuParticleInputMaterial", "Material");
         var draw = particle.Add("CpuParticleSpriteDraw", "Glow", ("assetPath", "string", ""),
-            ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0), ("blendMode", "string", "Additive"));
+            ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0));
         particle.Wire(material, draw, "material", "value");
         return particle.Graph;
     }
@@ -917,13 +917,12 @@ public static partial class ParticleSamples
             particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
             var inputMat = particle.Add("CpuParticleInputMaterial", "Material");
             var drawId = particle.Add("CpuParticleSpriteDraw", "Procedural glow", ("assetPath", "string", ""),
-                ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0),
-                ("blendMode", "string", "Additive"));
+                ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0));
             particle.Wire(inputMat, drawId, "material", "value");
             var cpuNode = AddChild("CpuParticle", name ?? (fountain ? "Fountain" : "Radial burst"), particle.Graph,
                 ("capacity", "int", 4096), ("burst", "int", burst), ("rate", "float", rate));
             var procTex = Add("ProceduralTexture", "Glow texture");
-            var procMat = Add("ProceduralMaterial", "Glow material");
+            var procMat = Add("ProceduralMaterial", "Glow material", ("blend", "string", "additive"));
             Wire(procTex, procMat, "texture0", "value");
             Wire(procMat, cpuNode, CpuParticleSchema.PortId(inputMat), "value");
             return (cpuNode, positionInput);

@@ -15,13 +15,6 @@ enum class ELiberaGpuExecutionMode : uint8
     GpuRegisterInterpreter
 };
 
-UENUM(BlueprintType)
-enum class ELiberaGpuBillboardBlend : uint8
-{
-    Alpha,
-    Additive
-};
-
 USTRUCT()
 struct FLiberaGpuKernelPacket
 {
@@ -129,9 +122,6 @@ struct FLiberaGpuFlowStep
 
     UPROPERTY()
     FString Id;
-
-    UPROPERTY()
-    ELiberaGpuBillboardBlend BillboardBlend = ELiberaGpuBillboardBlend::Alpha;
 
     UPROPERTY()
     float SizeScale = 1;
@@ -334,7 +324,6 @@ struct FLiberaGpuTopologyDraw
     // #89: LIBERA_RIBBON_UV_* and the shader's Uv constant (GpuShared/GpuRibbonUv.lsl).
     UPROPERTY() uint32 UvMode = 0;
     UPROPERTY() FVector4f Uv = FVector4f(0, 0, 0, 0);
-    UPROPERTY() bool bAdditive = false;
     UPROPERTY() float SizeScale = 1;
     // Neighbour rules (3 spatial, 4 shortest path, 5 propagation; topology-ops-restore T2) and the Filter.
     UPROPERTY() float Radius = 0;

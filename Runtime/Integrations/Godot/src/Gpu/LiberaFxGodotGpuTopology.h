@@ -35,6 +35,10 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
+// The strip shader; blend is the Procedural Material's (#342), 0 (alpha) without one.
+auto topologyShader(int blend) -> godot::Ref<godot::Shader>;
+void releaseTopologyShaders();
+
 // One validated topology draw (copyable authored settings; the material is borrowed).
 struct GpuTopologyDraw {
     std::uint32_t rule = 0; // 0 chain, 1 trail, 2 radial, 3 spatial, 4 shortest path, 5 propagation, 6 sequential, 7 custom
@@ -52,7 +56,7 @@ struct GpuTopologyDraw {
     std::array<float, 4> uv{};
     std::array<float, 3> center{}, up{};
     std::array<float, 4> tint{};
-    bool cameraFacing = true, crossRibbon = false, additive = false;
+    bool cameraFacing = true, crossRibbon = false;
     bool loop = false; // #186: the renderer's Loop (Build closes every strip of three or more points)
     // #140: built only to publish GPU Topology Points; never drawn (no node, no image).
     bool publishOnly = false;

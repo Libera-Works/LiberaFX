@@ -174,8 +174,7 @@ public static partial class ParticleSamples
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
         var material = particle.Add("CpuParticleInputMaterial", "Material");
         var spriteDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
-        var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render(RenderGraphSchema.CreateDefault(spriteDefinition.Kind)),
-            ("blendMode", "string", "Additive"));
+        var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render(RenderGraphSchema.CreateDefault(spriteDefinition.Kind)));
         if (render == RainRender)
         {
             // #128: the wrap draws around the camera, so the box is placed there (Camera bounds).
@@ -187,7 +186,7 @@ public static partial class ParticleSamples
         var node = root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", capacity));
         if (emitter is { } anchor) root.Wire(anchor, node, "emitterMatrix", "matrix");
         var texture = root.Add("ProceduralTexture", name + " texture");
-        var procedural = root.Add("ProceduralMaterial", name + " material");
+        var procedural = root.Add("ProceduralMaterial", name + " material", ("blend", "string", "additive"));
         root.Wire(texture, procedural, "texture0", "value");
         root.Wire(procedural, node, CpuParticleSchema.PortId(material), "value");
         var burstSignal = emission.ChildGraph!.Nodes.FirstOrDefault(item => item.Kind.Value == "GroupInputSignal");

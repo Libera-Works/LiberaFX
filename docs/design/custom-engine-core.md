@@ -83,7 +83,7 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
 - Bounds: auto / fixed / camera; padding 0..1e6, center and extent lanes within ±1e7, extent >= 0; fixed and camera
   need an extent. Malformed bounds are an error (no silent fallback). Missing bounds: auto, padding 0.5.
 - Metaball: missing settings take the defaults 0.5 / 0.1 / 48; out-of-range values are an error.
-- Sprite blend from blendMode; without it, from the material name. Render Graph outputs required per kind (sprite 5,
+- A sprite has no blend: its material decides it (#342); `blendMode` in a package is an error. Render Graph outputs required per kind (sprite 5,
   model 6, metaball 4), with their offsets returned.
 - Model Material pin: the card's Engine Material slots replace the model's slots of the same number, with the
   model's textures and material parameters for those slots; placement inputs stay last.

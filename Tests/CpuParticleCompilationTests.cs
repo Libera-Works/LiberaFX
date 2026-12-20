@@ -541,7 +541,6 @@ public static partial class CpuParticleCompilationTests
             var animationDraw = Node("CpuParticleSpriteDraw",
                 Parameter("spriteData", "spriteData", animation),
                 Parameter("frameBlend", "bool", true),
-                Parameter("blendMode", "string", "Additive"),
                 Parameter("drawScale", "float", 2d),
                 Parameter(SpriteSoftParticles.DistanceId, "float", .5),
                 Parameter(SpriteSoftParticles.FadeStartId, "float", 2d),
@@ -563,7 +562,7 @@ public static partial class CpuParticleCompilationTests
                 Require(draws[0].GetProperty("nodeId").GetGuid() == system.Id &&
                     draws[0].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[0].GetProperty("drawScale").GetDouble() == 1 &&
-                    draws[0].GetProperty("blendMode").GetString() == "Alpha" &&
+                    !draws[0].TryGetProperty("blendMode", out _) &&
                     draws[0].GetProperty("material").GetString() == "builtin:default-sprite-alpha" &&
                     !draws[0].TryGetProperty("assetPath", out _) && !draws[0].TryGetProperty("frameBlend", out _) &&
                     !draws[0].TryGetProperty("softParticles", out _) &&
@@ -572,8 +571,7 @@ public static partial class CpuParticleCompilationTests
                 Require(draws[1].GetProperty("nodeId").GetGuid() == system.Id &&
                     draws[1].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[1].GetProperty("drawScale").GetDouble() == 2 &&
-                    draws[1].GetProperty("blendMode").GetString() == "Additive" &&
-                    draws[1].GetProperty("material").GetString() == "builtin:default-sprite-additive" &&
+                    draws[1].GetProperty("material").GetString() == "builtin:default-sprite-alpha" &&
                     draws[1].GetProperty("frameBlend").GetBoolean() &&
                     draws[1].GetProperty("spriteAnimation").GetProperty("partCount").GetInt32() == 1,
                     "A CPU Sprite renderer with sprite data must deliver its animation and frame blending.");
@@ -589,7 +587,7 @@ public static partial class CpuParticleCompilationTests
                 "Soft distance on a Procedural Material sprite");
             Reject(() => SpriteSoftParticles.Resolve([Parameter(SpriteSoftParticles.DistanceId, "float", 101d)], SpriteMaterial.DefaultAlpha, "S"),
                 "Soft distance over 100 m");
-            Reject(() => SpriteSoftParticles.Resolve([Parameter(SpriteSoftParticles.FadeLengthId, "float", -1d)], SpriteMaterial.DefaultAdditive, "S"),
+            Reject(() => SpriteSoftParticles.Resolve([Parameter(SpriteSoftParticles.FadeLengthId, "float", -1d)], SpriteMaterial.DefaultAlpha, "S"),
                 "A negative camera fade length");
 
             // Register a real project definition, not an unrecognized string that
@@ -1029,7 +1027,6 @@ public static partial class CpuParticleCompilationTests
         var baseDraw = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpriteDraw");
         var secondDraw = Node("CpuParticleSpriteDraw",
             Parameter("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 2),
-            Parameter("blendMode", "string", "Alpha"),
             Parameter("drawScale", "float", 2.5));
         var multiDrawGraph = graph with
         {

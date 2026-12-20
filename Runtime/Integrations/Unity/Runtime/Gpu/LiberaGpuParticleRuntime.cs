@@ -346,18 +346,15 @@ namespace LiberaFx.Unity
 
         // Spawnable scopes own a separate buffer set and are stepped only by their
         // LiberaFxSpawnableComponent. They never use Unity's global frame delta.
-        // material: a sprite's Engine Material (null: the built-in default sprite material, additive when
-        // additiveBlend). A Spawnable scope then sets the sprite's own material with ConfigureSprite.
+        // material: a sprite's Engine Material (null: the built-in default sprite material). A Spawnable scope then sets the sprite's own material with ConfigureSprite.
         public void ConfigureForSpawnable(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings,
-            uint seed, float rate, float sizeScale = 1, bool additiveBlend = false)
+            uint seed, float rate, float sizeScale = 1)
         {
             if (float.IsNaN(rate) || float.IsInfinity(rate) || rate < 0)
                 throw new ArgumentOutOfRangeException(nameof(rate), "Spawn rate must be finite and nonnegative.");
             if (float.IsNaN(sizeScale) || float.IsInfinity(sizeScale) || sizeScale <= 0 || sizeScale > 10000)
                 throw new ArgumentOutOfRangeException(nameof(sizeScale), "Sprite size scale must be finite and positive.");
             Configure(next, material, bindings);
-            if (additiveBlend && !next.IsModel)
-                ConfigureSprite(new LiberaFxPreparedSpriteMaterial { engineMaterial = material, additive = true }, null);
             automaticUpdate = false;
             playOnEnable = false;
             spawnableStepMode = true;

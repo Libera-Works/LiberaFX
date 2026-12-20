@@ -484,7 +484,7 @@ public static class RibbonRendererCompiler
 
     /// <summary>
     /// The GPU program's copy of a Ribbon renderer of its particles (W6-2). The GPU builds the strips; with nothing on the
-    /// Material pin it draws them with its fixed shader (a white texture, Alpha / Additive blending), otherwise as a surface
+    /// Material pin it draws them with its fixed shader (white, blended as alpha), otherwise as a surface
     /// with the pin's material (GpuProgramDelivery.WithRibbonMaterial, #181). Width and Tint are constants.
     /// </summary>
     public static Services.Gpu.GpuTopologyDraw CreateGpuTopologyDraw(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> connections,
@@ -514,8 +514,7 @@ public static class RibbonRendererCompiler
             route.MinDistance, route.Subdivisions, [route.CenterX, route.CenterY, route.CenterZ],
             width, tint, cameraFacing, crossRibbon,
             Vector(Parameter(node, "up", definition), 3, "up"), uv.Mode, uv.GpuParams,
-            // The CPU card has no Additive (CPU ribbons blend through their material); its GPU draw is Alpha.
-            definition.Parameters.Any(item => item.Id == "additive") && Parameter(node, "additive", definition).GetBoolean(), sizeScale)
+            sizeScale)
         {
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,

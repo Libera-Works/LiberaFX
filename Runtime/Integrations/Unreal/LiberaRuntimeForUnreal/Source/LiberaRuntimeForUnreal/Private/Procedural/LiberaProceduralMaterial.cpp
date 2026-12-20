@@ -54,25 +54,26 @@ UTexture2D* WhiteTexture()
 }
 namespace
 {
-UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bool particle, bool sprite);
+UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool particle, bool sprite);
 }
 
-UMaterialInterface* Resolve(bool additive, bool doubleSided, FString& error, bool particle)
+UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool particle)
 {
-    return Generate(additive, doubleSided, error, particle, false);
+    return Generate(blend, doubleSided, error, particle, false);
 }
 
-UMaterialInterface* ResolveSprite(bool additive, FString& error)
+UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FString& error, bool doubleSided)
 {
-    return Generate(additive, true, error, false, true);
+    return Generate(blend, doubleSided, error, false, true);
 }
 
 namespace
 {
-UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bool particle, bool sprite)
+UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool particle, bool sprite)
 {
-    static TStrongObjectPtr<UMaterialInterface> materials[10];
-    const auto index = sprite ? 8 + (additive ? 1 : 0) : (particle ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
+    const auto additive = blend == liberafx::procedural_adapter::Blend::Additive;
+    static TStrongObjectPtr<UMaterialInterface> materials[12];
+    const auto index = (sprite ? 8 : particle ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
     if (materials[index].IsValid())
     {
         return materials[index].Get();

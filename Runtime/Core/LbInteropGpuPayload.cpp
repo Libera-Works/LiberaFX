@@ -449,7 +449,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
         (item->model && item->model->billboard ? LIBERA_GPU_RENDERER_MODEL_BILLBOARD : 0u) |
         (item->bounds ? LIBERA_GPU_RENDERER_HAS_BOUNDS : 0u) |
         (item->proceduralModel ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MODEL : 0u);
-    full.blend = static_cast<std::uint32_t>(item->blend);
     full.sizeScale = item->sizeScale;
     copyTarget(item->target, full);
     copyBounds(item->bounds.value_or(Bounds{}), full);
@@ -535,7 +534,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     full.structSize = sizeof(full);
     full.rule = static_cast<std::uint32_t>(draw->rule);
     full.flags = (draw->includeSelf ? LIBERA_GPU_TOPOLOGY_INCLUDE_SELF : 0u) | (draw->cameraFacing ? LIBERA_GPU_TOPOLOGY_CAMERA_FACING : 0u) |
-        (draw->crossRibbon ? LIBERA_GPU_TOPOLOGY_CROSS_RIBBON : 0u) | (draw->additive ? LIBERA_GPU_TOPOLOGY_ADDITIVE : 0u) |
+        (draw->crossRibbon ? LIBERA_GPU_TOPOLOGY_CROSS_RIBBON : 0u) |
         (draw->custom ? LIBERA_GPU_TOPOLOGY_HAS_CUSTOM : 0u) | (draw->custom && draw->custom->wrap ? LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP : 0u) |
         (draw->renderGraph ? LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH : 0u) | (draw->drawMatrix ? LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX : 0u) |
         (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u) | (draw->publishOnly ? LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY : 0u) |

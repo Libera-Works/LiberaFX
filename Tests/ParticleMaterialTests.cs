@@ -24,9 +24,9 @@ internal static class ParticleMaterialTests
         Require(draw.Parameters.Where(p => !p.Hidden).Select(p => p.Id).SequenceEqual([ParticleSort.ParameterId,
                 ParticleSort.MethodParameterId, ParticleSort.CellsParameterId, ParticleSort.BucketsParameterId, "frameBlend",
                 LiberaFx.Services.Sprite.SpriteSoftParticles.DistanceId, LiberaFx.Services.Sprite.SpriteSoftParticles.FadeStartId,
-                LiberaFx.Services.Sprite.SpriteSoftParticles.FadeLengthId, "blendMode", "drawScale", RenderTargets.BlendParameterId,
+                LiberaFx.Services.Sprite.SpriteSoftParticles.FadeLengthId, "drawScale", RenderTargets.BlendParameterId,
                 .. RendererBounds.ParameterIds]),
-            "Sprite Draw must expose only the sort, frame blending, the built-in material's soft particles and camera fade (#219), blend, scale, the Slot blend override and the bounds; material is its only input.");
+            "Sprite Draw must expose only the sort, frame blending, the built-in material's soft particles and camera fade (#219), scale, the Slot blend override and the bounds; material is its only input and alone decides the blending (#342).");
         var material = Node("ProceduralMaterial");
         var system = Node("CpuParticle") with { ChildGraph = CpuParticleSchema.CreateChild(new("CpuParticle")) };
         var boundary = system.ChildGraph.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");

@@ -121,8 +121,7 @@ public static class CpuParticleSchema
             // The default renderer is named by its CPU particle card, as + Add Renderer names it.
             var spriteDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
             var draw = Node("CpuParticleSpriteDraw", 720, 80,
-                RenderGraphSchema.CreateDefault(spriteDefinition.Kind),
-                ("blendMode", "string", "Alpha")) with
+                RenderGraphSchema.CreateDefault(spriteDefinition.Kind)) with
             {
                 Name = spriteDefinition.Card(RendererCardContext.CpuParticle)?.Name ?? spriteDefinition.Name
             };

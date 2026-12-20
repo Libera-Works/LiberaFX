@@ -210,7 +210,7 @@ GPU Particle の描画のカードには、それぞれ GPU Particle 上に自�
 
 | カード | Material なし | Engine Material | Procedural Material |
 |---|---|---|---|
-| **GPU Sprite Renderer** | パーティクルの色の無地の四角（Alpha か Additive） | 各四角形をそのマテリアルで描きます。フリップブックと Render Graph の色を読めます（[エンジンのマテリアル](engine-integration.md#engine-materials)） | 各四角形をそのマテリアルで描きます |
+| **GPU Sprite Renderer** | パーティクルの色の無地の四角（アルファ合成） | 各四角形をそのマテリアルで描きます。フリップブックと Render Graph の色を読めます（[エンジンのマテリアル](engine-integration.md#engine-materials)） | 各四角形をそのマテリアルで描きます |
 | **GPU Model Renderer** | モデル自身のマテリアル（Engine Model）、または白（Procedural Model） | **Engine Model** 自身のマテリアルを置き換えます | **Procedural Model** に色を付けます |
 | **GPU Metaball Renderer** | 組み込みのライティング付き頂点カラーの面 | 面をそのマテリアルで描きます（Godot では `libera_metaball.gdshaderinc` 経由） | 面をそのマテリアルで描きます |
 | **GPU Decal Renderer** | デカールの箱全体をパーティクルの色で塗ります | それを投影します（エンジンのデカール用のマテリアル） | 使えません |

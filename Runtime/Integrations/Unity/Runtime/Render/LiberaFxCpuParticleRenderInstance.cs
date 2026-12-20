@@ -167,14 +167,15 @@ namespace LiberaFx.Unity
             }
         }
 
-        // The built-in unit quad of every sprite: corners at +-0.5 in x/y, normal +z, uv (0,0) bottom left.
+        // The built-in unit quad of every sprite: corners at +-0.5 in x/y, uv (0,0) bottom left. Its front is the side that
+        // shows the picture unmirrored: -z in Unity, as Unity's own quad (#342; a one-sided material culled it before).
         internal static Mesh CreateQuad()
         {
             var mesh = new Mesh { name = "Libera FX sprite quad", hideFlags = HideFlags.DontSave };
             mesh.vertices = new[] { new Vector3(-.5f, -.5f), new Vector3(.5f, -.5f), new Vector3(.5f, .5f), new Vector3(-.5f, .5f) };
             mesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
-            mesh.normals = new[] { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward };
-            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            mesh.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
+            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
             mesh.UploadMeshData(false);
             return mesh;
         }

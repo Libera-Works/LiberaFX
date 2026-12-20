@@ -430,17 +430,17 @@ public static partial class ParticleSamples
         var render = layer.AlongVelocity
             ? RenderGraphPresets.Apply(sprite.Kind, null, RenderGraphPresets.StretchBySpeed)
             : RenderGraphSchema.CreateDefault(sprite.Kind);
-        var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render,
-            ("blendMode", "string", layer.Additive ? "Additive" : "Alpha"));
+        var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render);
         particle.Wire(material, draw, "material", "value");
         var node = root.AddChild("CpuParticle", layer.Name, particle.Graph, ("capacity", "int", layer.Capacity));
         var texture = layer.Texture == Look.Smoke ? root.AddProcedural("ProceduralTexture", layer.Name + " texture", SmokeTexture)
             : root.Add("ProceduralTexture", layer.Name + " texture");
         // Smoke and fireballs are soft particles (#169): their material fades alpha where the puff meets the scene and
         // near the camera.
+        var blend = layer.Additive ? "additive" : "alpha";
         var procedural = layer.Texture == Look.Smoke
-            ? ProceduralNode(root, "ProceduralMaterial", layer.Name + " material", SoftSmokeMaterial)
-            : root.Add("ProceduralMaterial", layer.Name + " material");
+            ? ProceduralNode(root, "ProceduralMaterial", layer.Name + " material", SoftSmokeMaterial with { Blend = blend })
+            : root.Add("ProceduralMaterial", layer.Name + " material", ("blend", "string", blend));
         root.Wire(texture, procedural, "texture0", "value");
         root.Wire(procedural, node, CpuParticleSchema.PortId(material), "value");
         return node;

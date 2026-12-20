@@ -227,8 +227,8 @@ source shape and remains stable while modifiers animate.
 
 Procedural Texture defaults to 256×256; its size is a power of two from 16 to
 1024. A texture holds up to 32 operations and 8 noise octaves. A material can sample up to four textures.
-Initial materials support unlit Alpha or Additive blending and single- or
-double-sided geometry. Over-budget recipes report errors instead of silently
+Materials are unlit, with Alpha or Additive blending and single- or double-sided
+geometry. Only the material decides this, on every renderer and in every engine. Over-budget recipes report errors instead of silently
 truncating geometry or freezing animation.
 
 The bundled `ProceduralSlash.lfxproj`, `ProceduralShockwave.lfxproj` and

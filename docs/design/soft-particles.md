@@ -43,16 +43,16 @@ soft one is 0.4× (Godot, Unreal) or 0.36× (Unity) as bright as the hard one, a
 
 The CPU, Direct and GPU Sprite Renderer cards have **Soft distance (m)**, **Camera fade start (m)** and **Camera fade
 length (m)** (`softDistance`, `cameraFadeStart`, `cameraFadeLength`, default 0 = off). They apply to the built-in
-sprite material only (`builtin:default-sprite-alpha` / `additive`, no Material connected):
+sprite material only (`builtin:default-sprite-alpha`, no Material connected):
 
 - The compiler writes `softParticles: {distance, cameraFadeStart, cameraFadeLength}` on the sprite draw
   (`cpuParticles[]`) or the GPU `rendererBindings[]` entry when a fade is on (`Services/Sprite/SpriteSoftParticles.cs`).
   Out of range (distance 0..100, start and length 0..10000) or set with a Material connected is a compile error.
 - Core reads it into `draw::SoftParticles` (`Draw::soft`, `gpu_payload::Renderer::soft`) and refuses it on any other
-  material; the C ABI appends `softDistance, cameraFadeStart, cameraFadeLength` to `LiberaDrawInfo` (328 bytes) and
-  `LiberaGpuRendererInfo` (280 bytes).
+  material; the C ABI appends `softDistance, cameraFadeStart, cameraFadeLength` to `LiberaDrawInfo` and
+  `LiberaGpuRendererInfo`.
 - fade = (distance > 0 ? saturate(behind / distance) : 1) × (length > 0 ? saturate((camera distance − start) / length) : 1),
-  multiplied into the sprite's alpha (additive sprites blend by alpha too, so the added colour fades).
+  multiplied into the sprite's alpha.
 
 | Engine | Where |
 |---|---|

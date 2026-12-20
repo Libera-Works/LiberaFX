@@ -76,10 +76,10 @@ internal static class GpuProgramExportTests
                 "Core reads the exported Render Graph");
         });
 
-        // Explicit bindings (builtin:white, additive, size scale) as the white Unreal fixture is written.
+        // Explicit bindings (builtin:white, size scale) as the white Unreal fixture is written.
         var renderId = GpuCompiler.Compile(program).Flow.Single(flow => flow.Kind == FlowKind.RenderSprite).Id;
         var white = UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "builtin:white" },
-            [new(renderId, Material: "builtin:default-sprite-additive", SizeScale: 100)]);
+            [new(renderId, SizeScale: 100)]);
         var whiteBytes = Encoding.UTF8.GetBytes(UnrealGpuExporter.Serialize(white));
         ReadAndCheck("explicit white delivery", whiteBytes, payload => Check(ReadProgram(payload).RendererCount == 1, "white renderer"));
 

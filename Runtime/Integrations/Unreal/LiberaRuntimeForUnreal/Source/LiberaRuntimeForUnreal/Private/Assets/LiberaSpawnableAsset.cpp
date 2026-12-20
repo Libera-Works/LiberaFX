@@ -310,7 +310,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
         for (const auto& value : *cpuParticles)
         {
             auto particle = value && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto identity = FString{}, blendMode = FString{}, particleKind = FString{};
+            auto identity = FString{}, particleKind = FString{};
             if (particle && particle->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("ribbon"))
             {
                 // #155 a Ribbon Renderer: its texture and its material's materials and textures.
@@ -382,9 +382,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
             // A CPU Sprite Renderer: its material (an Engine Material's slot and textures; the built-in
             // and procedural materials ship with the plugin).
             auto material = FString{};
-            if (!particle || !particle->TryGetStringField(TEXT("material"), material) ||
-                !particle->TryGetStringField(TEXT("blendMode"), blendMode) ||
-                (blendMode != TEXT("Alpha") && blendMode != TEXT("Additive")))
+            if (!particle || !particle->TryGetStringField(TEXT("material"), material))
                 return false;
             if (material != TEXT("builtin:engine-material")) continue;
             for (auto field : { TEXT("materials"), TEXT("textures") })

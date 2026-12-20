@@ -1,5 +1,5 @@
 // LIBERA FX sprite instances for a Unity material shader (built-in RP or URP), docs/design/sprite-materials.md.
-// A sprite is the built-in unit quad (corners at +-0.5 in x/y, normal +z, uv (0,0) bottom left) drawn once
+// A sprite is the built-in unit quad (corners at +-0.5 in x/y, normal -z, uv (0,0) bottom left) drawn once
 // per particle (and per composition part) by procedural instancing, for CPU and GPU sprites alike. To draw
 // sprites with an Engine Material, its shader adds:
 //

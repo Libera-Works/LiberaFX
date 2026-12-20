@@ -366,7 +366,6 @@ public static partial class TopologyLayerTests
             : node).ToList();
         // #155: the GPU particle's own GPU Ribbon Renderer card draws the topology.
         var draw = Node(RibbonRendererCompiler.GpuTypeId, Text(TopologyLayer.DrawParameter, "Wake"),
-            new NodeParameterSnapshot("additive", "bool", JsonSerializer.SerializeToElement(true)),
             new NodeParameterSnapshot("width", "float", JsonSerializer.SerializeToElement(2.0)),
             // #133: a Ribbon renderer of GPU particles is a Fixed box (Auto is a compile error).
             Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
@@ -402,7 +401,7 @@ public static partial class TopologyLayerTests
             "A Ribbon renderer of GPU particles leaves the render configuration.");
         var draw = draws.EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "trail" && draw.GetProperty("trailPoints").GetInt32() == 16 &&
-                draw.GetProperty("maxAge").GetDouble() == 0.5 && draw.GetProperty("additive").GetBoolean() &&
+                draw.GetProperty("maxAge").GetDouble() == 0.5 && !draw.TryGetProperty("additive", out _) &&
                 draw.GetProperty("width").GetDouble() == 2 && draw.GetProperty("material").GetString() == RibbonRendererCompiler.DefaultMaterial &&
                 draw.GetProperty("tailWidth").GetDouble() == 0 && draw.GetProperty("cameraFacing").GetBoolean(),
             "The GPU program carries the Trail and the draw's settings.");
@@ -447,8 +446,8 @@ public static partial class TopologyLayerTests
         var direct = gpu with { Nodes = [.. gpu.Nodes.Select(node => node.Id != system.Id ? node : node with
             { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Where(item => item.Id != gpuCard.Id).ToArray() } }), ribbonDraw] };
         draw = GpuTopologyDraws(direct, out _).EnumerateArray().Single();
-        Require(draw.GetProperty("rule").GetString() == "trail" && !draw.GetProperty("additive").GetBoolean(),
-            "A Direct Ribbon Renderer of GPU particles is built by the GPU program (Alpha: the CPU card has no Additive).");
+        Require(draw.GetProperty("rule").GetString() == "trail",
+            "A Direct Ribbon Renderer of GPU particles is built by the GPU program.");
         var value = Node(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Float).TypeId.ToString());
         Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(direct with { Nodes = [.. direct.Nodes, value], Connections = [.. direct.Connections, new(value.Id, ribbonDraw.Id, "width")] })),
             "must not be connected");
@@ -619,7 +618,7 @@ public static partial class TopologyLayerTests
         {
             var index = nodes.FindIndex(node => node.Id == system.Id);
             nodes[index] = system with { ChildGraph = system.ChildGraph! with { Nodes = [.. system.ChildGraph.Nodes.Where(node => node.Id != gpuCard.Id)] } };
-            nodes.Add(Node(RibbonRendererCompiler.CpuTypeId, [.. (gpuCard.Parameters ?? []).Where(parameter => parameter.Id != "additive")]));
+            nodes.Add(Node(RibbonRendererCompiler.CpuTypeId, [.. gpuCard.Parameters ?? []]));
         }
         var draw = nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
         var place = Node(transform, At(1000, 0));

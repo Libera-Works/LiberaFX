@@ -9,7 +9,8 @@
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralScope.h"
 
-bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
+bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw& description,
+    const FDefinition& definition, FCpuParticleDraw& draw)
 {
     // Core checked the Render Graph's outputs (position, xAxis, yAxis, zAxis, scale, color) and merged the card's
     // Material pin (an Engine Material) into the model's slots, textures and parameters.
@@ -31,6 +32,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
         draw.ProceduralModel = Guid(*description.proceduralModel).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
         if (description.proceduralMaterial)
             draw.ProceduralMaterial = Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
+        if (!ReadProceduralModelMaster(definition, draw)) return false;
         draw.bModel = true;
         ConfigureCpuModelOnGpu(description, draw);
         return true;
@@ -44,6 +46,15 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     CheckInstancedUsage(draw.ModelDraw, TEXT("model"));
     ConfigureCpuModelOnGpu(description, draw);
     return true;
+}
+
+// #342: the instanced master of a Procedural Model, with the blend and sides of its Procedural Material (CPU and GPU models).
+bool FLiberaSpawnableRenderState::FImpl::ReadProceduralModelMaster(const FDefinition& definition, FCpuParticleDraw& draw)
+{
+    auto error = FString{};
+    const auto surface = LiberaProcedural::Surface(definition.Procedural, draw.ProceduralMaterial);
+    draw.Material.Reset(LiberaProceduralMaterial::ResolveSprite(surface.Blend, error, surface.bDoubleSided));
+    return draw.Material.IsValid() || Fail(error);
 }
 
 // #285 stage 2: a Render Graph the compiler lowered to a GPU program draws through the GPU chain.
@@ -76,9 +87,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuProceduralModel(const FInstanc
     if (!mesh) return true;
     if (batch.ModelMaterials.IsEmpty())
     {
-        auto* master = LiberaProceduralMaterial::ResolveSprite(instance.Procedural->IsAdditive(system.ProceduralMaterial), error);
-        auto* created = master ? UMaterialInstanceDynamic::Create(master, &Owner) : nullptr;
-        if (!created) return Fail(error.IsEmpty() ? FString(TEXT("Could not create a Procedural Model material.")) : error);
+        auto* created = UMaterialInstanceDynamic::Create(system.Material.Get(), &Owner);
+        if (!created) return Fail(TEXT("Could not create a Procedural Model material."));
         created->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
         created->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(system.Parameters));
         batch.ModelMaterials = {TStrongObjectPtr<UMaterialInterface>(created)};

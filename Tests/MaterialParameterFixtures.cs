@@ -26,11 +26,12 @@ namespace LiberaFx.Tests;
 //   values-{cpu,gpu}-{sprite,model}.lfxp       a Procedural Material that shows (normalized age, random, a link to Custom 0 = 0.5) of its
 //                                              particle; the normalized age is the height over the effect / 4 (#337)
 //   metaball.lfxp                              a GPU metaball with an Engine Material: a renderer that cannot pass parameters
+//   surface-*.lfxp                             how a material blends (MaterialParameterFixtures.Surfaces.cs, #342)
 //   project.lfxsettings                        the project's list: Heat 32 (nothing passes it: an instance holds its default
 //                                              (0.25, 0.5, 0.75, 1)), Glow 36, Rim 40 with the default (0.5, 1, 0, 1)
 //   unreal/, unity/, godot/                    the project's shader files, as LiberaFxConverter parameters writes them
 // World x and y are effect space (metres, Y up), so effects of one template at different places show different values.
-internal static class MaterialParameterFixtures
+internal static partial class MaterialParameterFixtures
 {
     public const string MaterialPath = "/Game/LiberaTests/M_Parameters";
     public static readonly string[] Renderers = ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"];
@@ -74,6 +75,7 @@ internal static class MaterialParameterFixtures
         foreach (var renderer in Renderers)
             File.WriteAllBytes(Path.Combine(directory, $"values-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ValuesGraph(renderer))));
+        WriteSurfaces(directory);
         File.WriteAllBytes(Path.Combine(directory, "metaball.lfxp"), EffectBinary.Compile(MetaballRendererTests.GpuEngineMaterialSample()));
         Console.WriteLine($"Material parameter fixtures written to {directory}.");
     }
@@ -161,18 +163,21 @@ internal static class MaterialParameterFixtures
         return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
     }
 
-    private static GraphNodeSnapshot White(GraphNodeSnapshot renderer)
+    private static GraphNodeSnapshot White(GraphNodeSnapshot renderer) =>
+        Constant(renderer, "color", Node("Color", Parameter("value", "color", new double[] { 1, 1, 1, 1 })));
+
+    /// <summary>The renderer with one output of its Render Graph wired to a constant.</summary>
+    private static GraphNodeSnapshot Constant(GraphNodeSnapshot renderer, string port, GraphNodeSnapshot value)
     {
         renderer = RenderGraphSchema.WithDefault(renderer);
         var graph = renderer.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-        var white = Node("Color", Parameter("value", "color", new double[] { 1, 1, 1, 1 }));
         return renderer with
         {
             ChildGraph = graph with
             {
-                Nodes = [.. graph.Nodes, white],
-                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "color"), new(white.Id, output.Id, "color", null)]
+                Nodes = [.. graph.Nodes, value],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != port), new(value.Id, output.Id, port, null)]
             }
         };
     }

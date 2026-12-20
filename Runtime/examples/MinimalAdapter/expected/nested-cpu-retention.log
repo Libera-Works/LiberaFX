@@ -3,7 +3,7 @@ root
 template 52da6eaa
   gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 template 8691b977
-  draw 0 sprite node=3ce9a4f9 target=0 group=0 order=0 blend=0 bounds=0
+  draw 0 sprite node=3ce9a4f9 target=0 group=0 order=0 bounds=0
   gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 t=0.0000 spawn container=8691b977 instance=1
 t=0.0000 spawn container=52da6eaa instance=1

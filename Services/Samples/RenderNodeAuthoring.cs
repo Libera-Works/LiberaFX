@@ -1,6 +1,7 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Sprite;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Services.Samples;
@@ -37,7 +38,7 @@ public static class RenderNodeAuthoring
             throw new ArgumentOutOfRangeException(nameof(columns), "Sprite atlas settings are invalid.");
         EngineAssetPath.Validate(asset.Path);
         var (px, py) = Place(graph, x, y);
-        var parts = DirectDrawAuthoring.Sprite(asset.Name, asset.Path, "Alpha",
+        var parts = DirectDrawAuthoring.Sprite(asset.Name, asset.Path, SpriteMaterial.DefaultAlpha,
             DirectDrawAuthoring.Grid(asset.Width, asset.Height, columns, rows, fps), px, py);
         return Add(graph, parts, parts.Draw.Id);
     }

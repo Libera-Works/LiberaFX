@@ -342,7 +342,7 @@ bool ULiberaGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
         draw->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear>::GetRHI();
         draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
         AddLiberaGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 128, 128), state->Capacity, GMaxRHIFeatureLevel,
-                                       TEXT("LiberaGpu.GeneratedConsumer"), state->Flow.Last().BillboardBlend,
+                                       TEXT("LiberaGpu.GeneratedConsumer"),
                                        LiberaGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), state->Flow.Last().SizeScale,
                                            FMatrix44f::Identity, &state->Flow.Last()),
                                        state->SpriteBuffer(graph, state->Flow.Last()),
@@ -367,9 +367,8 @@ bool ULiberaGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
         readback.Unlock();
     });
     FlushRenderingCommands();
-    report = FString::Printf(TEXT("Generated DyeOutput GPU texture: unresolved reason=%d, native binding=%d, consumer colored pixels=%d (lit %d, first %s, size scale %.4f, render packet %d bytes, blend %d)"),
-        reason, resolved, colored, lit, *sample.ToString(), state->Flow.Last().SizeScale, state->Flow.Last().RenderPacket.Num(),
-        int32(state->Flow.Last().BillboardBlend));
+    report = FString::Printf(TEXT("Generated DyeOutput GPU texture: unresolved reason=%d, native binding=%d, consumer colored pixels=%d (lit %d, first %s, size scale %.4f, render packet %d bytes)"),
+        reason, resolved, colored, lit, *sample.ToString(), state->Flow.Last().SizeScale, state->Flow.Last().RenderPacket.Num());
     return resolved && colored > 0;
 }
 

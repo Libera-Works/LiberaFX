@@ -115,7 +115,7 @@ public static class GpuConstraintLinks
     private static GpuTopologyDraw LinkDraw(Guid system, int index, TopologyLayer.ParticleRoute route, bool bend) =>
         new(LinkDrawId(system, index), route.Rule, route.TrailPoints, route.MaxAge, route.MaxSegment, route.TailWidth, route.TailAlpha,
             route.MinDistance, 1, [route.CenterX, route.CenterY, route.CenterZ],
-            1, [1, 1, 1, 1], true, false, [0, 1, 0], 0, [1, 0, 0, 0], false, 1)
+            1, [1, 1, 1, 1], true, false, [0, 1, 0], 0, [1, 0, 0, 0], 1)
         {
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,

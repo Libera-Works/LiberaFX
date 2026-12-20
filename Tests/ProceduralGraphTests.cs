@@ -195,6 +195,14 @@ internal static class ProceduralGraphTests
             Connections = [child.Connections[0], new(reroute.Id, result.Id, "color", "value")] })), "cannot be used", "A node the compiler cannot read yet");
         Rejected(() => ProceduralResourceSchema.ReadEffective(node with { Parameters =
             [new(ProceduralGraph.StateParameter, "string", JsonSerializer.SerializeToElement("{}"))] }), "Convert-ProceduralGraphs.py", "A saved stage list");
+        // #342: the blending saved on a renderer card.
+        foreach (var (kind, id, value) in new (string, string, object)[] { ("CpuParticleSpriteDraw", "blendMode", "Alpha"),
+            ("GpuParticleRibbonRenderer", "additive", false) })
+        {
+            var card = Node(kind);
+            card = card with { Parameters = [.. card.Parameters ?? [], new(id, "string", JsonSerializer.SerializeToElement(value))] };
+            Rejected(() => ProceduralGraph.Complete(new([card], [])), "Convert-ProceduralGraphs.py", "A card with a saved blending");
+        }
     }
 
     // Never edited, so saved without a graph: the document opens with the default one and compiles to the same program.

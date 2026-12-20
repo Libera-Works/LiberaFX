@@ -105,17 +105,12 @@ bool FLiberaGpuNativeAssetLifecycleTest::RunTest(const FString& parameters)
         if (binding.Texture && !texturePath.IsEmpty())
             TestEqual(TEXT("Native texture dependency survives package reload"), binding.Texture->GetPathName(), texturePath);
     }
-    FString expectedMaterial;
-    if (FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuExpectedMaterial="), expectedMaterial))
+    float expectedSizeScale = 1;
+    if (FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuExpectedSizeScale="), expectedSizeScale))
     {
-        auto expectedBlend = expectedMaterial == TEXT("builtin:default-sprite-additive") ?
-            ELiberaGpuBillboardBlend::Additive : ELiberaGpuBillboardBlend::Alpha;
-        float expectedSizeScale = 1;
-        FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuExpectedSizeScale="), expectedSizeScale);
         for (const auto& step : asset->GetFlow())
             if (step.Kind == TEXT("RenderSprite"))
             {
-                TestEqual(TEXT("Serialized renderer material survives fresh package reload"), step.BillboardBlend, expectedBlend);
                 TestEqual(TEXT("Serialized draw-size scale survives fresh package reload"), step.SizeScale, expectedSizeScale);
             }
     }

@@ -21,7 +21,7 @@
 
 namespace
 {
-// The canonical white emitter delivery (Spawn, Update and one additive sprite with sizeScale 100).
+// The canonical white emitter delivery (Spawn, Update and one sprite with sizeScale 100).
 FString Bundle()
 {
     auto plugin = IPluginManager::Get().FindPlugin(TEXT("LiberaRuntimeForUnreal"));
@@ -102,14 +102,13 @@ bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
 {
     FString error;
     auto asset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), Bundle(), error);
-    if (!TestNotNull(TEXT("Explicit white/additive renderer creates a playable native asset"), asset))
+    if (!TestNotNull(TEXT("An explicit white renderer creates a playable native asset"), asset))
     {
         AddError(error);
         return false;
     }
     TestTrue(TEXT("Builtin binding validates"), asset->ValidateProgram(error));
     TestEqual(TEXT("A sprite step references no texture"), asset->GetFlow().Last().Index, int32(INDEX_NONE));
-    TestEqual(TEXT("Additive selects a real blend mode"), asset->GetFlow().Last().BillboardBlend, ELiberaGpuBillboardBlend::Additive);
     TestEqual(TEXT("Draw-size multiplier retained"), asset->GetFlow().Last().SizeScale, 100.f);
     auto reject = [this, asset, &error](const FString& bundle, const TCHAR* diagnostic)
     {
@@ -196,7 +195,7 @@ bool FLiberaGpuWriteBuiltinPackageTest::RunTest(const FString& parameters)
         AddError(TEXT("Native explicit builtin package could not be saved."));
         return false;
     }
-    AddInfo(TEXT("Saved native builtin white/additive/sizeScale100 fixture; fresh-process reload/cook are separate proofs."));
+    AddInfo(TEXT("Saved native builtin white/sizeScale100 fixture; fresh-process reload/cook are separate proofs."));
     return true;
 }
 #endif

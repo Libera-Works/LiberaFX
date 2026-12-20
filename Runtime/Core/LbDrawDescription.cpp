@@ -411,6 +411,8 @@ auto sprite(Reader& reader, const json::Value& item, const std::string& path, Dr
     if (!common(reader, item, path, draw)) return false;
     draw.material = std::string(item["material"].string());
     if (draw.material.empty()) return reader.fail(path, "a sprite names its material");
+    if (item.has("blendMode") || draw.material == "builtin:default-sprite-additive")
+        return reader.fail(path, "only a material decides how it blends now; export the effect again");
     const auto& soft = item["softParticles"];
     if (!soft.isNull())
     {
@@ -420,18 +422,13 @@ auto sprite(Reader& reader, const json::Value& item, const std::string& path, Dr
             !reader.finite(soft["cameraFadeLength"], draw.soft.fadeLength) || !draw.soft.valid())
             return reader.fail(path + ".softParticles",
                 "needs distance 0..100, cameraFadeStart 0..10000 and cameraFadeLength 0..10000 (metres)");
-        if (draw.material != "builtin:default-sprite-alpha" && draw.material != "builtin:default-sprite-additive")
+        if (draw.material != "builtin:default-sprite-alpha")
             return reader.fail(path + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
     }
     if (!reader.renderGraph(item["renderGraph"], path, Kind::Sprite, draw) || !cpuRendererGpu(reader, item, path, draw, gpu_payload::RendererKind::Sprite) ||
         !detail::materialParameters(reader, item, path, true, draw.renderGraph->stride(), draw.materialParameters) ||
         !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
         return false;
-    const auto blend = item["blendMode"].string();
-    if (blend == "Additive") draw.blend = Blend::Additive;
-    else if (blend == "Alpha") draw.blend = Blend::Alpha;
-    else if (blend.empty()) draw.blend = draw.material == "builtin:default-sprite-additive" ? Blend::Additive : Blend::Alpha;
-    else return reader.fail(path, "blendMode must be Alpha or Additive");
     if (item.has("drawScale") && (!reader.finite(item["drawScale"], draw.drawScale) || draw.drawScale <= 0 ||
             draw.drawScale > 1e30))
         return reader.fail(path, "drawScale must be a positive number");

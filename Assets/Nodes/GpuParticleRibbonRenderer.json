@@ -255,13 +255,6 @@
       "displayNameKey": "Ribbon.TailU",
       "type": "float",
       "defaultValue": 0.25
-    },
-    {
-      "id": "additive",
-      "name": "Additive",
-      "displayNameKey": "Ribbon.Additive",
-      "type": "bool",
-      "defaultValue": false
     }
   ]
 }

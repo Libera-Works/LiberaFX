@@ -4160,7 +4160,8 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialParameterList.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMaterialParameterTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaMaterialParameterBenchmark.cpp",
-        "Tests/MaterialParameterFixtures.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaMaterialSurfaceCases.cs",
+        "Tests/MaterialParameterFixtures*.cs",
         "Tests/MaterialParameterUiTests.cs"
       ],
       "dependsOn": ["render-graph", "project-settings"],

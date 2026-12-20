@@ -120,7 +120,7 @@ static auto stripArrays(const ribbon_adapter::Geometry::Mesh& data, const godot:
         exact[vertex * 4 + 3] = v.a;
     }
     auto* index = indices.ptrw();
-    for (auto i = std::uint32_t{}; i < data.counts.indices; ++i) index[i] = static_cast<std::int32_t>(data.indices[i]);
+    for (auto i = std::uint32_t{}; i < data.counts.indices; ++i) index[i] = static_cast<std::int32_t>(data.indices[godotCorner(i)]);
     auto arrays = godot::Array{};
     arrays.resize(godot::Mesh::ARRAY_MAX);
     arrays[godot::Mesh::ARRAY_VERTEX] = positions;

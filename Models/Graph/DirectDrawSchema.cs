@@ -36,8 +36,7 @@ public static class DirectDrawSchema
         var materialDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleInputMaterial");
         var draw = new GraphNodeSnapshot(Guid.NewGuid(), spriteDefinition.Kind, spriteDefinition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80,
             spriteDefinition.PortType, spriteDefinition.PortCategory,
-            ChildGraph: RenderGraphSchema.CreateDefault(spriteDefinition.Kind),
-            Parameters: [new("blendMode", "string", JsonSerializer.SerializeToElement("Alpha"))]);
+            ChildGraph: RenderGraphSchema.CreateDefault(spriteDefinition.Kind));
         var material = new GraphNodeSnapshot(Guid.NewGuid(), materialDefinition.Kind, materialDefinition.Name, 480, 220,
             materialDefinition.PortType, materialDefinition.PortCategory);
         return new([draw, material], [new(material.Id, draw.Id, "material", "value")]);

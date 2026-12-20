@@ -221,9 +221,9 @@ static int describe(Adapter* adapter, const uint8_t* container, Draws* out)
             out->info[i].structSize = sizeof(LiberaDrawInfo);
             libera_render_description_draw(description, i, &out->info[i]);
             shortId(out->info[i].nodeId, id);
-            printf("  draw %u %s node=%s target=%u group=%u order=%u blend=%u bounds=%u\n", i,
+            printf("  draw %u %s node=%s target=%u group=%u order=%u bounds=%u\n", i,
                 kindName(out->info[i].kind), id, out->info[i].targetKind, out->info[i].sortGroup, out->info[i].order,
-                out->info[i].blend, out->info[i].boundsMode);
+                out->info[i].boundsMode);
         }
         logProcedural(description);
         libera_render_description_destroy(description);

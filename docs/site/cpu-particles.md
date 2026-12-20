@@ -56,7 +56,7 @@ The renderer cards come last. Choose **+ Add Renderer** to add another, and **Re
 
 | Renderer | Draws |
 |---|---|
-| **CPU Sprite Renderer** | A quad per particle, drawn with the material on its Material pin (an Engine Material or a Procedural Material; with none, a plain square in the particle's colour). Set **Blend mode** (Alpha or Additive), **Draw scale** and **Frame blending** in the Inspector; with no Material connected, **Soft distance** and **Camera fade** soften the sprite where it meets the scene or nears the camera ([soft particles](procedural-resources.md#soft-particles)). With an animation from the [Sprite editor](sprite-animation.md), the material plays it. |
+| **CPU Sprite Renderer** | A quad per particle, drawn with the material on its Material pin (an Engine Material or a Procedural Material; with none, a plain square in the particle's colour, blended as alpha). The material decides how the sprite blends: for a glow, wire a Procedural Material with **Additive** blending. Set **Draw scale** and **Frame blending** in the Inspector; with no Material connected, **Soft distance** and **Camera fade** soften the sprite where it meets the scene or nears the camera ([soft particles](procedural-resources.md#soft-particles)). With an animation from the [Sprite editor](sprite-animation.md), the material plays it. |
 | **CPU Model Renderer** | A model per particle. Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin replaces the model's own materials. |
 | **CPU Metaball Renderer** | Surfaces live particles as a fused 3D Marching Cubes mesh with blended vertex colors. Set **Iso Level**, **Voxel Size** and **Max Grid Resolution** in the Inspector, and optionally wire a material to its Material pin. |
 | **CPU Decal Renderer** | Projects one decal per live particle onto the ground and walls in its box (scorch marks, footprints). Set **Max angle** in the Inspector and wire an Engine Material made for the engine's decals; see [Decal renderer](decal-renderer.md). |
@@ -313,7 +313,7 @@ often:
 * **Particles that intersect**: large overlapping quads or models whose centers are close. Whichever is drawn first,
   part of it is in front of the other.
 
-No sort mode helps here. Instead use **Additive** blending (order does not matter), alpha test / cutout with depth
+No sort mode helps here. Instead use a material with **Additive** blending (order does not matter), alpha test / cutout with depth
 writing (no blending), camera-facing sprites instead of crossed quads, or soft particles to hide the cut lines.
 
 <a id="speed"></a>

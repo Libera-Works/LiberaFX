@@ -432,7 +432,12 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
             auto emission = 1.0f;
             if (procedural.resolveResourceTexture(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
                     emitter.instanceId, draw.materialChoice.procedural, texture, blend, doubleSided, emission) && texture.is_valid())
+            {
+                // #342: the material decides the blending.
+                const auto shader = topologyShader(blend);
+                if (topologies[index].material->get_shader() != shader) topologies[index].material->set_shader(shader);
                 topologies[index].material->set_shader_parameter("topology_texture", texture);
+            }
         }
     }
     for (auto& emitter : impl_->emitters)

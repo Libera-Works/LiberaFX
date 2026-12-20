@@ -57,7 +57,7 @@ translation_url: /cpu-particles/
 
 | Renderer | 描くもの |
 |---|---|
-| **CPU Sprite Renderer** | パーティクルごとの四角形。Material ピンのマテリアル（Engine Material または Procedural Material。なければ、パーティクルの色の無地の四角）で描きます。インスペクターで **合成方式**（Alpha／Additive）・**Draw scale**・**フレームブレンド** を設定します。Material をつながないときは、**ソフト距離** と **カメラフェード** で、シーンと交わる所やカメラに近い所をぼかせます（[ソフトパーティクル](procedural-resources.md#soft-particles)）。[Sprite エディター](sprite-animation.md)のアニメーションは、マテリアルが再生します。 |
+| **CPU Sprite Renderer** | パーティクルごとの四角形。Material ピンのマテリアル（Engine Material または Procedural Material。なければ、パーティクルの色の無地の四角をアルファ合成）で描きます。合成のしかたはマテリアルが決めます。光らせるには、合成方式を **加算（Additive）** にした Procedural Material をつなぎます。インスペクターで **Draw scale**・**フレームブレンド** を設定します。Material をつながないときは、**ソフト距離** と **カメラフェード** で、シーンと交わる所やカメラに近い所をぼかせます（[ソフトパーティクル](procedural-resources.md#soft-particles)）。[Sprite エディター](sprite-animation.md)のアニメーションは、マテリアルが再生します。 |
 | **CPU Model Renderer** | パーティクルごとのモデル。Model ピンに Engine Model か Procedural Model をつなぎます。Material ピンにマテリアルをつなぐと、モデル自身のマテリアルを置き換えます。 |
 | **CPU Metaball Renderer** | 生存しているパーティクルを Marching Cubes で 1 つの滑らかな 3D メッシュとして描画します。インスペクターで **Iso Level**・**Voxel Size**・**Max Grid Resolution** を設定でき、Material ピンにマテリアルをつなげます。パーティクルの色は頂点カラーとしてブレンドされます。 |
 | **CPU Decal Renderer** | 生きているパーティクルごとに 1 枚のデカールを、箱の中の地面や壁に投影します（焦げ跡・足跡）。インスペクターで **最大の角度** を設定し、エンジンのデカール用に作った Engine Material をつなぎます。[デカールのレンダラー](decal-renderer.md)を参照してください。 |
@@ -315,7 +315,7 @@ GPU のスプライトは、粒ごとにそのパーツをまとめて描きま�
   どの角度から見ても、どれかの板の半分は必ず逆の順で描かれます
 * **突き抜け合う粒**：中心が近い大きな板やモデルが重なっている場合。どちらを先に描いても、一部はもう一方の手前に出ます
 
-これはどの並べ替えの設定でも直りません。代わりに、**加算** 合成（順番に関係ない）、深度を書くアルファテスト／カットアウト（合成しない）、
+これはどの並べ替えの設定でも直りません。代わりに、**加算** 合成のマテリアル（順番に関係ない）、深度を書くアルファテスト／カットアウト（合成しない）、
 クロスした板ではなくカメラを向くスプライト、または切れ目を目立たなくするソフトパーティクルを使います。
 
 <a id="speed"></a>

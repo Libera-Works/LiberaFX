@@ -85,7 +85,7 @@ public:
             }
             else if (GpuSurface)
             {
-                GpuSurface->Draw(*this, MaterialProxy, viewIndex, collector);
+                GpuSurface->Draw(*this, MaterialProxy, viewIndex, collector, bTurned);
             }
             else if (!Vertices.IsEmpty())
             {
@@ -93,7 +93,8 @@ public:
                 builder.ReserveVertices(Vertices.Num());
                 builder.AddVertices(Vertices);
                 builder.AddTriangles(Indices);
-                builder.GetMesh(GetLocalToWorld(), MaterialProxy, SDPG_World, true, false,
+                // #342: its sides are the material's (no "disable backface culling").
+                builder.GetMesh(GetLocalToWorld(), MaterialProxy, SDPG_World, false, false,
                     viewIndex, collector);
             }
             if (bRenderTargetSlot) SlotCapture.End(*views[viewIndex], collector, viewIndex, begun);
@@ -128,8 +129,13 @@ public:
     {
         Swap(Vertices, vertices);
         Swap(Indices, indices);
+        if (bTurned)
+            for (auto index = 0; index + 2 < Indices.Num(); index += 3) Swap(Indices[index + 1], Indices[index + 2]);
     }
 
+    // #342: Core winds a surface's triangles the other way round from Unreal, unless the effect's basis mirrors them: a
+    // one-sided material would show the back. Set before the proxy is added. Procedural models turn theirs themselves.
+    bool bTurned = false;
     // #132: set before the proxy is added when it draws into a render target slot.
     bool bRenderTargetSlot = false;
     // #128: the scope's Render View token, set before the proxy is added.
@@ -217,6 +223,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
         CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
     auto* proxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
         MoveTemp(proceduralGeometry), std::move(exactMaterialFailure), MoveTemp(gpuSurface));
+    proxy->bTurned = owner.EffectToHostMatrix().RotDeterminant() > 0;
     proxy->bRenderTargetSlot = !Placement.Slot.IsNone();
     proxy->ViewToken = Placement.ViewToken;
     proxy->LodToken = Placement.LodToken;

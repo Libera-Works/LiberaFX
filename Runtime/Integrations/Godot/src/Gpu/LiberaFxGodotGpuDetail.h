@@ -140,7 +140,7 @@ constexpr auto kLbParticleCustomSource =
 #include "Shaders/LgpkParticleCustom.gdshader.inc"
 ;
 
-auto makeParticleMaterialShader(bool additive, bool selectedImage) -> Ref<Shader>;
+auto makeParticleMaterialShader(bool selectedImage) -> Ref<Shader>;
 
 
 auto storageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>;

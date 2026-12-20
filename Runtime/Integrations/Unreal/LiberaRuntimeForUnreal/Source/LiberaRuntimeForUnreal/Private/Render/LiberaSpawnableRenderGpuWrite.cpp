@@ -131,7 +131,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
         for (const auto& texture : instance->Definition->GpuTopologyTextures)
             if (auto* runtime = GpuModelRuntime(*instance, texture.GpuIndex))
                 runtime->SetTopologyTexture(texture.TopologyIndex, instance->Procedural
-                    ? instance->Procedural->GetResourceTexture(texture.ProceduralMaterial) : nullptr);
+                    ? instance->Procedural->GetResourceTexture(texture.ProceduralMaterial) : nullptr,
+                    LiberaProcedural::Surface(instance->Definition->Procedural, texture.ProceduralMaterial).Blend);
         if (!instance->GpuModels.IsEmpty()) readCamera(instance->Definition->RenderView);
         for (auto index = 0; index < instance->GpuModels.Num(); ++index)
         {

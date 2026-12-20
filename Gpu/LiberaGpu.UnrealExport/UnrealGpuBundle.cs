@@ -96,10 +96,10 @@ public static class UnrealGpuExporter
         {
             if (binding is null || !renderFlowIds.Contains(binding.FlowId) || !seen.Add(binding.FlowId) ||
                 binding.Renderer != "builtin:sprite" ||
-                binding.Material is not ("builtin:default-sprite-alpha" or "builtin:default-sprite-additive") ||
+                binding.Material != "builtin:default-sprite-alpha" ||
                 !float.IsFinite(binding.SizeScale) || binding.SizeScale <= 0 || binding.SizeScale > 10000)
                 throw new ArgumentException("Exactly one renderer binding per RenderSprite flow is required: " +
-                    "builtin:sprite, builtin:default-sprite-alpha/additive, finite 0<sizeScale<=10000. Native UE materials are not evaluated.",
+                    "builtin:sprite, builtin:default-sprite-alpha, finite 0<sizeScale<=10000. Native UE materials are not evaluated.",
                     nameof(rendererBindings));
         }
         if (seen.Count != renderFlowIds.Count)

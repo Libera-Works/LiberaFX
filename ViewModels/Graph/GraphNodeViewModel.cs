@@ -85,10 +85,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         {
             if (!IsCpuSpriteDraw) return string.Empty;
             var hasMaterial = _workspace.Connections.Any(c => c.Target == this && c.TargetPortId == "material");
-            var blend = Parameters?.FirstOrDefault(p => p.Id == "blendMode")?.Value.GetString() ?? "Alpha";
             var animated = Parameters?.FirstOrDefault(p => p.Id == "spriteData")?.Value is { ValueKind: JsonValueKind.Object } data &&
                 data.EnumerateObject().Any();
-            var summary = hasMaterial ? "Material Pin" : $"Built-in • {blend}";
+            var summary = hasMaterial ? "Material Pin" : "Built-in";
             return animated ? summary + " • Flipbook" : summary;
         }
     }

@@ -2847,7 +2847,7 @@ This reference covers 472 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
-`CpuParticleSpriteDraw` — Draws a quad at every live CPU particle with its material: an Engine Material or a Procedural Material; without one, a built-in soft dot (Alpha or Additive). Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion. Sort particles draws alpha-blended smoke back to front (view depth or distance) or by age.
+`CpuParticleSpriteDraw` — Draws a quad at every live CPU particle with its material: an Engine Material or a Procedural Material; without one, a plain square in the particle's colour, blended as alpha (for a glow, wire a Procedural Material with Blend Additive). Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion. Sort particles draws alpha-blended smoke back to front (view depth or distance) or by age.
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
@@ -2861,7 +2861,6 @@ This reference covers 472 built-in authoring definitions. Some typed variants ar
   - Soft distance (m) `softDistance` (`float`): `0`
   - Camera fade start (m) `cameraFadeStart` (`float`): `0`
   - Camera fade length (m) `cameraFadeLength` (`float`): `0`
-  - Blend mode `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
 
 <span id="node-directdraw"></span>
@@ -2933,7 +2932,6 @@ This reference covers 472 built-in authoring definitions. Some typed variants ar
   - Tail ratio (0-1) `tailRatio` (`float`): `0.25`
   - Head U end (3-Slice) `headU` (`float`): `0.25`
   - Tail U width (3-Slice) `tailU` (`float`): `0.25`
-  - Additive `additive` (`bool`): `false`
 
 <span id="family-group-ribbon"></span>
 ### Ribbon

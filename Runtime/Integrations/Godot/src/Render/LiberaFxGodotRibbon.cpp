@@ -514,7 +514,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         maximum.z = index == 0 ? vertex.z : std::max(maximum.z, vertex.z);
     }
     for (auto index = 0u; index < counts.indices; ++index) {
-        indices_.set(index, static_cast<std::int32_t>(geometry_.indices()[index]));
+        indices_.set(index, static_cast<std::int32_t>(geometry_.indices()[godotCorner(index)]));
     }
     if (surfaceInitialized_) {
         if (!updateSurface(error)) {

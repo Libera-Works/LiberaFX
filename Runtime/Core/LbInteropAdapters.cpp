@@ -299,7 +299,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(LiberaRend
     full.kind = definition.kind;
     std::memcpy(full.nodeId, resource->nodeId.data(), 16);
     full.resolution = definition.resolution;
-    full.blend = definition.blend;
+    full.blend = static_cast<std::uint32_t>(definition.blend);
     full.doubleSided = definition.doubleSided ? 1u : 0u;
     full.emission = definition.emission;
     full.textureMask = definition.textureMask;

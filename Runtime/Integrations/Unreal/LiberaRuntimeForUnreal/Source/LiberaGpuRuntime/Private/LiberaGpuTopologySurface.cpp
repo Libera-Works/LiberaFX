@@ -42,15 +42,17 @@ public:
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologySurfaceExpandCS, "/LiberaGpu/Private/LiberaGpuTopologySurface.usf", "Expand", SF_Compute);
 }
 
-bool ULiberaGpuEffectRuntime::SetTopologyTexture(int32 topology, UTexture* texture)
+bool ULiberaGpuEffectRuntime::SetTopologyTexture(int32 topology, UTexture* texture, liberafx::procedural_adapter::Blend blend)
 {
     check(IsInGameThread());
     if (!State || !State->Topologies.IsValidIndex(topology)) return false;
     auto state = State.ToSharedRef();
     auto reference = texture ? FTextureReferenceRHIRef(texture->TextureReference.TextureReferenceRHI) : FTextureReferenceRHIRef{};
-    ENQUEUE_RENDER_COMMAND(LiberaGpuTopologyTexture)([state, topology, reference](FRHICommandListImmediate&)
+    ENQUEUE_RENDER_COMMAND(LiberaGpuTopologyTexture)([state, topology, reference, blend](FRHICommandListImmediate&)
     {
-        if (state->Topologies.IsValidIndex(topology)) state->Topologies[topology].Texture = reference;
+        if (!state->Topologies.IsValidIndex(topology)) return;
+        state->Topologies[topology].Texture = reference;
+        state->Topologies[topology].Blend = blend;
     });
     return true;
 }

@@ -430,7 +430,7 @@ auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* conta
         }
         outTexture = godot::Ref<godot::Texture2D>(found->second->gpu->texture());
         const auto& def = found->second->native->definition();
-        outBlend = def.blend;
+        outBlend = static_cast<int>(def.blend);
         outDoubleSided = def.doubleSided;
         outEmission = def.emission;
         return outTexture.is_valid();
@@ -469,7 +469,7 @@ auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* contai
         if (found == scope->resources.end() || !found->second || !found->second->native) return false;
         if (readsLodFade) // #285
             for (const auto& operation : found->second->native->operations()) *readsLodFade |= operation.kind == LIBERA_PIXEL_LOD_FADE;
-        blend = found->second->native->definition().blend;
+        blend = static_cast<int>(found->second->native->definition().blend);
         doubleSided = found->second->native->definition().doubleSided;
         return true;
     }

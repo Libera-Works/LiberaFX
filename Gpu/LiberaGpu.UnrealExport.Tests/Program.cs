@@ -39,12 +39,13 @@ Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> {
 var whitePaths = new Dictionary<string, string> { ["billboardTexture"] = "builtin:white" };
 var renderId = compiled.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite).Id;
 var whiteBundle = UnrealGpuExporter.Compile(program, whitePaths,
-    [new(renderId, Material: "builtin:default-sprite-additive", SizeScale: 100)]);
+    [new(renderId, SizeScale: 100)]);
 var whiteJson = JsonNode.Parse(UnrealGpuExporter.Serialize(whiteBundle))!;
 Check(whiteJson["resourceAssetPaths"]!["billboardTexture"]!.GetValue<string>() == "builtin:white", "explicit white token");
-Check(whiteJson["rendererBindings"]![0]!["material"]!.GetValue<string>() == "builtin:default-sprite-additive" &&
+Check(whiteJson["rendererBindings"]![0]!["material"]!.GetValue<string>() == "builtin:default-sprite-alpha" &&
     whiteJson["rendererBindings"]![0]!["sizeScale"]!.GetValue<float>() == 100, "actual draw presets");
 Reject(() => UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "builtin:unknown" }));
+Reject(() => UnrealGpuExporter.Compile(program, whitePaths, [new(renderId, Material: "builtin:default-sprite-additive")]));
 Reject(() => UnrealGpuExporter.Compile(program, whitePaths, []));
 Reject(() => UnrealGpuExporter.Compile(program, whitePaths, [new("unknownFlow")]));
 Reject(() => UnrealGpuExporter.Compile(program, whitePaths, [new(renderId), new(renderId)]));

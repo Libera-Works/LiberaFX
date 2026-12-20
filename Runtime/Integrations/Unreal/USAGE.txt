@@ -637,9 +637,8 @@ CPU particle Sprite billboards
   (and each visible composition part) is one instance of the plugin's unit quad.
 
   Sprites draw only through a material (docs/design/sprite-materials.md):
-  - No material connected: the built-in `builtin:default-sprite-alpha` or
-    `builtin:default-sprite-additive` (plugin Content M_LiberaSprite_Alpha /
-    M_LiberaSprite_Additive). A binding of that identity replaces it.
+  - No material connected: the built-in `builtin:default-sprite-alpha`, blended as
+    alpha (plugin Content M_LiberaSprite_Alpha). A binding of that identity replaces it.
   - Procedural Material: the plugin's generated sprite master material.
   - Engine Material: exactly one slot, with Used with Instanced Static Meshes.
     Under a Render Texture target (render targets, #132) the material draws

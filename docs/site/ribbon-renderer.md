@@ -105,7 +105,6 @@ A ribbon of GPU particles uses the same pin; see [Ribbons of GPU particles](#rib
 | Head ratio / Tail ratio | 0.25 / 0.25 | 3-Slice (Ratio): the head and the tail as a fraction of the ribbon's length (0–1 each, 1 or less together). |
 | Head U end (3-Slice) | 0.25 | 3-Slice: the head uses the texture from U 0 to this value. |
 | Tail U width (3-Slice) | 0.25 | 3-Slice: the tail uses the last part of the texture, from U 1 − this value to 1. Head U end and Tail U width add up to 1 or less. |
-| Additive | off | GPU particle ribbons without an Engine Material only: blends the strip additively. |
 
 Width is the full width, in the same units as the positions. Colors are linear RGBA.
 
@@ -117,9 +116,9 @@ A GPU particle's ribbon (a **GPU Ribbon Renderer**, or a Direct Ribbon Renderer 
 
 | Material pin | How the ribbon is drawn |
 |---|---|
-| Nothing | The built-in strip shader: white, times the point color and Tint, blended as alpha, or additively with **Additive**. |
-| **Procedural Material** | The same strip shader with the Procedural Material's texture in place of white (white until the texture is ready). Blending follows **Additive**. |
-| **Engine Material** (exactly one material) | Every frame the strips are turned into triangles facing the camera (same width, facing, cross plane and UVs) and drawn with the material, like a GPU Metaball surface: each vertex has a position, a normal, the point color times Tint as its vertex color, and the ribbon UV. The material decides the blending; **Additive** does not apply. |
+| Nothing | The built-in strip shader: white, times the point color and Tint, blended as alpha. |
+| **Procedural Material** | The same strip shader with the Procedural Material's texture in place of white (white until the texture is ready). The material decides the blending (**Additive** for a glow). |
+| **Engine Material** (exactly one material) | Every frame the strips are turned into triangles facing the camera (same width, facing, cross plane and UVs) and drawn with the material, like a GPU Metaball surface: each vertex has a position, a normal, the point color times Tint as its vertex color, and the ribbon UV. The material decides the blending. |
 
 Width multiplier and Tint are constants on a GPU particle ribbon: do not wire them. An Engine Material with more than one material slot, or anything other than an Engine or Procedural Material on the pin, stops the build with a message.
 

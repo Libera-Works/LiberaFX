@@ -9,14 +9,12 @@ namespace LiberaFx.Services.Sprite;
 public static class SpriteMaterial
 {
     public const string DefaultAlpha = "builtin:default-sprite-alpha";
+    /// <summary>The built-in sprite material, adding. Only an Engine Material names it: a card without a material draws as alpha (#342).</summary>
     public const string DefaultAdditive = "builtin:default-sprite-additive";
     public const string Procedural = "builtin:procedural-material";
     public const string Engine = "builtin:engine-material";
 
-    public static string Default(string blend) => blend == "Additive" ? DefaultAdditive : DefaultAlpha;
+    public static string Resolve(bool procedural, bool engine) => procedural ? Procedural : engine ? Engine : DefaultAlpha;
 
-    public static string Resolve(bool procedural, bool engine, string blend) =>
-        procedural ? Procedural : engine ? Engine : Default(blend);
-
-    public static bool IsValid(string? material) => material is DefaultAlpha or DefaultAdditive or Procedural or Engine;
+    public static bool IsValid(string? material) => material is DefaultAlpha or Procedural or Engine;
 }

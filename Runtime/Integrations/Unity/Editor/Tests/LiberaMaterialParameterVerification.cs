@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
     /// Editor. Timing: LiberaMaterialParameterTiming.
     /// </summary>
     [InitializeOnLoad]
-    public static class LiberaMaterialParameterVerification
+    public static partial class LiberaMaterialParameterVerification
     {
         private const string Key = "LiberaMaterialParameterVerification.Active";
         private const string Folder = "Assets/LiberaFxMaterialParameterCheck";
@@ -56,10 +56,12 @@ namespace LiberaFx.Unity.Editor
             internal bool glowOnly; // a model that passes Glow alone: its first channel is 32
             internal bool values;  // #337 a Procedural Material that shows (normalized age, random, Custom 0 = 0.5) of its particle
             internal bool color;   // a Procedural Material that shows its Particle Color: white, the colour after the Render Graph (the particles are red)
+            internal Surface surface; // #342 how its material blends (LiberaMaterialSurfaceCases.cs)
+            internal bool urp;
             internal string pick;  // the URP sub graph's entry
         }
 
-        private static readonly Case[] cases =
+        private static readonly Case[] cases = new[]
         {
             new Case { name = "CPU sprite, GPU chain", package = "parameters-cpu-sprite", shader = "Sprite" },
             new Case { name = "CPU sprite, CPU path", package = "parameters-cpu-sprite", shader = "Sprite", gpuChain = false },
@@ -89,7 +91,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        };
+        }.Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -107,6 +109,7 @@ namespace LiberaFx.Unity.Editor
                 File.WriteAllText(Folder + "/Sprite.shader", ShaderText("Sprite", "LiberaSprite.hlsl", "LiberaSpriteSetup"));
                 File.WriteAllText(Folder + "/Instances.shader", ShaderText("Instances", "LiberaGpuModel.hlsl", "LiberaGpuModelSetup"));
                 File.WriteAllText(Folder + "/Mesh.shader", ShaderText("Mesh", null, null));
+                WriteSurfaceShaders();
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var urp = LiberaVisualScene.CreateUrp(out var note);
                 SessionState.SetString(UrpNote, urp != null ? "" : note);
@@ -341,16 +344,17 @@ ENDCG } } }
         {
             try
             {
-                if (step >= 0 && frame < CheckFrame + 4)
+                var last = step >= 0 && cases[step].surface != Surface.None ? SurfaceFrame : CheckFrame;
+                if (step >= 0 && frame < last + 4)
                 {
                     ++frame;
                     if (frame % Younger == 0 && frame / Younger < places.Length) start(frame / Younger);
-                    if (frame == CheckFrame + 1)
+                    if (frame == last + 1)
                     {
                         Verify(cases[step]);
                         Clear();
                     }
-                    if (frame == CheckFrame + 4)
+                    if (frame == last + 4)
                         Check(LiberaFxSharedMaterials.Count == baseMaterials, cases[step].name + ": the shared material goes with its last effect (" +
                             LiberaFxSharedMaterials.Count + " of " + baseMaterials + ")");
                     return;
@@ -364,7 +368,7 @@ ENDCG } } }
 
         private static void Begin(Case item)
         {
-            if (item.pick != null && GraphicsSettings.currentRenderPipeline == null)
+            if ((item.pick != null || item.urp) && GraphicsSettings.currentRenderPipeline == null)
             {
                 var urp = LiberaVisualScene.SavedUrp();
                 Require(urp != null, "The sub graph check needs URP: " + SessionState.GetString(UrpNote, ""));
@@ -372,6 +376,11 @@ ENDCG } } }
             }
             LiberaFxCpuSpriteGpu.Enabled = item.gpuChain;
             baseMaterials = LiberaFxSharedMaterials.Count;
+            if (item.surface != Surface.None)
+            {
+                BeginSurface(item);
+                return;
+            }
             var path = Folder + "/" + item.shader + (item.pick != null ? ".shadergraph" : ".shader");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
             Require(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader), path + " compiles: " +
@@ -387,8 +396,13 @@ ENDCG } } }
 
         private static void Verify(Case item)
         {
-            var components = effects.Select(owner => owner.GetComponent<LiberaFxSpawnableComponent>()).ToArray();
+            var components = effects.Select(owner => owner.GetComponent<LiberaFxSpawnableComponent>()).Where(component => component).ToArray();
             foreach (var component in components) Check(string.IsNullOrEmpty(component.LastError), item.name + ": " + component.LastError);
+            if (item.surface != Surface.None)
+            {
+                VerifySurface(item);
+                return;
+            }
             if (item.color)
             {
                 Pixels(item, 0, (at, color) => Near(color, 1, 1, 1));

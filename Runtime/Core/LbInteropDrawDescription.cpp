@@ -150,7 +150,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
         full.boundsCenter[lane] = draw->bounds.center[lane];
         full.boundsExtent[lane] = draw->bounds.extent[lane];
     }
-    full.blend = static_cast<std::uint32_t>(draw->blend);
     if (draw->spriteAnimation)
     {
         full.spriteAnimationVersion = draw->spriteAnimation->version;

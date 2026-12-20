@@ -125,12 +125,12 @@ auto delivery() -> std::string
     auto metadata = R"({"version":1,"purpose":"SourceExport","runtimeExecuted":false,"particleStride":80,"programId":"p",)"
         R"("contentHash":")" + hash + R"(","capacity":100,"customFloatStride":0,"hasSpawnRate":true,"spawnRate":10,)"
         R"("dynamicSpawnRate":false,"unknownKey":[1,2],"kernels":)" + kernels + R"(,"flow":)" + flow + R"(,"resources":[]})";
-    auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:default-sprite-additive","sizeScale":2,)"
+    auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:default-sprite-alpha","sizeScale":2,)"
         R"("frameBlend":true,"renderGraph":{"base64":")" + base64(renderPacket()) + R"(",)" + renderOperators + R"(,"stride":16,"outputs":)" + spriteOutputs +
         R"(},"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","extent":[1,2,3]}})";
     auto topology = R"([{"nodeId":")" + row1 + R"(","rule":"trail","trailPoints":8,"maxAge":1,"maxSegment":0,"tailWidth":0,)"
         R"("tailAlpha":1,"minDistance":0,"subdivisions":1,"center":[0,0,0],"width":0.1,"tint":[1,1,1,1],"cameraFacing":true,)"
-        R"("crossRibbon":false,"up":[0,1,0],"uvMode":0,"uvParams":[0,0,0,0],"additive":false,"material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)"
+        R"("crossRibbon":false,"up":[0,1,0],"uvMode":0,"uvParams":[0,0,0,0],"material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)"
         R"("sizeScale":1,"radius":0,"maxNeighbors":0,"maxDistance":0,"metric":0,"falloff":0,"aggregate":0,"passes":0,)"
         R"("blendWeight":0,"includeSelf":false,"filterLength":0}])";
     return R"({"programSequence":1,"nodeId":")" + program1 + R"(","canonicalJson":"{}","metadata":)" + metadata +
@@ -406,7 +406,7 @@ void rules()
     require(program.burstTrigger && program.burstTrigger->countNode[0] == 0x33 && !program.drawMatrix);
     require(program.renderers.size() == 1);
     const auto& renderer = program.renderers[0];
-    require(renderer.kind == RendererKind::Sprite && renderer.blend == draw::Blend::Additive && renderer.sizeScale == 2);
+    require(renderer.kind == RendererKind::Sprite && renderer.sizeScale == 2);
     require(renderer.frameBlend && renderer.renderGraph.stride == 16 && renderer.renderGraph.slots[3] == 9 && renderer.renderGraph.slots[4] == 11);
     require(renderer.target.group == 1 && renderer.target.globalOrder == -5 && renderer.target.order == 3);
     require(renderer.bounds && renderer.bounds->mode == draw::BoundsMode::Fixed && renderer.bounds->extent[2] == 3);
@@ -508,9 +508,12 @@ void standalone()
 void rendererRules()
 {
     // Renderer bindings: materials, sizeScale, Render Graph contract, target, bounds.
-    rejects(withPrograms(R"("material":"builtin:default-sprite-additive")", R"("material":"res://unknown.tres")"), "material");
-    rejects(withPrograms(R"("material":"builtin:default-sprite-additive")", R"("material":"builtin:procedural-material")"), "procedural");
-    rejects(withPrograms(R"("material":"builtin:default-sprite-additive")", R"("material":"builtin:engine-material")"), "engine material");
+    rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"res://unknown.tres")"), "material");
+    // #342: an older export with the blending on the card.
+    rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:default-sprite-additive")"), "export the effect again");
+    rejects(withPrograms(R"("uvMode":0)", R"("additive":true,"uvMode":0)"), "export the effect again");
+    rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:procedural-material")"), "procedural");
+    rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:engine-material")"), "engine material");
     rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":0)"), "sizeScale");
     rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":10001)"), "sizeScale");
     rejects(withPrograms(R"("frameBlend":true)", R"("frameBlend":1)"), "frameBlend");

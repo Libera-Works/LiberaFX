@@ -143,10 +143,17 @@ and the pack.
 
 <span id="missing-asset"></span>
 
-## A model, material or texture "was saved by an older preview" {#procedural-graphs}
+## A model, material, texture or renderer "was saved by an older preview" {#procedural-graphs}
 
-Procedural Models, Textures and Materials are now saved as a graph of nodes. A project from an older preview
-version has their stages as a list, and the message names the node. Convert the project with this script (Python 3). It is in the
+Two things changed, and the message names the node:
+
+- Procedural Models, Textures and Materials are now saved as a graph of nodes. A project from an older preview
+  version has their stages as a list.
+- Sprite and ribbon renderers no longer have a blend setting: only the material decides how it blends. The script makes the
+  Procedural Material of an additive renderer additive, and gives a renderer without a material a plain additive one. In
+  Unity and Godot, sprites that looked duller than in Unreal now glow as they do there.
+
+Convert the project with this script (Python 3). It is in the
 LIBERA FX repository, and the [release page](https://github.com/Libera-Works/LiberaFX/releases) has it as a download that
 runs by itself (leave out `Tools/` then).
 
@@ -154,6 +161,8 @@ runs by itself (leave out `Tools/` then).
 python Tools/Convert-ProceduralGraphs.py --dry-run "C:\FX\Source"
 python Tools/Convert-ProceduralGraphs.py "C:\FX\Source"
 ```
+
+A package that is refused with "export the effect again" needs only a new export from the converted project.
 
 It takes a file or a folder and converts the undo history too. `--dry-run` lists what would change and writes nothing.
 If it says that the edit history has compressed steps, add `--drop-history`: the effect stays, its undo steps do not.

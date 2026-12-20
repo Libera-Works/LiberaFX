@@ -1,5 +1,5 @@
 root
-  draw 0 model node=a3cb3513 target=0 group=0 order=0 blend=0 bounds=0
+  draw 0 model node=a3cb3513 target=0 group=0 order=0 bounds=0
   procedural 0 model node=f9e3fbac resolution=256 inputs=0 constant=0 identity=0 bytes=299838
   procedural 1 texture node=a7b0a322 resolution=256 inputs=6 constant=0 identity=0 bytes=540672
   procedural 2 material node=30735880 resolution=256 inputs=3 constant=0 identity=0 bytes=540672 texture0=a7b0a322

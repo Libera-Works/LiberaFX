@@ -132,6 +132,8 @@ func run() -> void:
 			hook("_test_set_cpu_sprites_on_gpu", false)
 			await particle_values(renderer, " (CPU instances)")
 			hook("_test_set_cpu_sprites_on_gpu", true)
+	if not compatibility: # it blends in the screen's colour space, and draws no GPU particles
+		await surfaces()
 	await not_an_effect(material)
 	await unknown_choice()
 	await refused(material)
@@ -311,6 +313,92 @@ func particle_values(renderer: String, how: String) -> void:
 	check(wrong == 0, "%s: every pixel shows its particle's values (%d of %d do not, the first %s)" % [what, wrong, lit, first])
 	check(randoms.size() >= 2, "%s: each particle has its own random value (%s)" % [what, randoms.keys()])
 	await finish(players)
+
+
+# #342: only the material decides how a draw blends. Every renderer draws green with an opaque, a masked, an alpha and an
+# additive Engine Material, and with an alpha and an additive Procedural Material, between a blue backdrop and a red plane
+# that adds its colour after everything else. Opaque and masked hide the plane (they write depth), the others show it through; a
+# one-sided model is one layer, a two-sided one two. Fixtures: Tests/MaterialParameterFixtures.Surfaces.cs.
+func surfaces() -> void:
+	var planes := [plane(-2.0, "", "vec3(0.0, 0.0, 0.5)", 0), plane(-1.0, ", blend_add", "vec3(0.25, 0.0, 0.0)", 100)]
+	for renderer: String in ["cpu-sprite", "cpu-model", "cpu-metaball", "gpu-sprite", "gpu-model", "gpu-metaball", "gpu-ribbon",
+			"direct-sprite", "direct-model", "direct-metaball", "direct-ribbon"]:
+		var closed := renderer.ends_with("model") or renderer.ends_with("metaball")
+		var sides := "cull_back" if closed else "cull_disabled"
+		var over := "ALPHA = 0.5;"
+		await surface(renderer, "opaque", sides, "", Vector3(0.0, 0.5, 0.0))
+		if not closed:
+			await surface(renderer, "opaque one-sided", "cull_back", "", Vector3(0.0, 0.5, 0.0))
+		await surface(renderer, "masked", sides, "ALPHA = step(0.5, fract(FRAGCOORD.x / 16.0)); ALPHA_SCISSOR_THRESHOLD = 0.5;", Vector3(0.0, 0.5, 0.0))
+		await surface(renderer, "alpha", sides, over, Vector3(0.25, 0.25, 0.25))
+		if renderer.ends_with("model"):
+			await surface(renderer, "alpha two-sided", "cull_disabled", over, Vector3(0.25, 0.375, 0.125))
+		await surface(renderer, "additive", sides + ", blend_add", "ALPHA = 1.0;", Vector3(0.25, 0.5, 0.5))
+		await surface(renderer, "procedural alpha", "", "", Vector3(0.25, 0.25, 0.25))
+		await surface(renderer, "procedural additive", "", "", Vector3(0.25, 0.25, 0.5)) # opacity 0.5
+	for item: Node3D in planes:
+		item.queue_free()
+
+
+func plane(z: float, mode: String, shown: String, priority: int) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = QuadMesh.new()
+	mesh.mesh.size = Vector2(40, 40)
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = "shader_type spatial;\nrender_mode unshaded%s;\nvoid fragment() { ALBEDO = %s; }" % [mode, shown]
+	material.render_priority = priority
+	mesh.material_override = material
+	mesh.position = Vector3(0, 2, z)
+	root.add_child(mesh)
+	return mesh
+
+
+func surface(renderer: String, kind: String, mode: String, body: String, expected: Vector3) -> void:
+	var what := "surface-%s, %s" % [renderer, kind]
+	var package := "surface-" + renderer
+	if kind.begins_with("procedural"):
+		package += kind.trim_prefix("procedural ").insert(0, "-")
+	var include := ""
+	if renderer.ends_with("sprite"):
+		include = "#include \"res://addons/liberafx/shaders/libera_sprite.gdshaderinc\"\nvoid vertex() { LIBERA_SPRITE_VERTEX }\n"
+	elif renderer == "gpu-metaball" or renderer == "gpu-ribbon":
+		include = "#include \"res://addons/liberafx/shaders/libera_metaball.gdshaderinc\"\nvoid vertex() { LIBERA_METABALL_VERTEX }\n"
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = "shader_type spatial;\nrender_mode unshaded%s;\n%suniform vec3 shown;\nuniform bool closed;\nvoid fragment() { ALBEDO = closed && NORMAL.z < -0.05 ? vec3(1.0) : shown; %s }" % [ # a constant green is red on a plain mesh too in Godot 4.8 Mobile
+		", " + mode if mode else "", include, body]
+	material.set_shader_parameter("shown", Vector3(0.0, 0.5, 0.0))
+	material.set_shader_parameter("closed", "cull_back" in mode and not "one-sided" in kind)
+	var players: Array = await start(package, material)
+	if players.is_empty():
+		return
+	await step(players, 90)
+	var image := await picture(what.replace(" ", "_").replace(",", ""))
+	var drawn := 0
+	var wrong := 0
+	var first := ""
+	for y in range(0, image.get_height(), 3):
+		for x in image.get_width():
+			var pixel_shown := image.get_pixel(x, y).srgb_to_linear()
+			var shown := Vector3(pixel_shown.r, pixel_shown.g, pixel_shown.b)
+			if near(shown, Vector3(0.25, 0.0, 0.5)):
+				continue
+			drawn += 1
+			if near(shown, expected) and not (kind == "masked" and x % 16 < 8):
+				continue
+			wrong += 1
+			if first.is_empty():
+				first = "%s at (%d, %d)" % [shown, x, y]
+	print("OBS %s: %d pixels, %d wrong %s" % [what, drawn, wrong, first])
+	check(drawn > 90, "%s: the effects draw (%d pixels)" % [what, drawn])
+	check(wrong == 0, "%s: %d of %d pixels do not blend as the material says %s, the first %s" % [what, wrong, drawn, expected, first])
+	await finish(players)
+
+
+func near(shown: Vector3, expected: Vector3) -> bool:
+	var difference := (shown - expected).abs()
+	return maxf(difference.x, maxf(difference.y, difference.z)) < 0.012
 
 
 # A model without parameters, with the project's Glow alone (its first channel is 32) and with ParticleTime too.

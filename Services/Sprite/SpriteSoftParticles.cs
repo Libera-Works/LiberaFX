@@ -25,7 +25,7 @@ public static class SpriteSoftParticles
             throw new InvalidDataException(
                 $"Sprite renderer '{rendererName}' needs Soft distance 0..100 m, Camera fade start and length 0..10000 m.");
         if (distance == 0 && length == 0) return null;
-        if (material is not (SpriteMaterial.DefaultAlpha or SpriteMaterial.DefaultAdditive))
+        if (material != SpriteMaterial.DefaultAlpha)
             throw new InvalidDataException(
                 $"Sprite renderer '{rendererName}': Soft distance and Camera fade belong to the built-in sprite material. " +
                 "With a Material connected, use the material's Depth Fade and Camera Fade instead.");

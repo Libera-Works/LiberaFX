@@ -255,6 +255,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         lod_fade_material::releaseShaders();
         shared_materials::release();
         gpu_runtime_detail::releaseSpriteShaders();
+        gpu_detail::releaseTopologyShaders();
         gpu_detail::releaseLiveMeshes(); // #295
         metaball_shaders::releaseShaders();
         render_targets::shutdownLayers();

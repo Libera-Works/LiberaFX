@@ -52,8 +52,6 @@
   "Gpu.Arrange": "Arrange nodes",
   "Gpu.BillboardRenderer": "GPU Sprite Renderer",
   "Gpu.RendererName": "Renderer name",
-  "Gpu.MaterialAlpha": "Built-in unlit / alpha",
-  "Gpu.MaterialAdditive": "Built-in unlit / additive",
   "Gpu.DrawSizeMultiplier": "Draw-size multiplier (not simulation units)",
   "Gpu.ApplyRenderer": "Apply renderer",
   "Gpu.TextureBinding": "Texture binding",

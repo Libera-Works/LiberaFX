@@ -358,11 +358,6 @@ bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& re
     }
     return true;
 }
-bool FLiberaProceduralScope::IsAdditive(const FString& resourceId) const
-{
-    const auto found = Impl->Resources.find(resourceId);
-    return found != Impl->Resources.end() && found->second->Native->definition().blend == 1;
-}
 bool FLiberaProceduralScope::ReadsLodFade(const FString& resourceId) const
 {
     const auto found = Impl->Resources.find(resourceId);

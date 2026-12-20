@@ -56,7 +56,7 @@ auto PackageGpuRenderer::Impl::prepareSelectedMaterial(Emitter& candidate, const
     candidate.material.instantiate();
     candidate.outputTexture.instantiate();
     candidate.outputTexture->set_texture_rd_rid(candidate.output);
-    candidate.material->set_shader(makeParticleMaterialShader(candidate.additive, true));
+    candidate.material->set_shader(makeParticleMaterialShader(true));
     candidate.material->set_shader_parameter("particle_state", candidate.outputTexture);
     candidate.material->set_shader_parameter("particle_state_columns", int(candidate.presentationColumns));
     candidate.material->set_shader_parameter("particle_state_stride", int(candidate.presentationStride));

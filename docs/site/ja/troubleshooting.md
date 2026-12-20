@@ -133,10 +133,17 @@ GPU パーティクルのカーネルの中のノードにも、演算のノー�
 
 <span id="missing-asset"></span>
 
-## モデル・マテリアル・テクスチャに「was saved by an older preview」と出る {#procedural-graphs}
+## モデル・マテリアル・テクスチャ・レンダラーに「was saved by an older preview」と出る {#procedural-graphs}
 
-Procedural Model・Texture・Material は、ノードのグラフとして保存するようになりました。以前のプレビュー版の
-プロジェクトには、ステージが一覧のまま入っています。メッセージにはノードの名前が出ます。次のスクリプトで
+変わったのは次の 2 つです。メッセージにはノードの名前が出ます。
+
+- Procedural Model・Texture・Material は、ノードのグラフとして保存するようになりました。以前のプレビュー版の
+  プロジェクトには、ステージが一覧のまま入っています。
+- スプライトとリボンのレンダラーから、合成方式の設定がなくなりました。合成のしかたはマテリアルだけが決めます。スクリプトは、
+  加算だったレンダラーの Procedural Material を加算にし、マテリアルのないレンダラーには無地の加算マテリアルをつなぎます。
+  Unity と Godot で Unreal よりくすんで見えていたスプライトは、Unreal と同じように光るようになります。
+
+次のスクリプトで
 変換してください（Python 3 が必要です）。LIBERA FX のリポジトリにあり、
 [リリースページ](https://github.com/Libera-Works/LiberaFX/releases)からは、単独で動くものをダウンロードできます
 （その場合は `Tools/` を省きます）。
@@ -145,6 +152,8 @@ Procedural Model・Texture・Material は、ノードのグラフとして保存
 python Tools/Convert-ProceduralGraphs.py --dry-run "C:\FX\Source"
 python Tools/Convert-ProceduralGraphs.py "C:\FX\Source"
 ```
+
+「export the effect again」と出て読み込めないパッケージは、変換したプロジェクトからもう一度書き出すだけで直ります。
 
 ファイルでもフォルダーでも指定でき、元に戻す履歴も変換します。`--dry-run` は変更の一覧を出すだけで、何も書き込みません。
 編集の履歴に圧縮された手順がある（compressed steps）と出たら、`--drop-history` を付けてください。エフェクトは残り、

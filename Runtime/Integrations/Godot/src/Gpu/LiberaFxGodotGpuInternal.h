@@ -78,7 +78,6 @@ struct EmitterConfig {
     std::uint32_t capacity = 0;
     std::uint32_t seed = 0;
     float sizeScale = 1.0f;
-    bool additive = false;
     // Under a Render Texture target: a sprite's node is hidden and its instances draw into the slot (#131); a model,
     // metaball or Engine Material sprite (target.layer) keeps its node on the slot's layer (#132).
     render_targets::Target target;

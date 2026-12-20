@@ -79,9 +79,10 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         !real("width", 0, 1e6, draw.width) || !real("sizeScale", 1e-6, 10000, draw.sizeScale) ||
         (entry.has("maxLength") && !real("maxLength", 0, 1e15, draw.maxLength)) ||
         !vector("center", draw.center.data(), 3) || !vector("tint", draw.tint.data(), 4) || !vector("up", draw.up.data(), 3) ||
-        !flag("cameraFacing", draw.cameraFacing) || !flag("crossRibbon", draw.crossRibbon) || !flag("additive", draw.additive) ||
+        !flag("cameraFacing", draw.cameraFacing) || !flag("crossRibbon", draw.crossRibbon) ||
         !whole("uvMode", 4, draw.uvMode) || !vector("uvParams", draw.uv.data(), 4) || !ribbon::validGpuUv(draw.uvMode, draw.uv.data()))
         return reader.fail(where, "invalid ribbon settings");
+    if (entry.has("additive")) return reader.fail(where, "only a material decides how it blends now; export the effect again");
     if (entry.has("publishOnly") && !flag("publishOnly", draw.publishOnly)) return reader.fail(where + ".publishOnly", "expected a boolean");
     if (entry.has("loop") && !flag("loop", draw.loop)) return reader.fail(where + ".loop", "expected a boolean");
     if (entry.has("direct") && !flag("direct", draw.direct)) return reader.fail(where + ".direct", "expected a boolean");

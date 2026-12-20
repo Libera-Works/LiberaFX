@@ -563,7 +563,7 @@ Graph colour, 4–19 the flipbook cells, blend, age and random values.
 
 | Sprite material | Unity | Unreal | Godot |
 |---|---|---|---|
-| Built-in default (no material connected) | Supplied by the package | Supplied by the plugin (`M_LiberaSprite_Alpha` / `M_LiberaSprite_Additive`) | Supplied by the extension |
+| Built-in default (no material connected) | Supplied by the package | Supplied by the plugin (`M_LiberaSprite_Alpha`) | Supplied by the extension |
 | Procedural Material | Generated | Generated | Generated |
 | Engine Material | A shader with `#pragma multi_compile_instancing` and `#pragma instancing_options procedural:LiberaSpriteSetup` that includes `LiberaSprite.hlsl` (after the pipeline include) and reads `LiberaColor()` / `LiberaFlipbookSample(...)` | A material with **Used with Instanced Static Meshes** that reads the instance colour and flipbook with the plugin's `MF_LiberaColor` and `MF_LiberaFlipbook` functions | A `ShaderMaterial` whose spatial shader includes `res://addons/liberafx/shaders/libera_sprite.gdshaderinc`, calls `LIBERA_SPRITE_VERTEX` and reads `LiberaColor()` / `LiberaFlipbookSample(...)` |
 

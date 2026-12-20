@@ -38,11 +38,11 @@ bool ULiberaSpawnableComponent::EnsureProceduralMaterialMasters(FString& error)
     auto* defaults = GetMutableDefault<ULiberaSpawnableComponent>();
     for (auto particle : {false, true})
     {
-        for (auto blend = 0; blend < 2; ++blend)
+        for (const auto blend : {liberafx::procedural_adapter::Blend::Alpha, liberafx::procedural_adapter::Blend::Additive})
         {
             for (auto side = 0; side < 2; ++side)
             {
-                auto* material = LiberaProceduralMaterial::Resolve(blend != 0, side == 0, error, particle);
+                auto* material = LiberaProceduralMaterial::Resolve(blend, side == 0, error, particle);
                 if (!material)
                 {
                     return false;
@@ -52,12 +52,19 @@ bool ULiberaSpawnableComponent::EnsureProceduralMaterialMasters(FString& error)
         }
     }
     // Sprites through materials: the procedural sprite masters and the built-in sprite materials.
+    for (const auto blend : {liberafx::procedural_adapter::Blend::Alpha, liberafx::procedural_adapter::Blend::Additive})
+    {
+        for (const auto doubleSided : {false, true})
+        {
+            auto* procedural = LiberaProceduralMaterial::ResolveSprite(blend, error, doubleSided);
+            if (!procedural) return false;
+            defaults->ProceduralMaterialMasters.AddUnique(procedural);
+        }
+    }
     for (const auto additive : {false, true})
     {
-        auto* procedural = LiberaProceduralMaterial::ResolveSprite(additive, error);
         auto* sprite = LiberaSpriteMaterials::Default(additive, error);
-        if (!procedural || !sprite) return false;
-        defaults->ProceduralMaterialMasters.AddUnique(procedural);
+        if (!sprite) return false;
         defaults->ProceduralMaterialMasters.AddUnique(sprite);
     }
     auto* decal = LiberaSpriteMaterials::DefaultDecal(error);

@@ -250,7 +250,7 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     auto shaderMap = GetGlobalShaderMap(view.GetFeatureLevel());
     TShaderMapRef<FLiberaGpuTopologyDrawVS> vertexShader(shaderMap);
     TShaderMapRef<FLiberaGpuTopologyDrawPS> pixelShader(shaderMap);
-    const auto additive = draw.bAdditive;
+    const auto additive = topology.Blend == liberafx::procedural_adapter::Blend::Additive;
     graph.AddPass(RDG_EVENT_NAME("%s.Topology", profileName), parameters, ERDGPassFlags::Raster,
         [parameters, vertexShader, pixelShader, rect, additive](FRHICommandList& commandList)
         {

@@ -17,7 +17,7 @@ namespace LiberaFx.Unity
         public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
         public float maxLength; // #149 Trail Max Length (the kernels' Center.w)
         public float[] center, tint, up;
-        public bool cameraFacing, crossRibbon, additive, includeSelf;
+        public bool cameraFacing, crossRibbon, includeSelf;
         public bool loop; // #186: the renderer's Loop (Build closes every strip of three or more points)
         // #286: drawn by a Direct Draw's card: built with OwnDraw alone, not on top of the system's Draw Matrix.
         public bool direct;
@@ -138,8 +138,9 @@ namespace LiberaFx.Unity
         internal Material Material => surface?.Material ?? material;
         internal LiberaGpuTopologySurface Surface => surface;
 
-        // surfaceMaterial: an Engine Material's instance (this topology then owns it and draws as a surface), else null.
-        internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, Texture texture, LiberaFxMetaballMaterialInstance surfaceMaterial = null)
+        // surfaceMaterial: an Engine Material's instance (this topology then owns it and draws as a surface), else null. destinationBlend: the strip shader's.
+        internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, Texture texture, LiberaFxMetaballMaterialInstance surfaceMaterial = null,
+            BlendMode destinationBlend = BlendMode.OneMinusSrcAlpha)
         {
             this.draw = draw ?? throw new ArgumentNullException(nameof(draw));
             this.texture = texture ? texture : Texture2D.whiteTexture;
@@ -165,9 +166,9 @@ namespace LiberaFx.Unity
                 customBuildKernel = customShader.FindKernel("Build");
             }
             if (draw.RenderWords != null) renderPass = new LiberaGpuTopologyRenderPass(draw.RenderWords, draw.RenderRegisters);
-            // Blend "dynamic": SrcAlpha onto One (additive) or OneMinusSrcAlpha for colour and alpha; a slot draw sets the
+            // Blend "dynamic": SrcAlpha onto destinationBlend for colour and alpha; a slot draw sets the
             // slot's blend on its copy (LiberaFxRenderTargetBlending).
-            var destination = draw.additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha;
+            var destination = (float)destinationBlend;
             material = LiberaFxSharedMaterials.Of(shader, "Libera FX GPU Topology", null, // #300
                 new LiberaFxSharedMaterials.Constant(BlendOpId, (float)BlendOp.Add),
                 new LiberaFxSharedMaterials.Constant(SrcBlendId, (float)BlendMode.SrcAlpha),

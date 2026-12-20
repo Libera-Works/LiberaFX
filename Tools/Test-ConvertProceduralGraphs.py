@@ -1,4 +1,4 @@
-"""Tests Tools/Convert-ProceduralGraphs.py on temporary copies, away from the repository (#114, #192).
+"""Tests Tools/Convert-ProceduralGraphs.py on temporary copies, away from the repository (#114, #192, #342).
 
     python Tools/Test-ConvertProceduralGraphs.py [--write-table]
 
@@ -48,6 +48,14 @@ def run(*arguments):
     with tempfile.TemporaryDirectory(prefix="convert-") as folder:
         tool = shutil.copy(TOOL, folder)
         return subprocess.run([sys.executable, tool, *map(str, arguments)], capture_output=True, text=True, encoding="utf-8")
+
+
+def parameter(name, kind, value):
+    return {"Id": name, "Type": kind, "Value": value}
+
+
+def edge(source, target, port):
+    return {"SourceNodeId": source, "TargetNodeId": target, "TargetPortId": port, "SourcePortId": "value"}
 
 
 def state():
@@ -177,6 +185,85 @@ class Convert(unittest.TestCase):
         result = run(self.folder)
         self.assertEqual((result.returncode, good.read_bytes()), (1, before))
         self.assertIn("b.lfxproj", result.stderr)
+
+    def blending(self, cards, materials, wires, kind="CpuParticle", state=None):
+        """Converts one particle node with `cards` {name: (kind, parameters)}; `wires` {card name: material name}."""
+        ids = {name: f"342000{index:02d}-0000-4000-8000-000000000001" for index, name in enumerate(["P", *cards, *materials])}
+        pins = {name: ids[name][:-2] + "ff" for name in cards}
+        child = {"Nodes": [{"Id": ids[name], "Kind": card, "Name": name, "Parameters": [parameter(*item) for item in values]}
+                           for name, (card, values) in cards.items()] +
+                          [{"Id": pin, "Kind": "CpuParticleInputMaterial", "Name": "M", "Parameters": None} for pin in pins.values()],
+                 "Connections": [edge(pins[name], ids[name], "material") for name in cards]}
+        document = {"Nodes": [{"Id": ids["P"], "Kind": kind, "Name": "P", "ChildGraph": child, "Parameters": state or []},
+                              {"Id": OWNER, "Kind": "Reroute", "Name": "Reroute", "Parameters": []}] +
+                             [{"Id": ids[name], "Kind": material, "Name": name, "X": 0, "Y": 0, "ChildGraph": None, "Parameters": values}
+                              for name, (material, values) in materials.items()],
+                    "Connections": [edge(OWNER if via else ids[material], ids["P"], "cpu:" + pins[card])
+                                    for card, (material, via) in wires.items()] +
+                                   [edge(ids[material], OWNER, "in") for material, via in wires.values() if via]}
+        path = self.write("blend.lfxproj", document)
+        result = run(path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("0 of 1 files changed", run(path).stdout)
+        changed = json.loads(path.read_text(encoding="utf-8"))
+        nodes = {node["Id"]: node for node in changed["Nodes"]}
+        blends = {}
+        for card, pin in pins.items():
+            source = next((item["SourceNodeId"] for item in changed["Connections"] if item["TargetPortId"] == "cpu:" + pin), None)
+            if source == OWNER:
+                source = next(item["SourceNodeId"] for item in changed["Connections"] if item["TargetNodeId"] == OWNER)
+            blends[card] = None if source is None else (nodes[source]["Name"], next(
+                (item["Value"] for item in nodes[source]["Parameters"] if item["Id"] == "blend"), "alpha"))
+        inner = next(node for node in changed["Nodes"] if node["Id"] == ids["P"])["ChildGraph"]["Nodes"]
+        self.assertFalse([item for node in inner for item in node["Parameters"] or [] if item["Id"] in ("blendMode", "additive")])
+        return blends, changed
+
+    def test_cards_give_their_blending_to_the_material(self):
+        sprite = lambda blend: ("CpuParticleSpriteDraw", [("drawScale", "float", 1), ("blendMode", "string", blend)])
+        own, shared, glow = (("ProceduralMaterial", []), ("ProceduralMaterial", [parameter("blend", "string", "alpha")]),
+                             ("ProceduralMaterial", [parameter("blend", "string", "additive")]))
+        blends, _ = self.blending(
+            {"Own": sprite("Additive"), "SharedA": sprite("Additive"), "SharedB": sprite("Alpha"), "Glow": sprite("Alpha"),
+             "Engine": sprite("Additive"), "Ribbon": ("GpuParticleRibbonRenderer", [("additive", "bool", True)]), "Bare": sprite("Alpha")},
+            {"O": own, "S": shared, "G": glow, "E": ("EngineMaterial", []), "R": own},
+            {"Own": ("O", False), "SharedA": ("S", False), "SharedB": ("S", False), "Glow": ("G", False), "Engine": ("E", False),
+             "Ribbon": ("R", False)})
+        self.assertEqual(blends, {"Own": ("O", "additive"), "SharedA": ("S (additive)", "additive"), "SharedB": ("S", "alpha"),
+                                  "Glow": ("G", "additive"), "Engine": ("E", "alpha"), "Ribbon": ("R", "additive"), "Bare": None})
+
+    def test_reroute_to_the_material(self):
+        blends, _ = self.blending({"A": ("CpuParticleSpriteDraw", [("blendMode", "string", "Additive")])},
+                                  {"O": ("ProceduralMaterial", [])}, {"A": ("O", True)})
+        self.assertEqual(blends["A"][1], "additive")
+
+    def test_glow_without_a_material(self):
+        plain, soft = [("blendMode", "string", "Additive")], [("softDistance", "float", .5), ("cameraFadeStart", "float", 1), ("cameraFadeLength", "float", 2)]
+        blends, changed = self.blending({"A": ("CpuParticleSpriteDraw", plain), "B": ("CpuParticleSpriteDraw", plain),
+                                         "C": ("CpuParticleSpriteDraw", soft + plain)}, {}, {})
+        self.assertEqual(set(blends.values()), {("Plain additive material", "additive")})
+        materials = [node for node in changed["Nodes"] if node["Kind"] == "ProceduralMaterial"]
+        self.assertEqual([[node["Kind"] for node in material["ChildGraph"]["Nodes"]] for material in materials],
+                         [["ImageConstant", "ImageResult"],
+                          ["ImageConstant", "ImageDepthFade", "ImageAlphaMask", "ImageCameraFade", "ImageAlphaMask", "ImageResult"]])
+        fades = [item for node in materials[1]["ChildGraph"]["Nodes"] for item in node["Parameters"] if item["Id"].startswith("fade")]
+        self.assertEqual([item["Value"] for item in fades], [.5, 1, 2])
+        card = next(node for node in changed["Nodes"][0]["ChildGraph"]["Nodes"] if node["Name"] == "C")
+        self.assertEqual({item["Value"] for item in card["Parameters"]}, {0})
+
+    def test_gpu_sprites(self):
+        state = {"program": {"flow": [{"id": "renderStep", "kind": "renderSprite"}, {"id": "other", "kind": "renderSprite"}]},
+                 "rendererSettings": {"renderStep": {"material": "builtin:default-sprite-additive"}, "other": {"material": "builtin:default-sprite-additive"}}}
+        for value in (state, json.dumps(state)):
+            blends, changed = self.blending({"A": ("GpuParticleSpriteRenderer", [("flowId", "string", "renderStep")])}, {}, {},
+                                            "GpuParticle", [parameter("gpuState", "gpuState", value)])
+            self.assertEqual(blends, {"A": ("Plain additive material", "additive")})
+            self.assertNotIn("sprite-additive", json.dumps(changed))
+            # "other" has no card yet: the editor makes it, with this id for its material input (GpuRenderGraph.Id).
+            # The file holds that input too: a project with a wire to a pin that is not there does not open.
+            wired = {item["TargetPortId"][4:] for item in changed["Connections"] if item["TargetPortId"].startswith("cpu:")}
+            self.assertEqual(len(wired), 2)
+            self.assertEqual(wired, {node["Id"] for node in changed["Nodes"][0]["ChildGraph"]["Nodes"]
+                                     if node["Kind"] == "CpuParticleInputMaterial"})
 
     def test_places(self):
         """The same stages and places as CardGraphTests.Layout, so the editor and the script lay a graph out alike."""

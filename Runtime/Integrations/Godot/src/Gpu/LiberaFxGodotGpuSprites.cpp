@@ -64,7 +64,7 @@ auto makeSpriteMaterial(const Emitter& emitter) -> Ref<Material>
     if (emitter.spriteMaterial.kind != sprites::MaterialKind::Procedural) return sprites::makeMaterial(emitter.spriteMaterial);
     auto material = Ref<ShaderMaterial>{};
     material.instantiate();
-    material->set_shader(makeSpriteProceduralShader(emitter.additive));
+    material->set_shader(makeSpriteProceduralShader(false)); // the material's own blend once it is built (LiberaFxGodotGpu.cpp)
     material->set_shader_parameter("libera_parts", static_cast<int>(std::max(1u, spriteParts(emitter))));
     return material;
 }

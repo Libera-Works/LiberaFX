@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "liberafx/LbDrawDescription.h"
 
+namespace liberafx::procedural_adapter { enum class Blend : std::uint32_t; }
 class UTexture;
 class UStaticMesh;
 class ULiberaSpawnableComponent;
@@ -13,6 +14,14 @@ namespace LiberaProcedural
 // The procedural resources of a described render configuration.
 void Prepare(const liberafx::draw::RenderDescription& description, TSharedPtr<FLiberaProceduralDefinition>& output);
 uint64 Bytes(const TSharedPtr<FLiberaProceduralDefinition>& definition);
+// #342: how a Procedural Material says it is drawn; what draws with it takes blend and sides from here
+// (docs/design/sprite-materials.md).
+struct FSurface
+{
+    liberafx::procedural_adapter::Blend Blend{}; // Alpha
+    bool bDoubleSided = true;
+};
+FSurface Surface(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& materialId);
 }
 class FLiberaProceduralScope final
 {
@@ -26,7 +35,6 @@ public:
     // when the model's vertices or triangles change (compare the pointer). Null when it is not a model of this scope.
     UStaticMesh* GetModelMesh(const FString& resourceId, FString& error);
     bool IsEmptyModel(const FString& resourceId) const; // a model of this scope without triangles now: nothing to draw
-    bool IsAdditive(const FString& resourceId) const;   // a Procedural Material that blends additively
     bool ReadsLodFade(const FString& resourceId) const; // #285: a Procedural Material with the LOD Fade operation
     bool GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const;
     // timePerParticle: the draw carries the local time in its particle values (LiberaSpriteMaterials::SetLocalTime), not in

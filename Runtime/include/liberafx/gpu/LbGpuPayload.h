@@ -130,10 +130,9 @@ enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2, D
 struct Renderer final {
     std::string flowId;
     RendererKind kind = RendererKind::Sprite;
-    // "builtin:default-sprite-alpha", "builtin:default-sprite-additive", "builtin:default-metaball", "builtin:default-decal",
+    // "builtin:default-sprite-alpha", "builtin:default-metaball", "builtin:default-decal",
     // "builtin:procedural-material", "builtin:engine-material" (with materials); a model's own text is kept as is.
     std::string material;
-    draw::Blend blend = draw::Blend::Alpha; // Additive for builtin:default-sprite-additive
     std::optional<Id> proceduralMaterial, proceduralTexture;
     std::vector<draw::MaterialSlot> materials; // Engine Material slots
     std::vector<draw::Texture> textures;
@@ -195,7 +194,7 @@ struct TopologyDraw final {
     std::array<float, 4> uv{};
     std::array<float, 3> center{}, up{};
     std::array<float, 4> tint{};
-    bool cameraFacing = true, crossRibbon = false, additive = false;
+    bool cameraFacing = true, crossRibbon = false;
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
     bool publishOnly = false;
     // #193: a Constraint Solver's link topology (publish-only, never drawn): 0 none, 1 Stretch links, 2 Bend links.
@@ -208,7 +207,7 @@ struct TopologyDraw final {
     bool direct = false;
     // #285 why the ribbon depends on the camera (draw::ViewDependence bits); 0 = evaluated once and shared.
     std::uint32_t viewDependent = 0;
-    // #181: the Material pin. "builtin:default-ribbon" draws with the fixed strip shader (white, Alpha / Additive);
+    // #181: the Material pin. "builtin:default-ribbon" draws with the fixed strip shader (white, blended as alpha);
     // "builtin:engine-material" (exactly one material) and "builtin:procedural-material" (proceduralMaterial) draw the
     // built strips as a surface with that material.
     std::string material = "builtin:default-ribbon";

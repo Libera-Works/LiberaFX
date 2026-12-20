@@ -38,22 +38,18 @@ public static class DirectDrawAuthoring
         return new(model, draw, [new(model.Id, draw.Id, modelPin, "value")]);
     }
 
-    /// <summary>A sprite: Libera's built-in sprite material with the texture, drawn by a Direct Draw's Sprite renderer.</summary>
-    public static Parts Sprite(string name, string texturePath, string blend, SpriteAnimationData? animation, double x, double y,
+    /// <summary>A sprite: one of Libera's built-in sprite materials (SpriteMaterial) with the texture, drawn by a Direct Draw's Sprite renderer.</summary>
+    public static Parts Sprite(string name, string texturePath, string builtin, SpriteAnimationData? animation, double x, double y,
         SpriteCompositionData? composition = null)
     {
         var child = DirectDrawSchema.CreateChild();
         child = child with
         {
             Nodes = child.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) != "CpuParticleSpriteDraw" ? node
-                : ParticleSpriteAuthoring.WithSpriteData(node with
-                {
-                    Parameters = (node.Parameters ?? []).Where(p => p.Id != "blendMode")
-                        .Append(Value("blendMode", "string", blend)).ToArray()
-                }, animation, composition)).ToArray()
+                : ParticleSpriteAuthoring.WithSpriteData(node, animation, composition)).ToArray()
         };
         var draw = Node(DirectDrawSchema.KindName, name, x + 320, y, child: child);
-        var material = ParticleSpriteAuthoring.CreateBuiltinMaterial(texturePath, blend, x, y);
+        var material = ParticleSpriteAuthoring.CreateBuiltinMaterial(texturePath, builtin, x, y);
         return new(material, draw, [new(material.Id, draw.Id, DirectDrawSchema.SpriteMaterialPin(child)!, "value")]);
     }
 

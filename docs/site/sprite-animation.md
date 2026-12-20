@@ -39,7 +39,7 @@ The large area edits cells, the right side previews a frame, and the bottom cont
 
 1. Play the track and check **Frame preview**. Select a frame to inspect its crop.
 2. Check that the engine texture and source dimensions match, then choose **Apply to selected node**. The animation is stored on the particle's Sprite renderer, and the texture goes into its material:
-   * nothing wired to the Material pin: a new built-in **Sprite material** node is created and wired, using the texture (Alpha or Additive, following the renderer's blend mode);
+   * nothing wired to the Material pin: a new built-in **Sprite material** node is created and wired, using the texture, blended as alpha;
    * an Engine Material: the texture replaces its first texture parameter;
    * a Procedural Material: the material is kept as it is and only the animation is stored. The material uses its own textures; to play the animation, it reads them with the **Sprite Flipbook** operation ([Procedural resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)).
 3. Preview the effect in the connected engine. Check both the first particle and later particles: each should begin its own animation when born.

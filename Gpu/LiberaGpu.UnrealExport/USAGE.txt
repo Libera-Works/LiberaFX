@@ -34,14 +34,13 @@ every RenderSprite flow gets builtin:sprite / builtin:default-sprite-alpha /
 sizeScale 1 and the compiled default Sprite Render Graph
 (GpuRenderKernel.DefaultSprite). Explicit bindings must cover each RenderSprite
 flow ID exactly once; a binding without RenderGraph also receives the default
-graph. Only builtin:default-sprite-alpha and builtin:default-sprite-additive are
-valid materials here. sizeScale is a finite 0<float<=10000 quad half-extent
+graph. Only builtin:default-sprite-alpha is a valid material here. sizeScale is a finite 0<float<=10000 quad half-extent
 multiplier, not simulation, position, velocity, or physics-unit conversion.
 Example for an explicit UE starter (canonical Size0.1 becomes 10cm quad
 half-extents):
   var paths = new Dictionary<string,string> { ["billboardTexture"] = "builtin:white" };
   var renderers = new[] {
-    new UnrealGpuRendererBinding("renderStep", Material:"builtin:default-sprite-additive", SizeScale:100)
+    new UnrealGpuRendererBinding("renderStep", SizeScale:100)
   };
   var bundle = UnrealGpuExporter.Compile(program, paths, renderers);
 

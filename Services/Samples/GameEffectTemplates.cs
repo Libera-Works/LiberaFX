@@ -59,7 +59,7 @@ public static class GameEffectTemplates
                 case "MultiplyVector3" when node.Name == "Outward speed":
                     var speed = archetype == "Explosion" ? 8d : archetype == "DustPuff" ? 1d : 3d;
                     Set("b", "vector3", new[] { speed, archetype == "DustPuff" ? speed * .25 : speed, speed }); break;
-                case "CpuParticleSpriteDraw" when archetype == "DustPuff": Set("blendMode", "string", "Alpha"); break;
+                case "ProceduralMaterial" when archetype == "DustPuff": Set("blend", "string", "alpha"); break;
                 case "AddVector3" when node.Name == "Upward velocity":
                     Set("b", "vector3", new double[] { 0, archetype == "FireMagic" ? 1.5 : .8, 0 }); break;
                 case "Comment": Set("text", "string", archetype + " · " + palette +

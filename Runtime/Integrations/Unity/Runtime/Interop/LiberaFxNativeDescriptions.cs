@@ -69,7 +69,7 @@ namespace LiberaFx.Unity
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeGpuRendererInfo
     {
-        public uint structSize, kind, flags, blend;
+        public uint structSize, kind, flags, reserved0;
         public double sizeScale;
         public uint targetKind, slotBlend, sortGroup;
         public int globalOrder;
@@ -212,7 +212,7 @@ namespace LiberaFx.Unity
         public uint boundsMode, reserved0;
         public double boundsPadding;
         public fixed double boundsCenter[3], boundsExtent[3];
-        public uint blend, spriteAnimationVersion, spriteAnimationPartCount;
+        public uint spriteAnimationVersion, spriteAnimationPartCount;
         public fixed int renderSlots[6];
         public double drawScale, textSize;
         public float metaballIsoLevel, metaballVoxelSize;
@@ -282,7 +282,7 @@ namespace LiberaFx.Unity
             RendererHasProceduralMaterial = 1u << 2, RendererHasProceduralTexture = 1u << 3, RendererHasModel = 1u << 4,
             RendererModelBillboard = 1u << 5, RendererHasBounds = 1u << 6, RendererHasProceduralModel = 1u << 7;
         internal const uint TopologyIncludeSelf = 1u << 0, TopologyCameraFacing = 1u << 1, TopologyCrossRibbon = 1u << 2,
-            TopologyAdditive = 1u << 3, TopologyHasCustom = 1u << 4, TopologyCustomWrap = 1u << 5,
+            TopologyHasCustom = 1u << 4, TopologyCustomWrap = 1u << 5,
             TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8,
             TopologyPublishOnly = 1u << 9, TopologyHasProceduralMaterial = 1u << 10,
             TopologyLoop = 1u << 11, // #186: the renderer's Loop
@@ -301,7 +301,6 @@ namespace LiberaFx.Unity
         // LIBERA_DRAW_* (LbInteropDrawDescription.h)
         internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5, DrawDecal = 6;
         internal const uint TargetFramebuffer = 0, TargetRenderTexture = 1;
-        internal const uint BlendAlpha = 0, BlendAdditive = 1;
         // #285 LIBERA_VIEW_DEPENDENT_VIEW_ROWS | _PROJECTION | _SORT: what a CPU card evaluates again for another camera.
         internal const uint ViewDependentPerCamera = 1u | 2u | 4u;
         internal const uint BoundsAuto = 0, BoundsFixed = 1, BoundsCamera = 2;
@@ -448,7 +447,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
             Check<NativeGpuTopologyInfo>(384); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
-            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(344);
+            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(336);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(288);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);
             Check<NativeMaterialParameterBlock>(24);

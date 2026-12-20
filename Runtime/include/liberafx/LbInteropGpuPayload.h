@@ -66,7 +66,7 @@ enum {
     LIBERA_GPU_TOPOLOGY_INCLUDE_SELF = 1u << 0,
     LIBERA_GPU_TOPOLOGY_CAMERA_FACING = 1u << 1,
     LIBERA_GPU_TOPOLOGY_CROSS_RIBBON = 1u << 2,
-    LIBERA_GPU_TOPOLOGY_ADDITIVE = 1u << 3,
+    /* 1u << 3 is free */
     LIBERA_GPU_TOPOLOGY_HAS_CUSTOM = 1u << 4,
     LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP = 1u << 5,
     LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH = 1u << 6,
@@ -208,7 +208,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     uint32_t structSize;
     uint32_t kind;  /* LIBERA_GPU_RENDERER_* */
     uint32_t flags; /* LIBERA_GPU_RENDERER_* */
-    uint32_t blend; /* LIBERA_DRAW_BLEND_* */
+    uint32_t reserved0;
     double sizeScale;
     /* Target and draw order (LIBERA_DRAW_TARGET_*, LIBERA_DRAW_SLOT_BLEND_*) */
     uint32_t targetKind, slotBlend, sortGroup;

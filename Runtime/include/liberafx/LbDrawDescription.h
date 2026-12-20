@@ -55,7 +55,6 @@ enum class Kind : std::uint32_t {
 enum class TargetKind : std::uint32_t { Framebuffer = 0, RenderTexture = 1 };
 // A renderer's override of its slot's blend; Slot = use the slot's own blend.
 enum class SlotBlend : std::uint32_t { Slot = 0, Add = 1, Max = 2, Alpha = 3, Multiply = 4 };
-enum class Blend : std::uint32_t { Alpha = 0, Additive = 1 };
 enum class BoundsMode : std::uint32_t { Auto = 0, Fixed = 1, Camera = 2 };
 
 // Draw order rules (docs/design/sort-order.md): Global Order −128..127 comes from the scope's Sort Group the renderer
@@ -158,7 +157,7 @@ struct Decal final {
 };
 
 // #219 soft particles and camera fade of the built-in sprite material (docs/design/soft-particles.md), in metres. Only
-// sprites drawn with builtin:default-sprite-alpha / additive carry them (JSON softParticles: distance, cameraFadeStart,
+// sprites drawn with builtin:default-sprite-alpha carry them (JSON softParticles: distance, cameraFadeStart,
 // cameraFadeLength); a Procedural Material uses its Depth Fade and Camera Fade operations instead. The fade multiplies
 // the sprite's alpha: saturate(behind / distance) when distance > 0, times saturate((camera distance - start) / length)
 // when length > 0. All zero (the default) draws as before.
@@ -221,11 +220,10 @@ struct Draw final {
     Id nodeId{};
     Target target;
     Bounds bounds;
-    // Sprite: the material ("builtin:default-sprite-alpha", "builtin:default-sprite-additive",
+    // Sprite: the material ("builtin:default-sprite-alpha", blended as alpha; only a material adds, #342;
     // "builtin:procedural-material", "builtin:engine-material" or an engine path); Ribbon: its asset path;
     // DebugModel: the model asset.
     std::string material;
-    Blend blend = Blend::Alpha;
     double drawScale = 1;
     bool frameBlend = false;
     // #168 Sprite / Model: the order the particles are drawn in (liberafx/LbParticleSort.h).

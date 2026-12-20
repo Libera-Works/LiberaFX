@@ -53,11 +53,13 @@ internal static class ProceduralProgramBytesTests
         var found = actual.Nodes.ToDictionary(entry => (entry.File, entry.Node));
         var failures = new List<string>();
         var pixels = 0;
+        var glows = 0;
         foreach (var entry in expected.Nodes)
         {
             if (!found.TryGetValue((entry.File, entry.Node), out var now)) failures.Add($"{entry.File} {entry.Node:D}: missing");
             else if (now.Kind != entry.Kind) failures.Add($"{entry.File} {entry.Node:D}: was a {entry.Kind}");
             else if (now.Program == entry.Program) continue;
+            else if (now.Kind == "ProceduralMaterial" && actual.Programs[now.Program] == Additive(expected.Programs[entry.Program])) glows++;
             else if (!SamePixels.Contains(entry.Node)) failures.Add($"{entry.File} {entry.Node:D}: program changed");
             else if (DifferentPixels(expected.Programs[entry.Program], actual.Programs[now.Program]) is var count and > 0)
                 failures.Add($"{entry.File} {entry.Node:D}: {count} pixels changed");
@@ -65,7 +67,19 @@ internal static class ProceduralProgramBytesTests
         }
         if (failures.Count > 0)
             throw new InvalidOperationException($"{failures.Count} procedural programs differ from the record:\n  " + string.Join("\n  ", failures));
-        Console.WriteLine($"Procedural program bytes passed: {expected.Nodes.Length - pixels} {(models ? "models" : "textures and materials")} have the recorded bytes, {pixels} the recorded pixels.");
+        Console.WriteLine($"Procedural program bytes passed: {expected.Nodes.Length - pixels - glows} {(models ? "models" : "textures and materials")} have the recorded bytes, {pixels} the recorded pixels, {glows} only became additive.");
+    }
+
+    /// <summary>
+    /// The recorded material with Additive (header word 4) in place of Alpha: the cards' glow moved into the samples' and past
+    /// assets' materials (#342). Every other byte is as recorded.
+    /// </summary>
+    private static string? Additive(string program)
+    {
+        var bytes = Convert.FromBase64String(program);
+        if (BitConverter.ToUInt32(bytes, 16) != 0) return null;
+        bytes[16] = 1;
+        return Convert.ToBase64String(bytes);
     }
 
     private static Record Compile(string root, bool models)

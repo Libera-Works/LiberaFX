@@ -72,7 +72,8 @@ static TAutoConsoleVariable<int32> CVarLiberaTimePerParticle(TEXT("libera.Render
     TEXT("1 (default): a CPU sprite's Procedural Material reads its effect's local time from the particle values, so effects of any age batch (#300). ")
     TEXT("0: from a material parameter, for comparisons."));
 
-bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
+bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Draw& description,
+    const FDefinition& definition, FCpuParticleDraw& draw)
 {
     // Core checked the Render Graph's Sprite outputs, the blend, drawScale and the sprite timeline's shape.
     draw.Id = Guid(description.nodeId);
@@ -92,7 +93,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
     draw.SortMode = description.sortMode;
     draw.SortMethod = description.sortMethod;
     draw.SortResolution = description.sortResolution;
-    draw.bAdditive = description.blend == liberafx::draw::Blend::Additive;
     draw.bFrameBlend = description.frameBlend;
     for (const auto slot : description.materialCustomSlots)
     {
@@ -112,21 +112,24 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
     const auto procedural = description.proceduralMaterial
         ? Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower() : FString{};
     return ReadSpriteMaterialChoice(Text(description.material), procedural, description.materials, description.textures,
-        description.inputs, description.soft, draw);
+        description.inputs, description.soft, definition, draw);
 }
 
 // The material a sprite quad draws with (CPU and GPU sprites): the procedural sprite master, an Engine
 // Material with its textures and inputs, or the built-in default sprite material of the blend mode.
 bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString& material, const FString& procedural,
     const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
-    const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft, FCpuParticleDraw& draw)
+    const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft,
+    const FDefinition& definition, FCpuParticleDraw& draw)
 {
     auto error = FString{};
     if (material == TEXT("builtin:procedural-material"))
     {
         if (procedural.IsEmpty()) return Fail(TEXT("A procedural CPU Sprite needs its Procedural Material."));
         draw.ProceduralMaterial = procedural;
-        auto* master = LiberaProceduralMaterial::ResolveSprite(draw.bAdditive, error);
+        // #342: the material decides the blend; a sprite is double-sided in every engine.
+        auto* master = LiberaProceduralMaterial::ResolveSprite(
+            LiberaProcedural::Surface(definition.Procedural, procedural).Blend, error);
         if (!master) return Fail(error);
         draw.Material.Reset(master);
     }

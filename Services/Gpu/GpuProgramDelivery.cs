@@ -77,11 +77,11 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
 public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, double MaxAge, double MaxSegment,
     double TailWidth, double TailAlpha, double MinDistance, int Subdivisions, double[] Center,
     double Width, double[] Tint, bool CameraFacing, bool CrossRibbon, double[] Up, int UvMode, double[] UvParams,
-    bool Additive, double SizeScale)
+    double SizeScale)
 {
     /// <summary>
     /// #181: the look on the card's Material pin. "builtin:default-ribbon" (nothing wired) draws with the fixed strip shader
-    /// (a white texture, Alpha / Additive); "builtin:engine-material" (one Engine Material: Materials, Textures, Inputs)
+    /// (white, blended as alpha); "builtin:engine-material" (one Engine Material: Materials, Textures, Inputs)
     /// and "builtin:procedural-material" (ProceduralMaterial) draw the built strips as a surface with that material.
     /// </summary>
     public string Material { get; init; } = RibbonRendererCompiler.DefaultMaterial;
@@ -993,7 +993,7 @@ public static class GpuProgramDeliveryService
                 binding.SizeScale > 10000 ||
                 binding.Renderer == "builtin:sprite" && !SpriteMaterial.IsValid(binding.Material)))
             throw new InvalidDataException($"GPU renderer bindings for node '{nodeId:D}' are invalid.");
-        // A sprite binding is a quad drawn with its material (default-sprite-alpha/additive,
+        // A sprite binding is a quad drawn with its material (default-sprite-alpha,
         // procedural-material or engine-material) and no texture resource; "builtin:model" carries its model.
         const int bindingsVersion = FormatVersions.GpuRendererBindings;
         return new GpuProgramDelivery(programSequence, nodeId, compiled.CanonicalJson,

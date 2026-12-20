@@ -498,7 +498,7 @@ LIBERA FX はエンジンのマテリアル、または自分で生成したマ�
 
 | スプライトのマテリアル | Unity | Unreal | Godot |
 |---|---|---|---|
-| 組み込みの既定（マテリアルをつながないとき） | パッケージに同梱 | プラグインに同梱（`M_LiberaSprite_Alpha`／`M_LiberaSprite_Additive`） | エクステンションに同梱 |
+| 組み込みの既定（マテリアルをつながないとき） | パッケージに同梱 | プラグインに同梱（`M_LiberaSprite_Alpha`） | エクステンションに同梱 |
 | プロシージャルマテリアル | 自動生成 | 自動生成 | 自動生成 |
 | エンジンのマテリアル | `#pragma multi_compile_instancing` と `#pragma instancing_options procedural:LiberaSpriteSetup` を書き、パイプラインの include の後で `LiberaSprite.hlsl` を include して `LiberaColor()`／`LiberaFlipbookSample(...)` を読むシェーダー | **Used with Instanced Static Meshes** を有効にし、プラグインの `MF_LiberaColor`・`MF_LiberaFlipbook` 関数でインスタンスの色とフリップブックを読むマテリアル | spatial シェーダーで `res://addons/liberafx/shaders/libera_sprite.gdshaderinc` を include し、`LIBERA_SPRITE_VERTEX` を呼んで `LiberaColor()`／`LiberaFlipbookSample(...)` を読む `ShaderMaterial` |
 

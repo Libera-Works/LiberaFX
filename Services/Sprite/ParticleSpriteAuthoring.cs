@@ -12,7 +12,7 @@ namespace LiberaFx.Services.Sprite;
 /// Sprite editor ↔ particle renderers (docs/design/sprite-materials.md). The sprite data (cells, frames,
 /// composition) is stored on the Sprite renderer; the texture belongs to the renderer's material: the
 /// first texture parameter of a wired Engine Material, or a new built-in sprite material
-/// (builtin:default-sprite-alpha / additive, texture "Texture") when nothing is wired.
+/// (builtin:default-sprite-alpha, texture "Texture") when nothing is wired.
 /// </summary>
 public static partial class ParticleSpriteAuthoring
 {
@@ -96,7 +96,6 @@ public static partial class ParticleSpriteAuthoring
         var index = nodes.FindIndex(n => n.Id == target.Id);
         var node = nodes[index];
         string? materialPort;
-        string blend;
         if (GpuParticleEditorService.IsGpu(node.Kind))
         {
             var state = GpuParticleEditorService.ReadState(node);
@@ -105,7 +104,6 @@ public static partial class ParticleSpriteAuthoring
             var renderers = new Dictionary<string, GpuRendererSettings>(state.RendererSettings);
             var settings = renderers.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings();
             renderers[flow.Id] = settings with { SpriteAnimation = animation, SpriteComposition = composition };
-            blend = settings.Material == SpriteMaterial.DefaultAdditive ? "Additive" : "Alpha";
             nodes[index] = node with { Parameters = Replace(node.Parameters, new(GpuParticleEditorService.ParameterId, "gpuState",
                 JsonSerializer.SerializeToElement(state with { RendererSettings = renderers }, GpuParticleEditorService.Json))) };
             materialPort = GpuRenderGraph.Renderer(node.ChildGraph, flow.Id) is { } gpuRenderer ? MaterialPort(node.ChildGraph!, gpuRenderer.Id) : null;
@@ -113,7 +111,6 @@ public static partial class ParticleSpriteAuthoring
         else if (HoldsRenderers(node.Kind))
         {
             var draw = SpriteDraw(node.ChildGraph) ?? throw new InvalidDataException("The CPU Particle or Direct Draw has no Sprite renderer.");
-            blend = Blend(draw);
             materialPort = MaterialPort(node.ChildGraph!, draw.Id);
             nodes[index] = node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes
                 .Select(n => n.Id == draw.Id ? WithSpriteData(n, animation, composition) : n).ToArray() } };
@@ -131,7 +128,7 @@ public static partial class ParticleSpriteAuthoring
         var source = edge is null ? null : nodes.FirstOrDefault(n => n.Id == edge.SourceNodeId);
         if (source is null)
         {
-            var material = CreateBuiltinMaterial(asset.Path, blend, node.X - 320, node.Y + 40);
+            var material = CreateBuiltinMaterial(asset.Path, SpriteMaterial.DefaultAlpha, node.X - 320, node.Y + 40);
             nodes.Add(material);
             connections.Add(new(material.Id, node.Id, materialPort, "value"));
         }
@@ -160,20 +157,16 @@ public static partial class ParticleSpriteAuthoring
     }
 
     /// <summary>An Engine Material node using Libera's built-in sprite material with the given texture.</summary>
-    public static GraphNodeSnapshot CreateBuiltinMaterial(string texturePath, string blend, double x, double y)
+    public static GraphNodeSnapshot CreateBuiltinMaterial(string texturePath, string builtin, double x, double y)
     {
         var definition = GraphNodeDefinition.All.Single(d => d.TypeName == "EngineMaterial");
-        var schema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, SpriteMaterial.Default(blend), "Libera Sprite",
+        var schema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, builtin, "Libera Sprite",
             [new EngineMaterialParameter(BuiltinTextureParameter, "texture", JsonSerializer.SerializeToElement(texturePath))])]);
         var texture = RenderNodeSchema.Describe(schema).Single();
         return new(Guid.NewGuid(), definition.Kind, "Sprite material", x, y, definition.PortType, definition.PortCategory,
             Parameters: [new("materialSchema", "string", JsonSerializer.SerializeToElement(schema)),
                 new(texture.Id, "string", JsonSerializer.SerializeToElement(texturePath))]);
     }
-
-    private static string Blend(GraphNodeSnapshot draw) =>
-        draw.Parameters?.FirstOrDefault(p => p.Id == "blendMode")?.Value is { ValueKind: JsonValueKind.String } value &&
-        value.GetString() == "Additive" ? "Additive" : "Alpha";
 
     public static GraphNodeSnapshot WithSpriteData(GraphNodeSnapshot draw, SpriteAnimationData? animation, SpriteCompositionData? composition) =>
         draw with

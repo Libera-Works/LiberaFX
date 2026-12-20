@@ -105,7 +105,6 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     out.crossRibbon = in.crossRibbon;
     out.loop = in.loop;
     out.viewDependent = in.viewDependent; // #285
-    out.additive = in.additive;
     out.publishOnly = in.publishOnly;
     out.links = in.links;
     if (in.custom)
@@ -210,7 +209,6 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     out.sort = draw_order::fromCore(renderer.target, view);
     out.bounds = box(renderer.bounds, view);
     out.sizeScale = static_cast<float>(renderer.sizeScale);
-    out.additive = renderer.blend == draw::Blend::Additive;
     out.metaballIsoLevel = static_cast<float>(renderer.metaball.isoLevel);
     out.metaballVoxelSize = static_cast<float>(renderer.metaball.voxelSize);
     out.metaballMaxGridResolution = static_cast<std::int32_t>(renderer.metaball.maxGridResolution);

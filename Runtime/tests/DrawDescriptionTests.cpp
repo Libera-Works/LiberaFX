@@ -505,7 +505,7 @@ void softParticleRules()
     };
     const auto alpha = "builtin:default-sprite-alpha";
     failsWith(sprite(alpha, R"({"distance":0.5,"cameraFadeStart":1,"cameraFadeLength":2})"), "Render Graph");
-    failsWith(sprite("builtin:default-sprite-additive", R"({"distance":0,"cameraFadeStart":0,"cameraFadeLength":3})"), "Render Graph");
+    failsWith(sprite("builtin:default-sprite-additive", R"({"distance":0,"cameraFadeStart":0,"cameraFadeLength":3})"), "export the effect again"); // #342
     failsWith(sprite(alpha, R"({"distance":-1,"cameraFadeStart":0,"cameraFadeLength":0})"), "softParticles");
     failsWith(sprite(alpha, R"({"distance":101,"cameraFadeStart":0,"cameraFadeLength":0})"), "softParticles");
     failsWith(sprite(alpha, R"({"distance":1,"cameraFadeStart":10001,"cameraFadeLength":0})"), "softParticles");

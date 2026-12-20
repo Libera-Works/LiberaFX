@@ -65,14 +65,20 @@ This uses the same instance kernel, the same engine paths and the same material 
   - Every engine evaluates a sprite's procedural material at the quad UV (Unity no longer applies the flipbook outside the program). Cell rects have a top-left origin; Unity's generated helper flips v.
   - Engine materials use the material functions above.
   - A material that reads nothing shows its whole texture.
-- **Sprite editor Apply:** the sprite data goes on the renderer. The texture goes into the material: the first texture parameter of a wired Engine Material, or, with nothing wired, a new Engine Material node using `builtin:default-sprite-alpha` / `additive` with texture parameter `Texture`. A Procedural Material keeps its own texture.
+- **Sprite editor Apply:** the sprite data goes on the renderer. The texture goes into the material: the first texture parameter of a wired Engine Material, or, with nothing wired, a new Engine Material node using `builtin:default-sprite-alpha` with texture parameter `Texture`. A Procedural Material keeps its own texture.
 
 ## Renderer definitions (authoring)
 
 - **One Sprite renderer per place:** CPU Sprite, GPU Sprite and Direct Sprite cards.
   - Its `material` input takes EngineMaterial or ProceduralMaterial.
-  - With no material, the built-in default sprite material is used (a soft white dot, Alpha or Additive by the renderer's blend setting).
-  - With a material, the material decides blending.
+  - With no material, the built-in default sprite material is used (a plain square in the particle's colour, blended as alpha).
+  - Only a material decides blending and sides (#342); no renderer card has a setting for it. For a glow: a Procedural
+    Material with blend `additive`. An Engine Material can also name `builtin:default-sprite-additive`.
+  - Decided by the user (2026-12-20): `Tools/Convert-ProceduralGraphs.py` moves the glow of an older project's additive cards
+    into their materials, and gives an additive card without a material a plain white additive Procedural Material. The
+    bundled samples and, once, the frozen projects ([past-assets.md](past-assets.md)) were converted with it.
+  - The same holds for models, ribbons, metaballs and decals, on the CPU and the GPU and in every engine. LIBERA FX never
+    changes the blend, queue, depth writing or sides of an Engine Material, except for its draw into a Render Texture slot.
 - The sprite editor data (cells, frames, composition, fps, loop, plus a new **frame blending** switch) stays on the Sprite renderer.
   - The separate Sprite Animation renderers merge into Sprite: a Sprite without sprite data is a plain quad.
   - The sprite editor still needs an image to cut cells. It previews the material's texture parameter, named on the renderer.
@@ -86,7 +92,7 @@ This uses the same instance kernel, the same engine paths and the same material 
 ## Package and runtime
 
 - The renderer binding becomes `builtin:sprite` with:
-  - `material`: an engine material path, a procedural material id, or `builtin:default-sprite-alpha` / `builtin:default-sprite-additive`
+  - `material`: an engine material path, a procedural material id, or `builtin:default-sprite-alpha`. A binding from an older export with `builtin:default-sprite-additive` or `blendMode` is refused ("export the effect again")
   - `spriteAnimation`: the prepared timeline, as today
   - `frameBlend`
 - **GPU:** the instance kernel (gpu-model-instances) gets a sprite mode.

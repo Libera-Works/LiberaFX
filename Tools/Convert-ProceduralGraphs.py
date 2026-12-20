@@ -1,12 +1,21 @@
-"""#114, #192: turns the stage list of every Procedural Texture, Material and Model in saved projects into its graph.
+"""Converts saved projects of an older preview: #114, #192 the stage list of every Procedural Texture, Material and
+Model becomes its graph, #342 the Alpha / Additive choice of the renderer cards moves to the material.
 
     python Tools/Convert-ProceduralGraphs.py [--dry-run] [--drop-history] <file or folder> ...
 
-A folder is searched for .lfxproj, .lfxgroup and .lfxmodule files (not through links). Only these nodes change: the
-"proceduralState" and "stage_..." parameters become a child graph and a few plain parameters, and the wires to their
-stage pins get the new pin names. Only exposed values are pins now: the script exposes those with a wire. The saved
-edit history is converted with the document. The script needs no other file. Every other byte, the line endings and a
-byte order mark stay. Nodes that were never edited stay as they are. All files are checked before one is written: a file this script cannot convert stops the run. Running
+A folder is searched for .lfxproj, .lfxgroup and .lfxmodule files (not through links).
+
+Graphs: the "proceduralState" and "stage_..." parameters become a child graph and a few plain parameters, and the
+wires to their stage pins get the new pin names. Only exposed values are pins now: the script exposes those with a wire.
+Nodes that were never edited stay as they are.
+
+Blending: only a material decides it now. The Procedural Material of a card that said Additive becomes additive; when
+something else uses the same material, the card gets a copy of its own. A card that said Additive without a material
+gets a plain white additive Procedural Material, with the card's soft particle and camera fades. A card that said Alpha,
+and a card with an Engine Material, only lose the setting.
+
+The saved edit history is converted with the document. The script needs no other file. Every other byte, the line
+endings and a byte order mark stay. All files are checked before one is written: a file this script cannot convert stops the run. Running
 it again changes nothing. Very old steps of a long edit history are saved compressed and cannot be converted: such a
 file needs --drop-history, which keeps the document and forgets its undo steps. Keep a copy of the projects, as with any conversion.
 """
@@ -24,6 +33,11 @@ BOM = b"\xef\xbb\xbf"
 MODEL = {"ProceduralModel", "89e9b18d-9ea2-48c0-bb26-a89000000001"}
 TEXTURE = {"ProceduralTexture", "89e9b18d-9ea2-48c0-bb26-a89000000002"}
 MATERIAL = {"ProceduralMaterial", "89e9b18d-9ea2-48c0-bb26-a89000000003"}
+SPRITE_CARD = {"CpuParticleSpriteDraw", "7c7e1000-2521-4bdb-b8a0-210000000004"}
+GPU_SPRITE_CARD = {"GpuParticleSpriteRenderer", "4bd4dd75-24f0-42cd-8159-e09c364dd6b6"}
+RIBBON_CARD = {"GpuParticleRibbonRenderer", "864fea49-8719-4c36-a7d1-1f3000000005"}
+ENGINE_MATERIAL = "7c7e1000-2521-4bdb-b8a0-210000000065"
+GUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
 SHARED = "89e9b18d-9ea2-48c0-bb26-a890000000"
 RESULT = SHARED + "ff"
 COMPOSE3, COMPOSE4 = 41, 42
@@ -477,8 +491,219 @@ class Converter:
         return json.dumps(data, indent=2).replace("\n", self.newline + indent)
 
 
+class Blending(Converter):
+    """#342. Runs on the text the Converter above wrote, so every material has its new form."""
+    def __init__(self, text, drop_history):
+        super().__init__(text, drop_history)
+        self.notes = []
+
+    def graph(self, graph):
+        """`graph` holds the particle and Direct Draw nodes, and the materials wired to them; the cards are one level down."""
+        nodes = {guid(node.text("id")): node for node in graph.items("nodes")}
+        edges = [edge for edge in graph.items("connections") if edge.text("sourceNodeId") and edge.text("targetNodeId")]
+        glows, added_nodes, added_edges, plain = {}, [], [], {}
+        for identity, node in nodes.items():
+            child = node.get("childGraph")
+            if child is None:
+                continue
+            for card, pin, additive in self.cards(node, child):
+                self.count += 1
+                if not additive:
+                    continue
+                edge = next((item for item in edges if pin and guid(item.text("targetNodeId")) == identity and
+                             item.text("targetPortId") == "cpu:" + pin), None)
+                if edge is None:
+                    self.unwired(child, card, identity, pin, added_nodes, added_edges, plain)
+                    continue
+                source = self.source(nodes, edges, edge)
+                kind = source.text("kind") if source is not None else None
+                if kind in MATERIAL:
+                    glows.setdefault(guid(source.text("id")), []).append(edge)
+                elif kind != "EngineMaterial" and kind != ENGINE_MATERIAL:
+                    self.notes.append(f"'{node.text('name')}' was additive: set the blending of its material by hand")
+            self.graph(child)
+        for identity, uses in glows.items():
+            self.glow(nodes[identity], uses, [edge for edge in edges if guid(edge.text("sourceNodeId")) == identity],
+                      [edge for edge in edges if guid(edge.text("targetNodeId")) == identity], added_nodes, added_edges)
+        self.append(graph.get("nodes"), added_nodes)
+        self.append(graph.get("connections"), added_edges)
+
+    def cards(self, node, child):
+        """The cards of a node that still have the setting, their Material pin and the setting's value. Removes it."""
+        for card in child.items("nodes"):
+            name = {**dict.fromkeys(SPRITE_CARD, "blendMode"), **dict.fromkeys(RIBBON_CARD, "additive")}.get(card.text("kind"))
+            saved = next((item for item in card.items("parameters") if item.text("id") == name), None) if name else None
+            if saved is not None:
+                self.remove(card.get("parameters"), [saved])
+                value = saved.get("value")
+                yield card, self.pin(child, card), value is not None and value.data in (True, "Additive")
+        state = next((item.get("value") for item in node.items("parameters") if item.text("id") == "gpuState"), None)
+        if state is None:
+            return
+        inside = parse(state.data) if isinstance(state.data, str) else state
+        settings = inside.get("rendererSettings")
+        for flow, step in (settings.data if settings is not None else {}).items():
+            material = step.get("material")
+            if material is None or material.data != "builtin:default-sprite-additive":
+                continue
+            card = next((card for card in child.items("nodes") if card.text("kind") in GPU_SPRITE_CARD and any(
+                item.text("id") == "flowId" and (item.text("value") or "").lower() == flow for item in card.items("parameters"))), None)
+            if not isinstance(state.data, str):
+                self.replace(material, "builtin:default-sprite-alpha")
+            pin = self.pin(child, card) if card is not None else None
+            if pin is None:
+                # The editor adds the missing card when it opens the file, and wires it to the pin of this id (GpuRenderGraph.Id).
+                program = inside.get("program")
+                flow = next((item.text("id") for item in program.items("flow") if (item.text("id") or "").lower() == flow), flow)
+                pin = str(uuid.UUID(bytes=hashlib.sha256(f"LiberaFx.GpuRenderer.v1:{guid(node.text('id'))}:{flow}:material".encode()).digest()[:16]))
+                if all(guid(item.text("id")) != pin for item in child.items("nodes")):
+                    self.append(child.get("nodes"), [new_node(pin, "CpuParticleInputMaterial", "Particle Input Material", "Material", [])])
+            yield card, pin, True
+        if isinstance(state.data, str) and "builtin:default-sprite-additive" in state.data:
+            self.replace(state, state.data.replace("builtin:default-sprite-additive", "builtin:default-sprite-alpha"))
+
+    @staticmethod
+    def pin(child, card):
+        """The renderer input node that feeds the card's Material."""
+        return next((guid(edge.text("sourceNodeId")) for edge in child.items("connections")
+                     if edge.text("targetPortId") == "material" and edge.text("targetNodeId") and
+                     guid(edge.text("targetNodeId")) == guid(card.text("id"))), None)
+
+    @staticmethod
+    def source(nodes, edges, edge):
+        """The node a wire comes from, through reroutes."""
+        for _ in nodes:
+            node = nodes.get(guid(edge.text("sourceNodeId")))
+            if node is None or "Reroute" not in (node.text("kind") or ""):
+                return node
+            if node.text("kind") == "NamedRerouteUsage":
+                def named(item):
+                    return next((value.text("value") for value in item.items("parameters") if value.text("id") == "name"), None)
+                node = next((item for item in nodes.values() if item.text("kind") == "NamedRerouteDeclaration" and
+                             named(item) == named(node)), node)
+            edge = next((item for item in edges if guid(item.text("targetNodeId")) == guid(node.text("id"))), None)
+            if edge is None:
+                return None
+        return None
+
+    def glow(self, material, uses, outgoing, incoming, added_nodes, added_edges):
+        uses = list(dict.fromkeys(uses))     # one input may feed two cards
+        saved = next((item for item in material.items("parameters") if item.text("id") == "blend"), None)
+        if saved is not None and saved.text("value") == "additive":
+            return
+        if all(edge in uses for edge in outgoing):
+            if saved is not None:
+                self.replace(saved.get("value"), "additive")
+            elif material.get("parameters") is not None:
+                self.append(material.get("parameters"), [parameter("blend", "string", "additive")])
+            elif "parameters" in material.data:
+                self.replace(material.data["parameters"], [parameter("blend", "string", "additive")])
+            else:
+                end = material.data["id"].end
+                self.edits.append((end, end, ', "Parameters": ' + self.write([parameter("blend", "string", "additive")], end)))
+            return
+        # Something else uses the material too and keeps its look: these cards get a copy.
+        copy = json.loads(self.text[material.start:material.end])
+        names = {name.lower(): name for name in copy}
+        copy[names.get("parameters", "Parameters")] = [item for item in copy.get(names.get("parameters"), None) or []
+            if {key.lower(): value for key, value in item.items()}.get("id") != "blend"] + [parameter("blend", "string", "additive")]
+        copy[names["name"]] += " (additive)"
+        copy[names["y"]] = copy[names["y"]] + 260 if "y" in names else 0
+        identities = {}
+
+        def collect(node):
+            identities[guid(node.text("id"))] = own_id("copy", node.text("id"))
+            for inner in node.get("childGraph").items("nodes") if node.get("childGraph") is not None else []:
+                collect(inner)
+
+        def renamed(data):
+            if isinstance(data, dict):
+                return {name: identities.get(guid(value), value) if name.lower() in ("id", "sourcenodeid", "targetnodeid") and
+                        isinstance(value, str) and GUID.match(value) else port(value) if name.lower() == "targetportid" else renamed(value)
+                        for name, value in data.items()}
+            return [renamed(value) for value in data] if isinstance(data, list) else data
+
+        def port(name):
+            match = WIRE.match(name) if isinstance(name, str) else None
+            return f"stage_{uuid.UUID(identities[guid(match.group(1))]).hex}_p{match.group(2)}" if match and guid(match.group(1)) in identities else name
+        collect(material)
+        added_nodes.append(renamed(copy))
+        for edge in incoming:
+            added_edges.append(renamed(json.loads(self.text[edge.start:edge.end])))
+        for edge in uses:
+            # The card's own wire; a reroute on the way may lead to others.
+            self.replace(edge.get("sourceNodeId"), identities[guid(material.text("id"))])
+            if edge.get("sourcePortId") is not None:
+                self.replace(edge.get("sourcePortId"), "value")
+
+    def unwired(self, child, card, owner, pin, added_nodes, added_edges, plain):
+        """A card that drew the built-in square additively: a plain white additive Procedural Material does the same."""
+        values = {item.text("id"): item for item in (card.items("parameters") if card is not None else [])}
+        distance, start, length = (values[name].get("value").data if name in values and values[name].get("value") is not None else 0
+                                   for name in ("softDistance", "cameraFadeStart", "cameraFadeLength"))
+        if distance or length:
+            for name in ("softDistance", "cameraFadeStart", "cameraFadeLength"):
+                if name in values:
+                    self.replace(values[name].get("value"), 0)
+        seed = card.text("id") if card is not None else pin
+        if pin is None:
+            pin = own_id("pin", card.text("id"))
+            self.append(child.get("nodes"), [new_node(pin, "CpuParticleInputMaterial", "Particle Input Material", "Material", [])])
+            self.append(child.get("connections"), [{"SourceNodeId": pin, "TargetNodeId": guid(card.text("id")),
+                                                    "TargetPortId": "material", "SourcePortId": "value"}])
+        fades = (distance, start if length else 0, length)
+        if fades not in plain:
+            identity = plain[fades] = own_id("plain", seed)
+            operations, output = [{"id": SHARED + "31", "kind": 1, "values": [1] * 4 + [0] * 8}], 1
+            for kind, numbers in ((48, [distance]), (49, [start, length])) if distance or length else ():
+                if not numbers[-1]:
+                    continue
+                operations.append({"id": SHARED + f"{kind}", "kind": kind, "values": numbers + [0] * (12 - len(numbers))})
+                operations.append({"id": SHARED + f"{kind + 10}", "kind": 29, "inputA": output, "inputB": len(operations), "values": [0] * 12})
+                output = len(operations)
+            node = new_node(identity, "ProceduralMaterial", "Plain additive material", "Material", [parameter("blend", "string", "additive")])
+            node["ChildGraph"] = graph_of({"operations": operations, "outputRegister": output}, identity, set())
+            node["X"], node["Y"] = -320, 260 * len(plain)
+            added_nodes.append(node)
+        added_edges.append({"SourceNodeId": plain[fades], "TargetNodeId": owner, "TargetPortId": "cpu:" + pin, "SourcePortId": "value"})
+
+    def remove(self, values, gone):
+        items = values.data
+        kept = [item for item in items if item not in gone]
+        if not kept:
+            self.replace(values, [])
+            return
+        for index, item in enumerate(items):
+            if item not in gone:
+                continue
+            after = items[index + 1].start if index + 1 < len(items) else None
+            self.edits.append((item.start, after, "") if after is not None else (items[index - 1].end, item.end, ""))
+
+    def append(self, values, new):
+        if not new:
+            return
+        if not values.data:
+            self.replace(values, new)
+            return
+        last = values.data[-1]
+        line = self.text[self.text.rfind("\n", 0, last.start) + 1:last.start]
+        separator = "," + (self.newline + line if "\n" in self.text and not line.strip() else "")
+        self.edits.append((last.end, last.end, "".join(separator + self.write(item, last.start) for item in new)))
+
+
+def own_id(purpose, text):
+    """A new node id that is the same in every step of the edit history."""
+    return str(uuid.UUID(bytes=hashlib.sha256(f"LiberaFx.Blending.v1:{purpose}:{guid(text)}".encode()).digest()[:16]))
+
+
+def new_node(identity, kind, name, port_type, parameters):
+    return {"Id": identity, "Kind": kind, "Name": name, "X": 0, "Y": 0, "PortType": port_type, "PortCategory": "Parameter",
+            "Curve": None, "ChildGraph": None, "Parameters": parameters, "GroupAsset": None, "IsPolymorphic": False,
+            "GroupOverrides": None, "SignalKeys": None}
+
+
 def convert(data, drop_history=False):
-    """The new bytes and the number of converted nodes."""
+    """The new bytes, the number of converted nodes and what is left to do by hand."""
     start = len(BOM) if data.startswith(BOM) else 0
     try:
         text = data[start:].decode("utf-8")
@@ -487,9 +712,11 @@ def convert(data, drop_history=False):
         raise Refused(f"not a JSON file: {problem}")
     try:
         text, count = Converter(text, drop_history).run()
+        blending = Blending(text, drop_history)
+        text, cards = blending.run()
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as problem:
-        raise Refused(f"a Procedural Texture, Material or Model is not in the saved form: {problem!r}")
-    return data[:start] + text.encode("utf-8"), count
+        raise Refused(f"a node is not in the saved form: {problem!r}")
+    return data[:start] + text.encode("utf-8"), count + cards, list(dict.fromkeys(blending.notes))
 
 
 def files(paths):
@@ -513,19 +740,21 @@ def main():
     for file in files(options.paths):
         total += 1
         try:
-            result, count = convert(file.read_bytes(), options.drop_history)
+            result, count, notes = convert(file.read_bytes(), options.drop_history)
             if count:
-                results.append((file, result, count))
+                results.append((file, result, count, notes))
         except Refused as problem:
             refused += 1
             print(f"{file}: {problem}", file=sys.stderr)
-    for file, _, count in results:
+    for file, _, count, notes in results:
         print(f"{file}: {count} nodes")
+        for note in notes:
+            print(f"    {note}")
     if refused:
         print(f"{refused} of {total} files refused; nothing was written.", file=sys.stderr)
         return 1
     if not options.dry_run:
-        for file, result, _ in results:
+        for file, result, *_ in results:
             temporary = file.with_name(file.name + ".converting")
             with open(temporary, "xb") as stream:
                 stream.write(result)

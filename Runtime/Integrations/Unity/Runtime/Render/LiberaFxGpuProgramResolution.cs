@@ -79,7 +79,7 @@ namespace LiberaFx.Unity
             else if (!isModel)
             {
                 sizeScale = (float)renderer.sizeScale;
-                spriteMaterial = ResolveSpriteMaterial(payload.String(NativeDescriptions.StringRendererMaterial, index, 0), false,
+                spriteMaterial = ResolveSpriteMaterial(payload.String(NativeDescriptions.StringRendererMaterial, index, 0),
                     proceduralMaterial, materials, textures, inputs, "GPU Renderer " + nodeId,
                     new Vector3((float)renderer.softDistance, (float)renderer.cameraFadeStart, (float)renderer.cameraFadeLength));
                 if ((renderer.flags & NativeDescriptions.RendererHasSpriteAnimation) != 0)
@@ -311,7 +311,6 @@ namespace LiberaFx.Unity
                 crossRibbon = (info.flags & NativeDescriptions.TopologyCrossRibbon) != 0,
                 loop = (info.flags & NativeDescriptions.TopologyLoop) != 0,
                 direct = (info.flags & NativeDescriptions.TopologyDirect) != 0,
-                additive = (info.flags & NativeDescriptions.TopologyAdditive) != 0,
                 publishOnly = (info.flags & NativeDescriptions.TopologyPublishOnly) != 0,
                 links = (info.flags & NativeDescriptions.TopologyLinks) == 0 ? 0u : (info.flags & NativeDescriptions.TopologyLinksBend) != 0 ? 2u : 1u,
                 DrawRowBytes = (info.flags & NativeDescriptions.TopologyHasDrawMatrix) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,

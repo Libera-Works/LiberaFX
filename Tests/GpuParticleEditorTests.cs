@@ -408,10 +408,10 @@ internal static class GpuParticleEditorTests
                 { Kind: GpuSpawnShapeKind.Sphere, Radius: 2.5, HalfExtents: [1, 1, 1] },
             "Redo restores the authored GPU Spawn shape and parameters");
         history.Undo();
-        vm.Edit(new() { Action = "renderer", NodeId = render.Id, Material = "builtin:default-sprite-additive", SizeScale = 120 });
+        vm.Edit(new() { Action = "renderer", NodeId = render.Id, Material = "builtin:default-sprite-alpha", SizeScale = 120 });
         var rendererDelivery = GpuProgramDeliveryService.Create(new([graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id)], []), 76).Single();
         Check(rendererDelivery.RendererBindingsVersion == LiberaFx.Models.FormatVersions.GpuRendererBindings &&
-            rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:sprite", Material: "builtin:default-sprite-additive", SizeScale: 120,
+            rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:sprite", Material: "builtin:default-sprite-alpha", SizeScale: 120,
                 RenderGraph: { Stride: 15, Outputs.Count: 5 } },
             "Authored GPU material and draw size reach live/export renderer bindings with the compiled Render Graph");
         Check(rendererDelivery.RendererBindings.Single().SoftParticles is null, "A GPU sprite has no soft particles by default");

@@ -194,15 +194,14 @@ public static partial class CpuParticleCompilation
                 RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
             Guid? proceduralTexture = null;
 
-            var blend = OptionalParam("blendMode") is { ValueKind: JsonValueKind.String } bm ? bm.GetString() : "Alpha";
             var scale = OptionalParam("drawScale") is { ValueKind: JsonValueKind.Number } ds ? ds.GetDouble() : 1.0;
-            if (blend is not ("Alpha" or "Additive") || scale <= 0)
+            if (scale <= 0)
             {
-                throw new InvalidDataException("CPU Sprite Renderer needs Alpha/Additive blend and positive draw scale.");
+                throw new InvalidDataException("CPU Sprite Renderer needs a positive draw scale.");
             }
             // The quad's look is its material only (sprite-materials.md): a Procedural Material, an Engine
-            // Material, or the built-in soft dot of the blend mode. The flipbook plays in the material.
-            var path = SpriteMaterial.Resolve(proceduralMaterial is not null, engineMaterialNode is not null, blend!);
+            // Material, or the built-in plain square, blended as alpha. The flipbook plays in the material.
+            var path = SpriteMaterial.Resolve(proceduralMaterial is not null, engineMaterialNode is not null);
             var spriteAnimation = ParticleSpriteAnimation.Compile(
                 SpriteAnimationData.Deserialize(OptionalParam("spriteData") ?? default),
                 SpriteCompositionData.Deserialize(OptionalParam("compositionData") ?? default));
@@ -214,7 +213,7 @@ public static partial class CpuParticleCompilation
             ViewDependenceRules.RequireGpu("Sprite Renderer", draw.Name, ViewDependenceRules.Of(renderGraph.Inputs, ParticleSort.Resolve(draw)),
                 gpuRenderGraph is null ? gpuRenderFallback ?? NoGpuForm : null);
             return (object)new CpuParticleDrawDescriptor(
-                system.Id, path, blend, scale, Convert.ToBase64String(renderGraph.Binary), rows,
+                system.Id, path, scale, Convert.ToBase64String(renderGraph.Binary), rows,
                 spriteAnimation,
                 proceduralTexture,
                 proceduralMaterial,
@@ -415,7 +414,6 @@ public static partial class CpuParticleCompilation
     private sealed record CpuParticleDrawDescriptor(
         [property: JsonPropertyName("nodeId")] Guid NodeId,
         [property: JsonPropertyName("material")] string Material,
-        [property: JsonPropertyName("blendMode")] string BlendMode,
         [property: JsonPropertyName("drawScale")] double DrawScale,
         [property: JsonPropertyName("renderGraph")] string RenderGraph,
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,

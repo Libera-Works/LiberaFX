@@ -44,13 +44,12 @@ using namespace godot;
 using namespace gpu_detail;
 using liberafx::gpu::Fluid2DSettings;
 
-auto makeParticleMaterialShader(bool additive, bool selectedImage) -> Ref<Shader>
+auto makeParticleMaterialShader(bool selectedImage) -> Ref<Shader>
 {
     auto shader = Ref<Shader>{};
     shader.instantiate();
     shader->set_code(String("shader_type spatial;\n"
-        "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform, ") +
-        (additive ? "blend_add;\n" : "blend_mix;\n") +
+        "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform, blend_mix;\n") +
         (selectedImage ? "#define LIBERA_GPU_SELECTED_IMAGE 1\n" : "") +
         kLbParticleCustomSource + procedural_shader::kLbMaterial + kLbParticleSpriteSource +
         liberafx::gpu::shaders::kLbParticleSprite + kLbBillboardSource);

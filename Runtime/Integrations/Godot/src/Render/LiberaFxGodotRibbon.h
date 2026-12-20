@@ -26,6 +26,10 @@
 
 namespace liberafx::godot_adapter {
 
+// #342: Core winds a ribbon's triangles the other way round from Godot's front, so a one-sided material would cull it: where
+// to read corner `index` of the triangle list.
+constexpr std::uint32_t godotCorner(std::uint32_t index) noexcept { return index % 3 == 0 ? index : index % 3 == 1 ? index + 1 : index - 1; }
+
 // All methods and destruction must run on Godot's owner thread.
 class RibbonRenderer final {
 public:

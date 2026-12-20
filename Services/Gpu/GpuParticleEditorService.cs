@@ -23,8 +23,8 @@ public sealed record GpuTextDraft(string Text, List<GpuDiagnostic> Diagnostics);
 /// </summary>
 public enum GpuSpriteRenderer { Sprite, Model, Metaball, Decal }
 /// <summary>
-/// Per sprite step settings. Material is the built-in sprite material used when the GPU Particle has no
-/// material wired (default-sprite-alpha / additive). Sprite data animates the quad through the material.
+/// Per sprite step settings. Material is the built-in material without a wired one: always default-sprite-alpha on a
+/// sprite step (#342, only a wired material adds), a fluid material on a fluid. Sprite data animates the quad through the material.
 /// </summary>
 public sealed record GpuRendererSettings(string Material = "builtin:default-sprite-alpha", double SizeScale = 1,
     SpriteAnimationData? SpriteAnimation = null, SpriteCompositionData? SpriteComposition = null,
@@ -315,7 +315,7 @@ public static class GpuParticleEditorService
                 state.ResourceAssetPaths.Count > 64 || state.ResourceAssetPaths.Any(r => r.Value is null || r.Value.Length > 4096) ||
                 state.RendererSettings.Count > 128 || state.RendererSettings.Any(r =>
                     r.Value is null || r.Key.Length > 128 ||
-                    r.Value.Material is not ("builtin:default-sprite-alpha" or "builtin:default-sprite-additive") ||
+                    r.Value.Material != "builtin:default-sprite-alpha" ||
                     !double.IsFinite(r.Value.SizeScale) || r.Value.SizeScale is <= 0 or > 10000 ||
                     !Enum.IsDefined(r.Value.Renderer)))
                 return false;

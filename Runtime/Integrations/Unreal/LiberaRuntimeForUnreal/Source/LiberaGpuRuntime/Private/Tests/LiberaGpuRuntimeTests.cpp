@@ -658,7 +658,7 @@ bool FLiberaGpuBillboardReadbackTest::RunTest(const FString& parameters)
             draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
             AddLiberaGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 32, 32), 1,
                 GMaxRHIFeatureLevel, TEXT("LiberaGpu.TestBillboards"),
-                ELiberaGpuBillboardBlend::Alpha, LiberaGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), 1, drawTransform));
+                LiberaGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), 1, drawTransform));
             AddEnqueueCopyPass(graph, &readback, target);
             graph.Execute();
             if (!WaitForLiberaGpuReadback(commandList, readback))
@@ -929,11 +929,10 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         FMath::IsNearlyEqual(first.VelocityLifetime.Y, 1.038f, 0.0001f) &&
         FMath::IsNearlyEqual(first.PositionAge.Y, 0.2076f, 0.0001f) &&
         FMath::IsNearlyEqual(first.PositionAge.W, 0.2f, 0.0001f) && first.SeedAlive.Y == 1);
-    int32 litPixels[3]{};
-    int32 centerGreen[2]{};
-    ENQUEUE_RENDER_COMMAND(LiberaGpuStarterFramebuffer)([state, &litPixels, &centerGreen](FRHICommandListImmediate& commandList)
+    int32 litPixels[2]{};
+    ENQUEUE_RENDER_COMMAND(LiberaGpuStarterFramebuffer)([state, &litPixels](FRHICommandListImmediate& commandList)
     {
-        auto render = [&commandList, state](int32& lit, int32* green, ELiberaGpuBillboardBlend blend, float sizeScale)
+        auto render = [&commandList, state](int32& lit, float sizeScale)
         {
             FRHIGPUTextureReadback readback(TEXT("LiberaGpu.AuthoredStarterFramebuffer"));
             FRDGBuilder graph(commandList);
@@ -954,7 +953,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
             draw->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear>::GetRHI();
             draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
             AddLiberaGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 128, 128), state->Capacity,
-                GMaxRHIFeatureLevel, TEXT("LiberaGpu.TestStarter"), blend,
+                GMaxRHIFeatureLevel, TEXT("LiberaGpu.TestStarter"),
                 LiberaGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 0, 1), sizeScale));
             AddEnqueueCopyPass(graph, &readback, target);
             graph.Execute();
@@ -971,20 +970,15 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
                         auto pixel = pixels + (y * pitch + x) * 4;
                         if (pixel[0] > 16 || pixel[1] > 16 || pixel[2] > 16) ++lit;
                     }
-                if (green) *green = pixels[(64 * pitch + 64) * 4 + 1];
             }
             readback.Unlock();
         };
-        render(litPixels[0], nullptr, state->Flow.Last().BillboardBlend, state->Flow.Last().SizeScale);
-        render(litPixels[1], nullptr, state->Flow.Last().BillboardBlend, 1);
-        render(litPixels[2], &centerGreen[0], ELiberaGpuBillboardBlend::Alpha, 100);
-        render(litPixels[2], &centerGreen[1], ELiberaGpuBillboardBlend::Additive, 100);
+        render(litPixels[0], state->Flow.Last().SizeScale);
+        render(litPixels[1], 1);
     });
     FlushRenderingCommands();
     TestTrue(TEXT("Explicit white/default Size0.1 renders visible pixels at a realistic camera distance"), litPixels[0] >= 16);
     TestTrue(TEXT("Explicit renderer sizeScale fixes the centimeter subpixel starter"), litPixels[0] > litPixels[1]);
-    TestTrue(TEXT("Additive and alpha material presets actually produce different framebuffer colors"),
-        centerGreen[1] > centerGreen[0] + 30);
     runtime->Pause();
     auto paused = first;
     runtime->Tick(0.25f);
@@ -1000,10 +994,10 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     FString editedBundle;
     if (FFileHelper::LoadFileToString(editedBundle, *LiberaGpuFixturePath(TEXT("white-emitter.lfxgpu"))))
     {
-        editedBundle = editedBundle.Replace(TEXT("builtin:default-sprite-additive"), TEXT("builtin:default-sprite-alpha"));
-        auto alphaAsset = ULiberaGpuEffectAsset::CreateInMemory(actor, editedBundle, error);
-        TestTrue(TEXT("Accepted material edit can replace the GPU runtime effect"), alphaAsset && runtime->SetEffect(alphaAsset));
-        TestTrue(TEXT("Material edit starts a fresh renderer snapshot"), runtime->Play() && runtime->State != state);
+        editedBundle = editedBundle.Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":50"));
+        auto smallerAsset = ULiberaGpuEffectAsset::CreateInMemory(actor, editedBundle, error);
+        TestTrue(TEXT("Accepted renderer edit can replace the GPU runtime effect"), smallerAsset && runtime->SetEffect(smallerAsset));
+        TestTrue(TEXT("Renderer edit starts a fresh renderer snapshot"), runtime->Play() && runtime->State != state);
         TestEqual(TEXT("Effect replacement closes the old scope independently of retained physical resources"),
             consumerResources->ScopeEpoch->value(), std::uint64_t{0});
         TestTrue(TEXT("Effect replacement allocates a different scope token"),
@@ -1011,10 +1005,9 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         TestTrue(TEXT("Replacement owns a separate particle payload"),
             runtime->State && &runtime->State->ParticleResources.Get() != consumerResources.Get());
         if (runtime->State)
-            TestEqual(TEXT("Replacement actually selects alpha instead of additive"),
-                runtime->State->Flow.Last().BillboardBlend, ELiberaGpuBillboardBlend::Alpha);
+            TestEqual(TEXT("The replacement's own size scale is used"), runtime->State->Flow.Last().SizeScale, 50.f);
     }
-    else AddError(TEXT("Missing starter fixture for material replacement test."));
+    else AddError(TEXT("Missing starter fixture for the replacement test."));
     state.Reset();
     FlushRenderingCommands();
     TestFalse(TEXT("Replacing the effect releases the previous render state"), previousState.IsValid());
@@ -1079,7 +1072,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
                 draw->PS.BillboardSampler = TStaticSamplerState<SF_Point>::GetRHI();
                 draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
                 AddLiberaGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 4, 4), selectedState->Capacity,
-                    GMaxRHIFeatureLevel, TEXT("LiberaGpu.SelectedConsumer"), ELiberaGpuBillboardBlend::Alpha,
+                    GMaxRHIFeatureLevel, TEXT("LiberaGpu.SelectedConsumer"),
                     LiberaGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), 1), nullptr, 1, false, lease);
                 TRefCountPtr<IPooledRenderTarget> retainedTarget;
                 graph.QueueTextureExtraction(target, &retainedTarget);

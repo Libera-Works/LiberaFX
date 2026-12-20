@@ -15,7 +15,7 @@ bool FLiberaMetaballRealRhiTest::RunTest(const FString&)
         return false;
     }
     auto error = FString{};
-    if (!LiberaProceduralMaterial::Resolve(false, true, error, false) ||
+    if (!LiberaProceduralMaterial::Resolve(liberafx::procedural_adapter::Blend::Alpha, true, error, false) ||
         !WaitForShaderCompilation(*this, TEXT("Metaball surface"), 600.0))
     {
         AddError(error);

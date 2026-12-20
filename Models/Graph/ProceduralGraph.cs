@@ -39,6 +39,7 @@ public static class ProceduralGraph
         {
             if (graph.Nodes[i] is not { } node) continue;
             var completed = node;
+            RejectRendererBlend(node);
             if (IsOwner(node.Kind))
             {
                 RejectRecipe(node.Name, node.Parameters);
@@ -51,6 +52,22 @@ public static class ProceduralGraph
             nodes[i] = completed;
         }
         return nodes is null ? graph : graph with { Nodes = nodes };
+    }
+
+    /// <summary>#342: only a material decides how it blends. An older preview kept a choice on the renderer cards.</summary>
+    private static void RejectRendererBlend(GraphNodeSnapshot node)
+    {
+        var old = CpuParticleSchema.Name(node.Kind) switch
+        {
+            "GpuParticleRibbonRenderer" => node.Parameters?.Any(parameter => parameter?.Id == "additive") == true,
+            "GpuParticle" => node.Parameters?.Any(parameter => parameter?.Type == "gpuState" &&
+                parameter.Value.GetRawText().Contains("builtin:default-sprite-additive", StringComparison.Ordinal)) == true,
+            "CpuParticleSpriteDraw" => node.Parameters?.Any(parameter => parameter?.Id == "blendMode") == true,
+            _ => false
+        };
+        if (old)
+            throw new InvalidDataException($"'{node.Name}' was saved by an older preview, which kept Alpha or Additive on the renderer. " +
+                "Convert the file once with Tools/Convert-ProceduralGraphs.py.");
     }
 
     internal static void RejectRecipe(string name, IReadOnlyList<NodeParameterSnapshot>? parameters)

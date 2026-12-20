@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 namespace LiberaFx.Unity
 {
     // A sprite's material (docs/design/sprite-materials.md): a sprite is a model renderer drawing the
-    // built-in unit quad (corners at +-0.5, normal +z) by procedural instancing. Its look is its material
+    // built-in unit quad (corners at +-0.5, normal -z) by procedural instancing. Its look is its material
     // only: the built-in default sprite material of the blend mode (Resources/LiberaSprite.shader, texture
     // parameter "Texture" = _MainTex, white when unbound), a Procedural Material (the same shader running
     // the pixel program) or an Engine Material, whose shader includes LiberaSprite.hlsl
@@ -115,16 +115,14 @@ namespace LiberaFx.Unity
         // A sprite's material choice, read the same way for CPU and GPU
         // (rendererBindingsVersion 1) sprites.
         // soft: #219 the built-in default material's soft distance, camera fade start and length (Core checked them).
-        private LiberaFxPreparedSpriteMaterial ResolveSpriteMaterial(string material, bool additive, string proceduralMaterial,
+        private LiberaFxPreparedSpriteMaterial ResolveSpriteMaterial(string material, string proceduralMaterial,
             LiberaFxRenderMaterialPayload[] slots, LiberaFxRenderTexturePayload[] textures, LiberaFxRenderInputPayload[] inputs, string context,
             Vector3 soft = default)
         {
-            var prepared = new LiberaFxPreparedSpriteMaterial { additive = additive };
+            var prepared = new LiberaFxPreparedSpriteMaterial();
             switch (material)
             {
                 case LiberaFxPreparedSpriteMaterial.DefaultAlpha:
-                case LiberaFxPreparedSpriteMaterial.DefaultAdditive:
-                    prepared.additive = material == LiberaFxPreparedSpriteMaterial.DefaultAdditive;
                     prepared.softDistance = (float)soft.x;
                     prepared.cameraFadeStart = (float)soft.y;
                     prepared.cameraFadeLength = (float)soft.z;

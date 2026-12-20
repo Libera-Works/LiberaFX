@@ -1,5 +1,5 @@
 root
-  draw 0 sprite node=3ccfe80e target=0 group=0 order=0 blend=1 bounds=0
+  draw 0 sprite node=3ccfe80e target=0 group=0 order=0 bounds=0
   procedural 0 texture node=53ae5109 resolution=256 inputs=9 constant=1 identity=229 bytes=540672
   procedural 1 material node=508e0892 resolution=256 inputs=3 constant=1 identity=334 bytes=540672 texture0=53ae5109
   gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0

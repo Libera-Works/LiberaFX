@@ -85,7 +85,7 @@ uint32 FLiberaGpuMetaballSurface::GetMaxVertices() const
 }
 
 void FLiberaGpuMetaballSurface::Draw(const FPrimitiveSceneProxy& proxy, const FMaterialRenderProxy* material,
-    int32 viewIndex, FMeshElementCollector& collector) const
+    int32 viewIndex, FMeshElementCollector& collector, bool turned) const
 {
     if (!State->bReady || !State->Args.IsValid() || !material) return;
     auto& mesh = collector.AllocateMesh();
@@ -105,7 +105,7 @@ void FLiberaGpuMetaballSurface::Draw(const FPrimitiveSceneProxy& proxy, const FM
     proxy.BuildUniformShaderParameters(builder);
     uniform.Set(collector.GetRHICommandList(), builder);
     element.PrimitiveUniformBufferResource = &uniform.UniformBuffer;
-    mesh.ReverseCulling = proxy.IsLocalToWorldDeterminantNegative();
+    mesh.ReverseCulling = proxy.IsLocalToWorldDeterminantNegative() != turned;
     mesh.Type = PT_TriangleList;
     mesh.DepthPriorityGroup = SDPG_World;
     mesh.bCanApplyViewModeOverrides = false;

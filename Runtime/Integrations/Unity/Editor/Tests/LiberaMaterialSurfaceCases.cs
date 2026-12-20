@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #342: only the material decides how a draw blends. Every renderer (CPU, GPU and Direct Draw; sprite, model, metaball
+    /// and ribbon) draws green with an opaque, a masked, an alpha and an additive Engine Material, and with an alpha and an additive
+    /// Procedural Material, between a blue backdrop and a red plane that adds its colour after everything else. Opaque and
+    /// masked hide the plane (they write depth), the others show it through; a one-sided model is one layer, a two-sided two. A
+    /// sprite lit from the camera's side is green, one lit from behind is black: its lit side faces the camera. The
+    /// fixtures are the surface-* packages (Tests/MaterialParameterFixtures.Surfaces.cs). Under the built-in pipeline and URP.
+    /// </summary>
+    public static partial class LiberaMaterialParameterVerification
+    {
+        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, LitFront, LitBehind }
+        private const int SurfaceFrame = 90;
+        private static readonly Color backdrop = new Color(0, 0, .5f, 1), late = new Color(.25f, 0, 0, 1);
+
+        private static IEnumerable<Case> SurfaceCases()
+        {
+            foreach (var urp in new[] { false, true })
+                foreach (var renderer in new[] { "cpu-sprite", "cpu-model", "cpu-metaball", "gpu-sprite", "gpu-model", "gpu-metaball", "gpu-ribbon",
+                    "direct-sprite", "direct-model", "direct-metaball", "direct-ribbon" })
+                    foreach (Surface surface in Enum.GetValues(typeof(Surface)))
+                    {
+                        if (surface == Surface.None || surface >= Surface.LitFront && !renderer.EndsWith("sprite", StringComparison.Ordinal) ||
+                            surface == Surface.AlphaTwoSided && !renderer.EndsWith("model", StringComparison.Ordinal) ||
+                            surface == Surface.OpaqueOneSided && (renderer.EndsWith("model", StringComparison.Ordinal) || renderer.EndsWith("metaball", StringComparison.Ordinal))) continue;
+                        yield return new Case
+                        {
+                            name = (urp ? "URP, " : "") + renderer + ", " + surface, surface = surface, urp = urp,
+                            package = "surface-" + renderer + (surface == Surface.ProceduralAlpha ? "-alpha" : surface == Surface.ProceduralAdditive ? "-additive" : ""),
+                            shader = renderer.EndsWith("sprite", StringComparison.Ordinal) ? "Sprite" : renderer == "gpu-model" ? "Instances" : "Mesh"
+                        };
+                    }
+        }
+
+        private static string SurfaceShader(string name) => "Hidden/LiberaFxCheck/Surface " + name;
+
+        private static void WriteSurfaceShaders()
+        {
+            var root = AssetDatabase.FindAssets("LiberaGpuModel").Select(AssetDatabase.GUIDToAssetPath)
+                .First(path => path.EndsWith("/Runtime/LiberaGpuModel.hlsl", StringComparison.Ordinal)).Replace("/LiberaGpuModel.hlsl", "");
+            foreach (var (name, include, setup) in new[] { ("Sprite", "LiberaSprite.hlsl", "LiberaSpriteSetup"),
+                ("Instances", "LiberaGpuModel.hlsl", "LiberaGpuModelSetup"), ("Mesh", null, null) })
+                File.WriteAllText(Folder + "/Surface" + name + ".shader", @"Shader """ + SurfaceShader(name) + @""" {
+Properties { _Shown("""", Vector) = (0, 0.5, 0, 0.5) _Source("""", Float) = 1 _Target("""", Float) = 0 _Write("""", Float) = 1 _Sides("""", Float) = 2 _Holes("""", Float) = 0 _Closed("""", Float) = 0 _Light("""", Vector) = (0, 0, 0, 0) }
+SubShader { Pass { Blend [_Source] [_Target] ZWrite [_Write] Cull [_Sides] CGPROGRAM
+#pragma target 4.5
+#pragma vertex vert
+#pragma fragment frag
+" + (include == null ? "" : "#pragma multi_compile_instancing\n#pragma instancing_options procedural:" + setup + "\n") + @"#include ""UnityCG.cginc""
+" + (include == null ? "" : "#include \"" + root + "/" + include + "\"\n") + @"float4 _Shown;
+float _Holes;
+float _Closed;
+float4 _Light;
+struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+struct v2f { float4 position : SV_POSITION; float away : TEXCOORD0; float light : TEXCOORD1; };
+v2f vert(appdata v)
+{
+    UNITY_SETUP_INSTANCE_ID(v);
+    v2f o;
+    o.position = UnityObjectToClipPos(v.vertex);
+    float3 normal = normalize(mul((float3x3)unity_ObjectToWorld, v.normal));
+    o.away = dot(normal, -UNITY_MATRIX_V[2].xyz);
+    o.light = _Light.w > 0.5 ? saturate(dot(normal, _Light.xyz)) : 1; // a one-sided lit material's diffuse light
+    return o;
+}
+float4 frag(v2f i) : SV_Target
+{
+    float4 position = i.position;
+    if (_Closed > 0.5 && i.away > 0.05) return 1; // the inside of a closed shape
+    if (_Holes > 0.5) clip(frac(position.x / 16) - 0.5);
+    return float4(_Shown.rgb * i.light, _Shown.a);
+}
+ENDCG } } }
+");
+        }
+
+        private static Material SurfaceMaterial(string shader, Color color, BlendMode source, BlendMode destination, bool write, int queue, CullMode sides)
+        {
+            var material = new Material(Shader.Find(SurfaceShader(shader))) { renderQueue = queue };
+            material.SetVector("_Shown", color);
+            material.SetFloat("_Source", (float)source);
+            material.SetFloat("_Target", (float)destination);
+            material.SetFloat("_Write", write ? 1 : 0);
+            material.SetFloat("_Sides", (float)sides);
+            owned.Add(material);
+            return material;
+        }
+
+        private static void Plane(float z, Material material)
+        {
+            var plane = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            plane.transform.position = new Vector3(0, 3, z);
+            plane.transform.localScale = Vector3.one * 20;
+            plane.GetComponent<MeshRenderer>().sharedMaterial = material;
+            effects.Add(plane);
+        }
+
+        private static void BeginSurface(Case item)
+        {
+            Plane(5, SurfaceMaterial("Mesh", backdrop, BlendMode.One, BlendMode.Zero, true, (int)RenderQueue.Background, CullMode.Off));
+            Plane(4, SurfaceMaterial("Mesh", late, BlendMode.One, BlendMode.One, false, (int)RenderQueue.Transparent + 100, CullMode.Off));
+            var closed = item.package.Contains("model") || item.package.Contains("metaball");
+            var sides = item.surface == Surface.OpaqueOneSided || item.surface >= Surface.LitFront || closed && item.surface != Surface.AlphaTwoSided ? CullMode.Back : CullMode.Off;
+            var green = new Color(0, .5f, 0, .5f);
+            var material = item.surface == Surface.Opaque || item.surface == Surface.OpaqueOneSided || item.surface >= Surface.LitFront ? SurfaceMaterial(item.shader, green, BlendMode.One, BlendMode.Zero, true, (int)RenderQueue.Geometry, sides)
+                : item.surface == Surface.Masked ? SurfaceMaterial(item.shader, green, BlendMode.One, BlendMode.Zero, true, (int)RenderQueue.AlphaTest, sides)
+                : item.surface == Surface.Additive ? SurfaceMaterial(item.shader, green, BlendMode.One, BlendMode.One, false, (int)RenderQueue.Transparent, sides)
+                : SurfaceMaterial(item.shader, green, BlendMode.SrcAlpha, BlendMode.OneMinusSrcAlpha, false, (int)RenderQueue.Transparent, sides);
+            material.SetFloat("_Closed", sides == CullMode.Back && closed ? 1 : 0);
+            if (item.surface >= Surface.LitFront)
+            {
+                var light = camera.transform.forward * (item.surface == Surface.LitFront ? -1 : 1);
+                material.SetVector("_Light", new Vector4(light.x, light.y, light.z, 1));
+            }
+            material.SetFloat("_Holes", item.surface == Surface.Masked ? 1 : 0);
+            var bindings = Bindings(item.package, Cube(false), material);
+            start = index => Play(item.package, bindings, new Vector3(places[index], 0, 0));
+            start(0);
+        }
+
+        // Every pixel is the two planes, or green the way its material blends.
+        private static void VerifySurface(Case item)
+        {
+            var around = backdrop + late;
+            Vector3 expected;
+            switch (item.surface)
+            {
+                case Surface.Opaque:
+                case Surface.OpaqueOneSided:
+                case Surface.LitFront:
+                case Surface.Masked: expected = new Vector3(0, .5f, 0); break;
+                case Surface.LitBehind: expected = Vector3.zero; break;
+                case Surface.Additive: expected = new Vector3(.25f, .5f, .5f); break;
+                case Surface.AlphaTwoSided: expected = new Vector3(.25f, .375f, .125f); break;
+                case Surface.ProceduralAdditive: expected = new Vector3(.25f, .25f, .5f); break; // opacity 0.5
+                default: expected = new Vector3(.25f, .25f, .25f); break;
+            }
+            camera.Render();
+            var previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var image = new Texture2D(Size, Size, TextureFormat.RGBAFloat, false, true);
+            image.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+            image.Apply();
+            RenderTexture.active = previous;
+            var pixels = image.GetPixels();
+            Object.DestroyImmediate(image);
+            int drawn = 0, wrong = 0;
+            string first = null;
+            for (var index = 0; index < pixels.Length; ++index)
+            {
+                var color = pixels[index];
+                if (Near(color, around.r, around.g, around.b)) continue;
+                ++drawn;
+                var hole = item.surface == Surface.Masked && index % Size % 16 < 8;
+                if (!hole && Near(color, expected.x, expected.y, expected.z)) continue;
+                ++wrong;
+                first ??= "at " + index % Size + ", " + index / Size + " " + color.ToString("F3");
+            }
+            report += item.name + ": " + drawn + " pixels, " + wrong + " wrong " + first + "\n";
+            Check(drawn > 90, item.name + ": the effects draw (" + drawn + " pixels)");
+            Check(wrong == 0, item.name + ": " + wrong + " of " + drawn + " pixels do not blend as the material says " + expected.ToString("F3") + ", the first " + first);
+        }
+    }
+}

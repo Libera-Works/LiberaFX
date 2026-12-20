@@ -184,7 +184,7 @@ public static class GpuPointSetSources
     private static GpuTopologyDraw PublishDraw(Guid system, int set, TopologyLayer.ParticleRoute route) =>
         new(PublishDrawId(system, set), route.Rule, route.TrailPoints, route.MaxAge, route.MaxSegment, route.TailWidth, route.TailAlpha,
             route.MinDistance, route.Subdivisions, [route.CenterX, route.CenterY, route.CenterZ],
-            1, [1, 1, 1, 1], true, false, [0, 1, 0], 0, [1, 0, 0, 0], false, 1)
+            1, [1, 1, 1, 1], true, false, [0, 1, 0], 0, [1, 0, 0, 0], 1)
         {
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,

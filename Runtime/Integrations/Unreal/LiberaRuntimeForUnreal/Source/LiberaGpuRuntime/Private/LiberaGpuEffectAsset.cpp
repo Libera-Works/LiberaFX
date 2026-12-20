@@ -22,8 +22,6 @@ FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
     step.Kind = TEXT("RenderSprite");
     step.Id = Utf8Text(renderer.flowId);
     step.Index = INDEX_NONE;
-    step.BillboardBlend = renderer.blend == liberafx::draw::Blend::Additive ? ELiberaGpuBillboardBlend::Additive
-        : ELiberaGpuBillboardBlend::Alpha;
     step.SizeScale = static_cast<float>(renderer.sizeScale);
     step.bFrameBlend = renderer.frameBlend;
     step.SortMode = static_cast<int32>(renderer.sortMode);
@@ -109,7 +107,6 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
     draw.Up = FVector3f(source.up[0], source.up[1], source.up[2]);
     draw.UvMode = source.uvMode;
     draw.Uv = FVector4f(source.uv[0], source.uv[1], source.uv[2], source.uv[3]);
-    draw.bAdditive = source.additive;
     draw.SizeScale = source.sizeScale;
     draw.Radius = source.radius;
     draw.MaxNeighbors = source.maxNeighbors;

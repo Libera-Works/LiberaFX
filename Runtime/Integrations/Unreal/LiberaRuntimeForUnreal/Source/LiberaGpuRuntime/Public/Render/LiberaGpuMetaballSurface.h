@@ -21,9 +21,10 @@ public:
     FLiberaGpuMetaballSurface& operator=(const FLiberaGpuMetaballSurface&) = delete;
 
     uint32 GetMaxVertices() const;
-    // Render thread: one indirect mesh batch (nothing before the first compute write).
+    // Render thread: one indirect mesh batch (nothing before the first compute write). turned: the triangles are
+    // wound the other way round from Unreal.
     void Draw(const FPrimitiveSceneProxy& proxy, const FMaterialRenderProxy* material, int32 viewIndex,
-        FMeshElementCollector& collector) const;
+        FMeshElementCollector& collector, bool turned = false) const;
 
     struct FState;
     // Shared with the render commands that write it; released on the render thread.

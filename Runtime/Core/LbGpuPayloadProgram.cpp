@@ -247,14 +247,15 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
     else if (out.kind != RendererKind::Model)
     {
         const auto& material = out.material;
-        const auto known = material == "builtin:default-sprite-alpha" || material == "builtin:default-sprite-additive" ||
+        if (material == "builtin:default-sprite-additive")
+            return reader.fail(where + ".material", "only a material decides how it blends now; export the effect again");
+        const auto known = material == "builtin:default-sprite-alpha" ||
             material == "builtin:default-metaball" || (material == "builtin:procedural-material" && out.proceduralMaterial) ||
             (material == "builtin:engine-material" && !out.materials.empty());
         if (!known)
             return reader.fail(where + ".material", "unsupported material '" + material +
                 "' (a procedural material names proceduralMaterial, an engine material its materials)");
     }
-    out.blend = out.material == "builtin:default-sprite-additive" ? draw::Blend::Additive : draw::Blend::Alpha;
     if (item.has("sizeScale") && (!reader.finite(item["sizeScale"], out.sizeScale) || out.sizeScale <= 0 ||
             out.sizeScale > 10000 || static_cast<float>(out.sizeScale) <= 0))
         return reader.fail(where + ".sizeScale", "must be in (0, 10000]");
@@ -270,7 +271,7 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
             return reader.fail(where + ".softParticles",
                 "needs distance 0..100, cameraFadeStart 0..10000 and cameraFadeLength 0..10000 (metres)");
         if (out.kind != RendererKind::Sprite ||
-            (out.material != "builtin:default-sprite-alpha" && out.material != "builtin:default-sprite-additive"))
+            out.material != "builtin:default-sprite-alpha")
             return reader.fail(where + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
     }
     if (item.has("sortMode"))

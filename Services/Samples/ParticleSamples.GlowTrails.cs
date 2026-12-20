@@ -21,6 +21,12 @@ public static partial class ParticleSamples
     private const double GlowMaxLength = 2.5;
     private const double GlowRepeat = .6;
 
+    /// <summary>White everywhere, so it draws the particle's colour, added to what is behind it.</summary>
+    internal static readonly ProceduralRecipe PlainGlowMaterial = ProceduralResourceSchema.Default("ProceduralMaterial") with
+    {
+        Operations = [Pixel(1, 0, 0, [1, 1, 1, 1])], OutputRegister = 1, Blend = "additive"
+    };
+
     private static GraphSnapshot GlowTrails(string name)
     {
         var root = new Builder();
@@ -54,7 +60,7 @@ public static partial class ParticleSamples
             let r = 1.6 + 0.4 * sin(a * 3);
             @Position = float3(cos(a) * r, 1 + 0.6 * sin(a * 2 + @Custom0), sin(a) * r);
             """);
-        GlowGpuParticle(root, "Sparks", capacity: 1024, rate: 120, burst: 0, """
+        var gpuSparks = GlowGpuParticle(root, "Sparks", capacity: 1024, rate: 120, burst: 0, """
             let k = floor(random(@Seed + 3u) * 6);
             let a = time * 1.7 + k * 1.0472;
             let r = 1.6 + 0.4 * sin(a * 3);
@@ -70,11 +76,18 @@ public static partial class ParticleSamples
             """);
         root.Comment("GpuGlowTrails · the GPU twin of CpuGlowTrails\n" +
             "Six GPU heads swirl round the origin; the GPU Particle's Topology graph keeps a Trail of each one with Max Length " +
-            "2.5 m and the GPU Ribbon Renderer (Additive, UV mode Tile (World)) draws it. The card's Render Graph thins and dims " +
+            "2.5 m and the GPU Ribbon Renderer (UV mode Tile (World)) draws it. One plain Procedural Material with Additive blending makes heads, sparks and trails glow. The card's Render Graph thins and dims " +
             "each trail toward its tail by 1 − Normalized Age, on the GPU. The sparks are born on the heads' paths.\n" +
-            "CpuGlowTrails と同じ光の軌跡を GPU パーティクルで。Trail の最大の長さ 2.5 m、GPU Ribbon Renderer（加算、タイル（ワールド））。" +
+            "CpuGlowTrails と同じ光の軌跡を GPU パーティクルで。Trail の最大の長さ 2.5 m、GPU Ribbon Renderer（タイル（ワールド））。加算合成の Procedural Material 1 つが、頭・火花・軌跡のすべてを光らせます。" +
             "Render Graph の 1 − Normalized Age で末尾へ向かって細く暗くします。火花は頭の通り道に生まれます。");
-        return WithGlowTrail(root.Graph, gpuHeads, RibbonRendererSchema.GpuKindName) with { AutoDestroyWhenIdle = false };
+        var glow = root.AddProcedural("ProceduralMaterial", "Plain glow material", PlainGlowMaterial);
+        root.WireGpu(glow, gpuSparks);
+        root.WireGpu(glow, gpuHeads);
+        var graph = WithGlowTrail(root.Graph, gpuHeads, RibbonRendererSchema.GpuKindName);
+        var ribbon = graph.Nodes.Single(node => node.Id == gpuHeads).ChildGraph!;
+        var card = ribbon.Nodes.Single(node => node.Kind.Value == RibbonRendererSchema.GpuKindName);
+        var pin = ribbon.Connections.Single(edge => edge.TargetNodeId == card.Id && edge.TargetPortId == RendererInputs.MaterialPort).SourceNodeId;
+        return graph with { Connections = [.. graph.Connections, new(glow, gpuHeads, CpuParticleSchema.PortId(pin), "value")], AutoDestroyWhenIdle = false };
     }
 
     // Six long-lived CPU particles spread along the Loop curve; Update rides and circles it (Follow Curve). Bright additive
@@ -114,18 +127,17 @@ public static partial class ParticleSamples
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
         var material = particle.Add("CpuParticleInputMaterial", "Material");
-        var draw = particle.AddChild("CpuParticleSpriteDraw", "Head glow", RenderGraphSchema.CreateDefault(sprite.Kind),
-            ("blendMode", "string", "Additive"));
+        var draw = particle.AddChild("CpuParticleSpriteDraw", "Head glow", RenderGraphSchema.CreateDefault(sprite.Kind));
         particle.Wire(material, draw, "material", "value");
         var heads = root.AddChild("CpuParticle", "Glow heads", particle.Graph, ("capacity", "int", 16), ("burst", "int", 6), ("rate", "float", 0d));
         var texture = root.Add("ProceduralTexture", "Head glow texture");
-        var procedural = root.Add("ProceduralMaterial", "Head glow material");
+        var procedural = root.Add("ProceduralMaterial", "Head glow material", ("blend", "string", "additive"));
         root.Wire(texture, procedural, "texture0", "value");
         root.Wire(procedural, heads, CpuParticleSchema.PortId(material), "value");
         return heads;
     }
 
-    // A GPU Particle with the given Spawn and Update programs, an Emission (rate + burst) and additive sprites.
+    // A GPU Particle with the given Spawn and Update programs, an Emission (rate + burst) and one Sprite renderer.
     private static Guid GlowGpuParticle(Builder root, string name, uint capacity, double rate, double burst, string spawn, string update)
     {
         var program = GpuSamples.CreateEmitter(capacity) with
@@ -136,7 +148,7 @@ public static partial class ParticleSamples
         var state = new GpuEditorState
         {
             Program = program,
-            RendererSettings = new() { ["renderStep"] = new(Material: "builtin:default-sprite-additive", SizeScale: 1) }
+            RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
         };
         var emission = ParticleEmission.Create(Guid.NewGuid(), rate, burst);
         var child = new GraphSnapshot([emission], []);
@@ -168,7 +180,6 @@ public static partial class ParticleSamples
             (TopologyLayer.DrawParameter, "string", GlowTopology), ("width", "float", 1.6d),
             ("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 4), ("repeatLength", "float", GlowRepeat)
         };
-        if (gpu) values.Add(("additive", "bool", true));
         flow.Add(cardKind, gpu ? "GPU Ribbon Renderer" : "CPU Ribbon Renderer", [.. values]);
         var card = flow.Graph.Nodes.Single();
         var ribbon = card with { X = 720, Y = 600, ChildGraph = TaperAlongRibbon(card.ChildGraph!) };

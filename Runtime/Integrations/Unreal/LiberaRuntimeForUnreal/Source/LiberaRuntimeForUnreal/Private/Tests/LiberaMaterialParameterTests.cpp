@@ -10,9 +10,11 @@
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Gpu/LiberaGpuCpuSprites.h"
@@ -27,6 +29,7 @@
 #include "MaterialShared.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionAppendVector.h"
+#include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -173,7 +176,8 @@ struct FShown
 const FVector kLbPlaces[kLbEffects]{{0, -300, 0}, {0, -100, 40}, {0, 120, -30}, {0, 310, 20}};
 constexpr double kLbDistance = 1600, kLbCentreHeight = 150;
 
-bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown)
+bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown,
+    TFunction<void(UWorld*)> stage = {})
 {
     auto bytes = TArray<uint8>{};
     auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
@@ -195,6 +199,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     cameraActor->SetRootComponent(camera);
     camera->RegisterComponent();
     camera->SetWorldLocationAndRotation(eye, FRotator::ZeroRotator);
+    if (stage) stage(world);
     CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
     const auto materialsBefore = LiberaSharedMaterials::Count();
     const auto dispatchesBefore = LiberaGpuInstanceParameterDispatches();
@@ -237,6 +242,12 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     view->ShowFlags.SetAntiAliasing(false);
     view->ShowFlags.SetFog(false);
     view->ShowFlags.SetAtmosphere(false);
+    if (stage)
+    {
+        // Neighbours in a column (cubes of one metre, one metre apart) do not overlap without perspective.
+        view->ProjectionType = ECameraProjectionMode::Orthographic;
+        view->OrthoWidth = 860;
+    }
     const auto step = [&](float seconds)
     {
         world->TimeSeconds += seconds;
@@ -270,7 +281,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     {
         auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
         effect->GetNativePrimitiveSortInfo(primitives);
-        test.TestEqual(*FString::Printf(TEXT("%s: one primitive draws an effect"), name), primitives.Num(), 1);
+        if (!stage) test.TestEqual(*FString::Printf(TEXT("%s: one primitive draws an effect"), name), primitives.Num(), 1);
         for (const auto& primitive : primitives) shown.CustomDataFloats = FMath::Max(shown.CustomDataFloats, primitive.CustomDataFloats);
     }
     const auto read = target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(shown.Pixels) &&
@@ -343,6 +354,54 @@ void CheckPixels(FAutomationTestBase& test, const FShown& shown, EShow show, dou
     }
     if (show == EShow::Glow || show == EShow::GlowInVertexStage)
         test.TestTrue(*FString::Printf(TEXT("%s: %d particles show values of their own"), name, distinct.Num()), distinct.Num() >= kLbEffects * 2);
+}
+
+// #342: how a surface is drawn. An unlit material with this blend.
+TStrongObjectPtr<UMaterial> Surface(EBlendMode blend, const FLinearColor& color, bool twoSided, bool holes = false, bool closed = false)
+{
+    auto* material = NewMaterial();
+    material->BlendMode = blend;
+    material->TwoSided = twoSided;
+    // White where a one-sided material shows the inside of a closed shape: its normal points away from the camera.
+    auto* emissive = NewObject<UMaterialExpressionCustom>(material);
+    emissive->OutputType = CMOT_Float3;
+    emissive->Code = FString::Printf(TEXT("%sreturn float3(%f, %f, %f);"),
+        twoSided || !closed ? TEXT("") : TEXT("if (dot(Parameters.TangentToWorld[2], Parameters.CameraVector) < -0.01) return 1; "), color.R, color.G, color.B);
+    emissive->Inputs.Reset();
+    material->GetExpressionCollection().AddExpression(emissive);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, emissive);
+    if (blend == BLEND_Translucent)
+    {
+        auto* opacity = NewObject<UMaterialExpressionConstant>(material);
+        opacity->R = 0.5f;
+        material->GetExpressionCollection().AddExpression(opacity);
+        material->GetEditorOnlyData()->Opacity.Connect(0, opacity);
+    }
+    if (holes)
+    {
+        auto* mask = NewObject<UMaterialExpressionCustom>(material);
+        mask->OutputType = CMOT_Float1;
+        mask->Code = TEXT("return frac(Parameters.SvPosition.x / 16) < 0.5 ? 0 : 1;");
+        mask->Inputs.Reset();
+        material->GetExpressionCollection().AddExpression(mask);
+        material->GetEditorOnlyData()->OpacityMask.Connect(0, mask);
+    }
+    material->PostEditChange();
+    return TStrongObjectPtr<UMaterial>(material);
+}
+
+void AddPlane(UWorld* world, double x, UMaterialInterface* material, int32 priority)
+{
+    auto* actor = world->SpawnActor<AActor>();
+    auto* plane = NewObject<UStaticMeshComponent>(actor);
+    actor->SetRootComponent(plane);
+    plane->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
+    plane->SetMaterial(0, material);
+    plane->SetTranslucentSortPriority(priority);
+    plane->SetCastShadow(false);
+    plane->RegisterComponent();
+    plane->SetWorldLocationAndRotation(FVector(x, 0, kLbCentreHeight), FRotator(90, 0, 0));
+    plane->SetWorldScale3D(FVector(40));
 }
 
 bool Fixtures(FAutomationTestBase& test, FString& directory)
@@ -505,6 +564,66 @@ bool FLiberaParticleValuesPixelTest::RunTest(const FString&)
         if (Show(*this, FPaths::Combine(directory, FString(TEXT("values-")) + renderer + TEXT(".lfxp")), unused.Get(), *name, shown))
             CheckPixels(*this, shown, EShow::ParticleValues, 0.5, *name);
     }
+    return !HasAnyErrors();
+}
+
+// #342: only the material decides how a draw blends. Every renderer draws green with an opaque, a masked, an alpha and an
+// additive Engine Material, and with an alpha and an additive Procedural Material, between a blue backdrop and a red plane that
+// adds its colour after everything else. Opaque and masked hide the plane (they write depth), the others show it through; a
+// one-sided model is one layer, a two-sided one two. Fixtures: Tests/MaterialParameterFixtures.Surfaces.cs.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialSurfacePixelTest, "Libera.Render.MaterialParameters.Surfaces",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto backdrop = Surface(BLEND_Opaque, FLinearColor(0, 0, 0.5f), true);
+    const auto late = Surface(BLEND_Additive, FLinearColor(0.25f, 0, 0), true);
+    const auto green = FLinearColor(0, 0.5f, 0);
+    struct FKind { const TCHAR* Name; const TCHAR* Package; FVector Expected; TStrongObjectPtr<UMaterial> Closed, Open; };
+    const FKind kinds[]{
+        {TEXT("opaque"), TEXT(""), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false, false, true), Surface(BLEND_Opaque, green, true)},
+        {TEXT("opaque one-sided"), TEXT(""), {0, 0.5, 0}, {}, Surface(BLEND_Opaque, green, false)},
+        {TEXT("masked"), TEXT(""), {0, 0.5, 0}, Surface(BLEND_Masked, green, false, true, true), Surface(BLEND_Masked, green, true, true)},
+        {TEXT("alpha"), TEXT(""), {0.25, 0.25, 0.25}, Surface(BLEND_Translucent, green, false, false, true), Surface(BLEND_Translucent, green, true)},
+        {TEXT("alpha two-sided"), TEXT(""), {0.25, 0.375, 0.125}, Surface(BLEND_Translucent, green, true), {}},
+        {TEXT("additive"), TEXT(""), {0.25, 0.5, 0.5}, Surface(BLEND_Additive, green, false, false, true), Surface(BLEND_Additive, green, true)},
+        {TEXT("procedural alpha"), TEXT("-alpha"), {0.25, 0.25, 0.25}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
+        {TEXT("procedural additive"), TEXT("-additive"), {0.25, 0.25, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}};
+    if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+    for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("cpu-model"), TEXT("cpu-metaball"), TEXT("gpu-sprite"), TEXT("gpu-model"),
+             TEXT("gpu-metaball"), TEXT("gpu-ribbon"), TEXT("direct-sprite"), TEXT("direct-model"), TEXT("direct-metaball"), TEXT("direct-ribbon")})
+        for (const auto& kind : kinds)
+        {
+            const auto text = FString(renderer);
+            const auto closed = text.EndsWith(TEXT("model")) || text.EndsWith(TEXT("metaball"));
+            if (!kind.Open && !text.EndsWith(TEXT("model"))) continue;
+            // Until #341 the procedural ribbons are textured strips: the GPU's is drawn in a pass a scene colour capture does
+            // not see, the CPU's always blends as alpha.
+            if (text.EndsWith(TEXT("ribbon")) && kind.Package[0]) continue;
+            if (closed && !kind.Closed) continue;
+            const auto name = text + TEXT(", ") + kind.Name;
+            auto shown = FShown{};
+            if (!Show(*this, FPaths::Combine(directory, TEXT("surface-") + text + kind.Package + TEXT(".lfxp")), (closed ? kind.Closed : kind.Open).Get(),
+                    *name, shown, [&](UWorld* world) { AddPlane(world, 400, backdrop.Get(), 0); AddPlane(world, 300, late.Get(), 10000); })) continue;
+            auto drawn = 0, wrong = 0;
+            auto first = FString{};
+            for (auto index = 0; index < shown.Pixels.Num(); ++index)
+            {
+                const auto& pixel = shown.Pixels[index];
+                const auto value = FVector(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat());
+                if (value.Equals(FVector(0.25, 0, 0.5), 0.004)) continue;
+                ++drawn;
+                const auto hole = kind.Name == FString(TEXT("masked")) && index % kLbSize % 16 < 8;
+                if (!hole && value.Equals(kind.Expected, 0.004)) continue;
+                if (wrong++ == 0) first = FString::Printf(TEXT("pixel %d, %d shows %s"), index % kLbSize, index / kLbSize, *value.ToString());
+            }
+            AddInfo(FString::Printf(TEXT("%s: %d pixels, %d wrong"), *name, drawn, wrong));
+            TestTrue(*FString::Printf(TEXT("%s: the effects draw (%d pixels)"), *name, drawn), drawn > 20);
+            TestEqual(*FString::Printf(TEXT("%s: every pixel blends as the material says, %s (%s)"), *name, *kind.Expected.ToString(), *first), wrong, 0);
+        }
     return !HasAnyErrors();
 }
 

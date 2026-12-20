@@ -27,7 +27,6 @@ enum {
 enum { LIBERA_DRAW_TARGET_FRAMEBUFFER = 0, LIBERA_DRAW_TARGET_RENDER_TEXTURE = 1 };
 enum { LIBERA_DRAW_SLOT_BLEND_SLOT = 0, LIBERA_DRAW_SLOT_BLEND_ADD = 1, LIBERA_DRAW_SLOT_BLEND_MAX = 2,
     LIBERA_DRAW_SLOT_BLEND_ALPHA = 3, LIBERA_DRAW_SLOT_BLEND_MULTIPLY = 4 };
-enum { LIBERA_DRAW_BLEND_ALPHA = 0, LIBERA_DRAW_BLEND_ADDITIVE = 1 };
 enum { LIBERA_DRAW_BOUNDS_AUTO = 0, LIBERA_DRAW_BOUNDS_FIXED = 1, LIBERA_DRAW_BOUNDS_CAMERA = 2 };
 /* Which optional parts a draw has (LiberaDrawInfo.flags). */
 enum {
@@ -98,7 +97,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
     uint32_t boundsMode, reserved0;
     double boundsPadding, boundsCenter[3], boundsExtent[3];
     /* Appearance */
-    uint32_t blend;
     uint32_t spriteAnimationVersion, spriteAnimationPartCount;
     int32_t renderSlots[6]; /* Render Graph output offsets for the kind (see LbDrawDescription.h) */
     double drawScale;

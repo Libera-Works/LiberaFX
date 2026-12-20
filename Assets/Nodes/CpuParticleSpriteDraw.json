@@ -72,28 +72,6 @@
     { "id": "cameraFadeStart", "name": "Camera fade start (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.CameraFadeStart" },
     { "id": "cameraFadeLength", "name": "Camera fade length (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.CameraFadeLength" },
     {
-      "id": "blendMode",
-      "name": "Blend (Alpha / Additive)",
-      "type": "string",
-      "defaultValue": "Alpha",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          {
-            "value": "Alpha",
-            "name": "Alpha",
-            "displayNameKey": "Cpu.Blend.Alpha"
-          },
-          {
-            "value": "Additive",
-            "name": "Additive",
-            "displayNameKey": "Cpu.Blend.Additive"
-          }
-        ]
-      },
-      "displayNameKey": "Cpu.Parameter.Blend"
-    },
-    {
       "id": "drawScale",
       "name": "Draw scale",
       "type": "float",

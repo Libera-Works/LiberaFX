@@ -38,7 +38,7 @@ Add a card with **+ Add Renderer** on the particle's Flow or the Direct Draw. On
 
 ### Sprite
 
-A quad per particle (or one quad for a Direct Draw), drawn with the material on its Material pin. With no material, it draws a plain square in the particle's colour. Set **Blend mode** (Alpha or Additive), **Draw scale** and **Frame blending** in the Inspector. With no material connected, **Soft distance** and **Camera fade** soften the sprite where it meets the scene or nears the camera ([soft particles](procedural-resources.md#soft-particles)).
+A quad per particle (or one quad for a Direct Draw), drawn with the material on its Material pin. With no material, it draws a plain square in the particle's colour, blended as alpha. For a glow, wire a Procedural Material with **Additive** blending. Set **Draw scale** and **Frame blending** in the Inspector. With no material connected, **Soft distance** and **Camera fade** soften the sprite where it meets the scene or nears the camera ([soft particles](procedural-resources.md#soft-particles)).
 
 To play a flipbook or an animation made in the Sprite editor, see [Sprite Animation](sprite-animation.md). The material plays it.
 

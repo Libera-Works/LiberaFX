@@ -199,6 +199,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
         {
             if (procedural.IsEmpty()) return Fail(TEXT("A procedural GPU metaball needs its Procedural Material."));
             entry.Sprite.ProceduralMaterial = procedural;
+            if (!ReadMetaballProcedural(definition, entry.Sprite)) return false;
         }
         else if (material == TEXT("builtin:engine-material"))
         {
@@ -213,9 +214,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
     case lbgpu::RendererKind::Sprite:
         // Drawn with its material (sprite-materials.md).
         entry.bSprite = true;
-        entry.Sprite.bAdditive = renderer.blend == liberafx::draw::Blend::Additive;
         if (!ReadSpriteMaterialChoice(material, procedural, renderer.materials, renderer.textures, renderer.inputs, renderer.soft,
-                entry.Sprite))
+                definition, entry.Sprite))
             return false;
         entry.Sprite.TargetSlot = entry.Sprite.bCustomMaterial ? FName{} : targetSlot;
         entry.Sprite.TargetBlend = targetBlend;
@@ -224,11 +224,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
         // #181: a Procedural Model of the scope, drawn with its Procedural Material or white (Core checked the pair).
         if (renderer.proceduralModel)
         {
-            auto error = FString{};
             entry.ProceduralModel = IdText(*renderer.proceduralModel);
             entry.Sprite.ProceduralMaterial = procedural;
-            entry.Sprite.Material.Reset(LiberaProceduralMaterial::ResolveSprite(false, error));
-            if (!entry.Sprite.Material.IsValid()) return Fail(error);
+            if (!ReadProceduralModelMaster(definition, entry.Sprite)) return false;
             break;
         }
         // An engine model drawn by engine instancing, read like a CPU model renderer's.

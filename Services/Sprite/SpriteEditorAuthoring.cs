@@ -52,7 +52,7 @@ public static class SpriteEditorAuthoring
     {
         EngineAssetPath.Validate(asset.Path);
         var index = graph.Nodes.Count;
-        var parts = Samples.DirectDrawAuthoring.Sprite(asset.Name, asset.Path, "Alpha", animation,
+        var parts = Samples.DirectDrawAuthoring.Sprite(asset.Name, asset.Path, SpriteMaterial.DefaultAlpha, animation,
             80 + index % 4 * 280, 80 + index / 4 * 160, composition);
         var node = Samples.RenderNodeAuthoring.AddToGraph(graph, parts.Nodes, parts.Connections)[parts.Draw.Id];
         graph.SelectNode(node);

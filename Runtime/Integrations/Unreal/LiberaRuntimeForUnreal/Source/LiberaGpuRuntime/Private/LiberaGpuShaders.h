@@ -501,7 +501,6 @@ FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRV
 void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPassParameters *parameters,
                                            FIntRect rect, int32 count, ERHIFeatureLevel::Type featureLevel,
                                            const TCHAR *profileName,
-                                           ELiberaGpuBillboardBlend blend,
                                            const FLiberaGpuRenderView &render,
                                            FRDGBufferRef spriteBuffer = nullptr, uint32 spriteParts = 1,
                                            bool spriteEnabled = false,

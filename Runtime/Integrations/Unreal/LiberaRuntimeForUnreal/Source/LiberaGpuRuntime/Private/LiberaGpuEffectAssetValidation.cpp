@@ -113,10 +113,9 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         const auto& step = Flow[index];
         // A render step has no texture: its textures come only through its materials.
         if (step.Kind != TEXT("RenderSprite") || step.Index != INDEX_NONE ||
-            (step.BillboardBlend != ELiberaGpuBillboardBlend::Alpha && step.BillboardBlend != ELiberaGpuBillboardBlend::Additive) ||
             !FMath::IsFinite(step.SizeScale) || step.SizeScale <= 0 || step.SizeScale > 10000)
         {
-            error = TEXT("Invalid GPU render step texture, blend mode, or sizeScale.");
+            error = TEXT("Invalid GPU render step texture or sizeScale.");
             return false;
         }
         if (step.bSpriteAnimation)

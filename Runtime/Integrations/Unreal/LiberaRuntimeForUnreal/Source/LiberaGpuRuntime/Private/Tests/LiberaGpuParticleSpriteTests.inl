@@ -88,7 +88,7 @@ bool FLiberaGpuParticleSpriteTest::RunTest(const FString &parameters)
                     draw->PS.BillboardSampler = TStaticSamplerState<SF_Point>::GetRHI();
                     draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
                     AddLiberaGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 64, 64), 1, GMaxRHIFeatureLevel,
-                                                   TEXT("LiberaGpu.SpriteProof"), ELiberaGpuBillboardBlend::Alpha,
+                                                   TEXT("LiberaGpu.SpriteProof"),
                                                    LiberaGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), 1), timeline, sample == 3 ? 0 : parts, true);
                     FRHIGPUTextureReadback readback(TEXT("LiberaGpu.SpriteProofReadback"));
                     AddEnqueueCopyPass(graph, &readback, target);

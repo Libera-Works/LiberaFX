@@ -9,7 +9,8 @@
 #include "LiberaProceduralMaterial.h"
 #include "liberafx/LbCoordinateBasis.h"
 
-bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
+bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const liberafx::draw::Draw& description,
+    const FDefinition& definition, FCpuParticleDraw& draw)
 {
     // Core checked the Render Graph's outputs (position, radius, weight, color) and the surface settings.
     draw.Id = Guid(description.nodeId);
@@ -26,6 +27,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const liberafx::draw::D
         if (!description.materials.empty())
             return Fail(TEXT("A CPU metaball takes either a Procedural Material or an Engine Material."));
         draw.ProceduralMaterial = Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
+        if (!ReadMetaballProcedural(definition, draw)) return false;
     }
     else if (!description.materials.empty())
     {
@@ -47,7 +49,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMateri
     if (!base)
     {
         auto error = FString{};
-        base = LiberaProceduralMaterial::Resolve(false, false, error);
+        base = LiberaProceduralMaterial::Resolve(liberafx::procedural_adapter::Blend::Alpha, false, error);
         if (!base)
         {
             Fail(error);
@@ -61,7 +63,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMateri
         Fail(TEXT("Could not create a metaball material."));
         return nullptr;
     }
-    if (!system.Material.IsValid())
+    if (!system.bCustomMaterial)
     {
         // Built-in surface and procedural master: white with full emission until a procedural texture is bound.
         material->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
@@ -77,6 +79,15 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMateri
     for (const auto& texture : system.SpriteMaterial.Textures)
         material->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
     return constant ? LiberaSharedMaterials::Share(material) : material;
+}
+
+// #342: the procedural master of the metaball's Procedural Material, with its blend and sides (CPU and GPU metaballs).
+bool FLiberaSpawnableRenderState::FImpl::ReadMetaballProcedural(const FDefinition& definition, FCpuParticleDraw& draw)
+{
+    auto error = FString{};
+    const auto surface = LiberaProcedural::Surface(definition.Procedural, draw.ProceduralMaterial);
+    draw.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error));
+    return draw.Material.IsValid() || Fail(error);
 }
 
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuMetaball(const FCpuParticleDraw& system,
