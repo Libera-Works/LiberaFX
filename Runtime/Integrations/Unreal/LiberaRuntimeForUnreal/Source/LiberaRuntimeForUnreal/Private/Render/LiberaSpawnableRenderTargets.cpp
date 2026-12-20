@@ -29,6 +29,7 @@ void BindMaterial(const FLiberaProceduralMaterialBinding& binding, FLiberaRender
     material.OutputRegister = binding.OutputRegister;
     material.Time = binding.Time;
     material.Emission = binding.Emission;
+    material.Surface = binding.Surface;
 }
 }
 

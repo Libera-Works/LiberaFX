@@ -381,6 +381,7 @@ bool FLiberaProceduralScope::GetMaterialBinding(const FString& resourceId, FLibe
     const auto& definition = resource.Native->definition();
     output.Program = resource.Program->Get(); output.Count = definition.pixel.operationCount;
     output.OutputRegister = definition.pixel.outputRegister; output.Emission = definition.emission;
+    output.Surface = liberafx::procedural_adapter::surfaceValue(definition);
     // Zero when the program does not read it, so the time keeps no two materials apart.
     output.Time = resource.Native->usesTime() ? static_cast<float>(resource.LocalTime) : 0;
     for (auto slot = 0; slot < 4; ++slot)
@@ -403,6 +404,7 @@ bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialIn
     material->SetScalarParameterValue(TEXT("PixelTime"),
         timePerParticle && Impl->Resources.find(resourceId)->second->Native->usesTime() ? -1.0f : binding.Time);
     material->SetScalarParameterValue(TEXT("Emission"), binding.Emission);
+    if (binding.Surface >= 0) material->SetScalarParameterValue(TEXT("Cutoff"), binding.Surface); // #343: a masked material's
     // #162: Depth / Camera Fade read host-unit depths; the master turns them into metres with the effect's basis.
     if (const auto* owner = Impl->Owner.Get())
     {

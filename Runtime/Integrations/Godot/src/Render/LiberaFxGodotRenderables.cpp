@@ -131,7 +131,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     if (draw.material.kind == sprites::MaterialKind::Procedural)
     {
         out.spriteMaterial.instantiate();
-        out.spriteMaterial->set_shader(sprites::proceduralCpuShader(draw.material.additive));
+        out.spriteMaterial->set_shader(sprites::proceduralCpuShader(procedural_adapter::Blend::Alpha));
         out.drawMaterial = out.spriteMaterial;
     }
     else if (auto shared = material_parameters::sharedSpriteMaterial(draw.material, draw.sort.priority); shared.is_valid())

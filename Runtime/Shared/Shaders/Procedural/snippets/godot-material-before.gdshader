@@ -7,6 +7,17 @@ uniform float pixel_time=0.0;
 #define LIBERA_PIXEL_TIME pixel_time
 #endif
 uniform float pixel_emission=1.0;
+// #343 (Surface.lsl): opaque and masked materials are drawn with the opaque scene, so their shaders define LIBERA_OPAQUE or
+// LIBERA_MASKED before this text and never write ALPHA or read the scene's depth (both make Godot draw them with the
+// transparent one).
+uniform float pixel_surface=-2.0;
+#if defined(LIBERA_MASKED)
+#define LIBERA_SURFACE(opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard;
+#elif defined(LIBERA_OPAQUE)
+#define LIBERA_SURFACE(opacity)
+#else
+#define LIBERA_SURFACE(opacity) ALPHA=opacity;
+#endif
 uniform sampler2D _Texture0 : filter_linear, repeat_enable;
 uniform sampler2D _Texture1 : filter_linear, repeat_enable;
 uniform sampler2D _Texture2 : filter_linear, repeat_enable;
@@ -21,8 +32,14 @@ PixelOperation ReadPixelOperation(int i)
 // fragment's camera distance, in metres. Call from fragment() with SCREEN_UV, VERTEX and INV_PROJECTION_MATRIX.
 // Forward+ and Mobile use reversed-Z NDC depth 0..1; Compatibility uses -1..1. libera_metres_per_unit is
 // 1 / the effect's unitsPerMetre (#162), set with the material binding; 1 at Godot's default basis.
-uniform sampler2D libera_scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float libera_metres_per_unit=1.0;
+#if defined(LIBERA_OPAQUE) || defined(LIBERA_MASKED)
+vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
+{
+    return vec4(65504.0,length(view_vertex)*libera_metres_per_unit,0.0,0.0);
+}
+#else
+uniform sampler2D libera_scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
 {
     float raw=texture(libera_scene_depth,screen_uv).r;
@@ -35,3 +52,4 @@ vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
     float scene=-view.z/view.w;
     return vec4(max(scene+view_vertex.z,0.0)*libera_metres_per_unit,length(view_vertex)*libera_metres_per_unit,0.0,0.0);
 }
+#endif

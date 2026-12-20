@@ -13,6 +13,7 @@
 Texture2D<float4> _CameraDepthTexture;
 SamplerState libera_point_clamp_sampler;
 #endif
+#include "LiberaSurface.hlsl"
 float _LiberaSceneDepthReady;
 // 1 / the effect's units per metre (#162), set with the procedural material binding; 0 (unset) counts as 1.
 float _LiberaMetresPerUnit;
@@ -21,7 +22,7 @@ float _LiberaMetresPerUnit;
 float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
 {
     float behind = 65504.0;
-    if (_LiberaSceneDepthReady > 0.5)
+    if (_LiberaSceneDepthReady > 0.5 && !LiberaSurfaceSolid())
     {
 #if defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)
         float raw = LoadSceneDepth(uint2(svPosition.xy));

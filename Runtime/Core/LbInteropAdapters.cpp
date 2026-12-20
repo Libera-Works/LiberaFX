@@ -305,6 +305,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(LiberaRend
     full.blend = static_cast<std::uint32_t>(definition.blend);
     full.doubleSided = definition.doubleSided ? 1u : 0u;
     full.emission = definition.emission;
+    full.cutoff = definition.cutoff;
     full.textureMask = definition.textureMask;
     full.inputCount = static_cast<uint32_t>(definition.inputs.size());
     for (auto slot = 0u; slot < 4; ++slot)

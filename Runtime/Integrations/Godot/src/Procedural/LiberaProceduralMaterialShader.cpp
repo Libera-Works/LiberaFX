@@ -27,6 +27,17 @@ uniform float pixel_time=0.0;
 #define LIBERA_PIXEL_TIME pixel_time
 #endif
 uniform float pixel_emission=1.0;
+// #343 (Surface.lsl): opaque and masked materials are drawn with the opaque scene, so their shaders define LIBERA_OPAQUE or
+// LIBERA_MASKED before this text and never write ALPHA or read the scene's depth (both make Godot draw them with the
+// transparent one).
+uniform float pixel_surface=-2.0;
+#if defined(LIBERA_MASKED)
+#define LIBERA_SURFACE(opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard;
+#elif defined(LIBERA_OPAQUE)
+#define LIBERA_SURFACE(opacity)
+#else
+#define LIBERA_SURFACE(opacity) ALPHA=opacity;
+#endif
 uniform sampler2D _Texture0 : filter_linear, repeat_enable;
 uniform sampler2D _Texture1 : filter_linear, repeat_enable;
 uniform sampler2D _Texture2 : filter_linear, repeat_enable;
@@ -41,8 +52,14 @@ PixelOperation ReadPixelOperation(int i)
 // fragment's camera distance, in metres. Call from fragment() with SCREEN_UV, VERTEX and INV_PROJECTION_MATRIX.
 // Forward+ and Mobile use reversed-Z NDC depth 0..1; Compatibility uses -1..1. libera_metres_per_unit is
 // 1 / the effect's unitsPerMetre (#162), set with the material binding; 1 at Godot's default basis.
-uniform sampler2D libera_scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float libera_metres_per_unit=1.0;
+#if defined(LIBERA_OPAQUE) || defined(LIBERA_MASKED)
+vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
+{
+    return vec4(65504.0,length(view_vertex)*libera_metres_per_unit,0.0,0.0);
+}
+#else
+uniform sampler2D libera_scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
 {
     float raw=texture(libera_scene_depth,screen_uv).r;
@@ -55,6 +72,7 @@ vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
     float scene=-view.z/view.w;
     return vec4(max(scene+view_vertex.z,0.0)*libera_metres_per_unit,length(view_vertex)*libera_metres_per_unit,0.0,0.0);
 }
+#endif
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -273,7 +291,8 @@ float LiberaMathKernelSin(float r)
 float LiberaMathKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
+)LFX"
+R"LFX(    return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
 }
 float LiberaMathSin(float x)
 {
@@ -293,8 +312,7 @@ float LiberaMathCos(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-)LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -534,7 +552,8 @@ float pcell(vec2 p, uint seed, bool edge)
         for(int x=-1;x<=1;++x)
         {
             ivec2 cell=i+ivec2(x,y);
-            vec2 delta=vec2(cell)+vec2(punit(phash(cell,seed)),punit(phash(cell,seed^0x68bc21ebu)))-p;
+)LFX"
+R"LFX(            vec2 delta=vec2(cell)+vec2(punit(phash(cell,seed)),punit(phash(cell,seed^0x68bc21ebu)))-p;
             float d=dot(delta,delta);
             if(d<nearest) { second=nearest; nearest=d; } else if(d<second) { second=d; }
         }
@@ -554,8 +573,7 @@ float pfractal(vec2 uv,PixelOperation op,bool ridged)
         if(ridged) v=1.0-abs(2.0*v-1.0);
         result+=weight*v; total+=weight; weight*=op.q.y; uv*=2.0;
     }
-)LFX"
-R"LFX(    return result/max(total,1e-6);
+    return result/max(total,1e-6);
 }
 struct ParticleMaterialValues
 {
@@ -799,6 +817,18 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     }
     return regs[min(min(uint(pixel_output),uint(pixel_count)),32u)];
 }
+#endif
+
+#ifndef LIBERA_IMPORT_SURFACE
+)LFX"
+R"LFX(#define LIBERA_IMPORT_SURFACE
+// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
+// surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
+// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
+bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
+// What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
+float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5 ? 1.0 : opacity; }
 #endif
 )LFX"
 ;

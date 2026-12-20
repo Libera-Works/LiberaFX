@@ -90,20 +90,21 @@ namespace LiberaFx.Unity
         {
             LiberaFxRenderTargetBlending.SetLiberaBlend(material, Mode(definition));
             var operations = 0;
-            float time = 0, emission = 1;
+            float time = 0, emission = 1, surface = -2;
             if (procedural != null)
             {
                 procedural.BindFragment(properties);
                 operations = Math.Max(1, procedural.OperationCount);
                 time = procedural.FragmentTime;
                 emission = (float)procedural.definition.emission;
+                surface = procedural.definition.Surface;
             }
             properties.SetMatrix(ViewProjectionId, viewProjection);
             properties.SetVector(OriginId, Vector4.zero);
             properties.SetVector(InfoId, new Vector4(instanceCount, 4, particlesPerPart, (depthTest ? 1 : 0) | (particleValues && procedural != null ? 2 : 0)));
             properties.SetVector(ProgramInfoId, new Vector4(operations, 0, 0, 0));
             // Depth sign +1: a larger device z is nearer (reversed z).
-            properties.SetVector(OptionsId, new Vector4(time, emission, SystemInfo.usesReversedZBuffer ? 1 : -1, 0));
+            properties.SetVector(OptionsId, new Vector4(time, emission, SystemInfo.usesReversedZBuffer ? 1 : -1, surface));
             properties.SetVector(DepthMapId, new Vector4(1f / slotSize.x, 1f / slotSize.y, 0, 0));
         }
 

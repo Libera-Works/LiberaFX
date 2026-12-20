@@ -67,17 +67,17 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
 }
 
 // Built once per process; released when the extension unloads.
-std::array<Ref<Shader>, 2> topologyShaders;
+std::array<Ref<Shader>, surface::kLbBlends> topologyShaders;
 } // namespace
 
-auto topologyShader(int blend) -> Ref<Shader>
+auto topologyShader(surface::Blend blend) -> Ref<Shader>
 {
-    auto& shader = topologyShaders[blend == 1 ? 1 : 0];
+    auto& shader = topologyShaders[static_cast<std::size_t>(blend)];
     if (shader.is_valid()) return shader;
     shader.instantiate();
     shader->set_code(String("shader_type spatial;\n"
-        "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, depth_test_disabled, ") +
-        (blend == 1 ? "blend_add;\n" : "blend_mix;\n") + liberafx::gpu::shaders::kLbGpuTopologyStrip + topologyMaterialSource);
+        "render_mode unshaded, cull_disabled, shadows_disabled") + surface::renderModes(blend) +
+        (writesDepth(blend) ? ";\n" : ", depth_test_disabled;\n") + surface::defines(blend) + liberafx::gpu::shaders::kLbGpuTopologyStrip + topologyMaterialSource);
     return shader;
 }
 
@@ -292,7 +292,7 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         topology.texture.instantiate();
         topology.texture->set_texture_rd_rid(topology.output);
         topology.material.instantiate();
-        topology.material->set_shader(topologyShader(0));
+        topology.material->set_shader(topologyShader(procedural_adapter::Blend::Alpha));
         const auto steps = std::clamp(draw.subdivisions, 1u, 16u);
         topology.material->set_shader_parameter("topology_state", topology.texture);
         topology.material->set_shader_parameter("topology_width", static_cast<int>(topology.width));

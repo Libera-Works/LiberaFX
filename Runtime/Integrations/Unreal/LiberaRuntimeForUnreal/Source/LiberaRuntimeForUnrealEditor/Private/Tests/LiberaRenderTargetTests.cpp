@@ -384,6 +384,17 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         {
             TestEqual(TEXT("Nothing is drawn into the scene colour"), sceneChanged, 0);
             TestTrue(TEXT("The slot holds the ring's UV offsets"), covered > 20 && largestSlot > 1e-3f);
+            if (FString(file).StartsWith(TEXT("direct-masked")))
+            {
+                // #343: a masked material's pixels reach the slot whole (0.2, 0.2), whatever their opacity.
+                auto blended = 0;
+                for (const auto& pixel : slot)
+                {
+                    const auto red = pixel.R.GetFloat(), green = pixel.G.GetFloat();
+                    blended += FMath::Abs(red) + FMath::Abs(green) > 1e-4f && FMath::Abs(red - 0.2f) + FMath::Abs(green - 0.2f) > 0.002f;
+                }
+                TestEqual(TEXT("Every slot texel has the masked material's colour"), blended, 0);
+            }
             // Over a patterned background the composite moves pixels near the rings.
             background->GetStaticMeshComponent()->SetMaterial(0, pattern);
             tick(1);
@@ -415,6 +426,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
             LiberaGpuCpuSpriteTargetDispatches() > before);
     }
     run(TEXT("direct-distortion.lfxp"), true);
+    run(TEXT("direct-masked-distortion.lfxp"), true);
     run(TEXT("gpu-distortion.lfxp"), true);
     // #132: renderers that draw meshes (their primitives stay out of the scene passes).
     run(TEXT("cpu-engine-distortion.lfxp"), true);

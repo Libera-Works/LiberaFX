@@ -765,8 +765,10 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     (int)Math.Log2(r.Resolution) - 4, i => Save(Recipe with { Resolution = 1 << (i + 4) }));
                 if (ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial")
                 {
-                    Choice(_inspector, "Blend", new[] { T("Alpha"), T("Additive") }, r.Blend == "alpha" ? 0 : 1,
-                        i => Save(Recipe with { Blend = i == 0 ? "alpha" : "additive" }));
+                    Choice(_inspector, "Blend", new[] { T("Alpha"), T("Additive"), T("Opaque"), T("Masked") },
+                        Math.Max(0, Array.IndexOf(ProceduralResourceSchema.Blends, r.Blend)),
+                        i => Save(Recipe with { Blend = ProceduralResourceSchema.Blends[i] }));
+                    if (r.Blend == "masked") Number(_inspector, T("Cutoff"), r.Cutoff, v => Save(Recipe with { Cutoff = v }));
                     Number(_inspector, T("Emission"), r.Emission, v => Save(Recipe with { Emission = v }));
                     Toggle(_inspector, "DoubleSided", r.DoubleSided, b => Save(Recipe with { DoubleSided = b }));
                 }

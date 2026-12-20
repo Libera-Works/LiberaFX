@@ -91,7 +91,7 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
     else if (draw.material.kind == sprites::MaterialKind::Procedural)
     {
         out.spriteMaterial.instantiate();
-        out.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(false, true));
+        out.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(procedural_adapter::Blend::Alpha, true));
         out.drawMaterial = out.spriteMaterial;
     }
     else if (draw.material.kind == sprites::MaterialKind::Engine)
@@ -188,13 +188,13 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     if (!draw.proceduralMaterial.empty())
     {
         if (!procedural_ || renderable.spriteMaterial.is_null()) return Result::InvalidBinary;
-        auto blend = 0;
+        auto blend = procedural_adapter::Blend::Alpha;
         auto doubleSided = true;
         auto lodFade = false;
         if (!renderable.proceduralBlendResolved &&
             procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            renderable.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(blend == 1, doubleSided, lodFade));
+            renderable.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(blend, doubleSided, lodFade));
             renderable.proceduralBlendResolved = true;
         }
         if (!procedural_->bindMaterial(containerPtr, scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))

@@ -1,5 +1,6 @@
 #include "LiberaProceduralMaterial.h"
 #include "Render/LiberaMaterialLodFade.h"
+#include "liberafx/host/LbProceduralAdapter.h"
 #include "Materials/Material.h"
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
@@ -71,9 +72,13 @@ namespace
 {
 UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool particle, bool sprite)
 {
-    const auto additive = blend == liberafx::procedural_adapter::Blend::Additive;
-    static TStrongObjectPtr<UMaterialInterface> materials[12];
-    const auto index = (sprite ? 8 : particle ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 0 : 1);
+    // #343 (opaque-masked.md): opaque and masked ones are drawn in the base pass and write depth.
+    const auto solid = liberafx::procedural_adapter::writesDepth(blend);
+    const auto masked = blend == liberafx::procedural_adapter::Blend::Masked;
+    static const TCHAR* const blendNames[] = {TEXT("Alpha"), TEXT("Additive"), TEXT("Opaque"), TEXT("Masked")};
+    static const EBlendMode blendModes[] = {BLEND_Translucent, BLEND_Additive, BLEND_Opaque, BLEND_Masked};
+    static TStrongObjectPtr<UMaterialInterface> materials[24];
+    const auto index = (sprite ? 16 : particle ? 8 : 0) + static_cast<int32>(blend) * 2 + (doubleSided ? 0 : 1);
     if (materials[index].IsValid())
     {
         return materials[index].Get();
@@ -82,7 +87,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
     // After changing this generator, delete Content/Materials/M_Procedural_* and let the editor regenerate them.
     const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"),
         sprite ? TEXT("Sprite") : particle ? TEXT("Particle") : TEXT("Mesh"),
-        additive ? TEXT("Additive") : TEXT("Alpha"), doubleSided ? TEXT("Double") : TEXT("Single"));
+        blendNames[static_cast<int32>(blend)], doubleSided ? TEXT("Double") : TEXT("Single"));
     const auto packageName = TEXT("/LiberaRuntimeForUnreal/Materials/") + name;
     auto* material = LoadObject<UMaterial>(nullptr, *(packageName + TEXT(".") + name), nullptr, LOAD_NoWarn);
 #if WITH_EDITOR
@@ -90,7 +95,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
     {
         auto* package = CreatePackage(*packageName);
         material = NewObject<UMaterial>(package, *name, RF_Public | RF_Standalone);
-        material->MaterialDomain = MD_Surface; material->BlendMode = additive ? BLEND_Additive : BLEND_Translucent;
+        material->MaterialDomain = MD_Surface; material->BlendMode = blendModes[static_cast<int32>(blend)];
         material->SetShadingModel(MSM_Unlit); material->TwoSided = doubleSided;
         // Portable effect output must also render in previews with post processing disabled.
         material->TranslucencyPass = MTP_BeforeDOF;
@@ -197,15 +202,19 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         // Soft particles (soft-particles.md): the scene depth behind the pixel and the pixel's camera distance, both
         // in host units here; the evaluator gets metres. MetresPerUnit is 1 / the effect's units per metre (#162),
         // set by FLiberaProceduralScope::BindMaterial; its default fits the Unreal basis (100 units per metre).
-        // The masters are translucent, so Scene Depth is readable.
-        auto* sceneDepth = NewObject<UMaterialExpressionSceneDepth>(material); expressions.AddExpression(sceneDepth);
-        auto* pixelDepth = NewObject<UMaterialExpressionPixelDepth>(material); expressions.AddExpression(pixelDepth);
+        // Scene Depth is readable in the translucent masters only; with the opaque scene the pixel counts as far in front of it.
+        if (!solid)
+        {
+            auto* sceneDepth = NewObject<UMaterialExpressionSceneDepth>(material); expressions.AddExpression(sceneDepth);
+            auto* pixelDepth = NewObject<UMaterialExpressionPixelDepth>(material); expressions.AddExpression(pixelDepth);
+            addInput(TEXT("SceneDepth"), sceneDepth); addInput(TEXT("PixelDepth"), pixelDepth);
+        }
         auto* worldPosition = NewObject<UMaterialExpressionWorldPosition>(material); expressions.AddExpression(worldPosition);
         auto* cameraPosition = NewObject<UMaterialExpressionCameraPositionWS>(material); expressions.AddExpression(cameraPosition);
         auto* cameraDistance = NewObject<UMaterialExpressionDistance>(material);
         cameraDistance->A.Connect(0, worldPosition); cameraDistance->B.Connect(0, cameraPosition);
         expressions.AddExpression(cameraDistance);
-        addInput(TEXT("SceneDepth"), sceneDepth); addInput(TEXT("PixelDepth"), pixelDepth); addInput(TEXT("CameraDistance"), cameraDistance);
+        addInput(TEXT("CameraDistance"), cameraDistance);
         auto* metresPerUnit = NewObject<UMaterialExpressionScalarParameter>(material);
         metresPerUnit->ParameterName = TEXT("MetresPerUnit"); metresPerUnit->DefaultValue = 0.01f;
         expressions.AddExpression(metresPerUnit); addInput(TEXT("MetresPerUnit"), metresPerUnit);
@@ -262,7 +271,8 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         // Only sprites carry flipbook values; elsewhere a sprite cell is the whole texture.
         if (!sprite) evaluator->Code += TEXT("particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);");
         evaluator->Code += TEXT("particle.lodFade=float4(LodFadeHidden,LodFadeRemaining,LodFadeDirection,0);");
-        evaluator->Code += TEXT("particle.view=float4(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit,CameraDistance*MetresPerUnit,0,0);");
+        evaluator->Code += solid ? TEXT("particle.view=float4(65504.0,CameraDistance*MetresPerUnit,0,0);")
+            : TEXT("particle.view=float4(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit,CameraDistance*MetresPerUnit,0,0);");
         evaluator->Code += sprite
             ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);")
             : hasParticleValues
@@ -287,7 +297,22 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         auto* rgb = multiply(multiply(multiply(rgbMask, 0, tintRgb, 0), 0, tint, 0), 0, emission, 0);
         auto* alpha = multiply(multiply(alphaMask, 0, tintAlpha, 0), 0, tint, 4);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, rgb);
-        material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
+        if (masked)
+        {
+            // The material's clip value is fixed in the asset; the cutoff is a parameter, so the mask is 0 or 1.
+            auto* cut = NewObject<UMaterialExpressionCustom>(material);
+            cut->Inputs.Reset(); cut->OutputType = CMOT_Float1;
+            cut->IncludeFilePaths.Add(TEXT("/LiberaGpu/Private/LiberaPixelMaterial.ush"));
+            cut->Code = TEXT("return LiberaSurfaceCut(saturate(Opacity),Cutoff)?0.0:1.0;");
+            auto* cutoff = NewObject<UMaterialExpressionScalarParameter>(material);
+            cutoff->ParameterName = TEXT("Cutoff"); cutoff->DefaultValue = 0.5f; expressions.AddExpression(cutoff);
+            auto input = FCustomInput{};
+            input.InputName = TEXT("Opacity"); input.Input.Connect(0, alpha); cut->Inputs.Add(input);
+            input = FCustomInput{}; input.InputName = TEXT("Cutoff"); input.Input.Connect(0, cutoff); cut->Inputs.Add(input);
+            expressions.AddExpression(cut);
+            material->GetEditorOnlyData()->OpacityMask.Connect(0, cut);
+        }
+        else if (!solid) material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
         // #285: sprites and models draw only on instanced primitives (drawing.md), so every master LIBERA FX ships
         // carries the usage. These are our own assets; a user's material is never changed.
         material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);

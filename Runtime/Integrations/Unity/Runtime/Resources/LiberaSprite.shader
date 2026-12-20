@@ -17,21 +17,58 @@ Shader "Libera/Sprite"
         [HideInInspector] _BlendOp ("Blend Operation", Float) = 0
         [HideInInspector] _SrcBlend ("Source Blend", Float) = 5
         [HideInInspector] _DstBlend ("Destination Blend", Float) = 10
+        [HideInInspector] _ZWrite ("Depth write", Float) = 0
+        [HideInInspector] _LiberaSurface ("Opaque or masked", Float) = -2
     }
     SubShader
     {
         PackageRequirements { "com.unity.render-pipelines.universal" }
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
         BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
-        ZWrite Off
+        ZWrite [_ZWrite]
         Cull Off
         Pass
         {
-            Tags { "LightMode"="UniversalForward" }
+            Tags { "LightMode"="UniversalForwardOnly" }
             HLSLPROGRAM
             #pragma target 4.5
             #pragma vertex LiberaSpriteVertex
             #pragma fragment LiberaSpriteFragment
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaSpriteSetup
+            #pragma multi_compile_local _ LIBERA_GPU_SPRITE
+            #pragma multi_compile_local _ LIBERA_GPU_COMMITTED_GENERATION
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #define LIBERA_SPRITE_CLIP(p) TransformObjectToHClip(p)
+            #include "LiberaSpritePass.hlsl"
+            ENDHLSL
+        }
+        Pass
+        {
+            Tags { "LightMode"="DepthOnly" }
+            Blend Off ZWrite On ColorMask R
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex LiberaSpriteVertex
+            #pragma fragment LiberaSpriteDepth
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaSpriteSetup
+            #pragma multi_compile_local _ LIBERA_GPU_SPRITE
+            #pragma multi_compile_local _ LIBERA_GPU_COMMITTED_GENERATION
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #define LIBERA_SPRITE_CLIP(p) TransformObjectToHClip(p)
+            #include "LiberaSpritePass.hlsl"
+            ENDHLSL
+        }
+        Pass
+        {
+            Tags { "LightMode"="DepthNormalsOnly" }
+            Blend Off ZWrite On
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex LiberaSpriteVertex
+            #pragma fragment LiberaSpriteNormals
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaSpriteSetup
             #pragma multi_compile_local _ LIBERA_GPU_SPRITE
@@ -46,7 +83,7 @@ Shader "Libera/Sprite"
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
         BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
-        ZWrite Off
+        ZWrite [_ZWrite]
         Cull Off
         Pass
         {

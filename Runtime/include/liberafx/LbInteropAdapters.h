@@ -108,12 +108,15 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_topolo
 typedef struct LiberaProceduralAdapter* LiberaProceduralAdapterHandle;
 
 enum { LIBERA_PROCEDURAL_KIND_MODEL = 0, LIBERA_PROCEDURAL_KIND_TEXTURE = 1, LIBERA_PROCEDURAL_KIND_MATERIAL = 2 };
+/* Opaque and masked materials write depth and belong to the opaque scene; opaque ignores opacity. */
+enum { LIBERA_PROCEDURAL_BLEND_ALPHA = 0, LIBERA_PROCEDURAL_BLEND_ADDITIVE = 1, LIBERA_PROCEDURAL_BLEND_OPAQUE = 2,
+    LIBERA_PROCEDURAL_BLEND_MASKED = 3 };
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     uint32_t structSize;
     uint32_t kind;                 /* LIBERA_PROCEDURAL_KIND_* */
     uint8_t nodeId[16];
-    uint32_t resolution, blend;    /* texture and material resolution; material blend */
+    uint32_t resolution, blend;    /* texture and material resolution; material blend: LIBERA_PROCEDURAL_BLEND_* */
     uint32_t doubleSided;
     float emission;
     uint32_t textureMask;          /* material texture slots in use */
@@ -121,7 +124,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     uint8_t textureProducers[4][16]; /* the Procedural Texture resource feeding each material slot */
     uint32_t constant;             /* 1: its output never changes (no connected input, no animation, constant
                                       textures): it has an identity and needs one update only */
-    uint32_t reserved;
+    float cutoff;                  /* a masked material draws a pixel where its opacity is this or more */
     uint64_t retainedBytes;        /* what the evaluated model or the output texture keeps; a configuration's
                                       resources keep at most 64 MiB together */
 } LiberaProceduralResource;

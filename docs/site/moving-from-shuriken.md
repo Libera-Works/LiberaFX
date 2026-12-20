@@ -127,6 +127,7 @@ Bundled samples build the classic effects with the Effect Graph only. Open them 
 | `ReferenceSplash.lfxproj` | Water splash (one shot): velocity-stretched droplets that fall and stop on the ground, spray mist and a ripple ring. |
 | `ReferenceAura.lfxproj` | Aura: wisps rising around a character and swayed by curl noise, sparks and a turning ring at the feet. |
 | `ReferenceBeam.lfxproj` | Beam: a 10 m beam along +Z with a pulsing core and glow (Direct Draw of a procedural Cylinder placed by Transform Between Points), a source glow and hit sparks. |
+| `ReferenceToonFlame.lfxproj` | Toon flame: flat colours with a hard edge, from a **Masked** Procedural Material whose opacity loses the particle's age. |
 
 For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 

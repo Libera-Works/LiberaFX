@@ -416,7 +416,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             putWords(data + 96, program, material.outputRegister, extra.is_valid() ? material.extraCount : 0u,
                 extra.is_valid() ? material.extraWidth : 0u);
             // Godot's device depth is reversed as Unreal's: a fragment is visible when z >= the scene's z.
-            putFloats(data + 112, material.time, material.emission, 1.0f, 0.0f);
+            putFloats(data + 112, material.time, material.emission, 1.0f, program ? material.surface : -2.0f);
             // Slot pixel -> scene depth uv: the slot texture covers the whole view.
             putFloats(data + 128, 1.0f / float(size.x), 1.0f / float(size.y), 0.0f, 0.0f);
             const auto parameters = buffer(rd, constantBuffers_, drawSlot, constantBytes, true);

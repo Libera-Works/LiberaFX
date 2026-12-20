@@ -58,6 +58,14 @@
       "defaultValue": "alpha"
     },
     {
+      "id": "cutoff",
+      "name": "Cutoff",
+      "displayNameKey": "Procedural.Cutoff",
+      "type": "float",
+      "hidden": true,
+      "defaultValue": 0.5
+    },
+    {
       "id": "emission",
       "name": "Emission",
       "displayNameKey": "Procedural.Emission",

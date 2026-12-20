@@ -10,7 +10,7 @@ extends SceneTree
 
 const NAMES := ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion", "ReferenceHitImpact",
 	"ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail",
-	"ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam"]
+	"ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame"]
 
 
 func _initialize() -> void:

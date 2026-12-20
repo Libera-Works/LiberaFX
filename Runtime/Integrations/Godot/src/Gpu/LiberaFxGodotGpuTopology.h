@@ -7,6 +7,7 @@
 // that a spatial material (the shared GpuTopologyStrip math) draws. The CPU reads nothing back.
 #pragma once
 
+#include "LiberaFxGodotSurface.h"
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
 #include "LiberaFxGodotGpuMetaball.h"
@@ -36,7 +37,7 @@
 namespace liberafx::godot_adapter::gpu_detail {
 
 // The strip shader; blend is the Procedural Material's (#342), 0 (alpha) without one.
-auto topologyShader(int blend) -> godot::Ref<godot::Shader>;
+auto topologyShader(procedural_adapter::Blend blend) -> godot::Ref<godot::Shader>;
 void releaseTopologyShaders();
 
 // One validated topology draw (copyable authored settings; the material is borrowed).

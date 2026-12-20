@@ -15,11 +15,15 @@ struct ModelTarget
     std::uint32_t step = 0, block = 0;
 };
 // How a material goes onto what is behind it (header[4] of a PFX1 block). Only the material decides it (#342).
-enum class Blend : std::uint32_t { Alpha = 0, Additive = 1 };
+// Opaque and Masked (#343) write depth and are drawn with the opaque scene. Opaque ignores opacity; Masked draws a pixel
+// where its opacity is the cutoff (header[7], 0..1) or more, and nothing where it is less.
+enum class Blend : std::uint32_t { Alpha = 0, Additive = 1, Opaque = 2, Masked = 3 };
+constexpr auto writesDepth(Blend blend) -> bool { return blend >= Blend::Opaque; }
 struct Definition
 {
     std::uint32_t kind = 0, resolution = 256;
     Blend blend = Blend::Alpha;
+    float cutoff = 0; // Masked
     bool doubleSided = true;
     float emission = 1;
     std::uint32_t textureMask = 0;
@@ -32,6 +36,13 @@ struct Definition
     std::vector<LiberaProceduralPixelOperation> operations;
     std::vector<Input> inputs;
 };
+
+// A material's blend as one number for its pixel shader (Runtime/Shared/Shaders/Procedural/Surface.lsl): -2 Alpha or
+// Additive, -1 Opaque, else a masked material's cutoff.
+inline auto surfaceValue(const Definition& definition) -> float
+{
+    return definition.blend == Blend::Masked ? definition.cutoff : definition.blend == Blend::Opaque ? -1.0f : -2.0f;
+}
 
 // A model is an LFGP packet (LbGeometryPlan.h), a texture or material a PFX1 block. Both are bounded and endian-explicit,
 // not memory dumps of engine objects.
@@ -57,9 +68,12 @@ inline auto decode(const std::uint8_t* bytes, std::size_t count, Definition& out
     }
     auto emission = 0.0f;
     std::memcpy(&emission, bytes + 24, sizeof(emission));
+    auto cutoff = 0.0f;
+    std::memcpy(&cutoff, bytes + 28, sizeof(cutoff));
+    const auto masked = header[4] == static_cast<std::uint32_t>(Blend::Masked);
     if (count > 4096 || header[0] != 0x31584650u || header[1] != 1 || header[2] > 2 || header[3] < 16 ||
-        header[3] > 1024 || (header[3] & (header[3] - 1)) != 0 || header[4] > 1 || header[5] > 1 ||
-        !std::isfinite(emission) || emission < 0 || emission > 64 || header[7] != 0)
+        header[3] > 1024 || (header[3] & (header[3] - 1)) != 0 || header[4] > 3 || header[5] > 1 ||
+        !std::isfinite(emission) || emission < 0 || emission > 64 || !(cutoff >= 0 && cutoff <= 1) || (!masked && header[7] != 0))
     {
         return LIBERA_INVALID_ARGUMENT;
     }
@@ -68,7 +82,7 @@ inline auto decode(const std::uint8_t* bytes, std::size_t count, Definition& out
         return LIBERA_UNSUPPORTED_BINARY;
     }
     auto candidate = Definition{};
-    candidate.kind = header[2]; candidate.resolution = header[3]; candidate.blend = static_cast<Blend>(header[4]);
+    candidate.kind = header[2]; candidate.resolution = header[3]; candidate.blend = static_cast<Blend>(header[4]); candidate.cutoff = cutoff;
     candidate.doubleSided = header[5] != 0; candidate.emission = emission;
     std::memcpy(&candidate.pixel, bytes + 32, sizeof(candidate.pixel));
     const auto size = candidate.pixel.operationCount;

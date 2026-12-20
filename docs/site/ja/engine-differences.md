@@ -84,6 +84,14 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 * **Godot:** Forward+・Mobile・Compatibility の深度テクスチャ（`hint_depth_texture`）を、逆射影で距離に直して読みます。
 * **シーンが無い所:** エディターのプレビュー、テクスチャのベイク、レンダーターゲットに描くパスは深度を読まないので、どちらのフェードも 1 です。
 
+## 不透明とマスクのマテリアル {#opaque-masked}
+
+[ブレンド](procedural-resources.md#blending)が **不透明** か **マスク** の Procedural Material は、どのエンジンでも同じ形に描かれ、マスクの輪郭も同じ位置に出ます。違いは次のとおりです。
+
+* **影：** Procedural Material はどのエンジンでも影を落としません。影を落とすモデルは、Engine Material を使う Unity の GPU Model Renderer だけです（これまでどおり、マテリアルが決めます）。
+* **Unreal の CPU と GPU のリボン：** 不透明とマスクの Procedural Material は、リボンがマテリアルをそのまま描くようになるまで（#341）、アルファとして描かれます。
+* **Unity のビルトインパイプライン：** カメラの深度テクスチャに入らないので、その手前のソフトパーティクルはぼけません。
+
 ## 単位 {#units}
 
 エフェクトはメートルで、X が右、Y が上、Z が前の向きで作ります。各エンジンは

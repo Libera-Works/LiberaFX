@@ -297,13 +297,14 @@ auto base64(const std::vector<std::uint8_t>& bytes) -> std::string
 }
 
 // A one-operation pixel program (a constant colour): kind 1 a Procedural Texture, 2 a Procedural Material.
-auto pixelDefinition(std::uint32_t kind, std::uint32_t resolution = 16) -> std::string
+auto pixelDefinition(std::uint32_t kind, std::uint32_t resolution = 16, std::uint32_t blend = 0, float cutoff = 0) -> std::string
 {
     auto bytes = std::vector<std::uint8_t>(48 + sizeof(LiberaProceduralPixelOperation));
-    const std::uint32_t header[8] = {0x31584650u, 1, kind, resolution, 0, 1, 0, 0};
+    const std::uint32_t header[8] = {0x31584650u, 1, kind, resolution, blend, 1, 0, 0};
     std::memcpy(bytes.data(), header, sizeof(header));
     const auto emission = 1.0f;
     std::memcpy(bytes.data() + 24, &emission, sizeof(emission));
+    std::memcpy(bytes.data() + 28, &cutoff, sizeof(cutoff));
     const auto program = LiberaProceduralPixelProgram{1, 1, 1,
         kind == 2 ? static_cast<std::uint32_t>(LIBERA_PIXEL_DOMAIN_MATERIAL) : static_cast<std::uint32_t>(LIBERA_PIXEL_DOMAIN_TEXTURE)};
     std::memcpy(bytes.data() + 32, &program, sizeof(program));
@@ -420,6 +421,28 @@ void procedural()
     // No proceduralResources: none, whatever the version says.
     require(describe(config(""), description) == Result::Ok && description.procedural.empty() &&
         description.proceduralBytes == 0);
+
+    // #343: a blend of 0 to 3, and a cutoff of 0 to 1 that only a masked material has.
+    const auto blended = [&](std::uint32_t blend, float cutoff) {
+        auto resource = pixelResource(material, 2);
+        const auto plain = pixelDefinition(2);
+        resource.replace(resource.find(plain), plain.size(), pixelDefinition(2, 16, blend, cutoff));
+        return proceduralConfig(resource);
+    };
+    for (auto blend = 0u; blend < 4; ++blend)
+    {
+        const auto cutoff = blend == 3 ? 0.25f : 0.0f;
+        require(describe(blended(blend, cutoff), description) == Result::Ok);
+        const auto& definition = description.procedural[0].definition;
+        require(static_cast<std::uint32_t>(definition.blend) == blend && definition.cutoff == cutoff &&
+            procedural_adapter::writesDepth(definition.blend) == (blend >= 2) &&
+            procedural_adapter::surfaceValue(definition) == (blend == 3 ? 0.25f : blend == 2 ? -1.0f : -2.0f));
+    }
+    rejects(blended(4, 0));
+    rejects(blended(2, 0.5f));
+    rejects(blended(3, -0.25f));
+    rejects(blended(3, 1.5f));
+    rejects(blended(3, std::numeric_limits<float>::quiet_NaN()));
 
     auto error = DescribeError{};
     require(describe(proceduralConfig(both, "", ",\"proceduralVersion\":2"), description, &error) ==

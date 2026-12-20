@@ -11,6 +11,7 @@ struct FLiberaProceduralMaterialBinding
     UTexture* Textures[4]{};
     uint32 Count = 0, OutputRegister = 0;
     float Time = 0, Emission = 1;
+    float Surface = -2; // procedural_adapter::surfaceValue (#343)
 };
 class LIBERAGPURUNTIME_API FLiberaProceduralGpu final
 {

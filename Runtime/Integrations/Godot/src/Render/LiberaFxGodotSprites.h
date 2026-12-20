@@ -5,6 +5,7 @@
 #pragma once
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnableHost.h"
+#include "liberafx/host/LbProceduralAdapter.h"
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/shader.hpp>
@@ -72,11 +73,11 @@ auto makeMaterial(const MaterialChoice& choice, double metresPerUnit = 1.0) -> g
 auto defaultShader(bool additive) -> godot::Ref<godot::Shader>;
 // A CPU Procedural Material sprite: particle values from particle_material_values (6 texels per instance).
 // lodFade (here and below): the program has the LOD Fade operation (resolveMaterialFormat).
-auto proceduralCpuShader(bool additive, bool lodFade = false) -> godot::Ref<godot::Shader>;
+auto proceduralCpuShader(procedural_adapter::Blend blend, bool lodFade = false) -> godot::Ref<godot::Shader>;
 // A procedural model drawn by a CPU model renderer: the Procedural Material (or white) times the instance color.
 // values: the draw passes the particle values the program reads (#337, Models/Graph/ModelParticleValues.cs); only then the
 // shader has the instance uniform that says where they are.
-auto proceduralModelShader(bool additive, bool doubleSided, bool lodFade = false, bool values = false) -> godot::Ref<godot::Shader>;
+auto proceduralModelShader(procedural_adapter::Blend blend, bool doubleSided, bool lodFade = false, bool values = false) -> godot::Ref<godot::Shader>;
 auto includeText() -> godot::String;
 // Drops the cached built-in shaders (extension unload, before the RenderingServer goes away).
 void releaseShaders();

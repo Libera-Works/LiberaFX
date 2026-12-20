@@ -390,6 +390,7 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         if (particleTime) *particleTime = static_cast<float>(time);
         material->set_shader_parameter("pixel_time", particleTime && timePerParticle && resource.native->usesTime() ? -1.0 : time);
         material->set_shader_parameter("pixel_emission", definition.emission);
+        material->set_shader_parameter("pixel_surface", procedural_adapter::surfaceValue(definition));
         // #162: Depth / Camera Fade read host-unit depths; the shader turns them into metres with the effect's basis.
         material->set_shader_parameter("libera_metres_per_unit",
             impl_->basis.unitsPerMetre > 0.0 ? 1.0 / impl_->basis.unitsPerMetre : 1.0);
@@ -405,12 +406,11 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
 }
 
 auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* container, std::uint64_t instance,
-    const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture,
-    int& outBlend, bool& outDoubleSided, float& outEmission) const -> bool
+    const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture) const -> const procedural_adapter::Definition*
 {
     if (!impl_ || resourceId.empty())
     {
-        return false;
+        return nullptr;
     }
     auto targetContainer = procedural_godot::Id{};
     if (container)
@@ -426,16 +426,13 @@ auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* conta
         const auto found = scope->resources.find(resourceId);
         if (found == scope->resources.end() || !found->second || found->second->mesh || !ensureTexture(*found->second))
         {
-            return false;
+            return nullptr;
         }
         outTexture = godot::Ref<godot::Texture2D>(found->second->gpu->texture());
         const auto& def = found->second->native->definition();
-        outBlend = static_cast<int>(def.blend);
-        outDoubleSided = def.doubleSided;
-        outEmission = def.emission;
-        return outTexture.is_valid();
+        return outTexture.is_valid() ? &def : nullptr;
     }
-    return false;
+    return nullptr;
 }
 
 auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, std::uint64_t instance,
@@ -457,7 +454,7 @@ auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, 
 }
 
 auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* container, std::uint64_t instance,
-    const std::string& resourceId, int& blend, bool& doubleSided, bool* readsLodFade) const -> bool
+    const std::string& resourceId, procedural_adapter::Blend& blend, bool& doubleSided, bool* readsLodFade) const -> bool
 {
     if (!impl_) return false;
     auto target = procedural_godot::Id{};
@@ -469,7 +466,7 @@ auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* contai
         if (found == scope->resources.end() || !found->second || !found->second->native) return false;
         if (readsLodFade) // #285
             for (const auto& operation : found->second->native->operations()) *readsLodFade |= operation.kind == LIBERA_PIXEL_LOD_FADE;
-        blend = static_cast<int>(found->second->native->definition().blend);
+        blend = found->second->native->definition().blend;
         doubleSided = found->second->native->definition().doubleSided;
         return true;
     }

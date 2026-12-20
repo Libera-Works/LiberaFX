@@ -12,6 +12,9 @@ namespace LiberaFx.Tests;
 //                                       additive one and each must look as the engine draws it
 //   surface-{renderer}-alpha.lfxp       a Procedural Material: green 0.5 at opacity 0.5, over what is behind it,
 //   surface-{renderer}-additive.lfxp    or added to it
+//   surface-{renderer}-opaque.lfxp      or in place of it (#343): opacity does nothing
+//   surface-{renderer}-masked.lfxp      or in place of it where the opacity is the cutoff (0.5) or more: everywhere
+//   surface-{sprite}-cut.lfxp           masked with the cutoff 0.25 and an opacity that rises from 0 at U = 0 to 1 at U = 1
 // The particles rise apart from each other and every shape is convex: no pixel is covered twice, except by the back of a
 // model with a two-sided material. The Procedural Materials of models and metaballs are single-sided for that.
 internal static partial class MaterialParameterFixtures
@@ -22,9 +25,12 @@ internal static partial class MaterialParameterFixtures
     private static void WriteSurfaces(string directory)
     {
         foreach (var renderer in Surfaces)
-            foreach (var blend in new[] { "", "alpha", "additive" })
+            foreach (var blend in new[] { "", "alpha", "additive", "opaque", "masked", "cut" })
+            {
+                if (blend == "cut" && !renderer.EndsWith("sprite", StringComparison.Ordinal)) continue;
                 File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}{(blend.Length == 0 ? "" : "-" + blend)}.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface(renderer, blend))));
+            }
     }
 
     /// <summary>One effect whose card has an Engine Material, or with a blend a Procedural Material that blends so.</summary>
@@ -38,8 +44,14 @@ internal static partial class MaterialParameterFixtures
         {
             var color = ProceduralResourceSchema.CreatePixel(1, 0);
             new[] { 0, 0.5f, 0, 0.5f }.CopyTo(color.Values, 0);
-            material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"),
-                new ProceduralRecipe { Operations = [color], OutputRegister = 1, Blend = blend, DoubleSided = !model && !metaball });
+            var recipe = new ProceduralRecipe { Operations = [color], OutputRegister = 1, Blend = blend, DoubleSided = !model && !metaball };
+            if (blend == "cut")
+            {
+                color.Values[3] = 1;
+                recipe = recipe with { Blend = "masked", Cutoff = 0.25f, OutputRegister = 4, Operations = [color, ProceduralResourceSchema.CreatePixel(0, 0),
+                    ProceduralResourceSchema.CreatePixel(4, 2), ProceduralResourceSchema.CreatePixel(29, 1) with { InputB = 3 }] };
+            }
+            material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), recipe);
         }
         var owner = Node("OwnerMatrix");
         var nodes = new List<GraphNodeSnapshot> { owner, material };

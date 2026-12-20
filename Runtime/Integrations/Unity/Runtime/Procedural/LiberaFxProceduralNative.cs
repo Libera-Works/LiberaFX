@@ -41,7 +41,8 @@ namespace LiberaFx.Unity
         public float emission;
         public uint textureMask, inputCount;
         public fixed byte textureProducers[64];
-        public uint constant, reserved;
+        public uint constant;
+        public float cutoff;
         public ulong retainedBytes;
     }
 
@@ -88,13 +89,22 @@ namespace LiberaFx.Unity
         }
     }
 
+    /// <summary>LIBERA_PROCEDURAL_BLEND_*: how a Procedural Material goes onto what is behind it.</summary>
+    internal enum LiberaFxProceduralBlend { Alpha, Additive, Opaque, Masked }
+
     /// <summary>A procedural resource as Core describes it (libera_render_description_procedural).</summary>
     internal sealed class LiberaFxProceduralDefinition
     {
         internal uint index;
         internal string nodeId, kind; // kind: "ProceduralModel", "ProceduralTexture" or "ProceduralMaterial"
         internal int resolution;
-        internal bool additive, doubleSided;
+        internal LiberaFxProceduralBlend blend;
+        internal float cutoff;
+        internal bool doubleSided;
+        /// <summary>Drawn with the opaque scene, writing depth (#343).</summary>
+        internal bool Solid => blend >= LiberaFxProceduralBlend.Opaque;
+        /// <summary>Surface.lsl's surface (procedural_adapter::surfaceValue).</summary>
+        internal float Surface => blend == LiberaFxProceduralBlend.Masked ? cutoff : blend == LiberaFxProceduralBlend.Opaque ? -1f : -2f;
         internal float emission;
         internal string[] textures = new string[4]; // material slots: the Procedural Texture feeding each, or null
         internal string identity;                    // constant resources only (textures included), else null
@@ -153,7 +163,7 @@ namespace LiberaFx.Unity
                         index = index, nodeId = NativeDescriptions.Guid(info.nodeId),
                         kind = info.kind == LiberaProceduralNative.KindModel ? "ProceduralModel"
                             : info.kind == LiberaProceduralNative.KindTexture ? "ProceduralTexture" : "ProceduralMaterial",
-                        resolution = (int)info.resolution, additive = info.blend == 1, doubleSided = info.doubleSided != 0,
+                        resolution = (int)info.resolution, blend = (LiberaFxProceduralBlend)info.blend, cutoff = info.cutoff, doubleSided = info.doubleSided != 0,
                         emission = info.emission, retainedBytes = info.retainedBytes
                     };
                     for (var slot = 0; slot < 4; ++slot)

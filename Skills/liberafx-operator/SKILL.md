@@ -399,7 +399,7 @@ active document as undoable edits and leaves existing nodes alone.
   current style list; `CpuFountain` is the simple starter.
   The `Reference*` styles (fire, smoke, sparks, explosion, hit impact, muzzle
   flash, magic circle, rain and snow, portal, trail, landing dust, water splash,
-  aura, beam) use the Effect Graph only and
+  aura, beam, toon flame) use the Effect Graph only and
   show how modules from other tools are built from nodes. For a user coming
   from Niagara, VFX Graph, Unity's Particle System or Godot, read
   `moving-from-niagara.md`, `moving-from-vfx-graph.md`,
@@ -972,8 +972,8 @@ and refreshes the graph context before the next shared message.
   Renderer on a GPU particle topology) puts a Procedural Material's texture on its strip, and with
   an Engine Material (exactly one) draws the strips as a camera-facing surface like a GPU Metaball
   (Godot: the material must include `libera_metaball.gdshaderinc` and call
-  `LIBERA_METABALL_VERTEX`, else the built-in strip draws with a warning); `additive` applies
-  only without an Engine Material. **Particle values → Material** links live on the renderer card
+  `LIBERA_METABALL_VERTEX`, else the built-in strip draws with a warning). Only the material decides blending: a
+  Procedural Material's `blend` is `alpha`, `additive`, `opaque` or `masked` (`cutoff`, default 0.5). **Particle values → Material** links live on the renderer card
   (parameter `particleMaterialBindings`) and need a Procedural Material on its pin; Metaball cards
   have none.
 - **Textures go through materials only.** Renderers have no texture pins.

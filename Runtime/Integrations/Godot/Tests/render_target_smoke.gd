@@ -53,7 +53,7 @@ func run() -> void:
 		return
 	if not await framebuffer():
 		return
-	for name in ["cpu-distortion", "gpu-distortion", "direct-distortion"]:
+	for name in ["cpu-distortion", "gpu-distortion", "direct-distortion", "direct-masked-distortion"]:
 		if not await distortion(name, true):
 			return
 		if not await distortion(name, false):
@@ -137,6 +137,7 @@ func distortion(name: String, game_texture: bool) -> bool:
 	save(before, name + "-before")
 	save(after, name + ("-game" if game_texture else "-runtime"))
 	var texels := 0
+	var blended := 0
 	var sum := Vector2.ZERO
 	if game_texture:
 		var bytes := rd.texture_get_data(texture, 0)
@@ -148,6 +149,8 @@ func distortion(name: String, game_texture: bool) -> bool:
 				if absf(bytes.decode_half(offset)) + absf(bytes.decode_half(offset + 2)) > 0.001:
 					texels += 1
 					sum += Vector2(x, y)
+					if absf(bytes.decode_half(offset) - 0.2) + absf(bytes.decode_half(offset + 2) - 0.2) > 0.002:
+						blended += 1
 	var centroid := sum / maxf(texels, 1)
 	print("OBS ", label, ": gpu-built CPU sprites ", player.get_render_stats().get("cpu_sprite_gpu_draws", 0))
 	print("OBS ", label, ": changed ", changed, " tinted ", drawn_in_scene, " slot texels ", texels, " centroid ", centroid,
@@ -158,6 +161,10 @@ func distortion(name: String, game_texture: bool) -> bool:
 		ClassDB.class_call_static("LiberaRenderTargets", "register_render_target_format", SLOT, 0, 1.0)
 		rd.free_rid(texture)
 		if not check(texels > 50, label + ": the sprites draw into the slot texture (%d texels)" % texels):
+			return false
+		# #343: a masked material's pixels reach the slot whole (0.2, 0.2), whatever their opacity; the cut ones are not there.
+		if name == "direct-masked-distortion" and not check(blended == 0,
+				label + ": every texel has the material's colour (%d do not)" % blended):
 			return false
 		# The fixtures emit around the effect's origin, the middle of the view: y down in the texture as on screen.
 		if not check(centroid.distance_to(Vector2(SIZE) * 0.5) < SIZE.x * 0.25,

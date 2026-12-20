@@ -151,6 +151,33 @@ shows the whole texture; play the effect in an engine to see the animation.
 The grid **Flipbook UV** operation is separate: it steps a uniform grid from a
 phase you connect and does not read the renderer.
 
+## Blending: Alpha, Additive, Opaque, Masked {#blending}
+
+The material alone decides how it is drawn, on every renderer and in every engine:
+
+| **Blend** | What it draws | Depth and order |
+| --- | --- | --- |
+| **Alpha** | the colour over the picture, by the opacity | tests depth, does not write it; drawn after everything solid, in Draw Stack and Global Order, particles sorted if the renderer sorts |
+| **Additive** | the colour times the opacity, added to the picture | the same |
+| **Opaque** | the colour in place of the picture; the opacity does nothing | writes depth and is drawn with the solid objects of the scene; Draw Stack, Global Order and particle sorting have no visible effect |
+| **Masked** | as Opaque where the opacity is the **Cutoff** (0.5 by default) or more; nothing where it is less | the same as Opaque |
+
+Opaque and Masked suit toon looks, debris and everything with a hard edge: the edge is at the same place in every engine, nothing
+has to be sorted, and a pixel behind another is not shaded. All four are unlit. The **ReferenceToonFlame** sample is a masked flame.
+
+What a fade does with them:
+
+| | Alpha, Additive | Masked | Opaque |
+| --- | --- | --- | --- |
+| Particle alpha, **Camera Fade**, **LOD Fade** multiplied into the opacity | fades | the shape is eaten away: pixels go as they fall below the Cutoff | nothing |
+| **Depth Fade** | fades | always 1 (no fade): the scene's depth cannot be read while solid objects are drawn | nothing |
+| To let a distant draw go | LOD Fade | LOD Fade | use Masked instead, or the cull of [Scalability](scalability.md) |
+
+Under a [render target](render-targets.md) slot, an Opaque material writes alpha 1 and a Masked one leaves the pixels below the
+Cutoff as they are; the slot's own blend applies to the rest.
+
+None of them casts shadows. [Engine differences](engine-differences.md#opaque-masked) tells about ribbons in Unreal.
+
 ## Soften where particles meet the scene {#soft-particles}
 
 Smoke, fog and fire drawn as flat sprites show a hard line where they cut into
@@ -227,7 +254,7 @@ source shape and remains stable while modifiers animate.
 
 Procedural Texture defaults to 256×256; its size is a power of two from 16 to
 1024. A texture holds up to 32 operations and 8 noise octaves. A material can sample up to four textures.
-Materials are unlit, with Alpha or Additive blending and single- or double-sided
+Materials are unlit, with Alpha, Additive, Opaque or Masked [blending](#blending) and single- or double-sided
 geometry. Only the material decides this, on every renderer and in every engine. Over-budget recipes report errors instead of silently
 truncating geometry or freezing animation.
 

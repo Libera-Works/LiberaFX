@@ -1,6 +1,7 @@
 // Sprite materials and the channel data texture (docs/design/sprite-materials.md).
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotSprites.h"
+#include "LiberaFxGodotSurface.h"
 #include "LiberaProceduralMaterialShader.h"
 #include "LiberaParameterInclude.h"
 #include "LiberaSpriteInclude.h"
@@ -23,10 +24,10 @@ auto isDefault(const godot::String& path, bool& additive) -> bool
     return additive || path == "builtin:default-sprite-alpha";
 }
 
-auto mode(bool additive) -> godot::String
+auto mode(surface::Blend blend) -> godot::String
 {
-    return godot::String("shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, ") +
-        (additive ? "blend_add;\n" : "blend_mix;\n");
+    return godot::String("shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled") + surface::renderModes(blend) + ";\n" +
+        surface::defines(blend);
 }
 
 auto make(const godot::String& code) -> godot::Ref<godot::Shader>
@@ -146,8 +147,8 @@ namespace
 // Built once per process; released when the extension unloads, while the RenderingServer still exists.
 std::array<godot::Ref<godot::Shader>, 2> defaultShaders;
 // The second half: the Procedural Material reads LOD Fade (#285).
-std::array<godot::Ref<godot::Shader>, 4> proceduralCpuShaders;
-std::array<godot::Ref<godot::Shader>, 16> proceduralModelShaders;
+std::array<godot::Ref<godot::Shader>, 2 * surface::kLbBlends> proceduralCpuShaders;
+std::array<godot::Ref<godot::Shader>, 8 * surface::kLbBlends> proceduralModelShaders;
 } // namespace
 
 void releaseShaders()
@@ -164,7 +165,7 @@ auto defaultShader(bool additive) -> godot::Ref<godot::Shader>
     auto& shader = defaultShaders[additive ? 1 : 0];
     if (shader.is_null())
     {
-        shader = make(mode(additive) + includeText() + R"(
+        shader = make(mode(additive ? surface::Blend::Additive : surface::Blend::Alpha) + includeText() + R"(
 uniform sampler2D Texture : source_color, hint_default_white, filter_linear, repeat_disable;
 // #219 soft particles and camera fade (soft-particles.md), metres; 0 distance / length = off (the default).
 uniform float libera_soft_distance = 0.0;
@@ -199,14 +200,14 @@ void fragment() {
     return shader;
 }
 
-auto proceduralCpuShader(bool additive, bool lodFade) -> godot::Ref<godot::Shader>
+auto proceduralCpuShader(surface::Blend blend, bool lodFade) -> godot::Ref<godot::Shader>
 {
-    auto& shader = proceduralCpuShaders[(lodFade ? 2 : 0) + (additive ? 1 : 0)];
+    auto& shader = proceduralCpuShaders[static_cast<std::size_t>(blend) * 2 + (lodFade ? 1 : 0)];
     if (shader.is_null())
     {
         // #300: a negative pixel_time says that each particle carries its effect's local time (the colour of its values, which
         // the Render Graph's colour replaces), handed to the program in view.z.
-        shader = make(mode(additive) + includeText() + lod_fade_material::declaration(lodFade) +
+        shader = make(mode(blend) + includeText() + lod_fade_material::declaration(lodFade) +
             "\n#define LIBERA_PIXEL_TIME (pixel_time < 0.0 ? particle.view.z : pixel_time)\n" + godot::String(procedural_shader::kLbMaterial) + R"(
 uniform sampler2D particle_material_values : filter_nearest, repeat_disable;
 uniform int particle_source_count = 1;
@@ -228,20 +229,20 @@ void fragment() {
     if (pixel_time < 0.0) p.view.z = particle_value(index, 1).x;
     vec4 value = EvaluatePixel(UV, p) * LiberaColor();
     ALBEDO = value.rgb * pixel_emission;
-    ALPHA = clamp(value.a, 0.0, 1.0);
+    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
 }
 )");
     }
     return shader;
 }
 
-auto proceduralModelShader(bool additive, bool doubleSided, bool lodFade, bool values) -> godot::Ref<godot::Shader>
+auto proceduralModelShader(surface::Blend blend, bool doubleSided, bool lodFade, bool values) -> godot::Ref<godot::Shader>
 {
-    auto& shader = proceduralModelShaders[(values ? 8 : 0) + (lodFade ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 1 : 0)];
+    auto& shader = proceduralModelShaders[static_cast<std::size_t>(blend) * 8 + (values ? 4 : 0) + (lodFade ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
-        const auto header = godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled, depth_draw_never, ") +
-            (additive ? "blend_add, " : "blend_mix, ") + (doubleSided ? "cull_disabled;\n" : "cull_back;\n");
+        const auto header = godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled") +
+            surface::renderModes(blend) + (doubleSided ? ", cull_disabled;\n" : ", cull_back;\n") + surface::defines(blend);
         shader = make(header + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
             (values ? "\n#define LIBERA_MODEL_VALUES\n" + godot::String::utf8(parameter_include::include) : godot::String{}) + R"(
 varying flat vec4 libera_color;
@@ -273,7 +274,7 @@ void fragment() {
         vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * libera_color;
     ALBEDO = value.rgb;
-    ALPHA = clamp(value.a, 0.0, 1.0);
+    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
 }
 )");
     }

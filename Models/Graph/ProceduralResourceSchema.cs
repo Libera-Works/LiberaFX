@@ -78,7 +78,11 @@ public sealed record ProceduralRecipe
     public int Resolution { get; init; } = 256;
     public ProceduralPixelOperation[] Operations { get; init; } = [];
     public uint OutputRegister { get; init; }
+    /// <summary>One of <see cref="ProceduralResourceSchema.Blends"/>.</summary>
     public string Blend { get; init; } = "alpha";
+    /// <summary>A masked material draws a pixel where its opacity is this or more (#343).</summary>
+    public float Cutoff { get; init; } = DefaultCutoff;
+    public const float DefaultCutoff = .5f;
     public bool DoubleSided { get; init; } = true;
     public float Emission { get; init; } = 1;
     /// <summary>
@@ -315,6 +319,9 @@ public static class ProceduralResourceSchema
     public static ProceduralRecipe ReadEffective(GraphNodeSnapshot node) =>
         ReadEffective(GraphNodeDefinition.Find(node.Kind)!, node.Parameters, node.ChildGraph);
 
+    /// <summary>How a material goes onto what is behind it, by its stored number (procedural_adapter::Blend).</summary>
+    public static readonly string[] Blends = ["alpha", "additive", "opaque", "masked"];
+
     /// <summary>The most stages a Procedural Texture or Material can have.</summary>
     public const int MaximumOperations = 32;
 
@@ -330,7 +337,7 @@ public static class ProceduralResourceSchema
             !float.IsFinite(r.Turns) || r.Turns is <= 0 or > 64 ||
             !float.IsFinite(r.TubeRadius) || r.TubeRadius is < 0 or > .5f || r.PivotMode > 7 ||
             r.Resolution is < 16 or > 1024 || (r.Resolution & (r.Resolution - 1)) != 0 ||
-            r.Blend is not ("alpha" or "additive") || !float.IsFinite(r.Emission) || r.Emission is < 0 or > 64)
+            !Blends.Contains(r.Blend) || !float.IsFinite(r.Cutoff) || r.Cutoff is < 0 or > 1 || !float.IsFinite(r.Emission) || r.Emission is < 0 or > 64)
         {
             throw new InvalidDataException("Procedural recipe exceeds its supported limits.");
         }

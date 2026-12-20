@@ -1,4 +1,5 @@
 #include "LiberaFxGodotRibbon.h"
+#include "LiberaFxGodotSurface.h"
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotCameraProjection.h"
@@ -25,20 +26,23 @@ namespace {
 // colour (HDR: brighter than white) in CUSTOM0 as four floats; COLOR holds the same colour clamped to 8 bits.
 // The code of the built-in ribbon shader. Each renderer owns its Shader: a static cache would outlive the
 // RenderingServer and leak its RID at exit.
-auto builtInRibbonShaderCode(bool additive, bool doubleSided, bool repeat) -> godot::String
+auto builtInRibbonShaderCode(surface::Blend blend, bool doubleSided, bool repeat) -> godot::String
 {
     return godot::String("shader_type spatial;\n") +
-            "render_mode unshaded, depth_draw_opaque, " + (additive ? "blend_add" : "blend_mix") + ", " +
+            "render_mode unshaded, depth_draw_opaque, " + (blend == surface::Blend::Additive ? "blend_add" : "blend_mix") + ", " +
             (doubleSided ? "cull_disabled" : "cull_back") + ";\n" +
             "uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, " +
             (repeat ? "repeat_enable" : "repeat_disable") + ";\n" +
             "uniform float emission_energy = 0.0;\n" +
+            "uniform float ribbon_cutoff = 0.0;\n" +
             "varying vec4 ribbon_color;\n" +
             "void vertex() { ribbon_color = CUSTOM0; }\n" +
             "void fragment() {\n" +
             "    vec4 albedo = texture(albedo_texture, UV);\n" +
             "    ALBEDO = albedo.rgb * ribbon_color.rgb;\n" +
-            "    ALPHA = albedo.a * ribbon_color.a;\n" +
+            // #343: an opaque or masked material never writes ALPHA (Godot then draws it with the opaque scene).
+            (blend == surface::Blend::Masked ? "    if (!(clamp(albedo.a * ribbon_color.a, 0.0, 1.0) >= ribbon_cutoff)) discard;\n"
+                : blend == surface::Blend::Opaque ? "" : "    ALPHA = albedo.a * ribbon_color.a;\n") +
             "    EMISSION = vec3(emission_energy);\n" +
             "}\n";
 }
@@ -283,23 +287,24 @@ void RibbonRenderer::setTexture(const godot::Ref<godot::Texture2D>& texture)
 void RibbonRenderer::applyBuiltInShader()
 {
     if (material_.is_null()) return;
-    const auto code = builtInRibbonShaderCode(additive_, doubleSided_, repeat_);
+    const auto code = builtInRibbonShaderCode(blend_, doubleSided_, repeat_);
     if (shader_.is_null()) shader_.instantiate();
     if (shader_->get_code() != code) shader_->set_code(code);
     if (material_->get_shader() != shader_) material_->set_shader(shader_);
 }
 
-void RibbonRenderer::applyProceduralSettings(int blend, bool doubleSided, float emission)
+void RibbonRenderer::applyProceduralSettings(const procedural_adapter::Definition& definition)
 {
     if (material_.is_null())
     {
         return;
     }
     // White emission times the Procedural Material's Emission, as the StandardMaterial3D this shader replaced set it.
-    additive_ = blend == 1;
-    doubleSided_ = doubleSided;
+    blend_ = definition.blend;
+    doubleSided_ = definition.doubleSided;
     applyBuiltInShader();
-    material_->set_shader_parameter("emission_energy", emission > 0.0f ? emission : 0.0f);
+    material_->set_shader_parameter("emission_energy", definition.emission > 0.0f ? definition.emission : 0.0f);
+    material_->set_shader_parameter("ribbon_cutoff", definition.cutoff);
 }
 
 void RibbonRenderer::setShaderParameter(const godot::StringName& name, const godot::Variant& value)

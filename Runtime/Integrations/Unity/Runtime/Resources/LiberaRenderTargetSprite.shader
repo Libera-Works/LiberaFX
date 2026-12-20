@@ -110,6 +110,17 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     value.rgb *= _Options.y;
     return value;
 }
+#ifndef LIBERA_IMPORT_SURFACE
+#define LIBERA_IMPORT_SURFACE
+// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
+// surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
+// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
+bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
+// What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
+float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5 ? 1.0 : opacity; }
+#endif
+
 
 SpriteVaryings SpriteVertexMain(uint vertexId)
 {
@@ -168,7 +179,11 @@ float4 SpritePixelMain(SpriteVaryings varyings)
         float sceneDepth = _CameraDepthTexture.SampleLevel(sampler_point_clamp,varyings.position.xy * map.xy + map.zw,0).x;
         if ((varyings.position.z - sceneDepth) * _Options.z < 0.0) discard;
     }
-    return LiberaRenderTargetSpriteShade(varyings);
+    float4 color = LiberaRenderTargetSpriteShade(varyings);
+    // #343: an opaque material, and what a masked one keeps, goes into the slot with opacity 1.
+    if (LiberaSurfaceCut(color.a, _Options.w)) discard;
+    color.a = LiberaSurfaceOpacity(color.a, _Options.w);
+    return color;
 }
 SpriteVaryings SpriteVS(uint vertexId : SV_VertexID)
 {

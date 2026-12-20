@@ -13,20 +13,16 @@ Shader "Libera/Procedural"
         [HideInInspector] _BlendOp ("Blend operation", Float) = 0
         [HideInInspector] _SrcBlend ("Source blend", Float) = 5
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Destination blend", Float) = 10
+        [HideInInspector] _ZWrite ("Depth write", Float) = 0
+        [HideInInspector] _LiberaSurface ("Opaque or masked", Float) = -2
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
     SubShader
     {
         PackageRequirements { "com.unity.render-pipelines.universal" }
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
-        Cull [_Cull] ZWrite Off BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
-        Pass
-        {
-            Tags { "LightMode"="UniversalForward" }
-            HLSLPROGRAM
-            #pragma target 4.5
-            #pragma vertex vert
-            #pragma fragment frag
+        Cull [_Cull] ZWrite [_ZWrite] BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
+        HLSLINCLUDE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
@@ -56,8 +52,40 @@ Shader "Libera/Procedural"
                 particle.view=LiberaSceneView(input.position,input.view);
                 particle.lodFade=_LiberaLodFade;
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
-                return half4(value.rgb * _Emission, value.a);
+                return half4(value.rgb * _Emission, LiberaSurfaceAlpha(value.a));
             }
+            // #343: the opaque scene's depth and normals, before it is shaded; only an opaque or masked material is there.
+            half4 depth(Pixel input) : SV_Target { if (_LiberaSurface >= 0.0) frag(input); return input.position.z; }
+            half4 normals(Pixel input) : SV_Target { if (_LiberaSurface >= 0.0) frag(input); return LiberaSurfaceNormal(input.view); }
+        ENDHLSL
+        Pass
+        {
+            Tags { "LightMode"="UniversalForwardOnly" }
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment frag
+            ENDHLSL
+        }
+        Pass
+        {
+            Tags { "LightMode"="DepthOnly" }
+            Blend Off ZWrite On ColorMask R
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment depth
+            ENDHLSL
+        }
+        Pass
+        {
+            Tags { "LightMode"="DepthNormalsOnly" }
+            Blend Off ZWrite On
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment normals
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
             ENDHLSL
         }
     }
@@ -65,7 +93,7 @@ Shader "Libera/Procedural"
     {
         PackageRequirements { "com.unity.render-pipelines.high-definition" }
         Tags { "RenderPipeline"="HDRenderPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
-        Cull [_Cull] ZWrite Off BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
+        Cull [_Cull] ZWrite [_ZWrite] BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
         Pass
         {
             Tags { "LightMode"="ForwardOnly" }
@@ -82,6 +110,7 @@ Shader "Libera/Procedural"
             CBUFFER_END
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaModelParticle.hlsl"
+            #include "LiberaSurface.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
@@ -103,7 +132,7 @@ Shader "Libera/Procedural"
                 particle.view=float4(65504.0,65504.0,0,0);
                 particle.lodFade=_LiberaLodFade;
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
-                return half4(value.rgb * _Emission, value.a);
+                return half4(value.rgb * _Emission, LiberaSurfaceAlpha(value.a));
             }
             ENDHLSL
         }
@@ -111,7 +140,7 @@ Shader "Libera/Procedural"
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }
-        Cull [_Cull] ZWrite Off BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
+        Cull [_Cull] ZWrite [_ZWrite] BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
         Pass
         {
             CGPROGRAM
@@ -145,7 +174,7 @@ Shader "Libera/Procedural"
                 particle.view=LiberaSceneView(input.position,input.view);
                 particle.lodFade=_LiberaLodFade;
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
-                return float4(value.rgb*_Emission,value.a);
+                return float4(value.rgb*_Emission,LiberaSurfaceAlpha(value.a));
             }
             ENDCG
         }

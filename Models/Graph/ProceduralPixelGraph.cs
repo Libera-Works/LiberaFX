@@ -50,12 +50,14 @@ public static class ProceduralPixelGraph
     };
 
     public static bool IsOwnerParameter(GraphNodeKind kind, string id) => id == "resolution" ||
-        ProceduralResourceSchema.Name(kind) == "ProceduralMaterial" && id is "blend" or "emission" or "doubleSided";
+        ProceduralResourceSchema.Name(kind) == "ProceduralMaterial" && id is "blend" or "cutoff" or "emission" or "doubleSided";
 
-    /// <summary>What the owner node itself keeps: a texture's size, a material's blend, emission and sides.</summary>
+    /// <summary>What the owner node itself keeps: a texture's size, a material's blend (a masked one's cutoff too), emission and sides.</summary>
     public static IReadOnlyList<NodeParameterSnapshot> OwnerParameters(GraphNodeKind kind, ProceduralRecipe recipe) =>
         ProceduralResourceSchema.Name(kind) == "ProceduralMaterial"
             ? [Value("resolution", "int", recipe.Resolution), Value("blend", "string", recipe.Blend),
+               .. recipe.Blend == "masked" || recipe.Cutoff != ProceduralRecipe.DefaultCutoff
+                   ? new[] { Value("cutoff", "float", recipe.Cutoff) } : [],
                Value("emission", "float", recipe.Emission), Value("doubleSided", "bool", recipe.DoubleSided)]
             : [Value("resolution", "int", recipe.Resolution)];
 
@@ -201,6 +203,7 @@ public static class ProceduralPixelGraph
                 }).ToArray(),
             Resolution = Whole(parameters, owner, "resolution"),
             Blend = material ? Read(parameters, owner, "blend").GetString() ?? "" : initial.Blend,
+            Cutoff = material ? Number(parameters, owner, "cutoff") : initial.Cutoff,
             Emission = material ? Number(parameters, owner, "emission") : initial.Emission,
             DoubleSided = material ? Read(parameters, owner, "doubleSided").GetBoolean() : initial.DoubleSided
         };

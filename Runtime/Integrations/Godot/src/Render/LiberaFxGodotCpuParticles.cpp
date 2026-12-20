@@ -420,12 +420,12 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     // A Procedural Material sprite blends as its material says (resolved once its scope exists).
     if (procedural_ && !draw.model && !draw.proceduralMaterial.empty() && !renderable.proceduralBlendResolved)
     {
-        auto blend = 0;
+        auto blend = procedural_adapter::Blend::Alpha;
         auto doubleSided = true;
         auto lodFade = false;
         if (procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(blend == 1, lodFade));
+            renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(blend, lodFade));
             renderable.proceduralBlendResolved = true;
         }
     }
@@ -434,7 +434,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     {
         auto mesh = godot::Ref<godot::Mesh>{};
         auto pivot = godot::Vector3{};
-        auto blend = 0;
+        auto blend = procedural_adapter::Blend::Alpha;
         auto doubleSided = true;
         auto lodFade = false;
         if (!procedural_ || !procedural_->resolveModelMesh(containerPtr, scope.instanceId, draw.proceduralModel, mesh, pivot) ||
@@ -446,7 +446,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         if (renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
         {
             renderable.spriteMaterial.instantiate();
-            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided, lodFade, renderable.parameters != nullptr));
+            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend, doubleSided, lodFade, renderable.parameters != nullptr));
             draw_order::prioritize(renderable.spriteMaterial, draw.sort);
         }
         renderable.drawMaterial = renderable.spriteMaterial;

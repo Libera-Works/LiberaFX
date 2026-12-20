@@ -60,7 +60,6 @@ namespace LiberaFx.Unity
             var shader = Resources.Load<Shader>("LiberaSprite");
             if (!shader || !shader.isSupported)
                 throw new NotSupportedException("Sprites require the Libera FX sprite shader (Resources/LiberaSprite.shader).");
-            var additive = prepared.additive;
             var constants = new List<LiberaFxSharedMaterials.Constant>();
             if (!string.IsNullOrEmpty(prepared.proceduralMaterial))
             {
@@ -68,7 +67,6 @@ namespace LiberaFx.Unity
                     producer.definition?.kind != "ProceduralMaterial")
                     throw new InvalidOperationException("Sprite procedural material is outside this resource scope.");
                 procedural = producer;
-                additive = producer.definition.additive;
                 constants.Add(LiberaFxLodFade.ReadsConstant(producer.ReadsLodFade));
             }
             else if (prepared.SoftEnabled)
@@ -80,9 +78,14 @@ namespace LiberaFx.Unity
                 constants.Add(new LiberaFxSharedMaterials.Constant(MetresPerUnitId, metresPerUnit));
                 if (prepared.softDistance > 0f) LiberaFxSoftParticles.Request();
             }
-            constants.Add(new LiberaFxSharedMaterials.Constant("_SrcBlend", (float)BlendMode.SrcAlpha));
-            constants.Add(new LiberaFxSharedMaterials.Constant("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha)));
+            if (procedural != null) constants.AddRange(LiberaFxSharedMaterials.Blend(procedural.definition));
+            else
+            {
+                constants.Add(new LiberaFxSharedMaterials.Constant("_SrcBlend", (float)BlendMode.SrcAlpha));
+                constants.Add(new LiberaFxSharedMaterials.Constant("_DstBlend", (float)(prepared.additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha)));
+            }
             material = LiberaFxSharedMaterials.Of(shader, "Libera FX Sprite", gpu ? "LIBERA_GPU_SPRITE" : null, constants.ToArray());
+            if (procedural != null) LiberaFxSharedMaterials.Blended(material, procedural.definition);
             material.enableInstancing = true;
         }
 

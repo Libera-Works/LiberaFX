@@ -102,7 +102,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             if (emitter.spriteMaterial.kind == sprites::MaterialKind::Procedural)
             {
                 material.instantiate();
-                material->set_shader(metaball_shaders::proceduralGpuShader(false, true));
+                material->set_shader(metaball_shaders::proceduralGpuShader(procedural_adapter::Blend::Alpha, true));
             }
             else if (emitter.spriteMaterial.kind == sprites::MaterialKind::Engine && emitter.spriteMaterial.engine.is_valid())
             {
@@ -162,7 +162,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                 // Procedural Material or white, times the Render Graph colour (INSTANCE_CUSTOM).
                 auto material = godot::Ref<godot::ShaderMaterial>{};
                 material.instantiate();
-                material->set_shader(sprites::proceduralModelShader(false, true, false, !emitter.materialParameters.empty()));
+                material->set_shader(sprites::proceduralModelShader(procedural_adapter::Blend::Alpha, true, false, !emitter.materialParameters.empty()));
                 resourceOwner.material = material;
                 node->set_material_override(material);
                 resourceOwner.parameters = attachParameters(emitter, !emitter.materialParameters.empty(), node->get_instance()); // #337
@@ -427,16 +427,14 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
             const auto& draw = emitter.topologyDraws[index];
             if (draw.materialChoice.kind != sprites::MaterialKind::Procedural || topologies[index].material.is_null()) continue;
             auto texture = godot::Ref<godot::Texture2D>{};
-            auto blend = 0;
-            auto doubleSided = true;
-            auto emission = 1.0f;
-            if (procedural.resolveResourceTexture(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
-                    emitter.instanceId, draw.materialChoice.procedural, texture, blend, doubleSided, emission) && texture.is_valid())
+            if (const auto* definition = procedural.resolveResourceTexture(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
+                    emitter.instanceId, draw.materialChoice.procedural, texture))
             {
                 // #342: the material decides the blending.
-                const auto shader = topologyShader(blend);
+                const auto shader = topologyShader(definition->blend);
                 if (topologies[index].material->get_shader() != shader) topologies[index].material->set_shader(shader);
                 topologies[index].material->set_shader_parameter("topology_texture", texture);
+                topologies[index].material->set_shader_parameter("topology_cutoff", definition->cutoff);
             }
         }
     }
@@ -465,15 +463,15 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
         }
         emitter.scopeEpoch->invalidate();
         // A procedural sprite blends as its material says.
-        auto blend = 0;
+        auto blend = procedural_adapter::Blend::Alpha;
         auto doubleSided = true;
         auto lodFade = false;
         if (procedural.resolveMaterialFormat(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
                 emitter.instanceId, emitter.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend == 1, doubleSided, lodFade)
-                : emitter.model ? sprites::proceduralModelShader(blend == 1, doubleSided, lodFade, !emitter.materialParameters.empty())
-                : makeSpriteProceduralShader(blend == 1, lodFade);
+            const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend, doubleSided, lodFade)
+                : emitter.model ? sprites::proceduralModelShader(blend, doubleSided, lodFade, !emitter.materialParameters.empty())
+                : makeSpriteProceduralShader(blend, lodFade);
             if (emitter.material->get_shader() != shader) emitter.material->set_shader(shader);
         }
         if (!procedural.bindMaterial(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),

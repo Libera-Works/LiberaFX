@@ -127,6 +127,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceSplash.lfxproj` | 水しぶき（1 回）：速度の向きに伸びて落ち、地面で止まるしずく、霧、波紋のリング。 |
 | `ReferenceAura.lfxproj` | オーラ：キャラクターの周りで上がり、カールノイズで揺れる炎、火花、足元で回るリング。 |
 | `ReferenceBeam.lfxproj` | ビーム：+Z へ 10 m、脈打つ芯と光（Procedural の Cylinder を 2 点の間の変換で置く Direct Draw）、根元の光、当たった所の火花。 |
+| `ReferenceToonFlame.lfxproj` | トゥーンの炎：くっきりした輪郭と塗り分けの色。ブレンドが **マスク** の Procedural Material で、粒が年を取ると欠けて消える。 |
 
 ほかの軌跡や帯は [リボンレンダラー](ribbon-renderer.md) を参照してください。
 

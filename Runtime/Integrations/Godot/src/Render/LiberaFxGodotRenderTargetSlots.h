@@ -51,6 +51,7 @@ struct MaterialBinding final {
     godot::RID extra, values;
     std::uint32_t count = 0, outputRegister = 0, extraCount = 0, extraWidth = 0;
     float time = 0, emission = 1;
+    float surface = -2; // procedural_adapter::surfaceValue: blended
 };
 
 // One sprite renderer's draw into a slot, as of the last game frame (immutable once submitted).

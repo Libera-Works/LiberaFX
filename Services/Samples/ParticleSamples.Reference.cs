@@ -16,7 +16,7 @@ public static partial class ParticleSamples
     public static IReadOnlyList<string> ReferenceNames =>
         ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion", "ReferenceHitImpact",
          "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail",
-         "ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam"];
+         "ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame"];
 
     private enum EmitShape { Point, Sphere, Box, Circle }
     private enum Look { Glow, Smoke }
@@ -52,6 +52,7 @@ public static partial class ParticleSamples
         public double? GroundBounce { get; init; }
         public double GroundFriction { get; init; } = .4;
         public Look Texture { get; init; } = Look.Glow;
+        public ProceduralRecipe? Material { get; init; }             // in place of the Look's texture and material
     }
 
     private static GraphSnapshot Reference(string name)
@@ -87,6 +88,20 @@ public static partial class ParticleSamples
                     "the Noise Force module (flowing curl noise) in Update, so flames flicker and embers swirl; Size over Life and Color over Life shape each layer.\n" +
                     "炎・火の粉・上の煙の 3 層。サイズと色の寿命変化は Update の標準モジュール（Size over Life、Color over Life）です。" +
                     "各層は Update の Noise Force（流れるカール ノイズ）で押されるので、炎は揺らぎ、火の粉は渦を巻きます。");
+                break;
+            case "ReferenceToonFlame":
+                AddLayer(root, new Layer("Toon flames")
+                {
+                    Rate = 26, Shape = EmitShape.Circle, ShapeSize = [.22], Velocity = [0, 1.3, 0], VelocitySpread = [.12, .25, .12],
+                    Life = (.7, 1.1), Size = [1.1, 1.1], SizeRandom = .25, SizeOverLife = (1, .6), Gravity = [0, .9, 0], Drag = .5,
+                    NoiseStrength = 1.2, NoiseFrequency = 1.2, NoiseFlow = .7, ColorStart = [1, 1, 1, 1], ColorEnd = [1, .55, .5, 1],
+                    Alpha = [(0, 1), (1, 1)], Material = ToonFlameMaterial
+                });
+                root.Comment("Reference · Toon flame (looping)\nFlat colours with a hard edge: the Procedural Material is Masked (#343). Its opacity " +
+                    "is a round body times rising noise minus the particle's age, and a pixel is drawn where that is the Cutoff (0.5) or more, so each flame " +
+                    "is eaten away as it ages. Masked sprites write depth: nothing is sorted or blended.\n" +
+                    "トゥーンの炎。Procedural Material のブレンドは「マスク」です。不透明度は、丸い形×上へ流れるノイズ−粒の年齢で、" +
+                    "カットオフ（0.5）以上のピクセルだけを描くので、くっきりした輪郭のまま、粒は年を取ると欠けて消えます。深度を書くので、並べ替えも合成もありません。");
                 break;
             case "ReferenceSmoke":
                 AddLayer(root, new Layer("Smoke")
@@ -433,6 +448,11 @@ public static partial class ParticleSamples
         var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render);
         particle.Wire(material, draw, "material", "value");
         var node = root.AddChild("CpuParticle", layer.Name, particle.Graph, ("capacity", "int", layer.Capacity));
+        if (layer.Material is { } own)
+        {
+            root.Wire(ProceduralNode(root, "ProceduralMaterial", layer.Name + " material", own), node, CpuParticleSchema.PortId(material), "value");
+            return node;
+        }
         var texture = layer.Texture == Look.Smoke ? root.AddProcedural("ProceduralTexture", layer.Name + " texture", SmokeTexture)
             : root.Add("ProceduralTexture", layer.Name + " texture");
         // Smoke and fireballs are soft particles (#169): their material fades alpha where the puff meets the scene and
@@ -528,6 +548,20 @@ public static partial class ParticleSamples
             Pixel(ProceduralResourceSchema.CameraFadeKind, 0, 0, [.3f, .7f]), Pixel(18, 2, 3, []), Pixel(29, 1, 4, [])
         ],
         OutputRegister = 5
+    };
+
+    // #343: body (1 at the centre, 0 at the rim) x rising noise, different for each particle, - the normalized age. Masked
+    // draws it from 0.5 up; the inner part is yellow, the rest orange, with a hard edge between them, times the particle's colour.
+    private static readonly ProceduralRecipe ToonFlameMaterial = ProceduralResourceSchema.Default("ProceduralMaterial") with
+    {
+        Operations =
+        [
+            Pixel(36, 0, 0, []), Pixel(17, 0, 1, []), Pixel(13, 2, 0, [3, 3, 0, .9f, 2, .5f]),
+            Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 4, 0, []), Pixel(18, 5, 3, []), Pixel(4, 6, 0, [3.5f]), Pixel(33, 0, 0, []),
+            Pixel(19, 7, 8, []), Pixel(27, 9, 0, [1, .22f, .02f, 1, 1, .8f, .12f, 1, .99f, 1.01f]), Pixel(37, 0, 0, []),
+            Pixel(18, 10, 11, []), Pixel(24, 9, 0, []), Pixel(29, 12, 13, [])
+        ],
+        OutputRegister = 14, Blend = "masked"
     };
 
     private static ProceduralPixelOperation Pixel(uint kind, uint a, uint b, float[] values)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
@@ -56,9 +57,31 @@ namespace LiberaFx.Unity
         /// Material, or (null) the defaults.</summary>
         internal static Material Procedural(Shader shader, LiberaFxProceduralResource pixels) => pixels == null
             ? Of(shader, "Libera FX Procedural Material", null)
-            : Of(shader, "Libera FX Procedural Material", null, new Constant("_DstBlend", pixels.definition.additive ? 1 : 10),
+            : Blended(Of(shader, "Libera FX Procedural Material", null, Blend(pixels.definition,
                 new Constant("_Cull", pixels.definition.doubleSided ? 0 : 2), new Constant("_Emission", pixels.definition.emission),
-                LiberaFxLodFade.ReadsConstant(pixels.ReadsLodFade));
+                LiberaFxLodFade.ReadsConstant(pixels.ReadsLodFade))), pixels.definition);
+
+        /// <summary>A Procedural Material's blend as constants of LIBERA's shaders, after the given ones (#343: an opaque or
+        /// masked one writes depth).</summary>
+        internal static Constant[] Blend(LiberaFxProceduralDefinition look, params Constant[] constants)
+        {
+            var result = new Constant[constants.Length + 4];
+            constants.CopyTo(result, 0);
+            var solid = look.Solid;
+            result[constants.Length] = new Constant("_SrcBlend", (float)(solid ? BlendMode.One : BlendMode.SrcAlpha));
+            result[constants.Length + 1] = new Constant("_DstBlend", (float)(solid ? BlendMode.Zero
+                : look.blend == LiberaFxProceduralBlend.Additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            result[constants.Length + 2] = new Constant("_ZWrite", solid ? 1 : 0);
+            result[constants.Length + 3] = new Constant("_LiberaSurface", look.Surface);
+            return result;
+        }
+
+        /// <summary>The material in the queue of its blend: opaque and masked ones are drawn with the opaque scene.</summary>
+        internal static Material Blended(Material material, LiberaFxProceduralDefinition look)
+        {
+            if (look.Solid) material.renderQueue = (int)(look.blend == LiberaFxProceduralBlend.Masked ? RenderQueue.AlphaTest : RenderQueue.Geometry);
+            return material;
+        }
 
         private static Material Acquire(UnityEngine.Object source, string name, string keyword, Constant[] constants)
         {

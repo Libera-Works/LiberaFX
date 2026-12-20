@@ -316,7 +316,7 @@ func particle_values(renderer: String, how: String) -> void:
 
 
 # #342: only the material decides how a draw blends. Every renderer draws green with an opaque, a masked, an alpha and an
-# additive Engine Material, and with an alpha and an additive Procedural Material, between a blue backdrop and a red plane
+# additive Engine Material, and with a Procedural Material of each blend (#343), between a blue backdrop and a red plane
 # that adds its colour after everything else. Opaque and masked hide the plane (they write depth), the others show it through; a
 # one-sided model is one layer, a two-sided one two. Fixtures: Tests/MaterialParameterFixtures.Surfaces.cs.
 func surfaces() -> void:
@@ -336,6 +336,10 @@ func surfaces() -> void:
 		await surface(renderer, "additive", sides + ", blend_add", "ALPHA = 1.0;", Vector3(0.25, 0.5, 0.5))
 		await surface(renderer, "procedural alpha", "", "", Vector3(0.25, 0.25, 0.25))
 		await surface(renderer, "procedural additive", "", "", Vector3(0.25, 0.25, 0.5)) # opacity 0.5
+		await surface(renderer, "procedural opaque", "", "", Vector3(0.0, 0.5, 0.0)) # #343
+		await surface(renderer, "procedural masked", "", "", Vector3(0.0, 0.5, 0.0))
+		if renderer.ends_with("sprite"):
+			await surface(renderer, "procedural cut", "", "", Vector3(0.0, 0.5, 0.0))
 	for item: Node3D in planes:
 		item.queue_free()
 
@@ -391,9 +395,33 @@ func surface(renderer: String, kind: String, mode: String, body: String, expecte
 			if first.is_empty():
 				first = "%s at (%d, %d)" % [shown, x, y]
 	print("OBS %s: %d pixels, %d wrong %s" % [what, drawn, wrong, first])
+	if kind == "procedural cut":
+		cut_edge(image, what)
 	check(drawn > 90, "%s: the effects draw (%d pixels)" % [what, drawn])
 	check(wrong == 0, "%s: %d of %d pixels do not blend as the material says %s, the first %s" % [what, wrong, drawn, expected, first])
 	await finish(players)
+
+
+# #343: opacity rises with U over a sprite (0.4 wide, a Direct Draw 1); pixels below the cutoff 0.25 are left out, the others are there.
+func cut_edge(image: Image, what: String) -> void:
+	var width := 1.0 if "direct" in what else 0.4
+	var step_u := camera.size / image.get_height() / width
+	var seen := 0
+	for place: float in PLACES:
+		var first := 9.0
+		for y in range(0, image.get_height(), 3):
+			for x in image.get_width():
+				var u := ((x + 0.5 - image.get_width() / 2.0) * camera.size / image.get_height() - place) / width + 0.5
+				if absf(u - 0.5) > 1.0:
+					continue
+				var shown := image.get_pixel(x, y).srgb_to_linear()
+				if not near(Vector3(shown.r, shown.g, shown.b), Vector3(0.25, 0.0, 0.5)):
+					first = minf(first, u)
+		if first > 2.0:
+			continue # outside the picture, or no particle yet
+		seen += 1
+		check(first > 0.249 and first - step_u < 0.251, "%s: the cut edge at %.1f is at U = 0.25, the first pixel at %.3f" % [what, place, first])
+	check(seen >= 2, "%s: %d sprites with a cut edge" % [what, seen])
 
 
 func near(shown: Vector3, expected: Vector3) -> bool:

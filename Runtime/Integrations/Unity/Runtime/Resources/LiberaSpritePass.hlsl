@@ -141,7 +141,12 @@ float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
 {
     // A procedural material reads the flipbook itself (its Sprite Flipbook nodes, sprite-materials.md), as on
     // Unreal and Godot; it sees the quad uv.
-    if (_UsePixelProgram != 0) return LiberaSpritePixel(i, i.uv) * i.color;
+    if (_UsePixelProgram != 0)
+    {
+        float4 pixel = LiberaSpritePixel(i, i.uv) * i.color;
+        pixel.a = LiberaSurfaceAlpha(pixel.a);
+        return pixel;
+    }
     float2 uvA, uvB;
     float blend;
     // Cell rects have a top-left origin; Unity uv has v up.
@@ -156,4 +161,17 @@ float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
     value.a *= LiberaBuiltInFade(i);
     return value;
 }
+#if defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)
+// #343: the opaque scene's depth and normals, before it is shaded; only an opaque or masked material is there.
+half4 LiberaSpriteDepth(LiberaSpriteVaryings i) : SV_Target
+{
+    if (_LiberaSurface >= 0.0) LiberaSpriteFragment(i);
+    return i.position.z;
+}
+half4 LiberaSpriteNormals(LiberaSpriteVaryings i) : SV_Target
+{
+    if (_LiberaSurface >= 0.0) LiberaSpriteFragment(i);
+    return LiberaSurfaceNormal(i.viewPosition);
+}
+#endif
 #endif

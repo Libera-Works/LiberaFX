@@ -568,7 +568,7 @@ bool FLiberaParticleValuesPixelTest::RunTest(const FString&)
 }
 
 // #342: only the material decides how a draw blends. Every renderer draws green with an opaque, a masked, an alpha and an
-// additive Engine Material, and with an alpha and an additive Procedural Material, between a blue backdrop and a red plane that
+// additive Engine Material, and with a Procedural Material of each blend (#343), between a blue backdrop and a red plane that
 // adds its colour after everything else. Opaque and masked hide the plane (they write depth), the others show it through; a
 // one-sided model is one layer, a two-sided one two. Fixtures: Tests/MaterialParameterFixtures.Surfaces.cs.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialSurfacePixelTest, "Libera.Render.MaterialParameters.Surfaces",
@@ -591,7 +591,10 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
         {TEXT("alpha two-sided"), TEXT(""), {0.25, 0.375, 0.125}, Surface(BLEND_Translucent, green, true), {}},
         {TEXT("additive"), TEXT(""), {0.25, 0.5, 0.5}, Surface(BLEND_Additive, green, false, false, true), Surface(BLEND_Additive, green, true)},
         {TEXT("procedural alpha"), TEXT("-alpha"), {0.25, 0.25, 0.25}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
-        {TEXT("procedural additive"), TEXT("-additive"), {0.25, 0.25, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}};
+        {TEXT("procedural additive"), TEXT("-additive"), {0.25, 0.25, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
+        {TEXT("procedural opaque"), TEXT("-opaque"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // #343
+        {TEXT("procedural masked"), TEXT("-masked"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
+        {TEXT("procedural cut"), TEXT("-cut"), {0, 0.5, 0}, {}, Surface(BLEND_Opaque, green, true)}};
     if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
     for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("cpu-model"), TEXT("cpu-metaball"), TEXT("gpu-sprite"), TEXT("gpu-model"),
              TEXT("gpu-metaball"), TEXT("gpu-ribbon"), TEXT("direct-sprite"), TEXT("direct-model"), TEXT("direct-metaball"), TEXT("direct-ribbon")})
@@ -604,24 +607,44 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
             // not see, the CPU's always blends as alpha.
             if (text.EndsWith(TEXT("ribbon")) && kind.Package[0]) continue;
             if (closed && !kind.Closed) continue;
+            const auto cut = kind.Name == FString(TEXT("procedural cut"));
+            const auto width = text.StartsWith(TEXT("direct")) ? 100.0f : 40.0f; // a sprite's
             const auto name = text + TEXT(", ") + kind.Name;
             auto shown = FShown{};
             if (!Show(*this, FPaths::Combine(directory, TEXT("surface-") + text + kind.Package + TEXT(".lfxp")), (closed ? kind.Closed : kind.Open).Get(),
                     *name, shown, [&](UWorld* world) { AddPlane(world, 400, backdrop.Get(), 0); AddPlane(world, 300, late.Get(), 10000); })) continue;
             auto drawn = 0, wrong = 0;
             auto first = FString{};
+            float edges[kLbEffects] = {9, 9, 9, 9};
             for (auto index = 0; index < shown.Pixels.Num(); ++index)
             {
                 const auto& pixel = shown.Pixels[index];
                 const auto value = FVector(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat());
                 if (value.Equals(FVector(0.25, 0, 0.5), 0.004)) continue;
                 ++drawn;
+                // U at the pixel's middle.
+                const auto right = ((index % kLbSize + 0.5) / kLbSize - 0.5) * 860;
+                for (auto place = 0; place < kLbEffects && cut; ++place)
+                {
+                    const auto u = static_cast<float>((right - kLbPlaces[place].Y) / width + 0.5);
+                    if (FMath::Abs(u - 0.5f) < 1) edges[place] = FMath::Min(edges[place], u);
+                }
                 const auto hole = kind.Name == FString(TEXT("masked")) && index % kLbSize % 16 < 8;
                 if (!hole && value.Equals(kind.Expected, 0.004)) continue;
                 if (wrong++ == 0) first = FString::Printf(TEXT("pixel %d, %d shows %s"), index % kLbSize, index / kLbSize, *value.ToString());
             }
             AddInfo(FString::Printf(TEXT("%s: %d pixels, %d wrong"), *name, drawn, wrong));
             TestTrue(*FString::Printf(TEXT("%s: the effects draw (%d pixels)"), *name, drawn), drawn > 20);
+            // #343: opacity rises with U; pixels below the cutoff 0.25 are left out, the others are there.
+            auto seen = 0;
+            for (const auto edge : edges)
+            {
+                if (!cut || edge > 2) continue;
+                ++seen;
+                TestTrue(*FString::Printf(TEXT("%s: the cut edge is at U = 0.25, the first pixel at %.3f"), *name, edge),
+                    edge > 0.249f && edge - 860.0f / kLbSize / width < 0.251f);
+            }
+            if (cut) TestTrue(*(name + TEXT(": two or more sprites with a cut edge")), seen >= 2);
             TestEqual(*FString::Printf(TEXT("%s: every pixel blends as the material says, %s (%s)"), *name, *kind.Expected.ToString(), *first), wrong, 0);
         }
     return !HasAnyErrors();

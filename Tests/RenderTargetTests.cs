@@ -44,6 +44,18 @@ public static class RenderTargetTests
     /// <summary>A Procedural Material with the builtin:distortion-ring recipe.</summary>
     public static GraphNodeSnapshot RingMaterial() => ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial", 0, 300), ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset));
 
+    // #343: (0.2, 0.2, 0) where the opacity, which rises with U, is 0.25 or more.
+    private static GraphNodeSnapshot MaskedMaterial()
+    {
+        var colour = ProceduralResourceSchema.CreatePixel(1, 0);
+        (colour.Values[0], colour.Values[1], colour.Values[2]) = (.2f, .2f, 0);
+        return ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial", 0, 300), new ProceduralRecipe
+        {
+            Blend = "masked", Cutoff = .25f, OutputRegister = 3,
+            Operations = [colour, ProceduralResourceSchema.CreatePixel(4, 0), ProceduralResourceSchema.CreatePixel(29, 1) with { InputB = 2 }]
+        });
+    }
+
     // Renderers of a CPU particle or Direct Draw child graph drawing into `slot`, material wired to its Material input.
     private static GraphSnapshot Targeted(GraphSnapshot child, string? slot) => child with
     {
@@ -65,7 +77,7 @@ public static class RenderTargetTests
     }
 
     /// <summary>A Direct Draw at (1, 2, 3): one 1 m camera-facing sprite quad, colour alpha 1, drawing the ring into the slot.</summary>
-    public static GraphSnapshot DirectSample(out GraphNodeSnapshot draw, string? slot = Slot)
+    public static GraphSnapshot DirectSample(out GraphNodeSnapshot draw, string? slot = Slot, GraphNodeSnapshot? material = null)
     {
         var child = Targeted(CpuParticleSchema.CreateChild(DirectDrawSchema.Kind), slot);
         draw = Node(DirectDrawSchema.KindName, 400, 80, child);
@@ -76,7 +88,7 @@ public static class RenderTargetTests
             new("row2", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 0, 1, 3 }))
         ]);
         var input = child.Nodes.First(node => CpuParticleSchema.IsRendererInput(node.Kind));
-        var ring = RingMaterial();
+        var ring = material ?? RingMaterial();
         return new([matrix, ring, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value"),
             new(ring.Id, draw.Id, CpuParticleSchema.PortId(input.Id), "value")]) { AutoDestroyWhenIdle = false };
     }
@@ -101,7 +113,7 @@ public static class RenderTargetTests
 
     /// <summary>
     /// Writes cpu-distortion.lfxp, gpu-distortion.lfxp, direct-distortion.lfxp (renderers under the Distortion slot,
-    /// builtin:distortion-ring material) and framebuffer-default.lfxp (the default CPU particle, Framebuffer only).
+    /// builtin:distortion-ring material), direct-masked-distortion.lfxp (#343, the same with a masked material) and framebuffer-default.lfxp (the default CPU particle, Framebuffer only).
     /// </summary>
     public static void WriteFixtures(string directory)
     {
@@ -112,8 +124,9 @@ public static class RenderTargetTests
         Write("cpu-distortion.lfxp", CpuSample(out _));
         Write("gpu-distortion.lfxp", GpuSample(out _));
         Write("direct-distortion.lfxp", DirectSample(out _));
+        Write("direct-masked-distortion.lfxp", DirectSample(out _, material: MaskedMaterial()));
         Write("framebuffer-default.lfxp", CpuSample(out _, null, material: false));
-        foreach (var file in new[] { "cpu-distortion.lfxp", "gpu-distortion.lfxp", "direct-distortion.lfxp", "framebuffer-default.lfxp" })
+        foreach (var file in new[] { "cpu-distortion.lfxp", "gpu-distortion.lfxp", "direct-distortion.lfxp", "direct-masked-distortion.lfxp", "framebuffer-default.lfxp" })
             Require(new FileInfo(Path.Combine(directory, file)).Length > 0, $"{file} was written.");
         RenderTargetLayerFixtures.Write(directory); // #132: models, ribbons, Engine Materials under the slot (Godot layers)
         // R4 (#132): models, ribbons, metaballs and Engine Material sprites under the Distortion slot.

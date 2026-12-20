@@ -57,6 +57,7 @@ struct FLiberaRenderTargetMaterial
     FTextureReferenceRHIRef Values;
     uint32 Count = 0, OutputRegister = 0, ExtraCount = 0, ExtraWidth = 0;
     float Time = 0, Emission = 1;
+    float Surface = -2; // procedural_adapter::surfaceValue (#343)
 };
 
 /** One sprite renderer's draw into a slot, as of the last game frame (immutable once submitted). */

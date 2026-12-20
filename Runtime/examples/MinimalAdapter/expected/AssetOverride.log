@@ -1,8 +1,8 @@
 host A plays the asset's own package (14922 bytes)
 root
   draw 0 sprite node=af3e8d40 target=0 group=0 order=0 bounds=0
-  procedural 0 texture node=c6c8bd63 resolution=256 inputs=9 constant=1 identity=229 bytes=540672
-  procedural 1 material node=fe12de36 resolution=256 inputs=3 constant=1 identity=334 bytes=540672 texture0=c6c8bd63
+  procedural 0 texture node=c6c8bd63 resolution=256 inputs=9 constant=1 identity=233 bytes=540672
+  procedural 1 material node=fe12de36 resolution=256 inputs=3 constant=1 identity=342 bytes=540672 texture0=c6c8bd63
   gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 transfer accepted overrides=1 revision=1
 host B plays the transferred package (43982 bytes)
@@ -24,6 +24,6 @@ revoked overrides=0
 host C plays the asset's own package (14922 bytes)
 root
   draw 0 sprite node=af3e8d40 target=0 group=0 order=0 bounds=0
-  procedural 0 texture node=c6c8bd63 resolution=256 inputs=9 constant=1 identity=229 bytes=540672
-  procedural 1 material node=fe12de36 resolution=256 inputs=3 constant=1 identity=334 bytes=540672 texture0=c6c8bd63
+  procedural 0 texture node=c6c8bd63 resolution=256 inputs=9 constant=1 identity=233 bytes=540672
+  procedural 1 material node=fe12de36 resolution=256 inputs=3 constant=1 identity=342 bytes=540672 texture0=c6c8bd63
   gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0

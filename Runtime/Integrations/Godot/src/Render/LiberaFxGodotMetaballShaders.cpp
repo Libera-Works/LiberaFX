@@ -2,6 +2,7 @@
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "LiberaFxGodotSharedMaterials.h"
+#include "LiberaFxGodotSurface.h"
 #include "LiberaMetaballInclude.h"
 #include "LiberaProceduralMaterialShader.h"
 #include <godot_cpp/classes/base_material3d.hpp>
@@ -15,8 +16,8 @@
 namespace liberafx::godot_adapter::metaball_shaders {
 namespace {
 // Built once per process; released when the extension unloads, while the RenderingServer still exists.
-std::array<godot::Ref<godot::Shader>, 8> proceduralCpuShaders; // the second half reads LOD Fade (#285)
-std::array<godot::Ref<godot::Shader>, 8> proceduralGpuShaders;
+std::array<godot::Ref<godot::Shader>, 4 * surface::kLbBlends> proceduralCpuShaders; // per blend; the second two read LOD Fade (#285)
+std::array<godot::Ref<godot::Shader>, 4 * surface::kLbBlends> proceduralGpuShaders;
 godot::Ref<godot::Shader> defaultGpu;
 
 auto make(const godot::String& code) -> godot::Ref<godot::Shader>
@@ -28,10 +29,10 @@ auto make(const godot::String& code) -> godot::Ref<godot::Shader>
 }
 
 // A Procedural Material's surface: unshaded with its blend and sidedness, as procedural models.
-auto proceduralHeader(bool additive, bool doubleSided) -> godot::String
+auto proceduralHeader(surface::Blend blend, bool doubleSided) -> godot::String
 {
-    return godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled, depth_draw_never, ") +
-        (additive ? "blend_add, " : "blend_mix, ") + (doubleSided ? "cull_disabled;\n" : "cull_back;\n");
+    return godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled") + surface::renderModes(blend) +
+        (doubleSided ? ", cull_disabled;\n" : ", cull_back;\n") + surface::defines(blend);
 }
 
 // The GPU surface's vertex fetch (shaders/libera_metaball.gdshaderinc, which user Engine Materials
@@ -52,7 +53,7 @@ void fragment() {
         vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * COLOR;
     ALBEDO = value.rgb;
-    ALPHA = clamp(value.a, 0.0, 1.0);
+    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
 }
 )";
 } // namespace
@@ -77,12 +78,12 @@ auto defaultCpuMaterial() -> godot::Ref<godot::Material>
     return material;
 }
 
-auto proceduralCpuShader(bool additive, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>
+auto proceduralCpuShader(surface::Blend blend, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>
 {
-    auto& shader = proceduralCpuShaders[(lodFade ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 1 : 0)];
+    auto& shader = proceduralCpuShaders[static_cast<std::size_t>(blend) * 4 + (lodFade ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(proceduralHeader(additive, doubleSided) + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
+        shader = make(proceduralHeader(blend, doubleSided) + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
             proceduralFragmentSource);
     }
     return shader;
@@ -102,12 +103,12 @@ void fragment() {
     return defaultGpu;
 }
 
-auto proceduralGpuShader(bool additive, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>
+auto proceduralGpuShader(surface::Blend blend, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>
 {
-    auto& shader = proceduralGpuShaders[(lodFade ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 1 : 0)];
+    auto& shader = proceduralGpuShaders[static_cast<std::size_t>(blend) * 4 + (lodFade ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(proceduralHeader(additive, doubleSided) + gpuVertexSource() + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
+        shader = make(proceduralHeader(blend, doubleSided) + gpuVertexSource() + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
             proceduralFragmentSource);
     }
     return shader;

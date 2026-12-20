@@ -11,15 +11,15 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// #342: only the material decides how a draw blends. Every renderer (CPU, GPU and Direct Draw; sprite, model, metaball
-    /// and ribbon) draws green with an opaque, a masked, an alpha and an additive Engine Material, and with an alpha and an additive
-    /// Procedural Material, between a blue backdrop and a red plane that adds its colour after everything else. Opaque and
+    /// and ribbon) draws green with an opaque, a masked, an alpha and an additive Engine Material, and with a Procedural Material of
+    /// each blend (#343), between a blue backdrop and a red plane that adds its colour after everything else. Opaque and
     /// masked hide the plane (they write depth), the others show it through; a one-sided model is one layer, a two-sided two. A
     /// sprite lit from the camera's side is green, one lit from behind is black: its lit side faces the camera. The
     /// fixtures are the surface-* packages (Tests/MaterialParameterFixtures.Surfaces.cs). Under the built-in pipeline and URP.
     /// </summary>
     public static partial class LiberaMaterialParameterVerification
     {
-        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, LitFront, LitBehind }
+        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, ProceduralOpaque, ProceduralMasked, ProceduralCut, LitFront, LitBehind }
         private const int SurfaceFrame = 90;
         private static readonly Color backdrop = new Color(0, 0, .5f, 1), late = new Color(.25f, 0, 0, 1);
 
@@ -30,13 +30,13 @@ namespace LiberaFx.Unity.Editor
                     "direct-sprite", "direct-model", "direct-metaball", "direct-ribbon" })
                     foreach (Surface surface in Enum.GetValues(typeof(Surface)))
                     {
-                        if (surface == Surface.None || surface >= Surface.LitFront && !renderer.EndsWith("sprite", StringComparison.Ordinal) ||
+                        if (surface == Surface.None || surface >= Surface.ProceduralCut && !renderer.EndsWith("sprite", StringComparison.Ordinal) ||
                             surface == Surface.AlphaTwoSided && !renderer.EndsWith("model", StringComparison.Ordinal) ||
                             surface == Surface.OpaqueOneSided && (renderer.EndsWith("model", StringComparison.Ordinal) || renderer.EndsWith("metaball", StringComparison.Ordinal))) continue;
                         yield return new Case
                         {
                             name = (urp ? "URP, " : "") + renderer + ", " + surface, surface = surface, urp = urp,
-                            package = "surface-" + renderer + (surface == Surface.ProceduralAlpha ? "-alpha" : surface == Surface.ProceduralAdditive ? "-additive" : ""),
+                            package = "surface-" + renderer + (surface == Surface.ProceduralAlpha ? "-alpha" : surface >= Surface.ProceduralAdditive && surface <= Surface.ProceduralCut ? "-" + surface.ToString().Substring(10).ToLowerInvariant() : ""),
                             shader = renderer.EndsWith("sprite", StringComparison.Ordinal) ? "Sprite" : renderer == "gpu-model" ? "Instances" : "Mesh"
                         };
                     }
@@ -128,6 +128,27 @@ ENDCG } } }
             start(0);
         }
 
+        // #343: opacity rises with U over a sprite (0.4 wide, a Direct Draw 1); pixels below the cutoff 0.25 are left out, the others are there.
+        private static void CutEdge(Case item, Color[] pixels, Color around)
+        {
+            const float pixel = 8f / Size;
+            var width = item.package.Contains("direct") ? 1 : .4f;
+            var seen = 0;
+            foreach (var place in places)
+            {
+                var first = float.MaxValue;
+                for (var index = 0; index < pixels.Length; ++index)
+                {
+                    var u = ((index % Size + .5f) * pixel - 4 - place) / width + .5f;
+                    if (Math.Abs(u - .5f) < 1 && !Near(pixels[index], around.r, around.g, around.b)) first = Math.Min(first, u);
+                }
+                if (first > 2) continue; // a later effect without a particle yet
+                ++seen;
+                Check(first > .249f && first - pixel / width < .251f, item.name + ": the cut edge at " + place + " is at U = 0.25, the first pixel at " + first);
+            }
+            Check(seen >= 2, item.name + ": " + seen + " sprites with a cut edge");
+        }
+
         // Every pixel is the two planes, or green the way its material blends.
         private static void VerifySurface(Case item)
         {
@@ -138,6 +159,9 @@ ENDCG } } }
                 case Surface.Opaque:
                 case Surface.OpaqueOneSided:
                 case Surface.LitFront:
+                case Surface.ProceduralOpaque:
+                case Surface.ProceduralMasked:
+                case Surface.ProceduralCut:
                 case Surface.Masked: expected = new Vector3(0, .5f, 0); break;
                 case Surface.LitBehind: expected = Vector3.zero; break;
                 case Surface.Additive: expected = new Vector3(.25f, .5f, .5f); break;
@@ -166,6 +190,7 @@ ENDCG } } }
                 ++wrong;
                 first ??= "at " + index % Size + ", " + index / Size + " " + color.ToString("F3");
             }
+            if (item.surface == Surface.ProceduralCut) CutEdge(item, pixels, around);
             report += item.name + ": " + drawn + " pixels, " + wrong + " wrong " + first + "\n";
             Check(drawn > 90, item.name + ": the effects draw (" + drawn + " pixels)");
             Check(wrong == 0, item.name + ": " + wrong + " of " + drawn + " pixels do not blend as the material says " + expected.ToString("F3") + ", the first " + first);

@@ -233,6 +233,16 @@ reads the depth:
 * **No scene:** the editor's preview, texture bakes and passes that draw into a
   render target read no depth, so both fades are 1 there.
 
+## Opaque and masked materials {#opaque-masked}
+
+A Procedural Material with **Opaque** or **Masked** [blending](procedural-resources.md#blending) draws the same shape in every engine,
+with its masked edge at the same place. Differences:
+
+* **Shadows:** a Procedural Material casts none, in any engine. The one model that casts shadows is a Unity GPU Model Renderer's with
+  an Engine Material: its material decides, as before.
+* **Unreal, CPU and GPU ribbons:** an Opaque or Masked Procedural Material is drawn as Alpha until ribbons draw the material itself (#341).
+* **Unity, built-in pipeline:** they do not appear in the camera's depth texture, so a soft particle in front of them does not fade on them.
+
 ## Units {#units}
 
 Effects are authored in metres with X right, Y up and Z forward. Each engine

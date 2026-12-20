@@ -15,6 +15,7 @@
   "version": 1,
   "prefix": "LiberaRenderTargetSprite",
   "source": "RenderTargetSprite.lsl",
+  "imports": [ "../Procedural/Surface.lsl" ],
   "resources": [
     { "name": "Instances", "kind": "buffer", "type": "float4" },
     { "name": "Custom", "kind": "buffer", "type": "float4" },
@@ -43,7 +44,7 @@
     // z custom attribute count, w custom attribute texture width.
     { "name": "ProgramInfo", "type": "uint4" },
     // x material time, y emission, z depth sign (+1: larger device z is nearer, as Unreal's and Godot's reversed z),
-    // w unused.
+    // w the material's surface (Procedural/Surface.lsl: -2 blended, -1 opaque, else a masked one's cutoff).
     { "name": "Options", "type": "float4" },
     // Fragment position (slot texture pixels) to scene depth uv: uv = position.xy * xy + zw.
     { "name": "DepthMap", "type": "float4" }

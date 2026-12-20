@@ -35,7 +35,13 @@ namespace LiberaFx.Unity
                 {
                     var prepared = materials?[index];
                     LiberaGpuTopology topology;
-                    if (prepared != null && prepared.engineMaterial)
+                    LiberaFxProceduralResource procedural = null;
+                    if (prepared != null && !string.IsNullOrEmpty(prepared.proceduralMaterial) &&
+                        (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out procedural) ||
+                            procedural.definition?.kind != "ProceduralMaterial"))
+                        throw new InvalidOperationException("GPU ribbon procedural material is outside this resource scope.");
+                    // #343: an opaque or masked Procedural Material is drawn as a surface too, with the opaque scene.
+                    if (prepared != null && (prepared.engineMaterial || procedural != null && procedural.definition.Solid))
                     {
                         var instance = new LiberaFxMetaballMaterialInstance(prepared, proceduralResources, resolveGenerated);
                         try { topology = new LiberaGpuTopology(draws[index], null, instance); }
@@ -43,13 +49,8 @@ namespace LiberaFx.Unity
                     }
                     else
                     {
-                        LiberaFxProceduralResource procedural = null;
-                        if (prepared != null && !string.IsNullOrEmpty(prepared.proceduralMaterial) &&
-                            (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out procedural) ||
-                                procedural.definition?.kind != "ProceduralMaterial"))
-                            throw new InvalidOperationException("GPU ribbon procedural material is outside this resource scope.");
                         topology = new LiberaGpuTopology(draws[index], null, null, // #342: the material decides the blending
-                            procedural != null && procedural.definition.additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha);
+                            procedural != null && procedural.definition.blend == LiberaFxProceduralBlend.Additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha);
                         if (procedural != null) topologyProcedurals[topology] = procedural;
                     }
                     topologies.Add(topology);

@@ -2,6 +2,7 @@
 // (built-in default, Engine Material or procedural) and the recording of the sprite instance kernel,
 // which writes the quad MultiMesh buffer and the material's channel data texture.
 #include "../Render/LiberaFxGodotLodFadeMaterial.h"
+#include "../Render/LiberaFxGodotSurface.h"
 #include "LiberaFxGodotGpuDetail.h"
 
 namespace liberafx::godot_adapter {
@@ -12,7 +13,7 @@ using namespace gpu_detail;
 namespace
 {
 // Built once per process; released by releaseSpriteShaders when the extension unloads.
-std::array<Ref<Shader>, 4> spriteProceduralShaders; // the second half reads LOD Fade (#285)
+std::array<Ref<Shader>, 2 * surface::kLbBlends> spriteProceduralShaders; // per blend; the second one reads LOD Fade (#285)
 } // namespace
 
 void releaseSpriteShaders()
@@ -20,15 +21,14 @@ void releaseSpriteShaders()
     for (auto& shader : spriteProceduralShaders) shader.unref();
 }
 
-auto makeSpriteProceduralShader(bool additive, bool lodFade) -> Ref<Shader>
+auto makeSpriteProceduralShader(surface::Blend blend, bool lodFade) -> Ref<Shader>
 {
-    auto& shader = spriteProceduralShaders[(lodFade ? 2 : 0) + (additive ? 1 : 0)];
+    auto& shader = spriteProceduralShaders[static_cast<std::size_t>(blend) * 2 + (lodFade ? 1 : 0)];
     if (shader.is_null())
     {
         shader.instantiate();
         shader->set_code(String("shader_type spatial;\n"
-            "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, ") +
-            (additive ? "blend_add;\n" : "blend_mix;\n") + sprites::includeText() +
+            "render_mode unshaded, cull_disabled, shadows_disabled") + surface::renderModes(blend) + ";\n" + surface::defines(blend) + sprites::includeText() +
             lod_fade_material::declaration(lodFade) + kLbParticleCustomSource + procedural_shader::kLbMaterial + R"(
 uniform int libera_parts = 1;
 // #168 with a Sort Mode: the slot each instance draws (gpu-sprite-instances DrawnSlots), 1024 instances per row.
@@ -52,7 +52,7 @@ void fragment() {
     if (pixel_count > 0) { texel = EvaluatePixel(UV, particle); texel.rgb *= pixel_emission; }
     vec4 value = texel * LiberaColor();
     ALBEDO = value.rgb;
-    ALPHA = clamp(value.a, 0.0, 1.0);
+    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
 }
 )");
     }
@@ -64,7 +64,7 @@ auto makeSpriteMaterial(const Emitter& emitter) -> Ref<Material>
     if (emitter.spriteMaterial.kind != sprites::MaterialKind::Procedural) return sprites::makeMaterial(emitter.spriteMaterial);
     auto material = Ref<ShaderMaterial>{};
     material.instantiate();
-    material->set_shader(makeSpriteProceduralShader(false)); // the material's own blend once it is built (LiberaFxGodotGpu.cpp)
+    material->set_shader(makeSpriteProceduralShader(surface::Blend::Alpha)); // the material's own blend once it is built (LiberaFxGodotGpu.cpp)
     material->set_shader_parameter("libera_parts", static_cast<int>(std::max(1u, spriteParts(emitter))));
     return material;
 }

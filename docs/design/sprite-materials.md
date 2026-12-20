@@ -75,7 +75,7 @@ This uses the same instance kernel, the same engine paths and the same material 
   - Its `material` input takes EngineMaterial or ProceduralMaterial.
   - With no material, the built-in default sprite material is used (a plain square in the particle's colour, blended as alpha).
   - Only a material decides blending and sides (#342); no renderer card has a setting for it. For a glow: a Procedural
-    Material with blend `additive`. An Engine Material can also name `builtin:default-sprite-additive`.
+    Material with blend `additive`; `opaque` and `masked` are in [opaque-masked.md](opaque-masked.md). An Engine Material can also name `builtin:default-sprite-additive`.
   - Decided by the user (2026-12-20): `Tools/Convert-ProceduralGraphs.py` moves the glow of an older project's additive cards
     into their materials, and gives an additive card without a material a plain white additive Procedural Material. The
     bundled samples and, once, the frozen projects ([past-assets.md](past-assets.md)) were converted with it.

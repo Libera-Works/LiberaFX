@@ -19,10 +19,11 @@ internal static class ProceduralDefinitionWriter
         writer.Write(1u);
         writer.Write(kind == "ProceduralTexture" ? 1u : 2u);
         writer.Write((uint)recipe.Resolution);
-        writer.Write(recipe.Blend switch { "alpha" => 0u, "additive" => 1u, _ => throw new InvalidDataException($"Unknown blend '{recipe.Blend}'.") });
+        var blend = Array.IndexOf(ProceduralResourceSchema.Blends, recipe.Blend);
+        writer.Write(blend >= 0 ? (uint)blend : throw new InvalidDataException($"Unknown blend '{recipe.Blend}'."));
         writer.Write(recipe.DoubleSided ? 1u : 0u);
         writer.Write(recipe.Emission);
-        writer.Write(0u);
+        writer.Write(recipe.Blend == "masked" ? recipe.Cutoff : 0f);
         writer.Write(1u); writer.Write((uint)recipe.Operations.Length); writer.Write(recipe.OutputRegister);
         writer.Write(kind == "ProceduralMaterial" ? 1u : 0u);
         foreach (var op in recipe.Operations)

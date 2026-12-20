@@ -69,6 +69,7 @@ inline auto staticIdentity(const Definition& definition) -> Identity
     }
     append(&definition.resolution, sizeof(definition.resolution));
     append(&definition.blend, sizeof(definition.blend));
+    append(&definition.cutoff, sizeof(definition.cutoff));
     append(&definition.doubleSided, sizeof(definition.doubleSided));
     append(&definition.emission, sizeof(definition.emission));
     append(&definition.textureMask, sizeof(definition.textureMask));

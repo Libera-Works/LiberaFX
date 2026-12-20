@@ -32,7 +32,7 @@ namespace LiberaFx.Unity.Editor
         const string Key = "LiberaRenderTargetVerification.Active";
         const string UrpKey = "LiberaRenderTargetVerification.Urp";
         const int Size = 256;
-        static readonly string[] Names = { "framebuffer-default", "cpu-distortion", "gpu-distortion", "direct-distortion",
+        static readonly string[] Names = { "framebuffer-default", "cpu-distortion", "gpu-distortion", "direct-distortion", "direct-masked-distortion",
             "direct-model-distortion", "gpu-model-distortion", "direct-ribbon-distortion", "cpu-engine-distortion",
             "direct-metaball-distortion", "gpu-metaball-distortion" };
         static readonly List<string> failures = new List<string>();
@@ -243,9 +243,14 @@ namespace LiberaFx.Unity.Editor
             var on = Render(label + "-on");
             var slot = LiberaFxRenderTargetSlots.GetSlotTexture(camera, "Distortion");
             var written = 0;
+            var blended = 0;
             if (slot)
                 foreach (var texel in Read(slot, label + "-slot").GetPixels())
-                    if (Mathf.Abs(texel.r) + Mathf.Abs(texel.g) > 1e-4f) written++;
+                    if (Mathf.Abs(texel.r) + Mathf.Abs(texel.g) > 1e-4f)
+                    {
+                        written++;
+                        if (Mathf.Abs(texel.r - .2f) + Mathf.Abs(texel.g - .2f) > .002f) blended++;
+                    }
             var drawnIntoScene = Differences(background, off);
             var bent = Differences(off, on);
             var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
@@ -259,6 +264,8 @@ namespace LiberaFx.Unity.Editor
                 return;
             }
             Check(written > 20, "The sprites write the Distortion slot: " + line);
+            // #343: a masked material's pixels reach the slot whole (0.2, 0.2), whatever their opacity.
+            Check(name != "direct-masked-distortion" || blended == 0, "Every texel has the material's colour (" + blended + " do not): " + line);
             // #285 stage 1: with compute, the CPU sprite under the target is built on the GPU sprite chain.
             if (name == "cpu-distortion")
                 Debug.Log("RENDERTARGET " + label + ": GPU chain check " + (SystemInfo.supportsComputeShaders && LiberaFxCpuSpriteGpu.Enabled

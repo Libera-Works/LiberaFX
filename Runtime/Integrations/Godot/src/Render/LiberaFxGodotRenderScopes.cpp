@@ -92,18 +92,15 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                     ? draw.proceduralMaterial
                     : draw.proceduralTexture;
                 auto procTexture = godot::Ref<godot::Texture2D>{};
-                auto blend = 0;
-                auto doubleSided = true;
-                auto emission = 1.0f;
-                if (procedural_->resolveResourceTexture(
+                if (const auto* definition = procedural_->resolveResourceTexture(
                         child ? child->containerId.data() : nullptr,
                         child ? child->instanceId : 0,
-                        resourceId, procTexture, blend, doubleSided, emission))
+                        resourceId, procTexture))
                 {
                     renderable.ribbon->setTexture(procTexture);
                     if (!draw.proceduralMaterial.empty())
                     {
-                        renderable.ribbon->applyProceduralSettings(blend, doubleSided, emission);
+                        renderable.ribbon->applyProceduralSettings(*definition);
                     }
                 }
             }

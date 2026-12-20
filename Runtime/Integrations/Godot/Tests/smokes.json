@@ -372,6 +372,10 @@
         {
           "from": "samples/ReferenceBeam.lfxp",
           "to": "ReferenceBeam.lfxp"
+        },
+        {
+          "from": "samples/ReferenceToonFlame.lfxp",
+          "to": "ReferenceToonFlame.lfxp"
         }
       ],
       "repoFiles": [],
@@ -1983,6 +1987,18 @@
           "to": "surface-cpu-sprite-additive.lfxp"
         },
         {
+          "from": "material-parameters/surface-cpu-sprite-opaque.lfxp",
+          "to": "surface-cpu-sprite-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-sprite-masked.lfxp",
+          "to": "surface-cpu-sprite-masked.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-sprite-cut.lfxp",
+          "to": "surface-cpu-sprite-cut.lfxp"
+        },
+        {
           "from": "material-parameters/surface-cpu-model.lfxp",
           "to": "surface-cpu-model.lfxp"
         },
@@ -1993,6 +2009,14 @@
         {
           "from": "material-parameters/surface-cpu-model-additive.lfxp",
           "to": "surface-cpu-model-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-model-opaque.lfxp",
+          "to": "surface-cpu-model-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-model-masked.lfxp",
+          "to": "surface-cpu-model-masked.lfxp"
         },
         {
           "from": "material-parameters/surface-cpu-metaball.lfxp",
@@ -2007,6 +2031,14 @@
           "to": "surface-cpu-metaball-additive.lfxp"
         },
         {
+          "from": "material-parameters/surface-cpu-metaball-opaque.lfxp",
+          "to": "surface-cpu-metaball-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-metaball-masked.lfxp",
+          "to": "surface-cpu-metaball-masked.lfxp"
+        },
+        {
           "from": "material-parameters/surface-gpu-sprite.lfxp",
           "to": "surface-gpu-sprite.lfxp"
         },
@@ -2017,6 +2049,18 @@
         {
           "from": "material-parameters/surface-gpu-sprite-additive.lfxp",
           "to": "surface-gpu-sprite-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-sprite-opaque.lfxp",
+          "to": "surface-gpu-sprite-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-sprite-masked.lfxp",
+          "to": "surface-gpu-sprite-masked.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-sprite-cut.lfxp",
+          "to": "surface-gpu-sprite-cut.lfxp"
         },
         {
           "from": "material-parameters/surface-gpu-model.lfxp",
@@ -2031,6 +2075,14 @@
           "to": "surface-gpu-model-additive.lfxp"
         },
         {
+          "from": "material-parameters/surface-gpu-model-opaque.lfxp",
+          "to": "surface-gpu-model-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-model-masked.lfxp",
+          "to": "surface-gpu-model-masked.lfxp"
+        },
+        {
           "from": "material-parameters/surface-gpu-metaball.lfxp",
           "to": "surface-gpu-metaball.lfxp"
         },
@@ -2041,6 +2093,14 @@
         {
           "from": "material-parameters/surface-gpu-metaball-additive.lfxp",
           "to": "surface-gpu-metaball-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-metaball-opaque.lfxp",
+          "to": "surface-gpu-metaball-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-metaball-masked.lfxp",
+          "to": "surface-gpu-metaball-masked.lfxp"
         },
         {
           "from": "material-parameters/surface-gpu-ribbon.lfxp",
@@ -2055,6 +2115,14 @@
           "to": "surface-gpu-ribbon-additive.lfxp"
         },
         {
+          "from": "material-parameters/surface-gpu-ribbon-opaque.lfxp",
+          "to": "surface-gpu-ribbon-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-ribbon-masked.lfxp",
+          "to": "surface-gpu-ribbon-masked.lfxp"
+        },
+        {
           "from": "material-parameters/surface-direct-sprite.lfxp",
           "to": "surface-direct-sprite.lfxp"
         },
@@ -2065,6 +2133,18 @@
         {
           "from": "material-parameters/surface-direct-sprite-additive.lfxp",
           "to": "surface-direct-sprite-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-sprite-opaque.lfxp",
+          "to": "surface-direct-sprite-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-sprite-masked.lfxp",
+          "to": "surface-direct-sprite-masked.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-sprite-cut.lfxp",
+          "to": "surface-direct-sprite-cut.lfxp"
         },
         {
           "from": "material-parameters/surface-direct-model.lfxp",
@@ -2079,6 +2159,14 @@
           "to": "surface-direct-model-additive.lfxp"
         },
         {
+          "from": "material-parameters/surface-direct-model-opaque.lfxp",
+          "to": "surface-direct-model-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-model-masked.lfxp",
+          "to": "surface-direct-model-masked.lfxp"
+        },
+        {
           "from": "material-parameters/surface-direct-metaball.lfxp",
           "to": "surface-direct-metaball.lfxp"
         },
@@ -2091,6 +2179,14 @@
           "to": "surface-direct-metaball-additive.lfxp"
         },
         {
+          "from": "material-parameters/surface-direct-metaball-opaque.lfxp",
+          "to": "surface-direct-metaball-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-metaball-masked.lfxp",
+          "to": "surface-direct-metaball-masked.lfxp"
+        },
+        {
           "from": "material-parameters/surface-direct-ribbon.lfxp",
           "to": "surface-direct-ribbon.lfxp"
         },
@@ -2101,6 +2197,14 @@
         {
           "from": "material-parameters/surface-direct-ribbon-additive.lfxp",
           "to": "surface-direct-ribbon-additive.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-ribbon-opaque.lfxp",
+          "to": "surface-direct-ribbon-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-direct-ribbon-masked.lfxp",
+          "to": "surface-direct-ribbon-masked.lfxp"
         },
         {
           "from": "material-parameters/color-cpu-sprite.lfxp",
@@ -2779,6 +2883,10 @@
         {
           "from": "rt/direct-distortion.lfxp",
           "to": "direct-distortion.lfxp"
+        },
+        {
+          "from": "rt/direct-masked-distortion.lfxp",
+          "to": "direct-masked-distortion.lfxp"
         },
         {
           "from": "rt/slot-direct-model.lfxp",

@@ -76,8 +76,9 @@ All of these follow the same rule.
 - **Blending belongs to materials (#342).** The renderer cards lost `blendMode` (sprites) and `additive` (GPU ribbon), the
   GPU state's sprite steps `builtin:default-sprite-additive`; render configuration and GPU payload lost the same fields,
   `LiberaDrawInfo` its `blend`. A project or package with them is refused: convert the project with the script above,
-  export the package again. A material stores `blend` as a name (`alpha`, `additive`), and the material block (PFX1) as a
-  number in header word 4 (0, 1); larger numbers are refused, and word 7 is reserved (0) for a cutoff (#343).
+  export the package again. A material stores `blend` as a name (`alpha`, `additive`, `opaque`, `masked`), and the
+  material block (PFX1) as a number in header word 4 (0 to 3); larger numbers are refused. Word 7 is the cutoff of a masked
+  material, 0 to 1, and 0 for every other blend (#343); the project saves it when it is masked or not the default 0.5.
 - **Topology settings** name their feature with `kind`; the version does not encode it.
 - **Render configuration** carries `renderView` per scope (absent = `Game`; #127).
 - **Constraint Shapes (#193)** are cards of their own (`CpuParticleConstraintShape`, `PointSetConstraintShape`) or entries of a

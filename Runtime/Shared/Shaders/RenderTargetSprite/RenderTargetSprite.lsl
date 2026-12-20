@@ -63,5 +63,9 @@ float4 SpritePixelMain(SpriteVaryings varyings)
         float sceneDepth = LIBERA_SAMPLE_LEVEL(SceneDepth, varyings.position.xy * map.xy + map.zw, 0).x;
         if ((varyings.position.z - sceneDepth) * LIBERA_CONST(Options).z < 0.0) LIBERA_DISCARD;
     }
-    return LiberaRenderTargetSpriteShade(varyings);
+    float4 color = LiberaRenderTargetSpriteShade(varyings);
+    // #343: an opaque material, and what a masked one keeps, goes into the slot with opacity 1.
+    if (LiberaSurfaceCut(color.a, LIBERA_CONST(Options).w)) LIBERA_DISCARD;
+    color.a = LiberaSurfaceOpacity(color.a, LIBERA_CONST(Options).w);
+    return color;
 }

@@ -50,7 +50,7 @@ public:
                 godot::String& error) -> bool;
     void synchronize(godot::Node3D& scope, bool enabled, bool exiting = false);
     void setTexture(const godot::Ref<godot::Texture2D>& texture);
-    void applyProceduralSettings(int blend, bool doubleSided, float emission);
+    void applyProceduralSettings(const procedural_adapter::Definition& definition);
     void setShaderParameter(const godot::StringName& name, const godot::Variant& value);
     // Draw order (sort-order.md): the ribbon's place in the Draw Stack (once, before its first update), and the
     // sort anchor its next update draws from (geometry is placed relative to it).
@@ -123,7 +123,7 @@ private:
     // #223 the built-in ribbon material: unshaded, its texture times the exact (HDR) colour it reads from CUSTOM0.
     godot::Ref<godot::ShaderMaterial> material_;
     godot::Ref<godot::Shader> shader_;
-    bool additive_ = false;
+    procedural_adapter::Blend blend_ = procedural_adapter::Blend::Alpha;
     bool doubleSided_ = true;
     bool repeat_ = false;
     void applyBuiltInShader();

@@ -9,7 +9,14 @@
 #include "LiberaAssetOverride.h"
 #include "LiberaLibraryBinding.h"
 #include "liberafx/LbRuntimeProfile.h"
+#include "liberafx/host/LbProceduralAdapter.h"
 #include "LiberaSpriteMaterials.h"
+
+namespace
+{
+// No renderer draws with the Particle masters yet: ribbons get theirs with #341, opaque and masked ones included.
+bool ShipsNoMaster(bool particle, bool solid) { return particle && solid; }
+}
 
 ULiberaSpawnableComponent::ULiberaSpawnableComponent()
 {
@@ -18,10 +25,11 @@ ULiberaSpawnableComponent::ULiberaSpawnableComponent()
     bAutoActivate = true;
     for (const auto* domain : {TEXT("Mesh"), TEXT("Particle")})
     {
-        for (const auto* blend : {TEXT("Alpha"), TEXT("Additive")})
+        for (const auto* blend : {TEXT("Alpha"), TEXT("Additive"), TEXT("Opaque"), TEXT("Masked")})
         {
             for (const auto* side : {TEXT("Double"), TEXT("Single")})
             {
+                if (ShipsNoMaster(FCString::Strcmp(domain, TEXT("Particle")) == 0, *blend == TEXT('O') || *blend == TEXT('M'))) continue;
                 const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"), domain, blend, side);
                 const auto path = FString::Printf(TEXT("/LiberaRuntimeForUnreal/Materials/%s.%s"), *name, *name);
                 if (auto* material = LoadObject<UMaterialInterface>(nullptr, *path, nullptr, LOAD_NoWarn))
@@ -35,11 +43,13 @@ ULiberaSpawnableComponent::ULiberaSpawnableComponent()
 
 bool ULiberaSpawnableComponent::EnsureProceduralMaterialMasters(FString& error)
 {
+    using liberafx::procedural_adapter::Blend;
     auto* defaults = GetMutableDefault<ULiberaSpawnableComponent>();
     for (auto particle : {false, true})
     {
-        for (const auto blend : {liberafx::procedural_adapter::Blend::Alpha, liberafx::procedural_adapter::Blend::Additive})
+        for (const auto blend : {Blend::Alpha, Blend::Additive, Blend::Opaque, Blend::Masked})
         {
+            if (ShipsNoMaster(particle, liberafx::procedural_adapter::writesDepth(blend))) continue;
             for (auto side = 0; side < 2; ++side)
             {
                 auto* material = LiberaProceduralMaterial::Resolve(blend, side == 0, error, particle);
@@ -52,7 +62,7 @@ bool ULiberaSpawnableComponent::EnsureProceduralMaterialMasters(FString& error)
         }
     }
     // Sprites through materials: the procedural sprite masters and the built-in sprite materials.
-    for (const auto blend : {liberafx::procedural_adapter::Blend::Alpha, liberafx::procedural_adapter::Blend::Additive})
+    for (const auto blend : {Blend::Alpha, Blend::Additive, Blend::Opaque, Blend::Masked})
     {
         for (const auto doubleSided : {false, true})
         {

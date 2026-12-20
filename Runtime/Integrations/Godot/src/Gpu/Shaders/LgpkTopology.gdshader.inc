@@ -16,6 +16,8 @@ uniform vec3 topology_up = vec3(0.0, 1.0, 0.0);
 uniform float topology_width_to_host = 1.0;
 // Simulation space to the effect node (draw transform and basis conversion); MODEL_MATRIX follows.
 uniform mat4 topology_sim_to_host = mat4(1.0);
+// #343: opaque and masked materials never write ALPHA (Godot then draws them with the opaque scene).
+uniform float topology_cutoff = 0.0;
 uniform sampler2D topology_texture : source_color, filter_linear, repeat_enable;
 varying vec4 topology_color;
 varying vec2 topology_uv;
@@ -103,6 +105,10 @@ void fragment() {
     if (topology_valid < 0.5) discard;
     vec4 tint = texture(topology_texture, topology_uv) * topology_color;
     ALBEDO = tint.rgb;
+#if defined(LIBERA_MASKED)
+    if (!(clamp(tint.a, 0.0, 1.0) >= topology_cutoff)) discard;
+#elif !defined(LIBERA_OPAQUE)
     ALPHA = clamp(tint.a, 0.0, 1.0);
+#endif
 }
 )LGPK"

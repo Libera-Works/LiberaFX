@@ -195,6 +195,20 @@ internal static class ProceduralGraphTests
             Connections = [child.Connections[0], new(reroute.Id, result.Id, "color", "value")] })), "cannot be used", "A node the compiler cannot read yet");
         Rejected(() => ProceduralResourceSchema.ReadEffective(node with { Parameters =
             [new(ProceduralGraph.StateParameter, "string", JsonSerializer.SerializeToElement("{}"))] }), "Convert-ProceduralGraphs.py", "A saved stage list");
+        // #343: opaque and masked. The cutoff is saved for a masked material, or when it is not the default.
+        foreach (var (blend, cutoff, saved, number) in new[] { ("alpha", .5f, false, 0u), ("opaque", .5f, false, 2u), ("opaque", .25f, true, 2u), ("masked", .25f, true, 3u) })
+        {
+            var solid = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), new ProceduralRecipe
+                { Operations = [ProceduralResourceSchema.CreatePixel(1, 0)], OutputRegister = 1, Blend = blend, Cutoff = cutoff });
+            Require(solid.Parameters!.Any(parameter => parameter.Id == "cutoff") == saved, $"{blend}: the cutoff is saved only when it says something.");
+            var read = ProceduralResourceSchema.ReadEffective(solid);
+            Require(read.Blend == blend && read.Cutoff == cutoff, $"{blend}: the blending and the cutoff come back.");
+            var bytes = Convert.FromBase64String(ProceduralDefinitionWriter.Encode("ProceduralMaterial", ProceduralPixelCompilation.Compile(read), solid,
+                Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
+            Require(BitConverter.ToUInt32(bytes, 16) == number && BitConverter.ToSingle(bytes, 28) == (blend == "masked" ? cutoff : 0), $"{blend}: the header of the compiled material.");
+        }
+        Rejected(() => ProceduralResourceSchema.ReadEffective(ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), new ProceduralRecipe
+            { Operations = [ProceduralResourceSchema.CreatePixel(1, 0)], OutputRegister = 1, Blend = "masked", Cutoff = 1.5f })), "supported limits", "A cutoff above 1");
         // #342: the blending saved on a renderer card.
         foreach (var (kind, id, value) in new (string, string, object)[] { ("CpuParticleSpriteDraw", "blendMode", "Alpha"),
             ("GpuParticleRibbonRenderer", "additive", false) })
