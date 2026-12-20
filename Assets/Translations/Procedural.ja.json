@@ -405,7 +405,7 @@
   "Procedural.PixelDesc.ParticleLife": "パーティクルの寿命（秒）を取得します。",
   "Procedural.PixelDesc.ParticleSeed": "パーティクルごとの固有ランダムシードを取得します。",
   "Procedural.PixelDesc.ParticleColor": "この描画が Render Graph を通ったあとの色です。Render Graph で変えなければ、パーティクル自身の色になります。",
-  "Procedural.PixelDesc.ParticleParam": "パーティクルのカスタムパラメータを取得します。",
+  "Procedural.PixelDesc.ParticleParam": "レンダラーのカードがこの名前に割り当てたパーティクルの値を読みます。割り当てがないとき、GPU のカードは同じ名前の属性を使います。",
   "Procedural.PixelDesc.FlipbookUV": "連番スプライトシート用のセル UV を計算します。",
   "Procedural.PixelDesc.ComposeVector2": "2 つの数値から Vector2 を組み立てます。",
   "Procedural.PixelDesc.ComposeVector3": "3 つの数値から Vector3 を組み立てます。",

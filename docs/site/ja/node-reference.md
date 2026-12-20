@@ -3162,7 +3162,7 @@ title: 標準ノード図鑑
 `CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
 - **入力:** なし
-- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`, Tension（張り） `tension`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`, Tension（張り） `tension`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -3170,7 +3170,7 @@ title: 標準ノード図鑑
 
 `CpuParticleAttributesOutput` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
-- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale（自然長の倍率） `restScale`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ
 
@@ -5411,7 +5411,7 @@ title: 標準ノード図鑑
 <span id="node-imageparticleparam"></span>
 #### パーティクルマテリアルパラメーター
 
-`ImageParticleParam` — パーティクルのカスタムパラメータを取得します。
+`ImageParticleParam` — レンダラーのカードがこの名前に割り当てたパーティクルの値を読みます。割り当てがないとき、GPU のカードは同じ名前の属性を使います。
 
 - **入力:** なし
 - **出力:** 値 `value`: `FloatX4`
@@ -5710,24 +5710,24 @@ title: 標準ノード図鑑
 
 `RenderFacing` — 描画中のビューでのスプライトの Right と Up を作ります。Camera はカメラを向きます（ビューの Right と Up）。Velocity と Axis は、Up をパーティクルの Velocity か固定の Axis に合わせ、Right を見る人の側へ回します。スプライトはその方向に伸びます。方向が 0 のときや見る人を向いているときは Camera と同じになります。Target は、その位置にカメラがあるかのように点の方を向きます（上はワールドの Y です。パーティクルの真上や真下、同じ位置にある点では Camera と同じになります）。Position と Velocity をつながないときは、パーティクルの値を読みます。
 
-- **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, Axis `axis`: `FloatX3`, Target `target`: `FloatX3`
+- **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 軸 `axis`: `FloatX3`, 対象 `target`: `FloatX3`
 - **出力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
   - 向き `mode` (`RenderFacingMode`): カメラ (0) — 選択肢: カメラ / 速度 / 軸 / 対象
-  - Axis `axis` (`vector3`): `[0, 1, 0]`
-  - Target `target` (`vector3`): `[0, 0, 0]`
+  - 軸 `axis` (`vector3`): `[0, 1, 0]`
+  - 対象 `target` (`vector3`): `[0, 0, 0]`
 
 <span id="node-renderorientaxes"></span>
 #### Orient Axes（軸の向き）
 
 `RenderOrientAxes` — モデルの X、Y、Z 軸 = Matrix × Orientation です。クォータニオン（x, y, z, w）で単位軸を回し、Matrix（たとえば Render Context の Draw Matrix）でワールドへ移します。Matrix のスケールも乗ります。Matrix をつながないときは単位行列です。既定のモデルのグラフは、Draw Matrix とパーティクルの Orientation を使います。
 
-- **入力:** Matrix `matrix`: `Matrix`, Orientation `orientation`: `FloatX4`
+- **入力:** 行列 `matrix`: `Matrix`, 向き `orientation`: `FloatX4`
 - **出力:** X 軸 `xAxis`: `FloatX3`, Y 軸 `yAxis`: `FloatX3`, Z 軸 `zAxis`: `FloatX3`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
-  - Orientation `orientation` (`vector4`): `[0, 0, 0, 1]`
+  - 向き `orientation` (`vector4`): `[0, 0, 0, 1]`
 
 <span id="node-renderoutput"></span>
 #### 描画出力
@@ -5747,7 +5747,7 @@ title: 標準ノード図鑑
 `RenderParticle` — 描画中のパーティクルの読み取り専用属性。Position と Velocity はワールドのエフェクト空間、Size は描画スケール込みです。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション空間の向きのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。Tangent（Ribbon の Render Graph だけ）は、リボンの点での帯の向き（長さ 1）です。描画でシミュレーション属性は変わりません。
 
 - **入力:** なし
-- **出力:** 位置 `position`: `FloatX3`, ローカル位置 `localPosition`: `FloatX3`, 速度 `velocity`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `FloatX2`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`, シード `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Tangent `tangent`: `FloatX3`
+- **出力:** 位置 `position`: `FloatX3`, ローカル位置 `localPosition`: `FloatX3`, 速度 `velocity`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `FloatX2`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`, シード `seed`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, 接線 `tangent`: `FloatX3`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 
 <span id="node-renderparticlecustom"></span>
@@ -5767,27 +5767,27 @@ title: 標準ノード図鑑
 
 `RenderRibbonFacing` — リボンの各点の面の法線を作り、Ribbon の Render Output の Normal につなぎます。帯の接線（Tangent）は保ったまま、面をカメラ（描画中のビューの位置。平行投影では -Forward）、対象の位置（Target）、固定の軸（Axis）の方へ向けます。方向は、接線に直交する面に写してから使います。Axis を (0, 1, 0) にすると、リボンは地面に沿って平らになります。Twist（ラジアン）で、法線を接線のまわりに回せます。方向が接線と平行な点では、ひとつ前の点の幅の向きを引き継ぎます。方向が 0 のときは、Ribbon のレンダラー自身の向きになります。Width Direction は Tangent × Normal です。使えるのは Ribbon のレンダラーの Render Graph だけです。Position と Tangent をつながないときは、リボンの点の値を読みます。
 
-- **入力:** 位置 `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Target `target`: `FloatX3`, Axis `axis`: `FloatX3`, Twist `twist`: `Float`
-- **出力:** Normal `normal`: `FloatX3`, Width Direction（幅の向き） `side`: `FloatX3`
+- **入力:** 位置 `position`: `FloatX3`, 接線 `tangent`: `FloatX3`, 対象 `target`: `FloatX3`, 軸 `axis`: `FloatX3`, ねじれ `twist`: `Float`
+- **出力:** 法線 `normal`: `FloatX3`, Width Direction（幅の向き） `side`: `FloatX3`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
   - 向ける先 `mode` (`RibbonFacingMode`): カメラ (0) — 選択肢: カメラ / 対象の位置 / 固定の軸
-  - Target `target` (`vector3`): `[0, 0, 0]`
-  - Axis `axis` (`vector3`): `[0, 1, 0]`
-  - Twist `twist` (`float`): `0`
+  - 対象 `target` (`vector3`): `[0, 0, 0]`
+  - 軸 `axis` (`vector3`): `[0, 1, 0]`
+  - ねじれ `twist` (`float`): `0`
 
 <span id="node-renderrollaxes"></span>
 #### Roll Axes（軸のロール）
 
 `RenderRollAxes` — スプライトの Right と Up を Angle（ラジアン）だけ回します。Right が Up の側へ回ります。既定のスプライトのグラフは、パーティクルの Rotation で回します。
 
-- **入力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`, Angle `angle`: `Float`
+- **入力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`, 角度 `angle`: `Float`
 - **出力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
   - 右方向 `right` (`vector3`): `[1, 0, 0]`
   - 上方向 `up` (`vector3`): `[0, 1, 0]`
-  - Angle `angle` (`float`): `0`
+  - 角度 `angle` (`float`): `0`
 
 <span id="node-renderview"></span>
 #### 描画ビュー

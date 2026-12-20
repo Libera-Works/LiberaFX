@@ -176,22 +176,31 @@ internal static class ParticleMaterialRenderCompilation
                 // #181: the links and the Procedural Material live on this renderer's card and its own Material pin.
                 var child = GpuRenderGraph.Synchronize(node.ChildGraph, state, node.Id);
                 var renderer = GpuRenderGraph.Renderer(child, flow.Id);
-                var bindings = ParticleMaterialBindings.Read(renderer?.Parameters);
-                if (bindings.Count == 0) continue;
-                if (state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.Metaball)
-                    throw new InvalidDataException(CpuParticleCompilation.MetaballMaterialLinksUnsupported);
-                if (state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.Decal)
-                    throw new InvalidDataException(DecalRenderer.MaterialLinksUnsupported);
-                var pin = renderer is not null ? RendererInputs.OuterPin(child, renderer.Id, RendererInputs.MaterialPort) : null;
+                if (renderer is null) continue;
+                var bindings = ParticleMaterialBindings.Read(renderer.Parameters);
+                if (state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer is GpuSpriteRenderer.Metaball or GpuSpriteRenderer.Decal)
+                {
+                    if (bindings.Count == 0) continue;
+                    throw new InvalidDataException(state.RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.Metaball
+                        ? CpuParticleCompilation.MetaballMaterialLinksUnsupported : DecalRenderer.MaterialLinksUnsupported);
+                }
+                var pin = RendererInputs.OuterPin(child, renderer.Id, RendererInputs.MaterialPort);
                 var material = pin is null ? null : ProceduralProgramBindings.Source(node, pin, "ProceduralMaterial", nodes,
                     incoming, new Dictionary<Guid, IReadOnlyList<Guid>>());
-                if (material is null) throw new InvalidDataException("Particle material links require a Procedural Material.");
+                if (material is null)
+                {
+                    if (bindings.Count == 0) continue;
+                    throw new InvalidDataException("Particle material links require a Procedural Material.");
+                }
                 var materialNode = nodes[material.Value];
                 var recipe = ProceduralResourceSchema.ReadEffective(materialNode);
                 var sources = ParticleMaterialBindings.GpuSources(state.Program);
+                var pixels = ProceduralPixelCompilation.Compile(recipe);
+                bindings = ParticleMaterialBindings.GpuLinks(renderer.Name, pixels, bindings, sources);
+                if (bindings.Count == 0) continue;
                 // #337, #225: the same lanes as the renderer's Render Graph fills (GpuProgramDelivery).
                 var slots = state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.Model
-                    ? ModelParticleValues.Prepare(renderer!, recipe, bindings, sources).Slots : null;
+                    ? ModelParticleValues.Prepare(renderer, pixels, bindings, sources).Slots : null;
                 Specialize(scene, material.Value, node.Id, flow.Id, bindings, gpu: true,
                     gpuSources: sources, declaredParameters: ParticleMaterialBindings.Parameters(recipe), modelSlots: slots);
                 changed = true;

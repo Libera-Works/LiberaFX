@@ -94,6 +94,46 @@ internal static class GpuDocumentationCapture
             window.Close();
         }
         CaptureMissingOperator(directory, language);
+        CaptureCustomAttribute(directory, language);
+    }
+
+    /// <summary>#225: the Render Graph of a GPU Sprite Renderer whose colour is the named attribute Heat.</summary>
+    private static void CaptureCustomAttribute(string directory, string language)
+    {
+        var gpu = LiberaFx.Tests.RenderParticleCustomTests.Gpu();
+        var renderer = gpu.ChildGraph!.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind));
+        var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        GraphNodeSnapshot Make(string name, double x, double y)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == name);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, x, y, definition.PortType, definition.PortCategory);
+        }
+        var heat = Make(RenderGraphSchema.ParticleCustomKind, 80, 690) with { Parameters = RenderParticleCustomSchema.Choose(null, "Heat", GpuType.Float3) };
+        var wide = Make("Vector3ToVector4", 345, 690) with { Parameters = [new("fill", "float", JsonSerializer.SerializeToElement(1d))] };
+        var color = Make("Vector4ToColor", 592, 690);
+        graph = graph with
+        {
+            Nodes = [.. graph.Nodes, heat, wide, color],
+            Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "color"),
+                new(heat.Id, wide.Id, "a", "value"), new(wide.Id, color.Id, "a", null), new(color.Id, output.Id, "color", null)]
+        };
+        gpu = gpu with { ChildGraph = gpu.ChildGraph with { Nodes = [.. gpu.ChildGraph.Nodes.Select(node => node.Id == renderer.Id ? node with { ChildGraph = graph } : node)] } };
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(new GraphSnapshot([gpu], []));
+        workspace.EnterScopeGraph([gpu.Id, renderer.Id]);
+        workspace.Nodes.Single(node => node.Id == heat.Id).IsDetailsExpanded = true;
+        var editor = new LiberaFx.Views.Graph.GraphEditorView { DataContext = workspace };
+        var window = new Window { Content = editor, Width = 1440, Height = 1000, ShowActivated = false };
+        try
+        {
+            window.Show();
+            Pump(window);
+            editor.FrameAll();
+            Pump(window);
+            Save(window, Path.Combine(directory, $"gpu-render-attribute-{language}.png"));
+        }
+        finally { window.Close(); }
     }
 
     /// <summary>#320: a GPU graph with a node whose node pack is not installed, selected.</summary>

@@ -72,12 +72,14 @@ public sealed class ParticleMaterialBindingsView : UserControl
             }
             var names = ParticleMaterialBindingAuthoring.CustomNames(context);
             var sources = new List<Source> { new("", 0, 1, T("Automatic")) };
+            IReadOnlyList<ParticleMaterialCustomSource> attributes = [];
             foreach (var name in new[] { "NormalizedAge", "Age", "Life", "Seed", "Color" })
                 sources.Add(new(name, 0, name == "Color" ? 4 : 1, T(name)));
             if (context.IsGpu)
             {
                 var program = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(context.System!).Program;
                 var custom = RibbonRendererSchema.Is(context.Renderer.Kind) ? ParticleMaterialBindings.GpuRibbonSources(program) : ParticleMaterialBindings.GpuSources(program);
+                attributes = custom;
                 sources.AddRange(custom.Select(s => new Source(s.Attribute, s.Slot, s.Width, s.Label)));
                 bindings = bindings.Select(b => custom.FirstOrDefault(s => s.Attribute == b.Attribute) is { } source ? b with { Slot = source.Slot } : b).ToArray();
             }
@@ -152,6 +154,9 @@ public sealed class ParticleMaterialBindingsView : UserControl
                     box.SelectionChanged += (_, _) => SaveSelection();
                 }
                 editors.Children.Add(componentRow);
+                // #225: without a link a GPU renderer reads the attribute with the parameter's name, and compiling refuses a missing one.
+                if (binding is null && context.IsGpu && !RibbonRendererSchema.Is(context.Renderer.Kind) && ParticleMaterialBindings.GpuAttribute(parameter.Name, parameter.Width, attributes) is null)
+                    editors.Children.Add(Label(string.Format(T("NoAttribute"), parameter.Name, parameter.Width)));
                 if (binding is not null)
                 {
                     try

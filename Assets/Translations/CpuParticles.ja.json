@@ -249,6 +249,7 @@
   "Particle.MaterialLinks.Life": "寿命",
   "Particle.MaterialLinks.Seed": "シード",
   "Particle.MaterialLinks.Color": "カラー",
+  "Particle.MaterialLinks.NoAttribute": "この GPU Particle に、成分の数が {1} の {0} という属性がありません。値を選ぶか、属性を追加してください。",
   "Particle.MaterialLinks.Invalid": "型または成分が一致していません。パーティクル属性と成分を選び直してください。",
   "Particle.MaterialLinks.Stale": "割り当て先のパラメーターが削除されたか、この Material では使われていません。",
   "Particle.MaterialLinks.ClearStale": "使われていない割り当てを解除",

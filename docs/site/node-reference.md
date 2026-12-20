@@ -5411,7 +5411,7 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
 <span id="node-imageparticleparam"></span>
 #### Particle Param
 
-`ImageParticleParam` — Reads a custom particle parameter.
+`ImageParticleParam` — Reads a particle value that the renderer card links to this name. Without a link a GPU card takes the attribute with the same name.
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `FloatX4`

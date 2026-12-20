@@ -15,8 +15,6 @@ public static class ModelParticleValues
     public const string CustomPrefix = "custom:";
     /// <summary>Four lanes in each flipbook parameter: custom0 to custom2 of the pixel program.</summary>
     public const int CustomLanes = 12;
-    /// <summary>A lane an unlinked parameter reads and nothing fills: it stays 0 and is not free for a link.</summary>
-    private const int Zero = -2;
     private const int WholeNumber = (int)LiberaFx.Converter.Gpu.GpuType.Int, WholeNumberUnsigned = (int)LiberaFx.Converter.Gpu.GpuType.UInt;
     private static readonly string[] CustomParameters = ["FlipbookCurrent", "FlipbookNext", "FlipbookTime"];
 
@@ -24,7 +22,8 @@ public static class ModelParticleValues
     public sealed record Passed(GraphNodeSnapshot Renderer, IReadOnlyList<int> Slots);
 
     /// <param name="gpuSources">The GPU Particle's named attributes, or null for a CPU renderer. A slot is then 0 to 2 for Custom0 to
-    /// Custom2, and 3 + the word of another attribute; the Render Graph turns it into a float (GpuRenderGraph.CustomWord).</param>
+    /// Custom2, and 3 + the word of another attribute; the Render Graph turns it into a float (GpuRenderGraph.CustomWord). Every
+    /// parameter then has a link (ParticleMaterialBindings.GpuLinks).</param>
     public static Passed Prepare(GraphNodeSnapshot renderer, ProceduralRecipe material, IReadOnlyList<ParticleMaterialBinding> links,
         IReadOnlyList<ParticleMaterialCustomSource>? gpuSources = null)
     {
@@ -53,7 +52,7 @@ public static class ModelParticleValues
                 var slot = (int)op.Values[0] * 4 + (int)op.Values[1] + lane;
                 if (slot >= CustomLanes)
                     throw new InvalidDataException($"'{renderer.Name}': the material parameter '{op.ParameterName}' reads Custom {slot} without a link; a Model Renderer passes Custom 0 to {CustomLanes - 1}. Link it.");
-                slots[slot] = !gpu || slot < 3 ? slot : Zero;
+                slots[slot] = slot;
             }
         }
         // A linked slot keeps its own lane when it has one; the others take a free lane.

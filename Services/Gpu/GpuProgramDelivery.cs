@@ -859,12 +859,17 @@ public static class GpuProgramDeliveryService
             var proceduralMaterial = pin?.ProceduralMaterial;
             var drawMaterials = pin?.Engine;
             var hasMaterials = drawMaterials?.Materials.Length > 0;
-            var linkedMaterial = proceduralMaterial is { } own && pin?.Recipe is { } pixels
-                ? ParticleMaterialRenderCompilation.DrawnMaterial(nodeId, f.Id, own, pixels, ParticleMaterialBindings.Read(renderer.Parameters)) : proceduralMaterial;
-            // #337: a model passes the particle values its Procedural Material reads.
-            if (settings.Renderer == GpuSpriteRenderer.Model && pin?.ProceduralModel is not null && pin.Recipe is { } recipe)
-                renderer = ModelParticleValues.Prepare(renderer, recipe, ParticleMaterialBindings.Read(renderer.Parameters),
-                    ParticleMaterialBindings.GpuSources(state.Program)).Renderer;
+            var linkedMaterial = proceduralMaterial;
+            if (proceduralMaterial is { } own && pin?.Recipe is { } recipe && settings.Renderer is GpuSpriteRenderer.Sprite or GpuSpriteRenderer.Model)
+            {
+                var pixels = ProceduralPixelCompilation.Compile(recipe); // a parameter that reaches no pixel needs no value
+                var sources = ParticleMaterialBindings.GpuSources(state.Program);
+                var links = ParticleMaterialBindings.GpuLinks(renderer.Name, pixels, ParticleMaterialBindings.Read(renderer.Parameters), sources);
+                linkedMaterial = ParticleMaterialRenderCompilation.DrawnMaterial(nodeId, f.Id, own, pixels, links);
+                // #337: a model passes the particle values its Procedural Material reads.
+                if (settings.Renderer == GpuSpriteRenderer.Model && pin.ProceduralModel is not null)
+                    renderer = ModelParticleValues.Prepare(renderer, pixels, links, sources).Renderer;
+            }
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
             // #285 why this renderer depends on the camera (its Render Graph's view inputs, a View Depth / Distance sort).
             var materialParameters = MaterialParameterPins.Payload(renderer, renderGraph.Outputs.Select(output => (output.Id, output.Offset))); // #300
@@ -926,6 +931,8 @@ public static class GpuProgramDeliveryService
                 }
                 if (ParticleMaterialBindings.Read(renderer.Parameters).Count > 0)
                     throw new InvalidDataException(CpuParticleCompilation.MetaballMaterialLinksUnsupported);
+                if (pin?.Recipe is { } surface && ProceduralPixelCompilation.Compile(surface).Operations.FirstOrDefault(op => op.Kind == 38) is { } unread)
+                    throw new InvalidDataException($"'{renderer.Name}': the material parameter '{unread.ParameterName}' has no value on a Metaball Renderer: its surface fuses many particles. Drive the surface through the Render Graph's Color output.");
                 var metaballMat = proceduralMaterial is not null ? SpriteMaterial.Procedural
                     : drawMaterials is not null ? SpriteMaterial.Engine : "builtin:default-metaball";
                 return new GpuRendererBinding(f.Id, "builtin:metaball", metaballMat, settings.SizeScale,

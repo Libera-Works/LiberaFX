@@ -249,6 +249,7 @@
   "Particle.MaterialLinks.Life": "Lifetime",
   "Particle.MaterialLinks.Seed": "Seed",
   "Particle.MaterialLinks.Color": "Color",
+  "Particle.MaterialLinks.NoAttribute": "No attribute {0} with {1} value(s) in this GPU Particle. Choose one, or add it.",
   "Particle.MaterialLinks.Invalid": "This link no longer matches the parameter type or available components. Select its source and components again.",
   "Particle.MaterialLinks.Stale": "A linked parameter was removed or is no longer used by this Material.",
   "Particle.MaterialLinks.ClearStale": "Clear unused links",

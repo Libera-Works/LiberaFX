@@ -177,6 +177,13 @@ the attributes `Custom0`, `Custom1` and `Custom2`. CPU particles keep their numb
 the attribute in its list instead. A material link that took two or three numbers at once cannot be converted: the script
 says which renderer it is. Use one Float2 or Float3 attribute there.
 
+## "The material parameter … has no link" {#particle-param-link}
+
+A Procedural Material on a GPU particle's card has a **Particle Param** that finds no value. Without a link it reads the
+attribute with its own name and the same number of values. Choose a value in the card's Inspector, under
+**Particle values → Material**, or add that attribute to the GPU Particle and write it in **Spawn**. A Metaball card has
+no particle values for its material: take the Particle Param out of that material.
+
 ## A GPU operator "has no pack name" {#gpu-operator-names}
 
 Projects store GPU Particle operators with the name of their node pack

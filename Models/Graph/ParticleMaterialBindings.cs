@@ -44,6 +44,30 @@ public static class ParticleMaterialBindings
             throw new InvalidDataException("A linked GPU custom attribute changed type. Review its component selection.");
         return binding with { Slot = source.Slot };
     }
+
+    /// <summary>The attribute a material parameter without a link reads on a GPU renderer: the one with the parameter's name
+    /// and number of values (#225). Null when there is none.</summary>
+    public static ParticleMaterialCustomSource? GpuAttribute(string name, int width, IReadOnlyList<ParticleMaterialCustomSource> sources) =>
+        sources.FirstOrDefault(source => source.Label == name && source.Width == width);
+
+    /// <summary>The links a GPU renderer compiles with: the saved ones, and one by name for each parameter the material reads
+    /// without a link. A parameter that finds no attribute is refused; it never reads a value by its number.</summary>
+    public static IReadOnlyList<ParticleMaterialBinding> GpuLinks(string renderer, ProceduralRecipe material,
+        IReadOnlyList<ParticleMaterialBinding> saved, IReadOnlyList<ParticleMaterialCustomSource> sources)
+    {
+        var links = saved.ToList();
+        foreach (var parameter in Parameters(material).Where(parameter => saved.All(link => link.ParameterId != parameter.Id)).DistinctBy(parameter => parameter.Id))
+        {
+            var source = GpuAttribute(parameter.Name, parameter.Width, sources) ?? throw new InvalidDataException(
+                $"'{renderer}': the material parameter '{parameter.Name}' ({Values(parameter.Width)}) has no link, and the GPU Particle has " +
+                (sources.FirstOrDefault(item => item.Label == parameter.Name) is { } other ? $"'{other.Label}' with {Values(other.Width)}" : "no attribute of that name") +
+                ". Choose a value for it under Particle values → Material, or add the attribute.");
+            links.Add(new(parameter.Id, source.Attribute, source.Slot, "XYZW"[..parameter.Width]));
+        }
+        return links;
+        static string Values(int width) => width == 1 ? "1 value" : $"{width} values";
+    }
+
     public const string ParameterId = "particleMaterialBindings";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

@@ -136,6 +136,7 @@ public static class RenderGraphSchema
             // #127: a sprite faces the camera (Facing, mode Camera) and rolls by the particle's Rotation.
             var facing = Node(LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.FacingKind, 80, 60);
             var roll = Node(LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.RollAxesKind, 480, 60);
+            particle = particle with { Y = 340 }; // below the Facing card
             edges.Add(new(facing.Id, roll.Id, "right", "right"));
             edges.Add(new(facing.Id, roll.Id, "up", "up"));
             edges.Add(new(particle.Id, roll.Id, "angle", "rotation"));
@@ -148,8 +149,8 @@ public static class RenderGraphSchema
         {
             // #127: a model's axes are Draw Matrix x Orientation (a CPU or Direct Draw model turns and scales with its
             // Draw Matrix, a Direct Draw's Transform, as its position does; then by the particle's Orientation).
-            var context = Node(ContextKind, 80, 460);
-            var orient = Node(LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.OrientAxesKind, 460, 460);
+            var context = Node(ContextKind, 80, 620);
+            var orient = Node(LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.OrientAxesKind, 400, 620);
             edges.Add(new(context.Id, orient.Id, "matrix", "drawMatrix"));
             edges.Add(new(particle.Id, orient.Id, "orientation", "orientation"));
             foreach (var axis in new[] { "xAxis", "yAxis", "zAxis" }) edges.Add(new(orient.Id, output.Id, axis, axis));

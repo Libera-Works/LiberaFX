@@ -326,6 +326,9 @@ Differences from the CPU Render Graph:
   when you rename the attribute. An attribute that nothing writes reads 0. A GPU
   particle's Ribbon renderer cannot use this node yet. A project from an older preview
   has a number here: [convert it once](troubleshooting.md#custom-slots).
+
+  [![A GPU Sprite Renderer's Render Graph: the attribute Heat goes through Vector3 to Vector4 and Vector4 to Color into the Color of Render Output](images/editor/gpu-render-attribute-en.png)](images/editor/gpu-render-attribute-en.png)
+
 * Usable nodes: the menus of a GPU Render Graph offer only the nodes whose
   definition says they are usable there. Scalability and Quality Tier follow the
   live quality tier (see [Quality and platform limits](scalability.md#in-render-graphs)).

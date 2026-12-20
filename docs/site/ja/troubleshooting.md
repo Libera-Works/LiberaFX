@@ -168,6 +168,13 @@ GPU パーティクルのレンダラーは、カスタム属性を 0・1・2 �
 ノードを 1 つ貼り付けただけのときは、ノードの一覧から属性を選んでください。番号を 2 つか 3 つまとめて渡していた
 マテリアルのリンクは変換できません。スクリプトがレンダラーの名前を表示するので、Float2 か Float3 の属性を 1 つ使ってください。
 
+## 「The material parameter … has no link」と出る {#particle-param-link}
+
+GPU パーティクルのカードにつないだ Procedural Material に、値の決まらない **Particle Param** があります。
+リンクがないときは、名前と成分の数が同じ属性を読みます。カードのインスペクターの **パーティクルの値 → マテリアル** で
+値を選ぶか、その名前の属性を GPU Particle に追加して **Spawn** で書いてください。Metaball のカードでは、マテリアルに
+パーティクルの値を渡せません。そのマテリアルから Particle Param を外してください。
+
 ## GPU の演算に「has no pack name」と出る {#gpu-operator-names}
 
 プロジェクトは、GPU パーティクルの演算をノードパックの名前つき（`libera.nodes.gpu/Add`）で保存します。

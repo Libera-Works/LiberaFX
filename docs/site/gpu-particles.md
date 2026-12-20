@@ -234,7 +234,7 @@ A GPU Model Renderer pairs models and materials of the same kind: an Engine Mode
 Alpha-blended GPU sprites and models can be drawn back to front with **Sort particles** on the card, as on CPU
 renderers ([Draw smoke back to front](cpu-particles.md#sort-particles)).
 
-With a Procedural Material on a card, the card's Inspector shows **Particle values → Material**: pick which particle attribute feeds each **ParticleParam** of the material. Metaball cards have no such links (their surface fuses many particles); drive the surface through the Render Graph's Color.
+With a Procedural Material on a card, the card's Inspector shows **Particle values → Material**: pick which particle attribute feeds each **ParticleParam** of the material. **Automatic** takes your attribute with the same name and number of values; if the GPU Particle has none, the effect does not compile until you choose one. Metaball cards have no such links (their surface fuses many particles); drive the surface through the Render Graph's Color.
 
 ## Use Sprite editor animation and layered parts
 

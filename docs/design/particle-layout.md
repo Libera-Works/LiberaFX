@@ -207,11 +207,16 @@ Procedural Materials of sprites and models in their links:
   makes a Float of them. A sprite's material shader can read them.
 - A material link names its attribute by key (`GpuCustom:<key>`), Custom0..2 too. A model passes it through its Render Graph, up
   to 12 values (#337).
+- A parameter of a material without a link reads the attribute with its own name and number of values. When there is none,
+  compiling refuses it and names the parameter. It never reads a word by its number, and never 0 without a message. A metaball's
+  material can have no such parameter. (Ribbons still read 0; this comes with their part.)
 - There is no reader for the old slot numbers. Compiling refuses them and names `Tools/Convert-ProceduralGraphs.py`, which turns
   0, 1 and 2 into Custom0, Custom1 and Custom2. A link that takes several numbers at once is refused by the script: it needs one
   Float2 or Float3 attribute.
 
-Still open: Render Particle Custom on GPU ribbons (the rest of b, after #341), and Custom0..2 leave the fixed list (c).
+Still open: Render Particle Custom and material values by name on GPU ribbons (the rest of b, after #341). Then Custom0..2 leave the
+fixed list (c): the topology kernels copy them from the record for a ribbon's material, so ribbons must read names first. A CPU
+sprite's upload keeps its instance random in the word of Custom1; it needs another place, for example Seed, which is free there.
 
 **Limit:** 32 rows (512 bytes) a particle, `gpu-particle-stride` in `Assets/Limits/Limits.json`. The old plan said 256, but an
 existing test program has 83 named words (412 bytes today, 400 in the new layout). See question 2.

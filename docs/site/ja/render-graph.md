@@ -300,6 +300,9 @@ CPU の Render Graph との違い:
   属性の名前を変えると、ノードもついていきます。どこからも書き込まれない属性は 0 になります。
   GPU パーティクルの Ribbon レンダラーでは、このノードはまだ使えません。
   以前のプレビュー版のプロジェクトには番号が入っています。[一度だけ変換してください](troubleshooting.md#custom-slots)。
+
+  [![GPU Sprite Renderer の Render Graph。属性 Heat が Vector3 から Vector4、Vector4 から Color を通って、描画出力の色に入る](../images/editor/gpu-render-attribute-ja.png)](../images/editor/gpu-render-attribute-ja.png)
+
 * 使えるノード：GPU の Render Graph のメニューには、定義でここで使えるとされたノードだけが出ます。
   Scalability と品質ティアは実行中の品質ティアに追従します（[品質とプラットフォームの上限](scalability.md#in-render-graphs) を参照）。
   下の一覧はノード定義から生成しています。Reroute・Named Reroute・Group・Comment も使えます。

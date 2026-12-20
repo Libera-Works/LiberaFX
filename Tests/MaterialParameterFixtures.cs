@@ -405,6 +405,16 @@ internal static partial class MaterialParameterFixtures
                 : JsonDocument.Parse(Encoding.UTF8.GetString(package.RootRenderConfiguration)).RootElement.GetProperty("cpuParticles")[0];
             return entry.TryGetProperty("materialParameters", out var list) ? list : null;
         }
+        // What the renderer's own copy of its material reads, and what the renderer passes.
+        static string Read(GraphSnapshot graph)
+        {
+            var package = SpawnableGroupPackage.Compile(graph);
+            var binding = JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
+            var material = JsonDocument.Parse(package.RootRenderConfiguration).RootElement.GetProperty("proceduralResources").EnumerateArray()
+                .Single(item => item.GetProperty("nodeId").GetGuid() == binding.GetProperty("proceduralMaterial").GetGuid());
+            return string.Join(",", material.GetProperty("recipe").GetProperty("operations")[0].GetProperty("values").EnumerateArray()) + ";" +
+                Convert.ToHexString(binding.GetProperty("renderGraph").GetProperty("base64").GetBytesFromBase64().AsSpan(48)); // the header has the program's id
+        }
         static string Names(JsonElement? list) => list is null ? "" : string.Join(",", list.Value.EnumerateArray()
             .Where(item => item.TryGetProperty("offset", out _)).Select(item => item.GetProperty("name").GetString()!["libera.params/".Length..]));
         var color = new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(37, 0)], OutputRegister = 1 };
@@ -414,7 +424,7 @@ internal static partial class MaterialParameterFixtures
             string Of(GraphSnapshot graph) => Names(Passed(side + "-model", graph));
             Require(Of(ValuesGraph(side + "-model")) == "FlipbookCurrent,ParticleTime", side + " model passes its time and custom lanes: " + Of(ValuesGraph(side + "-model")));
             Require(Passed(side + "-model", RendererGraph(side + "-model", color)) is null, side + " model passes nothing for a material that reads the colour only");
-            Require(Passed(side + "-model", RendererGraph(side + "-model", link)) is null, side + " model: a parameter without a link is zero");
+            if (side == "cpu") Require(Passed(side + "-model", RendererGraph(side + "-model", link)) is null, side + " model: a parameter without a link is zero");
             Require(Passed(side + "-sprite", ValuesGraph(side + "-sprite")) is null, side + " sprite has the values without parameters");
             Require(Of(RendererGraph(side + "-model", link, Link(link, "Age", 0))) == "ParticleTime", side + " model: a link to Age");
             Require(Of(RendererGraph(side + "-model", link, Link(link, side == "cpu" ? "Custom" : GpuAttribute(Look), 0))) == "FlipbookCurrent", side + " model: a link to a custom value");
@@ -425,6 +435,20 @@ internal static partial class MaterialParameterFixtures
             Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "Convert-ProceduralGraphs.py");
             Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, GpuAttribute(new("Gone", GpuType.Float)), 0)), "was removed");
         }
+        // Without a link it reads the attribute of its own name, exactly as with a link to it; a name or a number of values that no
+        // attribute has is refused, on a surface every one.
+        ProceduralRecipe Named(string name, int width) => new()
+            { Operations = [ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = name, ParameterWidth = width }], OutputRegister = 1 };
+        foreach (var renderer in new[] { "gpu-model", "gpu-sprite" })
+        {
+            var tint = Named("Tint", 4);
+            Require(Read(RendererGraph(renderer, tint)) == Read(RendererGraph(renderer, tint, Link(tint, GpuAttribute(Tint), 0, "XYZW"))) &&
+                Read(RendererGraph(renderer, tint)) != Read(RendererGraph(renderer, tint, Link(tint, GpuAttribute(Tint), 0, "XYZZ"))), renderer + ": a parameter without a link reads the attribute of its name");
+            Refused(MaterialParameterList.Current, RendererGraph(renderer, link), "no attribute of that name");
+            Read(RendererGraph(renderer, tint with { Operations = [.. tint.Operations, ProceduralResourceSchema.CreatePixel(38, 0)] })); // no pixel reads the second one
+            Refused(MaterialParameterList.Current, RendererGraph(renderer, Named("Look", 2)), "'Look' with 3 values");
+        }
+        Refused(MaterialParameterList.Current, RendererGraph("gpu-metaball", Named("Tint", 4)), "has no value on a Metaball Renderer");
         Require(Names(Passed("gpu-model", RendererGraph("gpu-model", link, Link(link, GpuAttribute(Flag), 0)))) == "FlipbookCurrent", "gpu model: a link to a Bool");
         Refused(MaterialParameterList.Current, RendererGraph("gpu-model", link, Link(link, GpuAttribute(Count), 0)), "cannot pass the whole number 'Count'");
         Passed("gpu-sprite", RendererGraph("gpu-sprite", link, Link(link, GpuAttribute(Count), 0))); // a sprite's shader decodes it
