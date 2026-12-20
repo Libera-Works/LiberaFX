@@ -156,11 +156,13 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 ## パーティクルなしで輪を描く {#rings-without-particles}
 
-Point Set はそのまま描けます。**Attribute Graph → World Topology → Direct Ribbon** で、パーティクルシステムは要りません。`Assets/Samples/DirectPointSetRings.lfxproj` を開きます。
+Point Set はそのまま描けます。**Attribute Graph → Topology → Direct Ribbon** で、パーティクルシステムは要りません。Topology は **World Topology** でも [Local Topology](local-field.md#local-topology) でもかまいません。置くカードも、描かれる輪も、コストも同じです。このサンプルでは World Topology に置いています。`Assets/Samples/DirectPointSetRings.lfxproj` を開きます。
 
 1. **Attribute Graph：** プロシージャルの **Disk** → **Sort Points**（Y 軸まわりの角度で並べ、UV0.y で輪ごとにストリップを分ける）→ Point Set **Disk**。
-2. **World Topology：** ソース名 **Disk** の **ソース** → **閉じる** をオンにした **点の順** → **◆ Rim**。
+2. **World Topology（または Local Topology）：** ソース名 **Disk** の **ソース** → **閉じる** をオンにした **点の順** → **◆ Rim**。
 3. **Effect Graph：** 4 つの Direct Draw。それぞれの **Direct Ribbon Renderer** が **◆ Rim** を描きます。各 Draw Matrix が輪の大きさ・傾き・回転（Effect Time × 毎秒の角度）を決めます。
+
+Local Topology に置くときは、ルートの **Local Graph** カードで、Topology のマスの **編集** を開き、手順 2 と同じカードを並べます。◆ 名前はエフェクト内で一意なので、同じ名前を World と Local の両方には置けません。
 
 Point Set が変わらない間、輪は一度だけ作られ、動くのは行列だけです。Disk の中心は 1 点にまとまり、何も描きません。ルートに Direct Draw だけがあるエフェクトには寿命がないので、ゲームが止めるまで輪は回り続けます。
 

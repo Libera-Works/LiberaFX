@@ -54,6 +54,11 @@ internal static class LocalTopologyTests
         var a = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(world));
         var b = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(local));
         Require(a.Length == b.Length, $"A root Local Topology compiles like World Topology ({a.Length} / {b.Length} bytes).");
+        // The rings without particles, which the docs describe for both.
+        var rings = ParticleSamples.Create("DirectPointSetRings");
+        var worldRings = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(rings));
+        var localRings = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ToLocal(rings)));
+        Require(worldRings.Length == localRings.Length, $"Direct Ribbons on a Point Set compile alike from Local and World Topology ({worldRings.Length} / {localRings.Length} bytes).");
         var unused = new GraphSnapshot([], []);
         Require(ReferenceEquals(TopologyLayer.HoistLocalTopologies(unused), unused), "An effect with no Local Topology is left as it is.");
     }

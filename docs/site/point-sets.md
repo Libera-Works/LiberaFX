@@ -156,11 +156,13 @@ The shorter routes have their own samples:
 
 ## Rings without particles {#rings-without-particles}
 
-A Point Set can be drawn directly: **Attribute Graph → World Topology → Direct Ribbon**, with no particle system. Open `Assets/Samples/DirectPointSetRings.lfxproj`:
+A Point Set can be drawn directly: **Attribute Graph → Topology → Direct Ribbon**, with no particle system. The topology can be a **World Topology** or a [Local Topology](local-field.md#local-topology): the cards, the rings and the cost are the same. This sample uses World Topology. Open `Assets/Samples/DirectPointSetRings.lfxproj`:
 
 1. **Attribute Graph:** a procedural **Disk** → **Sort Points** (by the angle around Y, one strip a ring by UV0.y) → the Point Set **Disk**.
-2. **World Topology:** a **Source** named **Disk** → **Point Order** with **Closed** on → **◆ Rim**.
+2. **World Topology (or Local Topology):** a **Source** named **Disk** → **Point Order** with **Closed** on → **◆ Rim**.
 3. **Effect Graph:** four Direct Draws, each with a **Direct Ribbon Renderer** that draws **◆ Rim**. Each Draw Matrix sizes, tilts and turns its ring (Effect Time × degrees a second).
+
+To use Local Topology, press **Edit** on the Topology tile of the root's **Local Graph** card and place the cards of step 2 there. A ◆ name is unique in the effect, so World and Local cannot both hold the same one.
 
 The ring is built once while the Point Set does not change; only the matrices move it. The disk's centre collapses to one point and draws nothing. An effect whose root holds only Direct Draws has no end of its own, so the rings turn until the game stops it.
 
