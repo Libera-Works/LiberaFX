@@ -12,7 +12,7 @@ using Debug = UnityEngine.Debug;
 namespace LiberaFx.Unity.Editor
 {
     /// <summary>
-    /// Test-harness step, not a verification: .agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1
+    /// Test-harness step, not a verification: .agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.py
     /// runs it once per project before the verifications, with its own long time limit. A new project's Library has no
     /// compiled shader variants, and the Editor compiles them when a kernel is first dispatched or a pass first drawn, so
     /// without this step the first verification that touches the Fluid kernels or the sprite shader (minutes of FXC each)

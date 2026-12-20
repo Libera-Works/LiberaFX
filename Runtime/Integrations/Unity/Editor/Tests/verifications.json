@@ -601,7 +601,7 @@
       "draws": true,
       "timeoutSeconds": 600,
       "quit": true,
-      "$comment": "VALIDATION.txt: a synthetic package whose root holds the XY red-to-green ribbon (CreateRibbonSmokeFixture.ps1 output)."
+      "$comment": "VALIDATION.txt: a synthetic package whose root holds the XY red-to-green ribbon (CreateRibbonSmokeFixture.py output)."
     },
     "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunBatch": {
       "freshProject": true,

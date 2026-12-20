@@ -372,8 +372,7 @@
         "Tests/ProceduralResourceTests*.cs", "Tests/TopologyLayerTests*.cs", "Tests/SceneDepthTests*.cs", "Tests/WorldFieldTests*.cs",
         "Tests/Fluid2DAuthoringTests*.cs", "Tests/ModelDrawTests*.cs", "Tests/GpuModelRendererTests*.cs", "Tests/DirectDrawTests*.cs",
         "Tests/ParticleSamplesTests*.cs", "Tests/RibbonFieldTests*.cs", "Tests/PreviewDebugDrawTests*.cs", "Tests/AuthoredQualityTests*.cs",
-        "Tests/AuthoredLifecycleTests*.cs", "Tests/SpawnableHierarchyTests*.cs", "Tests/GameIoCompilationTests*.cs",
-        "Tests/Invoke-Issue71Acceptance.*"
+        "Tests/AuthoredLifecycleTests*.cs", "Tests/SpawnableHierarchyTests*.cs", "Tests/GameIoCompilationTests*.cs"
       ],
       "suites": ["fixtures-regen", "@engines"]
     },

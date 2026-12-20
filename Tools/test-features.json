@@ -2552,7 +2552,6 @@
         "Runtime/tests/Fluid2DContractTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidWindTests.cpp",
         "Runtime/Integrations/Godot/Tests/fluid_2d_*.gd",
-        "Runtime/Integrations/Godot/Tests/RunFluid2DBatch.*",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFluid2D*.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFluidWindVerification.cs",
         "Assets/Nodes/Fluid2D.json"
@@ -5177,9 +5176,7 @@
         "Tests/ParticleSamplesTests.cs",
         "Tests/SampleSpawnSourceTests.cs",
         "Tests/EffectSampleAuthoringTests.cs",
-        "Tests/SampleRegeneration.cs",
-        "Tests/Issue71E2EFixtures.cs",
-        "Tests/Invoke-Issue71Acceptance.*"
+        "Tests/SampleRegeneration.cs"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles", "world-field", "ribbon", "constraints", "splines-curves", "metaball", "post-process", "render-targets", "point-sets"],
       "tests": {
@@ -5480,7 +5477,6 @@
     {"kind": "dotnet", "name": "--gpu-particle-sort-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-procedural-model-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--driven-model-material-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--issue71-e2e-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--live-game-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--metaball-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--particle-benchmark-fixtures", "reason": "fixture writer"},

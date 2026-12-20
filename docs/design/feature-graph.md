@@ -759,7 +759,7 @@ Built-in sample effects and templates authored in code and shipped as .lfxproj s
 
 - Depends on: `cpu-particles`, `gpu-particles`, `world-field`, `ribbon`, `constraints`, `splines-curves`, `metaball`, `post-process`, `render-targets`, `point-sets`
 - Used by: `emit-patterns`, `past-assets`, `reference-effects`
-- Files: `Services/Samples/ParticleSamples.cs`, `Services/Samples/ParticleSamples.RenderTargets.cs`, `Services/Samples/EffectSampleAuthoring.cs`, `Services/Samples/GameEffectTemplates.cs`, `Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`, `Tests/Issue71E2EFixtures.cs`, `Tests/Invoke-Issue71Acceptance.*`
+- Files: `Services/Samples/ParticleSamples.cs`, `Services/Samples/ParticleSamples.RenderTargets.cs`, `Services/Samples/EffectSampleAuthoring.cs`, `Services/Samples/GameEffectTemplates.cs`, `Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -1154,7 +1154,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 
 - Depends on: `gpu-particles`, `shader-sdk`, `world-field`
 - Used by: `fluid-field`, `fluid-grid-pool`
-- Files: `Runtime/tests/cmake/fluid-2d.cmake`, `Runtime/Core/LbInteropFluid.cpp`, `Runtime/include/liberafx/LbInteropFluid.h`, `Runtime/tests/InteropFluidTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluidTestManifest.cs`, `Converter/Gpu/Fluid2D/**`, `Runtime/Shared/Shaders/Fluid2D/**`, `Runtime/Shared/Shaders/Fluid2DShading/**`, `Runtime/Shared/Shaders/Fluid2DSurface/**`, `Runtime/include/liberafx/gpu/LbFluid2D.h`, `Views/Gpu/GpuWorkspaceView.Fluid2D.cs`, `Views/Gpu/GpuWorkspaceView.FluidFlow.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaFluidOutputTexture.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Fluid2D/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid2D*`, `Runtime/Integrations/Godot/src/Fluid2D/**`, `Runtime/Core/LbGpuPayloadFluid.cpp`, `Runtime/Integrations/Unity/Runtime/Fluid2D/**`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaFluid2D*`, `Tests/Fluid2DAuthoringTests.cs`, `Tests/FluidInspectorRoutingTests.cs`, `Tests/ResourcePlanAuthoringTests.cs`, `Runtime/tests/Fluid2DContractTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidWindTests.cpp`, `Runtime/Integrations/Godot/Tests/fluid_2d_*.gd`, `Runtime/Integrations/Godot/Tests/RunFluid2DBatch.*`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluid2D*.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluidWindVerification.cs`, `Assets/Nodes/Fluid2D.json`
+- Files: `Runtime/tests/cmake/fluid-2d.cmake`, `Runtime/Core/LbInteropFluid.cpp`, `Runtime/include/liberafx/LbInteropFluid.h`, `Runtime/tests/InteropFluidTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluidTestManifest.cs`, `Converter/Gpu/Fluid2D/**`, `Runtime/Shared/Shaders/Fluid2D/**`, `Runtime/Shared/Shaders/Fluid2DShading/**`, `Runtime/Shared/Shaders/Fluid2DSurface/**`, `Runtime/include/liberafx/gpu/LbFluid2D.h`, `Views/Gpu/GpuWorkspaceView.Fluid2D.cs`, `Views/Gpu/GpuWorkspaceView.FluidFlow.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaFluidOutputTexture.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Fluid2D/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid2D*`, `Runtime/Integrations/Godot/src/Fluid2D/**`, `Runtime/Core/LbGpuPayloadFluid.cpp`, `Runtime/Integrations/Unity/Runtime/Fluid2D/**`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaFluid2D*`, `Tests/Fluid2DAuthoringTests.cs`, `Tests/FluidInspectorRoutingTests.cs`, `Tests/ResourcePlanAuthoringTests.cs`, `Runtime/tests/Fluid2DContractTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidWindTests.cpp`, `Runtime/Integrations/Godot/Tests/fluid_2d_*.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluid2D*.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluidWindVerification.cs`, `Assets/Nodes/Fluid2D.json`
 - Translations: `Fluid.*`
 
 | Layer | Kind | Tests |
@@ -2070,7 +2070,6 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--gpu-particle-sort-fixture` | fixture writer |
 | dotnet | `--gpu-procedural-model-fixture` | fixture writer |
 | dotnet | `--driven-model-material-fixture` | fixture writer |
-| dotnet | `--issue71-e2e-fixtures` | fixture writer |
 | dotnet | `--live-game-fixtures` | fixture writer |
 | dotnet | `--metaball-fixture` | fixture writer |
 | dotnet | `--particle-benchmark-fixtures` | fixture writer |

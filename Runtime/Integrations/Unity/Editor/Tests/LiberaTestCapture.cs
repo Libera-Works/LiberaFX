@@ -6,7 +6,7 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// #279: saves an image a verification read back as PNG, only in a full engine run. run-unity-verifications.py
-    /// sets LIBERAFX_TEST_CAPTURE_DIR to captures/unity/&lt;verification&gt; (from Select-Tests -Run -IncludeEngines) and
+    /// sets LIBERAFX_TEST_CAPTURE_DIR to captures/unity/&lt;verification&gt; (from Select-Tests.py --run --include-engines) and
     /// leaves it unset for timed verifications; unset, Save returns at once and the verification runs exactly as before.
     /// Files are &lt;name&gt;.png, the first image of a name, and &lt;name&gt;_last.png, overwritten by every later one (a polling
     /// loop keeps two images, the last being the one a failure saw). Float textures are linear: they are written as

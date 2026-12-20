@@ -91,8 +91,7 @@ Unity), `dotnet-results/summary.txt` and `times.txt`, the Unreal logs, and the l
 `--selection-json`, `test-timing.json`, the work folders, the log files and the build locks (`build-<hash>`) are unchanged, so old and new checkouts
 and the local CI work side by side.
 
-- `Tools/Select-Tests.ps1` stayed as a few lines that handed over, for the PowerShell CI, and went with stage 5b. Comments in the engines' own sources still name the old options; they change with the next
-  real change there, because touching them runs the engine suites.
+- `Tools/Select-Tests.ps1` stayed as a few lines that handed over, for the PowerShell CI, and went with stage 5b.
 - `Tools/Test-TestSelection.py` runs made-up suites through the real command: steps that fail in every way, setup, required suites, engine runs,
   suites side by side and their cancelling. Nothing checked that part before.
 - Changed on purpose: a path that no rule maps now really runs every test. The old script selected every suite and then skipped the .NET, native and
@@ -149,9 +148,8 @@ timing scripts end with 75 when an engine outside every lock kept them from meas
 - `Capture-PrivateDocumentation` runs on Windows only, because the editor names its endpoint on a named pipe.
 - `Tools/Test-DocumentationTools.py`, `Tools/Test-Benchmarks.py`, `Tools/Test-LiveGameTools.py` and two cases in `Tools/Test-EngineRunners.py` check them with
   stand-ins; before, nothing did.
-- Comments in Unity's `verifications.json` and `InteropContractTests.cs` still name `.ps1` files; they change with the next real change there, because
-  touching them runs the Unity suites. The two deleted files keep a line in `test-features.json`, so that the deletion does not select every engine test;
-  those lines (`RunFluid2DBatch.*`, `Invoke-Issue71Acceptance.*`) can go once this has landed.
+- Afterwards, in a commit of its own: the fixture writer `--issue71-e2e-fixtures`, which only `Invoke-Issue71Acceptance` called, and the old script names in
+  comments of the engines' tests.
 
 ## Stage 6: no new script for one system
 

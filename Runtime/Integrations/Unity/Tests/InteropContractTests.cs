@@ -12,7 +12,7 @@ namespace LiberaFx.Unity.Tests
             if (!condition) throw new InvalidOperationException("LiberaFx native ABI contract failed.");
         }
         private static string Required(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } path ? path
-            : throw new InvalidOperationException($"Set {name}: the unity-interop suite of Tools/Select-Tests.ps1 does.");
+            : throw new InvalidOperationException($"Set {name}: the unity-interop suite of Tools/Select-Tests.py does.");
 
         private static void Main()
         {
