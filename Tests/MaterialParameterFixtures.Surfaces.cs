@@ -15,6 +15,7 @@ namespace LiberaFx.Tests;
 //   surface-{renderer}-opaque.lfxp      or in place of it (#343): opacity does nothing
 //   surface-{renderer}-masked.lfxp      or in place of it where the opacity is the cutoff (0.5) or more: everywhere
 //   surface-{sprite}-cut.lfxp           masked with the cutoff 0.25 and an opacity that rises from 0 at U = 0 to 1 at U = 1
+//   surface-{sprite}-corner.lfxp        the same with the opacity U x V: a sprite is wide at its bottom (V = 1) and narrow at its top
 // The particles rise apart from each other and every shape is convex: no pixel is covered twice, except by the back of a
 // model with a two-sided material. The Procedural Materials of models and metaballs are single-sided for that.
 internal static partial class MaterialParameterFixtures
@@ -25,9 +26,9 @@ internal static partial class MaterialParameterFixtures
     private static void WriteSurfaces(string directory)
     {
         foreach (var renderer in Surfaces)
-            foreach (var blend in new[] { "", "alpha", "additive", "opaque", "masked", "cut" })
+            foreach (var blend in new[] { "", "alpha", "additive", "opaque", "masked", "cut", "corner" })
             {
-                if (blend == "cut" && !renderer.EndsWith("sprite", StringComparison.Ordinal)) continue;
+                if (blend is "cut" or "corner" && !renderer.EndsWith("sprite", StringComparison.Ordinal)) continue;
                 File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}{(blend.Length == 0 ? "" : "-" + blend)}.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface(renderer, blend))));
             }
@@ -50,6 +51,14 @@ internal static partial class MaterialParameterFixtures
                 color.Values[3] = 1;
                 recipe = recipe with { Blend = "masked", Cutoff = 0.25f, OutputRegister = 4, Operations = [color, ProceduralResourceSchema.CreatePixel(0, 0),
                     ProceduralResourceSchema.CreatePixel(4, 2), ProceduralResourceSchema.CreatePixel(29, 1) with { InputB = 3 }] };
+            }
+            if (blend == "corner")
+            {
+                color.Values[3] = 1;
+                var v = ProceduralResourceSchema.CreatePixel(28, 2);
+                v.Values[0] = 1;
+                recipe = recipe with { Blend = "masked", Cutoff = 0.25f, OutputRegister = 5, Operations = [color, ProceduralResourceSchema.CreatePixel(0, 0), v,
+                    ProceduralResourceSchema.CreatePixel(18, 2) with { InputB = 3 }, ProceduralResourceSchema.CreatePixel(29, 1) with { InputB = 4 }] };
             }
             material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), recipe);
         }

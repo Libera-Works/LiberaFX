@@ -65,8 +65,8 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
         particle.index = _LiberaSpriteMaterial[m + 4u].x;
 #endif
     }
-    // Unity materials see the quad uv with a bottom-left origin, as the sprite material does.
-    float4 value = EvaluatePixel(float2(varyings.uv.x, 1.0 - varyings.uv.y), particle);
+    // The quad uv has V = 0 at the top, as a Procedural Material sees it on every sprite.
+    float4 value = EvaluatePixel(varyings.uv, particle);
     value.rgb *= _Options.y;
     return value;
 }

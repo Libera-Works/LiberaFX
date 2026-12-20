@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
     /// </summary>
     public static partial class LiberaMaterialParameterVerification
     {
-        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, ProceduralOpaque, ProceduralMasked, ProceduralCut, LitFront, LitBehind, MetaballDefault }
+        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, ProceduralOpaque, ProceduralMasked, ProceduralCut, ProceduralCorner, LitFront, LitBehind, MetaballDefault }
         private const int SurfaceFrame = 90;
         private static readonly Color backdrop = new Color(0, 0, .5f, 1), late = new Color(.25f, 0, 0, 1);
 
@@ -36,7 +36,7 @@ namespace LiberaFx.Unity.Editor
                         yield return new Case
                         {
                             name = (urp ? "URP, " : "") + renderer + ", " + surface, surface = surface, urp = urp,
-                            package = "surface-" + renderer + (surface == Surface.ProceduralAlpha ? "-alpha" : surface >= Surface.ProceduralAdditive && surface <= Surface.ProceduralCut ? "-" + surface.ToString().Substring(10).ToLowerInvariant() : ""),
+                            package = "surface-" + renderer + (surface == Surface.ProceduralAlpha ? "-alpha" : surface >= Surface.ProceduralAdditive && surface <= Surface.ProceduralCorner ? "-" + surface.ToString().Substring(10).ToLowerInvariant() : ""),
                             shader = renderer.EndsWith("sprite", StringComparison.Ordinal) ? "Sprite" : renderer == "gpu-model" ? "Instances" : "Mesh"
                         };
                     }
@@ -165,6 +165,32 @@ ENDCG } } }
             Check(seen >= 2, item.name + ": " + seen + " sprites with a cut edge");
         }
 
+        // The opacity is U x V with the cutoff 0.25: a sprite's lowest row (V = 1) shows 3/4 of its width, its highest (V near 0.25)
+        // almost nothing. V = 0 is the top of a sprite, as in Unreal and Godot.
+        private static void Corner(Case item, Color[] pixels, Color around)
+        {
+            const float pixel = 8f / Size;
+            var width = item.package.Contains("direct") ? 1 : .4f;
+            var seen = 0;
+            foreach (var place in places)
+            {
+                var rows = new List<int>(); // drawn pixels of each row, from the lowest
+                for (var y = 0; y < Size; ++y)
+                {
+                    var count = 0;
+                    for (var x = 0; x < Size; ++x)
+                        if (Math.Abs((x + .5f) * pixel - 4 - place) < width && !Near(pixels[y * Size + x], around.r, around.g, around.b)) ++count;
+                    if (count > 0) rows.Add(count);
+                }
+                if (rows.Count == 0) continue; // a later effect without a particle yet
+                ++seen;
+                var full = width / pixel;
+                Check(rows[0] > .6f * full && rows[rows.Count - 1] < .4f * full,
+                    item.name + ": the sprite at " + place + " is wide at the bottom: " + rows[0] + " pixels there, " + rows[rows.Count - 1] + " at the top, of " + full);
+            }
+            Check(seen >= 2, item.name + ": " + seen + " sprites with a cut corner");
+        }
+
         // Every pixel is the two planes, or green the way its material blends.
         private static void VerifySurface(Case item)
         {
@@ -179,6 +205,7 @@ ENDCG } } }
                 case Surface.ProceduralOpaque:
                 case Surface.ProceduralMasked:
                 case Surface.ProceduralCut:
+                case Surface.ProceduralCorner:
                 case Surface.Masked: expected = new Vector3(0, .5f, 0); break;
                 case Surface.LitBehind: expected = Vector3.zero; break;
                 case Surface.Additive: expected = new Vector3(.25f, .5f, .5f); break;
@@ -208,6 +235,7 @@ ENDCG } } }
                 first ??= "at " + index % Size + ", " + index / Size + " " + color.ToString("F3");
             }
             if (item.surface == Surface.ProceduralCut) CutEdge(item, pixels, around);
+            if (item.surface == Surface.ProceduralCorner) Corner(item, pixels, around);
             report += item.name + ": " + drawn + " pixels, " + wrong + " wrong " + first + "\n";
             Check(drawn > 90, item.name + ": the effects draw (" + drawn + " pixels)");
             Check(wrong == 0, item.name + ": " + wrong + " of " + drawn + " pixels do not blend as the material says " + expected.ToString("F3") + ", the first " + first);

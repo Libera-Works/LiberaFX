@@ -140,10 +140,10 @@ float LiberaBuiltInFade(LiberaSpriteVaryings i)
 float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
 {
     // A procedural material reads the flipbook itself (its Sprite Flipbook nodes, sprite-materials.md), as on
-    // Unreal and Godot; it sees the quad uv.
+    // Unreal and Godot; it sees the quad uv with V = 0 at the top, as there (Unity's quad has V = 0 at the bottom).
     if (_UsePixelProgram != 0)
     {
-        float4 pixel = LiberaSpritePixel(i, i.uv) * i.color;
+        float4 pixel = LiberaSpritePixel(i, float2(i.uv.x, 1.0 - i.uv.y)) * i.color;
         pixel.a = LiberaSurfaceAlpha(pixel.a);
         return pixel;
     }
