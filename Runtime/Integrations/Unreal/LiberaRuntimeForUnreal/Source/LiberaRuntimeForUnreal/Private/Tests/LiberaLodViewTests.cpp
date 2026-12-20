@@ -311,6 +311,10 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         AddInfo(FString(fixture) + TEXT(" both near: ") + summary(nearBoth) + TEXT(" / ") + summary(otherBoth));
         TestTrue(*(FString(fixture) + TEXT(": ") + TEXT("Both views near: red, no window")), nearBoth.FindRef(TEXT("red")) > 20 && otherBoth.FindRef(TEXT("red")) > 20 &&
             nearBoth.FindRef(TEXT("yellow")) + otherBoth.FindRef(TEXT("yellow")) == 0);
+        // Both views frame the same strip: a copy drawn away from the effect (nearer) has another size.
+        if (FString(fixture).Contains(TEXT("-ribbon")))
+            TestTrue(*(FString(fixture) + TEXT(": both views show the ribbon at one place")),
+                FMath::Abs(nearBoth.FindRef(TEXT("red")) - otherBoth.FindRef(TEXT("red"))) * 10 < otherBoth.FindRef(TEXT("red")));
         // The far view crosses the border: its window starts when it draws; the next build gives it its own render data.
         place(farView, 30);
         farView->CaptureScene();

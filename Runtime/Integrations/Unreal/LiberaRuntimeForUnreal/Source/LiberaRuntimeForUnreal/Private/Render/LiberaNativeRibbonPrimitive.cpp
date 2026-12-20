@@ -304,6 +304,11 @@ void FLiberaNativeRibbonPrimitive::SetTransform(const FTransform& worldTransform
     }
 }
 
+void FLiberaNativeRibbonPrimitive::MoveTo(const FTransform& worldTransform)
+{
+    if (!WorldTransform.Equals(worldTransform, 0)) SetTransform(worldTransform);
+}
+
 void FLiberaNativeRibbonPrimitive::RefreshBounds()
 {
     check(IsInGameThread());

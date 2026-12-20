@@ -272,6 +272,13 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 };
                 if (runtime && instance->GpuMetaballSurfaces.IsValidIndex(index) && instance->GpuMetaballSurfaces[index])
                 {
+                    // Its vertices are relative to the instance origin, which the host has only after its first advance (and a
+                    // pooled one gets anew).
+                    const auto place = FTransform(Owner.EffectOriginHost());
+                    if (instance->GpuMetaballs[index]) instance->GpuMetaballs[index]->MoveTo(place);
+                    if (variants)
+                        for (const auto& copy : *variants)
+                            if (copy.SurfacePrimitive) copy.SurfacePrimitive->MoveTo(place);
                     build(0, instance->GpuMetaballs[index], [&] { write(instance->GpuMetaballSurfaces[index]); });
                     if (variants)
                         for (auto group = 0; group < variants->Num(); ++group)

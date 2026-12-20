@@ -170,6 +170,8 @@ public:
     bool SetGeometry(TArray<FDynamicMeshVertex>& vertices, TArray<uint32>& indices,
         FRenderCommandFence& uploadFence, const FTransform& worldTransform);
     void SetTransform(const FTransform& worldTransform);
+    /// SetTransform when it is another place than now.
+    void MoveTo(const FTransform& worldTransform);
     void SetVisible(bool visible);
     void SetViews(const FLiberaViewFilter& views); // #285, as FLiberaNativeInstancedMeshPrimitive
     void SetLodFade(const FVector3f& stored);      // #285, likewise

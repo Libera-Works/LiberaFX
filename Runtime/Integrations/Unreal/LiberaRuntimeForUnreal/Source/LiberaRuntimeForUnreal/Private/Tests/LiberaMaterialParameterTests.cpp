@@ -186,7 +186,7 @@ const FVector kLbPlaces[kLbEffects]{{0, -300, 0}, {0, -100, 40}, {0, 120, -30}, 
 constexpr double kLbDistance = 1600, kLbCentreHeight = 150;
 
 bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown,
-    TFunction<void(UWorld*)> stage = {}, int32 frames = 165)
+    TFunction<void(UWorld*)> stage = {}, int32 frames = 165, bool ownOrigin = false)
 {
     auto bytes = TArray<uint8>{};
     auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
@@ -226,8 +226,8 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         effect->bAutoPlay = false;
         effect->Package = package.Get();
         // Inside an effect positions are relative to its instance origin (#144), its place by default. Here it is the
-        // world's, so Glow tells the places apart.
-        effect->SetEffectOrigin(FVector::ZeroVector);
+        // world's, so Glow tells the places apart (ownOrigin: its place, as in a game).
+        if (!ownOrigin) effect->SetEffectOrigin(FVector::ZeroVector);
         effect->EffectCameraOverride = camera;
         effect->AssetBindings.Add({kLbMaterial, material});
         actor->AddInstanceComponent(effect);
@@ -286,7 +286,8 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     shown.Textures = ProceduralTextures() - texturesBefore;
     shown.ParameterDispatches = LiberaGpuInstanceParameterDispatches() - dispatchesBefore;
     shown.HostToEffect = effects[0]->EffectToHostMatrix().Inverse();
-    test.TestTrue(*FString::Printf(TEXT("%s: the effects started at the world's origin"), name), effects[1]->EffectOriginHost().IsNearlyZero());
+    test.TestTrue(*FString::Printf(TEXT("%s: the origin the effects started at"), name),
+        effects[1]->EffectOriginHost().Equals(ownOrigin ? kLbPlaces[1] : FVector::ZeroVector, 0.01));
     LiberaCpuSpriteBatches::Stats(world, shown.Batches, shown.Members);
     for (auto* effect : effects)
     {
@@ -556,6 +557,40 @@ bool FLiberaParticleColorPixelTest::RunTest(const FString&)
         const auto name = FString(item.Key) + (cvar ? TEXT(" on the CPU path") : TEXT("")) + TEXT(", particle color");
         if (Show(*this, FPaths::Combine(directory, FString(TEXT("color-")) + item.Key + TEXT(".lfxp")), unused.Get(), *name, shown))
             CheckPixels(*this, shown, EShow::ParticleColor, 0.5, *name);
+    }
+    return !HasAnyErrors();
+}
+
+// #341: an effect draws at one place whatever its instance origin is: the world's, or its own place, which the host knows only after
+// the draws were made. A GPU surface that keeps the place it was made at stands away from its effect.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuSurfaceOriginTest, "Libera.Render.MaterialParameters.InstanceOrigin",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuSurfaceOriginTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto unused = TStrongObjectPtr<UMaterial>(NewMaterial());
+    const TPair<const TCHAR*, const TCHAR*> cases[]{{TEXT("color-gpu-metaball"), TEXT("gpu-metaball")},
+        {TEXT("tile-gpu-chain"), TEXT("ribbon tile-gpu-chain")}};
+    for (const auto& item : cases)
+    {
+        const auto path = FPaths::Combine(directory, FString(item.Key) + TEXT(".lfxp"));
+        auto world = FShown{}, own = FShown{};
+        if (!Show(*this, path, unused.Get(), *(FString(item.Value) + TEXT(", world origin")), world) ||
+            !Show(*this, path, unused.Get(), *(FString(item.Value) + TEXT(", own origin")), own, {}, 165, true)) continue;
+        const auto lit = [](const FFloat16Color& pixel)
+            { return FMath::Max3(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat()) > 0.05f; };
+        auto shown = 0, moved = 0;
+        for (auto index = 0; index < world.Pixels.Num(); ++index)
+        {
+            shown += lit(world.Pixels[index]);
+            moved += lit(world.Pixels[index]) != lit(own.Pixels[index]);
+        }
+        AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d at another place"), item.Key, shown, moved));
+        TestTrue(*(FString(item.Key) + TEXT(": drawn")), shown > 150);
+        TestTrue(*(FString(item.Key) + TEXT(": at the same place with its own origin")), moved * 20 < shown);
     }
     return !HasAnyErrors();
 }
