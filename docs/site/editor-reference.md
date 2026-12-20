@@ -133,10 +133,10 @@ before accepting. Operating-system file pickers vary by platform.
 
 ### A new document: the root cards
 
-![A new Untitled document showing the World Field, Effect Graph, Local Field, World Topology and Attribute Graph cards](images/editor/new-document-en.png)
+![The root cards of the ReferenceExplosion sample: Attribute Graph on top, World Graph, Effect Graph and Local Graph in the middle, Draw at the bottom](images/editor/root-cards-en.png)
 
 A new document opens on its root, not on a graph canvas. Five cards show where
-the effect's data lives and how it flows (screenshots of the new layout: #200):
+the effect's data lives and how it flows:
 
 * **Attribute** (top) holds Point Sets: the points of a model and the values
   they carry. Each Point Set has a badge for where its points come from (this
@@ -159,7 +159,9 @@ the effect's data lives and how it flows (screenshots of the new layout: #200):
   runs first: Fields at the start of the frame, then the effect step, then
   Constraints, then topologies.
 * **Effect Graph** (middle) is how the effect looks: particles, renderers and
-  Spawnable Groups. Most of the work happens here. Between it and World or
+  Spawnable Groups. Most of the work happens here. The card shows how many
+  Direct Draw, CPU Particle, GPU Particle and Spawnable Group nodes there are,
+  with those inside Spawnable Groups; a 0 is muted. Between it and World or
   Local, a solid line means the effect reads (a Field read, a ◆ name drawn) and
   a dashed line means it writes (tagged particles collected into a Field, or
   particles used as a topology Source); like every arrow, it is bright only when

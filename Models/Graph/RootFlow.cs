@@ -21,6 +21,9 @@ public sealed record RootTriangle(int Fields, int Topologies, bool FieldToTopolo
 /// (on shared points) or a Local one (on this effect's own points).</summary>
 public sealed record RootConstraint(Guid NodeId, string PointSet, bool World);
 
+/// <summary>What the Effect card counts, at every depth and so inside Spawnable Groups too. Fluids are Local Fields.</summary>
+public sealed record RootEffectCounts(int DirectDraws, int CpuParticles, int GpuParticles, int SpawnableGroups);
+
 /// <summary>
 /// The root page (#202, docs/design/local-topology.md §1): Attribute on top, World | Effect | Local in the middle, Draw at
 /// the bottom. Built from the document alone, so the view only draws it and a test can check it.
@@ -30,7 +33,7 @@ public sealed record RootFlow(
     bool AttributeToWorld, bool AttributeToEffect, bool EffectToAttribute, bool AttributeToLocal,
     RootTriangle World, RootTriangle Local,
     bool EffectReadsWorld, bool EffectWritesWorld, bool EffectReadsLocal, bool EffectWritesLocal,
-    IReadOnlyList<RootConstraint> Constraints)
+    IReadOnlyList<RootConstraint> Constraints, RootEffectCounts Effect)
 {
     private static readonly HashSet<string> PointSetReaders = new(StringComparer.Ordinal)
     {
@@ -126,7 +129,9 @@ public sealed record RootFlow(
             EffectWritesWorld: writesField && worldCollect || worldSources.Overlaps(producers),
             EffectReadsLocal: fieldReads.Overlaps(localFields) || drawn.Overlaps(localTopologies),
             EffectWritesLocal: writesField && localCollect || localSources.Overlaps(producers),
-            Constraints: constraints);
+            Constraints: constraints,
+            Effect: new(effect.Count(node => DirectDrawSchema.IsNode(node.Kind)), effect.Count(node => TopologyLayer.IsParticleProducer(node.Kind)),
+                effect.Count(node => TopologyLayer.IsGpuParticleProducer(node.Kind)), effect.Count(node => node.Kind == GraphNodeKind.SpawnableGroup)));
     }
 
     /// <summary>The badge of a Point Set source card.</summary>

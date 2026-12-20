@@ -107,7 +107,11 @@ public partial class EffectOverviewView : UserControl
         WorldOrder.Text = LocalOrder.Text = text.Get("Root.Order");
         WorldEffectLines.Content = EffectLines("World", reads: flow.EffectReadsWorld, writes: flow.EffectWritesWorld, effectOnRight: true);
         LocalEffectLines.Content = EffectLines("Local", reads: flow.EffectReadsLocal, writes: flow.EffectWritesLocal, effectOnRight: false);
-        EffectSummary.Text = text.Get("Layers.EffectCount", _graph.EffectNodeCount);
+        EffectCounts.Children.Clear();
+        EffectCounts.Children.Add(CountLine(DirectDrawSchema.KindName, flow.Effect.DirectDraws));
+        EffectCounts.Children.Add(CountLine("CpuParticle", flow.Effect.CpuParticles));
+        EffectCounts.Children.Add(CountLine("GpuParticle", flow.Effect.GpuParticles));
+        EffectCounts.Children.Add(CountLine(GraphNodeKind.SpawnableGroup.Value, flow.Effect.SpawnableGroups));
         EffectWaitsBadge.IsVisible = !_graph.AutoDestroyWhenIdle; // #257: seen without opening the inspector
         DrawOrderSummary.Text = _graph.DrawOrderSummary();
         QualityLodSummary.Text = _graph.QualityLodSummary();

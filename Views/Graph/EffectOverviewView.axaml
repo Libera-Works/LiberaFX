@@ -82,7 +82,8 @@
                     <StackPanel Spacing="8">
                         <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.EffectDescription}" />
-                        <TextBlock x:Name="EffectSummary" />
+                        <!-- Always four lines; a 0 is muted. -->
+                        <StackPanel x:Name="EffectCounts" Spacing="4" />
                         <!-- #257: End automatically when idle is off: the effect waits for signals until the game stops it. -->
                         <Border x:Name="EffectWaitsBadge" Padding="6,1" CornerRadius="8" BorderThickness="1"
                                 HorizontalAlignment="Left" BorderBrush="{DynamicResource EffectMutedForegroundBrush}"

@@ -20,16 +20,17 @@ Both are edited in one place: the **Draw Order** card of the document.
 
 ## The Draw Order card
 
-The root overview (the document's cards) has a wide **Draw Order** card along
-the bottom, below the Effect Graph card. Drawing is the last step of the flow,
-so an arrow leads from the Effect Graph down to it. The card shows a summary
-per scope: each Sort Group with its number of renderers, then each Render
+The root overview (the document's cards) has a wide **Draw** card along the
+bottom, below the Effect Graph card. Drawing is the last step of the flow, so an
+arrow leads from the Effect Graph down to it. Its left half is the **Draw Order**
+card (the right one is [Quality and LOD](quality-lod.md)). It shows a summary per
+scope: each Sort Group with its number of renderers, then each Render
 Texture slot.
 
 For example, `Effect: Default (6)` is one Sort Group with six renderers in the
 effect's own scope; slots and Spawnable Groups follow, separated by `|`.
 
-[![The root cards of the ReferenceExplosion sample: the Draw Order card along the bottom, below the Effect Graph card](images/editor/root-cards-en.png)](images/editor/root-cards-en.png)
+[![The root cards of the ReferenceExplosion sample: the Draw card with Draw Order and Quality and LOD along the bottom, below the Effect Graph card](images/editor/root-cards-en.png)](images/editor/root-cards-en.png)
 
 **Edit Graph** on the card (or a double click) opens the **Draw Stack**. The
 breadcrumb then reads `… › Draw Order`; the document crumb returns to the

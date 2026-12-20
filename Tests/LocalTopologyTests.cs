@@ -28,6 +28,7 @@ internal static class LocalTopologyTests
         VerifyRootFlow();
         VerifyScreen();
         VerifyConstraintTile();
+        VerifyEffectCounts();
         Console.WriteLine("Local Topology: places, hoisting, the scope rule, enter/undo/MCP, Local Collect and Local Field → Topology Points (native) and the root cards pass.");
     }
 
@@ -268,6 +269,64 @@ internal static class LocalTopologyTests
             Require(!named["TopologyOwnerList"].Any(), "The root has no Particle Topology list.");
             Require(named["LocalTopologyTile"].Single().GetVisualDescendants().OfType<Button>().Any(button => Equals(button.Tag, "LocalTopology")),
                 "The Local Topology tile has the Edit button for Local Topology.");
+        }
+        finally { window.Close(); }
+    }
+
+    // The Effect card counts each kind of system, also inside Spawnable Groups in Spawnable Groups; 0 is muted, and an undo counts again.
+    private static void VerifyEffectCounts()
+    {
+        static GraphNodeSnapshot Node(string kind, params GraphNodeSnapshot[] children)
+        {
+            var definition = GraphNodeDefinition.Find(new GraphNodeKind(kind))!;
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                ChildGraph: kind == "SpawnableGroup" ? new GraphSnapshot(children, []) : null);
+        }
+        Require(RootFlow.Build(new GraphSnapshot([], [])).Effect == new RootEffectCounts(0, 0, 0, 0), "An empty effect has none.");
+        var nested = new GraphSnapshot([Node("DirectDraw"), Node("CpuParticle"), Node("SpawnableGroup", Node("CpuParticle"), Node("Fluid2D"),
+            Node("SpawnableGroup", Node("CpuParticle"), Node("DirectDraw")))], []);
+        Require(RootFlow.Build(nested).Effect == new RootEffectCounts(2, 3, 0, 2), "Nested groups count, a fluid does not: " + RootFlow.Build(nested).Effect);
+
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        graph.ShowRootOverview();
+        var overview = new EffectOverviewView { DataContext = graph };
+        var window = new Window { Width = 1200, Height = 1000, Content = overview };
+        window.Show();
+        void Shows(string when, params (string Name, int Count)[] expected)
+        {
+            graph.ShowRootOverview();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var lines = overview.FindControl<StackPanel>("EffectCounts")!.Children.ToArray();
+            string[] shown = [.. lines.Select(line => Avalonia.Automation.AutomationProperties.GetName(line) ?? "")];
+            Require(shown.SequenceEqual(expected.Select(item => $"{item.Name}: {item.Count}")), $"{when}: {string.Join(", ", shown)}");
+            Require(lines.Zip(expected).All(pair => pair.First.Classes.Contains("none") == (pair.Second.Count == 0) &&
+                pair.First.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).SequenceEqual([pair.Second.Name, pair.Second.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)])),
+                when + ": each line has its name and number; only a 0 is muted.");
+            var world = overview.FindControl<Border>("WorldCard")!;
+            var effect = overview.FindControl<Border>("EffectCard")!;
+            Require(effect.Bounds.Height == world.Bounds.Height && effect.Bounds.Width == 280 && ((Control)effect.Child!).DesiredSize.Height <= ((Control)world.Child!).DesiredSize.Height,
+                when + ": the lines fit into the card as high as World and Local.");
+        }
+        try
+        {
+            Shows("New", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 0), ("Spawnable Group", 0));
+            graph.EnterLayer(GraphLayer.Effect);
+            graph.CreateNode(new GraphNodeKind("GpuParticle"), 0, 0);
+            Shows("One GPU Particle", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 0));
+            graph.EnterLayer(GraphLayer.Effect);
+            graph.CreateNode(GraphNodeKind.SpawnableGroup, 400, 0);
+            Shows("A group", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 1));
+            graph.AutoDestroyWhenIdle = false;
+            Shows("A group and the badge", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 1));
+            history.Undo();
+            history.Undo();
+            Shows("Undo", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 0));
+            history.Undo();
+            Shows("Undo again", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 0), ("Spawnable Group", 0));
+            history.Redo();
+            Shows("Redo", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 0));
         }
         finally { window.Close(); }
     }

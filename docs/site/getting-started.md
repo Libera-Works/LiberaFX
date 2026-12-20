@@ -37,7 +37,7 @@ For engine SDK setup, see [SDK installation](engine-integration.md).
 Keep the `.lfxproj`: it is the editable project. An exported `.lfxp` is the package
 loaded by the game, not the file to use for further graph editing.
 
-![LIBERA FX root document cards: World Field, World Topology, Attribute Graph, Effect Graph, and Local Field](images/editor/new-document-en.png)
+![A new document in LIBERA FX, open on its root cards: Attribute Graph, World Graph, Effect Graph, and Local Graph](images/editor/new-document-en.png)
 
 ### The first node in a new project
 

@@ -113,7 +113,6 @@ public sealed partial class GraphWorkspaceViewModel
     public int WorldFieldCount => WorldFieldNames().Count;
     public int WorldTopologyCount => TopologyNames().Count;
     public int PointSetCount => PointSetNames().Count;
-    public int EffectNodeCount => _document._rootSnapshot.Nodes.Count(node => !GraphLayers.IsLayer(node.Kind));
     // Local Field entries: Field kinds, fluids and Flow Map Fields of every scope's Local Field graph.
     public int LocalFieldProviderCount => CountFluids(_document._rootSnapshot);
 
@@ -229,7 +228,6 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(WorldTopologyCount));
         OnPropertyChanged(nameof(PointSetCount));
         OnPropertyChanged(nameof(IsAttributeLayer));
-        OnPropertyChanged(nameof(EffectNodeCount));
         OnPropertyChanged(nameof(LocalFieldProviderCount));
         OnPropertyChanged(nameof(CurrentLayer));
         OnPropertyChanged(nameof(IsFieldLayer));

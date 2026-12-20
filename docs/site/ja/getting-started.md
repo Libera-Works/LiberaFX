@@ -38,7 +38,7 @@ title: 導入と最初の起動
 `.lfxproj` は編集元のプロジェクトです。後で書き出す `.lfxp` はゲームで読み込むデータなので、
 編集元も残してください。
 
-![LIBERA FX のルートカード画面（World Field・World Topology・Attribute Graph・Effect Graph・Local Field）](../images/editor/new-document-ja.png)
+![LIBERA FX の新規ドキュメント。ルートのカード（Attribute Graph・World Graph・Effect Graph・Local Graph）で開く](../images/editor/new-document-ja.png)
 
 ### 新規プロジェクトの最初のノード
 

@@ -100,9 +100,11 @@ internal static class EditorDocumentationCapture
             // #229: the root cards and the Draw Stack of ReferenceExplosion (several renderers) and the Local Field screen of
             // FieldParentExplosion (Root and a Spawnable Group), in a taller window so the lists are not cut.
             var (width, height) = (window.Width, window.Height);
+            window.Width = 1640; // World, Effect and Local side by side
+            window.Height = 1740;
+            CaptureScreen("ReferenceExplosion", _ => { }, typeof(EffectOverviewView), "root-cards");
             window.Width = 1440;
             window.Height = 1600;
-            CaptureScreen("ReferenceExplosion", _ => { }, typeof(EffectOverviewView), "root-cards");
             CaptureScreen("ReferenceExplosion", graph => graph.ShowDrawOrderOverview(), typeof(DrawStackView), "draw-stack");
             CaptureScreen("FieldParentExplosion", graph => graph.ShowLocalFieldOverview(), typeof(LocalFieldView), "local-field");
             // #247 Quality and LOD of FieldParentExplosion (the root's draws and the Debris Spawnable Group): High gets two

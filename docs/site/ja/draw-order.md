@@ -20,15 +20,15 @@ title: 描画順
 
 ## Draw Order カード
 
-ルートのカード画面の下端に、横長の **Draw Order** カードがあります。
+ルートのカード画面の下端に、横長の **Draw** カードがあります。
 描画はフローの最後の段階なので、Effect Graph カードから矢印がつながっています。
-カードにはスコープごとの概要が出ます。Sort Group ごとのレンダラー数と、
+その左半分が **Draw Order** カードです（右半分は[品質とLOD](quality-lod.md)）。スコープごとの概要が出ます。Sort Group ごとのレンダラー数と、
 Render Texture スロットごとの数です。
 
 たとえば `Effect: Default (6)` は、エフェクト自身のスコープに Sort Group が 1 つあり、
 レンダラーが 6 つあることを表します。スロットや Spawnable Group は `|` で区切って続きます。
 
-[![ReferenceExplosion サンプルのルートのカード：Effect Graph カードの下に横長の Draw Order カード](../images/editor/root-cards-ja.png)](../images/editor/root-cards-ja.png)
+[![ReferenceExplosion サンプルのルートのカード：Effect Graph カードの下に、Draw Order と品質とLOD を持つ横長の Draw カード](../images/editor/root-cards-ja.png)](../images/editor/root-cards-ja.png)
 
 カードの **グラフを編集**（またはダブルクリック）で **Draw Stack** が開きます。
 パンくずは `… › Draw Order` になり、ドキュメントのパンくずでカード画面に戻ります。

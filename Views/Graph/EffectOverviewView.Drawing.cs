@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -98,6 +100,32 @@ public partial class EffectOverviewView
         Canvas.SetLeft(tile, center.X - TileWidth / 2);
         Canvas.SetTop(tile, center.Y - TileHeight / 2);
         return tile;
+    }
+
+    // The Effect card's line for one kind of node: its display name and how many there are, muted when there are none.
+    private static Control CountLine(string kind, int count)
+    {
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind(kind))!;
+        var name = LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name);
+        var number = count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
+        foreach (var (text, column) in new[] { (name, 0), (number, 1) })
+        {
+            var block = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            if (count == 0) block.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+            // A screen reader reads the line as one.
+            AutomationProperties.SetAccessibilityView(block, AccessibilityView.Raw);
+            Grid.SetColumn(block, column);
+            row.Children.Add(block);
+        }
+        var line = new Border { Name = "EffectCount_" + kind, Padding = new Thickness(10, 4), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = row };
+        line.Classes.Set("none", count == 0);
+        line.Bind(Border.BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
+        line.Bind(Border.BorderBrushProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectBorderBrush"));
+        AutomationProperties.SetName(line, $"{name}: {number}");
+        AutomationProperties.SetControlTypeOverride(line, AutomationControlType.Text);
+        AutomationProperties.SetAccessibilityView(line, AccessibilityView.Content);
+        return line;
     }
 
     // Read = solid line toward Effect, write = dashed line toward World / Local. Both always show; the used ones are strong.
