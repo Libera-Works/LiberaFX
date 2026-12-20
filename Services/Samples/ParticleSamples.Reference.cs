@@ -18,7 +18,8 @@ public static partial class ParticleSamples
          "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail",
          "ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame"];
 
-    private enum EmitShape { Point, Sphere, Box, Circle }
+    // Circle stands upright (XY), as the node makes it; GroundCircle is the same circle laid on the ground (XZ).
+    private enum EmitShape { Point, Sphere, Box, Circle, GroundCircle }
     private enum Look { Glow, Smoke }
 
     // One layer: the values a designer sets on a module stack. Sizes are metres, speeds m/s, times seconds.
@@ -64,21 +65,21 @@ public static partial class ParticleSamples
             case "ReferenceFire":
                 AddLayer(root, new Layer("Flames")
                 {
-                    Rate = 70, Shape = EmitShape.Circle, ShapeSize = [.25], Velocity = [0, 1.4, 0], VelocitySpread = [.15, .3, .15],
+                    Rate = 70, Shape = EmitShape.GroundCircle, ShapeSize = [.25], ShapeCenter = [0, .2, 0], Velocity = [0, 1.4, 0], VelocitySpread = [.15, .3, .15],
                     Life = (.6, 1.1), Size = [.55, .55], SizeRandom = .3, SizeOverLife = (1, .25), Gravity = [0, .8, 0], Drag = .6,
                     NoiseStrength = 2, NoiseFrequency = 1.5, NoiseFlow = .8,
                     ColorStart = [3, 1.1, .25, 1], ColorEnd = [1.2, .12, .02, 1], Alpha = [(0, 0), (.15, .9), (1, 0)]
                 });
                 AddLayer(root, new Layer("Embers")
                 {
-                    Rate = 12, Shape = EmitShape.Circle, ShapeSize = [.3], Velocity = [0, 2.2, 0], VelocitySpread = [.5, .6, .5],
+                    Rate = 12, Shape = EmitShape.GroundCircle, ShapeSize = [.3], ShapeCenter = [0, .05, 0], Velocity = [0, 2.2, 0], VelocitySpread = [.5, .6, .5],
                     Life = (1.2, 2), Size = [.03, .03], Gravity = [0, .3, 0], Drag = .3,
                     NoiseStrength = 4, NoiseFrequency = 1, NoiseFlow = .5,
                     ColorStart = [4, 1.6, .4, 1], ColorEnd = [2, .4, .05, 1], Alpha = [(0, 1), (.7, 1), (1, 0)]
                 });
                 AddLayer(root, new Layer("Smoke above the fire")
                 {
-                    Rate = 8, Shape = EmitShape.Circle, ShapeSize = [.2], ShapeCenter = [0, .9, 0], Velocity = [0, .9, 0],
+                    Rate = 8, Shape = EmitShape.GroundCircle, ShapeSize = [.2], ShapeCenter = [0, .9, 0], Velocity = [0, .9, 0],
                     VelocitySpread = [.2, .2, .2], Life = (2.5, 3.5), Size = [.7, .7], SizeRandom = .2, SizeOverLife = (1, 2.2),
                     Drag = .2, NoiseStrength = .8, NoiseFrequency = .7, NoiseFlow = .3, ColorStart = [.18, .16, .15, 1], ColorEnd = [.3, .3, .3, 1],
                     Alpha = [(0, 0), (.2, .45), (1, 0)], Additive = false, Texture = Look.Smoke
@@ -92,9 +93,9 @@ public static partial class ParticleSamples
             case "ReferenceToonFlame":
                 AddLayer(root, new Layer("Toon flames")
                 {
-                    Rate = 26, Shape = EmitShape.Circle, ShapeSize = [.22], Velocity = [0, 1.3, 0], VelocitySpread = [.12, .25, .12],
+                    Rate = 26, Shape = EmitShape.GroundCircle, ShapeSize = [.22], ShapeCenter = [0, .35, 0], Velocity = [0, 1.3, 0], VelocitySpread = [.12, .25, .12],
                     Life = (.7, 1.1), Size = [1.1, 1.1], SizeRandom = .25, SizeOverLife = (1, .6), Gravity = [0, .9, 0], Drag = .5,
-                    NoiseStrength = 1.2, NoiseFrequency = 1.2, NoiseFlow = .7, ColorStart = [1, 1, 1, 1], ColorEnd = [1, .55, .5, 1],
+                    NoiseStrength = 1.2, NoiseFrequency = 1.2, NoiseFlow = .7, ColorStart = [1, 1, 1, 1], ColorEnd = [1, .3, .25, 1],
                     Alpha = [(0, 1), (1, 1)], Material = ToonFlameMaterial
                 });
                 root.Comment("Reference · Toon flame (looping)\nFlat colours with a hard edge: the Procedural Material is Masked (#343). Its opacity " +
@@ -203,7 +204,7 @@ public static partial class ParticleSamples
                 AddDecal(root, "Ground glow", size: [3.6, 1, 3.6], color: [.5, 1.1, 2.4], fadeSeconds: 1e6);
                 AddLayer(root, new Layer("Rising motes")
                 {
-                    Rate = 40, Shape = EmitShape.Circle, ShapeSize = [1.5], Velocity = [0, .9, 0], VelocitySpread = [.05, .3, .05],
+                    Rate = 40, Shape = EmitShape.GroundCircle, ShapeSize = [1.5], ShapeCenter = [0, .05, 0], Velocity = [0, .9, 0], VelocitySpread = [.05, .3, .05],
                     Life = (1.2, 2), Size = [.06, .06], SizeRandom = .4, SizeOverLife = (1, .3),
                     ColorStart = [1.5, 2.4, 4, 1], ColorEnd = [.6, 1, 3, 1], Alpha = [(0, 0), (.2, 1), (1, 0)]
                 });
@@ -254,14 +255,14 @@ public static partial class ParticleSamples
                 loop = false;
                 AddLayer(root, new Layer("Dust ring")
                 {
-                    Burst = 40, Shape = EmitShape.Circle, ShapeSize = [.3], ShapeCenter = [0, .05, 0], RadialSpeed = (2, 3.5),
-                    Velocity = [0, .4, 0], VelocitySpread = [.1, .15, .1], Life = (.8, 1.4), Size = [.45, .45], SizeRandom = .3,
-                    SizeOverLife = (.5, 2.2), Drag = 3.5, Gravity = [0, -.3, 0], ColorStart = [.45, .38, .3, 1], ColorEnd = [.55, .5, .45, 1],
+                    Burst = 40, Shape = EmitShape.GroundCircle, ShapeSize = [.3], ShapeCenter = [0, .15, 0], RadialSpeed = (2, 3.5),
+                    Velocity = [0, .7, 0], VelocitySpread = [.1, .2, .1], Life = (.8, 1.4), Size = [.45, .45], SizeRandom = .3,
+                    SizeOverLife = (.5, 2.2), Drag = 3.5, Gravity = [0, .15, 0], ColorStart = [.45, .38, .3, 1], ColorEnd = [.55, .5, .45, 1],
                     Alpha = [(0, 0), (.1, .7), (1, 0)], Additive = false, Texture = Look.Smoke
                 });
                 AddLayer(root, new Layer("Pebbles")
                 {
-                    Burst = 14, Shape = EmitShape.Circle, ShapeSize = [.2], ShapeCenter = [0, .05, 0], RadialSpeed = (1, 2.5),
+                    Burst = 14, Shape = EmitShape.GroundCircle, ShapeSize = [.2], ShapeCenter = [0, .05, 0], RadialSpeed = (1, 2.5),
                     Velocity = [0, 2.5, 0], VelocitySpread = [.3, .8, .3], Life = (.8, 1.2), Size = [.04, .04], SizeRandom = .4,
                     Gravity = [0, -9.81, 0], GroundBounce = .35, GroundFriction = .5, ColorStart = [.25, .2, .16, 1],
                     ColorEnd = [.25, .2, .16, 1], Alpha = [(0, 1), (.85, 1), (1, 0)], Additive = false
@@ -274,14 +275,14 @@ public static partial class ParticleSamples
                 loop = false;
                 AddLayer(root, new Layer("Droplets")
                 {
-                    Burst = 60, Shape = EmitShape.Circle, ShapeSize = [.15], ShapeCenter = [0, .02, 0], RadialSpeed = (.8, 2),
+                    Burst = 60, Shape = EmitShape.GroundCircle, ShapeSize = [.15], ShapeCenter = [0, .02, 0], RadialSpeed = (.8, 2),
                     Velocity = [0, 4, 0], VelocitySpread = [.4, 1.2, .4], Life = (.9, 1.3), Size = [.035, .12], Gravity = [0, -9.81, 0],
                     Drag = .2, GroundBounce = .1, GroundFriction = .8, ColorStart = [.8, .9, 1, 1], ColorEnd = [.7, .85, 1, 1],
                     Alpha = [(0, .9), (.8, .8), (1, 0)], Additive = false, AlongVelocity = true
                 });
                 AddLayer(root, new Layer("Spray mist")
                 {
-                    Burst = 20, Shape = EmitShape.Circle, ShapeSize = [.2], Velocity = [0, 1.2, 0], VelocitySpread = [.5, .4, .5],
+                    Burst = 20, Shape = EmitShape.GroundCircle, ShapeSize = [.2], ShapeCenter = [0, .15, 0], Velocity = [0, 1.2, 0], VelocitySpread = [.5, .4, .5],
                     Life = (.6, 1), Size = [.35, .35], SizeRandom = .3, SizeOverLife = (.5, 1.8), Drag = 2,
                     ColorStart = [.85, .92, 1, 1], ColorEnd = [.9, .95, 1, 1], Alpha = [(0, 0), (.1, .5), (1, 0)], Additive = false,
                     Texture = Look.Smoke
@@ -294,14 +295,14 @@ public static partial class ParticleSamples
             case "ReferenceAura":
                 AddLayer(root, new Layer("Rising wisps")
                 {
-                    Rate = 50, Shape = EmitShape.Circle, ShapeSize = [.55], Velocity = [0, 1.2, 0], VelocitySpread = [.05, .3, .05],
+                    Rate = 50, Shape = EmitShape.GroundCircle, ShapeSize = [.55], ShapeCenter = [0, .3, 0], Velocity = [0, 1.2, 0], VelocitySpread = [.05, .3, .05],
                     Life = (.8, 1.3), Size = [.3, .6], SizeRandom = .3, SizeOverLife = (1, .3), NoiseStrength = 1.2, NoiseFrequency = 1.2,
                     NoiseFlow = .8, ColorStart = [.5, 1.4, 3, 1], ColorEnd = [.3, .6, 2, 1], Alpha = [(0, 0), (.25, .7), (1, 0)],
                     Texture = Look.Smoke
                 });
                 AddLayer(root, new Layer("Aura sparks")
                 {
-                    Rate = 25, Shape = EmitShape.Circle, ShapeSize = [.5], Velocity = [0, 2, 0], VelocitySpread = [.2, .6, .2],
+                    Rate = 25, Shape = EmitShape.GroundCircle, ShapeSize = [.5], ShapeCenter = [0, .05, 0], Velocity = [0, 2, 0], VelocitySpread = [.2, .6, .2],
                     Life = (.5, .9), Size = [.03, .03], NoiseStrength = 3, NoiseFrequency = 1.5, NoiseFlow = 1,
                     ColorStart = [2, 3, 5, 1], ColorEnd = [1, 1.5, 4, 1], Alpha = [(0, 1), (.7, 1), (1, 0)]
                 });
@@ -357,12 +358,21 @@ public static partial class ParticleSamples
         var (kind, sizeId) = layer.Shape switch
         {
             EmitShape.Box => ("CpuParticleEmitterBox", "extent"),
-            EmitShape.Circle => ("CpuParticleEmitterCircle", "radius"),
+            EmitShape.Circle or EmitShape.GroundCircle => ("CpuParticleEmitterCircle", "radius"),
             _ => ("CpuParticleEmitterSphere", "radius")
         };
-        var shape = spawn.Add(kind, layer.Shape + " shape", ("center", "vector3", layer.ShapeCenter),
+        var onGround = layer.Shape == EmitShape.GroundCircle;
+        // A quarter turn about X lays (x, y, z) at (x, -z, y), so the circle's centre is given turned back.
+        var shape = spawn.Add(kind, onGround ? "Circle shape" : layer.Shape + " shape",
+            ("center", "vector3", onGround ? [layer.ShapeCenter[0], layer.ShapeCenter[2], -layer.ShapeCenter[1]] : layer.ShapeCenter),
             (sizeId, sizeId == "extent" ? "vector3" : "float", sizeId == "extent" ? layer.ShapeSize
                 : layer.Shape == EmitShape.Point ? .02 : layer.ShapeSize[0]));
+        if (onGround)
+        {
+            var laid = spawn.Add("QuaternionRotateVector", "Laid on the ground", ("q", "vector4", new[] { Math.Sqrt(.5), 0, 0, Math.Sqrt(.5) }));
+            spawn.Wire(shape, laid, "vector", "value");
+            shape = laid;
+        }
         var position = spawn.Add("TransformPoint", "Move with the emitter");
         spawn.Wire(emitter, position, "matrix", "matrix");
         spawn.Wire(shape, position, "point", "value");
@@ -558,10 +568,10 @@ public static partial class ParticleSamples
         [
             Pixel(36, 0, 0, []), Pixel(17, 0, 1, []), Pixel(13, 2, 0, [3, 3, 0, .9f, 2, .5f]),
             Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 4, 0, []), Pixel(18, 5, 3, []), Pixel(4, 6, 0, [3.5f]), Pixel(33, 0, 0, []),
-            Pixel(19, 7, 8, []), Pixel(27, 9, 0, [1, .22f, .02f, 1, 1, .8f, .12f, 1, .99f, 1.01f]), Pixel(37, 0, 0, []),
-            Pixel(18, 10, 11, []), Pixel(24, 9, 0, []), Pixel(29, 12, 13, [])
+            Pixel(19, 7, 8, []), Pixel(27, 9, 0, [1, .22f, .02f, 1, 1, .8f, .12f, 1, .99f, 1.01f]),
+            Pixel(24, 9, 0, []), Pixel(29, 10, 11, [])
         ],
-        OutputRegister = 14, Blend = "masked"
+        OutputRegister = 12, Blend = "masked"
     };
 
     private static ProceduralPixelOperation Pixel(uint kind, uint a, uint b, float[] values)

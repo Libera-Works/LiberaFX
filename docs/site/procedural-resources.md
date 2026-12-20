@@ -227,6 +227,9 @@ The material alone decides how it is drawn, on every renderer and in every engin
 Opaque and Masked suit toon looks, debris and everything with a hard edge: the edge is at the same place in every engine, nothing
 has to be sorted, and a pixel behind another is not shaded. All four are unlit. The **ReferenceToonFlame** sample is a masked flame.
 
+Every engine multiplies the material's result (colour and opacity) by the particle's colour. So a material does not have to
+multiply by **Particle Color** itself; if it does, the colour is applied twice. Read it only to do something else with it.
+
 What a fade does with them:
 
 | | Alpha, Additive | Masked | Opaque |

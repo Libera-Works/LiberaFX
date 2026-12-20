@@ -146,7 +146,7 @@
     },
     {
       "file": "Assets/Samples/ReferenceAura.lfxproj",
-      "node": "81ddd3da-ac88-441c-8de9-22ca335ce403",
+      "node": "a5edd9b1-b128-4423-8878-5605de6148e1",
       "kind": "ProceduralModel",
       "program": "3d74716d8284ebdd"
     },
@@ -176,13 +176,13 @@
     },
     {
       "file": "Assets/Samples/ReferenceMagicCircle.lfxproj",
-      "node": "9ad11a87-d105-4890-a95b-84be361ac417",
+      "node": "7d38ce24-3e89-4c87-b026-2e08c87d7af6",
       "kind": "ProceduralModel",
       "program": "1293eb1ad01dd035"
     },
     {
       "file": "Assets/Samples/ReferenceMagicCircle.lfxproj",
-      "node": "b3ae5fe9-014d-4742-a637-f9fd3022b97f",
+      "node": "fc5e3c9c-4b77-44f5-b61d-1f53f25d3413",
       "kind": "ProceduralModel",
       "program": "3d74716d8284ebdd"
     },
@@ -200,7 +200,7 @@
     },
     {
       "file": "Assets/Samples/ReferenceSplash.lfxproj",
-      "node": "c870ec5f-3894-4edb-bfe9-ba4150c3713f",
+      "node": "676fb1ed-4ed1-47e7-826f-a0c874ddcc7e",
       "kind": "ProceduralModel",
       "program": "9ea91d0ef53b20b6"
     },
