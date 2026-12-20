@@ -525,11 +525,9 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     for (auto index = 0u; index < counts.indices; ++index) {
         indices_.set(index, static_cast<std::int32_t>(geometry_.indices()[godotCorner(index)]));
     }
-    if (surfaceInitialized_) {
-        if (!updateSurface(error)) {
-            return false;
-        }
-    } else if (!initializeSurface(error)) {
+    // A new surface has no exact colours yet (CUSTOM0 is zero): updateSurface writes them, so it runs in its first
+    // frame as well. Without it the ribbon was missing for that frame, at the start and each time its buffers grew.
+    if ((!surfaceInitialized_ && !initializeSurface(error)) || !updateSurface(error)) {
         return false;
     }
     measured_ = godot::AABB(minimum, maximum - minimum);

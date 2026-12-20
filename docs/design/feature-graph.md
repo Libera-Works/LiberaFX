@@ -1453,7 +1453,7 @@ CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topo
 | Logic | .NET | `--ribbon` (smoke), `--cpu-particles` |
 | Native | ctest | `liberafx_ribbon_tests` (smoke), `liberafx_ribbon_loop_tests`, `liberafx_ribbon_profile_tests`, `liberafx_ribbon_topology_tests`, `liberafx_ribbon_adapter_tests`, `liberafx_ribbon_topology_draw_matrix_tests`, `liberafx_ribbon_degenerate_tests` |
 | Engine | Unreal | `Libera.Runtime.TopologyRibbon` (smoke), `Libera.Runtime.ReferenceEffects`, `Libera.Runtime.VisualDecalSoft` |
-| Engine | Godot | `topology_ribbon_smoke` (smoke), `ribbon_render_submission_smoke`, `visual_decal_soft_smoke` |
+| Engine | Godot | `topology_ribbon_smoke` (smoke), `ribbon_growth_smoke`, `ribbon_render_submission_smoke`, `visual_decal_soft_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run` |
 
 #### Direct Draw (`direct-draw`)

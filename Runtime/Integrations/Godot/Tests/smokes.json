@@ -2980,6 +2980,22 @@
       "timeoutSeconds": 180,
       "$comment": "USAGE.txt: real display, not headless; the compatibility renderer passed too. The failure case logs a singular-camera-transform error on purpose."
     },
+    "ribbon_growth_smoke": {
+      "files": [
+        {
+          "from": "topo/trail.lfxp",
+          "to": "trail.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "ribbon_render_submission_smoke": {
       "files": [
         {

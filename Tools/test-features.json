@@ -3753,7 +3753,7 @@
           "liberafx_ribbon_degenerate_tests"
         ],
         "unreal": ["Libera.Runtime.TopologyRibbon", "Libera.Runtime.ReferenceEffects", "Libera.Runtime.VisualDecalSoft"],
-        "godot": ["topology_ribbon_smoke", "ribbon_render_submission_smoke", "visual_decal_soft_smoke"],
+        "godot": ["topology_ribbon_smoke", "ribbon_growth_smoke", "ribbon_render_submission_smoke", "visual_decal_soft_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon",
