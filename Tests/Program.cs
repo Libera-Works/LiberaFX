@@ -240,8 +240,9 @@ internal static class Program
         {
             InitializeIsolatedUi();
             File.WriteAllBytes(directDrawPath, LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(
-                LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(LiberaFx.Tests.DirectDrawTests.Sample(out _,
-                    args.Length == 3 ? args[2] : "sprite"))));
+                LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(args is [.., "shrink"]
+                    ? LiberaFx.Tests.DirectDrawShrinkTests.Graph()
+                    : LiberaFx.Tests.DirectDrawTests.Sample(out _, args.Length == 3 ? args[2] : "sprite"))));
             return;
         }
         if (args is ["--gpu-model"])

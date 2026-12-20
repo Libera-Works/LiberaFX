@@ -156,12 +156,6 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
             godot::Vector3(rows[0][1], rows[1][1], rows[2][1]), godot::Vector3(rows[0][2], rows[1][2], rows[2][2]));
         effectDraw = godot::Transform3D(basis, godot::Vector3(rows[0][3], rows[1][3], rows[2][3]));
     }
-    auto drawTransform = godot::Transform3D{};
-    auto placement = draw_order::Placement{};
-    if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
-        return placed;
-    const auto determinant = drawTransform.basis.determinant();
-    if (!std::isfinite(determinant) || determinant == 0) return Result::InvalidArgument;
     // #162: the Render Graph runs in effect world (the Draw Matrix in its context), as in Unreal and Unity, and the surface
     // is built there, so radii, the voxel size and camera distances are metres whatever the owner's scale. The instance
     // carries only the basis and the Draw Matrix's position (the sort anchor); the surface is relative to that position.

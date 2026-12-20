@@ -64,6 +64,10 @@ auto anchorOf(const godot::Node* start) -> godot::Vector3;
 // Texture draws (slots are not per camera) and decals follow this in every engine.
 auto drawnAnywhere(const Key& key, std::uint64_t instanceKey, double unitsPerMetre, const godot::Vector3& anchor, int tier) -> bool;
 
+// What an instance can be placed by: the draw transform, or only its position when it is singular (scale 0, a flattened
+// axis). The Render Graph reads the whole Draw Matrix either way, so its outputs, taken back through this one, are right.
+auto placeableDraw(const godot::Transform3D& draw) -> godot::Transform3D;
+
 // A draw transform re-expressed for sorting: the instance transform (same basis, origin at the anchor) and the
 // shift to add to every position given in the draw's local space, so instance * (p + shift) == draw * p.
 struct Placement final {

@@ -3819,6 +3819,7 @@
         "Models/Graph/DirectDrawSchema.cs",
         "Services/Samples/DirectDrawAuthoring.cs",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDirectRenderNodeInstance.cs",
+        "Tests/DirectDrawShrinkTests.cs",
         "Tests/DirectDrawTests.cs",
         "Tests/DirectDrawLifecycleTests.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaDirectModelTests.cpp",
@@ -3831,7 +3832,7 @@
       "tests": {
         "dotnet": ["--direct-draw"],
         "unreal": ["Libera.Editor.DirectDraw.Model", "Libera.Editor.DirectDraw.Ribbon"],
-        "godot": ["direct_draw_smoke", "direct_model_smoke", "direct_model_mirror_smoke", "direct_ribbon_smoke"],
+        "godot": ["direct_draw_smoke", "direct_model_smoke", "direct_model_mirror_smoke", "direct_ribbon_smoke", "direct_shrink_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaDirectModelVerification.Run", "LiberaFx.Unity.Editor.LiberaDirectRibbonVerification.Run"]
       },
       "smoke": {

@@ -135,6 +135,17 @@ int main()
         auto gp = Geometry(plain);
         LIBERAFX_CHECK(gp.update(plain, history, Read{}, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
         LIBERAFX_CHECK(contains(centres(gp), 0, 0, 0) && contains(centres(gp), 1, 0, 0));
+        // A singular Draw Matrix (scale 0, or one axis flattened): the points meet, and the ribbon goes on.
+        for (const auto flat : {0.0, 1.0})
+        {
+            matrices.set(50, {0, 0, 0, 4, 0, flat, 0, 5, 0, 0, flat, 6, 0, 0, 0, 1});
+            auto gone = ribbon(LIBERA_RIBBON_TOPOLOGY_CHAIN, 6);
+            gone.drawRows = rowsOf(50);
+            gone.hasDrawRows = true;
+            auto gg = Geometry(gone);
+            LIBERAFX_CHECK(gg.update(gone, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
+            for (const auto& point : centres(gg)) LIBERAFX_CHECK(near(point, 4, 5, 6));
+        }
         // Source rows need a particle topology.
         auto list = Definition{};
         list.sourceDrawRows = rowsOf(10);

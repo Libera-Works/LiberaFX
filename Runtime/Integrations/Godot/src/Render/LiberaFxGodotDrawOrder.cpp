@@ -64,6 +64,12 @@ auto anchorOf(const godot::Node* start) -> godot::Vector3
     return {};
 }
 
+auto placeableDraw(const godot::Transform3D& draw) -> godot::Transform3D
+{
+    const auto determinant = draw.basis.determinant();
+    return std::isfinite(determinant) && std::abs(determinant) > 1e-12 ? draw : godot::Transform3D(godot::Basis(), draw.origin);
+}
+
 auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Placement
 {
     const auto determinant = draw.basis.determinant();

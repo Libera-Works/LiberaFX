@@ -90,6 +90,20 @@ namespace LiberaFx.Unity.Editor
                 component.Stop();
             }
             Require(component.RenderStatistics.activeSubmissions == 0, "Stopping the effect retained its model submissions.");
+            VerifyShrink(component, package, Path.Combine(Path.GetDirectoryName(path), "direct-shrink.lfxp"));
+        }
+
+        // Every renderer with a Draw Matrix whose scale (or one axis of it) falls to 0 in the first second: the effect
+        // goes on. Fixture: --direct-draw-fixture direct-shrink.lfxp shrink, beside the model fixture.
+        private static void VerifyShrink(LiberaFxSpawnableComponent component, LiberaFxSpawnableAsset package, string path)
+        {
+            Require(File.Exists(path), "direct-shrink.lfxp is missing beside the model fixture.");
+            package.SetPackageBytes(File.ReadAllBytes(path));
+            Require(component.Play() == NativeResult.Ok, "The shrinking Direct Draws failed to play: " + component.LastError);
+            for (var frame = 1; frame <= 75; ++frame)
+                Require(component.AdvancePreview(frame / 30d) == NativeResult.Ok && string.IsNullOrEmpty(component.LastError),
+                    "The shrinking Direct Draws stopped at " + frame / 30d + " s: " + component.LastError);
+            component.Stop();
         }
 
         private static void Require(bool condition, string message)

@@ -103,19 +103,17 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
             godot::Vector3(rows[0][1], rows[1][1], rows[2][1]), godot::Vector3(rows[0][2], rows[1][2], rows[2][2]));
         effectDraw = godot::Transform3D(basis, godot::Vector3(rows[0][3], rows[1][3], rows[2][3]));
     }
+    const auto placeDraw = draw_order::placeableDraw(effectDraw); // a singular Draw Matrix: by its position only
     auto drawTransform = godot::Transform3D{};
     auto placement = draw_order::Placement{};
-    if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
+    if (const auto placed = placeEffectDraw(host.coordinateBasis(), placeDraw, drawTransform, placement); placed != Result::Ok)
         return placed;
     renderable.placed = placement.instance;
     renderable.sortShift = placement.shift;
     renderable.hasPlaced = true;
     // #162: the Render Graph runs in effect world (the Draw Matrix in its context), as in Unreal and Unity, so a decal's
     // size is metres in the world whatever the owner's scale; each box is then taken back into the instance's draw space.
-    // A singular Draw Matrix evaluates in draw space instead.
-    const auto drawInvertible = std::abs(effectDraw.basis.determinant()) > 1e-12;
-    const auto evalDraw = drawInvertible ? effectDraw : godot::Transform3D{};
-    const auto evalInverse = evalDraw.affine_inverse();
+    const auto evalInverse = placeDraw.affine_inverse();
     auto count = std::size_t{};
     auto result = host.cpuParticleCount(scope, draw.nodeId.data(), count);
     if (result != Result::Ok) return result;
@@ -142,7 +140,7 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
         auto* viewport = node.get_viewport();
         if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr))
         {
-            const auto local = evalDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
+            const auto local = placeDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
                 (placement.instance.affine_inverse() * camera->get_global_transform()));
             hostProjection(camera, projection);
             projection = scaledProjection(projection, local.basis.get_column(1).length());
@@ -154,8 +152,8 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
         double context[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
         for (auto row = 0; row < 3; ++row)
         {
-            for (auto column = 0; column < 3; ++column) context[row * 4 + column] = evalDraw.basis.get_column(column)[row];
-            context[row * 4 + 3] = evalDraw.origin[row];
+            for (auto column = 0; column < 3; ++column) context[row * 4 + column] = effectDraw.basis.get_column(column)[row];
+            context[row * 4 + 3] = effectDraw.origin[row];
         }
         result = renderable.renderEvaluator->setView(view.data(), projection.data());
         if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, 1);

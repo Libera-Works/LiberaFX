@@ -142,6 +142,7 @@ public static class DirectDrawTests
         Require(inside.Nodes.Contains(added) && RenderGraphSchema.IsRenderer(added.Definition.Kind),
             "A Ribbon card can be added inside a Direct Draw.");
         DirectDrawLifecycleTests.Run();
+        DirectDrawShrinkTests.Run();
         Console.WriteLine("Direct Draw tests passed.");
     }
 

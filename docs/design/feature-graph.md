@@ -1462,14 +1462,14 @@ Direct Draw node: sprite, model and ribbon cards drawn straight from the Render 
 
 - Depends on: `render-graph`, `sprite-material`, `model-renderers`, `ribbon`
 - Used by: `point-set-ribbons`, `reference-effects`, `render-targets`
-- Files: `Models/Graph/DirectDrawSchema.cs`, `Services/Samples/DirectDrawAuthoring.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDirectRenderNodeInstance.cs`, `Tests/DirectDrawTests.cs`, `Tests/DirectDrawLifecycleTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaDirectModelTests.cpp`, `Runtime/Integrations/Godot/Tests/direct_*.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDirectModelVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDirectRibbonVerification.cs`, `Assets/Nodes/DirectDraw.json`
+- Files: `Models/Graph/DirectDrawSchema.cs`, `Services/Samples/DirectDrawAuthoring.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDirectRenderNodeInstance.cs`, `Tests/DirectDrawShrinkTests.cs`, `Tests/DirectDrawTests.cs`, `Tests/DirectDrawLifecycleTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaDirectModelTests.cpp`, `Runtime/Integrations/Godot/Tests/direct_*.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDirectModelVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDirectRibbonVerification.cs`, `Assets/Nodes/DirectDraw.json`
 - Translations: `DirectDraw.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--direct-draw` (smoke) |
 | Engine | Unreal | `Libera.Editor.DirectDraw.Model` (smoke), `Libera.Editor.DirectDraw.Ribbon` |
-| Engine | Godot | `direct_draw_smoke` (smoke), `direct_model_smoke`, `direct_model_mirror_smoke`, `direct_ribbon_smoke` |
+| Engine | Godot | `direct_draw_smoke` (smoke), `direct_model_smoke`, `direct_model_mirror_smoke`, `direct_ribbon_smoke`, `direct_shrink_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaDirectModelVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaDirectRibbonVerification.Run` |
 
 #### Metaball Renderer (`metaball`)

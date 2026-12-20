@@ -148,6 +148,23 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "direct_shrink_smoke": {
+      "files": [
+        {
+          "from": "direct-shrink.lfxp",
+          "to": "direct-shrink.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "direct_model_smoke": {
       "files": [
         {

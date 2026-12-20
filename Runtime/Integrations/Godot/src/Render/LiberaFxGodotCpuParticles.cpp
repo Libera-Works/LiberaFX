@@ -362,23 +362,24 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         effectDraw = godot::Transform3D(basis, godot::Vector3(rows[0][3], rows[1][3], rows[2][3]));
     }
     // #162: the Draw Matrix's linear part, so sprite quads keep their size under a scaled Draw Matrix.
-    const auto drawLinear = effectDraw.basis;
-    const auto drawLinearInvertible = std::abs(drawLinear.determinant()) > 1e-12;
-    const auto drawLinearInverse = drawLinearInvertible ? drawLinear.inverse() : godot::Basis{};
+    // A singular Draw Matrix (scale 0, a flattened axis) is placed by its position only; the Render Graph still reads the
+    // whole matrix, so the outputs are those of Unreal and Unity: a model shrinks away, and nothing fails.
+    const auto placeDraw = draw_order::placeableDraw(effectDraw);
+    const auto drawLinear = placeDraw.basis;
+    const auto drawLinearInverse = drawLinear.inverse();
     // #162: the Render Graph runs in effect world (the Draw Matrix in its context), as in Unreal and Unity, so camera
     // distances, velocities and world-space sizes do not change with the owner's scale. Its outputs are taken back
-    // into the draw space the instance places. A singular Draw Matrix evaluates in draw space instead.
-    const auto evalDraw = drawLinearInvertible ? effectDraw : godot::Transform3D{};
-    const auto evalInverse = evalDraw.affine_inverse();
+    // into the draw space the instance places.
+    const auto evalInverse = placeDraw.affine_inverse();
     // Draw order (sort-order.md): the instance sits at the sort anchor; particle positions shift into it.
     auto drawTransform = godot::Transform3D{};
     auto placement = draw_order::Placement{};
-    if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
+    if (const auto placed = placeEffectDraw(host.coordinateBasis(), placeDraw, drawTransform, placement); placed != Result::Ok)
         return placed;
     // #151 fix 2b: on the GPU sprite chain the instance sits at the anchor with an identity basis; the kernel writes
     // host-space quads relative to it (effectToInstance), as the GPU Sprite Renderer's node does. #344: so do the quads
     // the CPU writes: a mirroring basis on the instance would cull one-sided quads (Compatibility).
-    const auto onGpu = drawLinearInvertible && cpuSpriteOnGpu(draw, renderable);
+    const auto onGpu = cpuSpriteOnGpu(draw, renderable);
     const auto instanceTransform = !draw.model ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
     godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), instanceTransform);
     if (renderable.fadeKey == 0) // #249: a group's copy gets its group's cameras from updateCpuParticles
@@ -612,7 +613,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     {
         // #144 stage 5: through the placement (draw = instance x shift, instance at the sort anchor), so a far
         // effect's camera is taken relative to the anchor, not from world coordinates a million units out.
-        const auto local = evalDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
+        const auto local = placeDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
             (placement.instance.affine_inverse() * camera->get_global_transform()));
         spriteCamera_ = camera->get_global_transform().origin; // #265: the batch's far-to-near order
         // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).
@@ -626,8 +627,8 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     double context[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
     for (auto row = 0; row < 3; ++row)
     {
-        for (auto column = 0; column < 3; ++column) context[row * 4 + column] = evalDraw.basis.get_column(column)[row];
-        context[row * 4 + 3] = evalDraw.origin[row];
+        for (auto column = 0; column < 3; ++column) context[row * 4 + column] = effectDraw.basis.get_column(column)[row];
+        context[row * 4 + 3] = effectDraw.origin[row];
     }
     result = renderable.renderEvaluator->setView(view.data(), projection.data());
     if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, draw.drawScale);
@@ -795,7 +796,6 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             // (Draw scale does, through Render Particle Size). The instance carries the Draw Matrix, so the quad's
             // axes are taken back through its inverse: in the world they are unit length times the size.
             const auto unsized = [&](const godot::Vector3& local) {
-                if (!drawLinearInvertible) return local.normalized();
                 return drawLinearInverse.xform(drawLinear.xform(local).normalized());
             };
             const auto right = unsized(vector(slots[1])), up = unsized(vector(slots[2]));

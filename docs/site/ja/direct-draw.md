@@ -63,7 +63,7 @@ LIBERA FX は計算（スコープ）と描画を完全に分離しているた�
 * **Transform** ノードの **Order**（既定 `TRS = T * R * S`）も行列の積の順番を表し、右から左（スケール → 回転 → 移動）の順に適用されます。
 * **行列を作成 (Compose Matrix)** は 4 つの行を全部手で入れるノードです。すでに行の形で来る値のためのもので、物を置くためのものではありません。
 
-* **モデル** は Draw Matrix に合わせて回転・拡大縮小します。既定の Render Graph が、モデルの軸を Draw Matrix から取っているためです（**描画コンテキスト → Orient Axes → X/Y/Z Axis**。Orientation は単位クォータニオン）。
+* **モデル** は Draw Matrix に合わせて回転・拡大縮小します。既定の Render Graph が、モデルの軸を Draw Matrix から取っているためです（**描画コンテキスト → Orient Axes → X/Y/Z Axis**。Orientation は単位クォータニオン）。スケールを 0 にすると消えるので、縮めて消すこともできます。
 * **スプライト** はカメラの方を向き、既定で 1 × 1 m（**Draw scale** 倍）です。大きさや向きを変えるには、Render Graph の **サイズ**・**右方向**・**上方向** を変えます。Draw Matrix と持ち主のスケールはスプライトを動かし回しますが、大きさは変えません（[単位](engine-differences.md#units)）。
 * **リボン** は **Points** につないだ点（**リボン点リスト** または **リボン点履歴**）を通ります。[Ribbon](ribbon-renderer.md) を参照してください。各点の位置は Render Graph で決め（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）、Direct Draw の Draw Matrix が 1 回かかります。点にかかる Draw Matrix はこれだけです。パーティクルシステムの ◆ トポロジーは、そのシステムの Draw Matrix をかけずに届きます（[Ribbon](ribbon-renderer.md)）。
 

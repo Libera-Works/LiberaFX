@@ -67,6 +67,27 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
             return false;
     }
     component->Stop();
+
+    // Every renderer with a Draw Matrix whose scale (or one axis of it) falls to 0 in the first second: the effect goes
+    // on. Fixture: --direct-draw-fixture direct-shrink.lfxp shrink, beside the model fixture.
+    auto shrinking = TArray<uint8>{};
+    if (!TestTrue(TEXT("direct-shrink.lfxp is beside the model fixture"),
+            FFileHelper::LoadFileToArray(shrinking, *(FPaths::GetPath(source) / TEXT("direct-shrink.lfxp"))))) return false;
+    auto shrink = NewObject<ULiberaSpawnableAsset>(actor);
+    if (!TestEqual(TEXT("The shrinking package validates"), shrink->SetPackageBytes(shrinking), ELiberaRuntimeResult::Ok))
+        return false;
+    component->Package = shrink;
+    if (!TestEqual(*FString::Printf(TEXT("The shrinking Direct Draws play: %s"), *component->LastError),
+        component->Play(), ELiberaRuntimeResult::Ok)) return false;
+    for (auto frame = 1; frame <= 75; ++frame)
+    {
+        component->TickComponent(1 / 30.0f, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1 / 30.0f);
+        FlushRenderingCommands();
+        if (!TestTrue(*FString::Printf(TEXT("The shrinking Direct Draws go on at %.2f s: %s"), frame / 30.0f, *component->LastError),
+                component->LastError.IsEmpty() && component->bIsPlaying)) return false;
+    }
+    component->Stop();
     return true;
 }
 

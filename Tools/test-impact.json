@@ -156,7 +156,7 @@
           "expect": [
             "{fixtures}/particle-sprite", "{fixtures}/rhi", "{fixtures}/cpu", "{fixtures}/procedural", "{fixtures}/topo",
             "{fixtures}/sd", "{fixtures}/wf", "{fixtures}/f2d", "{fixtures}/model-draw", "{fixtures}/gpu-model.lfxp",
-            "{fixtures}/direct-model.lfxp", "{fixtures}/direct-ribbon.lfxp", "{fixtures}/direct-sprite.lfxp",
+            "{fixtures}/direct-model.lfxp", "{fixtures}/direct-ribbon.lfxp", "{fixtures}/direct-sprite.lfxp", "{fixtures}/direct-shrink.lfxp",
             "{fixtures}/samples", "{fixtures}/pm", "{fixtures}/preview", "{fixtures}/quality", "{fixtures}/live",
             "{fixtures}/lifecycle", "{fixtures}/hier", "{fixtures}/gameio"
           ]

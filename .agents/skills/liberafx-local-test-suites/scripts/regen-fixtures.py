@@ -57,6 +57,7 @@ WRITERS = [
     ['--gpu-constraint-fixtures', 'gpu-constraint'],
     ['--direct-draw-fixture', 'direct-model.lfxp', 'model'],
     ['--direct-draw-fixture', 'direct-ribbon.lfxp', 'ribbon'],
+    ['--direct-draw-fixture', 'direct-shrink.lfxp', 'shrink'],
     ['--direct-draw-fixture', 'direct-sprite.lfxp', 'sprite'],
     ['--particle-samples'],
     ['--cpu-particles'],
