@@ -119,22 +119,6 @@ jobs:
           # Runtime/tests/cmake/*.cmake), so a new one runs here under ASan without editing this list.
           ctest --test-dir $build -C Release --output-on-failure --no-tests=error --timeout 300 -L fixture -j 2
           & (Join-Path $build 'Release/liberafx_particle_sprite_tests.exe') (Join-Path $sprite 'sequence.bin') (Join-Path $sprite 'composition.bin')
-          & (Join-Path $build 'Release/liberafx_cpu_particle_batch_tests.exe') `
-            --aot (Join-Path $fixtures 'CpuFountain-1000.lfxp') (Join-Path $fixtures 'CpuFountain-aot-1000.lfxp') `
-            --aot (Join-Path $fixtures 'CpuFountain-retirement.lfxp') (Join-Path $fixtures 'CpuFountain-aot-retirement.lfxp') `
-            --fused (Join-Path $fixtures 'CpuFountain-1000.lfxp') `
-            (Join-Path $fixtures 'CpuFountain-retirement.lfxp') `
-            (Join-Path $fixtures 'CpuMatrix-1000.lfxp') (Join-Path $fixtures 'CpuFountain-move-1000.lfxp') `
-            (Join-Path $fixtures 'comparison/engine-fountain-visual.lfxp') (Join-Path $fixtures 'comparison/engine-fountain-sim-1k.lfxp') `
-            --moving (Join-Path $fixtures 'comparison/engine-fountain-sim-1k.lfxp') `
-            --unfused (Join-Path $fixtures 'CpuBatch-math.lfxp') `
-            (Join-Path $fixtures 'CpuBirth-zero-life.lfxp') `
-            --birth-divide (Join-Path $fixtures 'CpuBirth-divide.lfxp') `
-            --birth-mixed (Join-Path $fixtures 'CpuBirth-mixed.lfxp') `
-            --spawn-fallback (Join-Path $fixtures 'CpuBirth-unsupported.lfxp') `
-            --divide-zero (Join-Path $fixtures 'CpuBatch-divide-zero.lfxp') `
-            --mixed-error (Join-Path $fixtures 'CpuBatch-error-order.lfxp') `
-            (Join-Path $fallback 'cpu-particles.lfxp')
           & (Join-Path $build 'Release/liberafx_interop_package_tests.exe') --cpu $fixtures
           & (Join-Path $build 'Release/liberafx_spawnable_host_pool_tests.exe') `
             --hierarchy (Join-Path $nested 'nested-cpu-retention.lfxp') `

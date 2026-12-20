@@ -5,6 +5,9 @@ add_executable(liberafx_cpu_particle_batch_tests tests/CpuParticleBatchTests.cpp
 target_link_libraries(liberafx_cpu_particle_batch_tests PRIVATE liberafx_runtime)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     set(batch "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch")
+    # Three processes, so that they run side by side: together they need more than 6 minutes under ASan on GitHub.
+    # The last package of each is the one that stays on the interpreter.
+    set(fallback "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp")
     add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests
         --aot "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-aot-1000.lfxp"
         --aot "${batch}/CpuFountain-retirement.lfxp" "${batch}/CpuFountain-aot-retirement.lfxp"
@@ -13,23 +16,31 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         "${batch}/comparison/engine-fountain-visual.lfxp" "${batch}/comparison/engine-fountain-sim-1k.lfxp"
         --moving "${batch}/comparison/engine-fountain-sim-1k.lfxp"
         --capacity "${batch}/comparison/engine-fountain-points-500x1k.lfxp"
-        --unfused "${batch}/CpuBatch-math.lfxp" "${batch}/CpuBirth-zero-life.lfxp"
-        --birth-divide "${batch}/CpuBirth-divide.lfxp" --birth-mixed "${batch}/CpuBirth-mixed.lfxp"
-        "${batch}/CpuBirth-neighbor.lfxp" --spawn-fallback "${batch}/CpuBirth-unsupported.lfxp" --divide-zero "${batch}/CpuBatch-divide-zero.lfxp"
-        --mixed-error "${batch}/CpuBatch-error-order.lfxp" --late-error "${batch}/CpuBatch-late-error.lfxp"
-        "${batch}/CpuCompare-signals.lfxp" "${batch}/CpuCompare-move.lfxp" --compare-error "${batch}/CpuCompare-late-error.lfxp"
+        "${fallback}")
+    add_test(NAME liberafx_cpu_particle_batch_logic_tests COMMAND liberafx_cpu_particle_batch_tests
         "${batch}/CpuLogical-gates.lfxp" "${batch}/CpuLogical-numbers.lfxp"
         "${batch}/CpuLogical-aot-gates.lfxp" "${batch}/CpuLogical-aot-numbers.lfxp"
         --optimized "${batch}/CpuLogical-gates.lfxp" "${batch}/CpuLogical-aot-gates.lfxp"
         --optimized "${batch}/CpuLogical-numbers.lfxp" "${batch}/CpuLogical-aot-numbers.lfxp"
         --count-error "${batch}/CpuLogical-late-error.lfxp"
+        "${fallback}")
+    add_test(NAME liberafx_cpu_particle_batch_event_tests COMMAND liberafx_cpu_particle_batch_tests
+        --unfused "${batch}/CpuBatch-math.lfxp" "${batch}/CpuBirth-zero-life.lfxp"
+        --birth-divide "${batch}/CpuBirth-divide.lfxp" --birth-mixed "${batch}/CpuBirth-mixed.lfxp"
+        "${batch}/CpuBirth-neighbor.lfxp" --spawn-fallback "${batch}/CpuBirth-unsupported.lfxp" --divide-zero "${batch}/CpuBatch-divide-zero.lfxp"
+        --mixed-error "${batch}/CpuBatch-error-order.lfxp" --late-error "${batch}/CpuBatch-late-error.lfxp"
+        "${batch}/CpuCompare-signals.lfxp" "${batch}/CpuCompare-move.lfxp" --compare-error "${batch}/CpuCompare-late-error.lfxp"
         "${batch}/CpuEventRainSplash.lfxp" "${batch}/CpuEvents-dense.lfxp" "${batch}/CpuBatch-shared.lfxp" "${batch}/CpuBranch-signals.lfxp"
-        "${batch}/CpuConstraintCloth.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/constraint/constraint-rope.lfxp" --any "${batch}/CpuCollideRain.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp")
+        "${batch}/CpuConstraintCloth.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/constraint/constraint-rope.lfxp" --any "${batch}/CpuCollideRain.lfxp"
+        "${fallback}")
 else()
     add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests)
+    add_test(NAME liberafx_cpu_particle_batch_logic_tests COMMAND liberafx_cpu_particle_batch_tests)
+    add_test(NAME liberafx_cpu_particle_batch_event_tests COMMAND liberafx_cpu_particle_batch_tests)
 endif()
-# Every fixture runs on 1, 2 and 8 lanes (#151): about 3x the old time, past the CI's 90 s default under ASan.
-set_tests_properties(liberafx_cpu_particle_batch_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 360)
+# Every fixture runs on 1, 2 and 8 lanes (#151): past the CI's 90 s default under ASan.
+set_tests_properties(liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 360)
 # #316: Current Phase and Phase Time in the particle stages are the owner's.
 add_executable(liberafx_cpu_particle_phase_tests tests/CpuParticlePhaseTests.cpp)
 target_link_libraries(liberafx_cpu_particle_phase_tests PRIVATE liberafx_runtime)
@@ -42,4 +53,5 @@ set_tests_properties(liberafx_cpu_particle_phase_tests PROPERTIES SKIP_RETURN_CO
 target_link_libraries(liberafx_cpu_particle_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_cpu_particle_tests COMMAND liberafx_cpu_particle_tests)
 # #255: these read compiler fixtures (native-fixture-ctest).
-liberafx_fixture_tests(liberafx_cpu_particle_batch_tests liberafx_cpu_particle_phase_tests)
+liberafx_fixture_tests(liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests
+    liberafx_cpu_particle_phase_tests)

@@ -795,7 +795,7 @@ CPU particle emitters, update stages, custom attributes, modules and the native 
 | --- | --- | --- |
 | UI | .NET | `--emission-ui`, `--standard-modules-ui` |
 | Logic | .NET | `--cpu-particles` (smoke), `--emitter-input`, `--emission-graphs`, `--particle-dynamic-rate`, `--standard-modules`, `--linked-standard-modules` |
-| Native | ctest | `liberafx_cpu_particle_tests` (smoke), `liberafx_cpu_particle_batch_tests`, `liberafx_cpu_particle_phase_tests` |
+| Native | ctest | `liberafx_cpu_particle_tests` (smoke), `liberafx_cpu_particle_batch_tests`, `liberafx_cpu_particle_batch_logic_tests`, `liberafx_cpu_particle_batch_event_tests`, `liberafx_cpu_particle_phase_tests` |
 | Engine | Unreal | `Libera.Runtime.SortOrderSpike` |
 | Engine | Godot | `cpu_render_submission_smoke` (smoke), `sort_order_spike_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle`, `LiberaFx.Unity.Editor.LiberaSortOrderVerification.RunSpike` |
