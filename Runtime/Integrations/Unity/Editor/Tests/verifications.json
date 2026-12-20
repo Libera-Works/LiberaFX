@@ -821,6 +821,15 @@
       "timeoutSeconds": 600,
       "$comment": "#278 shared GPU pools: 16 effects x 4 GPU children hold the same particle bytes unbatched and pooled, pooled with fewer simulation dispatches; one effect made and destroyed every editor update for 2 s creates no chunk once settled, and the emptied pool goes after the 2 s hold."
     },
+    "LiberaFx.Unity.Editor.LiberaGpuStagesVerification.Run": {
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",
+        "LIBERAFX_RENDER_TARGET_FIXTURE_DIR": "{fixtures}/rt"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#336 a camera's GPU systems share their stages: 60 overlapping small systems, sorted ones, models and a LOD Fade look the same, bit for bit, in two cameras with and without them."
+    },
     "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run": {
       "env": {
         "LIBERA_GPU_VERIFICATION_DIR": "{artifacts}"

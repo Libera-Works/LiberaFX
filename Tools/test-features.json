@@ -1489,6 +1489,9 @@
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuPool.cs",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Pool.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuPoolVerification.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuStagesVerification.cs",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuDrawStages.cs",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Stages.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuStages.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuStagesTests.cpp",
         "Services/Preview/GpuBatchReport.cs",
@@ -1508,7 +1511,7 @@
         "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.GPU.Compute.SpawnIndexAcrossWrap",
           "Libera.Runtime.GpuPoolScope.Equal", "Libera.Runtime.GpuPoolScope.ReleaseOnDestroy", "Libera.Runtime.GpuPoolScope.HoldEmptyPool", "Libera.Runtime.GpuOnlyInstances", "Libera.Runtime.GpuStages.Scene", "Libera.Runtime.GpuStages.Slot"],
         "godot": ["gpu_children_smoke", "gpu_pool_scope_smoke", "gpu_live_instances_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuStagesVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--statistics"],

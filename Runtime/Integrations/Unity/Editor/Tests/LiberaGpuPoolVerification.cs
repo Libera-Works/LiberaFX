@@ -174,7 +174,8 @@ namespace LiberaFx.Unity.Editor
         // second round backwards ("GPU-LIVE|" lines: ms per frame (median), thread groups of the simulation, ms until the frame is
         // submitted (without the wait for the GPU)): the simulation alone, then, with LIBERAFX_GPU_LIVE_DRAWN=1, ("-drawn" after the
         // package's name) with one 512 x 512 view of the effect a frame. LIBERAFX_GPU_LIVE_MODES: spawn = the shipped way (Spawn over
-        // its range), full = every slot. LIBERAFX_GPU_LIVE_WARMUP: frames until the population is steady.
+        // its range), full = every slot, apart = the shipped way but one system after the other, without shared stages (#336).
+        // LIBERAFX_GPU_LIVE_WARMUP: frames until the population is steady.
         static void LiveTimings(string cases)
         {
             var modes = (Environment.GetEnvironmentVariable("LIBERAFX_GPU_LIVE_MODES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
@@ -214,6 +215,7 @@ namespace LiberaFx.Unity.Editor
                                 var (round, at) = (turn / modes.Length, turn % modes.Length);
                                 var mode = modes[round % 2 == 0 ? at : modes.Length - 1 - at];
                                 LiberaGpuPool.LiveOnly = mode != "full";
+                                LiberaGpuDrawStages.Enabled = mode != "apart";
                                 for (var settle = 0; settle < 10; ++settle) Step();
                                 var groups = LiberaGpuPool.SimulationGroups;
                                 var (times, submits) = (new double[240], new double[240]);
@@ -232,7 +234,11 @@ namespace LiberaFx.Unity.Editor
                             }
                         }
                     }
-                    finally { LiberaGpuPool.LiveOnly = true; }
+                    finally
+                    {
+                        LiberaGpuPool.LiveOnly = true;
+                        LiberaGpuDrawStages.Enabled = true;
+                    }
                 }, warmup);
                 Object.DestroyImmediate(viewObject);
                 target.Release();

@@ -189,11 +189,11 @@ namespace LiberaFx.Unity
             static float Lane(double[] lanes, int lane) => lanes.Length > lane ? (float)lanes[lane] : 0;
         }
 
-        // After EvaluateRenderGraph: write the instances, then draw every submesh for camera.
-        void DrawModel(LiberaGpuParticleResources state, Camera camera, Vector3 emitterPosition)
+        // After EvaluateRenderGraph: write the instances (unless the stages did, #336), then draw every submesh for camera.
+        void DrawModel(LiberaGpuParticleResources state, Camera camera, Vector3 emitterPosition, bool dispatched = false)
         {
             if (modelMesh == null) return;
-            DispatchModel(state);
+            if (!dispatched) DispatchModel(state);
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
@@ -218,7 +218,7 @@ namespace LiberaFx.Unity
         }
 
         // After EvaluateRenderGraph: write the instances of state.
-        void DispatchModel(LiberaGpuParticleResources state)
+        void DispatchModel(LiberaGpuParticleResources state, bool sortDone = false)
         {
             RefreshProceduralModel();
             // Rows 0-2: effect world to Unity world. Rows 3-5: the inverse of the coordinate basis, so a
@@ -238,7 +238,7 @@ namespace LiberaFx.Unity
             modelKernel.SetBuffer(modelKernelIndex, ParticlesId, DrawParticles(state)); // #250
             modelKernel.SetInt(ParticleBaseId, DrawBase(state)); // #278
             // #168: instance i draws slot Order[i].y when sorted (MoreSlots.z).
-            modelKernel.SetBuffer(modelKernelIndex, OrderId, DispatchSort(state));
+            modelKernel.SetBuffer(modelKernelIndex, OrderId, sortDone ? sortOrder : DispatchSort(state));
             modelKernel.SetInts(ModelMoreSlotsId, gpuProgram.modelSlots[4], gpuProgram.modelSlots[5], IsSorted ? 1 : 0, 0);
             modelKernel.SetVectorArray(RowsId, modelRows);
             state.MarkSubmitted();

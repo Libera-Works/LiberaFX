@@ -21,9 +21,11 @@ namespace LiberaFx.Unity
             ReleaseRenderTarget();
             if (sort == null || string.IsNullOrEmpty(sort.slot) || !IsConfigured) return;
             if (gpuProgram.IsModel || gpuProgram.IsMetaball || spritePrepared?.engineMaterial)
-                slotRenderer = new LiberaFxRenderTargetMeshDraw(sort, transform, PrepareSlotRenderer, RecordSlotRenderer, () => IsConfigured);
+                slotRenderer = new LiberaFxRenderTargetMeshDraw(sort, transform, PrepareSlotRenderer, RecordSlotRenderer, () => IsConfigured)
+                    { gpuSystem = () => billboardSubmission };
             else
-                slotSprites = new LiberaFxRenderTargetSprites(sort, transform, proceduralMaterial, true, PrepareSlotSprites);
+                slotSprites = new LiberaFxRenderTargetSprites(sort, transform, proceduralMaterial, true, PrepareSlotSprites)
+                    { gpuSystem = () => billboardSubmission };
         }
 
         void ReleaseRenderTarget()
@@ -42,11 +44,17 @@ namespace LiberaFx.Unity
             if (gpuProgram.IsModel ? modelMesh == null : gpuProgram.IsMetaball ? metaballSurface == null
                     : spriteKernel == null || spriteMaterial?.material == null || spriteAnimation?.partCount == 0)
                 return false;
+            var staged = billboardSubmission.TakeSlot(camera); // #336
+            if (staged == LiberaGpuStagedState.Skipped) return false;
+            var ready = staged == LiberaGpuStagedState.Ready;
             using (var consumer = resources.AcquireLegacyConsumer())
             {
                 var state = consumer.Owner;
-                if (!EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;
-                if (gpuProgram.IsModel) DispatchModel(state);
+                if (!ready && !EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;
+                if (gpuProgram.IsModel)
+                {
+                    if (!ready) DispatchModel(state);
+                }
                 else if (gpuProgram.IsMetaball)
                 {
                     state.MarkSubmitted();
@@ -54,7 +62,7 @@ namespace LiberaFx.Unity
                 }
                 else
                 {
-                    DispatchSprites(state, consumer.Draw, effectToWorld);
+                    if (!ready) DispatchSprites(state, consumer.Draw, effectToWorld);
                     BindSpriteProperties(state);
                     slotPresentation = consumer.Draw;
                 }

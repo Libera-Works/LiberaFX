@@ -26,6 +26,7 @@ namespace LiberaFx.Unity
         static readonly List<LiberaFxRenderTargetDraw> all = new List<LiberaFxRenderTargetDraw>();
         static readonly Dictionary<Camera, Dictionary<string, SlotTexture>> cameraTextures = new Dictionary<Camera, Dictionary<string, SlotTexture>>();
         static readonly Dictionary<Camera, LiberaFxRenderTargetFrame> frames = new Dictionary<Camera, LiberaFxRenderTargetFrame>();
+        static readonly List<LiberaFxRenderTargetDraw> candidates = new List<LiberaFxRenderTargetDraw>(); // of one slot and camera
         static readonly List<Camera> deadCameras = new List<Camera>();
         static readonly MaterialPropertyBlock depthProperties = new MaterialPropertyBlock();
         static Material depthMaterial;
@@ -68,6 +69,12 @@ namespace LiberaFx.Unity
 
         /// <summary>#254: the scope owner the LOD distance is measured from, or null when PrepareFor checks LOD itself.</summary>
         protected virtual Transform LodOwner => null;
+
+        // #336: the GPU system behind the draw, which can share its stages with the slot's other systems; null for any other draw.
+        internal Func<LiberaGpuBillboardSubmission> gpuSystem;
+
+        internal LiberaGpuBillboardSubmission GpuSystem(Camera camera) =>
+            gpuSystem != null && Visible(LodOwner, camera) ? gpuSystem() : null;
 
         /// <summary>Records the draw into the bound slot texture (pass.texture, and pass.depth for depth-buffer draws).</summary>
         internal abstract void Record(CommandBuffer commands, LiberaFxRenderTargetFrame.Pass pass, LiberaFxRenderTargetFrame frame);
@@ -147,11 +154,16 @@ namespace LiberaFx.Unity
             {
                 if (!LiberaFxRenderTargetSlots.TryGetBinding(definition.Name, out var format, out var scale, out var game)) continue;
                 var pass = frame.Begin(definition, game);
+                candidates.Clear();
                 foreach (var draw in all)
                     if (!draw.disposed && draw.slot == definition.Name &&
                         LiberaFxRenderViewFilter.Draws(camera, draw.renderView) &&
-                        (!draw.LodOwner || LiberaFxLodViews.Draws(camera, draw.lodSort, draw.LodOwner)) && // #254 LOD per camera
-                        draw.PrepareFor(camera)) pass.draws.Add(draw);
+                        (!draw.LodOwner || LiberaFxLodViews.Draws(camera, draw.lodSort, draw.LodOwner))) // #254 LOD per camera
+                        candidates.Add(draw);
+                LiberaGpuDrawStages.RunSlot(candidates, camera);
+                foreach (var draw in candidates)
+                    if (draw.PrepareFor(camera)) pass.draws.Add(draw);
+                candidates.Clear();
                 SlotTexture slotTexture = null;
                 textures?.TryGetValue(definition.Name, out slotTexture);
                 if (pass.draws.Count == 0)

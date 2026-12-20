@@ -138,7 +138,8 @@ namespace LiberaFx.Unity
 
         // After EvaluateRenderGraph: the quad instances of state, placed by worldMatrix (effect world to
         // Unity world). The quad keeps the Render Graph axes, so the model-space basis rows are identity.
-        void DispatchSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Matrix4x4 worldMatrix)
+        void DispatchSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Matrix4x4 worldMatrix,
+            bool sortDone = false)
         {
             for (var row = 0; row < 3; ++row)
             {
@@ -149,7 +150,7 @@ namespace LiberaFx.Unity
             spriteKernel.SetInt(ParticleBaseId, DrawBase(state)); // #278
             spriteKernel.SetBuffer(spriteKernelIndex, SpriteTimelineId, presentation.sprite);
             // #168: rank r draws slot Order[r].y when sorted (SpriteInfo.w).
-            spriteKernel.SetBuffer(spriteKernelIndex, OrderId, DispatchSort(state));
+            spriteKernel.SetBuffer(spriteKernelIndex, OrderId, sortDone ? sortOrder : DispatchSort(state));
             spriteKernel.SetInts(SpriteInfoId, spriteParts, spriteFrameBlend ? 1 : 0, spriteAnimation != null ? 1 : 0, IsSorted ? 1 : 0);
             spriteKernel.SetVectorArray(RowsId, spriteRows);
             state.MarkSubmitted();
@@ -174,10 +175,10 @@ namespace LiberaFx.Unity
         }
 
         void DrawSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Camera camera,
-            Vector3 emitterPosition, Matrix4x4 worldMatrix, Material material)
+            Vector3 emitterPosition, Matrix4x4 worldMatrix, Material material, bool dispatched = false)
         {
             if (spriteKernel == null || material == null) return;
-            DispatchSprites(state, presentation, worldMatrix);
+            if (!dispatched) DispatchSprites(state, presentation, worldMatrix); // else the stages did (#336)
             BindSpriteProperties(state);
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
@@ -202,11 +203,16 @@ namespace LiberaFx.Unity
                 billboardSubmission == null || !billboardSubmission.Accepts(camera))
                 return false;
             var draw = slotSprites;
+            var staged = billboardSubmission.TakeSlot(camera); // #336
+            if (staged == LiberaGpuStagedState.Skipped) return false;
             using (var consumer = resources.AcquireLegacyConsumer())
             {
                 var state = consumer.Owner;
-                if (!EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;
-                DispatchSprites(state, consumer.Draw, effectToWorld);
+                if (staged != LiberaGpuStagedState.Ready)
+                {
+                    if (!EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;
+                    DispatchSprites(state, consumer.Draw, effectToWorld);
+                }
                 draw.SetBuffers(spriteInstances, spriteCustom);
                 draw.properties.SetBuffer(DrawParticlesId, DrawParticles(state));
                 draw.properties.SetInt(DrawParticleBaseId, DrawBase(state)); // #278

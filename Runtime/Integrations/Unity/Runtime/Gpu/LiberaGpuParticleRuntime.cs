@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
     /// material (LiberaGpuParticleRuntime.Sprite.cs). There is no per-effect shader.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed partial class LiberaGpuParticleRuntime : MonoBehaviour, IDisposable
+    public sealed partial class LiberaGpuParticleRuntime : MonoBehaviour, IDisposable, ILiberaGpuStagedDraw
     {
         [SerializeField] TextAsset delivery;
         // A sprite's Engine Material (its shader includes LiberaSprite.hlsl); null draws the built-in
@@ -317,7 +317,7 @@ namespace LiberaFx.Unity
             billboardSizeScale = 1;
             cursor = frame = spawnTotal = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1;
             RuntimeExecuted = false; DispatchCount = DrawCount = 0;
-            billboardSubmission = new LiberaGpuBillboardSubmission(transform, DrawBillboards, () => drawSort.renderView);
+            billboardSubmission = new LiberaGpuBillboardSubmission(transform, DrawBillboards, () => drawSort.renderView, this);
         }
 
         MaterialPropertyBlock CreateProperties(LiberaGpuParticleResources state)
@@ -793,17 +793,20 @@ namespace LiberaFx.Unity
             {
                 return;
             }
-            if (!LiberaFxLodViews.Draws(camera, drawSort, transform)) return; // #146/#185 LOD per view
-            if (!BuildForCamera(camera, emitterPosition)) return; // #135: skipped, and not in this camera's view
+            // #336: the stages shared with the camera's other systems may have done all but the draw (LiberaGpuParticleRuntime.Stages.cs).
+            var staged = billboardSubmission?.Staged ?? LiberaGpuStagedState.None;
+            if (staged == LiberaGpuStagedState.Skipped) return;
+            var ready = staged == LiberaGpuStagedState.Ready;
+            if (!ready && !DrawsParticles(camera, emitterPosition)) return;
             using var consumer = resources.AcquireLegacyConsumer();
             var state = consumer.Owner;
             var presentation = consumer.Draw;
             // Standalone simulation runs in Unity world space at the emitter; Spawnable scopes are
             // emitter-local and pass their effect-world placement through SetRenderSpace.
-            if (!EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return;
+            if (!ready && !EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return;
             if (gpuProgram.IsModel)
             {
-                DrawModel(state, camera, emitterPosition);
+                DrawModel(state, camera, emitterPosition, ready);
                 return;
             }
             if (gpuProgram.IsMetaball)
@@ -811,7 +814,7 @@ namespace LiberaFx.Unity
                 DrawMetaball(state, camera, emitterPosition);
                 return;
             }
-            DrawSprites(state, presentation, camera, emitterPosition, effectToWorld, spriteMaterial.material);
+            DrawSprites(state, presentation, camera, emitterPosition, effectToWorld, spriteMaterial.material, ready);
         }
 
         // Draw order and bounds of the sprite, model or metaball renderer (#130, #133, LiberaFxDrawOrder.cs).
