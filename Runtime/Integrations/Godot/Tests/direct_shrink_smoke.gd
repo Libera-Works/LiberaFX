@@ -1,8 +1,9 @@
 extends SceneTree
 
 # Direct Draws whose Draw Matrix becomes singular go on playing: one per renderer with its scale falling to 0 in the
-# first second, and one with one axis falling to 0. At the end the first model is gone, the flattened one is a flat
-# square, and the sprites keep their size (the Draw Matrix moves sprites, it does not size them).
+# first second, and one whose Y axis falls to 0. The Draw Matrix's scale sizes all of them: halfway the sprite is half as
+# wide; at the end the first model, sprite and metaball are gone, the flattened model is a flat square, the flattened
+# sprite has no height, and the flattened metaball keeps its size (the longest axis).
 # Fixture: CommentImageSmokeTests --direct-draw-fixture res://direct-shrink.lfxp shrink.
 
 const SIZE := Vector2i(400, 240)
@@ -30,6 +31,8 @@ func run() -> void:
 	world.environment = Environment.new()
 	world.environment.background_mode = Environment.BG_COLOR
 	world.environment.background_color = Color.BLACK
+	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR # the metaball's material is lit
+	world.environment.ambient_light_color = Color.WHITE
 	view.add_child(world)
 	# From above and in front: 40 pixels a metre; the flat cube lies in XZ.
 	var camera := Camera3D.new()
@@ -49,26 +52,34 @@ func run() -> void:
 	if not check(player.play_package(package) == 0, "The effect loads"):
 		return
 	player.set_process(false)
-	var gone := camera.unproject_position(Vector3(-2, 0, 0))
-	var flat := camera.unproject_position(Vector3(-2, 2, 0))
+	var at := func(x: float, y: float) -> Vector2i: return Vector2i(camera.unproject_position(Vector3(x, y, 0)))
+	# The scale is 1 - t. Sprites at x = -4, models at -2, metaballs (radius 0.25) at 0; shrinking at y = 0, flat at 2.
+	var expected := {2: [true, true, true, true, true, true, true], 15: [true, false, true, true, null, true, true],
+			75: [false, false, false, false, false, true, true]}
+	var names := ["sprite", "0.35 m beside its middle", "flat sprite", "model", "metaball", "flat model", "flat metaball"]
+	var points: Array[Vector2i] = [at.call(-4, 0), at.call(-3.65, 0), at.call(-4, 2), at.call(-2, 0), at.call(0, 0), at.call(-2, 2), at.call(0, 2)]
 	for frame in 76:
 		var result: int = player.advance(0.0 if frame == 0 else 1.0 / 30.0)
 		if not check(result == 0, "The effect goes on at %.2f s (result %d)" % [frame / 30.0, result]):
 			return
 		await process_frame
-		if frame != 2 and frame != 15 and frame != 75: # halfway, half size: a model placed twice by its matrix is elsewhere
+		if not expected.has(frame):
 			continue
 		await RenderingServer.frame_post_draw
 		if DisplayServer.get_name() == "headless":
 			continue
 		var image := view.get_texture().get_image()
-		var shown := [image.get_pixelv(Vector2i(gone)).r > 0.5, image.get_pixelv(Vector2i(flat)).r > 0.5]
-		if not check(shown == ([true, true] if frame < 75 else [false, true]),
-				"The shrinking and the flattening model at %.2f s: %s" % [frame / 30.0, shown]):
-			return
+		for index in points.size():
+			if expected[frame][index] == null: # a metaball smaller than its Voxel Size may be there or not
+				continue
+			var shown := image.get_pixelv(points[index]).get_luminance() > 0.1
+			if not check(shown == expected[frame][index], "At %.2f s the %s is %s" %
+					[frame / 30.0, names[index], "drawn" if shown else "missing"]):
+				image.save_png("user://direct-shrink.png")
+				return
 	player.stop()
 	player.free()
-	print("PASS: Direct Draws with a Draw Matrix of scale 0 go on in every renderer")
+	print("PASS: the Draw Matrix sizes every Direct Draw renderer, down to scale 0, and the effect goes on")
 	quit(0)
 
 

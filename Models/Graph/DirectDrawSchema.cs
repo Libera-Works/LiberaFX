@@ -163,12 +163,79 @@ public static class DirectDrawSchema
         return new GraphNodeSnapshot(node.Id, particle.Kind, node.Name, node.X, node.Y, particle.PortType, particle.PortCategory,
             ChildGraph: child with
             {
-                Nodes = [emission, Stage("CpuParticleSpawn", Spawn(node.Id)), Stage("CpuParticleUpdate", Update(node.Id)), .. child.Nodes]
+                Nodes = [emission, Stage("CpuParticleSpawn", Spawn(node.Id)), Stage("CpuParticleUpdate", Update(node.Id)),
+                    .. child.Nodes.Select(ScaleByDrawMatrix)]
             },
             // DirectDrawParameter: the item has no lifetime of its own; it ends with its scope (Lifetime, stop).
             Parameters: [new("capacity", "int", JsonSerializer.SerializeToElement(1)),
                 new(DirectDrawParameter, "bool", JsonSerializer.SerializeToElement(true)),
                 .. node.Parameters?.Where(parameter => parameter.Id == "fieldWrite") ?? []]);
+    }
+
+    /// <summary>
+    /// A Direct Draw's sprite and metaball take their size from the Draw Matrix as its models do: the Render Graph's Size is
+    /// multiplied by the lengths of the matrix's X and Y columns, its Radius by the longest column. A length has no sign, so a
+    /// mirroring scale only sizes. A particle system's Draw Matrix spaces its particles and leaves their size alone.
+    /// </summary>
+    private static GraphNodeSnapshot ScaleByDrawMatrix(GraphNodeSnapshot renderer)
+    {
+        if (!RenderGraphSchema.IsRenderer(renderer.Kind)) return renderer;
+        var contract = RenderGraphSchema.Contract(renderer.Kind);
+        var sprite = contract.Find("size") is { PortType: "FloatX2" };
+        if (!sprite && contract.Find("radius") is not { PortType: "Float" }) return renderer;
+        var slot = contract.Find(sprite ? "size" : "radius")!;
+        var graph = RenderGraphSchema.WithDefault(renderer).ChildGraph!;
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var nodes = graph.Nodes.ToList();
+        var edges = graph.Connections.ToList();
+        GraphNodeSnapshot Add(string role, string kind, params NodeParameterSnapshot[] values)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == kind);
+            var node = new GraphNodeSnapshot(ParticleEmission.DerivedId(renderer.Id, "direct:scale." + role), definition.Kind,
+                definition.Name, output.X, output.Y, definition.PortType, definition.PortCategory, Parameters: values);
+            nodes.Add(node);
+            return node;
+        }
+        static string? Out(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)!.OutputPorts?.FirstOrDefault()?.Id;
+        void Wire(GraphNodeSnapshot source, GraphNodeSnapshot target, string input, string? port = null) =>
+            edges.Add(new(source.Id, target.Id, input, port ?? Out(source)));
+
+        var context = Add("context", RenderGraphSchema.ContextKind);
+        GraphNodeSnapshot Column(string name, double[] axis)
+        {
+            var column = Add(name, "TransformDirection", new NodeParameterSnapshot("direction", "vector3", JsonSerializer.SerializeToElement(axis)));
+            Wire(context, column, "matrix", "drawMatrix");
+            var length = Add(name + ".length", "LengthVector3");
+            Wire(column, length, "a", "value");
+            return length;
+        }
+        var x = Column("x", [1, 0, 0]);
+        var y = Column("y", [0, 1, 0]);
+        GraphNodeSnapshot scale;
+        if (sprite)
+        {
+            scale = Add("size", "ComposeVector2");
+            Wire(x, scale, "x");
+            Wire(y, scale, "y");
+        }
+        else
+        {
+            var most = Add("most", "Max");
+            Wire(x, most, "a");
+            Wire(y, most, "b");
+            scale = Add("longest", "Max");
+            Wire(most, scale, "a");
+            Wire(Column("z", [0, 0, 1]), scale, "b");
+        }
+        var scaled = Add("scaled", sprite ? "MultiplyVector2" : "Multiply");
+        // The authored value: what is wired to the pin, or the slot's default.
+        var wired = edges.FirstOrDefault(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == slot.Id);
+        if (wired is not null) edges[edges.IndexOf(wired)] = wired with { TargetNodeId = scaled.Id, TargetPortId = "a" };
+        else if (slot.Default.Particle is { } attribute) Wire(Add("particle", RenderGraphSchema.ParticleKind), scaled, "a", attribute);
+        else Wire(Add("default", "Float", new NodeParameterSnapshot("value", "float", JsonSerializer.SerializeToElement(slot.Default.Value![0]))), scaled, "a");
+        Wire(scale, scaled, "b");
+        Wire(scaled, output, slot.Id);
+        return renderer with { ChildGraph = graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
     }
 
     private static GraphNodeSnapshot Value(Guid owner, string role, string kind, string type, object value)

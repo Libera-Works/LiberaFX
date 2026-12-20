@@ -87,6 +87,8 @@ internal static class DirectDrawShrinkTests
                     VerifyRenderGraph(kind, name, scale, Export<GraphCreate>("libera_render_graph_create"),
                         Export<GraphContext>("libera_render_graph_set_context"), Export<GraphEvaluate>("libera_render_graph_evaluate"),
                         Export<GraphDestroy>("libera_render_graph_destroy"));
+            VerifySizes(Export<GraphCreate>("libera_render_graph_create"), Export<GraphContext>("libera_render_graph_set_context"),
+                Export<GraphEvaluate>("libera_render_graph_evaluate"), Export<GraphDestroy>("libera_render_graph_destroy"));
         }
         finally { NativeLibrary.Free(library); }
         Console.WriteLine("Direct Draw: a Draw Matrix of scale 0, or flat in one axis, plays on for every renderer.");
@@ -118,6 +120,70 @@ internal static class DirectDrawShrinkTests
                 var length = Math.Sqrt(Enumerable.Range(0, 3).Sum(lane => Math.Pow(values[Slot(axes[axis]) + lane], 2))) * values[Slot("scale") + axis];
                 Require(Math.Abs(length - scale[axis]) < 1e-6, $"{kind} {name}: axis {axis} is {length} long, not {scale[axis]}.");
             }
+        }
+        finally { destroy(graph); }
+    }
+
+    // The Draw Matrix's scale sizes a Direct Draw's sprite (width by its X column, height by its Y column) and metaball (the
+    // longest column) at every value, without a jump near 0, whatever the rotation and the sign; also where the Render Graph
+    // sets a Size of its own. The particle system's renderer keeps its size.
+    private static void VerifySizes(GraphCreate create, GraphContext context, GraphEvaluate evaluate, GraphDestroy destroy)
+    {
+        const double drawScale = 2;
+        foreach (var kind in new[] { "CpuParticleSpriteDraw", "CpuParticleMetaballRenderer" })
+        {
+            var slot = kind == "CpuParticleSpriteDraw" ? "size" : "radius";
+            var plain = RenderGraphSchema.WithDefault(Node(kind));
+            var output = plain.ChildGraph!.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+            var typed = slot == "size" ? Node("FloatX2", ("value", "vector2", new[] { 3d, .5 })) : Node("Float", ("value", "float", 3d));
+            var own = plain with { ChildGraph = plain.ChildGraph with
+            {
+                Nodes = [.. plain.ChildGraph.Nodes, typed],
+                Connections = [.. plain.ChildGraph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != slot),
+                    new(typed.Id, output.Id, slot)]
+            } };
+            foreach (var (renderer, width, height) in new[] { (plain, slot == "size" ? drawScale : .25, drawScale), (own, 3d, .5) })
+            {
+                var draw = Node(DirectDrawSchema.KindName) with { ChildGraph = new([renderer], []) };
+                var lowered = DirectDrawSchema.Lower(new([draw], [])).Nodes.Single().ChildGraph!.Nodes.Single(node => node.Id == renderer.Id);
+                if (slot == "size")
+                {
+                    // The engines still know the sprite's reach on the CPU: its bounds, the draws they skip and the sort centre need it.
+                    var gpu = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(lowered).Program;
+                    Require(gpu is { PositionSource: "drawnParticle" } && gpu.SizeSource == (ReferenceEquals(renderer, own) ? "constant" : "particle"),
+                        $"A Direct Draw sprite's size is known on the CPU ({gpu?.PositionSource}, {gpu?.SizeSource}).");
+                }
+                foreach (var scale in new double[][] { [1, 1, 1], [.5, .5, .5], [.001, .001, .001], [0, 0, 0], [2, 3, 4], [0, 1, 1], [1, 0, 1], [1, 1, 0], [-2, 1, 1] })
+                    foreach (var angle in new[] { 0, .7 })
+                    {
+                        var (cos, sin) = (Math.Cos(angle), Math.Sin(angle)); // Rotate about Z × Scale
+                        double[] matrix = [cos * scale[0], -sin * scale[1], 0, 1, sin * scale[0], cos * scale[1], 0, 2, 0, 0, scale[2], 3, 0, 0, 0, 1];
+                        double[] Values(GraphNodeSnapshot graph) => Evaluate(graph, matrix, drawScale, slot, create, context, evaluate, destroy);
+                        var size = Values(lowered);
+                        double[] expected = slot == "size" ? [width * Math.Abs(scale[0]), height * Math.Abs(scale[1])] : [width * scale.Max(Math.Abs)];
+                        for (var lane = 0; lane < expected.Length; lane++)
+                            Require(Math.Abs(size[lane] - expected[lane]) < 1e-9, $"{kind} {slot} {lane} at scale {string.Join(",", scale)}: {size[lane]}, not {expected[lane]}.");
+                        Require(Values(renderer)[0] == width, $"{kind}: a particle system's Draw Matrix does not size its particles.");
+                    }
+            }
+        }
+    }
+
+    private static double[] Evaluate(GraphNodeSnapshot renderer, double[] matrix, double drawScale, string slot, GraphCreate create,
+        GraphContext context, GraphEvaluate evaluate, GraphDestroy destroy)
+    {
+        var compiled = RenderGraphCompilation.Compile(renderer);
+        Check(create(compiled.Binary, (ulong)compiled.Binary.Length, out var graph));
+        try
+        {
+            Check(context(graph, matrix, drawScale));
+            var particle = new byte[160];
+            BitConverter.TryWriteBytes(particle.AsSpan(80), 1.0); // size
+            BitConverter.TryWriteBytes(particle.AsSpan(88), 1.0);
+            BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+            var values = new double[compiled.Stride];
+            Check(evaluate(graph, particle, 1, IntPtr.Zero, 0, values));
+            return values[compiled.Outputs.Single(output => output.Id == slot).Offset..];
         }
         finally { destroy(graph); }
     }

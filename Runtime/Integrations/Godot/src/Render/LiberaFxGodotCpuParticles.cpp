@@ -795,7 +795,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
                 continue;
             }
             // #162 one rule in every engine: the Draw Matrix moves the particles but does not size the sprites
-            // (Draw scale does, through Render Particle Size). The instance carries the Draw Matrix, so the quad's
+            // (Draw scale does, through Render Particle Size; a Direct Draw's scale is in its Render Graph's Size). The instance carries the Draw Matrix, so the quad's
             // axes are taken back through its inverse: in the world they are unit length times the size.
             const auto unsized = [&](const godot::Vector3& local) {
                 return drawLinearInverse.xform(drawLinear.xform(local).normalized());

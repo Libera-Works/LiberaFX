@@ -89,13 +89,16 @@ namespace LiberaFx.Unity.Editor
                 Object.DestroyImmediate(target);
                 component.Stop();
             }
+            cameraObject.transform.SetPositionAndRotation(new Vector3(0, 1, -10), Quaternion.identity);
+            camera.orthographic = true;
+            camera.orthographicSize = 3;
             Require(component.RenderStatistics.activeSubmissions == 0, "Stopping the effect retained its model submissions.");
-            VerifyShrink(bindings, Path.Combine(Path.GetDirectoryName(path), "direct-shrink.lfxp"));
+            VerifyShrink(bindings, camera, Path.Combine(Path.GetDirectoryName(path), "direct-shrink.lfxp"));
         }
 
         // Every renderer with a Draw Matrix whose scale (or one axis of it) falls to 0 in the first second: the effect
-        // goes on. Fixture: --direct-draw-fixture direct-shrink.lfxp shrink, beside the model fixture.
-        private static void VerifyShrink(LiberaFxUnityBindingAsset bindings, string path)
+        // goes on, and the scale sizes the sprites (at x = -4; the second one's Y axis shrinks). Fixture: --direct-draw-fixture direct-shrink.lfxp shrink, beside the model fixture.
+        private static void VerifyShrink(LiberaFxUnityBindingAsset bindings, Camera camera, string path)
         {
             Require(File.Exists(path), "direct-shrink.lfxp is missing beside the model fixture.");
             var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
@@ -106,9 +109,39 @@ namespace LiberaFx.Unity.Editor
             Require(component.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "The shrinking package is refused."); // true: AdvancePreview moves the time
             owner.SetActive(true);
             Require(component.Play() == NativeResult.Ok, "The shrinking Direct Draws failed to play: " + component.LastError);
-            for (var frame = 1; frame <= 75; ++frame)
-                Require(component.AdvancePreview(frame / 30d) == NativeResult.Ok && string.IsNullOrEmpty(component.LastError),
-                    "The shrinking Direct Draws stopped at " + frame / 30d + " s: " + component.LastError);
+            var target = new RenderTexture(400, 240, 24); // 40 pixels a metre
+            var pixels = new Texture2D(400, 240, TextureFormat.RGBA32, false);
+            var previous = RenderTexture.active;
+            camera.targetTexture = target;
+            try
+            {
+                for (var frame = 1; frame <= 75; ++frame)
+                {
+                    Require(component.AdvancePreview(frame / 30d) == NativeResult.Ok && string.IsNullOrEmpty(component.LastError),
+                        "The shrinking Direct Draws stopped at " + frame / 30d + " s: " + component.LastError);
+                    if (frame != 2 && frame != 15 && frame != 75) continue;
+                    camera.Render();
+                    RenderTexture.active = target;
+                    pixels.ReadPixels(new Rect(0, 0, 400, 240), 0, 0);
+                    pixels.Apply();
+                    LiberaTestCapture.Save(pixels, "shrink " + frame);
+                    bool Lit(float x, float y)
+                    {
+                        var at = camera.WorldToScreenPoint(new Vector3(x, y, 0));
+                        return pixels.GetPixel((int)at.x, (int)at.y).g > 0.1f;
+                    }
+                    Require(Lit(-4, 0) == (frame < 75), "The shrinking sprite at frame " + frame);
+                    Require(Lit(-3.65f, 0) == (frame < 15), "The shrinking sprite, 0.35 m beside its middle, at frame " + frame);
+                    Require(Lit(-4, 2) == (frame < 75), "The flattening sprite at frame " + frame);
+                }
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                Object.DestroyImmediate(pixels);
+                Object.DestroyImmediate(target);
+            }
             component.Stop();
         }
 

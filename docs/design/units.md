@@ -19,12 +19,18 @@ or a speed is converted **exactly once** between effect space and the engine, at
   rotation) is unchanged. Use it for host matrices that move things (Owner Matrix, camera, engine mesh placement).
 * `CanonicalDrawTransform` converts by `B·M`: its linear lengths get the units. Use it for a box whose columns are
   sizes in metres (CPU decals).
-* **Actor scale is not a unit conversion.** An owner scale of 2 doubles positions, model sizes and the spacing of
-  particles placed by the Draw Matrix; it never stands in for cm↔m (setting scale 100 on an Unreal actor makes the
+* **Actor scale is not a unit conversion.** An owner scale of 2 doubles positions, model sizes, Direct Draw sprites and
+  metaballs, and the spacing of particles placed by the Draw Matrix; it never stands in for cm↔m (setting scale 100 on an Unreal actor makes the
   effect 100× bigger).
-* The Render Graph is evaluated in **effect world** (metres) in every engine. The Draw Matrix moves and turns the
-  outputs; Size gets only the renderer's Draw scale. So camera-distance fades, velocity-stretch and sizes read the
-  same metres whatever the owner's scale.
+* The Render Graph is evaluated in **effect world** (metres) in every engine. In a particle system the
+  Draw Matrix moves and turns the outputs; a sprite's Size and a metaball's Radius get only the renderer's Draw scale. So
+  camera-distance fades, velocity-stretch and sizes read the same metres whatever the owner's scale.
+* **A Direct Draw's size is its Draw Matrix's scale, at every value.** The matrix is the placement of its one item, so a
+  sprite and a metaball follow it as a model does: Size × (length of the X column, length of the Y column), whichever
+  way the sprite faces (Z has no effect); Radius × the longest of the three columns (a metaball has one radius). A
+  length has no sign: a negative scale sizes and does not mirror. A scale of 0 is nothing drawn, reached without a jump.
+  `DirectDrawSchema.ScaleByDrawMatrix` adds this to the renderer's Render Graph as ordinary nodes when a Direct Draw is
+  lowered, after the authored Size or Radius, so the CPU and GPU paths of every engine share it.
 * Inside Core and the GPU programs nothing is converted: gravity, drag, Fields, fluids, topology, XPBD, SDF distances,
   LOD/fade distances and the effect-space camera are metres.
 

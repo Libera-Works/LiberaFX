@@ -265,9 +265,11 @@ so the same `.lfxp` looks the same size everywhere:
   **Set Game Property** passes numbers through unchanged: use it for
   values that are not positions or directions.
 * **Sprite size:** a sprite's size is metres from its Render Graph times the
-  Draw Scale. The Draw Matrix (and the owner's scale) moves and turns the
-  sprites but does not resize them, in every engine. Models and their meshes
-  scale with the Draw Matrix.
+  Draw Scale. In a particle system the Draw Matrix (and the owner's scale)
+  moves and turns the sprites but does not resize them. A Direct Draw's sprite
+  or metaball is one item placed by its Draw Matrix, so the matrix's scale
+  sizes it too ([Direct Draw](direct-draw.md)). Models and their meshes scale
+  with the Draw Matrix in both. This is the same in every engine.
 * **Actor scale is a scale, not a unit conversion:** an owner scaled ×2 puts
   particles placed by the Draw Matrix twice as far apart and makes models
   twice as big, the same in every engine. Never set an Unreal actor's scale to

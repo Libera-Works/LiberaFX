@@ -342,7 +342,8 @@ around the wrong place, `engine_content_attach_smoke` and `Libera.Runtime.Engine
   inside the margin.
 - Before the first download, the compiler's `sizeSource` stands in: when the Size output is exactly the particle size
   times the Draw scale (Render Particle Size) or a constant (`sizeConstant`), and the sprite has one quad, the reach is
-  half the largest drawn diagonal times the largest axis scale into the instance's space (`cpuSpriteGpuSizeReach`). This
+  half the largest drawn diagonal times the largest axis scale into the instance's space (`cpuSpriteGpuSizeReach`). A
+  Direct Draw's size, also times the lengths of the Draw Matrix's axes, counts as the same source: that axis scale has the matrix. This
   also covers runs that render no frame (Unreal automation), where the GPU never draws the sprites. Otherwise the
   scene-wide box is used until a download arrives. `Libera.Runtime.Units` checks its camera-sized sprites on the CPU
   path for that reason (the parity test covers the GPU quads).

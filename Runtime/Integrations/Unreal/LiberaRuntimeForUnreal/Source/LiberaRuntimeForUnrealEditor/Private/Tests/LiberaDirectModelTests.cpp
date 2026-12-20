@@ -4,8 +4,15 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Camera/CameraComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
+#include "Engine/SceneCapture2D.h"
 #include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "AssetCompilingManager.h"
+#include "LiberaTestCapture.h"
+#include "LiberaTestFrame.h"
+#include "ShaderCompiler.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Engine/Engine.h"
@@ -69,7 +76,7 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
     component->Stop();
 
     // Every renderer with a Draw Matrix whose scale (or one axis of it) falls to 0 in the first second: the effect goes
-    // on. Fixture: --direct-draw-fixture direct-shrink.lfxp shrink, beside the model fixture.
+    // on, and the scale sizes the sprites (at effect x = -4; the second one's Y axis shrinks). Fixture: --direct-draw-fixture direct-shrink.lfxp shrink, beside the model fixture.
     auto shrinking = TArray<uint8>{};
     if (!TestTrue(TEXT("direct-shrink.lfxp is beside the model fixture"),
             FFileHelper::LoadFileToArray(shrinking, *(FPaths::GetPath(source) / TEXT("direct-shrink.lfxp"))))) return false;
@@ -83,6 +90,53 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
     component->EffectCameraOverride = camera;
     if (!TestEqual(*FString::Printf(TEXT("The shrinking Direct Draws play: %s"), *component->LastError),
         component->Play(), ELiberaRuntimeResult::Ok)) return false;
+    // Effect X is the engine's Y and effect Y its Z: 40 pixels a metre, (0, 1) at the centre.
+    constexpr auto width = 400, height = 240;
+    const auto draws = !GUsingNullRHI && GMaxRHIFeatureLevel >= ERHIFeatureLevel::SM5;
+    auto* view = world->SpawnActor<ASceneCapture2D>(FVector(-1000, 0, 100), FRotator::ZeroRotator)->GetCaptureComponent2D();
+    auto* target = NewObject<UTextureRenderTarget2D>(view);
+    target->ClearColor = FLinearColor::Black;
+    target->InitCustomFormat(width, height, PF_FloatRGBA, true);
+    target->UpdateResourceImmediate();
+    view->TextureTarget = target;
+    view->bCaptureEveryFrame = view->bCaptureOnMovement = false;
+    view->ProjectionType = ECameraProjectionMode::Orthographic;
+    view->OrthoWidth = 1000;
+    view->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+    view->ShowFlags.SetAntiAliasing(false);
+    view->ShowFlags.SetFog(false);
+    view->ShowFlags.SetAtmosphere(false);
+    const auto shown = [&](int32 frame, bool middle, bool side, bool flat)
+    {
+        const auto capture = [&]
+        {
+            for (auto pass = 0; pass < 3; ++pass)
+            {
+                component->TickComponent(0, LEVELTICK_All, nullptr);
+                FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 0);
+                world->SendAllEndOfFrameUpdates();
+                LiberaTestFrame::End();
+                view->CaptureScene();
+                FlushRenderingCommands();
+            }
+        };
+        capture();
+        if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+        FAssetCompilingManager::Get().FinishAllCompilation();
+        capture();
+        auto pixels = TArray<FFloat16Color>{};
+        target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+        if (!TestEqual(TEXT("Pixels"), pixels.Num(), width * height)) return false;
+        LiberaTestCapture::Save(*FString::Printf(TEXT("shrink %d"), frame), target, pixels);
+        const auto lit = [&](double x, double y)
+        {
+            const auto column = FMath::FloorToInt32(width / 2 + x * 40), row = FMath::FloorToInt32(height / 2 - (y - 1) * 40);
+            return pixels[row * width + column].G.GetFloat() > 0.1f;
+        };
+        return TestEqual(*FString::Printf(TEXT("The shrinking sprite at frame %d"), frame), lit(-4, 0), middle) &&
+            TestEqual(*FString::Printf(TEXT("The shrinking sprite, 0.35 m beside its middle, at frame %d"), frame), lit(-3.65, 0), side) &&
+            TestEqual(*FString::Printf(TEXT("The flattening sprite at frame %d"), frame), lit(-4, 2), flat);
+    };
     for (auto frame = 1; frame <= 75; ++frame)
     {
         component->TickComponent(1 / 30.0f, LEVELTICK_All, nullptr);
@@ -90,6 +144,8 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
         FlushRenderingCommands();
         if (!TestTrue(*FString::Printf(TEXT("The shrinking Direct Draws go on at %.2f s: %s"), frame / 30.0f, *component->LastError),
                 component->LastError.IsEmpty() && component->bIsPlaying)) return false;
+        if (draws && ((frame == 2 && !shown(frame, true, true, true)) || (frame == 15 && !shown(frame, true, false, true)) ||
+                (frame == 75 && !shown(frame, false, false, false)))) return false;
     }
     component->Stop();
     return true;

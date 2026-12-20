@@ -235,6 +235,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     // Simulation space -> effect world: the host draw transform, back to the effect basis.
     // #162 one rule in every engine (Unity, Godot, GPU): the Draw Matrix (and the owner's scale through it) moves the
     // particles but does not size the sprites; Draw scale sizes the sprites (Render Particle Size) and moves nothing.
+    // A Direct Draw's own scale is in its Render Graph's Size already (DirectDrawSchema.ScaleByDrawMatrix).
     const auto effectDraw = drawWorld * Owner.EffectToWorldMatrix().Inverse();
     double context[16];
     for (auto row = 0; row < 4; ++row)

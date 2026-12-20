@@ -31,7 +31,8 @@ public sealed record CpuSpriteGpuInput(string Source, int Index, int Offset, int
 /// the Draw Matrix); null when it is anything else, and BoundsFallback says why (the draw then has the scene-wide box
 /// unless its bounds are Fixed). SizeSource says the Size output is the particle size times the draw's Draw scale
 /// ("particle") or the constant SizeConstant ("constant"), so the runtime can bound the sprites' reach on the CPU before
-/// (or without) measuring it on the GPU.
+/// (or without) measuring it on the GPU. A Direct Draw's size is also times the lengths of the Draw Matrix's X and Y axes: it
+/// keeps its source, because the engines' estimate takes the largest axis of a "drawnParticle" placement.
 /// </summary>
 public sealed record CpuSpriteGpuProgram(GpuRenderProgram Program, IReadOnlyList<CpuSpriteGpuInput> Inputs, int CustomStride,
     string? PositionSource = null, string? BoundsFallback = null, string? SizeSource = null, double[]? SizeConstant = null);
@@ -67,7 +68,7 @@ public static partial class GpuRenderGraph
             var program = new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
                 lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
             var (positionSource, boundsFallback) = PositionSource(lowered, kernel);
-            var (sizeSource, sizeConstant) = SizeSource(lowered, kernel);
+            var (sizeSource, sizeConstant) = SizeSource(lowered, kernel, positionSource == "drawnParticle");
             return (new CpuSpriteGpuProgram(program, inputs, layout.FloatStride, positionSource, boundsFallback,
                 sizeSource, sizeConstant), null);
         }
@@ -114,14 +115,17 @@ public static partial class GpuRenderGraph
 
     /// <summary>
     /// "particle" when the Size output is exactly the particle's Size times the Draw scale (Render Particle Size),
-    /// "constant" (with its value) when it is a constant; null otherwise.
+    /// "constant" (with its value) when it is a constant; null otherwise. drawn: the same times the lengths of the Draw Matrix's
+    /// X and Y axes counts too (a Direct Draw, DirectDrawSchema.Lower): the engines' estimate has the matrix's largest axis.
     /// </summary>
-    private static (string? Source, double[]? Constant) SizeSource(RenderGraphCompilation.LoweredGraph lowered, KernelGraph kernel)
+    private static (string? Source, double[]? Constant) SizeSource(RenderGraphCompilation.LoweredGraph lowered, KernelGraph kernel, bool drawn)
     {
         var slot = lowered.Outputs.FirstOrDefault(output => output.Id == "size");
         var write = slot is null ? null : kernel.Writes.FirstOrDefault(item => item.Attribute == GpuRenderKernel.OutputPrefix + slot.Offset);
         var nodes = kernel.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
         if (write is null || !nodes.TryGetValue(write.Value, out var value)) return (null, null);
+        if (drawn && value.Op == GpuOp.Mul && value.Inputs.Count == 2 && IsDrawAxisLength(nodes, value.Inputs[1], 0) && IsDrawAxisLength(nodes, value.Inputs[1], 1))
+            value = nodes[value.Inputs[0]];
         if (value.Op == GpuOp.Constant && value.Value.Count == 2 && value.Value.All(double.IsFinite))
             return ("constant", [.. value.Value]);
         if (value.Op != GpuOp.Mul || value.Inputs.Count != 2 ||
@@ -129,6 +133,24 @@ public static partial class GpuRenderGraph
             return (null, null);
         return size.Op == GpuOp.ReadAttribute && size.Attribute == "Size" && scale.Op == GpuOp.ReadUniform && scale.Uniform == "sizeScale"
             ? ("particle", null) : (null, null);
+    }
+
+    // Whether a value's lane is the length of the Draw Matrix's axis: Length(Dot(drawRow0, v), Dot(drawRow1, v), Dot(drawRow2, v))
+    // with v the axis's unit vector and 0.
+    private static bool IsDrawAxisLength(Dictionary<string, GpuNode> nodes, string id, int axis)
+    {
+        // The node a lane comes from, through the Compose and Component pairs the lowering puts between two nodes.
+        (GpuNode Node, int Lane) From(string value, int lane)
+        {
+            var node = nodes[value];
+            return node.Op == GpuOp.Compose && lane < node.Inputs.Count ? From(node.Inputs[lane], 0)
+                : node is { Op: GpuOp.Component, ComponentIndex: { } component } ? From(node.Inputs[0], component) : (node, lane);
+        }
+        var length = From(id, axis).Node;
+        return length.Op == GpuOp.Length && Enumerable.Range(0, 3).All(row => From(length.Inputs[0], row).Node is { Op: GpuOp.Dot } dot &&
+            nodes[dot.Inputs[0]] is { Op: GpuOp.ReadUniform } uniform && uniform.Uniform == $"drawRow{row}" &&
+            Enumerable.Range(0, 4).All(lane => From(dot.Inputs[1], lane) is { Node.Op: GpuOp.Constant } unit &&
+                unit.Node.Value.ElementAtOrDefault(unit.Lane) == (lane == axis ? 1 : 0)));
     }
 
     private static (RenderGraphCompilation.LoweredGraph Lowered, GpuRenderKernelBuilder Builder, KernelGraph Kernel) LowerCpuRenderer(
