@@ -9,7 +9,8 @@ format; everything else is internal and may change.
 | U1 one file, U3 what a package records, U7 the DLL contract's name | as recommended (project coordination, 2026-12-20) |
 | U2 the choice of packs is in `project.lfxsettings` | follows from #324: the command line follows the same choice |
 | U5 a missing pack keeps the node | follows from #323 and #117 |
-| **U4** changing an operator, **U6** how `graph` is written | **open: the user decides. Nothing may be built on them** |
+| U6 `graph` is a short formula, for example `0.5 + 0.5 * sin(time)` | decided by the user, 2026-12-20 |
+| **U4** changing an operator | **open: the user decides. Nothing may be built on it** |
 
 Background: [shared-contracts.md](shared-contracts.md) §8 (goals, names, numbers, what reaches a game). This note replaces the
 interface sketch in §8.2. Already decided by the user: one pack is one definition JSON and at most one C# DLL; pack ids are
@@ -256,7 +257,8 @@ knows only instructions.
 | New type rules from JSON; a pack picks one of the existing `typePolicy` names | #325, if a DLL needs one |
 | Reloading a DLL while the editor runs | not planned; restart, as for editor extensions |
 
-**U6. How is `graph` written?** (Needed for #323, not for #320.)
+**U6. How is `graph` written?** (Needed for #323, not for #320.) **Decided by the user, 2026-12-20: A**, a short formula such as
+`0.5 + 0.5 * sin(time)`.
 
 | Option | For | Against |
 |---|---|---|
