@@ -9,7 +9,7 @@ Check what the session is authorized to do before building or launching an engin
 - .NET and native tests are always fine.
 - Unreal, Unity and Godot builds and runs need the user's go-ahead.
 
-Use isolated projects under the test workspace **`G:\libera_agent_test_work_space`** (decided 2026-12-12): engine project copies, builds, fixtures, data roots, logs, benchmark results and build temp folders all go there, never on drive C (C is nearly full). Keep paths short inside it (for example `G:\libera_agent_test_work_space\a144\...`). Never touch the user's own project or editor data.
+Use isolated projects under the test workspace **`G:\libera_agent_test_work_space`** (decided 2026-12-12): engine project copies, builds, fixtures, data roots, logs, benchmark results and build temp folders all go there, never on drive C (C is nearly full). Keep paths short inside it (for example `G:\libera_agent_test_work_space\b14\t144\...`: one folder per batch, `liberafx-coordinator` §1.7). Never touch the user's own project or editor data.
 
 **Delegate test runs to a lighter model** (decided 2026-12-12, to save usage): when the work is running engine tests or test suites and summarising the results — Unreal, Unity and Godot automation, full .NET or ctest passes, fixture regeneration, benchmark sweeps — hand it to a sub-agent on a lighter, cheaper model than the one doing the design and implementation. Give it the exact commands, paths, known-failure lists and what to report. Keep design, root-cause analysis of new failures and non-trivial fixes on the main model; if the light model finds a failure that is not on the known list, it reports it rather than attempting a deep fix.
 

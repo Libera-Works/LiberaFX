@@ -24,7 +24,7 @@ Work goes in **batches of about five issues**, not "a slot frees up, start the n
 
 1. **Pick the batch.** Label **今やる** first, then **RC前** (`gh issue list --label <label>`); do not start issues the user has parked. About five issues, of similar size; issues that touch the same files go to one agent (for example #216 + #217, #215 + #227). Tell the user the batch.
    - **Every batch takes at least one of the small issues of #293** (node packs, #318 to #329; user, 2026-12-19). One is the minimum, not the size: take several together when they belong together (same files, or one is only useful or provable with the other), and split where a result must be seen first. Planned groups: #318 + #319; #320 + #321 + #322; #323 + #324; #326 alone (the prototype decides how to go on); then #327, #325, #328; #329 last.
-2. **Create the batch branch** from `main`: `git branch batch/<N> main`, and each agent's worktree from it: `git worktree add -q -b feat/<n>-<short> G:/libera_agent_test_work_space/wt<n> batch/<N>`.
+2. **Create the batch branch** from `main`: `git branch batch/<N> main`, and each agent's worktree from it: `git worktree add -q -b feat/<n>-<short> G:/libera_agent_test_work_space/b<N>/wt<n> batch/<N>` (the batch's own folder, §1.7).
 3. **Agents run quick tests only** (§2): `--check --base batch/<N>`, the .NET and native suites the selector picks, and the engine tests of what they changed, in their own copies. No full `--include-engines` run per branch.
 4. **Integrate as each finishes**: rebase onto `batch/<N>` in the agent's worktree, `--check --base batch/<N>`, `git branch -f`/fast-forward `batch/<N>` to it (§4). Do not touch `main`, do not push.
 5. **Timebox** (about half a day): an issue that is not done by then commits its progress at a clean boundary and moves to the next batch; the rest of the batch does not wait for it.
@@ -133,13 +133,24 @@ A timing: python Tools/LocalCi.py measure --commit HEAD --prepare <build command
 review, reject, retry, start, stop and above all review --accept-notes are the coordinator's, never yours.
 ```
 
+### 1.7 One folder per batch (user, 2026-12-20)
+
+Everything a batch makes lives in **`G:\libera_agent_test_work_space\b<N>\`** (short, because Unreal paths are long): worktrees `wt<n>`, engine copies and builds `t<n>`, trials, pictures, the pre-release run. Pass `--work-root` inside it to `Select-Tests`. **When the batch is on `main` and released, the whole folder goes.** *Why:* by batch 13 the workspace held 448 folders and 1.3 TB, and nobody could tell which were still needed.
+
+- Outside it stay only the things every batch shares: `localci`, `.locks`, `.timings`, `.unity-templates`, `local-test-paths.json`, the Unreal 5.8 and Unity 7 projects of the pre-release run, and `films` (made for the user).
+- **Before deleting the folder:**
+  1. Work that goes on moves to the next batch: commit it, then `git worktree move <old> G:/libera_agent_test_work_space/b<N+1>/wt<n>`. Nothing uncommitted and no unlanded commit without a branch may be left.
+  2. Make sure that no program still runs from it.
+  3. Remove the junctions first (`os.rmdir` on the link, never a recursive delete through it: an Unreal project's plugin folder is a link into a worktree), then `git worktree remove` each worktree, then the folder, then `git worktree prune` and the merged branches.
+- The user allows deleting inside the test workspace without asking (2026-12-20). This does not cover any other folder.
+
 ## 2. The agent brief
 
 Use `subagent_type: fork` so the agent inherits the conversation. The brief still states everything the agent must do, because the summary of a long session drops details. Template:
 
 ```
 You are the fork for issue #<n>: <one-line goal>. Read #<n> (and comments), <design docs / code pointers>.
-Worktree G:\libera_agent_test_work_space\wt<n> (branch feat/<n>-<short>, from batch/<N>).
+Worktree G:\libera_agent_test_work_space\b<N>\wt<n> (branch feat/<n>-<short>, from batch/<N>).
 Read .agents/skills <the matching skills> first.
 <design-first note when the issue is a new feature or a format/ABI change>
 Rules: format versions stay 1 (prerelease, no old-format readers); a new Core .cpp needs an Unreal wrapper;
@@ -147,7 +158,7 @@ the Converter csproj lists files one by one; kLb prefix; no anonymous namespaces
 docs EN+JA, node reference, MCP descriptions, operator skill, Tools/test-features.json.
 <the hand-in block of §1.6>
 Tests without engines: python Tools/Select-Tests.py --check --base batch/<N>, then Select-Tests --base batch/<N> --run --engines None.
-Own engine copies (G:\libera_agent_test_work_space\t<n>, under the engine locks) only for what the CI cannot do, such as hunting a crash by hand;
+Own engine copies (G:\libera_agent_test_work_space\b<N>\t<n>, under the engine locks) only for what the CI cannot do, such as hunting a crash by hand;
 never stage into another agent's project.
 New scripts are Python (liberafx-local-test-suites, "Scripts are Python").
 No full --include-engines run: the coordinator runs it once for the whole batch.
