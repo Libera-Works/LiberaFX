@@ -44,6 +44,8 @@ public partial class GpuWorkspaceView : UserControl
         return node with { InputDefaults = list };
     }
 
+    private int _visualPackRevision;
+
     private void BuildGraph()
     {
         var vm = Workspace!; var k = vm.Kernel!;
@@ -51,7 +53,7 @@ public partial class GpuWorkspaceView : UserControl
         if (_visualKernelId != k.Id) _selectedNodes.Clear();
         _selectedNodes.IntersectWith(visibleNodes.Select(n => n.Id));
         if (_selection is not null && !_selectedNodes.Contains(_selection)) _selection = _selectedNodes.LastOrDefault();
-        var sameTopology = _visualKernelId == k.Id && _nodeVisuals.Count == visibleNodes.Length &&
+        var sameTopology = _visualKernelId == k.Id && _visualPackRevision == vm.PackRevision && _nodeVisuals.Count == visibleNodes.Length &&
             visibleNodes.All(n => _nodeVisuals.TryGetValue(n.Id, out var visual) &&
                 visual.Model.Op == n.Op && visual.Model.Inputs.SequenceEqual(n.Inputs));
         if (!sameTopology)
@@ -65,6 +67,7 @@ public partial class GpuWorkspaceView : UserControl
             _nodeVisuals.Clear();
             _wireVisuals.Clear();
             _visualKernelId = k.Id;
+            _visualPackRevision = vm.PackRevision;
             foreach (var n in visibleNodes)
             {
                 var panel = new StackPanel { Spacing = 0 };
@@ -404,7 +407,7 @@ public partial class GpuWorkspaceView : UserControl
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         IsHitTestVisible = false
     };
-    private static string InputDisplayName(string id) => LocalizationService.Shared.Get("Gpu.Input." + id);
+    private static string InputDisplayName(string id) => LocalizationService.Shared.GetOrDefault("Gpu.Input." + id, id);
     private static string AttributeDisplayName(string? id) => id is null
         ? "?"
         : LocalizationService.Shared.Get("Gpu.Attribute." + id);

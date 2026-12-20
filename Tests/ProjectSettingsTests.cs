@@ -28,6 +28,7 @@ internal static class ProjectSettingsTests
             OldProfileFieldsIgnored(root);
             BadFile(root);
             QualityAndLod(root);
+            NodePacks(root);
             MaterialParameterTests.Run(root);
             MaterialParameterTests.RunCommand(root);
             UnknownNodeTests.RunCommand(Path.Combine(root, "unknown"));
@@ -42,6 +43,96 @@ internal static class ProjectSettingsTests
             if (Directory.Exists(root)) Directory.Delete(root, true);
         }
         Console.WriteLine("Project settings tests passed.");
+    }
+
+    // #323: the packs a project uses are in the shared file, so the editor, the command line and the team agree.
+    private static void NodePacks(string root)
+    {
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, "packs.lfxsettings");
+        var settings = ProjectSettings.Empty with { Owner = "studio", NodePacks = [new("studio.nodes.fx", "1.2.0"), new("studio.nodes.sky", "0.1")] };
+        ProjectSettingsFile.Save(path, settings);
+        Require(ProjectSettingsFile.Load(path).NodePacks!.SequenceEqual(settings.NodePacks), "node packs must round-trip");
+        Require(settings.OwnerUsers.SequenceEqual(["studio.nodes.fx", "studio.nodes.sky"]), "a used pack keeps the owner");
+        ProjectSettingsFile.Save(path, settings with { NodePacks = null });
+        Require(!File.ReadAllText(path).Contains("nodePacks", StringComparison.Ordinal), "a project without packs has no new field");
+        foreach (var (bad, word) in new (ProjectSettings, string)[]
+        {
+            (settings with { Owner = null }, "owner"), (settings with { Owner = "other" }, "other"),
+            (settings with { NodePacks = [new("libera.nodes.gpu", "1")] }, "libera"), (settings with { NodePacks = [new("fx", "1")] }, "fx"),
+            (settings with { NodePacks = [new("studio.nodes.fx", "")] }, "version"),
+            (settings with { NodePacks = [new("studio.nodes.fx", "1"), new("studio.nodes.fx", "2")] }, "twice")
+        })
+        {
+            var message = "";
+            try { ProjectSettingsFile.Save(Path.Combine(root, "bad.lfxsettings"), bad); }
+            catch (InvalidDataException ex) { message = ex.Message; }
+            Require(message.Contains(word, StringComparison.Ordinal), $"must reject packs and name '{word}': {message}");
+        }
+        CommandLine(root, path, settings);
+    }
+
+    // #320/#323: the command line stops an effect with an operator of a pack, and says what is wrong with the pack.
+    private static void CommandLine(string root, string path, ProjectSettings settings)
+    {
+        var effect = Path.Combine(root, "pulse.lfxproj");
+        var output = Path.Combine(root, "pulse.lfxp");
+        // One package for each engine: pulse.<engine>.lfxp.
+        string[] Packages() => [.. Directory.GetFiles(root, "pulse*.lfxp").Order(StringComparer.Ordinal)];
+        var graph = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new());
+        graph.InitializeFromSnapshot(UnknownNodeTests.WithMissingGpuOperator(out _));
+        // Into memory first: waiting here for a real file's writes would block the UI thread they continue on.
+        using var saved = new MemoryStream();
+        new LiberaFx.Services.Project.ProjectFileService().SaveAsync(saved, graph).GetAwaiter().GetResult();
+        File.WriteAllBytes(effect, saved.ToArray());
+        var nodes = Path.Combine(root, "nodes");
+        var pack = Path.Combine(Directory.CreateDirectory(Path.Combine(nodes, "fx")).FullName, "liberafx-node-pack.json");
+        void Says(string[] options, params string[] parts)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(TestEnvironment.ConverterExecutable())
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+            foreach (var argument in (string[])["convert", effect, output, .. options]) start.ArgumentList.Add(argument);
+            using var process = System.Diagnostics.Process.Start(start)!;
+            var reading = process.StandardError.ReadToEndAsync();
+            _ = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            var error = reading.Result;
+            Require(process.ExitCode == (parts.Length == 0 ? 0 : 1) && Packages().Length > 0 == (parts.Length == 0), $"convert {string.Join(" ", options)}: exit code {process.ExitCode}: {error}");
+            foreach (var part in parts) Require(error.Contains(part, StringComparison.Ordinal), $"'{part}' is not in: {error}");
+        }
+        void Pack(string id, string formula = "0.5 + 0.5 * sin(time)") => File.WriteAllText(pack, $$"""
+            { "schemaVersion": 1, "id": "studio.nodes.fx", "version": "1.2.0", "operators": [
+              { "id": "{{id}}", "typePolicy": "FloatUnary", "inputs": [{ "id": "time", "type": "Float" }], "graph": "{{formula}}" }] }
+            """);
+        Says([], "node \"pulse\"", "needs node pack 'studio.nodes.fx', which is not installed");
+        Pack("Pulse");
+        Says(["--nodes", nodes], "--project");
+        ProjectSettingsFile.Save(path, settings with { NodePacks = null });
+        Says(["--nodes", nodes, "--project", path], "switched off in the project settings");
+        ProjectSettingsFile.Save(path, settings);
+        // The effect's node has more wires than the operator has inputs; then the same effect with a node as the editor makes it.
+        Says(["--nodes", nodes, "--project", path], "pulse");
+        File.WriteAllText(effect, UnknownNodeTests.WithPlainPulse(File.ReadAllText(effect)));
+        byte[] Converted()
+        {
+            Says(["--nodes", nodes, "--project", path]);
+            var packages = Packages();
+            var bytes = packages.SelectMany(File.ReadAllBytes).ToArray();
+            foreach (var package in packages) File.Delete(package);
+            return bytes;
+        }
+        var first = Converted();
+        Require(first.SequenceEqual(Converted()), "the same pack gives the same package");
+        // U4 (user, 2026-12-20): a changed operator keeps its name, and reaches the effects at their next conversion.
+        Pack("Pulse", "0.5 + 0.5 * sin(time * 3)");
+        Require(!first.SequenceEqual(Converted()), "a changed formula changes the package");
+        Pack("Pulse");
+        Require(first.SequenceEqual(Converted()), "the first formula gives the first package again");
+        Pack("Other");
+        Says(["--nodes", nodes, "--project", path], "is not an operator of pack 'studio.nodes.fx' 1.2.0");
+        File.WriteAllText(pack, "{}");
+        Says(["--nodes", nodes, "--project", path], "A pack was refused", pack, "schemaVersion");
+        Says(["--project", path + ".none"], "does not exist");
     }
 
     // #146/#185: tier names, used tiers, the default tier and LOD presets round-trip and are validated.

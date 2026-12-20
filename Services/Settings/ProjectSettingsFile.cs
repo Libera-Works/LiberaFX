@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Settings;
@@ -25,7 +26,9 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     // #300: the parameters the project passes to its materials per particle (append-only, at most 32).
     IReadOnlyList<MaterialParameter>? MaterialParameters = null,
     // The project's one name in full names: <owner>.params/… (#300), <owner>.nodes.… (#294). See ProjectOwner.
-    string? Owner = null)
+    string? Owner = null,
+    // #323: the project's own node packs that are in use; the editor and the command line follow the same list.
+    IReadOnlyList<NodePackChoice>? NodePacks = null)
 {
     public static readonly ProjectSettings Empty = new();
     /// <summary>null means the shipped default list (Distortion).</summary>
@@ -39,11 +42,13 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     /// <summary>The material parameters with the owner their full names start with.</summary>
     public MaterialParameterList EffectiveMaterialParameters => new(Owner ?? "", MaterialParameters ?? []);
     /// <summary>What uses the owner, so it stays: a feature that stores names starting with it adds its own here.</summary>
-    public IReadOnlyList<string> OwnerUsers => (MaterialParameters ?? []).Select(EffectiveMaterialParameters.FullName).ToArray();
+    public IReadOnlyList<string> OwnerUsers =>
+        [.. (MaterialParameters ?? []).Select(EffectiveMaterialParameters.FullName), .. (NodePacks ?? []).Select(pack => pack.Id)];
 
     internal void ValidateOwner()
     {
         if (Owner is not null) ProjectOwner.Validate(Owner);
+        NodePackChoice.Validate(NodePacks, Owner);
         if (MaterialParameters is { Count: > 0 }) MaterialParameterList.Validate(EffectiveMaterialParameters);
     }
 }
@@ -91,7 +96,7 @@ public static class ProjectSettingsFile
         QualityLevels.ValidateBudgetGroups(stored.BudgetGroups);
         var settings = new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly(),
             stored.QualityTiers?.AsReadOnly(), stored.DefaultQualityTier, stored.LodPresets?.AsReadOnly(), stored.LodTransition,
-            stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters?.AsReadOnly(), stored.Owner);
+            stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters?.AsReadOnly(), stored.Owner, stored.NodePacks?.AsReadOnly());
         try { settings.ValidateOwner(); }
         catch (InvalidDataException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
         return settings;
@@ -115,7 +120,7 @@ public static class ProjectSettingsFile
             File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(Version, settings.RenderTargetSlots?.ToList(),
                 settings.SharedPointNames?.ToList(), settings.QualityTiers?.ToList(), settings.DefaultQualityTier,
                 settings.LodPresets?.ToList(), settings.LodTransition, settings.BudgetGroups?.ToList(),
-                settings.MaterialParameters?.ToList(), settings.Owner), Options) + "\n");
+                settings.MaterialParameters?.ToList(), settings.Owner, settings.NodePacks?.ToList()), Options) + "\n");
             File.Move(temporary, path, true);
             temporary = null;
         }
@@ -132,5 +137,6 @@ public static class ProjectSettingsFile
     private sealed record Stored(int Version, List<RenderTargetSlot>? RenderTargetSlots, List<SharedPointName>? SharedPointNames,
         List<QualityTierSlot>? QualityTiers = null, int? DefaultQualityTier = null, List<LodPreset>? LodPresets = null,
         double? LodTransition = null,
-        List<string>? BudgetGroups = null, List<MaterialParameter>? MaterialParameters = null, string? Owner = null);
+        List<string>? BudgetGroups = null, List<MaterialParameter>? MaterialParameters = null, string? Owner = null,
+        List<NodePackChoice>? NodePacks = null);
 }

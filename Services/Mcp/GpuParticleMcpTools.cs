@@ -26,7 +26,7 @@ public sealed class GpuParticleMcpTools
     public static string Describe() => Json(new
     {
         domain = "GpuParticle", purpose = "SourceExport", runtimeExecuted = false,
-        operations = GpuOperationRegistry.Operations.Values,
+        operations = GpuOperationRegistry.Operations.Values.Concat(ProjectNodePacks.Usable.Select(item => item.Descriptor)),
         attributes = ParticleAbi.Attributes, uniforms = ParticleAbi.Uniforms, limits = new GpuLimits(),
         flowKinds = new[] { "Spawn", "Update", "RenderSprite" },
         trailChain = ParticleAuthoringCapabilities.TrailChain,

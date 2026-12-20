@@ -302,6 +302,7 @@
         "Tests/GraphConversionRegistryTests.cs",
         "Tests/PolymorphicMathTests.cs",
         "Tests/UnknownNodeTests.cs",
+        "Tests/NodePackTests.cs",
         "Tests/LiberaTagTests.cs",
         "Tests/Fixtures/PolymorphicQuaternion.json",
         "Tests/UndoHistoryArchiveTests.cs",
@@ -311,7 +312,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
+        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--node-packs", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]
@@ -1265,6 +1266,9 @@
         "Converter/Gpu/GpuInstructionHandlers.cs",
         "Converter/Gpu/GpuOperatorChecks.cs",
         "Converter/Gpu/GpuNodePacks.cs",
+        "Converter/Gpu/NodePackFile.cs",
+        "Converter/Gpu/NodePackFormula.cs",
+        "Converter/Gpu/ProjectNodePacks.cs",
         "Converter/Gpu/GpuOrientation.cs",
         "Converter/Gpu/GpuDsl.cs",
         "Converter/Gpu/GpuEmitterShapeLowering.cs",

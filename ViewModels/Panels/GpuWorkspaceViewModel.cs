@@ -33,7 +33,8 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         }
     }
     // Scene Depth reads are World Field nodes on a Scene Depth Field; the op itself is produced at compile.
-    public IReadOnlyList<GpuOperationDescriptor> Palette => GpuOperationRegistry.Operations.Values.Where(d => d.Op != GpuOp.SceneDepth).ToArray();
+    public IReadOnlyList<GpuOperationDescriptor> Palette =>
+        [.. GpuOperationRegistry.Operations.Values.Where(d => d.Op != GpuOp.SceneDepth), .. ProjectNodePacks.Usable.Select(item => item.Descriptor)];
     private IReadOnlyList<GpuDiagnostic>? _diagnostics;
     private string? _text;
     private JsonElement? _stateValue;
@@ -60,6 +61,16 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         _canRemoveTopologyDraft = CanRemoveTopologyDraft;
         graph.History.StateChanged += OnHistoryChanged;
         graph.PropertyChanged += OnGraphChanged;
+        if (graph.NodeDefinitions is { } definitions) definitions.PacksChanged += OnNodePacksChanged;
+    }
+    /// <summary>Counts the changes of the project's node packs: a node of one may have other inputs, or be missing now.</summary>
+    public int PackRevision { get; private set; }
+    private void OnNodePacksChanged(object? sender, EventArgs e)
+    {
+        PackRevision++;
+        _diagnostics = null;
+        _text = null;
+        Refreshed?.Invoke(this, EventArgs.Empty);
     }
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -342,7 +353,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         if (nodes is null || nodes.Length is 0 or > 4096 || nodes.Any(n => n is null || n.Node is null ||
             n.Position is null || !double.IsFinite(n.Position.X) || !double.IsFinite(n.Position.Y) ||
             string.IsNullOrEmpty(n.Node.Id) || n.Node.Inputs is null ||
-            !Enum.IsDefined(n.Node.Op) && !GpuOperatorNames.IsMissing(n.Node.Op) || !Enum.IsDefined(n.Node.Type)))
+            !Enum.IsDefined(n.Node.Op) && !GpuOperatorNames.IsFromPack(n.Node.Op) || !Enum.IsDefined(n.Node.Type)))
             throw new ArgumentException("Invalid GPU clipboard nodes.");
         if (nodes.Select(n => n.Node.Id).Distinct().Count() != nodes.Length)
             throw new ArgumentException("Duplicate GPU clipboard node IDs.");
@@ -447,5 +458,6 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
     {
         Graph.History.StateChanged -= OnHistoryChanged;
         Graph.PropertyChanged -= OnGraphChanged;
+        if (Graph.NodeDefinitions is { } definitions) definitions.PacksChanged -= OnNodePacksChanged;
     }
 }

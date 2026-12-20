@@ -29,10 +29,10 @@ public static class GpuOperatorNames
     }
 
     /// <summary>
-    /// #320: operators no installed pack has, in the order this process met them. A node of one is kept (as an unknown node of
-    /// an effect graph, #117): its number stands for the name in memory only, and is written as the name it was read with.
+    /// #320: the operators that are not built-in, in the order this process met them, installed or not. The number stands for the
+    /// name in memory only, and is written as the name it was read with.
     /// </summary>
-    private static class Missing
+    private static class FromPacks
     {
         public const int First = 1024;
         private static readonly Lock Gate = new();
@@ -52,9 +52,13 @@ public static class GpuOperatorNames
     }
 
     /// <summary>Whether no installed pack has the operator. Its nodes open, stay and save; they cannot be converted.</summary>
-    public static bool IsMissing(GpuOp op) => Missing.Name(op) is not null;
+    public static bool IsMissing(GpuOp op) => FromPacks.Name(op) is { } && ProjectNodePacks.Operator(op) is null;
+    /// <summary>Whether the operator is one of a node pack, installed or not, and not a built-in one.</summary>
+    public static bool IsFromPack(GpuOp op) => FromPacks.Name(op) is not null;
+    /// <summary>The number of an operator of a pack in this process.</summary>
+    internal static GpuOp Number(string name) => FromPacks.Number(name);
     /// <summary>Whether this process has read any such operator: without one, nobody needs to look for them.</summary>
-    public static bool AnyMissing => Missing.Any;
+    public static bool AnyFromPacks => FromPacks.Any;
     /// <summary>What is wrong with an operator that <see cref="IsMissing"/>, for messages.</summary>
     public static string MissingProblem(GpuOp op)
     {
@@ -69,13 +73,13 @@ public static class GpuOperatorNames
         if (TryParse(name, out op, out problem)) return true;
         if (name is not { Length: <= 256 } || name.Split('/') is not [{ Length: > 0 }, { Length: > 0 }] || name.Any(c => char.IsControl(c) || char.IsWhiteSpace(c)))
             return false;
-        op = Missing.Number(name);
+        op = FromPacks.Number(name);
         problem = "";
         return true;
     }
 
     public static string FullName(GpuOp op) => GpuOperationRegistry.Operations.TryGetValue(op, out var operation) ? operation.FullName
-        : Missing.Name(op) ?? throw new InvalidDataException($"GPU operator number {(int)op} has no name.");
+        : FromPacks.Name(op) ?? throw new InvalidDataException($"GPU operator number {(int)op} has no name.");
     public static string FullName(GpuInstructionOpcode op) =>
         (uint)op < GpuBuiltInPack.InstructionNames.Length && GpuBuiltInPack.InstructionNames[(int)op] is { Length: > 0 } name ? name
         : throw new InvalidDataException($"GPU instruction number {(uint)op} has no name.");
@@ -85,12 +89,13 @@ public static class GpuOperatorNames
     {
         problem = "";
         if (name is not null && Names.Operators.TryGetValue(name, out op)) return true;
+        if (name is not null && ProjectNodePacks.Operator(name) is { } own) { op = own.Operator.Descriptor.Op; return true; }
         op = default;
         var slash = name?.IndexOf('/') ?? -1;
         problem = slash >= 0
             ? name!.StartsWith(Prefix, StringComparison.Ordinal)
                 ? $"'{name}' is not an operator of pack '{GpuBuiltInPack.Id}'."
-                : $"'{name}' needs node pack '{name[..slash]}', which is not installed."
+                : ProjectNodePacks.Problem(name)
             : name is not null && Names.Operators.ContainsKey(Prefix + name)
                 ? $"'{name}' has no pack name; this version stores '{Prefix}{name}'. Convert the file: {ConvertCommand}"
                 : $"'{name}' is not a GPU operator (expected '<pack>/<operator>').";

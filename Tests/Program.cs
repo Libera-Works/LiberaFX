@@ -1427,6 +1427,12 @@ internal static class Program
             ProjectArchiveTests.Run();
             return;
         }
+        if (args is ["--node-packs"])
+        {
+            InitializeIsolatedUi();
+            NodePackTests.Run();
+            return;
+        }
         if (args is ["--unknown-nodes"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

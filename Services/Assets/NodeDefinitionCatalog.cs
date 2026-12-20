@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 
@@ -16,6 +17,8 @@ public sealed class NodeDefinitionCatalog : IDisposable
     public string ProjectName => _profiles.Active.Name;
     public string Warnings { get; private set; } = string.Empty;
     public event EventHandler? Changed;
+    /// <summary>#323: an operator of a project's pack may be different now. What was made with it, such as the preview, is old.</summary>
+    public event EventHandler? PacksChanged;
 
     public NodeDefinitionCatalog(TeamProfilesService profiles)
     {
@@ -43,6 +46,9 @@ public sealed class NodeDefinitionCatalog : IDisposable
                 warnings.Add($"{profile.Name}: {ex.Message}");
             }
         }
+        // #323: nothing is read here; the packs are when an operator of one is met.
+        var packsChanged = ProjectNodePacks.Use(string.IsNullOrWhiteSpace(_profiles.Active.NodeDirectory) || !Directory.Exists(_profiles.Active.NodeDirectory) ? [] : [_profiles.Active.NodeDirectory],
+            _profiles.Active.Settings?.Owner, _profiles.Active.Settings?.NodePacks);
         AvailableDefinitions = Array.AsReadOnly<GraphNodeDefinition>([.. GraphNodeDefinition.AuthoringCore, .. active]);
         try { UpdateWatcher(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -51,6 +57,7 @@ public sealed class NodeDefinitionCatalog : IDisposable
         }
         Warnings = string.Join(Environment.NewLine, warnings);
         Changed?.Invoke(this, EventArgs.Empty);
+        if (packsChanged) PacksChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnProfilesChanged(object? sender, EventArgs e) => Refresh();
@@ -64,14 +71,16 @@ public sealed class NodeDefinitionCatalog : IDisposable
         _watcher = null;
         _watchedDirectory = null;
         if (directory is null) return;
-        var watcher = new FileSystemWatcher(directory, "*.json")
+        var watcher = new FileSystemWatcher(directory)
         {
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
+            IncludeSubdirectories = true, // the packs' folders
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size
         };
         watcher.Changed += OnFilesChanged;
         watcher.Created += OnFilesChanged;
         watcher.Deleted += OnFilesChanged;
         watcher.Renamed += OnFilesChanged;
+        watcher.Error += (_, _) => ScheduleRefresh(); // too many changes at once: some were not reported
         try { watcher.EnableRaisingEvents = true; }
         catch
         {
@@ -83,6 +92,15 @@ public sealed class NodeDefinitionCatalog : IDisposable
     }
 
     private void OnFilesChanged(object sender, FileSystemEventArgs e)
+    {
+        // A node definition, a pack's file, or a whole pack folder that was moved in, renamed or deleted.
+        var direct = Path.GetDirectoryName(e.Name) is null or "";
+        if (!(direct && (e.ChangeType != WatcherChangeTypes.Changed || Path.GetExtension(e.Name) is { } extension && extension.Equals(".json", StringComparison.OrdinalIgnoreCase))) &&
+            !string.Equals(Path.GetFileName(e.Name), NodePackFile.FileName, StringComparison.OrdinalIgnoreCase)) return;
+        ScheduleRefresh();
+    }
+
+    private void ScheduleRefresh()
     {
         if (Interlocked.Exchange(ref _refreshScheduled, 1) != 0) return;
         Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(() =>

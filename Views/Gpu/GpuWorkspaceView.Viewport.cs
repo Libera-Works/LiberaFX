@@ -62,7 +62,9 @@ public partial class GpuWorkspaceView : UserControl
             _viewport.Frame(NodeBounds(_nodeVisuals.Values));
     }
     private static string OpDescription(GpuOp op) =>
-        GpuOperatorNames.IsMissing(op) ? MissingOperatorHelp(op) : LocalizationService.Shared.GetOrDefault($"Gpu.OpDesc.{op}", op.ToString());
+        GpuOperatorNames.IsMissing(op) ? MissingOperatorHelp(op) :
+        ProjectNodePacks.Usable.FirstOrDefault(item => item.Descriptor.Op == op) is { } own ? (own.Comment.Length > 0 ? own.Comment + Environment.NewLine : "") + own.Descriptor.FullName :
+        LocalizationService.Shared.GetOrDefault($"Gpu.OpDesc.{op}", op.ToString());
 
     private void AddPaletteNode(GpuWorkspaceViewModel vm, GpuOp op, GpuPosition? position = null) => Run(() =>
     {
@@ -277,7 +279,7 @@ public partial class GpuWorkspaceView : UserControl
         var entries = vm.Palette
             .Where(op => op.Op is not (GpuOp.ReadAttribute or GpuOp.ReadUniform))
             .Where(op => pendingSourceId is null || op.MaxInputs > 0)
-            .Select(op => (Label: op.DisplayName, SearchKey: op.Op.ToString(), Descriptor: (GpuOperationDescriptor?)op, Uniform: (string?)null, UniformType: GpuType.Float))
+            .Select(op => (Label: op.DisplayName, SearchKey: GpuOperatorNames.IsFromPack(op.Op) ? op.FullName : op.Op.ToString(), Descriptor: (GpuOperationDescriptor?)op, Uniform: (string?)null, UniformType: GpuType.Float))
             .ToList();
         if (pendingSourceId is null)
         {

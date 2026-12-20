@@ -61,9 +61,11 @@ public static partial class GpuOperationRegistry
     /// <summary>The most values a node can have in a saved state: four components, or what the operator's handler declares.
     /// One that counts them itself (-1) gets a plain size limit here.</summary>
     public static int MaxValues(GpuOp op) => GpuNodePacks.Table.Checks(op)?.Payload(op).Values switch { null => 4, < 0 => 64, var count => Math.Max(4, count.Value) };
+    /// <summary>The descriptor of a built-in operator, or of one of a project pack that is in use (#323).</summary>
+    public static GpuOperationDescriptor? Find(GpuOp op) => Operations.TryGetValue(op, out var known) ? known : ProjectNodePacks.Operator(op)?.Operator.Descriptor;
     /// <summary>The descriptor of an operator, also of one that no installed pack has (#320): that one has its name and takes any wire.</summary>
-    public static GpuOperationDescriptor Describe(GpuOp op) => Operations.TryGetValue(op, out var known) ? known
-        : new(op, 0, int.MaxValue, TypePolicy.Literal) { FullName = GpuOperatorNames.FullName(op), DisplayName = GpuOperatorNames.FullName(op)[(GpuOperatorNames.FullName(op).IndexOf('/') + 1)..] };
+    public static GpuOperationDescriptor Describe(GpuOp op) => Find(op) ??
+        new(op, 0, int.MaxValue, TypePolicy.Literal) { FullName = GpuOperatorNames.FullName(op), DisplayName = GpuOperatorNames.FullName(op)[(GpuOperatorNames.FullName(op).IndexOf('/') + 1)..] };
     /// <summary>Whether this process has built the descriptors; tests guard that a conversion without GPU operators does not.</summary>
     public static bool Built { get; private set; }
 
@@ -90,10 +92,11 @@ public static partial class GpuOperationRegistry
     public static GpuType DecomposeType(int selector) =>
         (uint)selector < (uint)Decompose.Outputs.Length ? Decompose.Outputs[selector].Type : GpuType.Float3;
 
-    public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)
+    public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result) => TryInferType(Find(op), inputs, out result);
+    internal static bool TryInferType(GpuOperationDescriptor? d, IReadOnlyList<GpuType> inputs, out GpuType result)
     {
         result = GpuType.Float;
-        if (!Operations.TryGetValue(op, out var d) || inputs is null || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
+        if (d is null || inputs is null || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
             inputs.Any(t => !Enum.IsDefined(t) || t == GpuType.Quaternion)) return false;
         if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.ReadById) return false;
         if (d.Policy is TypePolicy.WorldField or TypePolicy.SceneDepth or TypePolicy.SceneCollide or TypePolicy.CollideShape or TypePolicy.PointSetRead or TypePolicy.Decompose) return false; // the type comes from the selected output
@@ -106,11 +109,12 @@ public static partial class GpuOperationRegistry
             TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast => inputs.OrderByDescending(Components).First(),
             _ => inputs[0]
         };
-        return TypesMatch(op, result, inputs);
+        return TypesMatch(d, result, inputs);
     }
-    public static bool TypesMatch(GpuOp op, GpuType result, IReadOnlyList<GpuType> inputs)
+    public static bool TypesMatch(GpuOp op, GpuType result, IReadOnlyList<GpuType> inputs) => TypesMatch(Find(op), result, inputs);
+    internal static bool TypesMatch(GpuOperationDescriptor? d, GpuType result, IReadOnlyList<GpuType> inputs)
     {
-        if (!Operations.TryGetValue(op, out var d) || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
+        if (d is null || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
             !Enum.IsDefined(result) || result == GpuType.Quaternion || inputs.Any(t => !Enum.IsDefined(t) || t == GpuType.Quaternion)) return false;
         if (d.ResultType is { } fixedType && result != fixedType) return false;
         // #182: a Matrix only flows through a reroute into the operations that take one.
@@ -162,9 +166,9 @@ public static partial class GpuOperationRegistry
         };
     }
     internal static bool IsIdInput(GpuType t) => t is GpuType.Float or GpuType.Int or GpuType.UInt;
-    public static IReadOnlyList<GpuInputDescriptor> GetDefaultInputs(GpuOp op, GpuType preferredResult = GpuType.Float)
+    public static IReadOnlyList<GpuInputDescriptor> GetDefaultInputs(GpuOp op, GpuType preferredResult = GpuType.Float) => GetDefaultInputs(Describe(op), preferredResult);
+    internal static IReadOnlyList<GpuInputDescriptor> GetDefaultInputs(GpuOperationDescriptor d, GpuType preferredResult)
     {
-        var d = Describe(op);
         if (d.Policy == TypePolicy.FlowMapSample)
             return preferredResult == GpuType.Float3 ? [In(d.Inputs[0].Id, GpuType.Float3, 0)] : d.Inputs;
         if (d.Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.Select or TypePolicy.VectorUnary or TypePolicy.Remap))
@@ -177,9 +181,10 @@ public static partial class GpuOperationRegistry
         {
             if (d.Policy == TypePolicy.Remap && i > 0) return input;
             var t = d.Policy == TypePolicy.Select && i == 0 ? GpuType.Bool : preferredResult;
+            if (t == input.DefaultType) return input;
             return input with { DefaultType = t, DefaultValue = Array.AsReadOnly(Enumerable.Repeat(input.DefaultValue[0], Components(t)).ToArray()) };
         }).ToArray());
-        return TryInferType(op, defaults.Select(x => x.DefaultType).ToArray(), out _) ? defaults : d.Inputs;
+        return TryInferType(d, defaults.Select(x => x.DefaultType).ToArray(), out _) ? defaults : d.Inputs;
     }
     public static bool TryGetDslOperation(string name, out GpuOp op)
     {

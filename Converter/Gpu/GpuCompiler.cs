@@ -107,6 +107,7 @@ public static class GpuCompiler
     /// </summary>
     public static GpuProgram Lower(GpuProgram program)
     {
+        program = NodePackFormula.Expand(program);
         // The steps of the converter itself stand here; those of single operators are handlers (GpuLowering).
         program = GpuMatrixLowering.RemoveMatrices(GpuLowering.Run(program, GpuLoweringStage.Early));
         program = GpuEmitterShapeLowering.LowerSpawnShape(program);
@@ -317,7 +318,7 @@ public static class GpuCompiler
             if (n.Inputs is null || n.Value is null) { Add("NullCollection", "Node collections cannot be null.", n.Id); continue; }
             if (GpuOperatorNames.IsMissing(n.Op))
             { Add("MissingOperator", GpuOperatorNames.MissingProblem(n.Op), n.Id); continue; }
-            if (!GpuOperationRegistry.Operations.TryGetValue(n.Op, out var op))
+            if (GpuOperationRegistry.Find(n.Op) is not { } op)
             { Add("UnsupportedOp", "Operation is not in the safe GPU registry.", n.Id); continue; }
             if (n.Inputs.Count < op.MinInputs || n.Inputs.Count > op.MaxInputs)
             { Add("Arity", "Wrong operation input count.", n.Id); continue; }

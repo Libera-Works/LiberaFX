@@ -34,6 +34,7 @@ internal sealed class GpuKernelBuilder
     private readonly HashSet<string> _present;
     private readonly int _kept;
     public List<GpuNode> Nodes { get; }
+    public string KernelId => _kernel.Id;
 
     /// <param name="prefix">Starts each generated id. Instructions are ordered by node id, so the prefix and the order of
     /// the calls decide the converted bytes.</param>

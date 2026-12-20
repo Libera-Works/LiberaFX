@@ -487,7 +487,8 @@ hooks, every operator that is "C# by nature" today becomes pack code instead of 
 **Versioning.**
 
 - A pack has a semver `version`. Its `apiVersion` range follows the extension SDK rules.
-- A package records the pack id, the pack version and a content hash for each operator it uses.
+- A package records the pack id, the pack version and a content hash for each operator it uses. (Not built; decided with #326,
+  see [node-pack-contract.md](node-pack-contract.md) U3. Formula operators need no record.)
 - A graph whose pack is missing keeps its nodes. They show as missing (as missing custom nodes do today) and conversion
   fails with the pack's name.
 - The package format stays version 1.

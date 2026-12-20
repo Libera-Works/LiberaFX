@@ -128,6 +128,8 @@ internal static partial class Program
                     GpuBackendRegistry.BuiltIn.Profiles.Values.All(backend => backend.Validate(program).Count == 0), "CurveLut is in every profile");
             });
             Run("node packs: what the registry and the lowering builder refuse (#320)", VerifyNodePacks);
+            Run("node pack files: read whole or refused whole, and what their nodes say (#323)", VerifyNodePackFiles);
+            Run("node pack formulas: what they refuse, where, and that they give the hand-made nodes (#323)", VerifyNodePackFormulas);
             Run("the longest lifetime of GPU particles", VerifyLifetimeBounds);
             Run("Finish State uniforms", VerifyFinishUniforms);
             Run("Matrix pins, lowering and Decompose Transform (#182)", VerifyMatrices);

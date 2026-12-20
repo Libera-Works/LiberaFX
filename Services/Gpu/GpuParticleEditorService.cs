@@ -220,7 +220,7 @@ public static class GpuParticleEditorService
     public static IEnumerable<(GraphNodeSnapshot Particle, GpuNode Node)> MissingOperators(GraphSnapshot graph)
     {
         // Reading the project read every operator's name, so without a missing one no state is read again.
-        if (!GpuOperatorNames.AnyMissing) yield break;
+        if (!GpuOperatorNames.AnyFromPacks) yield break;
         foreach (var particle in graph.Nodes)
         {
             if (IsGpu(particle.Kind))
@@ -297,9 +297,9 @@ public static class GpuParticleEditorService
                     !Enum.IsDefined(k.Stage) ||
                     k.Nodes is null || k.Writes is null || k.Nodes.Count > 4096 || k.Writes.Count > 4096 ||
                     k.Nodes.Any(n => n is null || n.Id is not { Length: > 0 and <= 128 } ||
-                        n.Inputs is null || n.Value is null || n.Inputs.Count > (GpuOperatorNames.IsMissing(n.Op) ? 64 : GpuOperationRegistry.Operations.TryGetValue(n.Op, out var descriptor) ? Math.Max(4, descriptor.MaxInputs) : 4) ||
-                        n.Value.Count > (GpuOperatorNames.IsMissing(n.Op) ? 64 : GpuOperationRegistry.MaxValues(n.Op)) ||
-                        !Enum.IsDefined(n.Op) && !GpuOperatorNames.IsMissing(n.Op) || !Enum.IsDefined(n.Type) ||
+                        n.Inputs is null || n.Value is null || n.Inputs.Count > (GpuOperatorNames.IsFromPack(n.Op) ? 64 : GpuOperationRegistry.Operations.TryGetValue(n.Op, out var descriptor) ? Math.Max(4, descriptor.MaxInputs) : 4) ||
+                        n.Value.Count > (GpuOperatorNames.IsFromPack(n.Op) ? 64 : GpuOperationRegistry.MaxValues(n.Op)) ||
+                        !Enum.IsDefined(n.Op) && !GpuOperatorNames.IsFromPack(n.Op) || !Enum.IsDefined(n.Type) ||
                         n.Attribute is { Length: > 128 } || n.Uniform is { Length: > 128 } || n.Resource is { Length: > 128 } ||
                         n.Inputs.Any(s => s is null || s.Length > 128) ||
                         n.Value.Any(v => !double.IsFinite(v))) ||
@@ -778,8 +778,8 @@ public static class GpuParticleEditorService
             try
             {
                 // #320: the text has no word for such a node, so applying it would delete what is being kept.
-                if (k.Nodes.FirstOrDefault(item => GpuOperatorNames.IsMissing(item.Op)) is { } kept)
-                    throw new GpuValidationException([new("MissingOperator", $"The text is not applied: it would delete node '{kept.Id}'. {GpuOperatorNames.MissingProblem(kept.Op)}", k.Id, kept.Id)]);
+                if (k.Nodes.FirstOrDefault(item => GpuOperatorNames.IsFromPack(item.Op)) is { } kept)
+                    throw new GpuValidationException([new("MissingOperator", $"The text is not applied: it would delete node '{kept.Id}', for which it has no word. {(GpuOperatorNames.IsMissing(kept.Op) ? GpuOperatorNames.MissingProblem(kept.Op) : GpuOperatorNames.FullName(kept.Op))}", k.Id, kept.Id)]);
                 DslLoweringOptions? maps = null;
                 try
                 {

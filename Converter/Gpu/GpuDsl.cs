@@ -45,6 +45,14 @@ public static class GpuDsl
         DslLoweringOptions? options = null, IReadOnlyList<ResourceDeclaration>? resources = null)
         => new Lowerer(kernelId, stage, limits ?? new(), options ?? new(), resources ?? []).Run(ast);
 
+    /// <summary>#323: a formula: one expression, nothing after it.</summary>
+    internal static DslExpression ParseFormula(string text) => new Parser(text, new()).ParseFormula();
+    /// <summary>The nodes of a pack operator's formula for these inputs, and the one that is its result (which may be an input as it is).
+    /// Inputs that are left out get their defaults.</summary>
+    internal static (IReadOnlyList<GpuNode> Nodes, GpuNode Result) LowerFormula(NodePackOperator item, IReadOnlyDictionary<string, NodePackOperator> pack,
+        IReadOnlyList<GpuNode> inputs, GpuType result, Func<string> nextId) =>
+        new Lowerer("", KernelStage.Update, new() { MaxNodesPerKernel = NodePackFormula.MaximumNodes }, new(), []) { formula = new(pack, nextId) }.RunFormula(item, inputs, result);
+
     private static GpuValidationException Error(string message, TextSpan span, string? kernel = null, string? node = null)
         => new([new("Dsl", message, kernel, node, null, span)]);
     private sealed record Token(string Text, int Start, int Length, bool String = false)
@@ -157,6 +165,13 @@ public static class GpuDsl
             }
             return new(statements.AsReadOnly());
         }
+        public DslExpression ParseFormula()
+        {
+            if (tokens.Count == 1) throw Error("The formula is empty.", Current.Span);
+            var value = Expression();
+            if (index < tokens.Count - 1) throw Error($"A formula is one expression; it ends before '{Current.Text}'.", Current.Span);
+            return value;
+        }
         private DslExpression Expression(int minimum = 0)
         {
             if (++depth > Math.Min(64, limits.MaxJsonDepth * 2)) throw Error("Expression nesting limit exceeded.", Current.Span);
@@ -247,6 +262,69 @@ public static class GpuDsl
         private readonly Dictionary<string, AttributeWrite> writes = new(StringComparer.Ordinal);
         private readonly HashSet<string> reservedIds;
         private int sequence, depth;
+        /// <summary>#323: what the names of a formula mean; null for the text of a kernel.</summary>
+        internal FormulaScope? formula { private get; init; }
+        internal sealed class FormulaScope(IReadOnlyDictionary<string, NodePackOperator> pack, Func<string> nextId)
+        {
+            public readonly IReadOnlyDictionary<string, NodePackOperator> Pack = pack;
+            public readonly Func<string> NextId = nextId;
+            public readonly List<string> Calls = [];
+            public Dictionary<string, GpuNode> Inputs = [];
+            public int Steps;
+        }
+        /// <summary>A problem of the whole formula, not of the called operator it was met in.</summary>
+        private static GpuValidationException FormulaError(string message, TextSpan span) => new([new("Formula", message, Span: span)]);
+        public (IReadOnlyList<GpuNode> Nodes, GpuNode Result) RunFormula(NodePackOperator item, IReadOnlyList<GpuNode> inputs, GpuType result)
+        {
+            var defaults = GpuOperationRegistry.GetDefaultInputs(item.Descriptor, result);
+            var last = InFormula(item, [.. inputs, .. defaults.Skip(inputs.Count).Select(input => Default(input, new(0, 0)))]);
+            return (nodes, last);
+        }
+        private GpuNode Default(GpuInputDescriptor input, TextSpan span) =>
+            New(new() { Op = GpuOp.Constant, Type = input.DefaultType, Value = [.. input.DefaultValue] }, span, false);
+        private GpuNode InFormula(NodePackOperator item, IReadOnlyList<GpuNode> inputs)
+        {
+            var outer = formula!.Inputs;
+            formula.Inputs = item.Descriptor.Inputs.Select((input, index) => (input.Id, Node: inputs[index])).ToDictionary(pair => pair.Id, pair => pair.Node, StringComparer.Ordinal);
+            formula.Calls.Add(item.Id);
+            try { return Expression(item.Formula); }
+            finally { formula.Calls.RemoveAt(formula.Calls.Count - 1); formula.Inputs = outer; }
+        }
+        private GpuNode PackCall(DslCall c, NodePackOperator target)
+        {
+            var d = target.Descriptor;
+            if (formula!.Calls.Contains(target.Id))
+                throw FormulaError($"'{target.Id}' calls itself: {string.Join(" → ", [.. formula.Calls.SkipWhile(name => name != target.Id), target.Id])}.", c.Span);
+            if (c.Arguments.Count < d.MinInputs || c.Arguments.Count > d.MaxInputs)
+                throw Error($"'{target.Id}' takes {(d.MinInputs == d.MaxInputs ? $"{d.MinInputs}" : $"{d.MinInputs} to {d.MaxInputs}")} inputs, not {c.Arguments.Count}.", c.Span, id);
+            var arguments = c.Arguments.Select(Expression).ToList();
+            arguments.AddRange(d.Inputs.Skip(arguments.Count).Select(input => Default(input, c.Span)));
+            if (!GpuOperationRegistry.TryInferType(d, arguments.Select(argument => argument.Type).ToArray(), out var type))
+                throw Error($"'{target.Id}' does not take {string.Join(", ", arguments.Select(argument => argument.Type))} ({d.Policy}).", c.Span, id);
+            GpuNode result;
+            try { result = InFormula(target, arguments); }
+            catch (GpuValidationException error)
+            {
+                // The place is the call in this formula, not one inside the other operator's text.
+                var problem = error.Diagnostics[0];
+                throw FormulaError(problem.Code == "Formula" ? problem.Message : $"In '{target.Id}': {problem.Message}", c.Span);
+            }
+            return result.Type == type ? result : throw Error($"'{target.Id}' gives {result.Type}, but its \"typePolicy\" says {type}.", c.Span, id);
+        }
+        /// <summary>Only what its inputs decide: no setting, resource, particle or time.</summary>
+        private void RequireFormulaFunction(DslCall c)
+        {
+            if (c.Name is "float2" or "float3" or "float4") return;
+            if (GpuOperationRegistry.TryGetDslOperation(c.Name, out var op) && op != GpuOp.FCurve && GpuOperationRegistry.Operations[op].Policy is
+                TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.VectorUnary or
+                TypePolicy.Length or TypePolicy.Compose or TypePolicy.Select or TypePolicy.Random or TypePolicy.Dot or TypePolicy.Cross or TypePolicy.Distance or
+                TypePolicy.Remap or TypePolicy.GradientNoise or TypePolicy.FractalNoise or TypePolicy.ScalarComparison) return;
+            if (NodePackFormula.IsFunction(c.Name))
+                throw Error($"A formula cannot use '{c.Name}': its value does not depend on its inputs alone. Add an input and wire the value to it.", c.Span, id);
+            var near = GpuOperationRegistry.Operations.Values.Select(d => d.DslName).Concat(formula!.Pack.Keys)
+                .FirstOrDefault(name => name.Equals(c.Name, StringComparison.OrdinalIgnoreCase));
+            throw Error($"Unknown function '{c.Name}'.{(near is null ? "" : $" Did you mean '{near}'?")}", c.Span with { Length = c.Name.Length }, id);
+        }
         public Lowerer(string id, KernelStage stage, GpuLimits limits, DslLoweringOptions options,
             IReadOnlyList<ResourceDeclaration> resources)
         {
@@ -263,9 +341,12 @@ public static class GpuDsl
         }
         private GpuNode New(GpuNode node, TextSpan span, bool reuseId = true)
         {
+            if (formula is not null && nodes.Count >= limits.MaxNodesPerKernel)
+                throw FormulaError($"The formula grows to more than {limits.MaxNodesPerKernel} nodes, with the operators it calls.", span);
             if (nodes.Count >= limits.MaxNodesPerKernel) throw Error("Lowered node limit exceeded.", span, id);
             string nodeId;
-            if (reuseId && options.NodeIdsBySpan is not null && options.NodeIdsBySpan.TryGetValue(span, out var mapped))
+            if (formula is not null) nodeId = formula.NextId();
+            else if (reuseId && options.NodeIdsBySpan is not null && options.NodeIdsBySpan.TryGetValue(span, out var mapped))
             {
                 nodeId = mapped;
                 if (nodes.Any(n => n.Id == nodeId)) throw Error("Duplicate mapped expression ID.", span, id, nodeId);
@@ -279,6 +360,7 @@ public static class GpuDsl
         private GpuNode ReadAttribute(string name, TextSpan span)
         {
             if (!ValidLocal(name)) throw Error("Invalid attribute identifier.", span, id);
+            if (formula is not null) throw Error($"A formula does not read particle attributes: add an input and wire {name} to it.", span, id);
             if (attributes.TryGetValue(name, out var n) &&
                 !(n.Op == GpuOp.ReadAttribute && !writes.ContainsKey(name) &&
                   options.NodeIdsBySpan is not null && options.NodeIdsBySpan.ContainsKey(span)))
@@ -318,6 +400,8 @@ public static class GpuDsl
         private GpuNode Expression(DslExpression e)
         {
             if (e?.Span is null) throw Error("Null AST expression/span.", new(0, 0), id);
+            if (formula is not null && ++formula.Steps > NodePackFormula.MaximumSteps)
+                throw FormulaError($"The formula takes more than {NodePackFormula.MaximumSteps} steps, with the operators it calls.", e.Span);
             if (++depth > 64) throw Error("AST expression depth exceeded.", e.Span, id);
             GpuNode result = e switch
             {
@@ -335,6 +419,9 @@ public static class GpuDsl
         private GpuNode Name(DslName n)
         {
             if (!ValidLocal(n.Name)) throw Error("Invalid local/uniform identifier.", n.Span, id);
+            if (formula is not null)
+                return formula.Inputs.TryGetValue(n.Name, out var input) ? input
+                    : throw Error($"'{n.Name}' is not an input of this operator.{(n.Name == "dt" || ParticleAbi.Uniforms.ContainsKey(n.Name) ? $" To use the effect's {n.Name}, add an input and wire it to that." : "")}", n.Span, id);
             if (locals.TryGetValue(n.Name, out var local)) return local;
             string uniform = n.Name == "dt" ? "deltaTime" : n.Name;
             if (!ParticleAbi.Uniforms.TryGetValue(uniform, out var type)) throw Error($"Undefined local/uniform '{n.Name}'.", n.Span, id);
@@ -358,6 +445,11 @@ public static class GpuDsl
         private GpuNode Call(DslCall c)
         {
             if (c.Arguments is null) throw Error("Null function arguments.", c.Span, id);
+            if (formula is not null)
+            {
+                if (formula.Pack.TryGetValue(c.Name, out var target)) return PackCall(c, target);
+                RequireFormulaFunction(c);
+            }
             if (c.Name == "param")
             {
                 if (c.Arguments.Count != 0 || c.Parameter is null || !ParticleAbi.Uniforms.TryGetValue(c.Parameter, out var t))
@@ -583,6 +675,8 @@ public static class GpuDsl
     public static DslSource Emit(KernelGraph kernel, GpuLimits? limits = null, IReadOnlyList<ResourceDeclaration>? resources = null)
     {
         resources ??= [];
+        if (kernel.Nodes.FirstOrDefault(node => GpuOperatorNames.IsFromPack(node.Op)) is { } own)
+            throw new GpuValidationException([new("NoText", $"'{GpuOperatorNames.FullName(own.Op)}' is an operator of a node pack; the kernel text has no word for it.", kernel.Id, own.Id)]);
         kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
         var fields = resources.Where(resource => resource.Field is not null).Select(resource => resource.Field!).ToList();
         var p = new GpuProgram { Id = "__dsl_program", Resources = resources.Where(resource => resource.Field is null).ToList(),

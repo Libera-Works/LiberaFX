@@ -310,6 +310,7 @@ public partial class MainViewModel : ViewModelBase
         PreviewAssets = new PreviewAssetStore(PreviewTelemetry);
         GroupAssets = new GroupAssetCatalog(TeamProfiles);
         NodeDefinitions = new NodeDefinitionCatalog(TeamProfiles);
+        NodeDefinitions.PacksChanged += OnNodePacksChanged;
         Tags = new TagCatalog(TeamProfiles);
         Log.Add("Application", LocalizationService.Shared.Get("Messages.EditorStarted"));
         LiberaFx.Services.PointSets.EngineMeshPreviews.BasisWarning += OnEngineMeshBasisWarning;
@@ -441,6 +442,13 @@ public partial class MainViewModel : ViewModelBase
         {
             Log.Add("Project", LocalizationService.Shared.Get("Effect.Note", ex.Message));
         }
+    }
+
+    // #323: no edit of the document, so nothing else tells the preview that it plays the old formula.
+    private void OnNodePacksChanged(object? sender, EventArgs e)
+    {
+        ActiveDocument?.Workspace.RequestPreviewRefresh();
+        ScheduleEffectLength(force: true, reset: false);
     }
 
     public void RequestForcePreviewRefresh()

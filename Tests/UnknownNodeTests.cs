@@ -142,6 +142,20 @@ internal static class UnknownNodeTests
         return ProjectDocumentReader.LoadAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()))).GetAwaiter().GetResult().Graph;
     }
 
+    /// <summary>The same effect with the node as the editor makes it: one wire, no settings.</summary>
+    public static string WithPlainPulse(string project)
+    {
+        var document = JsonNode.Parse(project)!;
+        foreach (var node in Objects(document).Where(item => item["id"] is JsonValue id && id.ToString() == "pulse" && item["op"] is not null).ToArray())
+        {
+            node["inputs"] = new JsonArray("slower");
+            node["value"] = new JsonArray();
+            node.Remove("componentIndex");
+            node.Remove("resource");
+        }
+        return document.ToJsonString();
+    }
+
     private static IEnumerable<JsonObject> Objects(JsonNode? node) => node switch
     {
         JsonObject item => item.SelectMany(pair => Objects(pair.Value)).Prepend(item),
@@ -239,7 +253,7 @@ internal static class UnknownNodeTests
         using var process = System.Diagnostics.Process.Start(start)!;
         var error = process.StandardError.ReadToEnd();
         process.WaitForExit();
-        Require(process.ExitCode == 1 && !File.Exists(output) && error.Contains("node \"pulse\"") && error.Contains("needs node pack 'studio.nodes.fx', which is not installed"),
+        Require(process.ExitCode == 1 && Directory.GetFiles(root, "*.lfxp").Length == 0 && error.Contains("node \"pulse\"") && error.Contains("needs node pack 'studio.nodes.fx', which is not installed"),
             $"The command line must stop and name the node and the pack ({process.ExitCode}): {error}");
     }
 

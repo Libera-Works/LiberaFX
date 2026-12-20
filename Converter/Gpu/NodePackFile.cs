@@ -1,0 +1,198 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace LiberaFx.Converter.Gpu;
+
+/// <summary>A pack a project uses (<c>nodePacks</c> in project.lfxsettings), with the version it was chosen at.</summary>
+public sealed record NodePackChoice(string Id, string Version)
+{
+    public static void Validate(IReadOnlyList<NodePackChoice>? packs, string? owner)
+    {
+        foreach (var pack in packs ?? [])
+        {
+            if (pack is null) throw new InvalidDataException("nodePacks: an entry is empty.");
+            NodePackFile.RequireId(pack.Id, owner, "nodePacks");
+            if (!NodePackFile.IsVersion(pack.Version)) throw new InvalidDataException($"nodePacks, '{pack.Id}': '{pack.Version}' is not a version (for example 1.2.0).");
+        }
+        if (packs?.GroupBy(pack => pack.Id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1) is { } twice)
+            throw new InvalidDataException($"nodePacks: '{twice.Key}' is listed twice.");
+    }
+}
+
+/// <summary>An operator of a project's pack: what a graph node of it has, and the formula that makes it (<see cref="NodePackFormula"/>).</summary>
+public sealed record NodePackOperator(string Id, GpuOperationDescriptor Descriptor, string Comment, string Graph)
+{
+    internal DslExpression Formula { get; init; } = new DslLiteral(0, GpuType.Float, new(0, 0));
+}
+
+/// <summary>
+/// #323: the definition file of a project's node pack (docs/design/node-pack-contract.md, section 1). It is read whole or refused
+/// whole; the message names the file, the operator and the field.
+/// </summary>
+public sealed partial record NodePackFile(string Id, string Version, string File, IReadOnlyList<NodePackOperator> Operators)
+{
+    public const string FileName = "liberafx-node-pack.json";
+    /// <summary>The hash of the file as it was read.</summary>
+    public string ContentHash { get; init; } = "";
+    private const int MaximumBytes = 4 * 1024 * 1024;
+    private static readonly string[] PackKeys = ["schemaVersion", "id", "version", "comment", "operators"];
+    private static readonly string[] OperatorKeys = ["id", "displayName", "typePolicy", "inputs", "minInputs", "maxInputs", "comment", "graph"];
+    private static readonly string[] InputKeys = ["id", "type", "default", "optional", "min", "max"];
+
+    // The policies that look at the input types alone, with the inputs they need. The others belong to one built-in operator.
+    private static readonly Dictionary<TypePolicy, (int Least, int Most)> Policies = new()
+    {
+        [TypePolicy.ArithmeticBroadcast] = (1, NodePackFormula.MaximumInputs), [TypePolicy.FloatBroadcast] = (1, NodePackFormula.MaximumInputs),
+        [TypePolicy.ScalarComparison] = (1, NodePackFormula.MaximumInputs),
+        [TypePolicy.FloatUnary] = (1, 1), [TypePolicy.NumericUnary] = (1, 1), [TypePolicy.VectorUnary] = (1, 1),
+        [TypePolicy.Length] = (1, 1), [TypePolicy.Compose] = (2, 4), [TypePolicy.Select] = (3, 3), [TypePolicy.Dot] = (2, 2),
+        [TypePolicy.Cross] = (2, 2), [TypePolicy.Distance] = (2, 2), [TypePolicy.Remap] = (3, 3)
+    };
+
+    [GeneratedRegex("^[a-z][a-z0-9]*(_[a-z0-9]+)*\\.nodes\\.[a-z][a-z0-9]*(_[a-z0-9]+)*$")]
+    private static partial Regex IdPattern();
+    [GeneratedRegex("^[0-9]+(\\.[0-9]+){0,3}([-+][0-9A-Za-z.+-]+)?$")]
+    private static partial Regex VersionPattern();
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9]*$")]
+    private static partial Regex NamePattern();
+
+    public static bool IsVersion(string? version) => version is { Length: <= 64 } && VersionPattern().IsMatch(version);
+
+    /// <summary>A pack of a project is named <c>&lt;owner&gt;.nodes.&lt;area&gt;</c> after the project's one owner.</summary>
+    public static void RequireId(string? id, string? owner, string where)
+    {
+        if (id is not { Length: <= 128 } || !IdPattern().IsMatch(id))
+            throw new InvalidDataException($"{where}: '{id}' is not a pack id (<owner>.nodes.<area>, lower case).");
+        var first = id[..id.IndexOf('.')];
+        if (first == "libera") throw new InvalidDataException($"{where}: '{id}' starts with 'libera', which is LIBERA FX's own.");
+        if (string.IsNullOrEmpty(owner)) throw new InvalidDataException($"{where}: '{id}' needs the project's \"owner\" in the project settings file ('{first}'; command line: --project <project.lfxsettings>).");
+        if (first != owner) throw new InvalidDataException($"{where}: '{id}' starts with '{first}', but the project's owner is '{owner}'.");
+    }
+
+    /// <summary>Reads a pack. Throws InvalidDataException, or what reading the file throws.</summary>
+    public static NodePackFile Read(string path, string? owner)
+    {
+        if (new FileInfo(path).Length > MaximumBytes) throw new InvalidDataException($"{path}: larger than {MaximumBytes / 1024 / 1024} MB.");
+        try
+        {
+            var bytes = System.IO.File.ReadAllBytes(path);
+            using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            return Parse(document.RootElement, path, owner) with { ContentHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) };
+        }
+        catch (JsonException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
+    }
+
+    private static NodePackFile Parse(JsonElement root, string path, string? owner)
+    {
+        Keys(root, PackKeys, path);
+        if (!root.TryGetProperty("schemaVersion", out var schema) || schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out var number) || number != 1)
+            throw new InvalidDataException($"{path}: \"schemaVersion\" must be 1.");
+        var id = Text(root, "id", path);
+        RequireId(id, owner, path);
+        var version = Text(root, "version", path);
+        if (!IsVersion(version)) throw new InvalidDataException($"{path}: \"version\" '{version}' is not a version (for example 1.2.0).");
+        _ = Text(root, "comment", path, optional: true);
+        var operators = List(root, "operators", path).Select(item => Operator(item, path, id!)).ToArray();
+        Unique(operators.Select(item => item.Id), "operators", path);
+        var pack = operators.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        foreach (var item in operators) NodePackFormula.Check(item, pack, $"{path}, operator '{item.Id}'");
+        return new(id!, version!, path, operators);
+    }
+
+    private static NodePackOperator Operator(JsonElement item, string path, string pack)
+    {
+        var id = Name(item, "an operator", path);
+        var where = $"{path}, operator '{id}'";
+        Keys(item, OperatorKeys, where);
+        if (NodePackFormula.IsFunction(id)) throw new InvalidDataException($"{where}: the name is a built-in function of the formulas.");
+        var policyName = Text(item, "typePolicy", where);
+        if (!Enum.TryParse<TypePolicy>(policyName, out var policy) || policy.ToString() != policyName || !Policies.TryGetValue(policy, out var count))
+            throw new InvalidDataException($"{where}: \"typePolicy\" '{policyName}' is not one of {string.Join(", ", Policies.Keys)}.");
+        var inputs = List(item, "inputs", where).Select(input => Input(input, where)).ToArray();
+        Unique(inputs.Select(input => input.Id), "inputs", where);
+        int least = Count(item, "minInputs", inputs.Length, where), most = Count(item, "maxInputs", inputs.Length, where);
+        if (least > inputs.Length || most != inputs.Length)
+            throw new InvalidDataException($"{where}: \"minInputs\" {least} and \"maxInputs\" {most} do not fit {inputs.Length} inputs.");
+        if (inputs.Length > NodePackFormula.MaximumInputs) throw new InvalidDataException($"{where}: {inputs.Length} inputs; an operator has at most {NodePackFormula.MaximumInputs}.");
+        if (least < count.Least || most > count.Most)
+            throw new InvalidDataException($"{where}: {policy} takes {(count.Least == count.Most ? $"{count.Least}" : $"{count.Least} to {count.Most}")} inputs, not {(least == most ? $"{most}" : $"{least} to {most}")}.");
+        var comment = Text(item, "comment", where, optional: true) ?? "";
+        var graph = Text(item, "graph", where)!;
+        if (graph.Length > NodePackFormula.MaximumLength) throw new InvalidDataException($"{where}: \"graph\" is longer than {NodePackFormula.MaximumLength} characters.");
+        DslExpression formula;
+        try { formula = GpuDsl.ParseFormula(graph); }
+        catch (GpuValidationException error) { throw new InvalidDataException(NodePackFormula.Message(where, graph, error.Diagnostics[0]), error); }
+        var fullName = $"{pack}/{id}";
+        return new(id, new(GpuOperatorNames.Number(fullName), least, most, policy)
+        {
+            FullName = fullName, DisplayName = Text(item, "displayName", where, optional: true) ?? id, Inputs = inputs,
+            Outputs = NodePackFormula.ResultType(policy) is { } result ? [new("result", result)] : []
+        }, comment, graph) { Formula = formula };
+    }
+
+    private static GpuInputDescriptor Input(JsonElement item, string where)
+    {
+        var id = Name(item, "an input", where);
+        if (NodePackFormula.IsReservedInput(id)) throw new InvalidDataException($"{where}: an input cannot be named '{id}'.");
+        where = $"{where}, input '{id}'";
+        Keys(item, InputKeys, where);
+        var typeName = Text(item, "type", where);
+        if (!Enum.TryParse<GpuType>(typeName, out var type) || type.ToString() != typeName || type is GpuType.Quaternion or GpuType.Matrix)
+            throw new InvalidDataException($"{where}: \"type\" '{typeName}' is not one of Float, Float2, Float3, Float4, Int, UInt, Bool.");
+        var width = GpuOperationRegistry.Components(type);
+        double? low = Number(item, "min", where), high = Number(item, "max", where);
+        double[] values = new double[width];
+        if (item.TryGetProperty("default", out var given))
+        {
+            var parts = given.ValueKind == JsonValueKind.Array ? given.EnumerateArray().ToArray() : [.. Enumerable.Repeat(given, width)];
+            if (parts.Length != width || parts.Any(part => part.ValueKind != JsonValueKind.Number || !double.IsFinite(part.GetDouble())))
+                throw new InvalidDataException($"{where}: \"default\" needs one number{(width > 1 ? $" or {width}" : "")}.");
+            values = [.. parts.Select(part => part.GetDouble())];
+        }
+        if (values.Any(value => value < low || value > high)) throw new InvalidDataException($"{where}: \"default\" is outside \"min\" and \"max\".");
+        var optional = false;
+        if (item.TryGetProperty("optional", out var flag))
+            optional = flag.ValueKind is JsonValueKind.True or JsonValueKind.False ? flag.GetBoolean()
+                : throw new InvalidDataException($"{where}: \"optional\" must be true or false.");
+        return new(id, type, Array.AsReadOnly(values), optional, low, high);
+    }
+
+    private static void Keys(JsonElement item, string[] known, string where)
+    {
+        if (item.ValueKind != JsonValueKind.Object) throw new InvalidDataException($"{where}: an object is needed.");
+        var unknown = item.EnumerateObject().Select(property => property.Name).Where(name => !known.Contains(name)).ToArray();
+        if (unknown.Length > 0) throw new InvalidDataException($"{where}: unknown field \"{string.Join("\", \"", unknown)}\".");
+    }
+
+    private static string Name(JsonElement item, string what, string where) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String &&
+        id.GetString() is { Length: <= 64 } name && NamePattern().IsMatch(name) ? name
+            : throw new InvalidDataException($"{where}: {what} has no valid \"id\" (letters and digits, starting with a letter).");
+
+    private static string? Text(JsonElement item, string name, string where, bool optional = false)
+    {
+        if (!item.TryGetProperty(name, out var value)) return optional ? null : throw new InvalidDataException($"{where}: \"{name}\" is missing.");
+        return value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text ? text
+            : throw new InvalidDataException($"{where}: \"{name}\" must be a text.");
+    }
+
+    private static JsonElement[] List(JsonElement item, string name, string where) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array ? [.. value.EnumerateArray()]
+            : throw new InvalidDataException($"{where}: \"{name}\" must be a list.");
+
+    private static int Count(JsonElement item, string name, int otherwise, string where) =>
+        !item.TryGetProperty(name, out var value) ? otherwise
+            : value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) && count >= 0 ? count
+            : throw new InvalidDataException($"{where}: \"{name}\" must be a number of inputs.");
+
+    private static double? Number(JsonElement item, string name, string where) =>
+        !item.TryGetProperty(name, out var value) ? null
+            : value.ValueKind == JsonValueKind.Number && double.IsFinite(value.GetDouble()) ? value.GetDouble()
+            : throw new InvalidDataException($"{where}: \"{name}\" must be a number.");
+
+    private static void Unique(IEnumerable<string> ids, string what, string where)
+    {
+        if (ids.GroupBy(id => id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1) is { } twice)
+            throw new InvalidDataException($"{where}: two {what} have the id '{twice.Key}'.");
+    }
+}

@@ -1,16 +1,18 @@
 # The contract of a node pack (#320)
 
 Status: **2026-12-20.** Built: the converter's own side of §2 and §3, for the built-in pack (§8), and what happens to an operator whose
-pack is missing (§5). Not built: loading a project's packs (#323). Choices marked **U1** to **U7** are visible to users or fix a file
+pack is missing (§5). Of #323: packs are found, read and chosen (§1), and their operators are
+converted (§1.1). What a package records (U3) is decided with #326. Choices marked **U1** to **U7** are visible to users or fix a file
 format; everything else is internal and may change.
 
 | Choice | State |
 |---|---|
-| U1 one file, U3 what a package records, U7 the DLL contract's name | as recommended (project coordination, 2026-12-20) |
+| U1 one file, U7 the DLL contract's name | as recommended (project coordination, 2026-12-20) |
+| U3 what a package records about its packs | decided with #326; nothing is recorded now (project coordination, 2026-12-20) |
 | U2 the choice of packs is in `project.lfxsettings` | follows from #324: the command line follows the same choice |
 | U5 a missing pack keeps the node | follows from #323 and #117 |
 | U6 `graph` is a short formula, for example `0.5 + 0.5 * sin(time)` | decided by the user, 2026-12-20 |
-| **U4** changing an operator | **open: the user decides. Nothing may be built on it** |
+| **U4** a pack's author may change an operator and keep its name; there is no rule and no check | decided by the user, 2026-12-20, against the recommendation |
 
 Background: [shared-contracts.md](shared-contracts.md) §8 (goals, names, numbers, what reaches a game). This note replaces the
 interface sketch in §8.2. Already decided by the user: one pack is one definition JSON and at most one C# DLL; pack ids are
@@ -53,6 +55,46 @@ Node definitions are read only from the top of the node folder today, so pack fo
 - An unknown field, a wrong type or a name used twice refuses the **whole pack**, with file, operator and field. Half a pack is
   never loaded.
 
+**Built for #323** (`NodePackFile`, `ProjectNodePacks`):
+
+- A pack is searched in the direct sub-folders of the node folder only. One id in two folders refuses both.
+- `typePolicy` may be one of those that look at the input types alone (`ArithmeticBroadcast`, `FloatBroadcast`, `FloatUnary`, `NumericUnary`,
+  `VectorUnary`, `Length`, `Compose`, `Select`, `Dot`, `Cross`, `Distance`, `Remap`, `ScalarComparison`), with the number of inputs it needs.
+  The others belong to one built-in operator. Inputs are never Matrix or Quaternion, and at most 5, the parser's limit for a call. More can be allowed later; less cannot.
+- `graph` is the operator's formula (§1.1). `renderGraph`, `renderNodes`, `outputs` and `dslName` are refused as unknown
+  until something uses them.
+- `nodePacks` is checked when the settings file is read and written; a pack in use keeps the project's `owner`, as material parameters do.
+  The version in it is information only and is not compared (U4).
+- `convert` and `batch` take `--project <project.lfxsettings>`. The editor uses the active project's node folder and settings.
+
+### 1.1 The formula
+
+`graph` is one expression in the language of the kernel text, read by the same parser (`GpuDsl`); only what a name means is different.
+`0.5 + 0.5 * sin(time)` needs an input `time` in the operator's `inputs`:
+
+```json
+{ "id": "Pulse", "typePolicy": "FloatUnary", "inputs": [{ "id": "time", "type": "Float" }], "graph": "0.5 + 0.5 * sin(time)" }
+```
+
+**`time` is that input, never the effect's clock.** To pulse with the effect, the artist wires the kernel's Time to it; wired to Age, the same
+operator pulses with the particle. What a node does depends only on its wires.
+
+| A formula may use | It may not use, and the message says so |
+|---|---|
+| its own inputs, by id | particle attributes, uniforms |
+| numbers, `true`, `false`, `float2(…)` to `float4(…)`, `.x`, `.xyz` | `let`, assignments, a second expression |
+| `+ - * /` and the built-in functions whose value their inputs alone decide | functions with a setting, a resource, state or a Matrix |
+| operators of the same pack: `Pulse(time)` | operators of another pack. `sky.Pulse(x)` can be added later |
+
+- **Checked when the pack is read**, with every combination of input types that `typePolicy` allows; the result must have the type the policy
+  says. Numbers are Float, so `a * 2` does not fit `ArithmeticBroadcast`, which also takes Int.
+- **Limits**: 256 nodes and 4096 steps per formula, with everything it calls. Operators that call each other twice double each time. The second
+  limit is for those that only call and add no node. Circles are refused with their path.
+- **Errors** name file, operator, line and column in the formula, and show the line with a mark under the place. A problem inside a called
+  operator is shown at the call, with that operator's name.
+- **Conversion**: `NodePackFormula.Expand` puts the nodes in place before every other step of `GpuCompiler.Lower`. Their ids start with the
+  operator's full name, because the order of ids is the order of instructions: another pack changes no effect's bytes.
+
 **U1. One file or several?** §8.2 has a manifest, an `operators.json` and node files; the user's decision says one definition JSON.
 
 | Option | For | Against |
@@ -79,17 +121,27 @@ With A, `convert` and `batch` need a `--project <project.lfxsettings>` option be
 | **A. The project file: only full names, as today. The package: also id and version of the packs it used (recommended)** | project files do not change when a pack is updated; a package says what it was made with | an effect file alone does not say which version it was made with |
 | B. Versions in the project file too | complete | every pack update touches every effect file |
 
-A package without project packs gets no new field, so today's packages stay byte-identical.
+**Decided with #326** (project coordination, 2026-12-20). The project file keeps only full names. A package records nothing about packs for now: a
+formula operator is expanded by the converter, so a runtime needs no pack. Ids and versions matter only for operators with a shader. They
+need a new flag in the package header, which older runtimes refuse. A package without such operators must stay byte-identical.
 
 **U4. An operator must change after effects use it.**
 
 | Option | For | Against |
 |---|---|---|
-| **A. An operator keeps its meaning. A changed one gets a new id; the old one may be hidden from the menus (recommended)** | old effects never change silently; no conversion code | old entries stay in the file |
+| A. An operator keeps its meaning; a changed one gets a new id (was recommended) | old effects never change silently | a wish for the whole game needs an edit of every effect |
 | B. A version per operator with conversion rules | tidy ids | a second migration system |
+| **C. No rule: the author decides each time (the user's decision, 2026-12-20)** | a change for the whole game is one edit | an old effect can look different after its next conversion, which is wanted |
 
-Allowed without a new id: names, comments, ranges, and new **optional** inputs at the end. LIBERA cannot check the meaning. It compares
-the pack's version with the one in `nodePacks` and warns when they differ.
+The user's reason: to make every blink in the game faster, one changes the operator and keeps its name. For one effect, one makes a second
+operator, or the operator has an input such as `speed` from the start. So there is no check, warning or refusal when a formula changes, and no
+comparison of versions. **A change must reach every effect that uses the operator**:
+
+- `convert` and `batch` read the packs each time they run, and never skip an effect as unchanged.
+- The editor watches the node folder. After a change it reads the packs again, and the preview and the effect's length are made again
+  (`NodeDefinitionCatalog.PacksChanged`). An exported package keeps the old formula until it is exported again.
+
+This is about packs of projects only. The rules for LIBERA FX's own operators stay as they are.
 
 ## 2. One way in for all operators
 
@@ -227,19 +279,19 @@ How A is built:
   with the same band as an unknown effect node and shows no settings, since nobody knows what they mean. The log says it once on opening.
 - `GpuCompiler.Validate` reports `MissingOperator`; `UnknownNodes.RequireNone` stops the conversion and lists all of them (the text
   shows eight). It looks only when this process has read such a name, so other conversions pay nothing.
-- The text view of a kernel with such a node stays empty: the language has no word for it. A text is not applied to it (it stays a
+- The text view of a kernel with such a node, or with any operator of a pack, stays empty: the language has no word for it. A text is not applied to it (it stays a
   draft with the reason), because that would delete the node.
 - A saved node may have at most 64 inputs and 64 values.
 
-The messages (editor: on the node and in its diagnostics; command line: the same text and a failed exit code). The second and the
-fourth come with #323, which knows the packs in the folder; until then the first and the third are used, without a version:
+The messages (editor: on the node and in its diagnostics; command line: the same text and a failed exit code). They
+come from `ProjectNodePacks.Problem`:
 
 | Case | Message |
 |---|---|
 | Not in the node folder | `GPU Particle "Sparks", node "pulse": 'studio.nodes.fx/Pulse' needs node pack 'studio.nodes.fx', which is not installed.` |
 | There, but not chosen | `… needs node pack 'studio.nodes.fx', which is switched off in the project settings.` |
 | Pack there, operator not | `… 'studio.nodes.fx/Pulse' is not an operator of pack 'studio.nodes.fx' 1.1.0.` |
-| Pack refused | the pack's own error, once, then the nodes that need it |
+| Pack refused | as "not in the node folder", and then `A pack was refused:` with the pack's own error |
 
 Conversion reports all such nodes at once, not only the first. A package that is already converted needs no pack: the engine
 knows only instructions.

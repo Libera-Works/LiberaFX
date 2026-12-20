@@ -1,5 +1,7 @@
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
@@ -50,6 +52,8 @@ internal static class Converter
             var force = false;
             var embedded = false;
             string? resourceMap = null, bindingSnapshot = null, targetEngine = null, targetProject = null;
+            string? projectSettings = null;
+            var nodeFolders = new List<string>();
             var libraries = new List<GroupAssetLibrary>();
             for (var index = 3; index < args.Length; index++)
             {
@@ -69,12 +73,19 @@ internal static class Converter
                         libraries.Add(new GroupAssetLibrary(Path.GetFullPath(args[++index])));
                         break;
                     case "--nodes" when index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal):
-                        GraphNodeDefinition.LoadDirectory(Path.GetFullPath(args[++index]), out var warnings);
+                        nodeFolders.Add(Path.GetFullPath(args[++index]));
+                        GraphNodeDefinition.LoadDirectory(nodeFolders[^1], out var warnings);
                         if (warnings.Count != 0) throw new InvalidDataException(string.Join(Environment.NewLine, warnings));
                         break;
+                    case "--project" when index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal) && projectSettings is null:
+                        projectSettings = Path.GetFullPath(args[++index]); break;
                     default: Usage(Console.Error); return 2;
                 }
             }
+            // A missing file would read as empty settings; here it is a wrong path.
+            if (projectSettings is not null && !File.Exists(projectSettings)) throw new FileNotFoundException($"The project settings file {projectSettings} does not exist.");
+            var settings = projectSettings is null ? null : ProjectSettingsFile.Load(projectSettings);
+            ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacks);
             ExportOptions? export = null;
             if (resourceMap is not null || bindingSnapshot is not null || targetEngine is not null || targetProject is not null)
             {
@@ -225,7 +236,8 @@ internal static class Converter
         writer.WriteLine("       LiberaFxConverter batch-list <effects.txt> <output-directory> [options]");
         writer.WriteLine("List: one input project per line, optionally TAB + relative output.lfxp. Input paths are relative to the list file. Blank lines and # comments are ignored.");
         writer.WriteLine("Every graph (Spawnable Groups, Direct Draws, CPU/GPU particles, Fluid 2D/3D, World Fields, Topologies, Point Sets) uses the same package compiler as the editor.");
-        writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --embedded-groups");
+        writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --project <project.lfxsettings>  --embedded-groups");
+        writer.WriteLine("--project names the project settings file, whose nodePacks say which node packs in the --nodes folders are used.");
         writer.WriteLine("Linked groups use the latest library versions by default. --embedded-groups explicitly uses frozen embedded versions.");
         writer.WriteLine("The standard modules need no option. A --groups copy of one is accepted when equal and refused when different.");
         writer.WriteLine("Source projects and group libraries are never modified.");
