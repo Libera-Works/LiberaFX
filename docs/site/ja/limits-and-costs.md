@@ -40,6 +40,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `game-signal-values-per-frame` | 本当の制約 | [値を持つシグナル](game-io.md#signal-values)の発火は、エフェクト 1 つにつき 1 フレーム 256 回まで（プラットフォームプロファイルの `signalValuesPerFrame` で 1〜65536 に変更可）。超えた呼び出しは *QueueRejected* を返し、何も実行せず、数えられる（`signalValueRejects`） |
 | `field-grid-cells` | 本当の制約 | 1 軸 64 セル、全体で 32768 セル |
 | `fields-per-effect` | 本当の制約 | 256 Field |
+| `constraint-shapes` | 本当の制約 | Constraint 1 つにつき [Constraint Shape](constraints.md#constraint-shapes) 8 つ |
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |
 | `gpu-particle-capacity` | 本当の制約 | 各 GPU パーティクルシステムの容量 |
 | `gpu-registers` | 本当の制約 | カーネルあたり 512 ワードのレジスタ（Float は 1 ワード、Float3 は 3 ワード。読まれなくなった値のワードは再利用され、定数はレジスタを使わない） |

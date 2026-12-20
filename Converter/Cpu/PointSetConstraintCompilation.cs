@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
@@ -8,7 +9,7 @@ namespace LiberaFx.Converter.Cpu;
 // under the output's name. Its links are ◆ topologies whose Source is this Point Set, built by hidden Topology Points
 // sets (CpuParticleCompilation.ConstraintPointSetName) at the end of each advance and read by the next one.
 public sealed record PointSetConstraint(string Stretch, string Bend, int Iterations, int Substeps, double Compliance,
-    double BendCompliance, double Damping, double BreakStretch, double[] Gravity, double[] Plane)
+    double BendCompliance, double Damping, double BreakStretch, double[] Gravity, double CollideRadius, double CollideFriction, IReadOnlyList<ConstraintShape> Shapes)
 {
     // Resolved against the table: the hidden link sets (first, count) and the user columns read and written (-1 none).
     public int StretchFirst { get; init; } = -1;
@@ -26,6 +27,8 @@ public sealed record PointSetConstraint(string Stretch, string Bend, int Iterati
 public static class PointSetConstraintCompilation
 {
     public const string Kind = "PointSetConstrain";
+    /// <summary>One Constraint Shape card in the same chain (§12); the particle stages have their own kind.</summary>
+    public const string ShapeKind = "PointSetConstraintShape";
     // The Point Attributes columns the card reads (InvMass, RestScale) and writes (Tension) when the scope declares them.
     public const string InvMassColumn = "InvMass", RestScaleColumn = "RestScale", TensionColumn = "Tension";
 
@@ -36,8 +39,26 @@ public static class PointSetConstraintCompilation
                 .SelectMany(node => new[] { Text(node, "stretchTopology"), Text(node, "bendTopology") }).Where(name => name.Length > 0)
             : [];
 
-    /// <summary>Reads and checks a Constrain Points card.</summary>
-    public static PointSetConstraint Read(GraphNodeSnapshot node, string pointSet)
+    /// <summary>Reads and checks Constraint Shape cards (either kind), in their order. <paramref name="constraint"/> names
+    /// the Constraint they belong to.</summary>
+    public static IReadOnlyList<ConstraintShape> ReadShapes(IReadOnlyList<GraphNodeSnapshot> cards, string constraint)
+    {
+        static double Number(GraphNodeSnapshot card, string id) =>
+            PointSetTable.EffectiveValue(card, id) is { ValueKind: JsonValueKind.Number } value ? value.GetDouble() : double.NaN;
+        static double[] Vector(GraphNodeSnapshot card, string id) => PointSetTable.EffectiveValue(card, id) is { ValueKind: JsonValueKind.Array } value
+            ? value.EnumerateArray().Select(lane => lane.ValueKind == JsonValueKind.Number ? lane.GetDouble() : double.NaN).ToArray() : [];
+        if (cards.Count > ConstraintShapes.Maximum)
+            throw new InvalidDataException(ConstraintShapes.TooMany($"'{cards[ConstraintShapes.Maximum].Name}'", constraint) + LimitRegistry.Cite("constraint-shapes"));
+        return cards.Select(card => ConstraintShapes.Compile(new ConstraintShapeSettings
+        {
+            Shape = Text(card, "shape"), Normal = Vector(card, "normal"), Offset = Number(card, "offset"), Center = Vector(card, "center"),
+            Radius = Number(card, "radius"), HalfSize = Vector(card, "halfSize"),
+            Inside = PointSetTable.EffectiveValue(card, "inside").ValueKind == JsonValueKind.True
+        }, $"'{card.Name}' of {constraint}")).ToArray();
+    }
+
+    /// <summary>Reads and checks a Constrain Points card and the Constraint Shape cards of its chain.</summary>
+    public static PointSetConstraint Read(GraphNodeSnapshot node, IReadOnlyList<GraphNodeSnapshot> shapes, string pointSet)
     {
         string Label(string what) => $"Point Set '{pointSet}' Constrain Points {what}";
         double Real(string id, string label, bool signed = false)
@@ -71,16 +92,11 @@ public static class PointSetConstraintCompilation
         if (damping > 1) throw new InvalidDataException(Label("Damping must be from 0 to 1."));
         var breakStretch = Real("breakStretch", "Break Stretch");
         if (breakStretch is > 0 and <= 1) throw new InvalidDataException(Label("Break Stretch is 0 (never break) or above 1."));
-        var plane = new double[4];
-        if (PointSetTable.EffectiveValue(node, "collidePlane").ValueKind == JsonValueKind.True)
-        {
-            var normal = Vector("planeNormal", "Plane normal");
-            var length = Math.Sqrt(normal.Sum(lane => lane * lane));
-            if (length == 0) throw new InvalidDataException(Label("Plane normal must be a finite, non-zero vector."));
-            plane = [normal[0], normal[1], normal[2], Real("planeOffset", "Plane offset", signed: true) * length];
-        }
+        var friction = Real("collideFriction", "Collide friction");
+        if (friction > 1) throw new InvalidDataException(Label("Collide friction must be from 0 to 1."));
         return new PointSetConstraint(stretch, bend, Whole("iterations", 32, "Iterations"), Whole("substeps", 8, "Substeps"),
-            Real("compliance", "Compliance"), Real("bendCompliance", "Bend Compliance"), damping, breakStretch, Vector("gravity", "Gravity"), plane);
+            Real("compliance", "Compliance"), Real("bendCompliance", "Bend Compliance"), damping, breakStretch, Vector("gravity", "Gravity"),
+            Real("collideRadius", "Collide radius"), friction, ReadShapes(shapes, $"Point Set '{pointSet}'"));
     }
 
     /// <summary>Finds the hidden link sets of set <paramref name="index"/>'s constraint and the columns it uses.</summary>
@@ -122,11 +138,16 @@ public static class PointSetConstraintCompilation
         };
     }
 
-    /// <summary>The table bytes after the sort (Core ConstrainedPoints::read): u8 0, or u8 1 and the settings.</summary>
-    public static void Write(BinaryWriter writer, PointSetConstraint? constraint)
+    /// <summary>The table bytes after the sort (Core readSuffix): u8 0, u8 1 and the settings (ConstrainedPoints::read), or
+    /// u8 2 and the shapes of the Constraint Solver whose first Stretch links the set is.</summary>
+    public static void Write(BinaryWriter writer, PointSetConstraint? constraint, IReadOnlyList<ConstraintShape>? solverShapes)
     {
-        writer.Write((byte)(constraint is null ? 0 : 1));
-        if (constraint is null) return;
+        writer.Write((byte)(constraint is not null ? 1 : solverShapes is { Count: > 0 } ? 2 : 0));
+        if (constraint is null)
+        {
+            if (solverShapes is { Count: > 0 }) WriteShapes(writer, solverShapes);
+            return;
+        }
         writer.Write((uint)constraint.StretchFirst);
         writer.Write((uint)constraint.StretchCount);
         writer.Write(constraint.BendCount == 0 ? uint.MaxValue : (uint)constraint.BendFirst);
@@ -135,10 +156,23 @@ public static class PointSetConstraintCompilation
         writer.Write((uint)constraint.Substeps);
         foreach (var value in new[] { constraint.Compliance, constraint.BendCompliance, constraint.Damping, constraint.BreakStretch }) writer.Write(value);
         foreach (var value in constraint.Gravity) writer.Write(value);
-        foreach (var value in constraint.Plane) writer.Write(value);
+        writer.Write(constraint.CollideRadius);
+        writer.Write(constraint.CollideFriction);
+        WriteShapes(writer, constraint.Shapes);
         writer.Write(constraint.InvMassColumn);
         writer.Write(constraint.RestScaleColumn);
         writer.Write(constraint.TensionColumn);
+    }
+
+    // Core readConstraintShapes.
+    private static void WriteShapes(BinaryWriter writer, IReadOnlyList<ConstraintShape> shapes)
+    {
+        writer.Write(shapes.Count);
+        foreach (var shape in shapes)
+        {
+            writer.Write(shape.Kind);
+            foreach (var lane in shape.Center.Concat(shape.Size)) writer.Write(lane);
+        }
     }
 
     private static string Text(GraphNodeSnapshot node, string id) =>

@@ -120,11 +120,13 @@ namespace LiberaFx.Unity
                 var c = new NativeGpuConstraints { structSize = (uint)sizeof(NativeGpuConstraints) };
                 NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_constraints(payload.Handle, index, ref c),
                     "libera_gpu_payload_constraints");
+                var shapes = new Vector4[c.shapeCount * 2];
+                for (var lane = 0; lane < shapes.Length * 4; ++lane) shapes[lane / 4][lane % 4] = c.shapes[lane];
                 metadata.constraints = new LiberaGpuConstraintMetadata
                 {
                     iterations = (int)c.iterations, substeps = (int)c.substeps, compliance = c.compliance,
                     bendCompliance = c.bendCompliance, damping = c.damping, breakStretch = c.breakStretch,
-                    plane = new Vector4(c.planeX, c.planeY, c.planeZ, c.planeW),
+                    collideRadius = c.collideRadius, collideFriction = c.collideFriction, shapes = shapes,
                     idOffset = (int)c.idOffset, prevOffset = (int)c.prevOffset, linkOffset = (int)c.linkOffset,
                     restOffset = (int)c.restOffset, invMassOffset = (int)c.invMassOffset,
                     restScaleOffset = c.restScaleOffset, tensionOffset = c.tensionOffset,

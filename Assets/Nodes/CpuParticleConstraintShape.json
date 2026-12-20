@@ -1,0 +1,39 @@
+{
+  "descriptionKey": "Constraint.Help.ShapeParticles",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000c3",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleConstraintShape",
+  "name": "Constraint Shape",
+  "displayNameKey": "Constraint.Node.Shape",
+  "group": "CPU Particles",
+  "groupNameKey": "Editor.NodeGroup.CpuParticles",
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "places": { "cpuStage": "usable" },
+  "inputPorts": [
+    { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" }
+  ],
+  "outputPorts": [
+    { "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }
+  ],
+  "parameters": [
+    { "id": "shape", "name": "Shape", "displayNameKey": "Constraint.Shape.Shape", "type": "string", "defaultValue": "plane",
+      "editor": { "kind": "choices", "choices": [
+        { "value": "plane", "name": "Plane", "displayNameKey": "Constraint.Shape.Plane" },
+        { "value": "sphere", "name": "Sphere", "displayNameKey": "Constraint.Shape.Sphere" },
+        { "value": "box", "name": "Box", "displayNameKey": "Constraint.Shape.Box" } ] } },
+    { "id": "normal", "name": "Normal", "displayNameKey": "Constraint.Shape.Normal", "type": "vector3", "defaultValue": [0, 1, 0],
+      "enabledWhen": { "parameter": "shape", "equals": "plane" } },
+    { "id": "offset", "name": "Offset", "displayNameKey": "Constraint.Shape.Offset", "type": "float", "defaultValue": 0,
+      "enabledWhen": { "parameter": "shape", "equals": "plane" } },
+    { "id": "center", "name": "Center", "displayNameKey": "Constraint.Shape.Center", "type": "vector3", "defaultValue": [0, 0, 0],
+      "enabledWhen": { "parameter": "shape", "equals": ["sphere", "box"] } },
+    { "id": "radius", "name": "Radius", "displayNameKey": "Constraint.Shape.Radius", "type": "float", "defaultValue": 0.5,
+      "enabledWhen": { "parameter": "shape", "equals": "sphere" } },
+    { "id": "halfSize", "name": "Half size", "displayNameKey": "Constraint.Shape.HalfSize", "type": "vector3", "defaultValue": [0.5, 0.5, 0.5],
+      "enabledWhen": { "parameter": "shape", "equals": "box" } },
+    { "id": "inside", "name": "Inside", "displayNameKey": "Constraint.Shape.Inside", "type": "bool", "defaultValue": false,
+      "enabledWhen": { "parameter": "shape", "equals": ["sphere", "box"] } }
+  ]
+}

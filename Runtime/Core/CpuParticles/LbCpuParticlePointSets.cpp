@@ -128,12 +128,14 @@ auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& 
         if (!source.rule) return false;
     }
     if (!readSort(cursor, left, source)) return false;
-    // #193 after the sort: u8 0, or u8 1 and the Constrain Points settings (ConstrainedPoints::read).
-    if (left < 1 || *cursor > 1) return false;
-    const auto constrained = *cursor == 1;
+    // #193 after the sort: u8 0, u8 1 and the Constrain Points settings (ConstrainedPoints::read), or u8 2 and the shapes of
+    // the Constraint Solver whose first Stretch links this set is (readConstraintShapes).
+    if (left < 1 || *cursor > 2) return false;
+    const auto constrained = *cursor;
     ++cursor;
     --left;
-    if (!constrained) return true;
+    if (constrained == 0) return true;
+    if (constrained == 2) return readConstraintShapes(cursor, left, source.solverShapes);
     source.constrained = std::make_unique<ConstrainedPoints>();
     return source.constrained->read(cursor, left);
 }

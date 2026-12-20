@@ -5,85 +5,12 @@
 namespace liberafx::collide_node_detail
 {
 // The same steps, in the same order, as GpuCollideLowering.cs, so CPU and GPU particles bounce alike.
-constexpr auto kLbCollideEpsilon = 1e-6f;
-
-auto add(CollideFloat3 a, CollideFloat3 b) noexcept -> CollideFloat3 { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-auto sub(CollideFloat3 a, CollideFloat3 b) noexcept -> CollideFloat3 { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-auto scale(CollideFloat3 a, float s) noexcept -> CollideFloat3 { return {a.x * s, a.y * s, a.z * s}; }
-auto dot(CollideFloat3 a, CollideFloat3 b) noexcept -> float { return a.x * b.x + a.y * b.y + a.z * b.z; }
-auto length(CollideFloat3 a) noexcept -> float { return std::sqrt(dot(a, a)); }
 auto saturate(float value) noexcept -> float { return value < 0 ? 0 : (value > 1 ? 1 : value); }
-auto signOf(float value) noexcept -> float { return value < 0 ? -1.0f : 1.0f; }
-
-// The unit direction of a, or straight up when a is (nearly) zero.
-auto direction(CollideFloat3 a) noexcept -> CollideFloat3
-{
-    const auto size = length(a);
-    return size > kLbCollideEpsilon ? scale(a, 1.0f / (size > kLbCollideEpsilon ? size : kLbCollideEpsilon)) : CollideFloat3{0, 1, 0};
-}
-
-// The nearest face of a box (half size h) to a point local inside it: its outward normal and the distance to it.
-auto nearestFace(CollideFloat3 local, CollideFloat3 h, CollideFloat3& normal) noexcept -> float
-{
-    const auto ax = h.x - std::fabs(local.x);
-    const auto ay = h.y - std::fabs(local.y);
-    const auto az = h.z - std::fabs(local.z);
-    const auto least = std::fmin(ax, std::fmin(ay, az));
-    if (!(least < ax))
-    {
-        normal = {signOf(local.x), 0, 0};
-    }
-    else if (!(least < ay))
-    {
-        normal = {0, signOf(local.y), 0};
-    }
-    else
-    {
-        normal = {0, 0, signOf(local.z)};
-    }
-    return least;
-}
 
 auto collideShape(CollideShape shape, bool inside, CollideFloat3 position, CollideFloat3 velocity, CollideFloat3 settings,
     CollideFloat3 center, CollideFloat3 size) noexcept -> CollideResult
 {
-    // normal points away from the solid side; distance is the particle centre's distance from the surface along it.
-    auto normal = CollideFloat3{0, 1, 0};
-    auto distance = 0.0f;
-    const auto local = sub(position, center);
-    if (shape == CollideShape::Plane)
-    {
-        normal = direction(size);
-        distance = dot(local, normal);
-    }
-    else if (shape == CollideShape::Sphere)
-    {
-        const auto away = direction(local);
-        const auto reach = length(local);
-        normal = inside ? scale(away, -1) : away;
-        distance = inside ? size.x - reach : reach - size.x;
-    }
-    else
-    {
-        const auto h = CollideFloat3{std::fmax(size.x, 0.0f), std::fmax(size.y, 0.0f), std::fmax(size.z, 0.0f)};
-        auto face = CollideFloat3{};
-        const auto toFace = nearestFace(local, h, face);
-        if (inside)
-        {
-            normal = scale(face, -1);
-            distance = toFace;
-        }
-        else
-        {
-            const auto clamped = CollideFloat3{std::fmax(std::fmin(local.x, h.x), -h.x), std::fmax(std::fmin(local.y, h.y), -h.y),
-                std::fmax(std::fmin(local.z, h.z), -h.z)};
-            const auto outside = sub(local, clamped);
-            const auto gap = length(outside);
-            const auto isOutside = gap > kLbCollideEpsilon;
-            normal = isOutside ? scale(outside, 1.0f / (gap > kLbCollideEpsilon ? gap : kLbCollideEpsilon)) : face;
-            distance = isOutside ? gap : -toFace;
-        }
-    }
+    const auto [normal, distance] = collideContact(shape, inside, position, center, size);
     const auto radius = std::fmax(settings.x, 0.0f);
     const auto bounce = std::fmax(settings.y, 0.0f);
     const auto friction = saturate(settings.z);

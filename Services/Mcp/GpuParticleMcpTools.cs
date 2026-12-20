@@ -110,7 +110,10 @@ public sealed class GpuParticleMcpTools
             attributes = $"Optional Float attributes: {GpuConstraints.RestScaleAttribute} (read; a link's rest length × the mean of its ends' RestScale) and " +
                 $"{GpuConstraints.TensionAttribute} (written after each step: the largest |length / rest - 1| over the particle's live links, 0 without one).",
             bend = "bendTopology links with bendCompliance (e.g. a Custom Topology joining particles two apart); a pair in both topologies is a Stretch link.",
-            collidePlane = "collidePlane true keeps linked particles on the positive side of the plane dot(planeNormal, x) >= planeOffset (normal normalised, offset in metres), projected in every iteration.",
+            shapes = $"shapes: Constraint Shapes, at most {ConstraintShapes.Maximum}, that hold linked particles in every iteration, in their order: " +
+                "{ shape: \"plane\", normal, offset }, { shape: \"sphere\", center, radius, inside } or { shape: \"box\", center, halfSize, inside } (metres; inside true keeps particles in it). " +
+                "collideRadius (>= 0, metres kept from every surface) and collideFriction (0-1, the share of its sliding a resting particle loses a step) count for all of them.",
+            shapeSettings = new ConstraintShapeSettings(),
             breaking = "breakStretch 0 never breaks; > 1 breaks a link for good when its length exceeds rest × breakStretch.",
             velocity = "After the solve every bound particle gets velocity = (position - position before Update) / dt × (1 - damping).",
             limits = "iterations 1-32, substeps 1-8, compliance and bendCompliance >= 0, damping 0-1, at most 8 links per particle (more are dropped, the lowest partner ids kept). Attributes starting with __Constraint are reserved.",

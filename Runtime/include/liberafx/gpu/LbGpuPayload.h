@@ -105,7 +105,12 @@ inline constexpr std::uint32_t kLbNoConstraintOffset = 0xffffffffu;
 struct Constraints final {
     std::uint32_t iterations = 8, substeps = 1;
     float compliance = 0, bendCompliance = 0.001f, damping = 0.01f, breakStretch = 0;
-    std::array<float, 4> plane{}; // unit normal xyz, offset (metres) w; all zero without a Collide Plane
+    // For all shapes: the metres a particle keeps from a surface, and the share of its sliding a substep takes.
+    float collideRadius = 0, collideFriction = 0;
+    // Constraint Shapes, eight floats each, as GpuConstraint.lsl reads them: center and kind (0 Plane, 1 Sphere, 2 Box;
+    // + 4 inside), then the size and 0.
+    std::uint32_t shapeCount = 0;
+    std::array<float, 64> shapes{};
     std::uint32_t idOffset = 0, prevOffset = 0, linkOffset = 0, restOffset = 0, invMassOffset = 0;
     std::uint32_t restScaleOffset = kLbNoConstraintOffset, tensionOffset = kLbNoConstraintOffset;
     std::uint32_t scratchFloat4PerParticle = 5, linkWordsPerParticle = 9;

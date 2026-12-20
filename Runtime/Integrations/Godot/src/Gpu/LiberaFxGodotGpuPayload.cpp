@@ -166,7 +166,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
         const auto& c = *program.constraints;
         out.constraints = GpuConstraintConfig{true, c.iterations, c.substeps, c.compliance, c.bendCompliance, c.damping,
             c.breakStretch, c.idOffset, c.prevOffset, c.restOffset, c.invMassOffset, c.linkOffset, c.restScaleOffset,
-            c.tensionOffset, c.plane};
+            c.tensionOffset, c.collideRadius, c.collideFriction, {c.shapes.begin(), c.shapes.begin() + c.shapeCount * 8}};
     }
     out.model = renderer.kind == payload::RendererKind::Model;
     out.metaball = renderer.kind == payload::RendererKind::Metaball;

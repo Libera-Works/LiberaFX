@@ -10,7 +10,7 @@ namespace LiberaFx.Tests;
 
 // Constraint domain for CPU particles (#108, #193; docs/design/constraint-domain.md): the Constraint Solver's compile
 // rules (links from a ◆ topology of the particle) and channel layout, then compiled packages run in the native CPU
-// runtime (rope length, pin, break, Collide Plane, Tension, determinism, the two samples). Runtime/tests/ConstraintTests.cpp runs the fixtures written by
+// runtime (rope length, pin, break, Constraint Shapes, Tension, determinism, the two samples). Runtime/tests/ConstraintTests.cpp runs the fixtures written by
 // `--constraint-fixtures <dir>` in ctest.
 public static class ConstraintTests
 {
@@ -81,7 +81,23 @@ public static class ConstraintTests
         Reject(EditSolver(Rope(), ("stretchTopology", "string", "Nowhere")), "there is no topology");
         Reject(EditSolver(Rope(), ("bendTopology", "string", RopeTopology)), "both Stretch and Bend");
         Reject(Rope(rule: TopologyLayer.TrailKind), "joins no particle pairs");
-        Reject(EditSolver(Rope(), ("collidePlane", "bool", true), ("planeNormal", "vector3", new[] { 0d, 0, 0 })), "Plane normal");
+        Reject(WithShapes(Rope(), Shape("plane", ("normal", "vector3", new[] { 0d, 0, 0 }))), "Normal must not be zero");
+        Reject(WithShapes(Rope(), Shape("sphere", ("radius", "float", -1d))), "Radius must be 0 or more");
+        Reject(WithShapes(Rope(), Shape("cone")), "Shape must be plane, sphere or box");
+        // Eight shapes compile; the ninth is refused with the limit and its card.
+        var full = Enumerable.Range(0, 9).Select(index => Shape("plane") with { Name = $"Floor {index + 1}" }).ToArray();
+        SpawnableGroupPackage.Compile(WithShapes(Rope(), full[..8]));
+        Reject(WithShapes(Rope(), full), "'Floor 9': a Constraint has at most 8 shapes");
+        Reject(EditSolver(Rope(), ("collideRadius", "float", -1d)), "Collide radius");
+        Reject(EditSolver(Rope(), ("collideFriction", "float", 1.5)), "Collide friction");
+        // A shape needs a solver, the Update stage and a place in its chain.
+        Reject(EditStage(Rope(), "CpuParticleSpawn", stage => stage with { Nodes = [.. stage.Nodes, Shape("plane")] }), "Move it into the Update chain");
+        Reject(EditStage(Rope(), "CpuParticleUpdate", stage => stage with { Nodes = [.. stage.Nodes, Shape("plane")] }), "into the Update chain");
+        Reject(EditStage(WithShapes(Rope(), Shape("plane")), "CpuParticleUpdate", stage =>
+        {
+            var solver = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
+            return stage with { Nodes = [.. stage.Nodes.Where(node => node.Id != solver.Id)], Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != solver.Id)] };
+        }), "belongs to a Constraint Solver");
         Reject(EditSolver(Rope(), ("iterations", "int", 0)), "Iterations");
         Reject(EditSolver(Rope(), ("substeps", "int", 9)), "Substeps");
         Reject(EditSolver(Rope(), ("damping", "float", 1.5)), "Damping");
@@ -163,10 +179,19 @@ public static class ConstraintTests
         Require(zero.All(item => item.Value.SequenceEqual(negative[item.Key])), "A negative RestScale counts as 0.");
         var one = native.Run(WithRestScale(Rope(), 1), 60)[^1];
         Require(native.Run(Rope(), 60)[^1].All(item => item.Value.SequenceEqual(one[item.Key])), "RestScale 1 is the default.");
-        // Collide Plane inside the iterations: the swinging rope never passes below the plane 0.4 m down.
-        var floor = native.Run(Rope(plane: -.4), 120);
-        Require(floor.All(frame => frame.Values.All(position => position[1] >= -.4 - 1e-4)), "Collide Plane keeps the linked particles above it.");
+        // Constraint Shapes inside the iterations: the swinging rope never passes below the plane 0.4 m down.
+        var floor = native.Run(WithShapes(Rope(), Shape("plane", ("offset", "float", -.4))), 120);
+        Require(floor.All(frame => frame.Values.All(position => position[1] >= -.4 - 1e-4)), "A Plane shape keeps the linked particles above it.");
         Require(floor[^1].Values.Any(position => position[1] < -.39), "The rope rests on the plane.");
+        // A ball and a box in its way, with a Collide radius: all but the pin stay that far out of both.
+        double[] ball = [.2, -.45, 0], box = [0, -.8, 0], half = [.5, .1, .5];
+        var blocked = native.Run(WithShapes(EditSolver(Rope(), ("collideRadius", "float", .05), ("collideFriction", "float", .4)),
+            Shape("sphere", ("center", "vector3", ball), ("radius", "float", .2)), Shape("box", ("center", "vector3", box), ("halfSize", "vector3", half))), 120);
+        Require(blocked.Skip(1).All(frame => frame.Values.All(position => BoxGap(position, box, half) > .05 - 1e-4)), "The rope stays out of the box.");
+        Require(blocked[^1].Values.All(position => Distance(position, ball) > .25 - 5e-3), "The rope stays out of the ball.");
+        // Inside: a room the rope cannot leave.
+        var room = native.Run(WithShapes(Rope(), Shape("box", ("center", "vector3", new[] { 0d, 0, 0 }), ("halfSize", "vector3", new[] { 2d, .3, 2 }), ("inside", "bool", true))), 120);
+        Require(room.All(frame => frame.Values.All(position => position[1] >= -.3 - 1e-4)) && room[^1].Values.Any(position => position[1] < -.29), "The rope stays in the room and rests on its floor.");
         // The samples run: finite positions, and their pins hold.
         foreach (var (name, count, pinned) in new[] { ("CpuConstraintRope", 24, 1), ("CpuConstraintCloth", 140, 14) })
         {
@@ -353,7 +378,7 @@ public static class ConstraintTests
     /// the first pinned (InvMass = min(index, 1)); gravity scaled by InvMass; a Chain solver after the Update output.
     /// <paramref name="spread"/> launches particle k at k × spread m/s along +X.
     /// </summary>
-    internal static GraphSnapshot Rope(double breakStretch = 0, double spread = 0, double? plane = null, GraphNodeKind? rule = null)
+    internal static GraphSnapshot Rope(double breakStretch = 0, double spread = 0, GraphNodeKind? rule = null)
     {
         var entry = Node("CpuParticleStageEvent");
         var input = Node("CpuParticleAttributesInput");
@@ -385,8 +410,7 @@ public static class ConstraintTests
         var motion = Node("CpuParticleIntegrateMotion");
         var update = Node("CpuParticleAttributesOutput");
         var solver = Node(CpuParticleCompilation.ConstraintSolverKind, ("stretchTopology", "string", RopeTopology),
-            ("iterations", "int", 32), ("substeps", "int", 2), ("breakStretch", "float", breakStretch),
-            ("collidePlane", "bool", plane is not null), ("planeNormal", "vector3", new[] { 0d, 1, 0 }), ("planeOffset", "float", plane ?? 0));
+            ("iterations", "int", 32), ("substeps", "int", 2), ("breakStretch", "float", breakStretch));
         var updateGraph = new GraphSnapshot([tick, attributes, mass, gravity, motion, update, solver],
         [
             new(tick.Id, update.Id, "signal", "then"),
@@ -448,6 +472,27 @@ public static class ConstraintTests
                 Parameters = [.. (node.Parameters ?? []).Where(p => values.All(v => v.Id != p.Id)), .. values.Select(v => Parameter(v.Id, v.Type, v.Value))]
             }).ToArray()
         });
+
+    private static GraphNodeSnapshot Shape(string shape, params (string Id, string Type, object Value)[] values) =>
+        Node("CpuParticleConstraintShape", [("shape", "string", shape), .. values]);
+
+    // The shapes in this order between the Update output and the solver.
+    private static GraphSnapshot WithShapes(GraphSnapshot graph, params GraphNodeSnapshot[] shapes) =>
+        EditStage(graph, "CpuParticleUpdate", stage =>
+        {
+            var solver = Single(stage, CpuParticleCompilation.ConstraintSolverKind);
+            var arriving = stage.Connections.Single(edge => edge.TargetNodeId == solver.Id);
+            var chain = shapes.Append(solver).ToArray();
+            return stage with
+            {
+                Nodes = [.. stage.Nodes, .. shapes],
+                Connections = [.. stage.Connections.Where(edge => edge != arriving), arriving with { TargetNodeId = chain[0].Id },
+                    .. chain.Skip(1).Select((node, index) => new GraphConnectionSnapshot(chain[index].Id, node.Id, "signal", "then"))]
+            };
+        });
+
+    private static double BoxGap(double[] position, double[] center, double[] half) =>
+        Math.Sqrt(Enumerable.Range(0, 3).Sum(axis => Math.Pow(Math.Max(Math.Abs(position[axis] - center[axis]) - half[axis], 0), 2)));
 
     private static GraphSnapshot EditStage(GraphSnapshot graph, string stageName, Func<GraphSnapshot, GraphSnapshot> edit)
     {

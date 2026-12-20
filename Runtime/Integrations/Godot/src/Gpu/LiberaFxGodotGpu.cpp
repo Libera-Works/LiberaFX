@@ -366,7 +366,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                     if (topologies == Result::Ok && emitter.constraints.enabled)
                         topologies = setupConstraints(*impl_->device, impl_->constraintPipelines, emitter.particles,
-                            emitter.customStorage, emitter.capacity, emitter.constraintSolver, error);
+                            emitter.customStorage, emitter.capacity, emitter.constraints.shapes, emitter.constraintSolver, error);
                     if (topologies == Result::Ok)
                         topologies = setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
                             emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);

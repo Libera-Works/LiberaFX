@@ -36,8 +36,11 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     SHADER_PARAMETER(float, LiberaGpuConstraintDamping)
     SHADER_PARAMETER(float, LiberaGpuConstraintBreakStretch)
     SHADER_PARAMETER(float, LiberaGpuConstraintRelaxation)
+    SHADER_PARAMETER(uint32, LiberaGpuConstraintShapeCount)
+    SHADER_PARAMETER(float, LiberaGpuConstraintCollideRadius)
+    SHADER_PARAMETER(float, LiberaGpuConstraintCollideFriction)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved0)
-    SHADER_PARAMETER(FVector4f, LiberaGpuConstraintPlane)
+    SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved1)
 END_SHADER_PARAMETER_STRUCT()
 
 #define LIBERA_GPU_CONSTRAINT_KERNEL(ClassName, Entry) \
@@ -71,7 +74,8 @@ uint32 LiberaGpuConstraintSpawnTotal(uint32 previousTotal, uint32 spawnStart, ui
     return total;
 }
 
-FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, TRefCountPtr<FRDGPooledBuffer>& links, uint32 capacity)
+FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, const FLiberaGpuConstraints& constraints,
+    TRefCountPtr<FRDGPooledBuffer>& links, uint32 capacity)
 {
     auto buffers = FLiberaGpuConstraintBuffers{};
     buffers.Scratch = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), FMath::Max(5u * capacity, 5u)),
@@ -90,6 +94,8 @@ FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph,
     AddClearUAVPass(graph, graph.CreateUAV(buffers.EmptyPoints), 0u);
     buffers.EmptyWords = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2), TEXT("LiberaGpu.ConstraintNoSegments"));
     AddClearUAVPass(graph, graph.CreateUAV(buffers.EmptyWords), 0u);
+    if (constraints.Shapes.Num() > 0)
+        buffers.Shapes = CreateStructuredBuffer(graph, TEXT("LiberaGpu.ConstraintShapes"), constraints.Shapes);
     return buffers;
 }
 
@@ -128,8 +134,11 @@ static FLiberaGpuConstraintParameters* ConstraintParameters(FRDGBuilder& graph, 
     parameters->LiberaGpuConstraintDamping = c.Damping;
     parameters->LiberaGpuConstraintBreakStretch = c.BreakStretch;
     parameters->LiberaGpuConstraintRelaxation = 1.5f; // GpuConstraints.Relaxation
+    parameters->LiberaGpuConstraintShapeCount = uint32(c.Shapes.Num() / 2);
+    parameters->LiberaGpuConstraintCollideRadius = c.CollideRadius;
+    parameters->LiberaGpuConstraintCollideFriction = c.CollideFriction;
     parameters->LiberaGpuConstraintReserved0 = 0;
-    parameters->LiberaGpuConstraintPlane = c.Plane;
+    parameters->LiberaGpuConstraintReserved1 = 0;
     return parameters;
 }
 
@@ -155,9 +164,11 @@ void AddLiberaGpuConstraintSolvePasses(FRDGBuilder& graph, const FLiberaGpuConst
     auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
     TShaderMapRef<FLiberaGpuConstraintSolveCS> solve(shaderMap);
     for (auto pass = 0u; pass < passes; ++pass)
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.ConstraintSolve.%u", profileName, pass), solve,
-            ConstraintParameters(graph, constraints, particles, customData, buffers, capacity, customStride, spawnTotal, deltaTime, pass),
-            groups);
+    {
+        auto parameters = ConstraintParameters(graph, constraints, particles, customData, buffers, capacity, customStride, spawnTotal, deltaTime, pass);
+        if (buffers.Shapes) parameters->LiberaGpuConstraintTopologyPoints = graph.CreateSRV(buffers.Shapes);
+        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.ConstraintSolve.%u", profileName, pass), solve, parameters, groups);
+    }
     TShaderMapRef<FLiberaGpuConstraintFinishCS> finish(shaderMap);
     FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.ConstraintFinish", profileName), finish,
         ConstraintParameters(graph, constraints, particles, customData, buffers, capacity, customStride, spawnTotal, deltaTime, passes),

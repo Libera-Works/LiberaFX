@@ -1474,6 +1474,10 @@
         {
           "from": "gpu-constraint/gpu-constraint-rules.lfxp",
           "to": "gpu-constraint-rules.lfxp"
+        },
+        {
+          "from": "gpu-constraint/gpu-constraint-ball.lfxp",
+          "to": "gpu-constraint-ball.lfxp"
         }
       ],
       "repoFiles": [],

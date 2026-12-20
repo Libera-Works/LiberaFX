@@ -40,11 +40,13 @@ namespace LiberaFx.Unity
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    internal struct NativeGpuConstraints
+    internal unsafe struct NativeGpuConstraints
     {
         public uint structSize, iterations, substeps;
         public float compliance, bendCompliance, damping, breakStretch;
-        public float planeX, planeY, planeZ, planeW; // #193 Collide Plane (unit normal, offset in metres; zero = off)
+        public float collideRadius, collideFriction;
+        public uint shapeCount;
+        public fixed float shapes[64]; // #193 Constraint Shapes, eight floats each
         public uint idOffset, prevOffset, linkOffset, restOffset, invMassOffset, restScaleOffset, tensionOffset;
         public uint scratchFloat4PerParticle, linkWordsPerParticle;
     }
@@ -443,7 +445,7 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (layoutChecked) return;
-            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(368); Check<NativeGpuConstraints>(80);
+            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(368); Check<NativeGpuConstraints>(332);
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
             Check<NativeGpuTopologyInfo>(384); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);

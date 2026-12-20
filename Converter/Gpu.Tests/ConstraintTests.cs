@@ -17,8 +17,15 @@ internal static partial class Program
         Check(GpuCompiler.Validate(rope).Count == 0, "The rope sample validates.");
         Reject(rope with { Constraints = rope.Constraints! with { StretchTopology = " " } }, "ConstraintLinks");
         Reject(rope with { Constraints = rope.Constraints! with { BendTopology = GpuConstraintSamples.Links } }, "ConstraintBendTopology");
-        Reject(rope with { Constraints = rope.Constraints! with { CollidePlane = true, PlaneNormal = [0, 0, 0] } }, "ConstraintPlane");
-        Reject(rope with { Constraints = rope.Constraints! with { CollidePlane = true, PlaneOffset = double.NaN } }, "ConstraintPlane");
+        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [new() { Normal = [0, 0, 0] }] } }, "ConstraintShape");
+        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [new() { Offset = double.NaN }] } }, "ConstraintShape");
+        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [new() { Shape = "cone" }] } }, "ConstraintShape");
+        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [new() { Shape = "sphere", Radius = -1 }] } }, "ConstraintShape");
+        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [.. Enumerable.Repeat(new ConstraintShapeSettings(), 9)] } }, "ConstraintShapes");
+        Check(GpuCompiler.Validate(rope with { Constraints = rope.Constraints! with { Shapes = [.. Enumerable.Repeat(new ConstraintShapeSettings(), 8)] } }).Count == 0,
+            "Eight shapes are allowed.");
+        Reject(rope with { Constraints = rope.Constraints! with { CollideRadius = -0.1 } }, "ConstraintCollideRadius");
+        Reject(rope with { Constraints = rope.Constraints! with { CollideFriction = 1.1 } }, "ConstraintCollideFriction");
         Reject(rope with { Attributes = [.. rope.Attributes, new(GpuConstraints.TensionAttribute, GpuType.Float3)] }, "ConstraintAttribute");
         Reject(rope with { Constraints = rope.Constraints! with { Iterations = 0 } }, "ConstraintIterations");
         Reject(rope with { Constraints = rope.Constraints! with { Iterations = 33 } }, "ConstraintIterations");
@@ -44,14 +51,21 @@ internal static partial class Program
             new[] { metadata.IdOffset, metadata.InvMassOffset, metadata.PrevOffset, metadata.RestOffset, metadata.LinkOffset }.Distinct().Count() == 5,
             "Solver words are distinct and inside the custom stride.");
         Check(metadata is { StretchTopology: GpuConstraintSamples.Links, BendTopology: "", Iterations: 16, Substeps: 1, ScratchFloat4PerParticle: 5,
-            RestScaleOffset: -1, TensionOffset: -1 } && metadata.Plane.All(v => v == 0), "Metadata carries the settings.");
-        var withPlane = GpuCompiler.Compile(rope with
+            RestScaleOffset: -1, TensionOffset: -1 } && metadata.Shapes.Length == 0, "Metadata carries the settings.");
+        var withShapes = GpuCompiler.Compile(rope with
         {
             Attributes = [.. rope.Attributes, new(GpuConstraints.TensionAttribute, GpuType.Float), new(GpuConstraints.RestScaleAttribute, GpuType.Float)],
-            Constraints = rope.Constraints! with { CollidePlane = true, PlaneNormal = [0, 2, 0], PlaneOffset = -0.5 }
+            Constraints = rope.Constraints! with
+            {
+                Substeps = 2, CollideRadius = 0.1, CollideFriction = 0.75,
+                Shapes = [new() { Normal = [0, 2, 0], Offset = -0.5 }, new() { Shape = "sphere", Center = [1, 2, 3], Radius = 4, Inside = true },
+                    new() { Shape = "box", Center = [1, 2, 3], HalfSize = [4, 5, -6] }]
+            }
         }).Constraints!;
-        Check(withPlane.Plane.SequenceEqual([0, 1, 0, -0.5]) && withPlane.TensionOffset >= 0 && withPlane.RestScaleOffset >= 0,
-            "The plane normal is normalised; Tension and RestScale attributes are found.");
+        Check(withShapes.Shapes[0].SequenceEqual([0, -0.5, 0, 0, 0, 1, 0, 0]) && withShapes.Shapes[1].SequenceEqual([1, 2, 3, 5, 4, 0, 0, 0]) &&
+            withShapes.Shapes[2].SequenceEqual([1, 2, 3, 2, 4, 5, 0, 0]) && withShapes.CollideRadius == 0.1 &&
+            Math.Abs(withShapes.CollideFriction - 0.5) < 1e-12 && withShapes.TensionOffset >= 0 && withShapes.RestScaleOffset >= 0,
+            "Shapes are written as the kernel reads them, the friction as a substep's share; Tension and RestScale attributes are found.");
         // A declared RestScale that Spawn does not write starts at 1, like InvMass (a zeroed word would shrink the links to 0).
         AttributeWrite[] RestScaleWrites(GpuProgram program) => [.. GpuConstraints.Lower(program).Kernels.SelectMany(kernel => kernel.Writes)
             .Where(write => write.Attribute == GpuConstraints.RestScaleAttribute)];
@@ -127,12 +141,19 @@ internal static partial class Program
         Console.WriteLine($"  soft rope end y: 8 iterations {sag8}, 32 iterations {sag32}");
         Check(MathF.Abs(sag8 - sag32) < 0.02f * MathF.Abs(sag32), $"A soft rope's sag does not depend on the iteration count ({sag8} vs {sag32}).");
 
-        // A Collide Plane holds the linked particles (the pins never move).
+        // A Plane shape holds the linked particles (the pins never move).
         var floored = new ConstraintTwin(GpuConstraintSamples.CreateRope(strand: 8, strands: 1) is var f
-            ? f with { Constraints = f.Constraints! with { CollidePlane = true, PlaneNormal = [0, 1, 0], PlaneOffset = -0.3 } } : f, ConstraintTwin.Chain);
+            ? f with { Constraints = f.Constraints! with { Shapes = [new() { Offset = -0.3 }] } } : f, ConstraintTwin.Chain);
         floored.Run(180, 1f / 60);
         Check(Enumerable.Range(1, 7).All(i => floored.Position(i).Y >= -0.3f - 1e-4f) && floored.Position(7).Y < -0.29f,
             $"The rope lies on the plane (end y {floored.Position(7).Y}).");
+        // A ball holds the rope its radius and the Collide radius out (the engine fixture gpu-constraint-ball).
+        var draped = new ConstraintTwin(GpuConstraintSamples.CreateBall(), ConstraintTwin.Chain);
+        draped.Run(120, 1f / 60);
+        var gaps = Enumerable.Range(1, 7).Select(i => (draped.Position(i) - new Vector3(0.2f, -0.3f, 0)).Length() - 0.17f).ToArray();
+        Console.WriteLine($"  rope over a ball: nearest {gaps.Min()}, end {draped.Position(7)}");
+        Check(gaps.Min() is > -1e-3f and < 1e-2f, $"The rope lies on the ball (nearest {gaps.Min()}).");
+        Check(Enumerable.Range(0, 7).All(i => MathF.Abs((draped.Position(i) - draped.Position(i + 1)).Length() - 0.1f) < 0.008f), "Its links keep their length within 8%.");
 
         // Break: links appear in step 2 (the topology of step 1) and capture their rest length (0.1); the push from
         // step 3 stretches them past 1.5 x rest.
@@ -444,6 +465,46 @@ internal static partial class Program
             return degree;
         }
 
+        // GpuConstraint.lsl LiberaConstraintContact: the normal away from the solid side and the distance along it.
+        private static (Vector3 Normal, float Distance) Contact(double[] shape, Vector3 position)
+        {
+            var size = new Vector3((float)shape[4], (float)shape[5], (float)shape[6]);
+            var local = position - new Vector3((float)shape[0], (float)shape[1], (float)shape[2]);
+            static Vector3 Direction(Vector3 a) => a.Length() > 1e-6f ? a / a.Length() : Vector3.UnitY;
+            var inside = ((int)shape[3] & 4) != 0;
+            switch ((int)shape[3] & 3)
+            {
+                case 0:
+                    return (Direction(size), Vector3.Dot(local, Direction(size)));
+                case 1:
+                    return inside ? (-Direction(local), size.X - local.Length()) : (Direction(local), local.Length() - size.X);
+            }
+            var room = size - Vector3.Abs(local);
+            var least = MathF.Min(room.X, MathF.Min(room.Y, room.Z));
+            static float Sign(float v) => v < 0 ? -1 : 1;
+            var face = room.X <= least ? new Vector3(Sign(local.X), 0, 0) : room.Y <= least ? new(0, Sign(local.Y), 0) : new(0, 0, Sign(local.Z));
+            if (inside) return (-face, least);
+            var outside = local - Vector3.Clamp(local, -size, size);
+            return outside.Length() > 1e-6f ? (outside / outside.Length(), outside.Length()) : (face, -least);
+        }
+
+        private Vector3 PushOut(Vector3 x)
+        {
+            foreach (var shape in constraint!.Shapes)
+                if (Contact(shape, x) is var contact && contact.Distance < (float)constraint.CollideRadius)
+                    x += contact.Normal * ((float)constraint.CollideRadius - contact.Distance);
+            return x;
+        }
+
+        private Vector3 Rub(Vector3 start, Vector3 x)
+        {
+            var touching = constraint!.Shapes.Select(shape => Contact(shape, x)).Where(contact => contact.Distance < (float)constraint.CollideRadius + 1e-4f).ToArray();
+            if (touching.Length == 0) return x;
+            var normal = touching[^1].Normal;
+            var moved = x - start;
+            return PushOut(x - (moved - normal * Vector3.Dot(moved, normal)) * (float)constraint.CollideFriction);
+        }
+
         // GpuConstraint.lsl SolveMain: one Jacobi XPBD iteration with per-link multipliers (rows 2-3) and the
         // substep start (row 4; w = 1 when the particle has a live link this step).
         private void Solve(int i, uint pass, float dt)
@@ -513,10 +574,9 @@ internal static partial class Program
             if (!Finite(result)) result = xi;
             else if (solving && linked && wi > 0)
             {
-                var plane = new Vector4((float)c.Plane[0], (float)c.Plane[1], (float)c.Plane[2], (float)c.Plane[3]);
-                var normal = Xyz(plane);
-                var depth = Vector3.Dot(normal, result) - plane.W;
-                if (Vector3.Dot(normal, normal) > 0 && depth < 0) result -= normal * depth;
+                result = PushOut(result);
+                if (lastIteration && c.CollideFriction > 0) result = Rub(Xyz(startRow), result);
+                if (!Finite(result)) result = xi;
             }
             var advance = lastIteration && !lastPass;
             if (advance)

@@ -186,6 +186,21 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         return found;
     }
 
+    // #193: the Constraint Shape cards between a Point Set Output and its source, from the source on.
+    public static IReadOnlyList<GraphNodeSnapshot> ConstraintShapeCards(GraphSnapshot graph, Guid outputId)
+    {
+        var found = new List<GraphNodeSnapshot>();
+        var edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == outputId && item.TargetPortId == "model");
+        for (var hops = 0; edge is not null && hops < 64; hops++)
+        {
+            var node = graph.Nodes.FirstOrDefault(item => item.Id == edge.SourceNodeId);
+            if (node is null) break;
+            if (node.Kind.Value == PointSetConstraintCompilation.ShapeKind) found.Insert(0, node);
+            edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
+        }
+        return found;
+    }
+
     // #183: the Sort Points card between a Point Set Output and its source, or null.
     public static PointSetSortOrder? SortOrder(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Sort;
 
@@ -217,9 +232,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     throw new InvalidDataException($"'{node.Name}': a Point Set has one Point Attributes card; put everything in one graph.");
                 attributes = node;
             }
-            else if (node.Kind.Value == PointSetConstraintCompilation.Kind)
+            else if (node.Kind.Value is PointSetConstraintCompilation.Kind or PointSetConstraintCompilation.ShapeKind)
             {
-                // #193: read by Constrain(); it changes positions only, after everything else.
+                // #193: read by Constrain() and ConstraintShapeCards(); it changes positions only, after everything else.
             }
             else return (node, weighting, attributes, sort);
             edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
@@ -543,14 +558,20 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         // #193 Constrain Points: the card's settings, checked against the set's source, then its link sets and columns.
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
         {
-            if (Constrain(graph, output.Id) is not { } card) continue;
+            var shapes = ConstraintShapeCards(graph, output.Id);
             var name = Text(output).Trim();
+            if (Constrain(graph, output.Id) is not { } card)
+            {
+                if (shapes.Count > 0)
+                    throw new InvalidDataException($"'{shapes[0].Name}' of Point Set '{name}' belongs to a Constraint. Put Constrain Points into the same chain, or remove the shape.");
+                continue;
+            }
             var index = sets.FindIndex(set => set.Name == name);
             if (index < 0) continue;
             var set = sets[index];
             if (set.ParticleSystem is not null || set.Events != 0 || set.Topology is not null || set.Curve is not null || set.CurveSlot is not null || set.Skinned || set.Shared is not null)
                 throw new InvalidDataException($"Point Set '{name}': Constrain Points works on a Procedural Model, Engine Mesh, External Points or frozen points. Particles use the Constraint Solver in their Update; splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet.");
-            sets[index] = set with { Constraint = PointSetConstraintCompilation.Resolve(PointSetConstraintCompilation.Read(card, name), sets, index, columns) };
+            sets[index] = set with { Constraint = PointSetConstraintCompilation.Resolve(PointSetConstraintCompilation.Read(card, shapes, name), sets, index, columns) };
         }
         // #193: Topology Points of a constrained set's ◆ end their lines at broken links; the Constraint's own link sets do not.
         for (var index = 0; index < sets.Count; index++)

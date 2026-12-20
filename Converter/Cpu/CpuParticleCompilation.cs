@@ -77,6 +77,8 @@ public static partial class CpuParticleCompilation
         var pointSets = gpuPointSets || topologyPointSets || countPointSets || pointSetTable.PublishesToWorldField ||
             systems.Any(system => system.ChildGraph is { } child && GraphLayers.ContainsPointSets(child));
         var pointSetsUsed = new HashSet<string>(StringComparer.Ordinal);
+        // #193: each Constraint Solver's shapes, by the name of the hidden set that builds its first Stretch links.
+        var solverShapes = new Dictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>>(StringComparer.Ordinal);
         // A GPU-only effect still needs the CPU world, which collects and packs the Fields and Point Sets its GPU particles read.
         if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !countPointSets && !pointSetTable.PublishesToWorldField)
         {
@@ -184,6 +186,7 @@ public static partial class CpuParticleCompilation
             }).ToArray();
             // Constraint Solver (#108): Update only, one per system, wired into the chain; InvMass needs it.
             ValidateConstraints(stageGraphs[0].Flattened, stageGraphs[1].Flattened);
+            stageGraphs[1].Flattened = LowerConstraintShapes(stageGraphs[1].Flattened, system.Name, solverShapes);
             // Particle Goal: Home records the Spawn position when a stage reads it and Spawn does not write it.
             var recordHome = stageGraphs.Any(item => GoalReadsHome(item.Flattened)) && !GoalWritesHome(stageGraphs[0].Flattened);
             // #102 Source Color likewise records the colour Spawn leaves.
@@ -345,7 +348,7 @@ public static partial class CpuParticleCompilation
             }
         }
         world.WriteFields(writer);
-        WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows, graph);
+        WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows, graph, solverShapes);
         world.WriteLocalFields(writer, options?.FieldScopes);
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);

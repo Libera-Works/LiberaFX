@@ -22,20 +22,24 @@ public sealed record GpuConstraintSettings
     public double Damping { get; init; } = 0.01;
     /// <summary>0 = never; otherwise a link breaks for good once it stretches past rest x breakStretch (&gt; 1).</summary>
     public double BreakStretch { get; init; }
-    /// <summary>Collide Plane inside the iterations: linked particles that can move stay on the side the normal points to.</summary>
-    public bool CollidePlane { get; init; }
-    public double[] PlaneNormal { get; init; } = [0, 1, 0];
-    /// <summary>The plane's offset in metres along its normal (dot(n / |n|, x) &gt;= offset).</summary>
-    public double PlaneOffset { get; init; }
+    /// <summary>Shapes inside the iterations, in their order (at most <see cref="ConstraintShapes.Maximum"/>): linked
+    /// particles that can move are held outside (or inside) each.</summary>
+    public IReadOnlyList<ConstraintShapeSettings> Shapes { get; init; } = [];
+    /// <summary>For all shapes: the metres a particle keeps from every surface.</summary>
+    public double CollideRadius { get; init; }
+    /// <summary>For all shapes: the share of its sliding a resting particle loses a step (0 to 1).</summary>
+    public double CollideFriction { get; init; }
 }
 
 /// <summary>What the engines need to dispatch the GpuConstraint kernels: the settings and where the solver state
 /// lives in each particle's custom words (offsets count 32-bit words; -1 = the program has no such attribute).
-/// Plane is the unit normal and the offset in metres (all zero = no plane). The link topologies are resolved by the
+/// Shapes: eight numbers a Constraint Shape, as the Solve kernel reads them (center, kind, size, 0); CollideFriction is the
+/// share a substep takes. The link topologies are resolved by the
 /// package (GpuProgramDelivery.ConstraintLinks names the topology draws that build them).</summary>
 public sealed record GpuConstraintMetadata(
     string StretchTopology, string BendTopology, int Iterations, int Substeps,
-    double Compliance, double BendCompliance, double Damping, double BreakStretch, double[] Plane,
+    double Compliance, double BendCompliance, double Damping, double BreakStretch,
+    double CollideRadius, double CollideFriction, double[][] Shapes,
     int IdOffset, int PrevOffset, int LinkOffset, int RestOffset, int InvMassOffset, int RestScaleOffset, int TensionOffset)
 {
     /// <summary>Scratch the engine allocates per particle (float4s): two ping-pong position rows, two rows of link multipliers, the substep start.</summary>
@@ -109,8 +113,18 @@ public static class GpuConstraints
         foreach (var (name, label) in new[] { (RestScaleAttribute, "RestScale"), (TensionAttribute, "Tension") })
             if (attributes.TryGetValue(name, out var type) && type != GpuType.Float)
                 Add("ConstraintAttribute", $"{label} must be a Float attribute.");
-        if (s.CollidePlane && (s.PlaneNormal is not { Length: 3 } normal || normal.Any(v => !Finite(v)) || normal.All(v => v == 0) || !Finite(s.PlaneOffset)))
-            Add("ConstraintPlane", "The Collide Plane needs a finite, non-zero normal and a finite offset.");
+        if (s.Shapes is null)
+            Add("ConstraintShapes", "The constraint solver's shapes must be a list.");
+        else if (s.Shapes.Count > ConstraintShapes.Maximum)
+            Add("ConstraintShapes", ConstraintShapes.TooMany($"Shape {ConstraintShapes.Maximum + 1}", "the Constraints section"));
+        else
+            for (var index = 0; index < s.Shapes.Count; index++)
+                try { ConstraintShapes.Compile(s.Shapes[index], $"Shape {index + 1} of the Constraints section"); }
+                catch (InvalidDataException problem) { Add("ConstraintShape", problem.Message); }
+        if (!Finite(s.CollideRadius) || s.CollideRadius < 0)
+            Add("ConstraintCollideRadius", "Collide radius must be 0 or more.");
+        if (!Finite(s.CollideFriction) || s.CollideFriction is < 0 or > 1)
+            Add("ConstraintCollideFriction", "Collide friction must be 0 to 1.");
         if (s.Iterations is < 1 or > MaximumIterations)
             Add("ConstraintIterations", $"Constraint iterations must be 1 to {MaximumIterations}.");
         if (s.Substeps is < 1 or > MaximumSubsteps)
@@ -170,14 +184,11 @@ public static class GpuConstraints
         if (offsets[RestAttribute1].FloatOffset != rest0 + 4 || offsets[LinkAttribute1].FloatOffset != link0 + 4)
             throw new InvalidOperationException("Constraint link words and rest lengths must be contiguous custom words.");
         int Optional(string id) => offsets.TryGetValue(id, out var o) && o.Type == GpuType.Float ? o.FloatOffset : -1;
-        double[] plane = [0, 0, 0, 0];
-        if (s.CollidePlane && s.PlaneNormal is { Length: 3 } n)
-        {
-            var length = Math.Sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-            if (length > 0 && double.IsFinite(length)) plane = [n[0] / length, n[1] / length, n[2] / length, s.PlaneOffset];
-        }
+        double[][] shapes = [.. s.Shapes.Select((shape, index) => ConstraintShapes.Compile(shape, $"Shape {index + 1}"))
+            .Select(shape => (double[])[.. shape.Center, shape.Kind, .. shape.Size, 0])];
         return new GpuConstraintMetadata(s.StretchTopology.Trim(), s.BendTopology.Trim(), s.Iterations, s.Substeps,
-            s.Compliance, s.BendCompliance, s.Damping, s.BreakStretch, plane,
+            s.Compliance, s.BendCompliance, s.Damping, s.BreakStretch,
+            s.CollideRadius, 1 - Math.Pow(1 - s.CollideFriction, 1.0 / s.Substeps), shapes,
             offsets[IdAttribute].FloatOffset, offsets[PrevAttribute].FloatOffset, link0, rest0, offsets[InvMassAttribute].FloatOffset,
             Optional(RestScaleAttribute), Optional(TensionAttribute));
     }

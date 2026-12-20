@@ -109,6 +109,16 @@
       "fix": "Merge Fields or move some into another effect."
     },
     {
+      "id": "constraint-shapes",
+      "class": "constraint",
+      "title": "Constraint Shapes",
+      "value": "8 Constraint Shapes per Constraint",
+      "behavior": "compileError",
+      "diagnostics": ["ConstraintShapes"],
+      "description": "Every Constraint Shape is tested for every linked point in every iteration of the solver, so the limit keeps the cost in hand.",
+      "fix": "Remove a shape, or use one Box in the place of a few Planes."
+    },
+    {
       "id": "fluid-memory-cap",
       "class": "constraint",
       "title": "Fluid memory cap",

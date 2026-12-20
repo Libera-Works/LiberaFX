@@ -240,7 +240,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 }
                 if (result == Result::Ok && emitter.constraints.enabled) {
                     result = setupConstraints(*impl->device, impl->constraintPipelines, emitter.particles, emitter.customStorage,
-                        emitter.capacity, emitter.constraintSolver, error);
+                        emitter.capacity, emitter.constraints.shapes, emitter.constraintSolver, error);
                 }
                 if (result == Result::Ok) {
                     result = setupFieldReadback(*impl->device, impl->fieldReducePipeline, emitter.particles,

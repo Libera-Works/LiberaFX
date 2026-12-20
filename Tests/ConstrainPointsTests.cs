@@ -34,8 +34,18 @@ internal static class ConstrainPointsTests
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("bendTopology", "string", ParticleSamples.RubberBandTopology))), "both Stretch and Bend");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("damping", "float", 2d))), "Damping must be from 0 to 1");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("breakStretch", "float", .5d))), "Break Stretch is 0");
-        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("collidePlane", "bool", true), ("planeNormal", "vector3", new double[3]))), "Plane normal");
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("collideFriction", "float", 2d))), "Collide friction must be from 0 to 1");
+        Expect(() => PointSetTable.Extract(WithShapes(graph, 1, ("normal", "vector3", new double[3]))), "Normal must not be zero");
+        Expect(() => PointSetTable.Extract(WithShapes(graph, 9)), "a Constraint has at most 8 shapes");
+        Require(PointSetTable.Extract(WithShapes(graph, 8)).Sets[index].Constraint!.Shapes.Count == 8, "Eight shapes are read.");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("iterations", "int", 0))), "Iterations must be a whole number");
+
+        // A floor under the band: its free rim, which sags past -0.15, lies on it.
+        var floored = new List<double>();
+        Frames(SpawnableGroupPackage.Compile(WithShapes(graph, 1, ("offset", "float", -.1d))), 240, (_, vertices, counts) =>
+            floored.Add(Enumerable.Range(0, (int)counts.Vertices).Min(vertex => Marshal.PtrToStructure<float>(vertices + vertex * 36 + 4))));
+        Console.WriteLine($"Band over a floor, lowest: {floored[^1]:0.###}");
+        Require(floored[^1] is > -.16 and < -.08, $"The band lies on the Plane shape ({floored[^1]:0.###}).");
 
         BrokenLinks(graph);
         var package = SpawnableGroupPackage.Compile(graph);
@@ -181,6 +191,33 @@ internal static class ConstrainPointsTests
                 }
             }
             : node).ToArray()
+    };
+
+    // `count` Constraint Shape cards between Constrain Points and what reads it.
+    private static GraphSnapshot WithShapes(GraphSnapshot graph, int count, params (string Id, string Type, object Value)[] values) => graph with
+    {
+        Nodes = graph.Nodes.Select(node =>
+        {
+            if (node.Kind.Value != GraphLayers.AttributeLayerKind || node.ChildGraph is not { } child ||
+                child.Nodes.FirstOrDefault(card => card.Kind.Value == PointSetConstraintCompilation.Kind) is not { } card) return node;
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == PointSetConstraintCompilation.ShapeKind);
+            var shapes = Enumerable.Range(0, count).Select(_ => new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0,
+                definition.PortType, definition.PortCategory,
+                Parameters: [.. values.Select(value => new NodeParameterSnapshot(value.Id, value.Type, JsonSerializer.SerializeToElement(value.Value)))])).ToArray();
+            var leaving = child.Connections.Where(edge => edge.SourceNodeId == card.Id).ToArray();
+            var arriving = leaving[0];
+            return node with
+            {
+                ChildGraph = child with
+                {
+                    Nodes = [.. child.Nodes, .. shapes],
+                    Connections = [.. child.Connections.Where(edge => edge.SourceNodeId != card.Id),
+                        .. shapes.Select((shape, index) => arriving with { SourceNodeId = index == 0 ? card.Id : shapes[index - 1].Id,
+                            SourcePortId = index == 0 ? arriving.SourcePortId : "points", TargetNodeId = shape.Id, TargetPortId = "value" }),
+                        .. leaving.Select(edge => edge with { SourceNodeId = shapes[^1].Id, SourcePortId = "points" })]
+                }
+            };
+        }).ToArray()
     };
 
     private static void Expect(Action action, string text)

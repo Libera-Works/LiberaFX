@@ -236,7 +236,7 @@ public static partial class CpuParticleCompilation
     private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
 
     private static void WritePointSetTable(BinaryWriter writer, PointSetTable table, bool used, bool gpu, GraphNodeSnapshot[] systems,
-        Guid[] ownerRows, GraphSnapshot scope)
+        Guid[] ownerRows, GraphSnapshot scope, IReadOnlyDictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>> solverShapes)
     {
         if (!used || table.Sets.Count == 0)
         {
@@ -451,8 +451,8 @@ public static partial class CpuParticleCompilation
                     table_.Write((byte)sort.StripLane);
                     table_.Write(sort.StripStep);
                 }
-                // #193 Constrain Points: u8 0, or u8 1 and its settings (Core ConstrainedPoints::read).
-                PointSetConstraintCompilation.Write(table_, set.Constraint);
+                // #193 Constrain Points' settings, or a Constraint Solver's shapes on its first Stretch links.
+                PointSetConstraintCompilation.Write(table_, set.Constraint, solverShapes.GetValueOrDefault(set.Name));
             }
         }
         writer.Write((int)stream.Length);

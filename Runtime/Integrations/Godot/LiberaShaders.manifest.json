@@ -508,13 +508,28 @@
           "slot": -1
         },
         {
+          "name": "ShapeCount",
+          "engineName": "pc.ShapeCount",
+          "slot": -1
+        },
+        {
+          "name": "CollideRadius",
+          "engineName": "pc.CollideRadius",
+          "slot": -1
+        },
+        {
+          "name": "CollideFriction",
+          "engineName": "pc.CollideFriction",
+          "slot": -1
+        },
+        {
           "name": "Reserved0",
           "engineName": "pc.Reserved0",
           "slot": -1
         },
         {
-          "name": "Plane",
-          "engineName": "pc.Plane",
+          "name": "Reserved1",
+          "engineName": "pc.Reserved1",
           "slot": -1
         }
       ]

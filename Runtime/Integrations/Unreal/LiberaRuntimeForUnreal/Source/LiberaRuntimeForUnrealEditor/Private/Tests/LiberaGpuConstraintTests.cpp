@@ -27,6 +27,8 @@
 //                         after 120 steps.
 //   gpu-constraint-break: 4 pairs, linked from step 2, the second of each pushed +X at 6 m/s from step 3; the link
 //                         breaks in step 3 and after 11 steps the pushed particle is at x = 1.0.
+//   gpu-constraint-ball:  a rope of 8 pinned at particle 0 falls over a Sphere shape at (0.2, -0.3, 0), radius 0.15, with
+//                         Collide radius 0.02; after 120 steps it lies on it and its links are within 8%.
 // The managed twin in Converter/Gpu.Tests/ConstraintTests.cs computes the same numbers.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuConstraintTest, "Libera.Runtime.GpuConstraints",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -192,6 +194,24 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
         TestTrue(FString::Printf(TEXT("A particle without links keeps its Update velocity (%f, %f, %f)"), lone.velocity[0], lone.velocity[1], lone.velocity[2]),
                  FMath::Abs(lone.velocity[0] - 1.0f) < 1e-4f && FMath::Abs(lone.velocity[1]) < 1e-6f && FMath::Abs(lone.velocity[2]) < 1e-6f);
         TestTrue(FString::Printf(TEXT("A particle without links drifts with Update (x %f)"), lone.position[0]), lone.position[0] > 0.45f && lone.position[0] < 0.55f);
+    }
+    else
+    {
+        success = false;
+    }
+    if (play(TEXT("gpu-constraint-ball.lfxp"), 120, 8, particles))
+    {
+        auto worst = 0.0f;
+        auto nearest = MAX_flt;
+        for (auto index = 1; index < 8; ++index)
+        {
+            nearest = FMath::Min(nearest, FVector3f::Distance(position(particles, index), FVector3f(0.2f, -0.3f, 0)) - 0.17f);
+            worst = FMath::Max(worst, FMath::Abs(FVector3f::Distance(position(particles, index - 1), position(particles, index)) - 0.1f) / 0.1f);
+        }
+        AddInfo(FString::Printf(TEXT("ball: nearest %f, worst link %.3f%%"), nearest, worst * 100));
+        TestTrue(TEXT("Ball pin stays put"), FVector3f::Distance(position(particles, 0), FVector3f(0, 0, 0)) < 1e-4f);
+        TestTrue(FString::Printf(TEXT("The rope lies on the ball (nearest %f)"), nearest), nearest > -1e-3f && nearest < 1e-2f);
+        TestTrue(FString::Printf(TEXT("Links over the ball stay within 8%% of rest (worst %.2f%%)"), worst * 100), worst < 0.08f);
     }
     else
     {

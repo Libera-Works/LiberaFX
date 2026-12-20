@@ -5,7 +5,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # Constraint System on GPU particles (#108, #193, docs/design/constraints.md; links from the particle's Topology Graph), same expectations as Unreal's
 # Libera.Runtime.GpuConstraints and the managed twin Converter/Gpu.Tests/ConstraintTests.cs. Fixtures:
 # CommentImageSmokeTests --gpu-constraint-fixtures <dir>; copy gpu-constraint-rope.lfxp, gpu-constraint-cloth.lfxp
-# gpu-constraint-break.lfxp and gpu-constraint-rules.lfxp next to this script. Every particle spawns in one burst (slot = spawn id); the
+# gpu-constraint-break.lfxp, gpu-constraint-rules.lfxp and gpu-constraint-ball.lfxp next to this script. Every particle spawns in one burst (slot = spawn id); the
 # player steps manually at 1/60 s and the particle buffer (simulation = effect space) is read back.
 #   rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned; after 120 steps
 #          the pins stay put, the free ends hang below -0.3, links stay within 8% of 0.1 and strands do not join.
@@ -15,6 +15,8 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 #          11 steps the pushed particle is at x = 1.0.
 #   rules: a rope of 4 pinned at particle 0 with 4 substeps (links within 8%), and particle 4 without a live link
 #          (InvMass 0, drifting +X at 1 m/s, Damping 0.5): after 30 steps its velocity is still (1, 0, 0).
+#   ball:  a rope of 8 pinned at particle 0 falls over a Sphere shape at (0.2, -0.3, 0), radius 0.15, Collide radius 0.02:
+#          after 120 steps it lies on it (nearest particle 0.17 from the middle) and links stay within 8%.
 # Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
 
 const STEP := 1.0 / 60.0
@@ -43,6 +45,9 @@ func run() -> void:
 		return
 	var rules: PackedFloat32Array = await play("gpu-constraint-rules.lfxp", 30, 5)
 	if rules.is_empty() or not check_rules(rules):
+		return
+	var ball: PackedFloat32Array = await play("gpu-constraint-ball.lfxp", 120, 8)
+	if ball.is_empty() or not check_ball(ball):
 		return
 	print("PASS: Godot GPU constraints match Unreal")
 	quit(0)
@@ -149,6 +154,20 @@ func check_rules(state: PackedFloat32Array) -> bool:
 			"A particle without links keeps its Update velocity (%s)" % velocity):
 		return false
 	return check(lone.x > 0.45 and lone.x < 0.55, "A particle without links drifts with Update (x %f)" % lone.x)
+
+
+func check_ball(state: PackedFloat32Array) -> bool:
+	var nearest := INF
+	var worst := 0.0
+	for index in range(1, 8):
+		nearest = minf(nearest, position(state, index).distance_to(Vector3(0.2, -0.3, 0)) - 0.17)
+		worst = maxf(worst, absf(position(state, index).distance_to(position(state, index - 1)) - 0.1) / 0.1)
+	print("OBS: ball nearest ", nearest, ", worst link error ", worst * 100.0, "%, end ", position(state, 7))
+	if not check(position(state, 0).distance_to(Vector3.ZERO) < 1e-4, "Ball pin stays put (%s)" % position(state, 0)):
+		return false
+	if not check(nearest > -1e-3 and nearest < 1e-2, "The rope lies on the ball (nearest %f)" % nearest):
+		return false
+	return check(worst < 0.08, "Links over the ball stay within 8%% of rest (worst %.2f%%)" % (worst * 100.0))
 
 
 func check(condition: bool, label: String) -> bool:

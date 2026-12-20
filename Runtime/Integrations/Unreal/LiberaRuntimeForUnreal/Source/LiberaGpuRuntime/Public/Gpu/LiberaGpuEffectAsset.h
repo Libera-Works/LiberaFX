@@ -269,8 +269,11 @@ struct FLiberaGpuConstraints
     UPROPERTY() uint32 LinkOffset = 0;
     UPROPERTY() uint32 RestScaleOffset = 0xffffffffu;
     UPROPERTY() uint32 TensionOffset = 0xffffffffu;
-    // Collide Plane: unit normal xyz, offset (metres) w; zero = off.
-    UPROPERTY() FVector4f Plane = FVector4f(0, 0, 0, 0);
+    // For all shapes: the metres a particle keeps from a surface, and the share of its sliding a substep takes.
+    UPROPERTY() float CollideRadius = 0;
+    UPROPERTY() float CollideFriction = 0;
+    // Constraint Shapes, two a shape: center and kind (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size.
+    UPROPERTY() TArray<FVector4f> Shapes;
     uint32 Passes() const { return bEnabled ? Iterations * Substeps : 0u; }
 };
 

@@ -12,7 +12,8 @@ namespace LiberaFx.Unity
     {
         public int iterations, substeps;
         public float compliance, bendCompliance, damping, breakStretch;
-        public Vector4 plane; // Collide Plane: unit normal xyz, offset (metres) w; zero = off
+        public float collideRadius, collideFriction; // for all shapes: metres, and the share of the sliding a substep takes
+        public Vector4[] shapes = Array.Empty<Vector4>(); // Constraint Shapes: center and kind, then the size, each
         public int idOffset, prevOffset, linkOffset, restOffset, invMassOffset;
         public uint restScaleOffset = uint.MaxValue, tensionOffset = uint.MaxValue;
         public int scratchFloat4PerParticle;
@@ -60,7 +61,8 @@ namespace LiberaFx.Unity
             ComplianceId = Shader.PropertyToID("_Compliance"), BendComplianceId = Shader.PropertyToID("_BendCompliance"),
             DampingId = Shader.PropertyToID("_Damping"), BreakStretchId = Shader.PropertyToID("_BreakStretch"),
             RelaxationId = Shader.PropertyToID("_Relaxation"), IterationsId = Shader.PropertyToID("_Iterations"),
-            SubstepsId = Shader.PropertyToID("_Substeps"), PlaneId = Shader.PropertyToID("_Plane");
+            SubstepsId = Shader.PropertyToID("_Substeps"), ShapeCountId = Shader.PropertyToID("_ShapeCount"),
+            CollideRadiusId = Shader.PropertyToID("_CollideRadius"), CollideFrictionId = Shader.PropertyToID("_CollideFriction");
 
         readonly LiberaGpuConstraintMetadata settings;
         readonly int groups;
@@ -68,6 +70,7 @@ namespace LiberaFx.Unity
         readonly int begin, solve, finish, reset, gather, link;
         readonly int[] kernels;
         readonly ComputeBuffer positions, links, emptyPoints, emptyWords;
+        readonly ComputeBuffer shapes; // the Constraint Shapes, only when there are any: TopologyPoints of the Solve kernel
         bool disposed;
 
         internal LiberaGpuConstraintPasses(LiberaGpuConstraintMetadata settings, int capacity, int customStride)
@@ -106,6 +109,12 @@ namespace LiberaFx.Unity
                     shader.SetBuffer(kernel, TopologySegmentsId, emptyWords);
                     shader.SetBuffer(kernel, TopologyCountersId, emptyWords);
                 }
+                if (settings.shapes.Length > 0)
+                {
+                    shapes = new ComputeBuffer(settings.shapes.Length, 16);
+                    shapes.SetData(settings.shapes);
+                    shader.SetBuffer(solve, TopologyPointsId, shapes);
+                }
                 // Constants that never change for this program.
                 shader.SetInt(CapacityId, capacity);
                 shader.SetInt(CustomStrideId, customStride);
@@ -123,7 +132,9 @@ namespace LiberaFx.Unity
                 shader.SetFloat(RelaxationId, 1.5f); // GpuConstraints.Relaxation
                 shader.SetInt(IterationsId, settings.iterations);
                 shader.SetInt(SubstepsId, settings.substeps);
-                shader.SetVector(PlaneId, settings.plane);
+                shader.SetInt(ShapeCountId, settings.shapes.Length / 2);
+                shader.SetFloat(CollideRadiusId, settings.collideRadius);
+                shader.SetFloat(CollideFrictionId, settings.collideFriction);
             }
             catch
             {
@@ -199,6 +210,7 @@ namespace LiberaFx.Unity
             links?.Release();
             emptyPoints?.Release();
             emptyWords?.Release();
+            shapes?.Release();
             if (shader != null)
             {
                 if (Application.isPlaying) UnityEngine.Object.Destroy(shader);

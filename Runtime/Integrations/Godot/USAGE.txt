@@ -676,7 +676,8 @@ GPU constraint solver smoke (#108 stage 1, needs LIBERAFX_GODOT_TEST_HOOKS and
 a Vulkan device): write the fixtures with
 `dotnet run --project Tests -- --gpu-constraint-fixtures <new dir>`, copy
 `gpu-constraint-rope.lfxp`, `gpu-constraint-cloth.lfxp`,
-`gpu-constraint-break.lfxp` and `Tests\gpu_constraint_smoke.gd` to the scratch
+`gpu-constraint-break.lfxp`, `gpu-constraint-rules.lfxp`,
+`gpu-constraint-ball.lfxp` and `Tests\gpu_constraint_smoke.gd` to the scratch
 project, and run:
 
   --path C:\LiberaBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://gpu_constraint_smoke.gd --quit-after 600

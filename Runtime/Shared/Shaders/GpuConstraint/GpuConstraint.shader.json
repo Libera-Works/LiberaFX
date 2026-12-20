@@ -41,6 +41,8 @@
     { "name": "Links", "kind": "rwBuffer", "type": "uint" },
     // One link topology draw's gpu-topology buffers (Gather): 3 float4 per point (lane y of the third = source slot),
     // the first point of each segment, and its counters (1 = segments).
+    // While Solve runs, TopologyPoints is the Constraint's shapes instead (a small buffer made only when it has any), two
+    // float4 a shape: center and kind (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size.
     { "name": "TopologyPoints", "kind": "buffer", "type": "float4" },
     { "name": "TopologySegments", "kind": "buffer", "type": "uint" },
     { "name": "TopologyCounters", "kind": "buffer", "type": "uint" }
@@ -77,9 +79,13 @@
     // Jacobi over-relaxation (1.5, GpuConstraints.Relaxation): each multiplier step is scaled by Relaxation / (the most
     // live links any particle of the system has this step), as on CPU.
     { "name": "Relaxation", "type": "float" },
+    // Constraint Shapes in TopologyPoints while Solve runs (at most 8); 0 = none.
+    { "name": "ShapeCount", "type": "uint" },
+    // For all shapes: metres a particle keeps from each surface, and the share of its sliding a substep takes.
+    { "name": "CollideRadius", "type": "float" },
+    { "name": "CollideFriction", "type": "float" },
     { "name": "Reserved0", "type": "uint" },
-    // Collide Plane: xyz the unit normal, w the offset in metres (dot(n, x) >= w); a zero normal = off.
-    { "name": "Plane", "type": "float4" }
+    { "name": "Reserved1", "type": "uint" }
   ],
   "kernels": [
     { "name": "Begin", "threads": [64, 1, 1] },

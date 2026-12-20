@@ -477,13 +477,28 @@
           "slot": -1
         },
         {
+          "name": "ShapeCount",
+          "engineName": "_ShapeCount",
+          "slot": -1
+        },
+        {
+          "name": "CollideRadius",
+          "engineName": "_CollideRadius",
+          "slot": -1
+        },
+        {
+          "name": "CollideFriction",
+          "engineName": "_CollideFriction",
+          "slot": -1
+        },
+        {
           "name": "Reserved0",
           "engineName": "_Reserved0",
           "slot": -1
         },
         {
-          "name": "Plane",
-          "engineName": "_Plane",
+          "name": "Reserved1",
+          "engineName": "_Reserved1",
           "slot": -1
         }
       ]

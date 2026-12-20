@@ -8,7 +8,7 @@
 // segments, which Reset -> Gather -> Link turn into the particles' link slots for the next step. Both get the same
 // Update, so any difference is the solvers'. GPU math is float, CPU math double: results agree within a tolerance.
 //
-// The setup (strand 6, Bend, 4 substeps x 4 iterations, Break Stretch 1.5, a Collide Plane at y = -0.45, 32 slots):
+// The setup (strand 6, Bend, 4 substeps x 4 iterations, Break Stretch 1.5, a Plane shape at y = -0.45, 32 slots):
 //   k 0-5    a slack rope pinned at both ends (InvMass 0), sagging under gravity;
 //   k 6-11   a hanging rope pinned by a non-finite InvMass (k 6) and a negative one (k 8), k 10 at InvMass 0.5;
 //   k 12-17  a rope pinned at k 12 whose particles 14, 15 and 17 die at step 30, so 16 loses every link;
@@ -16,6 +16,7 @@
 //   k 24     alone (its partner k 25 is not born yet), falling freely; k 25 is born at step 60 beside it and links
 //            from step 61 (the topology of the end of step 60 holds it).
 // Step 45 has dt = 0 (links only bind). Each step compares positions, velocities, Tension and the link words.
+// collideShapes then drops two ropes on every kind of Constraint Shape, outside and inside, with a radius and friction.
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
 #include "../Core/LbRibbonTopologyInternal.h"
 #include <algorithm>
@@ -74,6 +75,7 @@ inline float length(float3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v
 inline uint max(uint a, uint b) { return a > b ? a : b; }
 inline uint min(uint a, uint b) { return a < b ? a : b; }
 inline float max(float a, float b) { return a > b ? a : b; }
+inline float min(float a, float b) { return a < b ? a : b; }
 inline float abs(float v) { return std::fabs(v); }
 inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float saturate(float v) { return v < 0 ? 0.0f : (v > 1 ? 1.0f : v); }
@@ -95,8 +97,8 @@ inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; wor
         uint Iterations = 1, Substeps = 1, LinkClass = 0, SegmentCapacity = 0, PointCapacity = 0;           \
         float DeltaTime = 0, SubstepTime = 0, Compliance = 0, BendCompliance = 0, Damping = 0;              \
         float BreakStretch = 0, Relaxation = 0;                                                             \
-        uint Reserved0 = 0;                                                                                 \
-        float4 Plane{0, 0, 0, 0};                                                                           \
+        uint ShapeCount = 0;                                                                                \
+        float CollideRadius = 0, CollideFriction = 0;                                                       \
     };                                                                                                      \
     inline Context* g = nullptr;
 #define LIBERA_KERNELS
@@ -120,7 +122,9 @@ inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; wor
 }
 
 namespace {
+using liberafx::collide_node_detail::CollideShape;
 using liberafx::cpu_particle_detail::ConstraintLinkState;
+using liberafx::cpu_particle_detail::ConstraintShape;
 using liberafx::cpu_particle_detail::ConstraintSolver;
 using liberafx::cpu_particle_detail::ParticleStorage;
 using liberafx::cpu_particle_detail::PointSetLibrary;
@@ -128,7 +132,7 @@ using liberafx::cpu_particle_detail::PointSetSource;
 
 constexpr std::uint32_t kCapacity = 32, kStrand = 6, kIterations = 4, kSubsteps = 4, kSteps = 120;
 constexpr double kCompliance = 0, kBendCompliance = 0.001, kDamping = 0.02, kBreakStretch = 1.5, kGravity = -9.81;
-// The Collide Plane: y >= kFloor (normal +Y).
+// The Plane shape: y >= kFloor (normal +Y).
 constexpr double kFloor = -0.45;
 // Custom words of a GPU particle: id, step start (3), eight link words, eight rest lengths, InvMass, Tension, RestScale
 // (read only where a check turns it on).
@@ -214,6 +218,7 @@ struct Cpu {
 
 struct Gpu {
     lfx_lsl::Context context;
+    std::vector<lfx_lsl::float4> shapes;
     Gpu()
     {
         context.Particles.resize(kCapacity);
@@ -229,7 +234,6 @@ struct Gpu {
         context.InvMassOffset = kInvMassOffset;
         context.RestScaleOffset = 0xffffffffu;
         context.TensionOffset = kTensionOffset;
-        context.Plane = lfx_lsl::float4(0.0f, 1.0f, 0.0f, static_cast<float>(kFloor));
         context.Compliance = static_cast<float>(kCompliance);
         context.BendCompliance = static_cast<float>(kBendCompliance);
         context.Damping = static_cast<float>(kDamping);
@@ -300,6 +304,7 @@ struct Gpu {
         context.DeltaTime = static_cast<float>(dt);
         context.SubstepTime = static_cast<float>(dt / kSubsteps);
         const auto passes = kSubsteps * kIterations;
+        context.TopologyPoints = shapes; // an engine binds them in the place of the topology's points
         for (auto pass = 0u; pass < passes; ++pass) {
             context.Pass = pass;
             dispatch(lfx_lsl::SolveMain);
@@ -308,6 +313,21 @@ struct Gpu {
         dispatch(lfx_lsl::FinishMain);
     }
 };
+
+// The same Constraint Shapes for both: the CPU takes them from the Stretch link set, the GPU in TopologyPoints while it solves.
+void shapes(Cpu& cpu, Gpu& gpu, const std::vector<ConstraintShape>& list, double radius = 0, double friction = 0)
+{
+    cpu.library.sources[0]->solverShapes = list;
+    gpu.shapes.clear();
+    for (const auto& shape : list) {
+        gpu.shapes.push_back(lfx_lsl::float4(static_cast<float>(shape.center.x), static_cast<float>(shape.center.y), static_cast<float>(shape.center.z),
+            static_cast<float>(static_cast<int>(shape.shape) + (shape.inside ? 4 : 0))));
+        gpu.shapes.push_back(lfx_lsl::float4(static_cast<float>(shape.size.x), static_cast<float>(shape.size.y), static_cast<float>(shape.size.z), 0));
+    }
+    gpu.context.ShapeCount = static_cast<std::uint32_t>(list.size());
+    gpu.context.CollideRadius = static_cast<float>(radius);
+    gpu.context.CollideFriction = static_cast<float>(1 - std::pow(1 - friction, 1.0 / kSubsteps)); // GpuConstraints.Compile
+}
 
 // The shared Update: gravity on driven particles (and at step 10 a kick on k 23), then x += v dt. Newborns of this
 // step are not updated (the CPU runs their birth Update with dt 0), so both solvers see the same inputs. Pinned
@@ -330,6 +350,48 @@ double distance(const double* a, const double* b)
     return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 }
 
+// One step on both sides: Update, the solvers, then the topology for the next step.
+void step(Cpu& cpu, Gpu& gpu, const double (&settings)[16], int index, double dt, const std::vector<bool>& driven, const std::vector<bool>& alive)
+{
+    const auto newborn = std::vector<bool>(kCapacity, false);
+    cpu.solver.begin(cpu.storage, kCapacity);
+    update(index, dt, driven, newborn,
+        [&](std::uint32_t k, double* x, double* v) {
+            for (auto axis = 0u; axis < 3 && alive[k]; ++axis) { x[axis] = cpu.storage.position[axis][k]; v[axis] = cpu.storage.velocity[axis][k]; }
+            return static_cast<bool>(alive[k]);
+        },
+        [&](std::uint32_t k, const double* x, const double* v) {
+            for (auto axis = 0u; axis < 3; ++axis) { cpu.storage.position[axis][k] = x[axis]; cpu.storage.velocity[axis][k] = v[axis]; }
+        });
+    if (cpu.solver.configure(settings) != liberafx::Result::Ok ||
+        cpu.solver.solve(cpu.storage, kCapacity, dt, index == 0 ? 1 : cpu.nextId, &cpu.library) != liberafx::Result::Ok) std::abort();
+    gpu.begin();
+    update(index, dt, driven, newborn,
+        [&](std::uint32_t k, double* x, double* v) {
+            const lfx_lsl::float3 position = LiberaParticleGetPosition(gpu.context.Particles[k]), velocity = LiberaParticleGetVelocity(gpu.context.Particles[k]);
+            x[0] = position.x; x[1] = position.y; x[2] = position.z;
+            v[0] = velocity.x; v[1] = velocity.y; v[2] = velocity.z;
+            return static_cast<bool>(alive[k]);
+        },
+        [&](std::uint32_t k, const double* x, const double* v) {
+            auto& p = gpu.context.Particles[k];
+            LiberaParticleSetPosition(p, lfx_lsl::float3(static_cast<float>(x[0]), static_cast<float>(x[1]), static_cast<float>(x[2])));
+            LiberaParticleSetVelocity(p, lfx_lsl::float3(static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2])));
+        });
+    gpu.solve(dt);
+    cpu.topology(alive);
+    gpu.topology(alive);
+}
+
+// The distance between particle k of the two solvers.
+double apart(const Cpu& cpu, const Gpu& gpu, std::uint32_t k)
+{
+    const lfx_lsl::float3 position = LiberaParticleGetPosition(gpu.context.Particles[k]);
+    const double at[3] = {cpu.storage.position[0][k], cpu.storage.position[1][k], cpu.storage.position[2][k]};
+    const double other[3] = {position.x, position.y, position.z};
+    return distance(at, other);
+}
+
 // RestScale on both sides: one link of 0.4 between two free particles, solved for a second. The link's length ends at
 // 0.4 x the mean of what both values count as: a negative one is 0, a non-finite one is 1. The last case leaves the CPU
 // channel at its start value (the GPU compiler writes 1 in Spawn).
@@ -344,7 +406,7 @@ void restScales()
         gpu.context.RestScaleOffset = kRestScaleOffset;
         gpu.context.Damping = 0.5f;
         gpu.context.BreakStretch = 0;
-        gpu.context.Plane = lfx_lsl::float4(0, 0, 0, 0);
+        shapes(cpu, gpu, {});
         auto alive = std::vector<bool>(kCapacity, false);
         for (auto k = 0u; k < 2; ++k) {
             auto particle = Particle{};
@@ -358,43 +420,73 @@ void restScales()
         }
         const double settings[16] = {0, 1, 1 + 256, 1, kIterations, kSubsteps, kCompliance, kBendCompliance, 0.5, 0, 0, 0, 0, 0, 0, 0};
         const auto still = std::vector<bool>(kCapacity, false);
-        for (auto step = 0; step < 60; ++step) {
-            cpu.solver.begin(cpu.storage, kCapacity);
-            update(step, kStep, still, still,
-                [&](std::uint32_t k, double* x, double* v) {
-                    for (auto axis = 0u; axis < 3 && alive[k]; ++axis) { x[axis] = cpu.storage.position[axis][k]; v[axis] = cpu.storage.velocity[axis][k]; }
-                    return static_cast<bool>(alive[k]);
-                },
-                [&](std::uint32_t k, const double* x, const double* v) {
-                    for (auto axis = 0u; axis < 3; ++axis) { cpu.storage.position[axis][k] = x[axis]; cpu.storage.velocity[axis][k] = v[axis]; }
-                });
-            if (cpu.solver.configure(settings) != liberafx::Result::Ok ||
-                cpu.solver.solve(cpu.storage, kCapacity, kStep, step == 0 ? 1 : 3, &cpu.library) != liberafx::Result::Ok) std::abort();
-            gpu.begin();
-            update(step, kStep, still, still,
-                [&](std::uint32_t k, double* x, double* v) {
-                    const lfx_lsl::float3 position = LiberaParticleGetPosition(gpu.context.Particles[k]);
-                    const lfx_lsl::float3 velocity = LiberaParticleGetVelocity(gpu.context.Particles[k]);
-                    x[0] = position.x; x[1] = position.y; x[2] = position.z;
-                    v[0] = velocity.x; v[1] = velocity.y; v[2] = velocity.z;
-                    return static_cast<bool>(alive[k]);
-                },
-                [&](std::uint32_t k, const double* x, const double*) {
-                    LiberaParticleSetPosition(gpu.context.Particles[k], lfx_lsl::float3(static_cast<float>(x[0]), static_cast<float>(x[1]), static_cast<float>(x[2])));
-                });
-            gpu.solve(kStep);
-            cpu.topology(alive);
-            gpu.topology(alive);
-            for (auto k = 0u; k < 2; ++k) {
-                const lfx_lsl::float3 position = LiberaParticleGetPosition(gpu.context.Particles[k]);
-                const double at[3] = {cpu.storage.position[0][k], cpu.storage.position[1][k], cpu.storage.position[2][k]};
-                const double other[3] = {position.x, position.y, position.z};
-                check(distance(at, other) < 1e-4, "CPU and GPU positions differ with RestScale", step, k);
-            }
+        for (auto index = 0; index < 60; ++index) {
+            step(cpu, gpu, settings, index, kStep, still, alive);
+            for (auto k = 0u; k < 2; ++k) check(apart(cpu, gpu, k) < 1e-4, "CPU and GPU positions differ with RestScale", index, k);
         }
         const auto counts = [](double value) { return std::isfinite(value) ? std::max(value, 0.0) : 1.0; };
         const auto length = std::abs(cpu.storage.position[0][0] - cpu.storage.position[0][1]);
         check(std::abs(length - kRest * .5 * (counts(scale[0]) + counts(scale[1]))) < 2e-3, "a link does not take its ends' mean RestScale", 60, 0);
+    }
+}
+
+// Two ropes fall on (or inside) each kind of shape: one pinned at its first particle, one free. Both sides agree, and every
+// linked particle that can move keeps the radius from a single shape.
+void collideShapes()
+{
+    constexpr auto kStep = 1.0 / 60;
+    const auto plane = ConstraintShape{CollideShape::Plane, false, {0, -0.3, 0}, {0.6, 0.8, 0}};
+    const auto ball = ConstraintShape{CollideShape::Sphere, false, {0.31, -0.35, 0.02}, {0.25, 0, 0}};
+    const auto box = ConstraintShape{CollideShape::Box, false, {0.3, -0.4, 0.05}, {0.2, 0.15, 0.3}};
+    const auto room = ConstraintShape{CollideShape::Box, true, {0.35, 0, 0.1}, {0.5, 0.25, 0.4}};
+    const auto bowl = ConstraintShape{CollideShape::Sphere, true, {0.35, 0.1, 0.1}, {0.55, 0, 0}};
+    struct Case {
+        const char* name;
+        std::vector<ConstraintShape> shapes;
+        double radius, friction;
+    };
+    const Case cases[] = {{"plane", {plane}, 0, 0}, {"plane with friction", {plane}, 0, 0.5}, {"sphere", {ball}, 0, 0},
+        {"sphere with radius and friction", {ball}, 0.05, 0.3}, {"box", {box}, 0, 0}, {"box with radius and friction", {box}, 0.03, 1},
+        {"inside a box", {room}, 0.02, 0.2}, {"inside a sphere", {bowl}, 0.02, 0}, {"two shapes", {ball, plane}, 0.01, 0.1}};
+    for (const auto& item : cases) {
+        auto cpu = Cpu{};
+        auto gpu = Gpu{};
+        gpu.context.BreakStretch = 0;
+        shapes(cpu, gpu, item.shapes, item.radius, item.friction);
+        auto alive = std::vector<bool>(kCapacity, false), driven = alive;
+        for (auto k = 0u; k < 2 * kStrand; ++k) {
+            auto particle = Particle{};
+            particle.position[0] = (k % kStrand) * 0.12 + 0.01;
+            particle.position[1] = 0.02;
+            particle.position[2] = k < kStrand ? 0 : 0.15;
+            particle.invMass = k == 0 ? 0 : 1;
+            cpu.spawn(k, particle);
+            gpu.spawn(k, particle);
+            alive[k] = true;
+            driven[k] = k != 0;
+        }
+        const double settings[16] = {0, 1, 1 + 256, 0, kIterations, kSubsteps, kCompliance, kBendCompliance, kDamping, 0, 0, 0,
+            item.radius, item.friction, 0, 0};
+        auto largest = 0.0;
+        auto touched = false;
+        const auto before = failures;
+        for (auto index = 0; index < 60; ++index) {
+            step(cpu, gpu, settings, index, kStep, driven, alive);
+            for (auto k = 0u; k < 2 * kStrand; ++k) {
+                const auto error = apart(cpu, gpu, k);
+                largest = std::max(largest, error);
+                check(error < 2e-3, "CPU and GPU positions differ on a Constraint Shape", index, k);
+                if (k == 0 || index < 2 || item.shapes.size() != 1) continue;
+                const auto& shape = item.shapes[0];
+                const auto contact = liberafx::collide_node_detail::collideContact<double>(shape.shape, shape.inside,
+                    {cpu.storage.position[0][k], cpu.storage.position[1][k], cpu.storage.position[2][k]}, shape.center, shape.size);
+                check(contact.distance > item.radius - 1e-4, "a linked particle passed a Constraint Shape", index, k);
+                touched = touched || contact.distance < item.radius + 1e-3;
+            }
+        }
+        check(touched || item.shapes.size() != 1, "no particle reached the Constraint Shape", 60, 0);
+        if (failures != before) std::fprintf(stderr, "... on: %s\n", item.name);
+        std::printf("constraint shape parity, %s: max position error %.3g m\n", item.name, largest);
     }
 }
 }
@@ -402,8 +494,10 @@ void restScales()
 int main()
 {
     restScales();
+    collideShapes();
     auto cpu = Cpu{};
     auto gpu = Gpu{};
+    shapes(cpu, gpu, {{CollideShape::Plane, false, {0, kFloor, 0}, {0, 1, 0}}});
     auto particles = std::vector<Particle>(kCapacity);
     auto driven = std::vector<bool>(kCapacity, false);
     auto alive = std::vector<bool>(kCapacity, false);
@@ -480,7 +574,7 @@ int main()
         const double updated25[3] = {cpu.storage.position[0][25], cpu.storage.position[1][25], cpu.storage.position[2][25]};
         if (step == 60) cpu.spawn(25, particles[25]);
         const double settings[16] = {0, 1, 1 + 256, 0, kIterations, kSubsteps, kCompliance, kBendCompliance, kDamping, kBreakStretch, 0, 0,
-            0, 1, 0, kFloor};
+            0, 0, 0, 0};
         if (cpu.solver.configure(settings) != liberafx::Result::Ok) std::abort();
         if (cpu.solver.solve(cpu.storage, kCapacity, dt, firstNew, &cpu.library) != liberafx::Result::Ok) std::abort();
         firstNew = cpu.nextId;
@@ -558,7 +652,7 @@ int main()
                     const auto rest = lfx_lsl::asfloat(gpu.context.CustomData[k * kStride + kRestOffset + link]);
                     linked = linked || (gpu.context.CustomData[k * kStride + kLinkOffset + link] != 0 && rest > 0);
                 }
-                check(!linked || particles[k].invMass <= 0 || !std::isfinite(particles[k].invMass), "a linked particle passed the Collide Plane", step, k);
+                check(!linked || particles[k].invMass <= 0 || !std::isfinite(particles[k].invMass), "a linked particle passed the Plane shape", step, k);
             }
         }
         // Semantics both share (checked on CPU; the comparison above carries them to GPU).

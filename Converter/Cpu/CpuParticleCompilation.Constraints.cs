@@ -35,6 +35,9 @@ public static partial class CpuParticleCompilation
     internal static GraphNodeSnapshot TensionPlaceholder(Guid id, GraphNodeSnapshot near) =>
         new(id, new GraphNodeKind(TensionReadKind), "Tension read", near.X, near.Y, "Float", GraphPortCategory.Parameter);
 
+    internal const string ConstraintShapeKind = "CpuParticleConstraintShape";
+    private static bool IsConstraintShape(GraphNodeSnapshot node) => CpuParticleSchema.Name(node.Kind) == ConstraintShapeKind;
+
     private static bool IsConstraintSolver(GraphNodeSnapshot node) => CpuParticleSchema.Name(node.Kind) == ConstraintSolverKind;
 
     /// <summary>The Constraint Solver in a CPU particle system's stages, or null.</summary>
@@ -101,11 +104,15 @@ public static partial class CpuParticleCompilation
     {
         if (spawn.Nodes.Any(IsConstraintSolver))
             throw new InvalidDataException("Constraint Solver runs in Update only. Move it to the end of the Update stage's chain.");
+        if (spawn.Nodes.FirstOrDefault(IsConstraintShape) is { } early)
+            throw new InvalidDataException($"'{early.Name}' belongs to the Constraint Solver, which runs in Update. Move it into the Update chain.");
         var solvers = update.Nodes.Where(IsConstraintSolver).ToArray();
         if (solvers.Length > 1)
             throw new InvalidDataException("A CPU particle system has one Constraint Solver. Remove the extra ones from Update.");
         if (solvers.Length == 0)
         {
+            if (update.Nodes.FirstOrDefault(IsConstraintShape) is { } lone)
+                throw new InvalidDataException($"'{lone.Name}' belongs to a Constraint Solver. Add a Constraint Solver at the end of the Update chain, or remove the shape.");
             if (UsesConstraintChannel(spawn) || UsesConstraintChannel(update))
                 throw new InvalidDataException("InvMass, RestScale and Tension belong to the Constraint Solver. Add a Constraint Solver at the end of the Update chain, or disconnect them.");
             return;
@@ -117,7 +124,7 @@ public static partial class CpuParticleCompilation
     }
 
     private readonly record struct ConstraintSetup(string Stretch, string Bend, int Iterations, int Substeps,
-        double Compliance, double BendCompliance, double Damping, double BreakStretch, double[] Plane);
+        double Compliance, double BendCompliance, double Damping, double BreakStretch, double CollideRadius, double CollideFriction);
 
     private static ConstraintSetup ConstraintSettings(GraphNodeSnapshot solver)
     {
@@ -147,19 +154,46 @@ public static partial class CpuParticleCompilation
         var breakStretch = Real("breakStretch", "Break Stretch");
         if (breakStretch is > 0 and <= 1)
             throw new InvalidDataException("Constraint Solver Break Stretch is 0 (never break) or above 1 (the stretch ratio that breaks a link).");
-        var plane = new double[4];
-        if (Parameter(solver, "collidePlane").ValueKind == JsonValueKind.True)
-        {
-            var normal = Parameter(solver, "planeNormal");
-            var lanes = normal.ValueKind == JsonValueKind.Array ? normal.EnumerateArray().Select(item => item.GetDouble()).ToArray() : [];
-            if (lanes.Length != 3 || lanes.Any(lane => !double.IsFinite(lane)) || lanes.All(lane => lane == 0))
-                throw new InvalidDataException("Constraint Solver Plane normal must be a finite, non-zero vector.");
-            // The runtime divides by the normal's length: dot(n, x) >= offset × |n| keeps the offset in metres.
-            plane = [lanes[0], lanes[1], lanes[2], Real("planeOffset", "Plane offset", signed: true) * Math.Sqrt(lanes.Sum(lane => lane * lane))];
-        }
+        var friction = Real("collideFriction", "Collide friction");
+        if (friction > 1) throw new InvalidDataException("Constraint Solver Collide friction must be from 0 to 1.");
         return new(stretch, bend,
             Whole("iterations", 1, MaximumConstraintIterations, "Iterations"), Whole("substeps", 1, MaximumConstraintSubsteps, "Substeps"),
-            Real("compliance", "Compliance"), Real("bendCompliance", "Bend Compliance"), damping, breakStretch, plane);
+            Real("compliance", "Compliance"), Real("bendCompliance", "Bend Compliance"), damping, breakStretch,
+            Real("collideRadius", "Collide radius"), friction);
+    }
+
+    /// <summary>
+    /// Takes the Constraint Shape nodes out of the Update graph (each hands its Signal on) and records them, in the order the
+    /// Signal reaches them, as the shapes of the system's solver. Every node of a CPU stage runs for every particle: a shape
+    /// is a constant of the system wherever it sits in the chain.
+    /// </summary>
+    private static GraphSnapshot LowerConstraintShapes(GraphSnapshot update, string system,
+        Dictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>> solverShapes)
+    {
+        if (!update.Nodes.Any(IsConstraintShape)) return update;
+        var order = new List<GraphNodeSnapshot>();
+        var seen = new HashSet<Guid>();
+        var nodes = update.Nodes.ToDictionary(node => node.Id);
+        void Visit(Guid id)
+        {
+            if (!seen.Add(id)) return;
+            if (IsConstraintShape(nodes[id])) order.Add(nodes[id]);
+            foreach (var edge in update.Connections.Where(edge => edge.SourceNodeId == id && edge.TargetPortId == "signal")) Visit(edge.TargetNodeId);
+        }
+        foreach (var entry in update.Nodes.Where(node => !IsConstraintShape(node) && !HasInput(update, node, "signal"))) Visit(entry.Id);
+        if (update.Nodes.FirstOrDefault(node => IsConstraintShape(node) && !seen.Contains(node.Id)) is { } loose)
+            throw new InvalidDataException($"Connect '{loose.Name}' into the Update chain: wire Then of an Update node to its Signal.");
+        var solver = update.Nodes.Single(IsConstraintSolver);
+        solverShapes[ConstraintPointSetName(ParameterText(solver, "stretchTopology", "").Trim(), 0)] =
+            PointSetConstraintCompilation.ReadShapes(order, $"the Constraint Solver of '{system}'");
+        var connections = update.Connections.ToList();
+        foreach (var shape in order)
+        {
+            var arriving = connections.Where(edge => edge.TargetNodeId == shape.Id).ToArray();
+            connections = [.. connections.Where(edge => edge.TargetNodeId != shape.Id).SelectMany(edge => edge.SourceNodeId != shape.Id ? [edge]
+                : arriving.Select(before => edge with { SourceNodeId = before.SourceNodeId, SourcePortId = before.SourcePortId }))];
+        }
+        return update with { Nodes = update.Nodes.Where(node => !IsConstraintShape(node)).ToArray(), Connections = connections };
     }
 
     // The table index of the first hidden set that builds ◆ topology and their count (one a merged branch), each checked
@@ -232,7 +266,7 @@ public static partial class CpuParticleCompilation
                         Vector("layout", stretch.First, bend.First, stretch.Count + 256 * bend.Count, first),
                         Vector("solve", setup.Iterations, setup.Substeps, setup.Compliance, setup.BendCompliance),
                         Vector("response", setup.Damping, setup.BreakStretch, 0, 0),
-                        Vector("collide", setup.Plane)
+                        Vector("collide", setup.CollideRadius, setup.CollideFriction, 0, 0)
                     ]);
             }).ToArray()
         };

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace liberafx::godot_adapter::gpu_detail {
@@ -22,7 +23,7 @@ namespace {
 // The gpu-constraint push constant block (std430, 28 x 4 bytes): Capacity, SpawnTotal, CustomStride, IdOffset,
 // PrevOffset, RestOffset, InvMassOffset, LinkOffset, RestScaleOffset, TensionOffset, Pass, Iterations, Substeps,
 // LinkClass, SegmentCapacity, PointCapacity (uint), DeltaTime, SubstepTime, Compliance, BendCompliance, Damping,
-// BreakStretch, Relaxation (float), Reserved0 (uint), Plane (vec4 at 96). Godot requires the size to equal the
+// BreakStretch, Relaxation (float), ShapeCount (uint), CollideRadius, CollideFriction (float), two reserved words. Godot requires the size to equal the
 // reflected block exactly.
 constexpr auto constraintPushBytes = 112u;
 
@@ -50,8 +51,9 @@ auto constants(const GpuConstraintConfig& c, const GpuConstraintStep& step, floa
     const float reals[] = {deltaTime, c.substeps ? deltaTime / static_cast<float>(c.substeps) : deltaTime, c.compliance,
         c.bendCompliance, c.damping, c.breakStretch, 1.5f}; // Relaxation = GpuConstraints.Relaxation
     for (auto index = 0u; index < 7u; ++index) putFloat(data + 64 + index * 4, reals[index]);
-    // Reserved0 at 92 (zero), then the plane.
-    for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 96 + lane * 4, c.plane[lane]);
+    putWord(data + 92, static_cast<std::uint32_t>(c.shapes.size() / 8));
+    putFloat(data + 96, c.collideRadius);
+    putFloat(data + 100, c.collideFriction);
     return bytes;
 }
 
@@ -109,7 +111,7 @@ auto GpuConstraintPipelines::create(RenderingDevice& device, String& error) -> R
 }
 
 auto setupConstraints(RenderingDevice& device, const GpuConstraintPipelines& pipelines, const RID& particles,
-    const RID& customData, std::uint32_t capacity, GpuConstraintResources& out, String& error) -> Result
+    const RID& customData, std::uint32_t capacity, const std::vector<float>& shapes, GpuConstraintResources& out, String& error) -> Result
 {
     if (!pipelines.ready() || !particles.is_valid() || !customData.is_valid())
         return fail(error, "GPU constraint pipelines or particle storage are not ready", Result::NotReady);
@@ -127,10 +129,19 @@ auto setupConstraints(RenderingDevice& device, const GpuConstraintPipelines& pip
     if (device.buffer_clear(out.links, 0, static_cast<std::uint32_t>(linkBytes)) != OK || device.buffer_clear(out.emptyPoints, 0, 16u) != OK ||
         device.buffer_clear(out.emptyWords, 0, 8u) != OK)
         return fail(error, "Could not clear GPU constraint links", Result::NotReady);
+    if (!shapes.empty())
+    {
+        auto data = PackedByteArray{};
+        const auto shapeBytes = static_cast<std::uint32_t>(shapes.size() * sizeof(float));
+        if (data.resize(shapeBytes) != OK) return fail(error, "Could not allocate GPU constraint shapes", Result::InsufficientWork);
+        std::memcpy(data.ptrw(), shapes.data(), shapeBytes);
+        out.shapes = device.storage_buffer_create(shapeBytes, data);
+        if (!out.shapes.is_valid()) return fail(error, "Could not allocate GPU constraint shapes", Result::InsufficientWork);
+    }
     for (auto kernel = 0u; kernel < GpuConstraintPipelines::Count; ++kernel)
     {
         out.uniforms[kernel] = bind(device, pipelines, static_cast<GpuConstraintPipelines::Kernel>(kernel), particles, customData, out,
-            out.emptyPoints, out.emptyWords, out.emptyWords);
+            kernel == GpuConstraintPipelines::Solve && out.shapes.is_valid() ? out.shapes : out.emptyPoints, out.emptyWords, out.emptyWords);
         if (!out.uniforms[kernel].is_valid()) return fail(error, "Could not bind GPU constraint buffers", Result::NotReady);
     }
     return Result::Ok;
@@ -210,7 +221,7 @@ void releaseConstraints(RenderingDevice& device, GpuConstraintResources& resourc
     for (auto& uniforms : resources.uniforms) freeSet(uniforms);
     for (auto& uniforms : resources.gathers) freeSet(uniforms);
     resources.gathers.clear();
-    for (auto* buffer : {&resources.positions, &resources.links, &resources.emptyPoints, &resources.emptyWords})
+    for (auto* buffer : {&resources.positions, &resources.links, &resources.emptyPoints, &resources.emptyWords, &resources.shapes})
     {
         if (buffer->is_valid()) device.free_rid(*buffer);
         *buffer = RID{};

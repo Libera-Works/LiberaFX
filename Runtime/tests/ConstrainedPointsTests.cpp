@@ -2,12 +2,14 @@
 // Constraint owns, linked by a Point Order topology over the set. Two promises every reader relies on:
 // - new points from the game never show through: until the Constraint has run again, readers see its last result;
 // - a world reused for a new instance starts like a new one: positions, velocities, rest lengths and broken links.
+// Constraint Shapes (§12): every kind, outside and inside, with a radius and friction, and the limit of 8.
 // Event Points of broken links (§11.1): one event a link, by id pair, read one frame after the break, at most 4096 a step.
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
 #include "ProgramFixture.h"
 #include "TestCheck.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbFormatVersions.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -37,7 +39,12 @@ template <class T> void raw(Bytes& out, T value)
 
 // Set 0: External Points "Chain" with Constrain Points; set 1: its links, a Point Order topology over set 0; with
 // `events` set 2: Event Points of the links that broke, of set `brokenOf`, PointA and PointB in user columns 3 and 2.
-Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenOf = 0)
+struct Shapes final {
+    std::vector<ConstraintShape> list;
+    double radius = 0, friction = 0;
+    std::uint32_t substeps = 2, iterations = 16;
+};
+Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenOf = 0, const Shapes& shapes = {})
 {
     auto table = Bytes{'L', 'F', 'P', 'S'};
     u32(table, events ? 3 : 2);
@@ -54,10 +61,17 @@ Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenO
     plainSuffix();
     table.push_back(1); // constrained: links, iterations, substeps, then the settings
     u32(table, 1); u32(table, 1); u32(table, 0xffffffffu); u32(table, 0);
-    u32(table, 16); u32(table, 2);
+    u32(table, shapes.iterations); u32(table, shapes.substeps);
     for (const auto value : {0.0, 0.0, 0.01, breakStretch}) raw(table, value);
     for (const auto value : {0.0, -9.81, 0.0}) raw(table, value);
-    for (auto lane = 0; lane < 4; ++lane) raw(table, 0.0);
+    raw(table, shapes.radius);
+    raw(table, shapes.friction);
+    u32(table, static_cast<std::uint32_t>(shapes.list.size()));
+    for (const auto& shape : shapes.list)
+    {
+        u32(table, static_cast<std::uint32_t>(shape.shape) | (shape.inside ? 4u : 0u));
+        for (const auto lane : {shape.center.x, shape.center.y, shape.center.z, shape.size.x, shape.size.y, shape.size.z}) raw(table, lane);
+    }
     u32(table, 0); u32(table, 1); u32(table, 0xffffffffu); // user column 0 is InvMass, 1 is RestScale
     table.push_back(2); // Topology Points over Point Set 0
     table.push_back(2);
@@ -124,9 +138,9 @@ struct World final {
     Instance root;
     alignas(16) std::array<double, 128> work{};
 
-    explicit World(double breakStretch, bool events = false)
+    explicit World(double breakStretch, bool events = false, const Shapes& shapes = {})
     {
-        const auto bytes = worldBytes(breakStretch, events);
+        const auto bytes = worldBytes(breakStretch, events, 0, shapes);
         LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
         world->usePointSetMeshes(&slot);
         const auto empty = runtime_test_fixture::promoteSimpleProgram({'L', 'F', 'X', 'B', 2, 0, 1, 0, 0, 0, 0, 0, 96, 0, 0, 0});
@@ -212,6 +226,103 @@ void runReuse(double breakStretch)
     LIBERAFX_CHECK(reused.world->resetForPoolReuse() == Result::Ok);
     LIBERAFX_CHECK(fresh.lines() > 0 && reused.lines() == 0); // the last life's lines are gone with it
     LIBERAFX_CHECK(reused.run(40) == expected);
+}
+
+using collide_node_detail::CollideShape;
+
+// The chain falls on each shape, outside and inside: every point but the pin keeps the Collide radius from it.
+void runShapes()
+{
+    const auto left = ConstraintShape{CollideShape::Sphere, false, {0.45, -0.45, 0.02}, {0.2, 0, 0}};
+    const auto right = ConstraintShape{CollideShape::Sphere, false, {1.0, -0.5, -0.02}, {0.2, 0, 0}};
+    const Shapes cases[] = {
+        {{{CollideShape::Plane, false, {0, -0.3, 0}, {0, 1, 0}}}},
+        {{left}, 0.05},
+        {{{CollideShape::Box, false, {0.7, -0.5, 0}, {0.3, 0.2, 0.4}}}, 0.02, 0.5},
+        {{{CollideShape::Sphere, true, {0.6, 0, 0.1}, {0.75, 0, 0}}}, 0.05},
+        {{{CollideShape::Box, true, {0.6, 0, 0.1}, {0.8, 0.25, 0.4}}}, 0.05},
+        {{left, right}, 0.03}};
+    for (const auto& item : cases)
+    {
+        const auto frames = World{0, false, item}.run(90);
+        auto nearest = 1e9;
+        for (auto frame = std::size_t{1}; frame < frames.size(); frame += 2) // after each advance
+        {
+            const auto& points = frames[frame];
+            const auto stride = points.size() / kPoints;
+            LIBERAFX_CHECK(points[0] == 0 && points[1] == 0 && points[2] == 0);
+            for (const auto& shape : item.list)
+                for (auto point = 1u; point < kPoints; ++point)
+                {
+                    const auto* at = &points[point * stride];
+                    const auto contact = collide_node_detail::collideContact<double>(shape.shape, shape.inside, {at[0], at[1], at[2]}, shape.center, shape.size);
+                    if (frame > 20) LIBERAFX_CHECK(contact.distance > item.radius - 1e-4);
+                    nearest = std::min(nearest, contact.distance);
+                }
+        }
+        LIBERAFX_CHECK(nearest < item.radius + 1e-3); // it touched one of them
+    }
+    // A pin stays where its source puts it, also in the middle of a shape.
+    const auto around = Shapes{{{CollideShape::Sphere, false, {0, 0, 0}, {0.4, 0, 0}}}};
+    const auto held = World{0, false, around}.run(30).back();
+    LIBERAFX_CHECK(held[0] == 0 && held[1] == 0 && held[2] == 0);
+}
+
+// Friction: without it the chain slides along the floor as if nothing were there; a share of the sliding is lost a step, the
+// same at any Substeps and Iterations; 1 holds a point that lies on the floor.
+void runFriction()
+{
+    const auto floor = ConstraintShape{CollideShape::Plane, false, {}, {0, 1, 0}};
+    const auto slide = [&](double friction, std::uint32_t substeps, std::uint32_t iterations) {
+        auto core = ConstraintCore{};
+        core.settings = ConstraintSettings{};
+        core.settings.iterations = iterations;
+        core.settings.substeps = substeps;
+        core.settings.damping = 0;
+        core.settings.collideFriction = friction;
+        core.reserve(2, 1);
+        core.shapes = {floor};
+        LIBERAFX_CHECK(core.resize(2));
+        // Two linked points on the floor that move together along it, pressed into it.
+        for (auto step = 0; step < 2; ++step)
+        {
+            core.clearLinks();
+            const auto link = std::array<std::uint64_t, 2>{1, 2};
+            for (auto point = 0u; point < 2; ++point)
+            {
+                core.ids[point] = {point + 1, point};
+                core.weight[point] = 1;
+                for (auto axis = 0u; axis < 3; ++axis) core.start[axis][point] = core.end[axis][point] = axis == 0 ? point : 0;
+                if (step == 1)
+                {
+                    core.end[0][point] += 0.1;
+                    core.end[1][point] = -0.01;
+                }
+            }
+            core.setLinks(&link, 1, false);
+            core.step(step == 0 ? 0 : 1.0 / 60);
+        }
+        return core.read[0][0];
+    };
+    LIBERAFX_CHECK(std::abs(slide(0, 1, 8) - 0.1) < 1e-9 && std::abs(slide(0, 4, 8) - 0.1) < 1e-9);
+    LIBERAFX_CHECK(std::abs(slide(0.5, 1, 8) - 0.05) < 1e-9 && slide(0.5, 1, 1) == slide(0.5, 1, 32));
+    LIBERAFX_CHECK(std::abs(slide(1, 1, 8)) < 1e-9 && std::abs(slide(1, 4, 8)) < 1e-9);
+}
+
+// At most 8 shapes, and only the known kinds.
+void runShapeBytes()
+{
+    auto world = std::unique_ptr<CpuParticleWorld>{};
+    const auto create = [&](const std::vector<ConstraintShape>& list) {
+        const auto bytes = worldBytes(0, false, 0, {list});
+        return CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world);
+    };
+    const auto plane = ConstraintShape{CollideShape::Plane, false, {}, {0, 1, 0}};
+    LIBERAFX_CHECK(create(std::vector<ConstraintShape>(kLbMaxConstraintShapes, plane)) == Result::Ok);
+    LIBERAFX_CHECK(create(std::vector<ConstraintShape>(kLbMaxConstraintShapes + 1, plane)) == Result::InvalidBinary);
+    LIBERAFX_CHECK(create({{CollideShape::Plane, true, {}, {0, 1, 0}}}) == Result::InvalidBinary);
+    LIBERAFX_CHECK(create({{static_cast<CollideShape>(3), false, {}, {0, 1, 0}}}) == Result::InvalidBinary);
+    LIBERAFX_CHECK(create({{CollideShape::Sphere, false, {std::nan(""), 0, 0}, {1, 0, 0}}}) == Result::InvalidBinary);
 }
 
 // A falling chain whose links snap: every broken link is one event, readers see it from the next frame's start, once.
@@ -343,6 +454,9 @@ int main()
 {
     using namespace constrained_points_tests_detail;
     runNewPoints();
+    runShapes();
+    runFriction();
+    runShapeBytes();
     runRestScale();
     runReuse(0);
     runReuse(1.0001); // the links snap while the chain falls

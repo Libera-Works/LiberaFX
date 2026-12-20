@@ -177,8 +177,8 @@ Update and before rendering, so renderers and topology see the constrained posit
    * **Damping** (0–1): removes this fraction of the velocity each step.
    * **Break stretch:** 0 never breaks. Above 1, a link breaks for good once it is longer than its
      rest length × the value.
-   * **Collide Plane:** keeps linked particles on the normal's side of the plane at **Plane offset**
-     metres along **Plane normal**.
+   * **Add shape:** a [Constraint Shape](constraints.md#constraint-shapes) (Plane, Sphere or Box, at most 8) holds
+     linked particles outside or inside it. **Collide radius** and **Collide friction** count for all shapes.
 
 The topology built at the end of a step links the next step. A link keeps its rest length while the
 topology gives it; it takes it in the first step both of its particles are alive, from their positions

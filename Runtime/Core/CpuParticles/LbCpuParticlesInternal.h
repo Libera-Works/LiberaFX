@@ -1,5 +1,6 @@
 #pragma once
 #include "liberafx/math/LbFloatPolicy.h"
+#include "../Collision/LbCollideNodes.h"
 #include "../LbPointRule.h"
 #include "../LbWorldField.h"
 #include "liberafx/LbCpuParticles.h"
@@ -209,9 +210,22 @@ struct EventPoint final {
 struct ConstraintSettings final {
     std::uint32_t iterations = 8, substeps = 1;
     double compliance = 0, bendCompliance = 0.001, damping = 0.01, breakStretch = 0;
-    // Collide Plane inside the iterations: points with dot(normal, x) < offset are pushed onto it (normal 0 = none).
-    double plane[4] = {};
+    // For all its shapes: how far a point's surface is from its middle (metres), and the share of its sliding it loses a step.
+    double collideRadius = 0, collideFriction = 0;
 };
+// The most shapes one Constraint takes (ConstraintShapes.Maximum in the compiler): each is tested for every point in every
+// iteration, so the limit is about time.
+inline constexpr std::uint32_t kLbMaxConstraintShapes = 8;
+// One Constraint Shape (constraint-domain.md §12): points are held outside (or inside) it in every iteration. center and
+// size are collideContact's. At most kLbMaxConstraintShapes a Constraint, in the order of their cards.
+struct ConstraintShape final {
+    collide_node_detail::CollideShape shape = collide_node_detail::CollideShape::Plane;
+    bool inside = false;
+    collide_node_detail::CollideVector3<double> center, size;
+};
+// The table bytes of a shape list: u32 count, then a shape: u32 kind (0 Plane, 1 Sphere, 2 Box) | 4 when inside, f64 center
+// x, y, z, f64 size x, y, z. False when they are invalid. May throw std::bad_alloc.
+bool readConstraintShapes(const std::uint8_t*& cursor, std::size_t& left, std::vector<ConstraintShape>& shapes);
 struct ConstraintRequest final {
     ConstraintSettings settings;
     std::uint32_t stretchSource = UINT32_MAX, bendSource = UINT32_MAX, stretchCount = 0, bendCount = 0;
@@ -441,6 +455,7 @@ struct ConstraintCore final {
     static constexpr std::size_t kMaxLinks = 262144;
     static constexpr double kUncaptured = -1;
     ConstraintSettings settings;
+    std::vector<ConstraintShape> shapes; // at most kLbMaxConstraintShapes (reserve makes room for them)
     // This step's topology links (setLinks) and the per-link state carried between steps, both sorted by id pair.
     std::vector<ConstraintLink> incoming;
     std::vector<ConstraintLinkState> state, merged;
@@ -510,7 +525,7 @@ struct ConstraintSolver final {
     // Reserves the channels and their start values. InvalidBinary when the package has too few channels.
     auto bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result;
     // Op 0xC1: {stretch source, bend source (-1 none), stretch sets + 256 × bend sets, base}, {iterations, substeps, compliance, bendCompliance},
-    // {damping, breakStretch, 0, 0}, {plane normal x, y, z, offset}. Records the settings for this step's solve: the last
+    // {damping, breakStretch, 0, 0}, {collide radius, collide friction, 0, 0}. Records the settings for this step's solve: the last
     // particle's count. read checks the records alone (several lanes may), apply records them.
     auto configure(const double* inputs) noexcept -> Result;
     auto read(const double* inputs, ConstraintRequest& out) const noexcept -> Result;
@@ -584,6 +599,8 @@ struct PointSetSource final {
     // #193 Topology Points of a ◆ a Constraint links with: their lines end at the links it broke.
     bool torn = false;
     std::vector<std::uint64_t> tornPairs;
+    // #193 the hidden Stretch links of a Constraint Solver: the solver's shapes.
+    std::vector<ConstraintShape> solverShapes;
     std::array<std::uint8_t, 16> system{};
     // Topology Points (#103): the strips of a topology rule over a CPU particle system
     // (topologyKind 0, `system`), a remembering Field (1) or another Point Set (2, topologyIndex),

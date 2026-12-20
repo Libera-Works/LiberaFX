@@ -348,7 +348,10 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         newConstraints.LinkOffset = c.linkOffset;
         newConstraints.RestScaleOffset = c.restScaleOffset;
         newConstraints.TensionOffset = c.tensionOffset;
-        newConstraints.Plane = FVector4f(c.plane[0], c.plane[1], c.plane[2], c.plane[3]);
+        newConstraints.CollideRadius = c.collideRadius;
+        newConstraints.CollideFriction = c.collideFriction;
+        for (auto index = 0u; index < c.shapeCount * 2; ++index)
+            newConstraints.Shapes.Emplace(c.shapes[index * 4], c.shapes[index * 4 + 1], c.shapes[index * 4 + 2], c.shapes[index * 4 + 3]);
     }
     Capacity = static_cast<int32>(program.capacity);
     BatchFallback = liberafx::gpu_batch::programFallback(program); // #274

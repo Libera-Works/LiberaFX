@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 472 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 474 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -53,7 +53,7 @@ This reference covers 472 built-in authoring definitions. Some typed variants ar
   - [Rendering (10)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (12)](#family-group-emitters)
-  - [CPU Particles (63)](#family-group-cpu-particles)
+  - [CPU Particles (64)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
@@ -65,7 +65,7 @@ This reference covers 472 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (13)](#family-group-point-sets)
+  - [Point Sets (14)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Procedural (71)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -3194,10 +3194,27 @@ This reference covers 472 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Color `value`: `Color`
 - **Usable in:** CPU stage
 
+<span id="node-cpuparticleconstraintshape"></span>
+#### Constraint Shape
+
+`CpuParticleConstraintShape` — One shape that holds the particles of this system's Constraint Solver: a Plane, a Sphere or a Box. Put it anywhere into the Update chain; it only hands the Signal on. Add a node for each shape, at most 8. The shapes work inside every iteration of the solver, after the links and in the order of the chain, so a link cannot pull a particle through them; where two disagree, the last one wins. Plane: particles stay on the side the Normal points to, Offset metres along it. Sphere and Box: particles stay out of it, or in it with Inside. A Box lies along the axes. Values are in the particles' space, in metres. Pinned particles and particles without a link are not held. Collide radius and Collide friction on the Constraint Solver count for all its shapes. To bounce loose particles, use the Collide nodes instead. Example: a Sphere below a rope, and the rope lies over the ball.
+
+- **Inputs:** Signal `signal`: `Signal`
+- **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
+- **Settings and defaults:**
+  - Shape `shape` (`string`): `"plane"`
+  - Normal `normal` (`vector3`): `[0, 1, 0]`
+  - Offset (m) `offset` (`float`): `0`
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Radius (m) `radius` (`float`): `0.5`
+  - Half size (m) `halfSize` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Inside `inside` (`bool`): `false`
+
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — Holds particles together as ropes, chains, rubber bands and cloth. Place it at the end of the Update chain (after Particle Stage Output); after every particle has run Update, it pulls linked particles back to the distance they had when both were first alive. It does not make links itself: Stretch links picks a ◆ topology of this particle (its Topology Graph, for example Source → Chain → Topology Output), and every pair of particles that topology joins is a link. Bend links (optional) picks a second topology whose links are softer (Bend Compliance), for example Custom Topology with Link To = Index + 2, so the shape resists folding. Links are read as the topology was built at the end of the previous frame, so a newborn particle links from its second frame. InvMass (Particle Stage Output, advanced) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. RestScale (the same card, advanced, default 1) scales the rest length of the particle's links, the mean of both ends: below 1 tightens them, and a negative value counts as 0. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link when it stretches past that ratio; it stays broken while both particles live. Collide Plane keeps linked particles on the positive side of a plane inside the same iterations, so a link cannot pull them through it. Tension (Particle Stage Input, advanced) reads how far each particle's most stretched link is from its rest length (0.1 = 10%). One per particle system; Update only.
+`CpuParticleConstraintSolver` — Holds particles together as ropes, chains, rubber bands and cloth. Place it at the end of the Update chain (after Particle Stage Output); after every particle has run Update, it pulls linked particles back to the distance they had when both were first alive. It does not make links itself: Stretch links picks a ◆ topology of this particle (its Topology Graph, for example Source → Chain → Topology Output), and every pair of particles that topology joins is a link. Bend links (optional) picks a second topology whose links are softer (Bend Compliance), for example Custom Topology with Link To = Index + 2, so the shape resists folding. Links are read as the topology was built at the end of the previous frame, so a newborn particle links from its second frame. InvMass (Particle Stage Output, advanced) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. RestScale (the same card, advanced, default 1) scales the rest length of the particle's links, the mean of both ends: below 1 tightens them, and a negative value counts as 0. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link when it stretches past that ratio; it stays broken while both particles live. Constraint Shape nodes in the Update chain (Plane, Sphere or Box, at most 8) hold linked particles inside the same iterations, so a link cannot pull them through; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Tension (Particle Stage Input, advanced) reads how far each particle's most stretched link is from its rest length (0.1 = 10%). One per particle system; Update only.
 
 - **Inputs:** Solve `signal`: `Signal`
 - **Outputs:** Then `then`: `Signal`
@@ -3211,9 +3228,8 @@ This reference covers 472 built-in authoring definitions. Some typed variants ar
   - Bend Compliance `bendCompliance` (`float`): `0.001`
   - Damping `damping` (`float`): `0.01`
   - Break Stretch `breakStretch` (`float`): `0`
-  - Collide Plane `collidePlane` (`bool`): `false`
-  - Plane normal `planeNormal` (`vector3`): `[0, 1, 0]`
-  - Plane offset `planeOffset` (`float`): `0`
+  - Collide radius `collideRadius` (`float`): `0`
+  - Collide friction `collideFriction` (`float`): `0`
 
 <span id="node-cpuparticlecustomread"></span>
 #### Particle Custom Attribute
@@ -4463,7 +4479,7 @@ This reference covers 472 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetconstrain"></span>
 #### Constrain Points
 
-`PointSetConstrain` — Makes the Constraint own the points of this Point Set: every frame they move by Gravity and are pulled back to the lengths of their links, and the constrained points are published under the Point Set's name, so Topology, Draw and every other reader sees them. Stretch links (and optional Bend links) pick ◆ topologies whose Source is this Point Set, for example Source → Point Order → Topology Output; the links are the ones the topology built at the end of the previous frame, and a link's rest length is its length when it first appears. Columns from Point Attributes: InvMass (Float, 0 pins a point to its source position, default 1), RestScale (Float, scales the rest length of the links at that point, default 1) and Tension (Float, written: how far the point's links are stretched, 0 = at rest). Break Stretch above 1 breaks a link stretched past rest × Break Stretch; Collide Plane keeps the points on the positive side of the plane inside every iteration. Works on Procedural Models, Engine Meshes, External Points and frozen points; particles use the Constraint Solver in their Update. Example: Procedural Model (Disk) → Sort Points → Point Attributes (InvMass) → Constrain Points → Point Set Output, Point Order joins the rim into ◆ Band and a Direct Ribbon draws it (sample DirectRubberBand).
+`PointSetConstrain` — Makes the Constraint own the points of this Point Set: every frame they move by Gravity and are pulled back to the lengths of their links, and the constrained points are published under the Point Set's name, so Topology, Draw and every other reader sees them. Stretch links (and optional Bend links) pick ◆ topologies whose Source is this Point Set, for example Source → Point Order → Topology Output; the links are the ones the topology built at the end of the previous frame, and a link's rest length is its length when it first appears. Columns from Point Attributes: InvMass (Float, 0 pins a point to its source position, default 1), RestScale (Float, scales the rest length of the links at that point, default 1) and Tension (Float, written: how far the point's links are stretched, 0 = at rest). Break Stretch above 1 breaks a link stretched past rest × Break Stretch; Constraint Shape cards in the same chain (Plane, Sphere or Box, at most 8) hold the points inside every iteration; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Works on Procedural Models, Engine Meshes, External Points and frozen points; particles use the Constraint Solver in their Update. Example: Procedural Model (Disk) → Sort Points → Point Attributes (InvMass) → Constrain Points → Point Set Output, Point Order joins the rim into ◆ Band and a Direct Ribbon draws it (sample DirectRubberBand).
 
 - **Inputs:** Source `value`: `Model`
 - **Outputs:** Points `points`: `Model`
@@ -4478,9 +4494,25 @@ This reference covers 472 built-in authoring definitions. Some typed variants ar
   - Bend Compliance `bendCompliance` (`float`): `0.001`
   - Damping `damping` (`float`): `0.01`
   - Break Stretch `breakStretch` (`float`): `0`
-  - Collide Plane `collidePlane` (`bool`): `false`
-  - Plane normal `planeNormal` (`vector3`): `[0, 1, 0]`
-  - Plane offset `planeOffset` (`float`): `0`
+  - Collide radius `collideRadius` (`float`): `0`
+  - Collide friction `collideFriction` (`float`): `0`
+
+<span id="node-pointsetconstraintshape"></span>
+#### Constraint Shape
+
+`PointSetConstraintShape` — One shape that holds the points of this Point Set's Constraint: a Plane, a Sphere or a Box. Put it into the same chain as Constrain Points, before or after it; add a card for each shape, at most 8. The shapes work inside every iteration, after the links and in the order of the cards from the source on, so a link cannot pull a point through them; where two disagree, the last one wins. Plane: points stay on the side the Normal points to, Offset metres along it. Sphere and Box: points stay out of it, or in it with Inside. A Box lies along the axes. Values are in the points' space, in metres. Pinned points and points without a link are not held. Collide radius and Collide friction on Constrain Points count for all its shapes. To bounce loose particles, use the Collide nodes instead. Example: a Sphere under a cloth, with Collide friction 0.5, lets the cloth hang over the ball.
+
+- **Inputs:** Source `value`: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Settings and defaults:**
+  - Shape `shape` (`string`): `"plane"`
+  - Normal `normal` (`vector3`): `[0, 1, 0]`
+  - Offset (m) `offset` (`float`): `0`
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Radius (m) `radius` (`float`): `0.5`
+  - Half size (m) `halfSize` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Inside `inside` (`bool`): `false`
 
 <span id="node-pointsetenginemesh"></span>
 #### Engine Mesh

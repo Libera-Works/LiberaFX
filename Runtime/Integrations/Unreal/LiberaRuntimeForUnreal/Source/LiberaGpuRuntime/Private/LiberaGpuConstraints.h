@@ -19,14 +19,17 @@ uint32 LiberaGpuConstraintSpawnTotal(uint32 previousTotal, uint32 spawnStart, ui
 
 // The buffers every constraint pass binds: the transient Jacobi scratch (5 x capacity float4), the persistent Links
 // buffer (4 + 9 x capacity words, kept in `links` across steps) and stand-ins for the topology buffers outside Gather.
+// Shapes: the Constraint Shapes, only when there are any; Solve reads them in the place of the topology's Points.
 struct FLiberaGpuConstraintBuffers
 {
     FRDGBufferRef Scratch = nullptr;
     FRDGBufferRef Links = nullptr;
     FRDGBufferRef EmptyPoints = nullptr;
     FRDGBufferRef EmptyWords = nullptr;
+    FRDGBufferRef Shapes = nullptr;
 };
-FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, TRefCountPtr<FRDGPooledBuffer>& links, uint32 capacity);
+FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, const FLiberaGpuConstraints& constraints,
+    TRefCountPtr<FRDGPooledBuffer>& links, uint32 capacity);
 
 // Begin, between the Spawn and Update interpreter passes.
 void AddLiberaGpuConstraintBeginPass(FRDGBuilder& graph, const FLiberaGpuConstraints& constraints, FRDGBufferRef particles,

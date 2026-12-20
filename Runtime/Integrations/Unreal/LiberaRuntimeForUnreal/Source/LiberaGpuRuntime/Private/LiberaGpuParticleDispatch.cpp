@@ -345,7 +345,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     // #108: Begin after Spawn, Solve x passes and Finish after Update (one transient scratch per step); #193: the
     // persistent Links buffer the link passes fill after the topology builds.
-    const auto constraintBuffers = Constraints.bEnabled ? CreateLiberaGpuConstraintBuffers(graph, ConstraintLinks, uint32(Capacity))
+    const auto constraintBuffers = Constraints.bEnabled ? CreateLiberaGpuConstraintBuffers(graph, Constraints, ConstraintLinks, uint32(Capacity))
         : FLiberaGpuConstraintBuffers{};
     const auto spawnTotal = Constraints.bEnabled
         ? LiberaGpuConstraintSpawnTotal(ConstraintSpawnTotal, frame.SpawnStart, frame.SpawnCount, uint32(Capacity)) : 0u;

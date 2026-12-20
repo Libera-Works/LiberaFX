@@ -11,7 +11,7 @@ namespace LiberaFx.Views.Gpu;
 
 // The GPU particle's Constraints card (#108, #193, docs/design/constraints.md), shown in the Flow after Update: the
 // solver that keeps distances between particles linked by ◆ topologies of this particle (Stretch, optional Bend), with
-// pins from InvMass and an optional Collide Plane.
+// pins from InvMass and Constraint Shapes (Plane, Sphere, Box).
 // Every field commits one undoable "constraints" edit; invalid values come back as diagnostics in the status line.
 public partial class GpuWorkspaceView
 {
@@ -117,17 +117,18 @@ public partial class GpuWorkspaceView
 
         void Commit(GpuConstraintSettings next) => Run(() => vm.Edit(new() { Action = "constraints", Constraints = next }));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8, RowSpacing = 6 };
-        void Row(string label, Control editor)
+        void Row(string label, Control editor, Grid? into = null)
         {
-            var row = grid.RowDefinitions.Count;
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var target = into ?? grid;
+            var row = target.RowDefinitions.Count;
+            target.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             var caption = new TextBlock { Text = text.Get(label), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             Grid.SetRow(caption, row);
             Grid.SetRow(editor, row);
             Grid.SetColumn(editor, 1);
             editor.IsEnabled = editable;
-            grid.Children.Add(caption);
-            grid.Children.Add(editor);
+            target.Children.Add(caption);
+            target.Children.Add(editor);
         }
         TextBox Number(string name, double value, Func<double, GpuConstraintSettings> apply)
         {
@@ -166,20 +167,82 @@ public partial class GpuWorkspaceView
             Row("Gpu.Constraints.BendCompliance", Number("ConstraintsBendCompliance", settings.BendCompliance, v => settings with { BendCompliance = v }));
         Row("Gpu.Constraints.Damping", Number("ConstraintsDamping", settings.Damping, v => settings with { Damping = v }));
         Row("Gpu.Constraints.BreakStretch", Number("ConstraintsBreakStretch", settings.BreakStretch, v => settings with { BreakStretch = v }));
-        var plane = new CheckBox { Name = "ConstraintsCollidePlane", IsChecked = settings.CollidePlane, Content = text.Get("Gpu.Constraints.CollidePlaneHint") };
-        plane.Click += (_, _) => Commit(settings with { CollidePlane = plane.IsChecked == true });
-        Row("Gpu.Constraints.CollidePlane", plane);
-        if (settings.CollidePlane)
-        {
-            for (var axis = 0; axis < 3; axis++)
-            {
-                var lane = axis;
-                Row($"Gpu.Constraints.PlaneNormal{"XYZ"[axis]}", Number($"ConstraintsPlaneNormal{"XYZ"[axis]}", settings.PlaneNormal.ElementAtOrDefault(axis),
-                    v => settings with { PlaneNormal = [.. Enumerable.Range(0, 3).Select(i => i == lane ? v : settings.PlaneNormal.ElementAtOrDefault(i))] }));
-            }
-            Row("Gpu.Constraints.PlaneOffset", Number("ConstraintsPlaneOffset", settings.PlaneOffset, v => settings with { PlaneOffset = v }));
-        }
+        Row("Constraint.Parameter.CollideRadius", Number("ConstraintsCollideRadius", settings.CollideRadius, v => settings with { CollideRadius = v }));
+        Row("Constraint.Parameter.CollideFriction", Number("ConstraintsCollideFriction", settings.CollideFriction, v => settings with { CollideFriction = v }));
         NodeInspector.Children.Add(grid);
+
+        // The Constraint Shapes, a card each, in the order they push.
+        for (var number = 0; number < settings.Shapes.Count; number++)
+        {
+            var index = number;
+            var shape = settings.Shapes[index];
+            GpuConstraintSettings With(ConstraintShapeSettings next) =>
+                settings with { Shapes = [.. settings.Shapes.Select((item, at) => at == index ? next : item)] };
+            var fields = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8, RowSpacing = 6 };
+            var kinds = new ComboBox
+            {
+                Name = $"ConstraintsShape{index}Kind",
+                ItemsSource = new[] { text.Get("Constraint.Shape.Plane"), text.Get("Constraint.Shape.Sphere"), text.Get("Constraint.Shape.Box") },
+                SelectedIndex = ConstraintShapes.Kinds.ToList().IndexOf(shape.Shape)
+            };
+            kinds.SelectionChanged += (_, _) =>
+            {
+                if (kinds.SelectedIndex >= 0 && ConstraintShapes.Kinds[kinds.SelectedIndex] != shape.Shape) Commit(With(shape with { Shape = ConstraintShapes.Kinds[kinds.SelectedIndex] }));
+            };
+            Row("Constraint.Shape.Shape", kinds, fields);
+            void Vector(string label, string name, double[] value, Func<double[], ConstraintShapeSettings> apply)
+            {
+                var lanes = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 4 };
+                for (var axis = 0; axis < 3; axis++)
+                {
+                    var lane = axis;
+                    var box = Number($"ConstraintsShape{index}{name}{"XYZ"[axis]}", value.ElementAtOrDefault(axis),
+                        v => With(apply([.. Enumerable.Range(0, 3).Select(i => i == lane ? v : value.ElementAtOrDefault(i))])));
+                    Grid.SetColumn(box, axis);
+                    lanes.Children.Add(box);
+                }
+                Row(label, lanes, fields);
+            }
+            if (shape.Shape == "plane")
+            {
+                Vector("Constraint.Shape.Normal", "Normal", shape.Normal, v => shape with { Normal = v });
+                Row("Constraint.Shape.Offset", Number($"ConstraintsShape{index}Offset", shape.Offset, v => With(shape with { Offset = v })), fields);
+            }
+            else
+            {
+                Vector("Constraint.Shape.Center", "Center", shape.Center, v => shape with { Center = v });
+                if (shape.Shape == "sphere")
+                    Row("Constraint.Shape.Radius", Number($"ConstraintsShape{index}Radius", shape.Radius, v => With(shape with { Radius = v })), fields);
+                else Vector("Constraint.Shape.HalfSize", "HalfSize", shape.HalfSize, v => shape with { HalfSize = v });
+                var inside = new CheckBox { Name = $"ConstraintsShape{index}Inside", IsChecked = shape.Inside };
+                inside.Click += (_, _) => Commit(With(shape with { Inside = inside.IsChecked == true }));
+                Row("Constraint.Shape.Inside", inside, fields);
+            }
+            var drop = Button(text.Get("Gpu.Constraints.RemoveShape"), () => vm.Edit(new()
+            {
+                Action = "constraints", Constraints = settings with { Shapes = [.. settings.Shapes.Where((_, at) => at != index)] }
+            }));
+            drop.Name = $"ConstraintsShape{index}Remove";
+            drop.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+            drop.IsEnabled = editable;
+            var content = new StackPanel { Spacing = 6 };
+            content.Children.Add(fields);
+            content.Children.Add(drop);
+            var shapeCard = new Border { Name = $"ConstraintsShape{index}", Child = content, Margin = new Thickness(0, 4, 0, 0) };
+            shapeCard.Classes.Add("flow-card");
+            NodeInspector.Children.Add(shapeCard);
+        }
+        var addShape = Button(text.Get("Gpu.Constraints.AddShape"), () => vm.Edit(new()
+        {
+            Action = "constraints", Constraints = settings with { Shapes = [.. settings.Shapes, new ConstraintShapeSettings()] }
+        }));
+        addShape.Name = "ConstraintsAddShapeButton";
+        addShape.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        addShape.IsEnabled = editable && settings.Shapes.Count < ConstraintShapes.Maximum;
+        NodeInspector.Children.Add(addShape);
+        var shapeHint = new TextBlock { Text = text.Get("Gpu.Constraints.ShapeHint", ConstraintShapes.Maximum), TextWrapping = TextWrapping.Wrap };
+        shapeHint.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+        NodeInspector.Children.Add(shapeHint);
 
         var cost = new TextBlock
         {

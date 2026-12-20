@@ -108,6 +108,17 @@ public static class GpuConstraintSamples
             new GpuConstraintSettings { StretchTopology = Links, Iterations = 4, Substeps = 4, Damping = 0.5 });
     }
 
+    /// <summary>A rope of 8 pinned at particle 0 that falls over a ball (a Constraint Shape with a Collide radius and friction).</summary>
+    public static GpuProgram CreateBall() => CreateRope(strand: 8, strands: 1) is var rope ? rope with
+    {
+        Id = "constraintBall",
+        Constraints = rope.Constraints! with
+        {
+            CollideRadius = 0.02, CollideFriction = 0.2,
+            Shapes = [new() { Shape = "sphere", Center = [0.2, -0.3, 0], Radius = 0.15 }]
+        }
+    } : throw new InvalidOperationException();
+
     private static KernelGraph Gravity() => GpuDsl.Compile("""
         @Velocity += float3(0, -9.81, 0) * dt * @InvMass;
         @Position += @Velocity * dt;

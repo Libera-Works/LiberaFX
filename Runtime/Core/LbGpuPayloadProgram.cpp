@@ -143,17 +143,22 @@ auto constraints(Reader& reader, const json::Value& metadata, const std::string&
         }
         return whole(name, 0, stride - 1, value);
     };
-    const auto& plane = values["plane"];
-    auto planeOk = plane.isArray() && plane.size() == 4;
-    for (auto lane = 0u; planeOk && lane < 4; ++lane) {
-        auto number = 0.0;
-        planeOk = reader.finite(plane.at(lane), number) && std::abs(number) <= maxFloat;
-        if (planeOk) c.plane[lane] = static_cast<float>(number);
+    const auto& shapes = values["shapes"];
+    auto shapesOk = shapes.isArray() && shapes.size() * 8 <= c.shapes.size();
+    c.shapeCount = shapesOk ? static_cast<std::uint32_t>(shapes.size()) : 0u;
+    for (auto index = 0u; shapesOk && index < c.shapeCount; ++index) {
+        const auto& shape = shapes.at(index);
+        shapesOk = shape.isArray() && shape.size() == 8;
+        for (auto lane = 0u; shapesOk && lane < 8; ++lane) {
+            auto number = 0.0;
+            shapesOk = reader.finite(shape.at(lane), number) && std::abs(number) <= maxFloat;
+            if (shapesOk) c.shapes[index * 8 + lane] = static_cast<float>(number);
+        }
+        const auto kind = c.shapes[index * 8 + 3];
+        shapesOk = shapesOk && (kind == 0 || kind == 1 || kind == 2 || kind == 5 || kind == 6);
     }
-    // The normal is unit length (the editor normalises it) or zero (no Collide Plane, offset 0 too).
-    const auto length = std::sqrt(c.plane[0] * c.plane[0] + c.plane[1] * c.plane[1] + c.plane[2] * c.plane[2]);
-    planeOk = planeOk && (length == 0 ? c.plane[3] == 0 : std::abs(length - 1) < 1e-4f);
-    if (!values["stretchTopology"].isString() || !values["bendTopology"].isString() || !planeOk ||
+    if (!values["stretchTopology"].isString() || !values["bendTopology"].isString() || !shapesOk ||
+        !real("collideRadius", 0, maxFloat, c.collideRadius) || !real("collideFriction", 0, 1, c.collideFriction) ||
         !whole("iterations", 1, 32, c.iterations) || !whole("substeps", 1, 8, c.substeps) ||
         !real("compliance", 0, maxFloat, c.compliance) || !real("bendCompliance", 0, maxFloat, c.bendCompliance) ||
         !real("damping", 0, 1, c.damping) || !real("breakStretch", 0, maxFloat, c.breakStretch) ||
@@ -163,8 +168,8 @@ auto constraints(Reader& reader, const json::Value& metadata, const std::string&
         !optional("restScaleOffset", c.restScaleOffset) || !optional("tensionOffset", c.tensionOffset) ||
         !whole("scratchFloat4PerParticle", 5, 5, c.scratchFloat4PerParticle) ||
         !whole("linkWordsPerParticle", 9, 9, c.linkWordsPerParticle))
-        return reader.fail(where, "link topology names, 1-32 iterations, 1-8 substeps, damping 0-1, break stretch 0 or above 1, a unit "
-            "plane normal (or none), and solver words inside the custom attributes");
+        return reader.fail(where, "link topology names, 1-32 iterations, 1-8 substeps, damping 0-1, break stretch 0 or above 1, at "
+            "most 8 shapes, collide radius 0 or more, collide friction 0-1, and solver words inside the custom attributes");
     out = c;
     return true;
 }

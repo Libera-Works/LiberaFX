@@ -774,8 +774,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   optional `bendTopology` names a second, softer one (`bendCompliance`). Links
   are read from the topology of the previous frame. Also `iterations` 1–32,
   `substeps` 1–8, `compliance` (0 = rigid), `damping` 0–1, `breakStretch`
-  (0 = never, else > 1), `collidePlane` + `planeNormal`/`planeOffset` (solved
-  inside the iterations). Rest lengths are captured the first step a link is
+  (0 = never, else > 1). **Constraint Shape** nodes
+  (`CpuParticleConstraintShape`, `shape` plane/sphere/box, at most 8) anywhere
+  in the Update chain hold linked particles inside the iterations; the solver's
+  `collideRadius` and `collideFriction` count for all of them (Point Sets:
+  `PointSetConstraintShape` in the Constrain Points chain). Rest lengths are captured the first step a link is
   used, so lay the particles out in Spawn (Burst = count, Rate 0). Pin with the
   advanced **InvMass** pin of Particle Stage Output (default 1, 0 = pinned;
   e.g. `min(k, 1)` with k = Particle ID − 1); a pinned particle still runs
@@ -1205,7 +1208,8 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   neighbour and the row below). Then one `constraints` edit with full settings
   (`stretchTopology` = that ◆ name, optional `bendTopology`, `iterations` 1-32,
   `substeps` 1-8, `compliance`, `bendCompliance`, `damping`, `breakStretch`,
-  `collidePlane` + `planeNormal` + `planeOffset`) adds an XPBD solver after
+  `shapes` = at most 8 of `{shape: plane|sphere|box, ...}`, `collideRadius`,
+  `collideFriction`) adds an XPBD solver after
   Update and declares `InvMass`; `constraints-remove` removes it. The topology
   built at the end of a step links the next step; at most 8 links a particle
   (lowest partner ids kept) and 8 Ribbon / Topology Points / link topologies

@@ -29,8 +29,8 @@ inline auto userValue(const point_set::PointSet& set, std::int32_t column, std::
 }
 
 // u32 stretch source, u32 stretch count, u32 bend source (UINT32_MAX none), u32 bend count, u32 iterations, u32 substeps,
-// f64 compliance, bend compliance, damping, break stretch, 3 f64 gravity, 4 f64 plane, then i32 InvMass, RestScale and
-// Tension user columns (-1 none).
+// f64 compliance, bend compliance, damping, break stretch, 3 f64 gravity, f64 collide radius and friction, the shapes
+// (readConstraintShapes), then i32 InvMass, RestScale and Tension user columns (-1 none).
 auto ConstrainedPoints::read(const std::uint8_t*& cursor, std::size_t& left) -> bool
 {
     using constrained_points_detail::readValue;
@@ -40,7 +40,8 @@ auto ConstrainedPoints::read(const std::uint8_t*& cursor, std::size_t& left) -> 
         readValue(cursor, left, s.compliance) && readValue(cursor, left, s.bendCompliance) && readValue(cursor, left, s.damping) &&
         readValue(cursor, left, s.breakStretch);
     for (auto axis = 0u; ok && axis < 3; ++axis) ok = readValue(cursor, left, gravity[axis]) && std::isfinite(gravity[axis]);
-    for (auto lane = 0u; ok && lane < 4; ++lane) ok = readValue(cursor, left, s.plane[lane]) && std::isfinite(s.plane[lane]);
+    ok = ok && readValue(cursor, left, s.collideRadius) && std::isfinite(s.collideRadius) && s.collideRadius >= 0 &&
+        readValue(cursor, left, s.collideFriction) && s.collideFriction >= 0 && s.collideFriction <= 1 && readConstraintShapes(cursor, left, core.shapes);
     ok = ok && readValue(cursor, left, invMassColumn) && readValue(cursor, left, restScaleColumn) && readValue(cursor, left, tensionColumn);
     return ok && stretchCount >= 1 && stretchCount <= 64 && bendCount <= 64 && (bendCount == 0) == (bendSource == UINT32_MAX) &&
         s.iterations >= 1 && s.iterations <= 32 && s.substeps >= 1 && s.substeps <= 8 && std::isfinite(s.compliance) &&

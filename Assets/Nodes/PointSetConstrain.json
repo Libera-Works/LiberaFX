@@ -32,10 +32,8 @@
     { "id": "damping", "name": "Damping", "displayNameKey": "Constraint.Parameter.Damping", "type": "float", "defaultValue": 0.01,
       "editor": { "kind": "slider", "minimum": 0, "maximum": 1, "step": 0.01 } },
     { "id": "breakStretch", "name": "Break Stretch", "displayNameKey": "Constraint.Parameter.BreakStretch", "type": "float", "defaultValue": 0 },
-    { "id": "collidePlane", "name": "Collide Plane", "displayNameKey": "Constraint.Parameter.CollidePlane", "type": "bool", "defaultValue": false },
-    { "id": "planeNormal", "name": "Plane normal", "displayNameKey": "Constraint.Parameter.PlaneNormal", "type": "vector3", "defaultValue": [0, 1, 0],
-      "enabledWhen": { "parameter": "collidePlane", "equals": true } },
-    { "id": "planeOffset", "name": "Plane offset", "displayNameKey": "Constraint.Parameter.PlaneOffset", "type": "float", "defaultValue": 0,
-      "enabledWhen": { "parameter": "collidePlane", "equals": true } }
+    { "id": "collideRadius", "name": "Collide radius", "displayNameKey": "Constraint.Parameter.CollideRadius", "type": "float", "defaultValue": 0 },
+    { "id": "collideFriction", "name": "Collide friction", "displayNameKey": "Constraint.Parameter.CollideFriction", "type": "float", "defaultValue": 0,
+      "editor": { "kind": "slider", "minimum": 0, "maximum": 1, "step": 0.01 } }
   ]
 }

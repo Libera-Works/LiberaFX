@@ -33,9 +33,9 @@ public static class GpuConstraintTests
         var edited = GpuParticleEditorService.Apply(graph, node.Id, [new GpuEdit
         {
             Action = "constraints",
-            Constraints = new GpuConstraintSettings { StretchTopology = "Links", BendTopology = "Bend links", CollidePlane = true }
+            Constraints = new GpuConstraintSettings { StretchTopology = "Links", BendTopology = "Bend links", Shapes = [new() { Shape = "sphere" }] }
         }], requireValid: true);
-        Require(edited.Program.Constraints is { StretchTopology: "Links", BendTopology: "Bend links", CollidePlane: true } &&
+        Require(edited.Program.Constraints is { StretchTopology: "Links", BendTopology: "Bend links", Shapes: [{ Shape: "sphere" }] } &&
             GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Constraints is not null, "The constraints edit sets the section.");
         try
         {
@@ -148,13 +148,14 @@ public static class GpuConstraintTests
         ("gpu-constraint-rope", GpuConstraintSamples.CreateRope(), Chain),
         ("gpu-constraint-cloth", GpuConstraintSamples.CreateCloth(), [(GpuConstraintSamples.Links, 1), (GpuConstraintSamples.BendLinks, 2)]),
         ("gpu-constraint-break", GpuConstraintSamples.CreateBreak(), Chain),
-        ("gpu-constraint-rules", GpuConstraintSamples.CreateRules(), Chain)
+        ("gpu-constraint-rules", GpuConstraintSamples.CreateRules(), Chain),
+        ("gpu-constraint-ball", GpuConstraintSamples.CreateBall(), Chain)
     ];
 
     /// <summary>
     /// Engine fixtures: <c>gpu-constraint-rope</c> (4 strands of 8, first of each pinned, gravity; a Chain broken
     /// between strands), <c>-cloth</c> (8 x 8 Custom Topology grid with bend, top row pinned), <c>-break</c> (4 pairs:
-    /// linked from step 2, the pushed end breaks free in step 3) and <c>-rules</c> (a rope with 4 substeps and a lone
+    /// linked from step 2, the pushed end breaks free in step 3), <c>-ball</c> (a rope over a Sphere shape) and <c>-rules</c> (a rope with 4 substeps and a lone
     /// particle without links whose Update velocity the solver must not touch), each
     /// with <c>.node.txt</c> (the GPU Particle node id). Libera.Runtime.GpuConstraints (UE),
     /// gpu_constraint_smoke.gd (Godot) and LiberaGpuConstraintVerification (Unity) step them at 1/60 s and read back.

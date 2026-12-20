@@ -68,7 +68,8 @@ Add **Constraint Solver** to Update and wire **Then** of the last node in the ch
 | **Bend Compliance** | The same for Bend links (default 0.001). |
 | **Damping** (0–1) | Slows the motion every step. A little (0.01) calms jitter. |
 | **Break Stretch** | 0 never breaks. Above 1, a link breaks when it stretches past that ratio of its rest length (1.5 = 50 % longer). A broken link stays broken while both particles live. A Ribbon of the same ◆ [tears there](#torn-ribbon), and [Event Points](point-sets.md#broken-links) can read where links broke. |
-| **Collide Plane** | Keeps the linked points on the positive side of the plane (**Plane normal**, **Plane offset** along it) inside every iteration, so links and the floor agree. |
+| **Collide radius** | How far the points keep from every [Constraint Shape](#constraint-shapes), in metres: half the thickness of a rope. Default 0. |
+| **Collide friction** (0–1) | The share of its sliding a point that rests on a shape loses each step, the same at any Iterations and Substeps. 0 slides freely, 1 holds. |
 
 **Particle Stage Input → Tension** gives, in the next Update, how far the particle's links were stretched (the largest `|length / rest − 1|`, 0 at rest), for example to colour a stretched rope.
 
@@ -78,8 +79,32 @@ Put **Constrain Points** between a Point Set's source and its **Point Set Output
 
 - **Stretch links** / **Bend links** pick ◆ topologies whose **Source** is this Point Set, for example Topology Source (the set) → **Point Order** (closed) → Topology Output.
 - Point Attributes columns it reads and writes, when the Point Attributes card declares them as Float: **InvMass** (0 pins the point to where the source puts it, default 1), **RestScale** (scales the rest length of the point's links, default 1; a negative value counts as 0) and **Tension** (written by the Constraint).
-- The other settings are the Constraint Solver's.
+- The other settings are the Constraint Solver's, and [Constraint Shapes](#constraint-shapes) go into the same chain.
 - Works on Procedural Models, Engine Meshes, External Points and frozen points. Splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet; particles use the Constraint Solver.
+
+## Collide inside the solver: Constraint Shape {#constraint-shapes}
+
+A floor or a ball in Update acts before the links are solved, so a link can pull a point back into it. A **Constraint Shape** holds the linked points inside every iteration, so the links and the shape agree. One card is one shape; place up to 8 for one Constraint.
+
+| Where | How |
+| --- | --- |
+| CPU particles | Put **Constraint Shape** into the Update chain, for example between **Particle Stage Output** and **Constraint Solver** (wire **Then** into **Signal**). |
+| Point Set | Put **Constraint Shape** into the chain of the Point Set, before or after **Constrain Points**. |
+| GPU particles | Press **Add shape** in the [Constraints section](gpu-particles.md#gpu-constraints). |
+
+| Setting | Meaning |
+| --- | --- |
+| **Shape** | **Plane**, **Sphere** or **Box**. |
+| **Normal**, **Offset** | Plane: points stay on the side the normal points to, **Offset** metres along it. |
+| **Center**, **Radius** | Sphere, in the points' space. |
+| **Center**, **Half size** | Box, aligned with the axes of the points' space. |
+| **Inside** | Sphere and Box: points stay in the shape instead of out of it. |
+
+* **Collide radius** and **Collide friction** are on the Constraint and count for all its shapes.
+* The shapes push in the order of their cards. Where two disagree, the last one wins.
+* Pinned points (`InvMass` 0) never move, and a point without a live link is not held. Use a [Collide node](cpu-particles.md) in Update for those.
+* There is no bounce: the shapes only correct positions.
+* The values are constants of the effect. They do not animate.
 
 ## A ribbon that tears {#torn-ribbon}
 
@@ -94,12 +119,13 @@ With **Break Stretch** above 1, a Ribbon that draws the ◆ topology of **Stretc
 ## Limits
 
 - One Constraint Solver per CPU particle system, in Update only; one Constrain Points card per Point Set.
+- One Constraint has at most 8 Constraint Shapes. Each is tested for every linked point in every iteration.
 - Each point has at most 16 links; links past that (and past 262144 in all) are ignored.
 - Cost grows with points × links × iterations × substeps. A few hundred points at 16 iterations are cheap. When a rope with Compliance 0 stretches, raise Iterations or Substeps.
 
 ## GPU particles
 
-GPU particles use a **Constraints** section on the GPU particle program, because the solve is its own pass over all particles. It takes its links from a ◆ topology of the particle in the same way (Stretch and Bend links, Break Stretch, Collide Plane, `RestScale`, `Tension`); a GPU particle has at most 8 links. See [GPU particles](gpu-particles.md#gpu-constraints).
+GPU particles use a **Constraints** section on the GPU particle program, because the solve is its own pass over all particles. It takes its links from a ◆ topology of the particle in the same way (Stretch and Bend links, Break Stretch, Constraint Shapes, `RestScale`, `Tension`); a GPU particle has at most 8 links. See [GPU particles](gpu-particles.md#gpu-constraints).
 
 ## Next steps
 

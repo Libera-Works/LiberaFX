@@ -376,8 +376,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_constraints(
     if (!item || !item->constraints) return missing(payload);
     const auto& c = *item->constraints;
     auto full = LiberaGpuConstraints{sizeof(LiberaGpuConstraints), c.iterations, c.substeps, c.compliance, c.bendCompliance,
-        c.damping, c.breakStretch, {c.plane[0], c.plane[1], c.plane[2], c.plane[3]}, c.idOffset, c.prevOffset, c.linkOffset,
+        c.damping, c.breakStretch, c.collideRadius, c.collideFriction, c.shapeCount, {}, c.idOffset, c.prevOffset, c.linkOffset,
         c.restOffset, c.invMassOffset, c.restScaleOffset, c.tensionOffset, c.scratchFloat4PerParticle, c.linkWordsPerParticle};
+    std::copy(c.shapes.begin(), c.shapes.end(), full.shapes);
     return copyOut(full, constraints);
 }
 

@@ -560,13 +560,28 @@
           "slot": -1
         },
         {
+          "name": "ShapeCount",
+          "engineName": "LiberaGpuConstraintShapeCount",
+          "slot": -1
+        },
+        {
+          "name": "CollideRadius",
+          "engineName": "LiberaGpuConstraintCollideRadius",
+          "slot": -1
+        },
+        {
+          "name": "CollideFriction",
+          "engineName": "LiberaGpuConstraintCollideFriction",
+          "slot": -1
+        },
+        {
           "name": "Reserved0",
           "engineName": "LiberaGpuConstraintReserved0",
           "slot": -1
         },
         {
-          "name": "Plane",
-          "engineName": "LiberaGpuConstraintPlane",
+          "name": "Reserved1",
+          "engineName": "LiberaGpuConstraintReserved1",
           "slot": -1
         }
       ]

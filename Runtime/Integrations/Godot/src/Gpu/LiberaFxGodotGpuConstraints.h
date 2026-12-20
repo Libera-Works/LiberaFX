@@ -34,7 +34,8 @@ struct GpuConstraintConfig {
     float compliance = 0, bendCompliance = 0.001f, damping = 0.01f, breakStretch = 0;
     std::uint32_t idOffset = 0, prevOffset = 0, restOffset = 0, invMassOffset = 0, linkOffset = 0;
     std::uint32_t restScaleOffset = 0xffffffffu, tensionOffset = 0xffffffffu;
-    std::array<float, 4> plane{}; // Collide Plane: unit normal xyz, offset (metres) w; zero = off
+    float collideRadius = 0, collideFriction = 0; // for all shapes: metres, and the share of the sliding a substep takes
+    std::vector<float> shapes; // Constraint Shapes, eight floats each: center and kind, size and 0
 
     auto passes() const -> std::uint32_t { return enabled ? iterations * substeps : 0u; }
 };
@@ -56,9 +57,10 @@ struct GpuConstraintPipelines {
 // One emitter's solver resources: the Positions scratch (5 x capacity float4; contents need no init), the persistent
 // Links buffer (4 + 9 x capacity words, cleared at setup), stand-ins for the topology buffers, one uniform set per
 // kernel (0 Particles, 1 CustomData, 2 Positions, 3 Links, 4-6 the topology's Points, Segments, Counters) and the
-// Gather sets of the link topology draws (by draw index; made on first use). Freed by releaseConstraints only.
+// Gather sets of the link topology draws (by draw index; made on first use). shapes: the Constraint Shapes, only when there
+// are any; the Solve set reads them in the place of the topology's Points. Freed by releaseConstraints only.
 struct GpuConstraintResources {
-    godot::RID positions, links, emptyPoints, emptyWords;
+    godot::RID positions, links, emptyPoints, emptyWords, shapes;
     std::array<godot::RID, GpuConstraintPipelines::Count> uniforms{};
     std::vector<godot::RID> gathers;
 
@@ -72,7 +74,7 @@ struct GpuConstraintStep {
 };
 
 auto setupConstraints(godot::RenderingDevice& device, const GpuConstraintPipelines& pipelines, const godot::RID& particles,
-    const godot::RID& customData, std::uint32_t capacity, GpuConstraintResources& out, godot::String& error) -> Result;
+    const godot::RID& customData, std::uint32_t capacity, const std::vector<float>& shapes, GpuConstraintResources& out, godot::String& error) -> Result;
 // Begin, between the Spawn and Update interpreter dispatches of an open compute list. Leaves the Begin
 // pipeline bound: the caller rebinds the interpreter pipeline.
 void recordConstraintBegin(godot::RenderingDevice& device, std::int64_t list, const GpuConstraintPipelines& pipelines,

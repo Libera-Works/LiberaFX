@@ -64,7 +64,7 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "Runtime/include/liberafx/LbTopologyCompute.h": (1, "the record in the C ABI; Core asserts that it is the same"),
     "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.cpp": (2, "the size of a push constant block"),
     "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs": (1, "the size of another struct"),
-    "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs": (2, "the size of other structs"),
+    "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs": (1, "the size of another struct"),
     "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeTypes.cs": (3, "offsets in other structs"),
     "Services/Gpu/GpuParticleEditorService.cs": (1, "the length of a name"),
     "Services/Preview/PreviewAssetStore.cs": (1, "a byte of the PNG signature"),

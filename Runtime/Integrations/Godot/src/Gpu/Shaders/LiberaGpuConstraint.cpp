@@ -56,8 +56,11 @@ layout(push_constant,std430) uniform Parameters
     float Damping;
     float BreakStretch;
     float Relaxation;
+    uint ShapeCount;
+    float CollideRadius;
+    float CollideFriction;
     uint Reserved0;
-    vec4 Plane;
+    uint Reserved1;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -267,9 +270,9 @@ vec3 LiberaConstraintStepStart(uint slot)
         asfloat(LiberaConstraintWord(slot, pc.PrevOffset + 2u)));
 }
 
-// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
 )LFX"
-R"LFX(// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
+R"LFX(// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
+// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
 // previous pass's half, where the last pass of a substep left the next substep's prediction.
 vec3 LiberaConstraintSource(uint slot)
 {
@@ -288,6 +291,80 @@ void LiberaConstraintAppend(uint slot, uint entry)
     uint row = LiberaConstraintLinkRow(slot);
     uint index = atomicAdd(_Links[row],1u);
     if (index < 8u) _Links[row + 1u + index]=entry;
+}
+
+// The unit direction of a, or straight up when a is (nearly) zero.
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
+}
+
+// Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
+// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
+// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintContact(uint shape, vec3 position)
+{
+    vec4 first = _TopologyPoints[shape * 2u];
+    vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
+    uint kind = uint(first.w);
+    bool inside = (kind & 4u) != 0u;
+    kind = kind & 3u;
+    vec3 local = position - first.xyz;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    // The nearest face: x before y before z where they are as near.
+    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
+    float least = min(room.x, min(room.y, room.z));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
+        local.z - max(min(local.z, size.z), -size.z));
+    float gap = length(outside);
+    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+}
+
+// x pushed out of every shape, in their order (the last one wins where two disagree).
+vec3 LiberaConstraintPushOut(vec3 x)
+{
+    float radius = pc.CollideRadius;
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
+    }
+    return x;
+}
+
+// Takes the Friction share of the sliding part of the motion start -> x from a point that rests on a shape (within 0.1 mm of
+// its surface; the last one it touches).
+vec3 LiberaConstraintRub(vec3 start, vec3 x)
+{
+    bool touching = false;
+    vec3 normal = vec3(0.0, 1.0, 0.0);
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < pc.CollideRadius + 1e-4)
+        {
+            touching = true;
+            normal = contact.xyz;
+        }
+    }
+    if (!touching) return x;
+    vec3 moved = x - start;
+    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
 }
 
 
@@ -328,8 +405,9 @@ void BeginMain(uvec3 id)
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
 // drops it after the step); a link captures its rest length the first step both ends are alive in it, from both ends'
 // positions after that step's Update (so both ends capture the same value). A link breaks for good when stretched past
-// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Collide Plane holds
-// every linked particle that can move inside the same pass. Pass 0 records in row 4's w whether the particle has a
+// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Constraint Shapes hold
+// every linked particle that can move inside the same pass, after the links; Collide friction acts once a substep, after
+// its last iteration. Pass 0 records in row 4's w whether the particle has a
 // live link this step; Finish solves only those particles. Without a step time above 0 the links only capture.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
@@ -417,10 +495,13 @@ void SolveMain(uvec3 id)
     if (!LiberaConstraintFinite(result)) result = xi;
     else if (solving && linked && wi > 0.0)
     {
-        // The Collide Plane holds the particle inside the pass (pins never move).
-        vec4 plane = pc.Plane;
-        float depth = dot(plane.xyz, result) - plane.w;
-        if (dot(plane.xyz, plane.xyz) > 0.0 && depth < 0.0) result -= plane.xyz * depth;
+        // The shapes hold the particle inside the pass (pins never move).
+        if (pc.ShapeCount != 0u)
+        {
+            result = LiberaConstraintPushOut(result);
+            if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
+            if (!LiberaConstraintFinite(result)) result = xi;
+        }
     }
     bool advance = lastIteration && !lastPass;
     if (advance)
@@ -431,7 +512,8 @@ void SolveMain(uvec3 id)
         if (LiberaConstraintFinite(predicted)) result = predicted;
     }
     if (passIndex == 0u || advance) _Positions[LiberaConstraintRow(4u, i)]=startRow;
-    _Positions[targetIndex]=vec4(result, 1.0);
+)LFX"
+R"LFX(    _Positions[targetIndex]=vec4(result, 1.0);
 }
 
 // After the last Solve (Pass = passes run), for a particle with a live link this step only: the solved position
@@ -505,8 +587,7 @@ void GatherMain(uvec3 id)
     uint s = id.x;
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
-)LFX"
-R"LFX(    uint first = _TopologySegments[s];
+    uint first = _TopologySegments[s];
     if (first == 0xffffffffu) return;
     first = first & 2147483647u;
     if (first + 1u >= pc.PointCapacity) return;
@@ -662,8 +743,11 @@ layout(push_constant,std430) uniform Parameters
     float Damping;
     float BreakStretch;
     float Relaxation;
+    uint ShapeCount;
+    float CollideRadius;
+    float CollideFriction;
     uint Reserved0;
-    vec4 Plane;
+    uint Reserved1;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -873,9 +957,9 @@ vec3 LiberaConstraintStepStart(uint slot)
         asfloat(LiberaConstraintWord(slot, pc.PrevOffset + 2u)));
 }
 
-// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
 )LFX"
-R"LFX(// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
+R"LFX(// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
+// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
 // previous pass's half, where the last pass of a substep left the next substep's prediction.
 vec3 LiberaConstraintSource(uint slot)
 {
@@ -894,6 +978,80 @@ void LiberaConstraintAppend(uint slot, uint entry)
     uint row = LiberaConstraintLinkRow(slot);
     uint index = atomicAdd(_Links[row],1u);
     if (index < 8u) _Links[row + 1u + index]=entry;
+}
+
+// The unit direction of a, or straight up when a is (nearly) zero.
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
+}
+
+// Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
+// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
+// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintContact(uint shape, vec3 position)
+{
+    vec4 first = _TopologyPoints[shape * 2u];
+    vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
+    uint kind = uint(first.w);
+    bool inside = (kind & 4u) != 0u;
+    kind = kind & 3u;
+    vec3 local = position - first.xyz;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    // The nearest face: x before y before z where they are as near.
+    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
+    float least = min(room.x, min(room.y, room.z));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
+        local.z - max(min(local.z, size.z), -size.z));
+    float gap = length(outside);
+    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+}
+
+// x pushed out of every shape, in their order (the last one wins where two disagree).
+vec3 LiberaConstraintPushOut(vec3 x)
+{
+    float radius = pc.CollideRadius;
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
+    }
+    return x;
+}
+
+// Takes the Friction share of the sliding part of the motion start -> x from a point that rests on a shape (within 0.1 mm of
+// its surface; the last one it touches).
+vec3 LiberaConstraintRub(vec3 start, vec3 x)
+{
+    bool touching = false;
+    vec3 normal = vec3(0.0, 1.0, 0.0);
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < pc.CollideRadius + 1e-4)
+        {
+            touching = true;
+            normal = contact.xyz;
+        }
+    }
+    if (!touching) return x;
+    vec3 moved = x - start;
+    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
 }
 
 
@@ -934,8 +1092,9 @@ void BeginMain(uvec3 id)
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
 // drops it after the step); a link captures its rest length the first step both ends are alive in it, from both ends'
 // positions after that step's Update (so both ends capture the same value). A link breaks for good when stretched past
-// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Collide Plane holds
-// every linked particle that can move inside the same pass. Pass 0 records in row 4's w whether the particle has a
+// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Constraint Shapes hold
+// every linked particle that can move inside the same pass, after the links; Collide friction acts once a substep, after
+// its last iteration. Pass 0 records in row 4's w whether the particle has a
 // live link this step; Finish solves only those particles. Without a step time above 0 the links only capture.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
@@ -1023,10 +1182,13 @@ void SolveMain(uvec3 id)
     if (!LiberaConstraintFinite(result)) result = xi;
     else if (solving && linked && wi > 0.0)
     {
-        // The Collide Plane holds the particle inside the pass (pins never move).
-        vec4 plane = pc.Plane;
-        float depth = dot(plane.xyz, result) - plane.w;
-        if (dot(plane.xyz, plane.xyz) > 0.0 && depth < 0.0) result -= plane.xyz * depth;
+        // The shapes hold the particle inside the pass (pins never move).
+        if (pc.ShapeCount != 0u)
+        {
+            result = LiberaConstraintPushOut(result);
+            if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
+            if (!LiberaConstraintFinite(result)) result = xi;
+        }
     }
     bool advance = lastIteration && !lastPass;
     if (advance)
@@ -1037,7 +1199,8 @@ void SolveMain(uvec3 id)
         if (LiberaConstraintFinite(predicted)) result = predicted;
     }
     if (passIndex == 0u || advance) _Positions[LiberaConstraintRow(4u, i)]=startRow;
-    _Positions[targetIndex]=vec4(result, 1.0);
+)LFX"
+R"LFX(    _Positions[targetIndex]=vec4(result, 1.0);
 }
 
 // After the last Solve (Pass = passes run), for a particle with a live link this step only: the solved position
@@ -1111,8 +1274,7 @@ void GatherMain(uvec3 id)
     uint s = id.x;
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
-)LFX"
-R"LFX(    uint first = _TopologySegments[s];
+    uint first = _TopologySegments[s];
     if (first == 0xffffffffu) return;
     first = first & 2147483647u;
     if (first + 1u >= pc.PointCapacity) return;
@@ -1268,8 +1430,11 @@ layout(push_constant,std430) uniform Parameters
     float Damping;
     float BreakStretch;
     float Relaxation;
+    uint ShapeCount;
+    float CollideRadius;
+    float CollideFriction;
     uint Reserved0;
-    vec4 Plane;
+    uint Reserved1;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -1479,9 +1644,9 @@ vec3 LiberaConstraintStepStart(uint slot)
         asfloat(LiberaConstraintWord(slot, pc.PrevOffset + 2u)));
 }
 
-// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
 )LFX"
-R"LFX(// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
+R"LFX(// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
+// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
 // previous pass's half, where the last pass of a substep left the next substep's prediction.
 vec3 LiberaConstraintSource(uint slot)
 {
@@ -1500,6 +1665,80 @@ void LiberaConstraintAppend(uint slot, uint entry)
     uint row = LiberaConstraintLinkRow(slot);
     uint index = atomicAdd(_Links[row],1u);
     if (index < 8u) _Links[row + 1u + index]=entry;
+}
+
+// The unit direction of a, or straight up when a is (nearly) zero.
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
+}
+
+// Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
+// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
+// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintContact(uint shape, vec3 position)
+{
+    vec4 first = _TopologyPoints[shape * 2u];
+    vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
+    uint kind = uint(first.w);
+    bool inside = (kind & 4u) != 0u;
+    kind = kind & 3u;
+    vec3 local = position - first.xyz;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    // The nearest face: x before y before z where they are as near.
+    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
+    float least = min(room.x, min(room.y, room.z));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
+        local.z - max(min(local.z, size.z), -size.z));
+    float gap = length(outside);
+    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+}
+
+// x pushed out of every shape, in their order (the last one wins where two disagree).
+vec3 LiberaConstraintPushOut(vec3 x)
+{
+    float radius = pc.CollideRadius;
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
+    }
+    return x;
+}
+
+// Takes the Friction share of the sliding part of the motion start -> x from a point that rests on a shape (within 0.1 mm of
+// its surface; the last one it touches).
+vec3 LiberaConstraintRub(vec3 start, vec3 x)
+{
+    bool touching = false;
+    vec3 normal = vec3(0.0, 1.0, 0.0);
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < pc.CollideRadius + 1e-4)
+        {
+            touching = true;
+            normal = contact.xyz;
+        }
+    }
+    if (!touching) return x;
+    vec3 moved = x - start;
+    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
 }
 
 
@@ -1540,8 +1779,9 @@ void BeginMain(uvec3 id)
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
 // drops it after the step); a link captures its rest length the first step both ends are alive in it, from both ends'
 // positions after that step's Update (so both ends capture the same value). A link breaks for good when stretched past
-// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Collide Plane holds
-// every linked particle that can move inside the same pass. Pass 0 records in row 4's w whether the particle has a
+// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Constraint Shapes hold
+// every linked particle that can move inside the same pass, after the links; Collide friction acts once a substep, after
+// its last iteration. Pass 0 records in row 4's w whether the particle has a
 // live link this step; Finish solves only those particles. Without a step time above 0 the links only capture.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
@@ -1629,10 +1869,13 @@ void SolveMain(uvec3 id)
     if (!LiberaConstraintFinite(result)) result = xi;
     else if (solving && linked && wi > 0.0)
     {
-        // The Collide Plane holds the particle inside the pass (pins never move).
-        vec4 plane = pc.Plane;
-        float depth = dot(plane.xyz, result) - plane.w;
-        if (dot(plane.xyz, plane.xyz) > 0.0 && depth < 0.0) result -= plane.xyz * depth;
+        // The shapes hold the particle inside the pass (pins never move).
+        if (pc.ShapeCount != 0u)
+        {
+            result = LiberaConstraintPushOut(result);
+            if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
+            if (!LiberaConstraintFinite(result)) result = xi;
+        }
     }
     bool advance = lastIteration && !lastPass;
     if (advance)
@@ -1643,7 +1886,8 @@ void SolveMain(uvec3 id)
         if (LiberaConstraintFinite(predicted)) result = predicted;
     }
     if (passIndex == 0u || advance) _Positions[LiberaConstraintRow(4u, i)]=startRow;
-    _Positions[targetIndex]=vec4(result, 1.0);
+)LFX"
+R"LFX(    _Positions[targetIndex]=vec4(result, 1.0);
 }
 
 // After the last Solve (Pass = passes run), for a particle with a live link this step only: the solved position
@@ -1717,8 +1961,7 @@ void GatherMain(uvec3 id)
     uint s = id.x;
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
-)LFX"
-R"LFX(    uint first = _TopologySegments[s];
+    uint first = _TopologySegments[s];
     if (first == 0xffffffffu) return;
     first = first & 2147483647u;
     if (first + 1u >= pc.PointCapacity) return;
@@ -1874,8 +2117,11 @@ layout(push_constant,std430) uniform Parameters
     float Damping;
     float BreakStretch;
     float Relaxation;
+    uint ShapeCount;
+    float CollideRadius;
+    float CollideFriction;
     uint Reserved0;
-    vec4 Plane;
+    uint Reserved1;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -2085,9 +2331,9 @@ vec3 LiberaConstraintStepStart(uint slot)
         asfloat(LiberaConstraintWord(slot, pc.PrevOffset + 2u)));
 }
 
-// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
 )LFX"
-R"LFX(// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
+R"LFX(// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
+// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
 // previous pass's half, where the last pass of a substep left the next substep's prediction.
 vec3 LiberaConstraintSource(uint slot)
 {
@@ -2106,6 +2352,80 @@ void LiberaConstraintAppend(uint slot, uint entry)
     uint row = LiberaConstraintLinkRow(slot);
     uint index = atomicAdd(_Links[row],1u);
     if (index < 8u) _Links[row + 1u + index]=entry;
+}
+
+// The unit direction of a, or straight up when a is (nearly) zero.
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
+}
+
+// Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
+// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
+// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintContact(uint shape, vec3 position)
+{
+    vec4 first = _TopologyPoints[shape * 2u];
+    vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
+    uint kind = uint(first.w);
+    bool inside = (kind & 4u) != 0u;
+    kind = kind & 3u;
+    vec3 local = position - first.xyz;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    // The nearest face: x before y before z where they are as near.
+    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
+    float least = min(room.x, min(room.y, room.z));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
+        local.z - max(min(local.z, size.z), -size.z));
+    float gap = length(outside);
+    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+}
+
+// x pushed out of every shape, in their order (the last one wins where two disagree).
+vec3 LiberaConstraintPushOut(vec3 x)
+{
+    float radius = pc.CollideRadius;
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
+    }
+    return x;
+}
+
+// Takes the Friction share of the sliding part of the motion start -> x from a point that rests on a shape (within 0.1 mm of
+// its surface; the last one it touches).
+vec3 LiberaConstraintRub(vec3 start, vec3 x)
+{
+    bool touching = false;
+    vec3 normal = vec3(0.0, 1.0, 0.0);
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < pc.CollideRadius + 1e-4)
+        {
+            touching = true;
+            normal = contact.xyz;
+        }
+    }
+    if (!touching) return x;
+    vec3 moved = x - start;
+    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
 }
 
 
@@ -2146,8 +2466,9 @@ void BeginMain(uvec3 id)
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
 // drops it after the step); a link captures its rest length the first step both ends are alive in it, from both ends'
 // positions after that step's Update (so both ends capture the same value). A link breaks for good when stretched past
-// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Collide Plane holds
-// every linked particle that can move inside the same pass. Pass 0 records in row 4's w whether the particle has a
+// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Constraint Shapes hold
+// every linked particle that can move inside the same pass, after the links; Collide friction acts once a substep, after
+// its last iteration. Pass 0 records in row 4's w whether the particle has a
 // live link this step; Finish solves only those particles. Without a step time above 0 the links only capture.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
@@ -2235,10 +2556,13 @@ void SolveMain(uvec3 id)
     if (!LiberaConstraintFinite(result)) result = xi;
     else if (solving && linked && wi > 0.0)
     {
-        // The Collide Plane holds the particle inside the pass (pins never move).
-        vec4 plane = pc.Plane;
-        float depth = dot(plane.xyz, result) - plane.w;
-        if (dot(plane.xyz, plane.xyz) > 0.0 && depth < 0.0) result -= plane.xyz * depth;
+        // The shapes hold the particle inside the pass (pins never move).
+        if (pc.ShapeCount != 0u)
+        {
+            result = LiberaConstraintPushOut(result);
+            if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
+            if (!LiberaConstraintFinite(result)) result = xi;
+        }
     }
     bool advance = lastIteration && !lastPass;
     if (advance)
@@ -2249,7 +2573,8 @@ void SolveMain(uvec3 id)
         if (LiberaConstraintFinite(predicted)) result = predicted;
     }
     if (passIndex == 0u || advance) _Positions[LiberaConstraintRow(4u, i)]=startRow;
-    _Positions[targetIndex]=vec4(result, 1.0);
+)LFX"
+R"LFX(    _Positions[targetIndex]=vec4(result, 1.0);
 }
 
 // After the last Solve (Pass = passes run), for a particle with a live link this step only: the solved position
@@ -2323,8 +2648,7 @@ void GatherMain(uvec3 id)
     uint s = id.x;
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
-)LFX"
-R"LFX(    uint first = _TopologySegments[s];
+    uint first = _TopologySegments[s];
     if (first == 0xffffffffu) return;
     first = first & 2147483647u;
     if (first + 1u >= pc.PointCapacity) return;
@@ -2480,8 +2804,11 @@ layout(push_constant,std430) uniform Parameters
     float Damping;
     float BreakStretch;
     float Relaxation;
+    uint ShapeCount;
+    float CollideRadius;
+    float CollideFriction;
     uint Reserved0;
-    vec4 Plane;
+    uint Reserved1;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -2691,9 +3018,9 @@ vec3 LiberaConstraintStepStart(uint slot)
         asfloat(LiberaConstraintWord(slot, pc.PrevOffset + 2u)));
 }
 
-// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
 )LFX"
-R"LFX(// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
+R"LFX(// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
+// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
 // previous pass's half, where the last pass of a substep left the next substep's prediction.
 vec3 LiberaConstraintSource(uint slot)
 {
@@ -2712,6 +3039,80 @@ void LiberaConstraintAppend(uint slot, uint entry)
     uint row = LiberaConstraintLinkRow(slot);
     uint index = atomicAdd(_Links[row],1u);
     if (index < 8u) _Links[row + 1u + index]=entry;
+}
+
+// The unit direction of a, or straight up when a is (nearly) zero.
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
+}
+
+// Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
+// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
+// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintContact(uint shape, vec3 position)
+{
+    vec4 first = _TopologyPoints[shape * 2u];
+    vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
+    uint kind = uint(first.w);
+    bool inside = (kind & 4u) != 0u;
+    kind = kind & 3u;
+    vec3 local = position - first.xyz;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    // The nearest face: x before y before z where they are as near.
+    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
+    float least = min(room.x, min(room.y, room.z));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
+        local.z - max(min(local.z, size.z), -size.z));
+    float gap = length(outside);
+    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+}
+
+// x pushed out of every shape, in their order (the last one wins where two disagree).
+vec3 LiberaConstraintPushOut(vec3 x)
+{
+    float radius = pc.CollideRadius;
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
+    }
+    return x;
+}
+
+// Takes the Friction share of the sliding part of the motion start -> x from a point that rests on a shape (within 0.1 mm of
+// its surface; the last one it touches).
+vec3 LiberaConstraintRub(vec3 start, vec3 x)
+{
+    bool touching = false;
+    vec3 normal = vec3(0.0, 1.0, 0.0);
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < pc.CollideRadius + 1e-4)
+        {
+            touching = true;
+            normal = contact.xyz;
+        }
+    }
+    if (!touching) return x;
+    vec3 moved = x - start;
+    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
 }
 
 
@@ -2752,8 +3153,9 @@ void BeginMain(uvec3 id)
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
 // drops it after the step); a link captures its rest length the first step both ends are alive in it, from both ends'
 // positions after that step's Update (so both ends capture the same value). A link breaks for good when stretched past
-// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Collide Plane holds
-// every linked particle that can move inside the same pass. Pass 0 records in row 4's w whether the particle has a
+// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Constraint Shapes hold
+// every linked particle that can move inside the same pass, after the links; Collide friction acts once a substep, after
+// its last iteration. Pass 0 records in row 4's w whether the particle has a
 // live link this step; Finish solves only those particles. Without a step time above 0 the links only capture.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
@@ -2841,10 +3243,13 @@ void SolveMain(uvec3 id)
     if (!LiberaConstraintFinite(result)) result = xi;
     else if (solving && linked && wi > 0.0)
     {
-        // The Collide Plane holds the particle inside the pass (pins never move).
-        vec4 plane = pc.Plane;
-        float depth = dot(plane.xyz, result) - plane.w;
-        if (dot(plane.xyz, plane.xyz) > 0.0 && depth < 0.0) result -= plane.xyz * depth;
+        // The shapes hold the particle inside the pass (pins never move).
+        if (pc.ShapeCount != 0u)
+        {
+            result = LiberaConstraintPushOut(result);
+            if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
+            if (!LiberaConstraintFinite(result)) result = xi;
+        }
     }
     bool advance = lastIteration && !lastPass;
     if (advance)
@@ -2855,7 +3260,8 @@ void SolveMain(uvec3 id)
         if (LiberaConstraintFinite(predicted)) result = predicted;
     }
     if (passIndex == 0u || advance) _Positions[LiberaConstraintRow(4u, i)]=startRow;
-    _Positions[targetIndex]=vec4(result, 1.0);
+)LFX"
+R"LFX(    _Positions[targetIndex]=vec4(result, 1.0);
 }
 
 // After the last Solve (Pass = passes run), for a particle with a live link this step only: the solved position
@@ -2929,8 +3335,7 @@ void GatherMain(uvec3 id)
     uint s = id.x;
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
-)LFX"
-R"LFX(    uint first = _TopologySegments[s];
+    uint first = _TopologySegments[s];
     if (first == 0xffffffffu) return;
     first = first & 2147483647u;
     if (first + 1u >= pc.PointCapacity) return;
@@ -3086,8 +3491,11 @@ layout(push_constant,std430) uniform Parameters
     float Damping;
     float BreakStretch;
     float Relaxation;
+    uint ShapeCount;
+    float CollideRadius;
+    float CollideFriction;
     uint Reserved0;
-    vec4 Plane;
+    uint Reserved1;
 } pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -3297,9 +3705,9 @@ vec3 LiberaConstraintStepStart(uint slot)
         asfloat(LiberaConstraintWord(slot, pc.PrevOffset + 2u)));
 }
 
-// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
 )LFX"
-R"LFX(// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
+R"LFX(// The position this pass reads. Pass 0 predicts substep 0 from the step start x0 and the Update position:
+// x0 + (x_update - x0) / Substeps (a bound particle; others read the Update position). Later passes read the
 // previous pass's half, where the last pass of a substep left the next substep's prediction.
 vec3 LiberaConstraintSource(uint slot)
 {
@@ -3318,6 +3726,80 @@ void LiberaConstraintAppend(uint slot, uint entry)
     uint row = LiberaConstraintLinkRow(slot);
     uint index = atomicAdd(_Links[row],1u);
     if (index < 8u) _Links[row + 1u + index]=entry;
+}
+
+// The unit direction of a, or straight up when a is (nearly) zero.
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
+}
+
+// Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
+// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
+// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintContact(uint shape, vec3 position)
+{
+    vec4 first = _TopologyPoints[shape * 2u];
+    vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
+    uint kind = uint(first.w);
+    bool inside = (kind & 4u) != 0u;
+    kind = kind & 3u;
+    vec3 local = position - first.xyz;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    // The nearest face: x before y before z where they are as near.
+    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
+    float least = min(room.x, min(room.y, room.z));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
+        local.z - max(min(local.z, size.z), -size.z));
+    float gap = length(outside);
+    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+}
+
+// x pushed out of every shape, in their order (the last one wins where two disagree).
+vec3 LiberaConstraintPushOut(vec3 x)
+{
+    float radius = pc.CollideRadius;
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
+    }
+    return x;
+}
+
+// Takes the Friction share of the sliding part of the motion start -> x from a point that rests on a shape (within 0.1 mm of
+// its surface; the last one it touches).
+vec3 LiberaConstraintRub(vec3 start, vec3 x)
+{
+    bool touching = false;
+    vec3 normal = vec3(0.0, 1.0, 0.0);
+    for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
+    {
+        vec4 contact = LiberaConstraintContact(shape, x);
+        if (contact.w < pc.CollideRadius + 1e-4)
+        {
+            touching = true;
+            normal = contact.xyz;
+        }
+    }
+    if (!touching) return x;
+    vec3 moved = x - start;
+    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
 }
 
 
@@ -3358,8 +3840,9 @@ void BeginMain(uvec3 id)
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
 // drops it after the step); a link captures its rest length the first step both ends are alive in it, from both ends'
 // positions after that step's Update (so both ends capture the same value). A link breaks for good when stretched past
-// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Collide Plane holds
-// every linked particle that can move inside the same pass. Pass 0 records in row 4's w whether the particle has a
+// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Constraint Shapes hold
+// every linked particle that can move inside the same pass, after the links; Collide friction acts once a substep, after
+// its last iteration. Pass 0 records in row 4's w whether the particle has a
 // live link this step; Finish solves only those particles. Without a step time above 0 the links only capture.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
@@ -3447,10 +3930,13 @@ void SolveMain(uvec3 id)
     if (!LiberaConstraintFinite(result)) result = xi;
     else if (solving && linked && wi > 0.0)
     {
-        // The Collide Plane holds the particle inside the pass (pins never move).
-        vec4 plane = pc.Plane;
-        float depth = dot(plane.xyz, result) - plane.w;
-        if (dot(plane.xyz, plane.xyz) > 0.0 && depth < 0.0) result -= plane.xyz * depth;
+        // The shapes hold the particle inside the pass (pins never move).
+        if (pc.ShapeCount != 0u)
+        {
+            result = LiberaConstraintPushOut(result);
+            if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
+            if (!LiberaConstraintFinite(result)) result = xi;
+        }
     }
     bool advance = lastIteration && !lastPass;
     if (advance)
@@ -3461,7 +3947,8 @@ void SolveMain(uvec3 id)
         if (LiberaConstraintFinite(predicted)) result = predicted;
     }
     if (passIndex == 0u || advance) _Positions[LiberaConstraintRow(4u, i)]=startRow;
-    _Positions[targetIndex]=vec4(result, 1.0);
+)LFX"
+R"LFX(    _Positions[targetIndex]=vec4(result, 1.0);
 }
 
 // After the last Solve (Pass = passes run), for a particle with a live link this step only: the solved position
@@ -3535,8 +4022,7 @@ void GatherMain(uvec3 id)
     uint s = id.x;
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
-)LFX"
-R"LFX(    uint first = _TopologySegments[s];
+    uint first = _TopologySegments[s];
     if (first == 0xffffffffu) return;
     first = first & 2147483647u;
     if (first + 1u >= pc.PointCapacity) return;

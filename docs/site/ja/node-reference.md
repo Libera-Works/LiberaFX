@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 472 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 474 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -53,7 +53,7 @@ title: 標準ノード図鑑
   - [描画 (10)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (12)](#family-group-emitters)
-  - [CPU パーティクル (63)](#family-group-cpu-particles)
+  - [CPU パーティクル (64)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
@@ -65,7 +65,7 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (13)](#family-group-point-sets)
+  - [Point Set (14)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (71)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -3194,10 +3194,27 @@ title: 標準ノード図鑑
 - **出力:** Color `value`: `Color`
 - **使える場所:** CPU ステージ
 
+<span id="node-cpuparticleconstraintshape"></span>
+#### Constraint Shape（拘束の形）
+
+`CpuParticleConstraintShape` — このシステムの Constraint Solver のパーティクルを押さえる形を 1 つ置きます。平面、球、箱から選びます。Update チェーンのどこに置いてもよく、Signal はそのまま次へ渡します。形ごとにノードを 1 つ置き、最大 8 つです。形はソルバーの毎回の反復の中で、つながりのあとにチェーンの順に働くので、つながりに引かれて粒が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 粒は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 粒は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値はパーティクルの空間で、単位は m です。固定した粒と、つながりのない粒は押さえません。Constraint Solver の Collide radius と Collide friction は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: ロープの下に球を置くと、ロープが球に掛かります。
+
+- **入力:** Signal `signal`: `Signal`
+- **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
+- **設定と既定値:**
+  - 形 `shape` (`string`): `"plane"`
+  - 法線 `normal` (`vector3`): `[0, 1, 0]`
+  - オフセット（m） `offset` (`float`): `0`
+  - 中心 `center` (`vector3`): `[0, 0, 0]`
+  - 半径（m） `radius` (`float`): `0.5`
+  - 半分の大きさ（m） `halfSize` (`vector3`): `[0.5, 0.5, 0.5]`
+  - 内側 `inside` (`bool`): `false`
+
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、ゴムひも、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは自分では作りません。Stretch links でこのパーティクルの ◆ トポロジー（Topology Graph で、たとえば Source → Chain → Topology Output）を選ぶと、そのトポロジーがつないだ粒の組がすべてつながりになります。Bend links（任意）で 2 つ目のトポロジーを選ぶと、そのつながりは柔らかく（Bend Compliance）なり、形が折れ曲がりにくくなります（例: Custom Topology で Link To = Index + 2）。つながりは前のフレームの終わりに作られたトポロジーを読むので、生まれた粒は 2 フレーム目からつながります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。RestScale（同じカードの詳細ピン、既定 1）は粒のつながりの静止長の倍率で、両端の平均が使われます。1 より小さいと縮み、負の値は 0 と同じです。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは Compliance で決まり、0 で伸びず、大きいほど伸びます。Iterations と Substeps は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、両方の粒が生きている間は切れたままです。Collide Plane をオンにすると、同じ反復の中でつながった粒を平面の表側に保つので、つながりに引かれて平面を突き抜けません。Tension（Particle Stage Input の詳細ピン）で、粒のいちばん伸びたつながりが静止長からどれだけ離れているか（0.1 = 10%）を読めます。パーティクルシステムに 1 つ、Update でのみ使えます。
+`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、ゴムひも、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは自分では作りません。Stretch links でこのパーティクルの ◆ トポロジー（Topology Graph で、たとえば Source → Chain → Topology Output）を選ぶと、そのトポロジーがつないだ粒の組がすべてつながりになります。Bend links（任意）で 2 つ目のトポロジーを選ぶと、そのつながりは柔らかく（Bend Compliance）なり、形が折れ曲がりにくくなります（例: Custom Topology で Link To = Index + 2）。つながりは前のフレームの終わりに作られたトポロジーを読むので、生まれた粒は 2 フレーム目からつながります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。RestScale（同じカードの詳細ピン、既定 1）は粒のつながりの静止長の倍率で、両端の平均が使われます。1 より小さいと縮み、負の値は 0 と同じです。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは Compliance で決まり、0 で伸びず、大きいほど伸びます。Iterations と Substeps は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、両方の粒が生きている間は切れたままです。Update チェーンに Constraint Shape ノード（平面、球、箱、最大 8 つ）を置くと、同じ反復の中でつながった粒を押さえるので、つながりに引かれて突き抜けません。Collide radius はどの形からもその距離だけ離し、Collide friction（0〜1）は形の上の滑りを弱めます。Tension（Particle Stage Input の詳細ピン）で、粒のいちばん伸びたつながりが静止長からどれだけ離れているか（0.1 = 10%）を読めます。パーティクルシステムに 1 つ、Update でのみ使えます。
 
 - **入力:** Solve `signal`: `Signal`
 - **出力:** Then `then`: `Signal`
@@ -3211,9 +3228,8 @@ title: 標準ノード図鑑
   - Bend Compliance（曲げの柔らかさ） `bendCompliance` (`float`): `0.001`
   - Damping（減衰） `damping` (`float`): `0.01`
   - Break Stretch（破断の伸び率） `breakStretch` (`float`): `0`
-  - Collide Plane（平面と衝突） `collidePlane` (`bool`): `false`
-  - Plane normal（平面の法線） `planeNormal` (`vector3`): `[0, 1, 0]`
-  - Plane offset（平面の位置） `planeOffset` (`float`): `0`
+  - Collide radius（衝突の半径） `collideRadius` (`float`): `0`
+  - Collide friction（衝突の摩擦） `collideFriction` (`float`): `0`
 
 <span id="node-cpuparticlecustomread"></span>
 #### パーティクルカスタム属性
@@ -4463,7 +4479,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetconstrain"></span>
 #### Constrain Points（点を拘束）
 
-`PointSetConstrain` — この Point Set の点の位置を Constraint が持ちます。毎フレーム点は Gravity で動き、つながりの長さへ引き戻され、拘束後の点が Point Set の名前で公開されるので、Topology・Draw などすべての読み手は拘束後の点を見ます。Stretch links（任意で Bend links）には Source がこの Point Set の ◆ トポロジーを選びます（例: Source → Point Order → Topology Output）。つながりはトポロジーが前のフレームの終わりに作ったもので、休止長はつながりが最初に現れたときの長さです。Point Attributes の列: InvMass（Float、0 で点をソースの位置に固定、既定 1）、RestScale（Float、その点のつながりの休止長の倍率、既定 1）、Tension（Float、書き込み: 点のつながりがどれだけ伸びているか、0 = 休止）。Break Stretch が 1 より大きいと、休止長 × Break Stretch を超えたつながりが切れます。Collide Plane は毎反復の中で点を平面の正の側に保ちます。Procedural Model・Engine Mesh・External Points・固定した点で使えます。パーティクルは Update の Constraint Solver を使います。例: Procedural Model（Disk）→ Sort Points → Point Attributes（InvMass）→ Constrain Points → Point Set Output、Point Order で縁を ◆ Band にし Direct Ribbon で描きます（サンプル DirectRubberBand）。
+`PointSetConstrain` — この Point Set の点の位置を Constraint が持ちます。毎フレーム点は Gravity で動き、つながりの長さへ引き戻され、拘束後の点が Point Set の名前で公開されるので、Topology・Draw などすべての読み手は拘束後の点を見ます。Stretch links（任意で Bend links）には Source がこの Point Set の ◆ トポロジーを選びます（例: Source → Point Order → Topology Output）。つながりはトポロジーが前のフレームの終わりに作ったもので、休止長はつながりが最初に現れたときの長さです。Point Attributes の列: InvMass（Float、0 で点をソースの位置に固定、既定 1）、RestScale（Float、その点のつながりの休止長の倍率、既定 1）、Tension（Float、書き込み: 点のつながりがどれだけ伸びているか、0 = 休止）。Break Stretch が 1 より大きいと、休止長 × Break Stretch を超えたつながりが切れます。同じ並びに Constraint Shape カード（平面、球、箱、最大 8 枚）を置くと、毎回の反復の中で点を押さえます。Collide radius はどの形からもその距離だけ離し、Collide friction（0〜1）は形の上の滑りを弱めます。Procedural Model・Engine Mesh・External Points・固定した点で使えます。パーティクルは Update の Constraint Solver を使います。例: Procedural Model（Disk）→ Sort Points → Point Attributes（InvMass）→ Constrain Points → Point Set Output、Point Order で縁を ◆ Band にし Direct Ribbon で描きます（サンプル DirectRubberBand）。
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4478,9 +4494,25 @@ title: 標準ノード図鑑
   - Bend Compliance（曲げの柔らかさ） `bendCompliance` (`float`): `0.001`
   - Damping（減衰） `damping` (`float`): `0.01`
   - Break Stretch（破断の伸び率） `breakStretch` (`float`): `0`
-  - Collide Plane（平面と衝突） `collidePlane` (`bool`): `false`
-  - Plane normal（平面の法線） `planeNormal` (`vector3`): `[0, 1, 0]`
-  - Plane offset（平面の位置） `planeOffset` (`float`): `0`
+  - Collide radius（衝突の半径） `collideRadius` (`float`): `0`
+  - Collide friction（衝突の摩擦） `collideFriction` (`float`): `0`
+
+<span id="node-pointsetconstraintshape"></span>
+#### Constraint Shape（拘束の形）
+
+`PointSetConstraintShape` — この Point Set の Constraint の点を押さえる形を 1 つ置きます。平面、球、箱から選びます。Constrain Points と同じ並びの中で、その前でも後ろでもかまいません。形ごとにカードを 1 枚置き、最大 8 枚です。形は毎回の反復の中で、つながりのあとに、ソース側からカードの順に働くので、つながりに引かれて点が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 点は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 点は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値は点の空間で、単位は m です。固定した点と、つながりのない点は押さえません。Constrain Points の Collide radius と Collide friction は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: 布の下に球を置き、Collide friction を 0.5 にすると、布が球に掛かったまま残ります。
+
+- **入力:** ソース `value`: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **設定と既定値:**
+  - 形 `shape` (`string`): `"plane"`
+  - 法線 `normal` (`vector3`): `[0, 1, 0]`
+  - オフセット（m） `offset` (`float`): `0`
+  - 中心 `center` (`vector3`): `[0, 0, 0]`
+  - 半径（m） `radius` (`float`): `0.5`
+  - 半分の大きさ（m） `halfSize` (`vector3`): `[0.5, 0.5, 0.5]`
+  - 内側 `inside` (`bool`): `false`
 
 <span id="node-pointsetenginemesh"></span>
 #### Engine Mesh

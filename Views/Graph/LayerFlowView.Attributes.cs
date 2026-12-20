@@ -45,6 +45,9 @@ public sealed partial class LayerFlowView
             case LiberaFx.Converter.Cpu.PointSetConstraintCompilation.Kind:
                 lines.Add(text.Get("Layers.Card.Constrain", Parameter(model, "stretchTopology")));
                 break;
+            case LiberaFx.Converter.Cpu.PointSetConstraintCompilation.ShapeKind:
+                lines.Add(text.Get(Parameter(model, "shape") switch { "sphere" => "Constraint.Shape.Sphere", "box" => "Constraint.Shape.Box", _ => "Constraint.Shape.Plane" }));
+                break;
             case PointSetTable.EngineSplineKind:
                 lines.Add(text.Get("Layers.Card.EngineSpline", Parameter(model, "slot"), Number(model, "count")));
                 break;

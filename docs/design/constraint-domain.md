@@ -110,7 +110,7 @@ The Collide nodes stay in Update (they are particle forces and responses). For p
 last iteration of every substep re-applies the **pins** (InvMass 0 → source position) and the **collision
 shapes the Constraint lists** (Plane / Sphere / Box with the same parameters as the Collide nodes), so a link
 cannot pull a point through a wall. The shapes are explicit inputs of the Constraint (not read from Update).
-Built so far: Collide Plane. Sphere and Box in the iterations are not built.
+Built as Constraint Shapes: §12.
 
 ## 6. World and Local (#202)
 
@@ -297,7 +297,7 @@ new kind of control.) Where the card sits:
 | Place | How |
 | --- | --- |
 | Attribute Graph | In the chain of the Point Set, between its source and Point Set Output, as Point Attributes. The wire says which Point Set it belongs to. |
-| CPU Update | A node in the Signal chain that hands the Signal on; it belongs to the system's one Constraint Solver. Its values are constants of the system, so a shape in an If branch, in Spawn or without a solver is a compile error. |
+| CPU Update | A node in the Signal chain that hands the Signal on; it belongs to the system's one Constraint Solver. Its values are constants of the system, so a shape in Spawn, outside the chain or without a solver is a compile error. (A stage has no If branches.) |
 | GPU particle | An **Add shape** button in the Constraints section, one card a shape in the style of that section. |
 
 | Field | Default | Meaning (as on the Collide nodes, `collide-shapes.md`) |
@@ -329,8 +329,9 @@ way to set a plane. No shipped sample and no past asset uses them.
 
 **Build.** CPU: `ConstraintCore` and its two suffix / op layouts, with the contact taken from the one function the Collide
 nodes use. GPU: the same contact in `GpuConstraint.lsl`. Its constants fill 112 of the 128 bytes that Godot's push
-constants allow, and a shape needs 32, so the shapes go into a small buffer in all three engines. The buffer is made and
-bound only when a Constraint has a shape: one without costs nothing more. Tests: each shape inside and outside, two balls,
+constants allow, and a shape needs 32, so the shapes go into a small buffer in all three engines. Solve reads it in the place
+of the topology's points, which only Gather reads, so the shader has no binding more. The buffer is made and bound only when a
+Constraint has a shape: one without costs nothing more. Tests: each shape inside and outside, two balls,
 a pin in a shape, the limit, CPU against GPU, one rope over a ball in three engines.
 
 ### RestScale on CPU particles
@@ -382,6 +383,13 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
 - 2026-12-20: the triangle (§11.3). `RootFlow.Constraints` lists the Constrain Points cards with their side; the tile counts
   them, and Edit opens the Attribute Graph on the card, or a list of Point Sets. The Field arrow stays faint until Constrain
   Points reads a Field (choice 4), and World stays at 0 until it takes shared points. Test `--local-topology`.
+- 2026-12-20: Constraint Shapes (§12). The cards `PointSetConstraintShape` and `CpuParticleConstraintShape` and the list in
+  the GPU Constraints section become one list of shapes: in the Point Set's constraint suffix, in the suffix of the hidden
+  set of a particle solver's first Stretch links, and in the GPU package. `pushOut` (CPU) and `GpuConstraint.lsl` use
+  the contact of the Collide nodes; a point that is far from a ball or box is skipped before the contact. The CPU and
+  the GPU kernels agree within 0.1 mm on every shape (`liberafx_constraint_parity_tests`). The Collide Plane fields are gone:
+  `Tools/Convert-ConstraintPlanes.py` moves them into a card. Tests `liberafx_constrained_points_tests`, `--constraints`,
+  `--constrain-points`, `--gpu-constraints`, and `gpu-constraint-ball` in the engines.
 
 ### Stage C plan (landable)
 

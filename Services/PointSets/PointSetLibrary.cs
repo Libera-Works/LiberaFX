@@ -53,7 +53,8 @@ public static class PointSetLibrary
     private static readonly HashSet<string> InstanceKinds = new(StringComparer.Ordinal)
     {
         PointSetTable.ParticlesKind, PointSetTable.EventsKind, PointSetTable.TopologyKind, PointSetTable.SkeletalMeshKind,
-        PointSetTable.EngineSplineKind, PointSetTable.ExternalPointsKind, PointSetConstraintCompilation.Kind
+        PointSetTable.EngineSplineKind, PointSetTable.ExternalPointsKind, PointSetConstraintCompilation.Kind,
+        PointSetConstraintCompilation.ShapeKind
     };
 
     public static LibraryAssetStore<PointSetLibraryAsset> Store(string directory) =>
