@@ -130,9 +130,10 @@ constexpr std::uint32_t kCapacity = 32, kStrand = 6, kIterations = 4, kSubsteps 
 constexpr double kCompliance = 0, kBendCompliance = 0.001, kDamping = 0.02, kBreakStretch = 1.5, kGravity = -9.81;
 // The Collide Plane: y >= kFloor (normal +Y).
 constexpr double kFloor = -0.45;
-// Custom words of a GPU particle: id, step start (3), eight link words, eight rest lengths, InvMass, Tension.
+// Custom words of a GPU particle: id, step start (3), eight link words, eight rest lengths, InvMass, Tension, RestScale
+// (read only where a check turns it on).
 constexpr std::uint32_t kIdOffset = 0, kPrevOffset = 1, kLinkOffset = 4, kRestOffset = 12, kInvMassOffset = 20, kTensionOffset = 21,
-    kStride = 22;
+    kRestScaleOffset = 22, kStride = 23;
 const double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 int failures = 0;
@@ -325,10 +326,67 @@ double distance(const double* a, const double* b)
 {
     return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 }
+
+// RestScale on both sides: one link of 0.4 between two free particles, solved for a second. The link's length ends at
+// 0.4 x the mean of what both values count as: a negative one is 0, a non-finite one is 1.
+void restScales()
+{
+    constexpr auto kRest = 0.4;
+    const double scales[][2] = {{1, 1}, {0.5, 1}, {0, 1}, {-1, 1}, {-3, 0.5}, {0.5, -3}, {kNaN, 1}, {1.5, -0.25}};
+    for (const auto& scale : scales) {
+        auto core = liberafx::cpu_particle_detail::ConstraintCore{};
+        core.reserve(2, 2);
+        core.settings = {};
+        core.settings.iterations = kIterations;
+        core.settings.substeps = kSubsteps;
+        double at[2][3] = {{0, 0, 0}, {kRest, 0, 0}};
+        auto gpu = Gpu{};
+        gpu.context.RestScaleOffset = kRestScaleOffset;
+        gpu.context.Damping = 0.5f;
+        core.settings.damping = 0.5;
+        gpu.context.BreakStretch = 0;
+        gpu.context.Plane = lfx_lsl::float4(0, 0, 0, 0);
+        auto alive = std::vector<bool>(kCapacity, false);
+        for (auto k = 0u; k < 2; ++k) {
+            auto particle = Particle{};
+            particle.position[0] = at[k][0];
+            particle.invMass = 1;
+            gpu.spawn(k, particle);
+            gpu.context.CustomData[k * kStride + kRestScaleOffset] = lfx_lsl::asuint(static_cast<float>(scale[k]));
+            alive[k] = true;
+        }
+        for (auto step = 0; step < 60; ++step) {
+            const std::array<std::uint64_t, 2> pair = {1, 2};
+            core.clearLinks();
+            if (step > 0) core.setLinks(&pair, 1, false);
+            if (!core.resize(2)) std::abort();
+            for (auto k = 0u; k < 2; ++k) {
+                core.ids[k] = {k + 1, k};
+                core.weight[k] = 1;
+                core.restScale[k] = core.restScaleOf(scale[k]);
+                for (auto axis = 0u; axis < 3; ++axis) core.start[axis][k] = core.end[axis][k] = at[k][axis];
+            }
+            core.step(1.0 / 60);
+            gpu.begin();
+            gpu.solve(1.0 / 60);
+            gpu.topology(alive);
+            for (auto k = 0u; k < 2; ++k) {
+                for (auto axis = 0u; axis < 3; ++axis) at[k][axis] = core.read[axis][k];
+                const lfx_lsl::float3 position = LiberaParticleGetPosition(gpu.context.Particles[k]);
+                const double other[3] = {position.x, position.y, position.z};
+                check(distance(at[k], other) < 1e-4, "CPU and GPU positions differ with RestScale", step, k);
+            }
+        }
+        const auto counts = [](double value) { return std::isfinite(value) ? std::max(value, 0.0) : 1.0; };
+        check(std::abs(distance(at[0], at[1]) - kRest * .5 * (counts(scale[0]) + counts(scale[1]))) < 1e-3,
+            "a link does not take its ends' mean RestScale", 60, 0);
+    }
+}
 }
 
 int main()
 {
+    restScales();
     auto cpu = Cpu{};
     auto gpu = Gpu{};
     auto particles = std::vector<Particle>(kCapacity);

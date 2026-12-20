@@ -75,7 +75,7 @@ Update に **Constraint Solver** を置き、チェーンの最後のノード�
 Attribute Graph で、Point Set のソースと **Point Set Output** の間に **Constrain Points** を置きます。すると点の位置を Constraint が持ちます。毎フレーム **Gravity** で動かし、◆ トポロジーのつながりに沿って補正し、拘束後の点を Point Set の名前で公開します。Topology、Direct Draw、パーティクルなどすべての読み手は拘束後の点を見ます。
 
 - **Stretch links** / **Bend links** には **Source** がこの Point Set の ◆ トポロジーを選びます。例：Topology Source（その Point Set）→ **Point Order**（閉じる）→ Topology Output。
-- Point Attributes カードで Float として宣言されていれば、次の列を読み書きします：**InvMass**（0 でソースが置く位置に固定、既定 1）、**RestScale**（その点のつながりの休止長の倍率、既定 1）、**Tension**（Constraint が書き込む）。
+- Point Attributes カードで Float として宣言されていれば、次の列を読み書きします：**InvMass**（0 でソースが置く位置に固定、既定 1）、**RestScale**（その点のつながりの休止長の倍率、既定 1。負の値は 0 と同じ）、**Tension**（Constraint が書き込む）。
 - そのほかの設定は Constraint Solver と同じです。
 - Procedural Model・Engine Mesh・External Points・固定した点で使えます。スプライン・Skeletal Mesh・共有ポイント・Topology Points はまだ拘束できません。パーティクルは Constraint Solver を使います。
 

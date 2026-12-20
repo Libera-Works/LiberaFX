@@ -104,8 +104,7 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
             }
         core.ids[point] = {(std::uint64_t{input->strip(point)} << 32) | (point + 1), point};
         core.weight[point] = weight;
-        const auto scale = userValue(*input, restScaleColumn, point, 1);
-        core.restScale[point] = scale >= 0 ? scale : 0;
+        core.restScale[point] = ConstraintCore::restScaleOf(userValue(*input, restScaleColumn, point, 1));
         for (auto axis = 0u; axis < 3; ++axis)
         {
             if (weight > 0) v[axis] += gravity[axis] * dt;

@@ -209,12 +209,13 @@ float LiberaConstraintInvMass(uint slot)
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
-// RestScale of a particle (1 without the attribute; a non-finite or negative value counts as 1, as unwritten).
+// RestScale of a particle, as the CPU reads it (ConstraintCore::restScaleOf): 1 without the attribute or when it is not
+// finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
     if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
-    return isfinite(s) && s >= 0.0 ? s : 1.0;
+    return isfinite(s) ? max(s, 0.0) : 1.0;
 }
 
 // The step solves only with a finite step time above 0 (else links still bind and capture their rest).
@@ -814,12 +815,13 @@ float LiberaConstraintInvMass(uint slot)
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
-// RestScale of a particle (1 without the attribute; a non-finite or negative value counts as 1, as unwritten).
+// RestScale of a particle, as the CPU reads it (ConstraintCore::restScaleOf): 1 without the attribute or when it is not
+// finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
     if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
-    return isfinite(s) && s >= 0.0 ? s : 1.0;
+    return isfinite(s) ? max(s, 0.0) : 1.0;
 }
 
 // The step solves only with a finite step time above 0 (else links still bind and capture their rest).
@@ -1419,12 +1421,13 @@ float LiberaConstraintInvMass(uint slot)
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
-// RestScale of a particle (1 without the attribute; a non-finite or negative value counts as 1, as unwritten).
+// RestScale of a particle, as the CPU reads it (ConstraintCore::restScaleOf): 1 without the attribute or when it is not
+// finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
     if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
-    return isfinite(s) && s >= 0.0 ? s : 1.0;
+    return isfinite(s) ? max(s, 0.0) : 1.0;
 }
 
 // The step solves only with a finite step time above 0 (else links still bind and capture their rest).
@@ -2024,12 +2027,13 @@ float LiberaConstraintInvMass(uint slot)
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
-// RestScale of a particle (1 without the attribute; a non-finite or negative value counts as 1, as unwritten).
+// RestScale of a particle, as the CPU reads it (ConstraintCore::restScaleOf): 1 without the attribute or when it is not
+// finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
     if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
-    return isfinite(s) && s >= 0.0 ? s : 1.0;
+    return isfinite(s) ? max(s, 0.0) : 1.0;
 }
 
 // The step solves only with a finite step time above 0 (else links still bind and capture their rest).
@@ -2629,12 +2633,13 @@ float LiberaConstraintInvMass(uint slot)
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
-// RestScale of a particle (1 without the attribute; a non-finite or negative value counts as 1, as unwritten).
+// RestScale of a particle, as the CPU reads it (ConstraintCore::restScaleOf): 1 without the attribute or when it is not
+// finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
     if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
-    return isfinite(s) && s >= 0.0 ? s : 1.0;
+    return isfinite(s) ? max(s, 0.0) : 1.0;
 }
 
 // The step solves only with a finite step time above 0 (else links still bind and capture their rest).
@@ -3234,12 +3239,13 @@ float LiberaConstraintInvMass(uint slot)
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
-// RestScale of a particle (1 without the attribute; a non-finite or negative value counts as 1, as unwritten).
+// RestScale of a particle, as the CPU reads it (ConstraintCore::restScaleOf): 1 without the attribute or when it is not
+// finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
     if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
-    return isfinite(s) && s >= 0.0 ? s : 1.0;
+    return isfinite(s) ? max(s, 0.0) : 1.0;
 }
 
 // The step solves only with a finite step time above 0 (else links still bind and capture their rest).

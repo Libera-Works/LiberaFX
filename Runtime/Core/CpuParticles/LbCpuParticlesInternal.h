@@ -441,7 +441,9 @@ struct ConstraintCore final {
     std::vector<std::pair<std::uint64_t, std::uint32_t>> ids; // sorted (id, point)
     std::array<std::vector<double>, 3> start, end, read, write, velocity;
     std::vector<double> weight, tension;
-    std::vector<double> restScale; // per point (RestScale; resize sets 1): a link's rest is scaled by its ends' mean
+    std::vector<double> restScale; // per point (restScaleOf; resize sets 1): a link's rest is scaled by its ends' mean
+    // What a point's RestScale counts as, on GPU too (GpuConstraint.lsl): a negative one is 0, a non-finite one unwritten.
+    static double restScaleOf(double value) noexcept { return !std::isfinite(value) ? 1 : value > 0 ? value : 0; }
     std::vector<std::uint8_t> bound;
     // Adjacency (CSR): point p's links are first[p] .. first[p + 1]: the other point and the link's state index.
     std::vector<std::uint32_t> first, other, link;

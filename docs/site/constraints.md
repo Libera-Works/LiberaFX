@@ -75,7 +75,7 @@ Add **Constraint Solver** to Update and wire **Then** of the last node in the ch
 Put **Constrain Points** between a Point Set's source and its **Point Set Output** in the Attribute Graph. The Constraint then owns the points: every frame it moves them by **Gravity**, corrects them along the links of its ◆ topologies, and publishes the constrained points under the Point Set's name. The Topology, Direct Draw, particles and every other reader see the constrained points.
 
 - **Stretch links** / **Bend links** pick ◆ topologies whose **Source** is this Point Set, for example Topology Source (the set) → **Point Order** (closed) → Topology Output.
-- Point Attributes columns it reads and writes, when the Point Attributes card declares them as Float: **InvMass** (0 pins the point to where the source puts it, default 1), **RestScale** (scales the rest length of the point's links, default 1) and **Tension** (written by the Constraint).
+- Point Attributes columns it reads and writes, when the Point Attributes card declares them as Float: **InvMass** (0 pins the point to where the source puts it, default 1), **RestScale** (scales the rest length of the point's links, default 1; a negative value counts as 0) and **Tension** (written by the Constraint).
 - The other settings are the Constraint Solver's.
 - Works on Procedural Models, Engine Meshes, External Points and frozen points. Splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet; particles use the Constraint Solver.
 

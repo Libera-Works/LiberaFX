@@ -55,7 +55,7 @@ Bytes worldBytes(double breakStretch)
     for (const auto value : {0.0, 0.0, 0.01, breakStretch}) raw(table, value);
     for (const auto value : {0.0, -9.81, 0.0}) raw(table, value);
     for (auto lane = 0; lane < 4; ++lane) raw(table, 0.0);
-    u32(table, 0); u32(table, 0xffffffffu); u32(table, 0xffffffffu); // user column 0 is InvMass
+    u32(table, 0); u32(table, 1); u32(table, 0xffffffffu); // user column 0 is InvMass, 1 is RestScale
     table.push_back(2); // Topology Points over Point Set 0
     table.push_back(2);
     u32(table, 0);
@@ -81,7 +81,7 @@ Bytes worldBytes(double breakStretch)
 }
 
 // The points the game gives: a chain along +X, moved by `lift`, the first one pinned (InvMass 0).
-std::shared_ptr<const PointSetMeshes> meshes(std::uint64_t revision, float lift)
+std::shared_ptr<const PointSetMeshes> meshes(std::uint64_t revision, float lift, float restScale = 1)
 {
     auto vertices = std::vector<LiberaProceduralModelVertex>(kPoints);
     for (auto point = 0u; point < kPoints; ++point)
@@ -95,8 +95,9 @@ std::shared_ptr<const PointSetMeshes> meshes(std::uint64_t revision, float lift)
     view.vertexCount = kPoints;
     auto set = std::make_shared<point_set::PointSet>();
     LIBERAFX_CHECK(set->configure(view) == Result::Ok);
-    auto columns = std::vector<std::vector<float>>(1, std::vector<float>(kPoints * 4, 1.0f));
+    auto columns = std::vector<std::vector<float>>(2, std::vector<float>(kPoints * 4, 1.0f));
     columns[0][0] = 0;
+    columns[1][(kPoints - 1) * 4] = restScale; // the free end's
     LIBERAFX_CHECK(set->setUserColumns(std::move(columns)) == Result::Ok);
     auto out = std::make_shared<PointSetMeshes>();
     out->sets.emplace_back(pointSetPointsKey("Chain"), std::move(set));
@@ -169,6 +170,20 @@ void runNewPoints()
     }
 }
 
+// RestScale of a point: a negative value counts as 0 (the link shortens to the mean of both ends), as on GPU
+// (liberafx_constraint_parity_tests).
+void runRestScale()
+{
+    const auto run = [](float restScale) {
+        auto chain = World{0};
+        chain.slot = meshes(2, 0, restScale);
+        return chain.run(30);
+    };
+    const auto zero = run(0);
+    LIBERAFX_CHECK(run(-1) == zero && run(-0.25f) == zero);
+    LIBERAFX_CHECK(run(1) != zero);
+}
+
 void runReuse(double breakStretch)
 {
     auto fresh = World{breakStretch}, reused = World{breakStretch};
@@ -184,6 +199,7 @@ int main()
 {
     using namespace constrained_points_tests_detail;
     runNewPoints();
+    runRestScale();
     runReuse(0);
     runReuse(1.0001); // the links snap while the chain falls
     std::cout << "Constrained Point Sets: new points and reused worlds passed.\n";

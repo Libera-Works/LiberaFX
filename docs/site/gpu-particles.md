@@ -183,8 +183,8 @@ Update and before rendering, so renderers and topology see the constrained posit
 The topology built at the end of a step links the next step. A link keeps its rest length while the
 topology gives it; it takes it in the first step both of its particles are alive, from their positions
 after that step's Update; it is forgotten when the topology drops it, and a broken link stays broken while
-both ends live. Optional Float attributes work as on CPU: `RestScale` scales a link's rest length (the mean of
-its ends) and `Tension` receives the largest stretch of the particle's links after each step. Only
+both ends live. Two optional Float attributes: `RestScale` scales a link's rest length (the mean of
+its ends; a negative value counts as 0) and `Tension` receives the largest stretch of the particle's links after each step. Only
 particles with a live link are corrected and damped; the others keep their Update position and velocity.
 A particle has at most 8 links (the lowest partner ids are kept), and a system has at most 8 Ribbon
 renderers, Topology Points and link topologies (one a merged branch) together. The card shows the cost
