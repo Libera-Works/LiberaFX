@@ -367,7 +367,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         else if (op >= 57 && op <= 59)
         {
             // Point Sets: aux = set index (Sample, Count), Integer0 = domain or attribute, Float0 = random stream.
-            // Curve picks: 2 curve, 3 sweep (Float0 = duration), 4 uniform; reads 6 Binormal, 7 Scale.
+            // Curve picks: 2 curve, 3 sweep (Float0 = duration), 4 uniform; reads 6 Binormal, 7 Scale, 8..23 the scope's
+            // user attributes (#107, Float..Float4; 0xffff: one no set has, zeros), 24 and 25 bone indices and weights (#101).
             const auto selector = instruction.integer;
             const auto stream = op == 57 ? constantFloat(3, 0) : 0.0f;
             if (op == 57) valid = constantWord(3, 1) == 0 && constantWord(3, 2) == 0 && constantWord(3, 3) == 0;
@@ -376,8 +377,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
                     (selector <= 1 ? stream >= 0.0f && stream <= 1000.0f
                         : selector == 3 ? stream > 0.0f && std::isfinite(stream) : stream == 0.0f);
             else if (op == 58)
-                valid = aux == 0 && selector <= 7 && argType(0) == 6 &&
-                    type == (selector <= 1 || selector >= 6 ? 5u : selector == 3 || selector == 4 ? 4u : 6u);
+                valid = aux == 0 && argType(0) == 6 &&
+                    ((selector >= 8 && selector <= 23) || selector == 0xffffu
+                            ? isFloat(type)
+                            : selector <= 25 && type == (selector <= 1 || selector == 6 || selector == 7 ? 5u : selector == 3 || selector == 4 ? 4u : 6u));
             else
                 valid = aux < 64u && selector <= 1 && type == 0;
         }

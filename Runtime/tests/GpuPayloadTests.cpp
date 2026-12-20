@@ -308,6 +308,27 @@ void packets()
     instruction(0, 3, 5, 2, float3Constant, float3Constant, none); // misaligned Float3
     require(validWords() == Result::InvalidBinary);
 
+    // Read Point Attributes at a Float4 location: the built-in attributes have one type each, a user attribute (8..23, or
+    // 0xffff when no set has it) is Float..Float4, bone indices and weights (24, 25) are Float4.
+    auto read = kernel(spawnKernel, 0);
+    read.resize(64 + 32 + 16);
+    put(read, 12, 1);
+    put(read, 16, 4);
+    put(read, 28, 4);
+    const auto readAt = [&](std::uint32_t attribute, std::uint32_t type) {
+        put(read, 64, 58 | type << 16);
+        put(read, 64 + 8, 0x80000000u | 6u << 24);
+        for (const auto at : {12u, 16u, 20u}) put(read, 64 + at, none);
+        put(read, 64 + 28, attribute);
+        return validateKernelPacket(read.data(), read.size(), spawnKernel, 0, 0, use, &message);
+    };
+    for (const auto attribute : {8u, 23u, 0xffffu})
+        for (const auto type : {0u, 4u, 5u, 6u}) require(readAt(attribute, type) == Result::Ok);
+    require(readAt(0, 5) == Result::Ok && readAt(3, 4) == Result::Ok && readAt(7, 5) == Result::Ok);
+    require(readAt(24, 6) == Result::Ok && readAt(25, 6) == Result::Ok);
+    for (const auto& [attribute, type] : {std::pair{0u, 0u}, {7u, 6u}, {8u, 2u}, {24u, 0u}, {26u, 6u}, {0xfffeu, 6u}})
+        require(readAt(attribute, type) == Result::InvalidBinary);
+
     // #213: Random(seed, sample, stream) on three UInt pool constants; sample and stream may be left out (missing), a
     // stream without a sample may not; header word 15 carries the system Seed (below 2^24).
     auto random = kernel(spawnKernel, 0);
