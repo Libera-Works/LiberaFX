@@ -1,8 +1,15 @@
 # The contract of a node pack (#320)
 
-Status: **draft, 2026-12-20.** Built: the converter's own side of §2 and §3, for the built-in pack (§8). Not built: everything a project
-sees. Choices marked **U1** to **U7** are visible to users or fix a file format:
-the user decides them; the recommendation is ours. Everything else is internal and may change while #321 and #322 are built.
+Status: **2026-12-20.** Built: the converter's own side of §2 and §3, for the built-in pack (§8), and what happens to an operator whose
+pack is missing (§5). Not built: loading a project's packs (#323). Choices marked **U1** to **U7** are visible to users or fix a file
+format; everything else is internal and may change.
+
+| Choice | State |
+|---|---|
+| U1 one file, U3 what a package records, U7 the DLL contract's name | as recommended (project coordination, 2026-12-20) |
+| U2 the choice of packs is in `project.lfxsettings` | follows from #324: the command line follows the same choice |
+| U5 a missing pack keeps the node | follows from #323 and #117 |
+| **U4** changing an operator, **U6** how `graph` is written | **open: the user decides. Nothing may be built on them** |
 
 Background: [shared-contracts.md](shared-contracts.md) §8 (goals, names, numbers, what reaches a game). This note replaces the
 interface sketch in §8.2. Already decided by the user: one pack is one definition JSON and at most one C# DLL; pack ids are
@@ -202,8 +209,7 @@ to Update, so there is no field for that.
 
 ## 5. A missing pack or operator
 
-**Today the whole project refuses to open** when one GPU Particle uses an unknown operator (`GraphValidator`). The message names the GPU
-Particle, the node and the pack. Unknown effect nodes are better off: they open, stay and block only the conversion (#117).
+Built with #320, in the way of unknown effect nodes (#117). Before, one such operator kept the whole project from opening.
 
 **U5. What should happen?**
 
@@ -212,11 +218,23 @@ Particle, the node and the pack. Unknown effect nodes are better off: they open,
 | **A. As for unknown nodes: it opens, the node is kept and marked, saving loses nothing, conversion stops (recommended; #323 asks for it)** | work goes on without the pack; nobody loses data | the editor must show a node without ports data: they come from the wires |
 | B. Refuse to open, as now | nothing to build | one missing pack locks the project |
 
-With A, the messages (editor: on the node and in Problems; command line: the same text and a failed exit code):
+How A is built:
+
+- A name `<pack>/<operator>` that nobody knows gets a number from 1024 on, in this process only (`GpuOperatorNames.TryRead`). The node
+  keeps all its fields and is written with the same name. A name without a pack is still refused, as before.
+- `GpuOperationRegistry.Describe` gives such an operator a stand-in. The editor draws the inputs the node was saved with, marks the node
+  with the same band as an unknown effect node and shows no settings, since nobody knows what they mean. The log says it once on opening.
+- `GpuCompiler.Validate` reports `MissingOperator`; `UnknownNodes.RequireNone` stops the conversion and lists all of them (the text
+  shows eight). It looks only when this process has read such a name, so other conversions pay nothing.
+- The text view of a kernel with such a node stays empty: the language has no word for it.
+- A saved node may have at most 64 inputs and 64 values.
+
+The messages (editor: on the node and in its diagnostics; command line: the same text and a failed exit code). The second and the
+fourth come with #323, which knows the packs in the folder; until then the first and the third are used, without a version:
 
 | Case | Message |
 |---|---|
-| Not in the node folder | `GPU Particle "Sparks", node "pulse": needs node pack 'studio.nodes.fx', which is not installed.` |
+| Not in the node folder | `GPU Particle "Sparks", node "pulse": 'studio.nodes.fx/Pulse' needs node pack 'studio.nodes.fx', which is not installed.` |
 | There, but not chosen | `… needs node pack 'studio.nodes.fx', which is switched off in the project settings.` |
 | Pack there, operator not | `… 'studio.nodes.fx/Pulse' is not an operator of pack 'studio.nodes.fx' 1.1.0.` |
 | Pack refused | the pack's own error, once, then the nodes that need it |
@@ -301,7 +319,7 @@ Flow Map, which its handler now puts into the integer word (the register compile
 - Read-only views instead of `GpuNode`. They are the types of the DLL's assembly and belong to #325 (U7); two sets of the same types
   inside the converter would only cost.
 
-**Waits for an answer:** the table by number with unknown names (step 1) needs U5. It is the rest of #320; #323 builds on it.
+Step 1, the unknown names, is §5. With it #320 is complete; #323 builds on it.
 
 Done when every sample, past asset and fixture is byte-identical, start and conversion are not slower, and no interface offers a way to
 compute a value.
