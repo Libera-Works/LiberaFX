@@ -254,7 +254,9 @@ static void randomChains()
     for (auto round = 0; round < 400; ++round)
     {
         const auto live = round % 2 == 1;
-        auto steps = Steps{shape(next(LIBERA_SHAPE_COUNT), next(4))};
+        const auto flags = next(4); // drawn first, in statements: the order of a call's arguments is the compiler's choice
+        const auto kind = next(LIBERA_SHAPE_COUNT);
+        auto steps = Steps{shape(kind, flags)};
         steps[0].shape.segmentsU = 1 + next(8);
         steps[0].shape.segmentsV = 1 + next(4);
         steps[0].shape.pivotMode = next(LIBERA_PIVOT_VERTEX + 1);
@@ -1116,7 +1118,9 @@ static void unknownCount()
     auto open = Counts{}, one = Counts{};
     LIBERAFX_CHECK(predict(steps.data(), 2, {}, open) == Result::Ok);
     const auto known = Steps{stick(), copiesToGiven(0, 1)};
-    LIBERAFX_CHECK(predict(known.data(), 2, {}, one) == Result::Ok && std::memcmp(&open, &one, sizeof(one)) == 0);
+    LIBERAFX_CHECK(predict(known.data(), 2, {}, one) == Result::Ok);
+    LIBERAFX_CHECK(open.vertices == one.vertices && open.indices == one.indices);
+    LIBERAFX_CHECK(open.retainedBytes == one.retainedBytes && open.changing == one.changing);
     auto plan = Plan{};
     auto failure = Failure{};
     LIBERAFX_CHECK(Plan::create(steps.data(), 2, {}, plan, &failure, &points, 1) == Result::InvalidArgument && !plan);
