@@ -1,5 +1,6 @@
 // #192: LFGP packets. The fixture is also what Tests/GeometryPlanWriterTests.cs must write; the rest is damaged packets.
 #include "liberafx/LbGeometryPlan.h"
+#include "liberafx/LbPointSet.h"
 #include "GeometryPlanPacketFixture.h"
 #include "TestCheck.h"
 #include <array>
@@ -98,6 +99,8 @@ static auto expected() -> std::vector<Step>
         s.radiusCurve[i] = 7 + static_cast<float>(i) * .03125f;
         s.twistCurve[i] = 9 + static_cast<float>(i) * .03125f;
     }
+    steps[7].sweep.path = SweepPath::Given;
+    steps[7].sweep.slot = 5;
     steps[7].sweep.tile = 1;
     steps[8].operation = Operation::CopyToPoints;
     steps[8].inputCount = 1;
@@ -126,7 +129,13 @@ static void everyField()
     LIBERAFX_CHECK(counts.vertices != 0 && counts.changing == 1);
     auto plan = Plan{};
     auto instance = Instance{};
-    LIBERAFX_CHECK(Plan::create(steps.data(), 9, {}, plan) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
+    auto knots = std::array<liberafx::point_set::CurveKnot, 2>{};
+    knots[1].position[1] = 1;
+    auto spline = liberafx::point_set::PointSet{};
+    LIBERAFX_CHECK(spline.configureCurve(knots.data(), 2, liberafx::point_set::CurveType::CatmullRom, false) == Result::Ok);
+    auto sets = std::array<Points, 6>{};
+    sets[5].curve = &spline;
+    LIBERAFX_CHECK(Plan::create(steps.data(), 9, {}, plan, nullptr, sets.data(), 6) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
 }
 
 // Refused without taking memory, and the output is unchanged.
@@ -189,12 +198,12 @@ static void wrongSteps()
 {
     const auto group = std::size_t{28}, modifier = group + 23; // words: the header 4, the shape 24, the Group step 23
     const auto copies = fixture().size() - 15;                 // the numbers of the last step
-    const auto tiled = fixture().size() - 20 - 147, sweep = tiled - 4 - 147; // the numbers of the two Sweep steps
-    for (const auto field : {0u, 1u, 2u, 3u, 4u, 5u, 6u})
+    const auto tiled = fixture().size() - 20 - 149, sweep = tiled - 4 - 149; // the numbers of the two Sweep steps
+    for (const auto field : {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u})
     {
         refused(changed(sweep + field, 0xffffffffu), Problem::Parameters);
     }
-    for (const auto field : {7u, 8u, 9u, 10u, 11u, 12u, 13u, 16u, 17u, 81u, 82u, 146u})
+    for (const auto field : {9u, 10u, 11u, 12u, 13u, 14u, 15u, 18u, 19u, 83u, 84u, 148u})
     {
         refused(changed(sweep + field, 0x7fc00000u), Problem::Parameters);
         refused(changed(sweep + field, 0xff800000u), Problem::Parameters);

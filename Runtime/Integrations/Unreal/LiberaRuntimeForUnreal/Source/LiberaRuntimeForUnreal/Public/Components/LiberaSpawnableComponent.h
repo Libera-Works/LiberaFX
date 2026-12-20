@@ -13,7 +13,7 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; } }
-namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace point_set { class PointSet; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 class ULiberaSpawnableAsset;
 class ULiberaLibraryAsset;
 struct FStreamableHandle;
@@ -709,10 +709,9 @@ public:
     // #193: the links the Constraint of a CPU system (field -1) or of a Point Set (its field source) broke: two ids a link.
     ELiberaRuntimeResult ReadCpuBrokenLinks(FGuid containerId, int64 instanceId, FGuid systemId, int32 field,
         std::vector<uint64_t>& pairs) const;
-    // #192: the places and normals (effect space) of Point Set `index` of the scope, for the copies of a Procedural Model;
+    // #192: Point Set `index` of the scope as it is now (effect space; the copy shares its data), for a Procedural Model;
     // NotReady while it has no points.
-    ELiberaRuntimeResult ReadPointSetPlaces(FGuid containerId, int64 instanceId, SIZE_T index,
-        std::vector<float>& positions, std::vector<float>& normals) const;
+    ELiberaRuntimeResult ReadPointSet(FGuid containerId, int64 instanceId, SIZE_T index, liberafx::point_set::PointSet& set) const;
     // Render Graph inputs (simulation space); custom receives customStride slots per particle.
     ELiberaRuntimeResult ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,

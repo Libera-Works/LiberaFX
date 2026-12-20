@@ -305,9 +305,9 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
             std::copy(scope->container.begin(), scope->container.end(), hostScope.containerId);
             hostScope.instanceId = scope->instance;
         }
-        const auto points = [&](std::uint32_t set, std::vector<float>& positions, std::vector<float>& normals)
+        const auto points = [&](std::uint32_t index, point_set::PointSet& set)
         {
-            return host.pointSetPlaces(hostScope, set, positions, normals) == Result::Ok;
+            return host.pointSet(hostScope, index, set) == Result::Ok;
         };
         const auto localTime = std::max(0.0, time - scope->started);
         for (auto phase = 0u; phase < 3; ++phase)

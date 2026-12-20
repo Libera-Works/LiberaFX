@@ -1,6 +1,7 @@
 // #192: the Sweep step of a geometry plan: its rings stand where docs/design/geometry-plan.md says, its ends meet or are
 // closed, and what changes while playing changes nothing else.
 #include "liberafx/LbGeometryPlan.h"
+#include "liberafx/LbPointSet.h"
 #include "TestCheck.h"
 #include <algorithm>
 #include <atomic>
@@ -338,6 +339,96 @@ static void withOtherSteps()
     LIBERAFX_CHECK(create({small, closed, copies}).view().vertexCount == 8 * 12); // a place for each corner of four rings
 }
 
+// A curve from outside, as a spline Point Set hands it over.
+static void givenCurve()
+{
+    auto knots = std::vector<liberafx::point_set::CurveKnot>(2);
+    for (auto& knot : knots)
+    {
+        knot.up[2] = 1;
+        std::fill_n(knot.scale, 3, 1.0f);
+    }
+    knots[0].leave[1] = 1;
+    knots[1].arrive[1] = -1;
+    knots[1].position[1] = 3;
+    auto sets = std::vector<Points>(3);
+    auto spline = liberafx::point_set::PointSet{};
+    const auto configure = [&](bool closed)
+    {
+        LIBERAFX_CHECK(spline.configureCurve(knots.data(), static_cast<std::uint32_t>(knots.size()),
+            liberafx::point_set::CurveType::Bezier, closed) == Result::Ok);
+    };
+    configure(false);
+    sets[2].curve = &spline;
+    auto step = sweep(SweepPath::Given);
+    step.sweep.slot = 2;
+    auto failure = Failure{};
+    const auto build = [&](Plan& plan)
+    {
+        return Plan::create(&step, 1, {}, plan, &failure, sets.data(), static_cast<std::uint32_t>(sets.size()));
+    };
+    auto plan = Plan{};
+    auto made = Instance{};
+    LIBERAFX_CHECK(build(plan) == Result::Ok && Instance::create(plan, made) == Result::Ok);
+    auto line = sweep(SweepPath::Line);
+    line.sweep.length = 3;
+    const auto wanted = create({line});
+    LIBERAFX_CHECK(made.view().vertexCount == wanted.view().vertexCount && std::memcmp(made.view().vertices, wanted.view().vertices,
+        wanted.view().vertexCount * sizeof(LiberaProceduralModelVertex)) == 0);
+    // One plan for each curve; it keeps its curve when the Point Set takes another.
+    auto same = Plan{}, other = Plan{};
+    auto first = Instance{}, second = Instance{};
+    LIBERAFX_CHECK(build(same) == Result::Ok && Instance::create(same, first) == Result::Ok);
+    LIBERAFX_CHECK(first.view().definitionId == made.view().definitionId);
+    knots[1].position[1] = 6;
+    knots[1].scale[0] = knots[1].scale[1] = 2; // of the radius
+    configure(false);
+    LIBERAFX_CHECK(build(other) == Result::Ok && Instance::create(other, second) == Result::Ok);
+    LIBERAFX_CHECK(second.view().definitionId != made.view().definitionId && made.view().boundsMax[1] == 3);
+    LIBERAFX_CHECK(second.view().boundsMax[1] == 6 && std::abs(at(second.view(), 32 * 13).x - .2) < 1.e-6);
+    // A closed curve: the ends meet, and the step has to say that it is closed.
+    knots.resize(4, knots[0]);
+    for (auto i = 0u; i < 4; ++i)
+    {
+        auto& knot = knots[i];
+        std::fill_n(knot.up, 3, 0.0f);
+        knot.up[1] = 1;
+        std::fill_n(knot.scale, 3, 1.0f);
+        const float place[4][2]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+        for (auto axis = 0u; axis < 2; ++axis)
+        {
+            knot.position[axis * 2] = place[i][axis];
+            knot.leave[axis * 2] = place[(i + 1) % 4][axis] * .55f;
+            knot.arrive[axis * 2] = -knot.leave[axis * 2];
+        }
+        knot.position[1] = knot.leave[1] = knot.arrive[1] = 0;
+    }
+    configure(true);
+    LIBERAFX_CHECK(build(other) == Result::InvalidArgument && failure.problem == Problem::Points);
+    step.sweep.closed = step.sweep.capped = 1;
+    LIBERAFX_CHECK(build(other) == Result::Ok && Instance::create(other, second) == Result::Ok);
+    const auto ring = second.view();
+    LIBERAFX_CHECK(ring.vertexCount == 33 * 13);
+    for (auto x = 0u; x <= 12; ++x)
+    {
+        LIBERAFX_CHECK(length(at(ring, x) - at(ring, 32 * 13 + x)) < 2.e-6 && length(normalAt(ring, x) - normalAt(ring, 32 * 13 + x)) < 1.e-6);
+    }
+    // No curve: a place that was not handed over, points, or none at all.
+    step.sweep.closed = 0;
+    const auto missing = [&](std::uint32_t slot)
+    {
+        step.sweep.slot = slot;
+        LIBERAFX_CHECK(build(other) == Result::InvalidArgument && failure.problem == Problem::Points);
+    };
+    const float place[3]{};
+    sets[1].positions = place;
+    sets[1].count = 1;
+    missing(0);
+    missing(1);
+    missing(3);
+    LIBERAFX_CHECK(Plan::create(&step, 1, {}, other, &failure) == Result::InvalidArgument && failure.problem == Problem::Points);
+}
+
 static void refusals()
 {
     const auto bad = [](auto edit)
@@ -346,7 +437,11 @@ static void refusals()
         edit(step.sweep);
         LIBERAFX_CHECK(refused({step}) == Problem::Parameters);
     };
-    bad([](SweepRule& r) { r.path = static_cast<SweepPath>(3); });
+    bad([](SweepRule& r) { r.path = static_cast<SweepPath>(4); });
+    bad([](SweepRule& r) { r.slot = 1; }); // only for a curve from outside
+    bad([](SweepRule& r) { r.closed = 1; });
+    bad([](SweepRule& r) { r.path = SweepPath::Given; r.slot = kLbMaxGeometryPointSets; });
+    bad([](SweepRule& r) { r.path = SweepPath::Given; r.closed = 2; });
     bad([](SweepRule& r) { r.section = static_cast<SweepSection>(2); });
     bad([](SweepRule& r) { r.segments = 0; });
     bad([](SweepRule& r) { r.segments = kLbMaxSweepSegments + 1; });
@@ -385,7 +480,7 @@ static void refusals()
     LIBERAFX_CHECK(refused({large}) == Problem::Limit);
 }
 
-// The same number on every platform and in every engine. The Unity, Unreal and Godot tests of DirectTornado compare their
+// The same number on every platform and in every engine. The Unity, Unreal and Godot tests of SweepShapes compare their
 // vertices with Core's again.
 static void sameBitsEverywhere()
 {
@@ -428,6 +523,7 @@ int main()
     partOfAPath();
     changesWhilePlaying();
     withOtherSteps();
+    givenCurve();
     refusals();
     sameBitsEverywhere();
     std::cout << "sweep tests passed\n";

@@ -71,6 +71,7 @@ struct Values {
 // Points from outside, in the order of the Point Set.
 struct GivenPoints {
     std::vector<model::Vec3> positions, normals;
+    std::shared_ptr<const point_set::PointSet> curve; // of a Sweep, instead
 };
 
 struct Buffers {
@@ -134,6 +135,10 @@ auto compileLayout(const Step* steps, std::uint32_t count, const Limits& limits,
 auto validParameters(const Step& step) -> bool;
 // The step takes points from outside: those that move, or those that do not.
 auto takesPoints(const Step& step, bool moving) -> bool;
+inline auto takesCurve(const Step& step) -> bool
+{
+    return step.operation == Operation::Sweep && step.sweep.path == SweepPath::Given;
+}
 // The step moves by itself as time goes on.
 auto readsTime(const Step& step) -> bool;
 
@@ -159,7 +164,7 @@ auto sourcePivot(const Step& step, const Mesh& mesh, const model::Bounds& bounds
 auto validSweep(const SweepRule& rule) -> bool;
 auto sweepCounts(const SweepRule& rule) -> model::MeshCounts;
 auto sweepPathBytes(const SweepRule& rule) -> std::uint64_t;
-auto buildSweep(const SweepRule& rule, Mesh& mesh) -> Result;
+auto buildSweep(const SweepRule& rule, const GivenPoints& given, Mesh& mesh) -> Result;
 void runSweep(const SweepRule& rule, const point_set::PointSet& path, std::vector<model::Vec3>& out);
 
 void allocateScratch(const Layout& layout, Scratch& scratch);

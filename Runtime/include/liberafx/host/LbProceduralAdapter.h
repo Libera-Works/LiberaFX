@@ -1,5 +1,6 @@
 #pragma once
 #include "liberafx/LbGeometryPlan.h"
+#include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralPixel.h"
 #include "liberafx/host/LbRibbonAdapter.h"
 #include <cstring>
@@ -24,15 +25,15 @@ struct ModelTarget
 // where its opacity is the cutoff (header[7], 0..1) or more, and nothing where it is less.
 enum class Blend : std::uint32_t { Alpha = 0, Additive = 1, Opaque = 2, Masked = 3 };
 constexpr auto writesDepth(Blend blend) -> bool { return blend >= Blend::Opaque; }
-// A Point Set whose points a model copies its geometry to: its index in the table of the scope, and its name for messages.
+// A Point Set whose points a model copies its geometry to, or whose curve it sweeps along: its index in the table of the scope, and its name for messages.
 struct PointSetInput
 {
     std::uint32_t index = 0;
     std::string name;
 };
-// The points of a Point Set of the scope, three floats each. False while it has none: the game or the engine has not given
-// them yet.
-using ReadPoints = std::function<bool(std::uint32_t index, std::vector<float>& positions, std::vector<float>& normals)>;
+// A Point Set of the scope as it is now; the copy shares its data. False while it has no points: the game or the engine has
+// not given them yet.
+using ReadPoints = std::function<bool(std::uint32_t index, point_set::PointSet& set)>;
 struct Definition
 {
     std::uint32_t kind = 0, resolution = 256;
@@ -45,7 +46,7 @@ struct Definition
     std::vector<geometry_plan::Step> steps;
     geometry_plan::Counts counts;
     std::vector<ModelTarget> targets;
-    // A model with Copy to Points on Point Sets: the sets by CopyRule::slot, the name of the model for messages, and the
+    // A model that reads Point Sets: the sets by CopyRule::slot and SweepRule::slot, the name of the model for messages, and the
     // most memory it may keep (0: only the limit of a model), as its size is known only when the points are there.
     std::vector<PointSetInput> pointSets;
     std::string name;
@@ -299,10 +300,12 @@ private:
         const auto sets = definition_.pointSets.size();
         auto positions = std::vector<std::vector<float>>(sets), normals = std::vector<std::vector<float>>(sets);
         auto points = std::vector<geometry_plan::Points>(sets);
+        auto given = std::vector<point_set::PointSet>(sets);
         for (auto slot = std::size_t{}; slot < sets; ++slot)
         {
             const auto& set = definition_.pointSets[slot];
-            if (!read || !read(set.index, positions[slot], normals[slot]) || positions[slot].empty())
+            if (!read || !read(set.index, given[slot]) ||
+                point_set::places(given[slot], positions[slot], normals[slot]) != Result::Ok || positions[slot].empty())
             {
                 // Not at the first update: the sets of the scope may be made in the same frame.
                 if (waitingSince_ && time > *waitingSince_ && !told_)
@@ -313,13 +316,18 @@ private:
                 waitingSince_ = waitingSince_.value_or(time);
                 return false;
             }
-            points[slot] = {positions[slot].data(), normals[slot].data(), static_cast<std::uint32_t>(positions[slot].size() / 3)};
+            points[slot] = {positions[slot].data(), normals[slot].data(), static_cast<std::uint32_t>(positions[slot].size() / 3),
+                given[slot].curve() ? &given[slot] : nullptr};
         }
         for (auto& step : definition_.steps)
         {
             if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
             {
                 step.copies.count = points[step.copies.slot].count;
+            }
+            else if (step.operation == geometry_plan::Operation::Sweep && step.sweep.path == geometry_plan::SweepPath::Given)
+            {
+                step.sweep.closed = given[step.sweep.slot].curveClosed() ? 1 : 0;
             }
         }
         auto counts = geometry_plan::Counts{};
@@ -335,14 +343,14 @@ private:
         state_ = result == Result::Ok ? State::Built : State::Refused;
         if (state_ == State::Refused)
         {
-            auto given = std::string{};
+            auto names = std::string{};
             for (auto slot = std::size_t{}; slot < sets; ++slot)
             {
-                given += (slot == 0 ? "" : ", ") + std::to_string(points[slot].count) + " points of the Point Set '" +
+                names += (slot == 0 ? "" : ", ") + std::to_string(points[slot].count) + " points of the Point Set '" +
                     definition_.pointSets[slot].name + "'";
             }
-            message_ = about("is not drawn: with " + given + (result == Result::InsufficientWork ?
-                " it has too many vertices or triangles, or takes too much memory." : " a copy is too far away, or a point is not a number."));
+            message_ = about("is not drawn: with " + names + (result == Result::InsufficientWork ?
+                " it has too many vertices or triangles, or takes too much memory." : " a point is too far away or not a number, or the Point Set of a Sweep is not a spline."));
         }
         return state_ == State::Built;
     }

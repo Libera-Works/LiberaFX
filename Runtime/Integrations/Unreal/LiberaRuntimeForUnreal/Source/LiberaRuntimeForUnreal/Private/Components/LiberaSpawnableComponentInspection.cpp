@@ -286,8 +286,8 @@ auto ULiberaSpawnableComponent::ReadRibbonParticleValues(FGuid containerId, int6
     return ToLiberaResult(liberafx::ribbon_adapter::readRibbonParticleValues(*NativeHost, scope, ribbon, first, rows, capacity, written));
 }
 
-auto ULiberaSpawnableComponent::ReadPointSetPlaces(FGuid containerId, int64 instanceId, SIZE_T index,
-    std::vector<float>& positions, std::vector<float>& normals) const -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::ReadPointSet(FGuid containerId, int64 instanceId, SIZE_T index,
+    liberafx::point_set::PointSet& set) const -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -301,7 +301,7 @@ auto ULiberaSpawnableComponent::ReadPointSetPlaces(FGuid containerId, int64 inst
         LiberaNodeIdBytes(containerId, scope.containerId);
         scope.instanceId = instanceId;
     }
-    return ToLiberaResult(NativeHost->pointSetPlaces(scope, index, positions, normals));
+    return ToLiberaResult(NativeHost->pointSet(scope, index, set));
 }
 
 auto ULiberaSpawnableComponent::ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,

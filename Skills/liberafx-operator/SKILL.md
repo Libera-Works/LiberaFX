@@ -1162,7 +1162,8 @@ and refreshes the graph context before the next shared message.
   a spline; the points are read once, and the model draws nothing until they
   are there.
   **Sweep** (`GeometrySweep`) starts a branch like a Shape: `path` `line`,
-  `circle` or `helix`; `section` `round` or `strip`; `radiusCurve` and
+  `circle`, `helix`, or `pointSet` with `pointSet` = the name of a spline
+  Point Set (read once; sample `DirectVine`); `section` `round` or `strip`; `radiusCurve` and
   `twistCurve` are lists of keys (`{"time":0,"value":1,"interpolation":"linear"}`,
   time 0 to 1) that multiply `radius` and `twist`. `radius`, `twist`, `start`
   and `end` can be pins. Sample `DirectTornado`.

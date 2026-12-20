@@ -14,6 +14,7 @@ static_assert(sizeof(CopyRule) == sizeof(CopyRule::source) + sizeof(CopyRule::sl
     "CopyRule has padding or a member that is not in this sum");
 static_assert(sizeof(SweepRule) == sizeof(SweepRule::path) + sizeof(SweepRule::section) + sizeof(SweepRule::segments) +
     sizeof(SweepRule::sides) + sizeof(SweepRule::capped) + sizeof(SweepRule::tile) + sizeof(SweepRule::animated) +
+    sizeof(SweepRule::slot) + sizeof(SweepRule::closed) +
     sizeof(SweepRule::length) + sizeof(SweepRule::pathRadius) + sizeof(SweepRule::turns) + sizeof(SweepRule::sweepDegrees) +
     sizeof(SweepRule::tileLength) + sizeof(SweepRule::values) + sizeof(SweepRule::radiusCurve) + sizeof(SweepRule::twistCurve),
     "SweepRule has padding or a member that is not in this sum");

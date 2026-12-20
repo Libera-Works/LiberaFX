@@ -19,6 +19,7 @@ static auto hasLength(const SweepRule& rule) -> bool
     {
     case SweepPath::Line: return rule.length > 0;
     case SweepPath::Circle: return rule.pathRadius[0] > 0;
+    case SweepPath::Given: return true;
     default:
         return rule.length > 0 || rule.pathRadius[0] != rule.pathRadius[1] || (rule.pathRadius[0] > 0 && rule.turns != 0);
     }
@@ -27,7 +28,9 @@ static auto hasLength(const SweepRule& rule) -> bool
 auto validSweep(const SweepRule& rule) -> bool
 {
     const auto fixedPart = (rule.animated & 2u) == 0;
-    return rule.path <= SweepPath::Helix && rule.section <= SweepSection::Strip &&
+    const auto given = rule.path == SweepPath::Given;
+    return rule.path <= SweepPath::Given && rule.slot < (given ? kLbMaxGeometryPointSets : 1) && rule.closed <= (given ? 1u : 0u) &&
+        rule.section <= SweepSection::Strip &&
         rule.segments >= 1 && rule.segments <= kLbMaxSweepSegments && rule.sides <= kLbMaxSweepSides &&
         rule.sides >= (rule.section == SweepSection::Round ? 3u : 1u) &&
         rule.capped <= 1 && rule.tile <= 1 && rule.animated <= 3 && (rule.tile == 0 || fixedPart) &&
@@ -40,6 +43,11 @@ auto validSweep(const SweepRule& rule) -> bool
         (!fixedPart || (rule.values[2] >= 0 && rule.values[3] <= 1 && rule.values[2] < rule.values[3])) && hasLength(rule);
 }
 
+static auto closedPath(const SweepRule& rule) -> bool
+{
+    return rule.path == SweepPath::Circle || rule.closed != 0;
+}
+
 static auto fullRound(const SweepRule& rule) -> bool
 {
     return rule.section == SweepSection::Round && rule.sweepDegrees == 360;
@@ -49,7 +57,7 @@ static auto fullRound(const SweepRule& rule) -> bool
 static auto meetingShift(const SweepRule& rule) -> std::int32_t
 {
     constexpr auto last = kLbSweepCurveSamples - 1;
-    if (rule.path != SweepPath::Circle || (rule.animated & 2u) != 0 || rule.values[2] != 0 || rule.values[3] != 1 ||
+    if (!closedPath(rule) || (rule.animated & 2u) != 0 || rule.values[2] != 0 || rule.values[3] != 1 ||
         rule.radiusCurve[0] != rule.radiusCurve[last])
     {
         return -1;
@@ -101,6 +109,10 @@ static auto segmentsOfPath(const SweepRule& rule) -> std::uint32_t
 
 auto sweepPathBytes(const SweepRule& rule) -> std::uint64_t
 {
+    if (rule.path == SweepPath::Given)
+    {
+        return sizeof(point_set::PointSet) + 64; // the Point Set owns its curve
+    }
     const auto segments = std::uint64_t{segmentsOfPath(rule)};
     // Four controls, the table of steps, its length; a knot's columns, rolls and scale.
     return segments * (12 * sizeof(double) + (point_set::kLbCurveSteps + 1) * 4 * sizeof(float) + sizeof(double) + 12) +
@@ -214,15 +226,20 @@ static auto sweepTopology(const SweepRule& rule, std::vector<Uv>& uvs, double vP
     return out;
 }
 
-auto buildSweep(const SweepRule& rule, Mesh& mesh) -> Result
+auto buildSweep(const SweepRule& rule, const GivenPoints& given, Mesh& mesh) -> Result
 {
-    const auto knots = knotsOf(rule);
-    auto path = std::make_shared<point_set::PointSet>();
-    const auto status = path->configureCurve(knots.data(), static_cast<std::uint32_t>(knots.size()),
-        point_set::CurveType::Bezier, rule.path == SweepPath::Circle);
-    if (status != Result::Ok)
+    auto path = given.curve;
+    if (rule.path != SweepPath::Given)
     {
-        return status;
+        const auto knots = knotsOf(rule);
+        auto made = std::make_shared<point_set::PointSet>();
+        const auto status = made->configureCurve(knots.data(), static_cast<std::uint32_t>(knots.size()),
+            point_set::CurveType::Bezier, rule.path == SweepPath::Circle);
+        if (status != Result::Ok)
+        {
+            return status;
+        }
+        path = std::move(made);
     }
     auto uvs = std::vector<Uv>{};
     mesh.topology = sweepTopology(rule, uvs, rule.tile == 0 ? 1.0 :

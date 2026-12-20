@@ -15,6 +15,10 @@
 // built once and may be shared; an instance holds what moves. docs/design/geometry-plan.md has the rules.
 //
 // Units are metres in the effect's local space. Same steps, same inputs: same bits on every engine.
+namespace liberafx::point_set {
+class PointSet;
+}
+
 namespace liberafx::geometry_plan {
 
 inline constexpr std::uint32_t kLbMaxGeometrySteps = 64; // one bit each in Statistics::lastSteps
@@ -79,6 +83,7 @@ enum class SweepPath : std::uint32_t {
     Line,   // up from the origin, `length` long
     Circle, // around +Y on the ground, `pathRadius[0]` wide; closed
     Helix,  // around +Y from `pathRadius[0]` to `pathRadius[1]`, `length` high, `turns` times round
+    Given,  // the curve set handed to Plan::create, for example a spline Point Set; it stays where it is
 };
 enum class SweepSection : std::uint32_t {
     Round, // `sides` points around the path, `sweepDegrees` of a circle
@@ -96,6 +101,8 @@ struct SweepRule {
     std::uint32_t capped = 0; // 0 or 1: closes both ends of a full Round whose ends do not meet
     std::uint32_t tile = 0;   // 0: V is 0 to 1 over the drawn part. 1: one repeat every `tileLength` of the path
     std::uint32_t animated = 0; // bit 0: radius and twist may change while playing, bit 1: start and end (not with tile)
+    // Given: which of the points handed over, and 1 when its curve is closed. A packet says 0, as nobody knows yet.
+    std::uint32_t slot = 0, closed = 0;
     float length = 1, pathRadius[2]{.5f, .5f}, turns = 1;
     float sweepDegrees = 360, tileLength = 1;
     // radius (a Strip: half its width), twist in degrees, and start and end of the drawn part, 0 to 1 of the path.
@@ -104,11 +111,12 @@ struct SweepRule {
     float radiusCurve[kLbSweepCurveSamples]{}, twistCurve[kLbSweepCurveSamples]{}; // times radius and twist
 };
 
-// Points from outside, three floats each. No normals: all point along +Y.
+// Points from outside, three floats each. No normals: all point along +Y. Or the curve set of a Sweep, whose copies share it.
 struct Points {
     const float* positions = nullptr;
     const float* normals = nullptr;
     std::uint32_t count = 0;
+    const point_set::PointSet* curve = nullptr;
 };
 
 // The steps are in order: an input is the index of an earlier step, and the last step is the result. Steps the result
@@ -139,7 +147,7 @@ enum class Problem : std::uint32_t {
     NotFinite,
     NotAnimated,       // evaluate: a value changed that its step does not mark as animated
     Packet,            // readPacket: not a packet of this version, cut off, or bytes left over
-    Points,            // the points of a Copy to Points are missing, not as many as it says, or not finite
+    Points,            // the points of a Copy to Points are missing, not as many as it says, or not finite; the same for the curve of a Sweep
 };
 struct Failure {
     Problem problem = Problem::None;
@@ -178,7 +186,7 @@ class Instance; // before the friend below, which could mean a class of this nam
 class LIBERA_RUNTIME_CORE_API Plan final {
 public:
     // Builds every mesh that stays fixed, and the result at time 0, or takes the plan of the same steps and limits that
-    // is in use already. Any thread. On an error `plan` is unchanged. `points` is indexed by CopyRule::slot; they are
+    // is in use already. Any thread. On an error `plan` is unchanged. `points` is indexed by CopyRule::slot and SweepRule::slot; they are
     // copied, and belong to the plan like the steps. Moving ones are not read here.
     static Result create(const Step* steps, std::uint32_t count, const Limits& limits, Plan& plan,
         Failure* failure = nullptr, const Points* points = nullptr, std::uint32_t pointSets = 0) noexcept;

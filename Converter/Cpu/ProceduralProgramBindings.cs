@@ -101,11 +101,11 @@ internal static class ProceduralProgramBindings
         return result.ToArray();
     }
 
-    // The Point Sets a model copies to, in the order of their slots in the packet: the runtime hands over their points.
+    // The Point Sets a model reads, in the order of their slots in the packet: the runtime hands them over.
     private static object[] PointSets(ProceduralRecipe recipe) =>
-        [.. ProceduralGeometryGraph.PointSetRows(ProceduralGeometryGraph.Rows(recipe)).Select(row => row.Copies!.PointSetIndex >= 0
-            ? (object)new { index = row.Copies.PointSetIndex, name = Short(row.Copies.PointSet!) }
-            : throw new InvalidDataException($"'{row.Name}' reads the Point Set '{row.Copies.PointSet}', which this effect does not have."))];
+        [.. ProceduralGeometryGraph.PointSetRows(ProceduralGeometryGraph.Rows(recipe)).Select(row => row.PointSetIndex >= 0
+            ? (object)new { index = row.PointSetIndex, name = Short(row.PointSet!) }
+            : throw new InvalidDataException($"'{row.Name}' reads the Point Set '{row.PointSet}', which this effect does not have."))];
 
     // Names for messages.
     private static string Short(string name) => name.Length <= 200 ? name : name[..(char.IsHighSurrogate(name[199]) ? 199 : 200)];

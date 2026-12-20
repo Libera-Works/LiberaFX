@@ -383,7 +383,7 @@ internal static class ProceduralResourceTests
             GraphLayers.Find(petals, GraphLayer.Attribute)!] };
     }
 
-    // #192: one model of four Sweeps (line, circle, helix; both sections and both curves), drawn by a GPU Model Renderer. The
+    // #192: one model of five Sweeps (line, circle, helix, spline; both sections and both curves), drawn by a GPU Model Renderer. The
     // engine tests compare the mesh that they draw with SweepShapes.vertices.txt: the vertices of Core in metres, one a line.
     private static GraphSnapshot SweepShapes(out GraphNodeSnapshot model)
     {
@@ -403,7 +403,8 @@ internal static class ProceduralResourceTests
             Sweep(("path", "string", "helix"), ("length", "float", 1.5), ("pathRadius", "float", .5), ("pathRadiusTo", "float", 1.2), ("turns", "float", 1.5), ("segments", "int", 20), ("sides", "int", 5),
                 ("radius", "float", .1), ("start", "float", .1), ("end", "float", .85), ("textureV", "string", "tile"), ("tileLength", "float", .5)),
             Sweep(("length", "float", 1d), ("segments", "int", 7), ("section", "string", "strip"), ("sides", "int", 3), ("radius", "float", .5), ("radiusCurve", "curve", Curve(0, 1)),
-                ("twist", "float", -120d), ("twistCurve", "curve", Curve(0, 1, .25)))
+                ("twist", "float", -120d), ("twistCurve", "curve", Curve(0, 1, .25))),
+            Sweep(("path", "string", "pointSet"), ("pointSet", "string", ParticleSamples.CurvePointSet), ("segments", "int", 24), ("sides", "int", 4), ("capped", "bool", true), ("radius", "float", .12), ("twist", "float", 90d))
         };
         var merge = Node(ProceduralGeometryGraph.MergeKind);
         var result = Node(ProceduralGeometryGraph.ResultKind);
@@ -411,14 +412,12 @@ internal static class ProceduralResourceTests
         var gpu = GpuModelRendererTests.ProceduralSample(out _);
         model = gpu.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind)) with { Name = "Sweeps", ChildGraph = geometry };
         var made = model;
-        return gpu with { Nodes = [.. gpu.Nodes.Select(n => n.Id == made.Id ? made : n)] };
+        return gpu with { Nodes = [.. gpu.Nodes.Select(n => n.Id == made.Id ? made : n), GraphLayers.Find(ParticleSamples.Create("CpuCurveRibbon"), GraphLayer.Attribute)!] };
     }
 
-    private static void WriteVertices(string path, GraphNodeSnapshot model)
-    {
-        var positions = LiberaFx.Services.Procedural.ProceduralMeshPreview.Render(model, 0, default).Positions;
-        File.WriteAllLines(path, positions.Chunk(3).Select(at => FormattableString.Invariant($"{at[0]:R} {at[1]:R} {at[2]:R}")));
-    }
+    private static void WriteVertices(string path, byte[] package, byte[] render, int model) =>
+        File.WriteAllLines(path, ProceduralModelPlayback.Vertices(package, render, model)
+            .Select(at => FormattableString.Invariant($"{at[0]:R} {at[1]:R} {at[2]:R}")));
 
     // The index and the name of each Point Set go with the model; sets that a model cannot read say why.
     private static void ModelsOfPointSets()
@@ -428,6 +427,7 @@ internal static class ProceduralResourceTests
         Require(resource.GetProperty("name").GetString() == "Flowers" && resource.GetProperty("pointSets").EnumerateArray().Single() is var set &&
             set.GetProperty("index").GetInt32() == 0 && set.GetProperty("name").GetString() == "Places", "A model names its Point Sets: " + resource.GetProperty("pointSets"));
         SpawnableGroupPackage.Compile(SplinePetals());
+        SpawnableGroupPackage.Compile(ParticleSamples.Create(ParticleSamples.VineName));
         static string Error(GraphSnapshot graph)
         {
             try { SpawnableGroupPackage.Compile(graph); }
@@ -441,6 +441,12 @@ internal static class ProceduralResourceTests
         Require(Error(Named("")) == "'A flower on each point' needs a Point Set: choose one from the Attribute Graph.", Error(Named("")));
         var points = PointSetPetals(PointSetTable.ExternalPointsKind, new NodeParameterSnapshot("slot", "string", JsonSerializer.SerializeToElement("Enemies")));
         Require(Error(points) == "'A flower on each point' cannot read the Point Set 'Places': its points come from the game, and their number changes.", Error(points));
+        // The path of a Sweep is a spline.
+        GraphSnapshot Along(GraphSnapshot petals) => petals with { Nodes = [.. petals.Nodes.Select(n => !ProceduralGraph.IsModel(n.Kind) ? n : n with { ChildGraph = n.ChildGraph! with {
+            Nodes = [.. n.ChildGraph!.Nodes.Select(c => c.Name != "Middle" ? c : c with { Kind = new(ProceduralGeometryGraph.SweepKind), Name = "Tube", Parameters =
+                [new("path", "string", JsonSerializer.SerializeToElement("pointSet")), new("pointSet", "string", JsonSerializer.SerializeToElement("Places"))] })] } })] };
+        Require(Error(Along(good)) == "'Tube' cannot use the Point Set 'Places' as its path: it is not a spline.", Error(Along(good)));
+        SpawnableGroupPackage.Compile(Along(SplinePetals()));
         // The source of a Point Set cannot be a model that changes, or one that reads a Point Set itself.
         GraphSnapshot Source(Func<GraphSnapshot, GraphSnapshot> edit) => good with { Nodes = [.. good.Nodes.Select(n => n.Kind != GraphLayers.AttributeKind ? n :
             n with { ChildGraph = n.ChildGraph! with { Nodes = [.. n.ChildGraph!.Nodes.Select(m => ProceduralGraph.IsModel(m.Kind) ? m with { ChildGraph = edit(m.ChildGraph!) } : m)] } })] };
@@ -448,7 +454,7 @@ internal static class ProceduralResourceTests
             return g with { Nodes = [.. g.Nodes.Select(n => n.Id == id ? n with { Parameters = [new("speed", "float", JsonSerializer.SerializeToElement(1f))] } : n)] }; });
         Require(Error(waving).EndsWith("'Places': its Procedural Model changes while playing.", StringComparison.Ordinal), Error(waving));
         var circle = Source(g => { g = GeometryGraphEdits.Insert(g, g.Nodes[0].Id, new(ProceduralGeometryGraph.CopyKind), out var id); return GeometryGraphEdits.SetPoints(g, id, "Places"); });
-        Require(Error(circle).StartsWith("Point Set 'Places': its Procedural Model copies to the points of a Point Set.", StringComparison.Ordinal), Error(circle));
+        Require(Error(circle).StartsWith("Point Set 'Places': its Procedural Model reads a Point Set.", StringComparison.Ordinal), Error(circle));
     }
 
     public static void WriteFixtures(string directory)
@@ -456,10 +462,10 @@ internal static class ProceduralResourceTests
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use a new isolated absolute fixture directory.");
         Directory.CreateDirectory(directory);
-        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "SweepShapes" })
+        foreach (var name in new[] { "Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "Vine", "SweepShapes" })
         {
             var shapes = default(GraphNodeSnapshot);
-            var snapshot = name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
+            var snapshot = name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
                 ProceduralSamples.Create(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
             if (name is "FixedModel" or "ConnectedModel") snapshot = Reshaped(snapshot, connected: name == "ConnectedModel");
             if (name == "ModelOnly")
@@ -488,8 +494,9 @@ internal static class ProceduralResourceTests
                 if (models.Length == 0 || !models.All(resources.Contains))
                     throw new Exception($"{name}: the Direct Draw's Procedural Model resource is missing.");
             }
-            if (shapes is not null) WriteVertices(Path.Combine(directory, name + ".vertices.txt"), shapes);
-            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+            var bytes = SpawnableGroupPackageBinary.Serialize(package);
+            if (shapes is not null) WriteVertices(Path.Combine(directory, name + ".vertices.txt"), bytes, package.RootRenderConfiguration, 0);
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), bytes);
             File.WriteAllBytes(Path.Combine(directory, name + ".render.json"), package.RootRenderConfiguration);
         }
     }

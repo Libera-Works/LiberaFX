@@ -74,7 +74,7 @@ public static partial class CpuParticleCompilation
         var topologyPointSets = graph.Nodes.Any(node => RibbonRendererSchema.Is(node.Kind) && TopologyLayer.ParticleRoute.Decode(node)?.PointSet >= 0);
         // #101: an Emission graph's Point Set Count reads the counts the CPU world publishes, also for GPU systems.
         var countPointSets = GraphLayers.ContainsPointSets(graph) && ContainsPointSetCount(graph);
-        // #192: a Procedural Model that copies to a Point Set gets its points from the CPU world.
+        // #192: a Procedural Model that reads a Point Set gets it from the CPU world.
         var geometryPointSets = GeometryPointSetBinding.ReadsPointSets(graph);
         var pointSets = gpuPointSets || topologyPointSets || countPointSets || geometryPointSets || pointSetTable.PublishesToWorldField ||
             systems.Any(system => system.ChildGraph is { } child && GraphLayers.ContainsPointSets(child));

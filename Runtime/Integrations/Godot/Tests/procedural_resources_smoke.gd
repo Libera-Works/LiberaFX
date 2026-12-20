@@ -40,7 +40,7 @@ func colored(image: Image) -> int:
 				count += 1
 	return count
 
-# #192: four Sweeps in one model. The mesh that is drawn has the vertices that Core gives in the editor, in the same order
+# #192: five Sweeps in one model. The mesh that is drawn has the vertices that Core gives in the editor, in the same order
 # (Godot's forward is -Z).
 func has_core_vertices(viewport: SubViewport, output: String) -> bool:
 	var wanted := PackedVector3Array()
@@ -106,7 +106,7 @@ func run() -> void:
 	camera.current = true
 	# #192: a fixed and a connected model, particles on a model's points drawn as models, and a model with
 	# branches (Merge, Copy to Points), also with the points of a Point Set.
-	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "Tornado"]:
+	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "Tornado", "Vine"]:
 		var owner := Node3D.new()
 		viewport.add_child(owner)
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")

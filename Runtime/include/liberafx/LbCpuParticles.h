@@ -140,8 +140,8 @@ public:
     // #110: Point Set `index` (package order) as it is now, in the frozen layout (point_set::freeze).
     Result freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
         std::uint8_t& primitive) const;
-    // #192: the places of Point Set `index` (point_set::places). NotReady while it has no points.
-    Result pointSetPlaces(std::size_t index, std::vector<float>& positions, std::vector<float>& normals) const;
+    // #192: Point Set `index` as it is now; the copy shares its data. NotReady while it has no points.
+    Result pointSet(std::size_t index, point_set::PointSet& out) const noexcept;
     // #140 GPU sources (docs/design/gpu-point-set-sources.md): whether CPU readers read Point Set `index` (the engine reads
     // its region back only then), and a read-back region (gpu_point_set::decode) that becomes the set CPU readers see.
     // InvalidArgument when `index` is not a GPU source or the region does not match it.

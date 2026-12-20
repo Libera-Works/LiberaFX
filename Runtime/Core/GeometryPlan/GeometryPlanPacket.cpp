@@ -102,7 +102,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
     else if (step.operation == Operation::Sweep)
     {
         auto& s = step.sweep;
-        words.all(s.path, s.section, s.segments, s.sides, s.capped, s.tile, s.animated, s.length, s.pathRadius, s.turns,
+        words.all(s.path, s.section, s.segments, s.sides, s.capped, s.tile, s.animated, s.slot, s.closed, s.length, s.pathRadius, s.turns,
             s.sweepDegrees, s.tileLength, s.values, s.radiusCurve, s.twistCurve);
     }
     return !words.ok ? Problem::Packet : validParameters(step) ? Problem::None : Problem::Parameters;

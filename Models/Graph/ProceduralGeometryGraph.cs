@@ -22,6 +22,10 @@ public sealed record GeometryRow(Guid Id, GraphNodeKind Kind, string Name, IRead
 {
     /// <summary>The values that can be pins of the Model, or null.</summary>
     public ProceduralModifier? Pins => Modifier ?? Sweep?.Pins(Id, CustomName);
+    /// <summary>The Point Set that the node reads, or null.</summary>
+    public string? PointSet => Sweep is { Path: GeometrySweep.PointSetPath } sweep ? sweep.PointSet : Copies?.PointSet;
+    /// <summary>Its index in the table of the scope, or -1.</summary>
+    public int PointSetIndex => Sweep?.PointSetIndex ?? Copies?.PointSetIndex ?? -1;
     /// <summary>The name that was given to the node, or null.</summary>
     public string? CustomName => Name == GraphNodeDefinition.Find(Kind)?.Name || string.IsNullOrWhiteSpace(Name) ? null : Name;
 }
@@ -37,7 +41,7 @@ public static class ProceduralGeometryGraph
     /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
     public const int MaximumNodes = 64;
     public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep";
-    internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet";
+    internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path";
     /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
     public const int MaximumPointSets = 8;
     private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep";
@@ -156,20 +160,27 @@ public static class ProceduralGeometryGraph
                 ? Sweep(values).Pins(values.Node.Id, values.CustomName) : Modifier(values, Modifier(values.Node.Kind)!.Value))];
     }
 
-    /// <summary>The Copy to Points steps that read a Point Set, one for each set, in the order of the steps: their place is the slot of the plan.</summary>
+    /// <summary>The steps that read a Point Set, one for each set, in the order of the steps: their place is the slot of the plan.</summary>
     internal static GeometryRow[] PointSetRows(IReadOnlyList<GeometryRow> rows)
     {
-        var sets = rows.Where(row => row.Copies?.PointSet is not null).DistinctBy(row => row.Copies!.PointSet, StringComparer.Ordinal).ToArray();
+        var sets = rows.Where(row => row.PointSet is not null).DistinctBy(row => row.PointSet, StringComparer.Ordinal).ToArray();
         return sets.Length <= MaximumPointSets ? sets
-            : throw new InvalidDataException($"A Procedural Model can copy to the points of {MaximumPointSets} Point Sets; it has {sets.Length}.");
+            : throw new InvalidDataException($"A Procedural Model can read {MaximumPointSets} Point Sets; it has {sets.Length}.");
     }
 
-    /// <summary>The nodes that reach the result and copy to a Point Set.</summary>
+    /// <summary>The nodes that reach the result and read a Point Set.</summary>
     internal static IEnumerable<GraphNodeSnapshot> PointSetReaders(GraphSnapshot graph) =>
         graph.Nodes.Any(ReadsPointSet) ? Reached(graph).Where(ReadsPointSet) : [];
 
-    private static bool ReadsPointSet(GraphNodeSnapshot node) => node.Kind.Value == CopyKind &&
-        node.Parameters?.FirstOrDefault(value => value.Id == PointsFrom)?.Value is { ValueKind: JsonValueKind.String } from && from.GetString() == FromPointSet;
+    private static bool ReadsPointSet(GraphNodeSnapshot node) => node.Kind.Value switch
+    {
+        CopyKind => Says(node, PointsFrom),
+        SweepKind => Says(node, Path),
+        _ => false
+    };
+
+    private static bool Says(GraphNodeSnapshot node, string parameter) =>
+        node.Parameters?.FirstOrDefault(value => value.Id == parameter)?.Value is { ValueKind: JsonValueKind.String } from && from.GetString() == FromPointSet;
 
     /// <summary>The inputs that the node reads with its present values.</summary>
     internal static IReadOnlyList<GraphInputPortDefinition> Ports(GraphNodeSnapshot node)
@@ -241,7 +252,8 @@ public static class ProceduralGeometryGraph
 
     private static NodeParameterSnapshot[] Values(GeometrySweep sweep, GraphNodeKind kind) =>
     [
-        Value("path", "string", GeometrySweep.Paths[sweep.Path]), Value("length", "float", sweep.Length),
+        Value(Path, "string", GeometrySweep.Paths[sweep.Path]),
+        .. sweep.Path == GeometrySweep.PointSetPath ? new[] { Value(PointSet, "string", sweep.PointSet) } : [], Value("length", "float", sweep.Length),
         Value("pathRadius", "float", sweep.PathRadius), Value("pathRadiusTo", "float", sweep.PathRadiusTo), Value("turns", "float", sweep.Turns),
         Value("segments", "int", (int)sweep.Segments),
         Value("section", "string", GeometrySweep.Sections[sweep.Section]), Value("sides", "int", (int)sweep.Sides),
@@ -363,7 +375,9 @@ public static class ProceduralGeometryGraph
 
     private static GeometrySweep Sweep(NodeValues values) => new()
     {
-        Path = values.Choice("path", GeometrySweep.Paths),
+        Path = values.Choice(Path, GeometrySweep.Paths),
+        PointSet = values.Text(PointSet).Trim(),
+        PointSetIndex = (int)values.Number(PointSetIndex),
         Length = values.Number("length"),
         PathRadius = values.Number("pathRadius"),
         PathRadiusTo = values.Number("pathRadiusTo"),

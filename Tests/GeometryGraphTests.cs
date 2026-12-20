@@ -205,7 +205,19 @@ internal static class GeometryGraphTests
         var many = ring;
         foreach (var set in Enumerable.Range(0, ProceduralGeometryGraph.MaximumPointSets))
             many = GeometryGraphEdits.SetPoints(GeometryGraphEdits.Insert(many, Id(2), new(ProceduralGeometryGraph.CopyKind), out var added), added, "Set " + set);
-        Expect(many, "A Procedural Model can copy to the points of 8 Point Sets; it has 9.");
+        Expect(many, "A Procedural Model can read 8 Point Sets; it has 9.");
+        // A Sweep along the same Point Set reads the same slot; another path does not need it.
+        var tube = GeometryGraphEdits.SetSource(GeometryGraphEdits.Insert(ring, Id(4), new(ProceduralGeometryGraph.MergeKind), out var merge), Id(1), new(ProceduralGeometryGraph.ShapeKind));
+        var branch = tube.Nodes.Single(node => tube.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.TargetNodeId == merge && edge.TargetPortId == "geometry2")).Id;
+        tube = GeometryGraphEdits.SetSource(tube, branch, new(ProceduralGeometryGraph.SweepKind));
+        uint[] Sweep(int path, string set)
+        {
+            var sweep = ProceduralGeometryGraph.Read(tube).Single(item => item.Id == branch);
+            var edited = GeometryGraphEdits.Set(tube, sweep with { Sweep = sweep.Sweep! with { Path = path, PointSet = set } });
+            Require(ProceduralGeometryGraph.PointSetReaders(edited).Count() == (path == GeometrySweep.PointSetPath ? 2 : 1), "The readers.");
+            return [.. GeometryPlanWriter.Steps(ProceduralGeometryGraph.Read(edited), _ => 0).Where(step => step.Sweep is not null || step.Copies is not null).Select(step => step.Sweep?.Slot ?? step.Copies!.Slot).Order()];
+        }
+        Require(Sweep(3, "Ring") is [0, 0] && Sweep(3, "Line") is [0, 1] && Sweep(0, "Line") is [0, 0], "The slots of a Sweep.");
     }
 
     // A Sweep starts a branch, as a Shape does: its values, its curves, its pins and its counts.

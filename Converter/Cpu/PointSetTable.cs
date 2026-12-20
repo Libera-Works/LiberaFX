@@ -507,7 +507,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (incoming[model.Id].Any())
                 throw new InvalidDataException($"Point Set '{name}': connected Procedural Model parameters are not supported yet; set them in its Flow.");
             if (GeometryPointSetBinding.ReadsPointSets(model))
-                throw new InvalidDataException($"Point Set '{name}': its Procedural Model copies to the points of a Point Set. Such a model cannot be the source of a Point Set.");
+                throw new InvalidDataException($"Point Set '{name}': its Procedural Model reads a Point Set. Such a model cannot be the source of a Point Set.");
             var recipe = ProceduralResourceSchema.ReadEffective(model);
             sets.Add(new PointSetDefinition(name, ProceduralDefinitionWriter.EncodeModel(recipe, model, incoming))
             {

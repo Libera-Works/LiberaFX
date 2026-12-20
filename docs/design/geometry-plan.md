@@ -26,7 +26,7 @@ A plan is a list of up to 64 steps. An input of a step is the number of an earli
 | Merge | 1 to 8 | The inputs after one another. Nothing is welded between them. The pivot is the first input's |
 | Group | 1 | Writes one group by a rule |
 | Keep | 1 | Keeps the triangles of a group and the points they use. `invertGroup` keeps the other triangles |
-| Sweep | 0 | A section moved along a line, circle or helix |
+| Sweep | 0 | A section moved along a line, circle or helix, or along a curve handed over from outside |
 | Copy to Points | 2, or 1 | One copy of the first input at each point of the second input, or at each point handed over from outside |
 
 A chain of one shape and its modifiers gives the same bits as the procedural model that the plan replaced
@@ -101,7 +101,9 @@ other work too.)
 A step without an input: it makes a mesh from a path and a section ([the design](procedural-nodes.md#sweep-g4)).
 
 - **The path** becomes knots of a curve set, 8 for each turn, and the frames of the rings come from the code of the spline Point
-  Sets. The plan keeps that curve set, and its instances share it.
+  Sets. The plan keeps that curve set, and its instances share it. With the path `Given` the caller
+  hands over the curve set itself (`Points::curve`, by `slot`), for example a spline Point Set, and says in `closed` whether its ends meet. A
+  missing set, a set without a curve or another `closed` is `Problem::Points`.
 - **The rings** are Segments + 1, at equal distances over the part from `start` to `end`. The radius and the twist of a ring are the number of the
   step times its curve at that place of the whole path: 65 samples with straight lines between them.
 - **`animated`** says what a connected input changes: bit 0 the radius and the twist, bit 1 `start` and `end`. Its block is `radius, twist,
@@ -125,7 +127,7 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Shape | the 20 words of `LiberaProceduralModelDescriptor` |
 | + Modifier | the 24 words of `LiberaProceduralModelModifier` |
 | + Group | the 18 words of `GroupRule` |
-| + Sweep | the 147 words of `SweepRule` |
+| + Sweep | the 149 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there |
 | + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
 
 The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The

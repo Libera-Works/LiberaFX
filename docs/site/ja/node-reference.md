@@ -4931,6 +4931,7 @@ title: 標準ノード図鑑
 - **使える場所:** Procedural Model
 - **設定と既定値:**
   - 道すじ `path` (`string`): `"line"`
+  - Point Set `pointSet` (`string`): `""`
   - 長さ（高さ） `length` (`float`): `1`
   - 道すじの半径 `pathRadius` (`float`): `0.5`
   - 終わりの半径 `pathRadiusTo` (`float`): `0.5`

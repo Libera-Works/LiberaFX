@@ -484,17 +484,18 @@ static void modelsOfPointSets()
     LIBERAFX_CHECK(staticIdentity(definition).empty());
     auto ring = std::uint32_t{}, line = std::uint32_t{};
     auto reads = 0;
-    const auto points = ReadPoints([&](std::uint32_t index, std::vector<float>& positions, std::vector<float>& normals)
+    const auto points = ReadPoints([&](std::uint32_t index, point_set::PointSet& set)
     {
         LIBERAFX_CHECK(index == 4 || index == 7);
         ++reads;
-        const auto count = index == 4 ? ring : line;
-        for (auto i = 0u; i < count; ++i)
+        auto knots = std::vector<point_set::CurveKnot>(index == 4 ? ring : line);
+        for (auto i = std::size_t{}; i < knots.size(); ++i)
         {
-            positions.insert(positions.end(), {static_cast<float>(i), 0, 0});
-            normals.insert(normals.end(), {0, 1, 0});
+            knots[i].position[0] = static_cast<float>(i);
+            knots[i].up[1] = 1;
         }
-        return count != 0;
+        return !knots.empty() &&
+            set.configureCurve(knots.data(), static_cast<std::uint32_t>(knots.size()), point_set::CurveType::CatmullRom, false) == Result::Ok;
     });
     auto dirty = true;
     auto view = LiberaProceduralModelView{};
@@ -525,11 +526,11 @@ static void modelsOfPointSets()
     LIBERAFX_CHECK(model.update({}, .4, dirty, points) == LIBERA_OK && !dirty && reads == done && model.takeMessage().empty());
 
     // Points that make too much: empty, and one message with the counts.
-    line = 100000;
+    line = 60000;
     auto large = Resource(definition);
     LIBERAFX_CHECK(large.initialize() == LIBERA_OK);
     empty(large, 0);
-    LIBERAFX_CHECK(large.takeMessage().find("'Crowd' is not drawn: with 3 points of the Point Set 'Ring', 100000 points of") != std::string::npos);
+    LIBERAFX_CHECK(large.takeMessage().find("'Crowd' is not drawn: with 3 points of the Point Set 'Ring', 60000 points of") != std::string::npos);
     empty(large, 1);
     LIBERAFX_CHECK(large.takeMessage().empty());
     line = 5;
@@ -538,6 +539,42 @@ static void modelsOfPointSets()
     LIBERAFX_CHECK(limited.initialize() == LIBERA_OK);
     empty(limited, 0);
     LIBERAFX_CHECK(limited.takeMessage().find("takes too much memory") != std::string::npos);
+}
+// #192: a Sweep along a spline Point Set waits for it in the same way, and takes over whether it is closed.
+static void sweepAlongAPointSet()
+{
+    using namespace liberafx;
+    using namespace liberafx::procedural_adapter;
+    auto definition = Definition{};
+    definition.name = "Tube";
+    definition.pointSets = {{2, "Path"}};
+    auto& step = definition.steps.emplace_back();
+    step.operation = geometry_plan::Operation::Sweep;
+    step.sweep.path = geometry_plan::SweepPath::Given;
+    std::fill_n(step.sweep.radiusCurve, geometry_plan::kLbSweepCurveSamples, 1.0f);
+    auto set = point_set::PointSet{};
+    const auto points = ReadPoints([&](std::uint32_t index, point_set::PointSet& out)
+    {
+        LIBERAFX_CHECK(index == 2);
+        out = set;
+        return set.count(point_set::Domain::Point) != 0;
+    });
+    auto dirty = false;
+    auto view = LiberaProceduralModelView{};
+    auto waiting = Resource(definition);
+    LIBERAFX_CHECK(waiting.initialize() == LIBERA_OK && waiting.update({}, 0, dirty, points) == LIBERA_OK && !dirty);
+    LIBERAFX_CHECK(waiting.view(view) == LIBERA_OK && view.vertexCount == 0);
+    auto knots = std::vector<point_set::CurveKnot>(3);
+    knots[1].position[0] = knots[2].position[0] = knots[2].position[2] = 1;
+    LIBERAFX_CHECK(set.configureCurve(knots.data(), 3, point_set::CurveType::CatmullRom, true) == Result::Ok);
+    LIBERAFX_CHECK(waiting.update({}, .1, dirty, points) == LIBERA_OK && dirty && waiting.view(view) == LIBERA_OK);
+    validGeometry(view);
+    LIBERAFX_CHECK(view.vertexCount == 33 * 13);
+    // A Point Set that is no spline: nothing is drawn, and one message.
+    LIBERAFX_CHECK(set.configure(view) == Result::Ok);
+    auto wrong = Resource(definition);
+    LIBERAFX_CHECK(wrong.initialize() == LIBERA_OK && wrong.update({}, 0, dirty, points) == LIBERA_OK && !dirty);
+    LIBERAFX_CHECK(wrong.takeMessage().find("the Point Set of a Sweep is not a spline") != std::string::npos);
 }
 static void solidifyClosesSeams()
 {
@@ -591,6 +628,7 @@ int main()
 #if defined(_WIN32)
     _set_error_mode(_OUT_TO_STDERR);
 #endif
+    procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::sweepAlongAPointSet();
     procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::modelsOfPointSets(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndLimits(); procedural_tests::pixels();
     procedural_tests::particlePixels();

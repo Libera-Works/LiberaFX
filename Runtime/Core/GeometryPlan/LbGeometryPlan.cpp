@@ -60,11 +60,12 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
     return bytes;
 }
 
-// What the caller hands over, by CopyRule::slot.
+// What the caller hands over, by CopyRule::slot and SweepRule::slot.
 struct PointSets {
     const Points* sets;
     std::uint32_t count;
-    auto of(const Step& step) const -> const Points& { return sets[step.copies.slot]; }
+    static auto slotOf(const Step& step) -> std::uint32_t { return takesCurve(step) ? step.sweep.slot : step.copies.slot; }
+    auto of(const Step& step) const -> const Points& { return sets[slotOf(step)]; }
 };
 
 static auto vectorAt(const float* values, std::uint32_t i) -> model::Vec3
@@ -77,6 +78,15 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
 {
     for (auto i = 0u; i < count; ++i)
     {
+        if (!moving && takesCurve(steps[i]))
+        {
+            const auto* curve = points.sets != nullptr && steps[i].sweep.slot < points.count ? points.of(steps[i]).curve : nullptr;
+            if (curve == nullptr || !curve->curve() || curve->curveClosed() != (steps[i].sweep.closed != 0))
+            {
+                failure = {Problem::Points, i};
+                return Result::InvalidArgument;
+            }
+        }
         if (!takesPoints(steps[i], moving))
         {
             continue;
@@ -169,6 +179,10 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
                 copyPoints(points.of(step), given);
             }
         }
+        if (takesCurve(step))
+        {
+            plan->given[i].curve = std::make_shared<const point_set::PointSet>(*points.of(step).curve);
+        }
         const auto built = buildMesh(*plan, i, step, scratch, plan->meshes[i]);
         if (built != Result::Ok)
         {
@@ -239,6 +253,10 @@ static auto holdsPoints(const PlanData& plan, const PointSets& points) -> bool
         const auto& node = plan.layout.nodes[i];
         const auto& step = plan.steps[node.step];
         if (node.used && takesPoints(step, false) && !samePoints(plan.given[i], points.of(step)))
+        {
+            return false;
+        }
+        if (node.used && takesCurve(step) && plan.given[i].curve->geometry() != points.of(step).curve->geometry())
         {
             return false;
         }

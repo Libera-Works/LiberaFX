@@ -5,11 +5,17 @@ namespace LiberaFx.Models.Graph;
 /// <summary>What a Sweep node sets: a cross-section that moves along a path (SweepRule in LbGeometryPlan.h).</summary>
 public sealed record GeometrySweep
 {
-    public static readonly string[] Paths = ["line", "circle", "helix"], Sections = ["round", "strip"];
+    public static readonly string[] Paths = ["line", "circle", "helix", ProceduralGeometryGraph.FromPointSet], Sections = ["round", "strip"];
+    /// <summary>The path that is the curve of a Point Set.</summary>
+    public const int PointSetPath = 3;
     private const int Line = 0, Circle = 1, Strip = 1;
     private const uint RadiusAndTwist = 3, StartAndEnd = 12;
 
     public int Path { get; init; }
+    /// <summary>For <see cref="PointSetPath"/>: the spline that the section follows ("" while none is chosen).</summary>
+    public string PointSet { get; init; } = "";
+    /// <summary>Its index in the table of the scope, once the compiler has bound it (GeometryPointSetBinding).</summary>
+    public int PointSetIndex { get; init; } = -1;
     public float Length { get; init; } = 1;
     /// <summary>Of the circle, or of the helix at its start.</summary>
     public float PathRadius { get; init; } = .5f;
@@ -57,7 +63,7 @@ public sealed record GeometrySweep
         Need(SweepDegrees is > 0 and <= 360, "an opening of more than 0 and at most 360 degrees");
         Need(Radius >= 0, "a radius that is not negative");
         Need(TileLength is > 0 and <= 10000, "a texture length of more than 0 and at most 10000");
-        Need(Path switch { Line => Length > 0, Circle => PathRadius > 0, _ => Length > 0 || PathRadius != PathRadiusTo || PathRadius > 0 && Turns != 0 },
+        Need(Path switch { Line => Length > 0, Circle => PathRadius > 0, PointSetPath => true, _ => Length > 0 || PathRadius != PathRadiusTo || PathRadius > 0 && Turns != 0 },
             "a path that is longer than 0");
         Need(Start is >= 0 and <= 1 && End is >= 0 and <= 1, "Start and End from 0 to 1");
         if (Start >= End) throw new InvalidDataException(FormattableString.Invariant($"'{name}' has Start {Start} and End {End}: End must be larger."));

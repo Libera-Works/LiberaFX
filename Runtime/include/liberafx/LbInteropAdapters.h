@@ -151,12 +151,12 @@ LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_procedural_adapter_destroy(Li
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_update(
     LiberaProceduralAdapterHandle adapter, LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, double time,
     uint32_t* outDirty);
-/* Model resources: the evaluated mesh. A model that copies its geometry to the points of a Point Set is empty (0 vertices,
-   LIBERA_OK) until the host's scope has them; then an update says dirty once and the mesh has its size. */
+/* Model resources: the evaluated mesh. A model that reads a Point Set is empty (0 vertices,
+   LIBERA_OK) until the host's scope has its points; then an update says dirty once and the mesh has its size. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_model(
     LiberaProceduralAdapterHandle adapter, LiberaProceduralModelView* outView);
 /* Why a model is not drawn, as UTF-8 text without a terminator for the engine's log: its Point Set has no points yet, or
-   too many. Each text is given once; *outByteCount is 0 when there is none. Usual copy rule: capacity 0 queries. */
+   too many, or it is no spline. Each text is given once; *outByteCount is 0 when there is none. Usual copy rule: capacity 0 queries. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_message(
     LiberaProceduralAdapterHandle adapter, char* destination, uint64_t capacity, uint64_t* outByteCount);
 /* Texture and material resources: the pixel program and its operations with this update's values. */

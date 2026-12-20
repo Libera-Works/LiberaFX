@@ -374,8 +374,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_update(LiberaProcedur
     }
     return guardedSpawnable(host, [&]() -> LiberaResult {
         auto& native = *findSpawnableHost(host);
-        const auto points = [&](std::uint32_t set, std::vector<float>& positions, std::vector<float>& normals) {
-            return native.pointSetPlaces(readFrom, set, positions, normals) == liberafx::Result::Ok;
+        const auto points = [&](std::uint32_t index, liberafx::point_set::PointSet& set) {
+            return native.pointSet(readFrom, index, set) == liberafx::Result::Ok;
         };
         return finish(adapter->resource.update(valueReader(native, readFrom), time, dirty, points));
     });

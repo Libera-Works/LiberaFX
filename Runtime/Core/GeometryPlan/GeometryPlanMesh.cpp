@@ -199,7 +199,7 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     const auto& node = plan.layout.nodes[index];
     if (step.operation == Operation::Sweep)
     {
-        return buildSweep(step.sweep, mesh);
+        return buildSweep(step.sweep, plan.given[index], mesh);
     }
     if (node.mapping == Mapping::Source)
     {

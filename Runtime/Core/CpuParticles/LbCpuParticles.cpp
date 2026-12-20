@@ -369,14 +369,13 @@ auto CpuParticleWorld::freezePointSet(std::size_t index, std::vector<float>& poi
     return point_set::freeze(*set, points, indices, primitive);
 }
 
-auto CpuParticleWorld::pointSetPlaces(std::size_t index, std::vector<float>& positions, std::vector<float>& normals) const -> Result
+auto CpuParticleWorld::pointSet(std::size_t index, point_set::PointSet& out) const noexcept -> Result
 {
-    positions.clear();
-    normals.clear();
     if (index >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
     const auto& set = impl_->pointSets.sources[index]->set;
     if (!set || set->count(point_set::Domain::Point) == 0) return Result::NotReady;
-    return point_set::places(*set, positions, normals);
+    out = *set;
+    return Result::Ok;
 }
 
 std::vector<std::string> CpuParticleWorld::pointSetSkinnedMeshIdentities() const

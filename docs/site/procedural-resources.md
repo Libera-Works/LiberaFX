@@ -162,7 +162,8 @@ modifier, to Merge or to Copy to Points.
 ![The sample DirectTornado as Stack: the Sweep card, with its path in the Inspector](images/editor/procedural-model-sweep-en.png)
 
 * **Path**: a **Line** goes up from the origin, a **Circle** lies on the ground, and a
-  **Helix** turns around the up axis from one radius to another. **Segments** is the
+  **Helix** turns around the up axis from one radius to another. **Spline (Point Set)**
+  follows [a spline of the Attribute Graph](#sweep-along-a-spline). **Segments** is the
   number of parts along the path.
 * **Section**: **Round** has **Sides** corners, so 3 is a triangle and 4 is a square.
   **Opening** below 360 degrees leaves a gap. **Cap ends** closes the two ends. **Strip** is
@@ -178,9 +179,9 @@ modifier, to Merge or to Copy to Points.
 tighten while the effect plays. The curves stay as they are. With **Tile**, Start and End
 cannot have a wire.
 
-* On a whole **Circle** the last ring joins the first one, if the radius curve has the same value
+* On a whole **Circle** or closed spline the last ring joins the first one, if the radius curve has the same value
   at both ends and the twist fits the section (a square: 90 degrees). If it
-  does not fit, the Inspector shows the nearest twists that do.
+  does not fit, the Inspector shows the nearest twists that do (not for a spline).
 * When the radius is larger than the bend of the path, the skin goes through itself. Use a
   smaller radius or a wider path.
 * The limits are 256 segments and 128 sides, and those of [every model](#merge-and-copy-to-points).
@@ -193,6 +194,25 @@ of the wider layer. A CPU Particle makes the dust at the foot.
 
 A twist turns the corners of the section. If you see small teeth in the outline, use more
 **Sides** as well as more **Segments** (the sample has 48 and 96).
+
+### Sweep along a spline {#sweep-along-a-spline}
+
+Set **Path** to **Spline (Point Set)** and choose a [Point Set](point-sets.md) of the
+Attribute Graph. It must be a spline: a **Procedural Spline**, or an **Engine Spline**
+that the game gives.
+
+* The skin stays where the spline is. The up direction and the roll of the knots turn the
+  section, and the scale of a knot multiplies the radius.
+* The spline is read once, when it is there. The model does not follow a spline that
+  changes later. Play the effect again to read it again.
+* The model draws nothing until the game has given the spline. The engine's log then has
+  one message with the names of the model and the Point Set.
+* Such a model cannot itself be the source of a Point Set. The local preview cannot show
+  it: play the effect in an engine.
+
+The sample `DirectVine.lfxproj` has a **Procedural Spline** with the name Path. A Sweep makes
+the stem along it, and **Copy to Points** puts a leaf on each knot of the same Point Set.
+**Effect Age** drives the pin of **End**, so the vine grows.
 
 ## Play a sprite's flipbook in a Procedural Material
 

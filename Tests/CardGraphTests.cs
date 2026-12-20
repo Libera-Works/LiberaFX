@@ -352,6 +352,12 @@ internal static class CardGraphTests
             Choice("SweepPath.Helix").SelectedIndex = 2;
             Pump(window, () => true);
             Require(Read()!.Path == 2 && Texts().Contains(T("SweepPathRadiusTo")), "A helix shows its radii and turns.");
+            Choice("SweepPath.Helix").SelectedIndex = GeometrySweep.PointSetPath;
+            Pump(window, () => true);
+            Require(Read()!.Path == GeometrySweep.PointSetPath && !Texts().Contains(T("SweepPathRadiusTo")) && !Texts().Contains(T("SweepLength")) &&
+                Texts().Contains(LiberaFx.Services.Settings.LocalizationService.Shared.Get("PointSet.PointSet")), "A spline has the choice of its Point Set only.");
+            Require(graph.History.Undo() && Read()!.Path == 2, "Back to the helix.");
+            Pump(window, () => true);
             Choice("Modifier.Sweep").SelectedIndex = 0;
             Pump(window, () => true);
             Require(Read() is null && ProceduralGeometryGraph.Read(Model().ChildGraph!) is [{ Shape: not null }, _], "The card starts from a Shape.");

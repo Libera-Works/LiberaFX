@@ -44,7 +44,7 @@ public sealed partial class ProceduralWorkspaceView
     }
 
     private string SweepSummary(GeometrySweep sweep) =>
-        $"{T(PathKey(sweep.Path))} · {T(SectionKey(sweep.Section))} · {sweep.Sides}×{sweep.Segments}\n{StageDescription("ModifierDesc.Sweep")}";
+        $"{(sweep.Path == GeometrySweep.PointSetPath ? PointSetName(sweep.PointSet) : T(PathKey(sweep.Path)))} · {T(SectionKey(sweep.Section))} · {sweep.Sides}×{sweep.Segments}\n{StageDescription("ModifierDesc.Sweep")}";
 
     private static string PathKey(int path) => "SweepPath." + Capital(GeometrySweep.Paths[path]);
     private static string SectionKey(int section) => "SweepSection." + Capital(GeometrySweep.Sections[section]);
@@ -103,20 +103,21 @@ public sealed partial class ProceduralWorkspaceView
     {
         void Edit(Func<GeometryCopies, GeometryCopies> edit) => EditRow(index, row => row with { Copies = edit(row.Copies!) });
         void Points(string? set) => Save(GeometryGraphEdits.SetPoints(_node.ChildGraph!, _rows[index].Id, set));
-        var names = _workspace.Document.PointSetNames().ToList();
         Choice(parent, "PointsFrom", [T("Geometry"), LocalizationService.Shared.Get("PointSet.PointSet")], copies.PointSet is null ? 0 : 1,
-            from => Points(from == 0 ? null : names.FirstOrDefault() ?? ""));
-        if (copies.PointSet is { } chosen)
-        {
-            names = [.. names.Append(chosen).Prepend("").Distinct(StringComparer.Ordinal)]; // one that is gone stays in sight
-            ChoiceText(parent, LocalizationService.Shared.Get("PointSet.PointSet"), names.Select(PointSetName), names.IndexOf(chosen), item => Points(names[item]));
-        }
+            from => Points(from == 0 ? null : _workspace.Document.PointSetNames().FirstOrDefault() ?? ""));
+        if (copies.PointSet is { } chosen) PointSetChoice(parent, chosen, Points);
         Toggle(parent, "CopyAlign", copies.Align, b => Edit(x => x with { Align = b }));
         Number(parent, T("CopyScaleFrom"), copies.ScaleFrom, v => Edit(x => x with { ScaleFrom = v }));
         Number(parent, T("CopyScaleTo"), copies.ScaleTo, v => Edit(x => x with { ScaleTo = v }));
         Vector(parent, "CopyRotationFrom", copies.RotationFrom, v => Edit(x => x with { RotationFrom = v }));
         Vector(parent, "CopyRotationTo", copies.RotationTo, v => Edit(x => x with { RotationTo = v }));
         Number(parent, T("Seed"), copies.Seed, v => Edit(x => x with { Seed = Whole(v, 1000000, true) }));
+    }
+
+    private void PointSetChoice(Panel parent, string chosen, Action<string> choose)
+    {
+        string[] names = [.. _workspace.Document.PointSetNames().Append(chosen).Prepend("").Distinct(StringComparer.Ordinal)]; // one that is gone stays in sight
+        ChoiceText(parent, LocalizationService.Shared.Get("PointSet.PointSet"), names.Select(PointSetName), Array.IndexOf(names, chosen), item => choose(names[item]));
     }
 
     private void SweepInspector(Panel parent, int index, GeometrySweep sweep)
@@ -136,10 +137,11 @@ public sealed partial class ProceduralWorkspaceView
             editor.Committed += edited => Edit(x => set(x, edited));
             parent.Children.Add(editor);
         }
-        var helix = sweep.Path == 2;
+        var (line, circle, helix) = (sweep.Path == 0, sweep.Path == 1, sweep.Path == 2);
         Choice(parent, "SweepPath", Enumerable.Range(0, GeometrySweep.Paths.Length).Select(path => T(PathKey(path))), sweep.Path, path => Edit(x => x with { Path = path }));
-        if (sweep.Path != 1) Number(parent, T("SweepLength"), sweep.Length, v => Edit(x => x with { Length = v }));
-        if (sweep.Path != 0) Number(parent, T("SweepPathRadius"), sweep.PathRadius, v => Edit(x => x with { PathRadius = v }));
+        if (sweep.Path == GeometrySweep.PointSetPath) PointSetChoice(parent, sweep.PointSet, set => Edit(x => x with { PointSet = set }));
+        if (line || helix) Number(parent, T("SweepLength"), sweep.Length, v => Edit(x => x with { Length = v }));
+        if (circle || helix) Number(parent, T("SweepPathRadius"), sweep.PathRadius, v => Edit(x => x with { PathRadius = v }));
         if (helix) Number(parent, T("SweepPathRadiusTo"), sweep.PathRadiusTo, v => Edit(x => x with { PathRadiusTo = v }));
         if (helix) Number(parent, T("Turns"), sweep.Turns, v => Edit(x => x with { Turns = v }));
         Number(parent, T("SweepSegments"), sweep.Segments, v => Edit(x => x with { Segments = Whole(v, 256) }));

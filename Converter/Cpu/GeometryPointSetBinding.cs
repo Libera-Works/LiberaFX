@@ -4,12 +4,12 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
-/// #192 Copy to Points on a Point Set: resolves the name to the index in the table of the scope (the hidden "set"
+/// #192 Copy to Points on a Point Set, and Sweep along one: resolves the name to the index in the table of the scope (the hidden "set"
 /// parameter) and refuses a set whose points move or change in number, because a model reads them once.
 /// </summary>
 internal static class GeometryPointSetBinding
 {
-    /// <summary>Whether a Procedural Model of this scope copies to a Point Set.</summary>
+    /// <summary>Whether a Procedural Model of this scope reads a Point Set.</summary>
     public static bool ReadsPointSets(GraphSnapshot scope) => scope.Nodes.Any(ReadsPointSets);
 
     public static bool ReadsPointSets(GraphNodeSnapshot model) => ProceduralGraph.IsModel(model.Kind) && model.ChildGraph is { } child &&
@@ -38,6 +38,8 @@ internal static class GeometryPointSetBinding
         if (name.Length == 0) throw new InvalidDataException($"'{reader.Name}' needs a Point Set: choose one from the Attribute Graph.");
         var index = table.IndexOf(name);
         if (index < 0) throw new InvalidDataException($"'{reader.Name}' reads the Point Set '{name}', which this effect does not have.");
+        if (reader.Kind.Value == ProceduralGeometryGraph.SweepKind && table.Sets[index] is { Curve: null, CurveSlot: null })
+            throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its path: it is not a spline.");
         if (Moves(table.Sets[index]) is { } reason)
             throw new InvalidDataException($"'{reader.Name}' cannot read the Point Set '{name}': {reason}.");
         return reader with

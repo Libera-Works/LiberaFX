@@ -51,6 +51,8 @@ internal sealed record GeometrySweepRule
     public bool Tile { get; init; }
     /// <summary>Bit 0: radius and twist change while playing, bit 1: start and end.</summary>
     public uint Animated { get; init; }
+    /// <summary>Path 3: which of the Point Sets of the model.</summary>
+    public uint Slot { get; init; }
     public float Length { get; init; } = 1;
     public float[] PathRadius { get; init; } = [.5f, .5f];
     public float Turns { get; init; } = 1;
@@ -88,7 +90,8 @@ internal static class GeometryPlanWriter
     /// <summary>The steps of a geometry graph, one for each row; <paramref name="wired"/> has a bit for each connected value of a node.</summary>
     internal static GeometryStep[] Steps(IReadOnlyList<GeometryRow> rows, Func<Guid, uint> wired)
     {
-        var sets = ProceduralGeometryGraph.PointSetRows(rows).Select(row => row.Copies!.PointSet).ToArray();
+        var sets = ProceduralGeometryGraph.PointSetRows(rows).Select(row => row.PointSet).ToArray();
+        uint Slot(GeometryRow row) => row.PointSet is null ? 0u : (uint)Array.IndexOf(sets, row.PointSet);
         return [.. rows.Select(row =>
         {
             var inputs = row.Inputs.Select(input => (uint)input).ToArray();
@@ -101,7 +104,7 @@ internal static class GeometryPlanWriter
             {
                 Sweep = new GeometrySweepRule
                 {
-                    Path = (uint)sweep.Path, Section = (uint)sweep.Section, Segments = sweep.Segments, Sides = sweep.Sides, Capped = sweep.Capped,
+                    Path = (uint)sweep.Path, Slot = Slot(row), Section = (uint)sweep.Section, Segments = sweep.Segments, Sides = sweep.Sides, Capped = sweep.Capped,
                     Tile = sweep.Tile, Animated = sweep.Animated(wired(row.Id)), Length = sweep.Length, PathRadius = [sweep.PathRadius, sweep.PathRadiusTo],
                     Turns = sweep.Turns, SweepDegrees = sweep.SweepDegrees, TileLength = sweep.TileLength,
                     Values = [sweep.Radius, sweep.Twist, sweep.Start, sweep.End],
@@ -113,7 +116,7 @@ internal static class GeometryPlanWriter
             {
                 // A count of 0: as many as the Point Set has when the runtime hands its points over.
                 Copies = new GeometryCopyRule { Source = copies.PointSet is null ? 0u : 1u,
-                    Slot = copies.PointSet is null ? 0u : (uint)Array.IndexOf(sets, copies.PointSet), Align = copies.Align, Seed = copies.Seed, Scale = [copies.ScaleFrom, copies.ScaleTo],
+                    Slot = Slot(row), Align = copies.Align, Seed = copies.Seed, Scale = [copies.ScaleFrom, copies.ScaleTo],
                     RotationFrom = copies.RotationFrom, RotationTo = copies.RotationTo }
             };
         })];
@@ -200,6 +203,7 @@ internal static class GeometryPlanWriter
     {
         writer.Write(rule.Path); writer.Write(rule.Section); writer.Write(rule.Segments); writer.Write(rule.Sides);
         writer.Write(rule.Capped ? 1u : 0u); writer.Write(rule.Tile ? 1u : 0u); writer.Write(rule.Animated);
+        writer.Write(rule.Slot); writer.Write(0u); // whether the curve is closed is known when it is there
         writer.Write(rule.Length); Write(writer, rule.PathRadius, 2); writer.Write(rule.Turns);
         writer.Write(rule.SweepDegrees); writer.Write(rule.TileLength);
         Write(writer, rule.Values, 4);

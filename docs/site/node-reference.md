@@ -4931,6 +4931,7 @@ This reference covers 475 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Procedural Model
 - **Settings and defaults:**
   - Path `path` (`string`): `"line"`
+  - Point Set `pointSet` (`string`): `""`
   - Length or height `length` (`float`): `1`
   - Radius of the path `pathRadius` (`float`): `0.5`
   - Radius at the end `pathRadiusTo` (`float`): `0.5`

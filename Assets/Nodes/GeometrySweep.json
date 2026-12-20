@@ -17,9 +17,11 @@
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
   ],
   "parameters": [
-    {"id": "path", "name": "Path", "displayNameKey": "Procedural.SweepPath", "type": "string", "defaultValue": "line", "editor": {"kind": "choices", "choices": [{"value": "line", "name": "Line", "displayNameKey": "Procedural.SweepPath.Line"}, {"value": "circle", "name": "Circle", "displayNameKey": "Procedural.SweepPath.Circle"}, {"value": "helix", "name": "Helix", "displayNameKey": "Procedural.SweepPath.Helix"}]}},
-    {"id": "length", "name": "Length of the path", "displayNameKey": "Procedural.SweepLength", "type": "float", "defaultValue": 1, "enabledWhen": {"parameter": "path", "notEquals": "circle"}},
-    {"id": "pathRadius", "name": "Radius of the path", "displayNameKey": "Procedural.SweepPathRadius", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "path", "notEquals": "line"}},
+    {"id": "path", "name": "Path", "displayNameKey": "Procedural.SweepPath", "type": "string", "defaultValue": "line", "editor": {"kind": "choices", "choices": [{"value": "line", "name": "Line", "displayNameKey": "Procedural.SweepPath.Line"}, {"value": "circle", "name": "Circle", "displayNameKey": "Procedural.SweepPath.Circle"}, {"value": "helix", "name": "Helix", "displayNameKey": "Procedural.SweepPath.Helix"}, {"value": "pointSet", "name": "Spline (Point Set)", "displayNameKey": "Procedural.SweepPath.PointSet"}]}},
+    {"id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "", "enabledWhen": {"parameter": "path", "equals": "pointSet"}, "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "set", "name": "Set index", "type": "float", "defaultValue": -1, "hidden": true},
+    {"id": "length", "name": "Length of the path", "displayNameKey": "Procedural.SweepLength", "type": "float", "defaultValue": 1, "enabledWhen": {"parameter": "path", "equals": ["line", "helix"]}},
+    {"id": "pathRadius", "name": "Radius of the path", "displayNameKey": "Procedural.SweepPathRadius", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "path", "equals": ["circle", "helix"]}},
     {"id": "pathRadiusTo", "name": "Radius at the end", "displayNameKey": "Procedural.SweepPathRadiusTo", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "path", "equals": "helix"}},
     {"id": "turns", "name": "Turns", "displayNameKey": "Procedural.Turns", "type": "float", "defaultValue": 2, "enabledWhen": {"parameter": "path", "equals": "helix"}},
     {"id": "segments", "name": "Segments along the path", "displayNameKey": "Procedural.SweepSegments", "type": "int", "defaultValue": 32, "editor": {"kind": "slider", "minimum": 1, "maximum": 256, "step": 1}},
