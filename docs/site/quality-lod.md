@@ -78,7 +78,7 @@ LIBERA FX ships a helper per engine. It gives **fade** (1 = fully shown), **prog
 - **Unity:** give the shader a hidden Vector property `_LiberaLodFade` with default (0, 0, 0, 0), include `Runtime/LiberaParams/LodFade.hlsl` and call `LiberaLodFade(_LiberaLodFade)`. In Shader Graph, add a Vector4 property whose reference name is `_LiberaLodFade` and connect it to the sub graph **LodFade** (*Create Node › LIBERA FX*).
 - **Godot:** `#include "res://addons/liberafx/shaders/params/lodfade.gdshaderinc"` and call `LiberaLodFade()` in `fragment()` (`.x` is the fade). Every instance drawn with such a shader takes a place in Godot's buffer for instance uniforms.
 
-Under a render target and on decals the value is always fully shown. In Godot and Unreal a ribbon fades with an engine material only: there a Procedural Material is still drawn into a texture first.
+Under a render target and on decals the value is always fully shown. In Unreal a ribbon fades with an engine material only: there a Procedural Material is still drawn into a texture first.
 
 ## Budget (optional) {#budget}
 

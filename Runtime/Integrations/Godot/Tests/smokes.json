@@ -2264,6 +2264,42 @@
           "to": "values-gpu-model.lfxp"
         },
         {
+          "from": "material-parameters/values-cpu-chain.lfxp",
+          "to": "values-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/values-gpu-chain.lfxp",
+          "to": "values-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/values-cpu-trail.lfxp",
+          "to": "values-cpu-trail.lfxp"
+        },
+        {
+          "from": "material-parameters/values-gpu-trail.lfxp",
+          "to": "values-gpu-trail.lfxp"
+        },
+        {
+          "from": "material-parameters/color-cpu-trail.lfxp",
+          "to": "color-cpu-trail.lfxp"
+        },
+        {
+          "from": "material-parameters/color-gpu-trail.lfxp",
+          "to": "color-gpu-trail.lfxp"
+        },
+        {
+          "from": "material-parameters/tile-cpu-chain.lfxp",
+          "to": "tile-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/tile-gpu-chain.lfxp",
+          "to": "tile-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/tile-direct-ribbon.lfxp",
+          "to": "tile-direct-ribbon.lfxp"
+        },
+        {
           "from": "material-parameters/glow-cpu-model.lfxp",
           "to": "glow-cpu-model.lfxp"
         },

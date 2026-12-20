@@ -21,7 +21,7 @@ checked in all three engines.
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | GPU Metaball Renderer with an Engine Material | ? | ? | △ |
 | [GPU particle ribbon](ribbon-renderer.md#ribbons-of-gpu-particles) with an Engine Material | ✓ | ✓ | △ |
-| [Procedural Material on a ribbon](ribbon-renderer.md#procedural-material), drawn in the ribbon's own pixels | ✗ | ✓ | ✗ |
+| [Procedural Material on a ribbon](ribbon-renderer.md#procedural-material), drawn in the ribbon's own pixels | ✗ | ✓ | ✓ |
 | [Particle values](draw.md) → a Procedural Material on a GPU Sprite card: Custom 0 to 2 and your own attributes | ✗ | ✓ | ✓ |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
@@ -246,8 +246,8 @@ with its masked edge at the same place. Differences:
 
 ## Procedural Materials on ribbons {#ribbon-materials}
 
-Unity runs the material in the ribbon's pixels (CPU, GPU and Direct ribbons, #341). Unreal and Godot still draw it into a texture and
-put that on the ribbon, so there every particle value is 0, Depth Fade and Camera Fade do nothing, LOD Fade is fully shown, and a
+Unity and Godot run the material in the ribbon's pixels (CPU, GPU and Direct ribbons, #341). Unreal still draws it into a texture and
+puts that on the ribbon, so there every particle value is 0, Depth Fade and Camera Fade do nothing, LOD Fade is fully shown, and a
 fine pattern is as sharp as the texture.
 
 ## Units {#units}

@@ -619,8 +619,7 @@ Material on a Procedural Model and a Procedural Material on an Engine Model.
 **Ribbons** draw with the material on the card's Material pin over a white
 texture (a Fluid 2D output can replace that texture). Bind an Engine Material
 on the pin like any other material; its textures and parameters are set by
-name. A Procedural Material needs no binding. A GPU particle ribbon with a
-Procedural Material or an Engine Material (exactly
+name. A Procedural Material needs no binding. A GPU particle ribbon with an Engine Material (exactly
 one) is turned into a camera-facing surface each frame and drawn like a GPU
 Metaball surface (see above for Godot; see [Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles)).
 With nothing on the pin each engine draws its built-in ribbon:

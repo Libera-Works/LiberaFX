@@ -85,7 +85,7 @@ their own per quad. A CPU strip gets four instead of two per point **only when t
 
 **A plain ribbon pays nothing.** Core finds out from the material's operations, when it reads the draw's description, whether
 they read a particle value (`ribbon_adapter::Definition::particleValues`; `libera_procedural_pixel_particle_rows` says how many rows a
-GPU point needs); the package needs no field for it. Without a Procedural Material, or with one that reads only colour, UV, time, view and LOD Fade, there is no
+GPU point needs, `gpu_payload::TopologyDraw::valueRows` has it for each GPU ribbon); the package needs no field for it. Without a Procedural Material, or with one that reads only colour, UV, time, view and LOD Fade, there is no
 table, no read of the particles' values, no larger vertex and no larger history; the pixel does not load a row.
 
 Alternatives that were not taken: the values themselves in the vertices (Unreal has room for 14 floats after the UV, and its
@@ -111,8 +111,10 @@ Core builds the table, the engines upload it:
 
 ### GPU ribbons
 
-A ribbon with a Procedural Material takes the path its Engine Material takes today: `GpuTopologySurface` makes the
-triangles and the metaball surface path draws them, with soft particles, slots and LOD Fade already there.
+In Unity and Unreal a ribbon with a Procedural Material takes the path its Engine Material takes today: `GpuTopologySurface`
+makes the triangles and the metaball surface path draws them, with soft particles, slots and LOD Fade already there. In Godot that
+surface is made for one camera, while the strip shader turns the ribbon to every camera that draws it and has the copies per
+camera (#285). There the material runs in the **strip shader's** pixels (`topologyProgramShader`), so nothing is lost in split screen.
 
 - `uv0.zw` of `LiberaTopologySurfaceVertex`, 0 today, hold `row` and `t`.
 - The rows go **behind the points in the same buffer**: `Points[PointCapacity * 3 + point * ValueRows + r]`, with
@@ -120,7 +122,8 @@ triangles and the metaball surface path draws them, with soft particles, slots a
   bytes. `GpuTopology` and `GpuTopologyCustom` write a point's rows where they write the point. Existing indices and
   bindings do not move.
 - A Trail's recorded rows go behind its history in the same way.
-- Pixel access: Unity reads the buffer; Godot reads the texture its publish step copies the points into; Unreal materials
+- Pixel access: Unity reads the buffer; Godot reads the texture its publish step copies the points into (the rows are copied
+  with them as further points, so the shared kernel does not change); Unreal materials
   can only read textures, so one small kernel copies the rows into a float texture in the table's layout.
 - Custom values 0 to 2 are what a GPU particle holds. Named attributes wait for the same work on Unreal GPU sprites (#340).
 
@@ -169,15 +172,15 @@ Ribbons follow the material in every cell. The bold cells are gaps of sprites an
 | Part | Work | Size (lines, about) |
 |---|---|---|
 | Core | table, rows and unshared vertices in the topology and adapter, C calls, `particleValues`, tests | 600 |
-| Converter | material parameters linked to particle values on CPU and GPU Ribbon cards, which no ribbon compiles today; lands after the engines, because a baked ribbon would show a linked parameter as 0 instead of its default | 60 |
+| Converter | material parameters linked to particle values on CPU and GPU Ribbon cards, with the first engine: without a link a GPU ribbon's material cannot read Custom at all. On an engine that still bakes, a linked parameter is 0, as an unlinked one is | 60 |
 | Shared shaders | `RibbonMaterialValues.lsl`, `RibbonParticleRows.lsl` (a GPU particle's row), rows in `GpuTopology` / `GpuTopologyCustom`, `uv0.zw` in `GpuTopologySurface` | 150 |
 | Unity | `LiberaProcedural.shader` gets a ribbon variant (both pipelines) that reads the table; CPU ribbon uploads it; GPU ribbon goes through `LiberaGpuTopologySurface`; `SetTexture` path removed | 300 |
-| Godot | a ribbon shader from the procedural material shader; CPU ribbon mesh with `UV2` and the table as a texture; GPU ribbon through `attachTopologySurface`; `setTexture` / `applyProceduralSettings` / `topology_texture` path removed | 350 |
+| Godot | a ribbon shader from the procedural material shader; CPU ribbon mesh with `UV2` and the table as a texture; GPU ribbon in the strip shader; `applyProceduralSettings` / `topology_texture` path removed | 350 |
 | Unreal | `M_Procedural_Particle_*` (made for ribbons, used by none) become `M_Procedural_Ribbon_*`: exact colour from UV2/UV3, `row` and `t` from UV1; CPU upload; GPU surface with the copy kernel; `GetResourceTexture` use removed. Four masters saved by Unreal 5.8 | 450 |
 
-**Order.** (1) Core and shared shaders: they add, no picture changes. (2) Unity, (3) Godot, (4) Unreal, each whole
+**Order.** (1) Core and shared shaders: they add, no picture changes. (2) Unity and the converter part, (3) Godot, (4) Unreal, each whole
 (CPU, GPU and Direct together) in a request of its own, so no engine ever has both ways; the engines do not depend on each
-other. (5) The converter part. Docs EN/JA and the release note go with the first engine, with the engine-differences row removed by the last.
+other. Docs EN/JA and the release note go with the first engine, with the engine-differences row removed by the last.
 All of it after #337 part 2, whose shaders and masters it changes again.
 
 ## 8. Tests

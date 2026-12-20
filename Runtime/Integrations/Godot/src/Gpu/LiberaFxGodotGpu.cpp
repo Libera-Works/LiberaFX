@@ -420,21 +420,30 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
 {
     for (auto& emitter : impl_->emitters)
     {
-        // #181: a GPU ribbon's Procedural Material: the strip samples its texture in this scope (white until it has one).
+        // #341: a GPU ribbon's Procedural Material runs in the strip's pixels; it decides the blending, sides and emission.
         auto& topologies = emitter.particleResources().topologies;
         for (auto index = std::size_t{}; index < emitter.topologyDraws.size() && index < topologies.size(); ++index)
         {
             const auto& draw = emitter.topologyDraws[index];
-            if (draw.materialChoice.kind != sprites::MaterialKind::Procedural || topologies[index].material.is_null()) continue;
-            auto texture = godot::Ref<godot::Texture2D>{};
-            if (const auto* definition = procedural.resolveResourceTexture(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
-                    emitter.instanceId, draw.materialChoice.procedural, texture))
+            auto& topology = topologies[index];
+            if (!draw.valuesMaterial() || topology.material.is_null()) continue;
+            const auto* container = emitter.instanceId == 0 ? nullptr : emitter.containerId.data();
+            auto blend = procedural_adapter::Blend::Alpha;
+            auto doubleSided = true;
+            auto lodFade = false;
+            auto bound = procedural.resolveMaterialFormat(container, emitter.instanceId, draw.materialChoice.procedural, blend, doubleSided, &lodFade);
+            const auto shader = topologyProgramShader(blend, doubleSided, lodFade, draw.valueRows != 0);
+            const auto bind = [&](const godot::Ref<godot::ShaderMaterial>& material) {
+                if (material->get_shader() != shader) material->set_shader(shader);
+                return procedural.bindMaterial(container, emitter.instanceId, draw.materialChoice.procedural, material);
+            };
+            bound = bound && bind(topology.material);
+            for (auto& variant : topology.viewVariants) bound = bound && (variant.material.is_null() || bind(variant.material)); // other cameras
+            if (!bound)
             {
-                // #342: the material decides the blending.
-                const auto shader = topologyShader(definition->blend);
-                if (topologies[index].material->get_shader() != shader) topologies[index].material->set_shader(shader);
-                topologies[index].material->set_shader_parameter("topology_texture", texture);
-                topologies[index].material->set_shader_parameter("topology_cutoff", definition->cutoff);
+                godot::UtilityFunctions::push_error(godot::String("GPU ribbon's Procedural Material is unavailable in this scope: ") +
+                    draw.materialChoice.procedural.c_str());
+                return Result::InvalidBinary;
             }
         }
     }

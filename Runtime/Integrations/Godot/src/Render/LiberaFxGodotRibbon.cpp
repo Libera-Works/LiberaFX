@@ -1,8 +1,8 @@
 #include "LiberaFxGodotRibbon.h"
-#include "LiberaFxGodotSurface.h"
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotCameraProjection.h"
+#include "liberafx/host/LbRibbonParticleValues.h"
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -22,28 +22,22 @@
 
 namespace liberafx::godot_adapter {
 namespace {
-// #223 the built-in ribbon shader, one a blend, cull and texture-repeat choice. A ribbon vertex carries its exact
+// #223 the built-in ribbon shader, one a texture-repeat choice. A ribbon vertex carries its exact
 // colour (HDR: brighter than white) in CUSTOM0 as four floats; COLOR holds the same colour clamped to 8 bits.
 // The code of the built-in ribbon shader. Each renderer owns its Shader: a static cache would outlive the
 // RenderingServer and leak its RID at exit.
-auto builtInRibbonShaderCode(surface::Blend blend, bool doubleSided, bool repeat) -> godot::String
+auto builtInRibbonShaderCode(bool repeat) -> godot::String
 {
     return godot::String("shader_type spatial;\n") +
-            "render_mode unshaded, depth_draw_opaque, " + (blend == surface::Blend::Additive ? "blend_add" : "blend_mix") + ", " +
-            (doubleSided ? "cull_disabled" : "cull_back") + ";\n" +
+            "render_mode unshaded, depth_draw_opaque, blend_mix, cull_disabled;\n" +
             "uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, " +
             (repeat ? "repeat_enable" : "repeat_disable") + ";\n" +
-            "uniform float emission_energy = 0.0;\n" +
-            "uniform float ribbon_cutoff = 0.0;\n" +
             "varying vec4 ribbon_color;\n" +
             "void vertex() { ribbon_color = CUSTOM0; }\n" +
             "void fragment() {\n" +
             "    vec4 albedo = texture(albedo_texture, UV);\n" +
             "    ALBEDO = albedo.rgb * ribbon_color.rgb;\n" +
-            // #343: an opaque or masked material never writes ALPHA (Godot then draws it with the opaque scene).
-            (blend == surface::Blend::Masked ? "    if (!(clamp(albedo.a * ribbon_color.a, 0.0, 1.0) >= ribbon_cutoff)) discard;\n"
-                : blend == surface::Blend::Opaque ? "" : "    ALPHA = albedo.a * ribbon_color.a;\n") +
-            "    EMISSION = vec3(emission_energy);\n" +
+            "    ALPHA = albedo.a * ribbon_color.a;\n" +
             "}\n";
 }
 }
@@ -99,15 +93,17 @@ auto RibbonRenderer::create(godot::Node3D& scope,
     }
     if (instance->material_.is_valid())
     {
-        instance->repeat_ = definition.options.uvMode == LIBERA_RIBBON_UV_TILE ||
-            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD;
-        instance->applyBuiltInShader();
+        instance->shader_.instantiate();
+        instance->shader_->set_code(builtInRibbonShaderCode(definition.options.uvMode == LIBERA_RIBBON_UV_TILE ||
+            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD));
+        instance->material_->set_shader(instance->shader_);
         instance->material_->set_shader_parameter("albedo_texture", texture);
     }
     // Particle and Field topologies produce a varying strip count: start small, grow in update().
     auto maximumPoints = definition.particles ? 128u : definition.history ? definition.capacity
         : static_cast<std::uint32_t>(definition.points.size());
-    if (!instance->reserve(maximumPoints * 2, (maximumPoints - 1) * 6)) {
+    // Two vertices a point, or four a segment when each has values of its own (#341).
+    if (!instance->reserve(maximumPoints * (instance->valued() ? 4 : 2), (maximumPoints - 1) * 6)) {
         error = "Godot could not allocate Ribbon geometry buffers.";
         return false;
     }
@@ -137,6 +133,7 @@ auto RibbonRenderer::reserve(std::uint32_t vertices, std::uint32_t indices) -> b
     maxIndices_ = indices;
     vertices_.resize(maxVertices_);
     uv_.resize(maxVertices_);
+    if (valued()) segments_.resize(maxVertices_);
     colors_.resize(maxVertices_);
     indices_.resize(maxIndices_);
     if (surfaceInitialized_) {
@@ -154,6 +151,7 @@ auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
     arrays.resize(godot::Mesh::ARRAY_MAX);
     arrays[godot::Mesh::ARRAY_VERTEX] = vertices_;
     arrays[godot::Mesh::ARRAY_TEX_UV] = uv_;
+    if (valued()) arrays[godot::Mesh::ARRAY_TEX_UV2] = segments_;
     arrays[godot::Mesh::ARRAY_COLOR] = colors_;
     // #223 the exact colour, four floats a vertex (written by updateSurface).
     auto custom = godot::PackedFloat32Array{};
@@ -188,6 +186,8 @@ auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
         static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_VERTEX);
     uvOffset_ = server->mesh_surface_get_format_offset(serverFormat,
         static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_TEX_UV);
+    if (valued()) segmentOffset_ = server->mesh_surface_get_format_offset(serverFormat,
+        static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_TEX_UV2);
     colorOffset_ = server->mesh_surface_get_format_offset(serverFormat,
         static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_COLOR);
     customOffset_ = server->mesh_surface_get_format_offset(serverFormat,
@@ -195,7 +195,7 @@ auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
     if (vertexStride_ == 0 || attributeStride_ == 0 ||
         (indexStride_ != 2 && indexStride_ != 4) ||
         vertexOffset_ + sizeof(godot::Vector3) > vertexStride_ ||
-        uvOffset_ + sizeof(godot::Vector2) > attributeStride_ ||
+        uvOffset_ + sizeof(godot::Vector2) > attributeStride_ || segmentOffset_ + sizeof(godot::Vector2) > attributeStride_ ||
         colorOffset_ + 4 > attributeStride_ || customOffset_ + 4 * sizeof(float) > attributeStride_) {
         error = "Godot returned an unsupported Ribbon mesh format.";
         return false;
@@ -228,6 +228,7 @@ auto RibbonRenderer::updateSurface(godot::String& error) -> bool
     std::memset(indexData, 0, static_cast<std::size_t>(indexBytes_.size()));
     const auto* vertices = vertices_.ptr();
     const auto* uvs = uv_.ptr();
+    const auto* segments = valued() ? segments_.ptr() : nullptr;
     const auto* colors = colors_.ptr();
     const auto* indices = indices_.ptr();
     for (auto index = 0u; index < maxVertices_; ++index) {
@@ -237,6 +238,7 @@ auto RibbonRenderer::updateSurface(godot::String& error) -> bool
         const auto& uv = uvs[index];
         const auto uvOffset = static_cast<std::size_t>(index) * attributeStride_ + uvOffset_;
         std::memcpy(attributeData + uvOffset, &uv, sizeof(uv));
+        if (segments) std::memcpy(attributeData + static_cast<std::size_t>(index) * attributeStride_ + segmentOffset_, &segments[index], sizeof(uv));
         const auto& color = colors[index];
         const auto colorOffset = static_cast<std::size_t>(index) * attributeStride_ + colorOffset_;
         const auto packColor = [](float value) {
@@ -284,27 +286,16 @@ void RibbonRenderer::setTexture(const godot::Ref<godot::Texture2D>& texture)
     }
 }
 
-void RibbonRenderer::applyBuiltInShader()
+auto RibbonRenderer::useProcedural(procedural_adapter::Blend blend, bool doubleSided, bool lodFade)
+    -> const godot::Ref<godot::ShaderMaterial>&
 {
-    if (material_.is_null()) return;
-    const auto code = builtInRibbonShaderCode(blend_, doubleSided_, repeat_);
-    if (shader_.is_null()) shader_.instantiate();
-    if (shader_->get_code() != code) shader_->set_code(code);
-    if (material_->get_shader() != shader_) material_->set_shader(shader_);
-}
-
-void RibbonRenderer::applyProceduralSettings(const procedural_adapter::Definition& definition)
-{
-    if (material_.is_null())
+    if (material_.is_null()) return material_;
+    if (const auto shader = ribbon_material::cpuShader(blend, doubleSided, lodFade, valued()); material_->get_shader() != shader)
     {
-        return;
+        material_->set_shader(shader);
+        ribbon_material::bindRepeat(*material_.ptr(), definition_.options.uvMode);
     }
-    // White emission times the Procedural Material's Emission, as the StandardMaterial3D this shader replaced set it.
-    blend_ = definition.blend;
-    doubleSided_ = definition.doubleSided;
-    applyBuiltInShader();
-    material_->set_shader_parameter("emission_energy", definition.emission > 0.0f ? definition.emission : 0.0f);
-    material_->set_shader_parameter("ribbon_cutoff", definition.cutoff);
+    return material_;
 }
 
 void RibbonRenderer::setShaderParameter(const godot::StringName& name, const godot::Variant& value)
@@ -466,10 +457,16 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     const auto readBrokenLinks = [this, &host, &readScope](std::vector<std::uint64_t>& pairs) -> LiberaResult {
         return static_cast<LiberaResult>(host.cpuBrokenLinks(readScope, definition_.source.data(), definition_.field, pairs));
     };
+    const auto readValues = valued()
+        ? ribbon_adapter::ReadParticleValues([this, &host, &readScope](std::uint32_t first, float* output, std::uint32_t capacity,
+              std::uint32_t& written) -> LiberaResult {
+              return static_cast<LiberaResult>(ribbon_adapter::readRibbonParticleValues(host, readScope, definition_, first, output, capacity, written));
+          })
+        : ribbon_adapter::ReadParticleValues{};
     // #109: Scalability in the ribbon's Render Graph follows the player's quality_tier (High when not set).
     geometry_.setQuality(host.hostQuality());
     if (!topologyConfigured_) configureTopology(host);
-    const auto result = geometry_.update(definition_, history, read, time, ribbonView, readParticles, {}, readBrokenLinks);
+    const auto result = geometry_.update(definition_, history, read, time, ribbonView, readParticles, readValues, readBrokenLinks);
     // #88: say once when a ComputeOnly topology runs on the CPU, and why.
     if (const auto fallback = geometry_.topologyStatus().fallback; fallback != lastTopologyFallback_)
     {
@@ -522,6 +519,15 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         maximum.y = index == 0 ? vertex.y : std::max(maximum.y, vertex.y);
         maximum.z = index == 0 ? vertex.z : std::max(maximum.z, vertex.z);
     }
+    if (valued()) {
+        values_.begin();
+        const auto& material = geometry_.materialRows();
+        values_.add(material); // from row 0
+        segments_.fill(godot::Vector2{});
+        auto* segments = segments_.ptrw();
+        if (material.rows.size() >= std::size_t{counts.vertices} * 2)
+            std::memcpy(segments, material.rows.data(), std::size_t{counts.vertices} * sizeof(godot::Vector2));
+    }
     for (auto index = 0u; index < counts.indices; ++index) {
         indices_.set(index, static_cast<std::int32_t>(geometry_.indices()[godotCorner(index)]));
     }
@@ -541,6 +547,11 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     hasGeometry_ = true;
     ++surfaceUpdates_;
     server->instance_set_visible(instance_.get(), scope.is_visible_in_tree());
-    return updateViewVariants(scope, host, scopeTransform, groups, error);
+    if (!updateViewVariants(scope, host, scopeTransform, groups, error)) return false;
+    if (valued() && material_.is_valid() && !values_.upload(*material_.ptr())) {
+        error = "Godot could not store the Ribbon's particle values.";
+        return false;
+    }
+    return true;
 }
 }

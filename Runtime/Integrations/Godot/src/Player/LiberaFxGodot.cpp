@@ -20,6 +20,7 @@
 #include "LiberaFxGodotSprites.h"
 #include "../Render/LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotMetaballShaders.h"
+#include "LiberaFxGodotRibbonMaterial.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotQuality.h"
 #include "LiberaFxGodotThreads.h"
@@ -258,6 +259,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         gpu_detail::releaseTopologyShaders();
         gpu_detail::releaseLiveMeshes(); // #295
         metaball_shaders::releaseShaders();
+        ribbon_material::releaseShaders();
         render_targets::shutdownLayers();
         fluid_pool::shutdown(); // idle fluid grids and the shared fluid pipelines (#123)
         releaseSharedCompute(); // #304: the compute programs every player shares, after everything that bound them

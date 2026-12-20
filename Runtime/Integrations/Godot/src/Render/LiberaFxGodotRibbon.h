@@ -4,6 +4,7 @@
 #include "LiberaFxGodotRenderServer.h"
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
+#include "LiberaFxGodotRibbonMaterial.h"
 #include "LiberaFxGodotTopologyCompute.h"
 #include "liberafx/LbSpawnableHost.h"
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -50,7 +51,9 @@ public:
                 godot::String& error) -> bool;
     void synchronize(godot::Node3D& scope, bool enabled, bool exiting = false);
     void setTexture(const godot::Ref<godot::Texture2D>& texture);
-    void applyProceduralSettings(const procedural_adapter::Definition& definition);
+    // #341: draws with a Procedural Material in the strip's pixels; the returned material takes its program
+    // (ProceduralPackageRenderer::bindMaterial).
+    auto useProcedural(procedural_adapter::Blend blend, bool doubleSided, bool lodFade) -> const godot::Ref<godot::ShaderMaterial>&;
     void setShaderParameter(const godot::StringName& name, const godot::Variant& value);
     // Draw order (sort-order.md): the ribbon's place in the Draw Stack (once, before its first update), and the
     // sort anchor its next update draws from (geometry is placed relative to it).
@@ -87,6 +90,8 @@ public:
 private:
     explicit RibbonRenderer(const ribbon_adapter::Definition& definition);
     auto reserve(std::uint32_t vertices, std::uint32_t indices) -> bool;
+    // #341: the vertices carry the row their segment starts at and the place along it (UV2), and values_ has the rows.
+    auto valued() const -> bool { return definition_.valueFloats() != 0; }
     auto initializeSurface(godot::String& error) -> bool;
     auto updateSurface(godot::String& error) -> bool;
     // #285 per-camera evaluation (camera-views.md) and #254 (LiberaFxGodotRibbonViews.cpp). beginViews: before the strip is
@@ -123,13 +128,11 @@ private:
     // #223 the built-in ribbon material: unshaded, its texture times the exact (HDR) colour it reads from CUSTOM0.
     godot::Ref<godot::ShaderMaterial> material_;
     godot::Ref<godot::Shader> shader_;
-    procedural_adapter::Blend blend_ = procedural_adapter::Blend::Alpha;
-    bool doubleSided_ = true;
-    bool repeat_ = false;
-    void applyBuiltInShader();
+    ribbon_material::ValueTable values_;
     godot::Ref<godot::Material> hostMaterial_;
     godot::PackedVector3Array vertices_;
     godot::PackedVector2Array uv_;
+    godot::PackedVector2Array segments_; // UV2 of a valued() ribbon, else empty
     godot::PackedColorArray colors_;
     godot::PackedInt32Array indices_;
     godot::PackedByteArray vertexBytes_;
@@ -142,6 +145,7 @@ private:
     std::uint32_t indexStride_ = 0;
     std::uint32_t vertexOffset_ = 0;
     std::uint32_t uvOffset_ = 0;
+    std::uint32_t segmentOffset_ = 0;
     std::uint32_t colorOffset_ = 0;
     std::uint32_t customOffset_ = 0;
     bool surfaceInitialized_ = false;

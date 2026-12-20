@@ -36,8 +36,10 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
-// The strip shader; blend is the Procedural Material's (#342), 0 (alpha) without one.
-auto topologyShader(procedural_adapter::Blend blend) -> godot::Ref<godot::Shader>;
+// The strip shader of a ribbon without a material: its colours, blended by alpha.
+auto topologyShader() -> godot::Ref<godot::Shader>;
+// #341: the same strips with a Procedural Material in their pixels; values: it reads the value rows.
+auto topologyProgramShader(procedural_adapter::Blend blend, bool doubleSided, bool lodFade, bool values) -> godot::Ref<godot::Shader>;
 void releaseTopologyShaders();
 
 // One validated topology draw (copyable authored settings; the material is borrowed).
@@ -64,11 +66,12 @@ struct GpuTopologyDraw {
     // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
     std::uint32_t links = 0;
     // #181: the Ribbon renderer's Material pin as Core describes it and, once the player resolved it, the choice:
-    // none (white strip), a Procedural Material (its texture on the strip, bindProceduralMaterials) or an Engine
+    // none (white strip), a Procedural Material (it runs in the strip's pixels, bindProceduralMaterials) or an Engine
     // Material, which draws the strips as a surface (LiberaFxGodotGpuTopologySurface.cpp) of surfaceVertices.
     sprites::MaterialSource materialSource;
     sprites::MaterialChoice materialChoice;
     std::uint32_t surfaceVertices = 0;
+    std::uint32_t valueRows = 0; // #341 particle values the Procedural Material reads (gpu::TopologyDraw::valueRows)
     // Custom Topology (rule 7): the rule graph's Render-stage register packet, its output row
     // (Link To, Width, Color offsets), wrap and per input (kind, pick, parameter, 0).
     godot::PackedByteArray customPacket;
@@ -97,10 +100,12 @@ struct GpuTopologyDraw {
         return rendered() && (viewDependent & (draw::kLbViewDependentViewRows | draw::kLbViewDependentProjection)) != 0;
     }
     auto surface() const -> bool { return materialSource.material == "builtin:engine-material"; }
+    // #341: drawn with a Procedural Material in the strip's pixels.
+    auto valuesMaterial() const -> bool { return materialChoice.kind == sprites::MaterialKind::Procedural; }
     auto rendered() const -> bool { return !renderPacket.is_empty(); }
     auto planes() const -> std::uint32_t { return crossRibbon ? 2u : 1u; }
-    // The Build / Args Planes constant: bit 8 the Loop (#186, GpuTopology.lsl).
-    auto buildPlanes() const -> std::uint32_t { return planes() | (loop ? 256u : 0u); }
+    // The Build / Args Planes constant: bit 8 the Loop (#186), bits 9-10 the value rows (#341, GpuTopology.lsl).
+    auto buildPlanes() const -> std::uint32_t { return planes() | (loop ? 256u : 0u) | valueRows << 9u; }
     auto neighbours() const -> bool { return rule >= 3 && rule <= 5; }
     // Worst-case built points: a trail's history plus its head, two per radial line or path link,
     // two per neighbour pair (at most capacity x neighbours), one per chain point.
@@ -123,6 +128,8 @@ struct GpuTopologyDraw {
 // camera: the built points copied before the Render Graph rewrites them, evaluated with that camera's view and published
 // into its own image, drawn by its own node on that camera's layer (LiberaFxGodotGpuTopologyViews.cpp).
 struct GpuTopologyViewVariant {
+    // #341: a copy for cameras that see another LOD Fade: it shows the ribbon's own image and has no device objects.
+    bool shared = false;
     godot::RID points, output, publish, renderRegisters, renderOutputs;
     std::array<godot::RID, 2> renderUniforms{};
     godot::Ref<godot::Texture2DRD> texture;
@@ -148,6 +155,9 @@ struct GpuTopologyResources {
     godot::RID renderProgram, renderRegisters, renderOutputs;
     std::array<godot::RID, 2> renderUniforms{};
     std::uint32_t pointCapacity = 0, width = 1, texels = 0;
+    // Three float4 a point, then the value rows (#341), rounded up to whole points: what the points buffer holds.
+    std::uint32_t pointTriples = 0;
+    auto pointBytes() const -> std::uint64_t { return std::uint64_t{48} * pointTriples; }
     // Point width (simulation units) to strip width: 2 x the draw's SizeScale; setTopologyTransform adds the units
     // per metre, since the shader widens the strip after topology_sim_to_host (#162).
     float widthScale = 2.0f;
@@ -171,6 +181,7 @@ struct GpuTopologyResources {
     std::vector<std::uint64_t> viewCameras;
     std::vector<std::array<float, 20>> viewGroupRows;
     bool cameraSplit = false;
+    bool materialFades = false; // #341: its Procedural Material reads LOD Fade (main thread, each frame)
     // #254 (quality-lod.md §8.2.8), main thread: no camera's band draws the ribbon: its Trail history and build keep
     // running (Point Sets, links), its arguments, image and per-group copies are not made; renderSkipped: nothing reads
     // the built points either, so its Render Graph is not run.

@@ -91,7 +91,8 @@ void RibbonRenderer::hideViewVariants(std::size_t keep)
 }
 
 // A strip as mesh arrays (these meshes are rebuilt every frame while the ribbon splits).
-static auto stripArrays(const ribbon_adapter::Geometry::Mesh& data, const godot::Vector3& shift) -> godot::Array
+// firstRow: where the strip's value rows start in the ribbon's table (#341).
+static auto stripArrays(const ribbon_adapter::Geometry::Mesh& data, const godot::Vector3& shift, std::uint32_t firstRow) -> godot::Array
 {
     const auto vertexCount = static_cast<std::int64_t>(data.counts.vertices);
     auto positions = godot::PackedVector3Array{};
@@ -125,6 +126,18 @@ static auto stripArrays(const ribbon_adapter::Geometry::Mesh& data, const godot:
     arrays.resize(godot::Mesh::ARRAY_MAX);
     arrays[godot::Mesh::ARRAY_VERTEX] = positions;
     arrays[godot::Mesh::ARRAY_TEX_UV] = uvs;
+    if (data.material.rows.size() >= data.counts.vertices * std::size_t{2} && !data.material.rows.empty())
+    {
+        auto segments = godot::PackedVector2Array{};
+        segments.resize(vertexCount);
+        auto* segment = segments.ptrw();
+        for (auto vertex = std::int64_t{}; vertex < vertexCount; ++vertex)
+        {
+            const auto* row = data.material.rows.data() + vertex * 2;
+            segment[vertex] = godot::Vector2(row[0] + static_cast<float>(firstRow), row[1]);
+        }
+        arrays[godot::Mesh::ARRAY_TEX_UV2] = segments;
+    }
     arrays[godot::Mesh::ARRAY_COLOR] = colors;
     arrays[godot::Mesh::ARRAY_CUSTOM0] = custom;
     arrays[godot::Mesh::ARRAY_INDEX] = indices;
@@ -180,7 +193,7 @@ auto RibbonRenderer::updateViewVariants(godot::Node3D& scope, const SpawnableHos
                 server->instance_set_visible(variant.instance.get(), false);
                 continue;
             }
-            variant.mesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, stripArrays(variant.data, sortShift_), {},
+            variant.mesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, stripArrays(variant.data, sortShift_, valued() ? values_.add(variant.data.material) : 0u), {},
                 godot::Dictionary{},
                 static_cast<std::int64_t>(godot::Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << godot::Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT);
             variant.mesh->surface_set_material(0, material);

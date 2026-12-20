@@ -132,6 +132,14 @@ func run() -> void:
 			hook("_test_set_cpu_sprites_on_gpu", false)
 			await particle_values(renderer, " (CPU instances)")
 			hook("_test_set_cpu_sprites_on_gpu", true)
+	for engine in ["cpu", "gpu"]:
+		if compatibility and engine == "gpu":
+			continue
+		await particle_color(engine + "-trail", "")
+		await ribbon_values(engine + "-chain")
+		await ribbon_values(engine + "-trail")
+		await ribbon_tiles(engine + "-chain")
+	await ribbon_tiles("direct-ribbon")
 	if not compatibility: # it blends in the screen's colour space, and draws no GPU particles
 		await surfaces()
 	await not_an_effect(material)
@@ -312,6 +320,82 @@ func particle_values(renderer: String, how: String) -> void:
 	check(lit > 400, "%s draws (%d pixels)" % [what, lit])
 	check(wrong == 0, "%s: every pixel shows its particle's values (%d of %d do not, the first %s)" % [what, wrong, lit, first])
 	check(randoms.size() >= 2, "%s: each particle has its own random value (%s)" % [what, randoms.keys()])
+	await finish(players)
+
+
+# #341: the same material on a ribbon, in its pixels. Joined particles (chain): the age (height / 4) and Custom 0 (the birth / 10)
+# change evenly along the ribbon and the random value is one per segment; a trail keeps the values it was laid with.
+# Fixtures: Tests/MaterialParameterFixtures.Ribbons.cs.
+func ribbon_values(ribbon: String) -> void:
+	var what := "values-" + ribbon
+	var players: Array = await start(what, StandardMaterial3D.new())
+	if players.is_empty():
+		return
+	await step(players, 225) # three particles are born: two segments
+	var image := await picture(what)
+	var trail := ribbon.ends_with("trail")
+	var lit := 0
+	var wrong := 0
+	var first := ""
+	var randoms := {} # effect and piece (a segment, or one particle's trail) -> its random value
+	for y in image.get_height():
+		for x in range(0, image.get_width(), 8):
+			var shown := image.get_pixel(x, y)
+			if shown.get_luminance() < 0.02:
+				continue
+			if not compatibility:
+				shown = shown.srgb_to_linear()
+			lit += 1
+			var height := 2.0 + (image.get_height() / 2.0 - y - 0.5) * camera.size / image.get_height()
+			var birth := 225.0 / 60.0 - height # of the particle that is, or would be, at this height
+			var near_birth := shown.b * 10.0
+			var close := 0.35 if compatibility else 0.08
+			var right := absf(shown.r * 4.0 - height) < close
+			right = right and absf(near_birth - (roundf(near_birth) if trail else birth)) < close
+			var place := (x - image.get_width() / 2.0) * camera.size / image.get_height()
+			var piece := Vector2i(roundi((place + 3.0) / 2.0), roundi(near_birth) if trail else floori(birth))
+			if trail or absf(birth - roundf(birth)) > 0.08: # at a particle: the one or the other segment
+				right = right and absf(shown.g - randoms.get_or_add(piece, shown.g)) < (0.03 if compatibility else 0.01)
+			if not right:
+				wrong += 1
+				if first.is_empty():
+					first = "%s at height %.2f" % [shown, height]
+	print("OBS %s: %d lit pixels, %d wrong %s, randoms %s" % [what, lit, wrong, first, randoms])
+	check(lit > 400, "%s draws (%d pixels)" % [what, lit])
+	check(wrong == 0, "%s: every pixel shows its place on the ribbon (%d of %d do not, the first %s)" % [what, wrong, lit, first])
+	var own := {}
+	for value_of: float in randoms.values():
+		own[roundi(value_of * 50.0)] = true
+	check(own.size() >= 2, "%s: each segment has the random value of a particle (%s)" % [what, randoms])
+	await finish(players)
+
+
+# Tile every 0.25 m: the material (its UV) sees U from 0 to 1 in every repeat.
+func ribbon_tiles(ribbon: String) -> void:
+	var what := "tile-" + ribbon
+	var players: Array = await start(what, StandardMaterial3D.new(), 1)
+	if players.is_empty():
+		return
+	await step(players, 165)
+	var image := await picture(what)
+	var scale := image.get_height() / camera.size
+	var direct := ribbon.begins_with("direct")
+	var at := pixel(image, PLACES[0] + (0.5 if direct else 0.05), 0.05 if direct else 1.2)
+	var along: Array[float] = []
+	for index in int(0.9 * scale):
+		var offset := index - int(0.45 * scale)
+		var shown := image.get_pixel(int(at.x) + (offset if direct else 0), int(at.y) + (0 if direct else offset))
+		along.append(shown.r if compatibility else shown.srgb_to_linear().r)
+	var wraps := 0
+	var wrong := 0
+	for index in range(1, along.size()):
+		var change := absf(along[index] - along[index - 1])
+		if change > 0.5:
+			wraps += 1
+		elif absf(change - 4.0 / scale) > 0.03:
+			wrong += 1
+	print("OBS %s: %d pixels, %d repeats, %d wrong steps" % [what, along.size(), wraps, wrong])
+	check(wraps >= 3 and wraps <= 4 and wrong <= 1, "%s: U repeats every 0.25 m (%d repeats, %d wrong steps: %s)" % [what, wraps, wrong, along])
 	await finish(players)
 
 

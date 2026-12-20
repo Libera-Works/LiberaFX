@@ -5,8 +5,11 @@
 // mesh, a material reading that image) shows only on its camera's layer. Trail history and the topology build run once.
 // Split nodes are culled by their MultiMesh box instead of ignoring culling: Godot's ignore_culling also skips the
 // cameras' layer test, so every camera would draw every copy.
+// #341: a ribbon whose Procedural Material reads LOD Fade splits the same way per value its cameras see, while they differ:
+// its copies show the ribbon's own image, and each node has its group's value.
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "../Render/LiberaFxGodotLodFadeMaterial.h"
 #include "../Render/LiberaFxGodotLodViews.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
@@ -37,9 +40,10 @@ void updateTopologyViewVariants(const GpuTopologyDraw& draw, GpuTopologyResource
 {
     auto* source = Object::cast_to<MultiMeshInstance3D>(ObjectDB::get_instance(topology.visualId));
     const auto key = topology.visualId;
-    const auto presentable = source && draw.rendered() && !draw.surface() && !draw.target.renderTexture &&
+    const auto presentable = source && !draw.surface() && !draw.target.renderTexture &&
         topology.material.is_valid() && topology.multiMesh.is_valid();
     auto masks = std::vector<std::uint32_t>{};
+    auto fades = std::vector<std::array<double, 4>>{};
     topology.viewCameras.clear();
     if (presentable && draw.perCamera())
     {
@@ -49,8 +53,22 @@ void updateTopologyViewVariants(const GpuTopologyDraw& draw, GpuTopologyResource
         {
             topology.viewCameras.push_back(camera.camera);
             masks.push_back(camera.mask);
+            fades.push_back({camera.fade[0], camera.fade[1], camera.fade[2], camera.fade[3]});
         }
     }
+    else if (presentable && topology.materialFades)
+    {
+        lod_views::splitsByFade(key);
+        const auto groups = lod_views::viewVariants(key);
+        for (auto group = 0; group < groups; ++group)
+        {
+            const lod_views::ScopedVariant scoped(group);
+            fades.emplace_back();
+            lod_views::lodFade(key, fades.back().data());
+            if (groups > 1) masks.push_back(lod_views::variantMask(key, group));
+        }
+    }
+    if (topology.materialFades && source && !fades.empty()) lod_fade_material::apply(source->get_instance(), fades.front().data());
     const auto groups = std::max(1, static_cast<int>(masks.size()));
     if (groups > 1) source->set_layer_mask(masks.front());
     else if (source && topology.cameraSplit && !draw.sort.levels.table)
@@ -76,7 +94,8 @@ void updateTopologyViewVariants(const GpuTopologyDraw& draw, GpuTopologyResource
     while (topology.viewVariants.size() < static_cast<std::size_t>(groups - 1))
     {
         auto variant = GpuTopologyViewVariant{};
-        variant.texture.instantiate();
+        variant.shared = !draw.perCamera();
+        if (!variant.shared) variant.texture.instantiate();
         // A material of its own with every parameter of the ribbon's (not duplicate(): its image would stay shared).
         variant.material.instantiate();
         variant.material->set_shader(topology.material->get_shader());
@@ -87,7 +106,11 @@ void updateTopologyViewVariants(const GpuTopologyDraw& draw, GpuTopologyResource
             const auto name = String(Dictionary(properties[property])["name"]);
             if (name.begins_with("shader_parameter/")) variant.material->set(name, topology.material->get(name));
         }
-        variant.material->set_shader_parameter("topology_state", variant.texture);
+        if (!variant.shared)
+        {
+            variant.material->set_shader_parameter("topology_state", variant.texture);
+            if (draw.valueRows != 0) variant.material->set_shader_parameter("libera_ribbon_values", variant.texture);
+        }
         auto* node = memnew(MultiMeshInstance3D);
         node->set_name("LiberaFxGpuTopologyView");
         node->set_as_top_level(source->is_set_as_top_level());
@@ -118,6 +141,7 @@ void updateTopologyViewVariants(const GpuTopologyDraw& draw, GpuTopologyResource
             copy->set_sorting_offset(source->get_sorting_offset());
             copy->set_visible(source->is_visible());
             copy->set_layer_mask(group < masks.size() ? masks[group] : 0u);
+            if (topology.materialFades && group < fades.size()) lod_fade_material::apply(copy->get_instance(), fades[group].data());
             if (variant.multiMesh.is_valid() && variant.multiMesh->get_custom_aabb() != topology.multiMesh->get_custom_aabb())
                 variant.multiMesh->set_custom_aabb(topology.multiMesh->get_custom_aabb());
         }
@@ -130,8 +154,8 @@ auto prepareTopologyViewVariants(RenderingDevice& device, const GpuTopologyPipel
     releaseTopologyViewVariants(device, topology, false);
     for (auto& variant : topology.viewVariants)
     {
-        if (variant.output.is_valid()) continue;
-        variant.points = device.storage_buffer_create(static_cast<std::uint32_t>(std::uint64_t{48} * topology.pointCapacity));
+        if (variant.shared || variant.output.is_valid()) continue;
+        variant.points = device.storage_buffer_create(static_cast<std::uint32_t>(topology.pointBytes()));
         auto format = device.texture_get_format(topology.output);
         auto view = Ref<RDTextureView>{};
         view.instantiate();

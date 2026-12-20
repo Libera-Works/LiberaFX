@@ -105,9 +105,9 @@ The material runs in the ribbon's own pixels, as on a sprite or a model, and its
 - **To change the look along the ribbon, use U**, not Particle Normalized Age: with **Stretch**, U goes from 0 at one end to 1 at the other, whatever the particles' ages are.
 - The **Normalized Age of the card's Render Graph** is something else: there it is the place along the ribbon ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)).
 - A **Point List** and a **Point History** have no particles: the ages, Particle Life, Particle Seed and Particle Param are 0. A ribbon of a Field has the ages; Particle Seed and Particle Param are 0.
-- **Particle values → Material** links are not offered on a Ribbon card yet. Give the Particle Param the Custom slot that the particle writes.
+- **Particle values → Material** on the Ribbon card of a CPU or GPU Particle picks which particle value feeds each **Particle Param**, as on a Sprite card. A ribbon of GPU particles takes the built-in attributes and Custom 0 to 2, not your own named ones. A Particle Param that is not linked is 0, unless a Set Material node of the CPU Particle writes its name.
 
-Godot and Unreal still draw the material into a texture first; see [Engine differences](engine-differences.md#ribbon-materials).
+Unreal still draws the material into a texture first; see [Engine differences](engine-differences.md#ribbon-materials).
 
 ## Settings
 
@@ -138,7 +138,7 @@ A GPU particle's ribbon (a **GPU Ribbon Renderer**, or a Direct Ribbon Renderer 
 | Material pin | How the ribbon is drawn |
 |---|---|
 | Nothing | The built-in strip shader: white, times the point color and Tint, blended as alpha. |
-| **Procedural Material** | The strips are turned into triangles facing the camera, as for an Engine Material below, and the material runs in their pixels ([what it reads](#procedural-material)). Of the Custom values it has Custom 0 to 2. The material decides the blending (**Additive** for a glow). |
+| **Procedural Material** | The material runs in the strip's pixels ([what it reads](#procedural-material)). Of the Custom values it has Custom 0 to 2. The material decides the blending (**Additive** for a glow). |
 | **Engine Material** (exactly one material) | Every frame the strips are turned into triangles facing the camera (same width, facing, cross plane and UVs) and drawn with the material, like a GPU Metaball surface: each vertex has a position, a normal, the point color times Tint as its vertex color, and the ribbon UV. The material decides the blending. |
 
 Width multiplier and Tint are constants on a GPU particle ribbon: do not wire them. An Engine Material with more than one material slot, or anything other than an Engine or Procedural Material on the pin, stops the build with a message.

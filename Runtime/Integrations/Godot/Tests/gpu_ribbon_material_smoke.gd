@@ -2,7 +2,7 @@ extends SceneTree
 
 # #181: a GPU Ribbon Renderer takes its look through the Material pin on the GPU Particle. With an Engine Material
 # (a ShaderMaterial that includes libera_metaball.gdshaderinc, red here) the strips the GPU builds are expanded into a
-# surface drawn with it; with a Procedural Material the strip pass samples its texture. Both must show on screen.
+# surface drawn with it; a Procedural Material runs in the strip's pixels (#341). Both must show on screen.
 # Fixtures: CommentImageSmokeTests --topology-fixtures <dir> (gpu-ribbon-engine.lfxp, gpu-ribbon-procedural.lfxp).
 # Needs a RenderingDevice: run windowed (not --headless).
 
@@ -71,7 +71,7 @@ func capture(path: String, engine: bool) -> bool:
 	if engine:
 		if not check(red > 50, label + ": the Engine Material draws the ribbon surface"):
 			return false
-	elif not check(lit > 50, label + ": the Procedural Material's strips are visible"):
+	elif not check(lit > 50, label + ": the Procedural Material's ribbon is visible"):
 		return false
 	player.stop()
 	player.queue_free()

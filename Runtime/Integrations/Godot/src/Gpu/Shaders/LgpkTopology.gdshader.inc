@@ -6,6 +6,7 @@ R"LGPK(
 // generated GpuTopologyDraw raster shader of Unreal and Unity; the strip math is shared.
 uniform sampler2D topology_state : filter_nearest, repeat_disable;
 uniform int topology_width = 1;
+// Points as the image holds them: the value rows of a Procedural Material (#341) count in, as thirds of a point.
 uniform int topology_points = 0;
 uniform int topology_segment_capacity = 0;
 uniform int topology_planes = 1;
@@ -16,12 +17,19 @@ uniform vec3 topology_up = vec3(0.0, 1.0, 0.0);
 uniform float topology_width_to_host = 1.0;
 // Simulation space to the effect node (draw transform and basis conversion); MODEL_MATRIX follows.
 uniform mat4 topology_sim_to_host = mat4(1.0);
-// #343: opaque and masked materials never write ALPHA (Godot then draws them with the opaque scene).
-uniform float topology_cutoff = 0.0;
-uniform sampler2D topology_texture : source_color, filter_linear, repeat_enable;
 varying vec4 topology_color;
 varying vec2 topology_uv;
 varying flat float topology_valid;
+#if defined(LIBERA_RIBBON_PROGRAM)
+// #341 (LiberaFxGodotRibbonMaterial.h): the segment's first point, the place along it, and the corner in view space.
+varying flat float topology_row;
+varying float topology_place;
+varying vec3 topology_view;
+#if defined(LIBERA_RIBBON_ONE_SIDED)
+varying vec3 topology_normal; // of the strip's front, and the way to the camera
+varying vec3 topology_toward;
+#endif
+#endif
 
 vec4 topology_texel(int index) {
     return texelFetch(topology_state, ivec2(index % topology_width, index / topology_width), 0);
@@ -39,6 +47,15 @@ void vertex() {
     topology_color = vec4(0.0);
     topology_uv = vec2(0.0);
     topology_valid = 0.0;
+#if defined(LIBERA_RIBBON_PROGRAM)
+    topology_row = 0.0;
+    topology_place = 0.0;
+    topology_view = vec3(0.0);
+#if defined(LIBERA_RIBBON_ONE_SIDED)
+    topology_normal = vec3(0.0);
+    topology_toward = vec3(0.0);
+#endif
+#endif
     POSITION = vec4(2.0, 2.0, 2.0, 1.0);
     uint steps = uint(max(topology_steps, 1));
     uint vertex_id = uint(INSTANCE_ID * topology_chunk_vertices) + uint(VERTEX.x + 0.5);
@@ -96,6 +113,16 @@ void vertex() {
                 topology_color = color;
                 topology_uv = vec2(u, float(right));
                 topology_valid = 1.0;
+#if defined(LIBERA_RIBBON_PROGRAM)
+                topology_row = float(a);
+                topology_place = t;
+                topology_view = (VIEW_MATRIX * vec4(corner, 1.0)).xyz;
+#if defined(LIBERA_RIBBON_ONE_SIDED)
+                vec3 front = cross(side, tangent); // as GpuTopologySurface: the side the strip's reference looks at
+                topology_normal = dot(front, reference) < 0.0 ? -front : front;
+                topology_toward = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - corner;
+#endif
+#endif
             }
         }
     }
@@ -103,12 +130,17 @@ void vertex() {
 
 void fragment() {
     if (topology_valid < 0.5) discard;
-    vec4 tint = texture(topology_texture, topology_uv) * topology_color;
-    ALBEDO = tint.rgb;
-#if defined(LIBERA_MASKED)
-    if (!(clamp(tint.a, 0.0, 1.0) >= topology_cutoff)) discard;
-#elif !defined(LIBERA_OPAQUE)
-    ALPHA = clamp(tint.a, 0.0, 1.0);
+#if defined(LIBERA_RIBBON_PROGRAM)
+#if defined(LIBERA_RIBBON_ONE_SIDED)
+    if (dot(topology_normal, topology_toward) < 0.0) discard;
+#endif
+    vec4 value = LiberaRibbonProgram(topology_uv, topology_color, topology_row, topology_place,
+        LiberaSceneView(SCREEN_UV, topology_view, INV_PROJECTION_MATRIX), libera_lod_fade);
+    ALBEDO = value.rgb;
+    LIBERA_SURFACE(clamp(value.a, 0.0, 1.0))
+#else
+    ALBEDO = topology_color.rgb;
+    ALPHA = clamp(topology_color.a, 0.0, 1.0);
 #endif
 }
 )LGPK"

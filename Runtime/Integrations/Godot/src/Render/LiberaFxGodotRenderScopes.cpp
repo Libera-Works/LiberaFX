@@ -85,24 +85,25 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
         {
             auto* camera = render_views::cameraFor(draw.sort.view, root_, currentRibbonCamera()); // #128
             auto error = godot::String{};
-            if (renderable.ribbon && procedural_ &&
-                (!draw.proceduralMaterial.empty() || !draw.proceduralTexture.empty()))
+            if (renderable.ribbon && procedural_ && !draw.proceduralMaterial.empty())
             {
-                const auto& resourceId = !draw.proceduralMaterial.empty()
-                    ? draw.proceduralMaterial
-                    : draw.proceduralTexture;
-                auto procTexture = godot::Ref<godot::Texture2D>{};
-                if (const auto* definition = procedural_->resolveResourceTexture(
-                        child ? child->containerId.data() : nullptr,
-                        child ? child->instanceId : 0,
-                        resourceId, procTexture))
-                {
-                    renderable.ribbon->setTexture(procTexture);
-                    if (!draw.proceduralMaterial.empty())
-                    {
-                        renderable.ribbon->applyProceduralSettings(*definition);
-                    }
-                }
+                // #341: the material runs in the strip's pixels.
+                const auto* container = child ? child->containerId.data() : nullptr;
+                const auto instance = child ? child->instanceId : 0;
+                auto blend = procedural_adapter::Blend::Alpha;
+                auto doubleSided = true;
+                auto lodFade = false;
+                if (!procedural_->resolveMaterialFormat(container, instance, draw.proceduralMaterial, blend, doubleSided, &lodFade) ||
+                    !procedural_->bindMaterial(container, instance, draw.proceduralMaterial,
+                        renderable.ribbon->useProcedural(blend, doubleSided, lodFade)))
+                    return Result::InvalidBinary;
+            }
+            else if (renderable.ribbon && procedural_ && !draw.proceduralTexture.empty())
+            {
+                auto texture = godot::Ref<godot::Texture2D>{};
+                if (procedural_->resolveResourceTexture(child ? child->containerId.data() : nullptr, child ? child->instanceId : 0,
+                        draw.proceduralTexture, texture))
+                    renderable.ribbon->setTexture(texture);
             }
             if (renderable.ribbon)
             {

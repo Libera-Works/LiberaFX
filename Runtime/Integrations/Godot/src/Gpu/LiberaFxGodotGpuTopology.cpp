@@ -3,6 +3,7 @@
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
+#include "LiberaFxGodotRibbonMaterial.h"
 #include "Shaders/LiberaGpuTopology.h"
 #include "Shaders/LiberaGpuTopologyPublish.h"
 #include "Shaders/LiberaGpuTopologyStrip.h"
@@ -67,23 +68,38 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
 }
 
 // Built once per process; released when the extension unloads.
-std::array<Ref<Shader>, surface::kLbBlends> topologyShaders;
+Ref<Shader> whiteTopologyShader;
+std::array<Ref<Shader>, 8 * surface::kLbBlends> topologyProgramShaders;
 } // namespace
 
-auto topologyShader(surface::Blend blend) -> Ref<Shader>
+auto topologyShader() -> Ref<Shader>
 {
-    auto& shader = topologyShaders[static_cast<std::size_t>(blend)];
+    auto& shader = whiteTopologyShader;
     if (shader.is_valid()) return shader;
     shader.instantiate();
     shader->set_code(String("shader_type spatial;\n"
-        "render_mode unshaded, cull_disabled, shadows_disabled") + surface::renderModes(blend) +
-        (writesDepth(blend) ? ";\n" : ", depth_test_disabled;\n") + surface::defines(blend) + liberafx::gpu::shaders::kLbGpuTopologyStrip + topologyMaterialSource);
+        "render_mode unshaded, cull_disabled, shadows_disabled") + surface::renderModes(surface::Blend::Alpha) +
+        ", depth_test_disabled;\n" + liberafx::gpu::shaders::kLbGpuTopologyStrip + topologyMaterialSource);
+    return shader;
+}
+
+auto topologyProgramShader(surface::Blend blend, bool doubleSided, bool lodFade, bool values) -> Ref<Shader>
+{
+    auto& shader = topologyProgramShaders[static_cast<std::size_t>(blend) * 8 + (values ? 4 : 0) + (lodFade ? 2 : 0) + (doubleSided ? 1 : 0)];
+    if (shader.is_valid()) return shader;
+    shader.instantiate();
+    // A strip's triangles do not say which side is its front (the camera or the Render Graph decides): the shader finds out.
+    shader->set_code(String("shader_type spatial;\n"
+        "render_mode unshaded, cull_disabled, shadows_disabled") + surface::renderModes(blend) + ";\n" + surface::defines(blend) +
+        (doubleSided ? "" : "#define LIBERA_RIBBON_ONE_SIDED\n") + liberafx::gpu::shaders::kLbGpuTopologyStrip +
+        ribbon_material::programSource(lodFade, values) + topologyMaterialSource);
     return shader;
 }
 
 void releaseTopologyShaders()
 {
-    for (auto& shader : topologyShaders) shader.unref();
+    whiteTopologyShader.unref();
+    for (auto& shader : topologyProgramShaders) shader.unref();
 }
 
 auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Result
@@ -123,15 +139,16 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         const auto trail = draw.rule == 1;
         const auto neighbours = draw.neighbours();
         topology.pointCapacity = draw.pointCapacity(capacity);
-        topology.texels = 2u + topology.pointCapacity * 3u + (topology.pointCapacity + 3u) / 4u;
+        topology.pointTriples = topology.pointCapacity + (topology.pointCapacity * draw.valueRows + 2u) / 3u;
+        topology.texels = 2u + topology.pointTriples * 3u + (topology.pointCapacity + 3u) / 4u;
         topology.width = std::min(topology.texels, maxImageWidth);
         const auto height = (topology.texels + topology.width - 1u) / topology.width;
         if (height > maxSize) return fail(error, "GPU topology points exceed this device's texture limits", Result::InsufficientWork);
-        // Trail: TrailPoints x 3 vectors per slot. Neighbour rules: 16 vectors of neighbour slots and 2 colours.
-        topology.history = buffer(device, std::uint64_t{16} * (trail ? std::uint64_t{capacity} * draw.trailPoints * 3u :
+        // Trail: TrailPoints x 3 vectors (and the value rows, #341) per slot. Neighbour rules: 16 vectors of neighbour slots and 2 colours.
+        topology.history = buffer(device, std::uint64_t{16} * (trail ? std::uint64_t{capacity} * draw.trailPoints * (3u + draw.valueRows) :
             neighbours ? std::uint64_t{capacity} * 18u : 1u));
         topology.meta = buffer(device, std::uint64_t{16} * (trail || neighbours ? capacity : 1u));
-        topology.points = buffer(device, std::uint64_t{48} * topology.pointCapacity);
+        topology.points = buffer(device, topology.pointBytes());
         topology.segments = buffer(device, std::uint64_t{4} * topology.pointCapacity);
         // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters.
         topology.counterWords = neighbours ? 16u + capacity : 8u;
@@ -226,7 +243,7 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         putFloats(bytes + 80, {draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3], draw.center[0], draw.center[1], draw.center[2], draw.maxLength,
             draw.radius, draw.maxDistance, draw.blendWeight, draw.filterLength});
         publishPush.fill(0);
-        putWords(publishPush.ptrw(), {topology.width, topology.texels, topology.pointCapacity, topology.pointCapacity});
+        putWords(publishPush.ptrw(), {topology.width, topology.texels, topology.pointTriples, topology.pointCapacity});
         if (!prepareTopologyViewVariants(device, pipelines, draw, topology)) return false;
         const auto skipped = topology.drawSkipped && !draw.publishOnly; // #254
         const auto views = !skipped && draw.rendered() && !topology.viewVariants.empty();
@@ -254,7 +271,7 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         {
             device.compute_list_end();
             for (auto& variant : topology.viewVariants)
-                if (device.buffer_copy(topology.points, variant.points, 0, 0, std::uint64_t{48} * topology.pointCapacity) != OK)
+                if (!variant.shared && device.buffer_copy(topology.points, variant.points, 0, 0, topology.pointBytes()) != OK)
                     return false;
             if (!recordTopologyViewVariants(device, pipelines, own, topology, publishPush, publishPushBytes)) return false;
             list = device.compute_list_begin();
@@ -292,17 +309,24 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         topology.texture.instantiate();
         topology.texture->set_texture_rd_rid(topology.output);
         topology.material.instantiate();
-        topology.material->set_shader(topologyShader(procedural_adapter::Blend::Alpha));
+        topology.material->set_shader(topologyShader()); // a Procedural Material's shader: bindProceduralMaterials
         const auto steps = std::clamp(draw.subdivisions, 1u, 16u);
         topology.material->set_shader_parameter("topology_state", topology.texture);
         topology.material->set_shader_parameter("topology_width", static_cast<int>(topology.width));
-        topology.material->set_shader_parameter("topology_points", static_cast<int>(topology.pointCapacity));
+        topology.material->set_shader_parameter("topology_points", static_cast<int>(topology.pointTriples));
         topology.material->set_shader_parameter("topology_segment_capacity", static_cast<int>(topology.pointCapacity));
         topology.material->set_shader_parameter("topology_planes", static_cast<int>(draw.planes()));
         topology.material->set_shader_parameter("topology_steps", static_cast<int>(steps));
         topology.material->set_shader_parameter("topology_chunk_vertices", static_cast<int>(kLbChunkVertices));
         topology.material->set_shader_parameter("topology_facing", draw.cameraFacing && !draw.crossRibbon);
         topology.material->set_shader_parameter("topology_up", Vector3(draw.up[0], draw.up[1], draw.up[2]));
+        if (draw.materialChoice.kind == sprites::MaterialKind::Procedural)
+        {
+            ribbon_material::bindRepeat(*topology.material.ptr(), draw.uvMode);
+            if (draw.valueRows != 0) // behind the points, in the same image
+                ribbon_material::bindValues(*topology.material.ptr(), topology.texture, topology.width,
+                    2u + topology.pointCapacity * 3u, draw.valueRows, 1, draw.valueRows - 1u);
+        }
         // Point widths are Size.x x Width in simulation units; as Unreal and Unity, a strip is as wide as
         // a sprite of the same particle (Size x SizeScale x 2 across).
         topology.widthScale = 2.0f * draw.sizeScale;

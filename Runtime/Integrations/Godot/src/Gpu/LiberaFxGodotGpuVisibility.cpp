@@ -50,8 +50,12 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
                     true, "gpuRibbon", emitter.nodeId.data(), topology.drawSkipped);
             topology.renderSkipped = draw.links == 0 && std::none_of(emitter.pointSetPublishes.begin(),
                 emitter.pointSetPublishes.end(), [index](const auto& publish) { return publish.topology == index; });
-            // #285: a Render Graph that reads the camera, one copy per camera that draws it.
-            if (!draw.perCamera() || topology.visualId == 0) continue;
+            // #285: a Render Graph that reads the camera, one copy per camera that draws it. #341: a material that reads
+            // LOD Fade, one per value.
+            topology.materialFades = topology.visualId != 0 && draw.valuesMaterial() && !draw.target.renderTexture &&
+                draw.sort.levels.table && draw.sort.levels.entry >= 0 && lod_fade_material::reads(godot::Ref<godot::Material>(topology.material));
+            if (topology.materialFades) lod_views::markFades(topology.visualId);
+            if (topology.visualId == 0 || (!draw.perCamera() && !topology.materialFades)) continue;
             gpu_detail::updateTopologyViewVariants(emitter.topologyDraws[index], topology);
         }
         // #233: an effect the budget hides builds nothing either (the same Off path; it keeps simulating).

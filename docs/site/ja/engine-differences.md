@@ -20,7 +20,7 @@ title: エンジンごとの違い
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
 | Engine Material を付けた GPU Metaball Renderer | ? | ? | △ |
 | Engine Material を付けた [GPU パーティクルのリボン](ribbon-renderer.md#ribbons-of-gpu-particles) | ✓ | ✓ | △ |
-| [リボンの Procedural Material](ribbon-renderer.md#procedural-material) をリボンのピクセルで直接計算 | ✗ | ✓ | ✗ |
+| [リボンの Procedural Material](ribbon-renderer.md#procedural-material) をリボンのピクセルで直接計算 | ✗ | ✓ | ✓ |
 | [パーティクルの値](draw.md) → GPU の Sprite カードの Procedural Material：Custom 0～2 と、自分で名前を付けた属性 | ✗ | ✓ | ✓ |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [ポストプロセス（画面）](engine-integration.md#post-process) | ? | △ | △ |
@@ -95,7 +95,7 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 
 ## リボンの Procedural Material {#ribbon-materials}
 
-Unity は、CPU・GPU・Direct のリボンのピクセルでマテリアルを直接計算します（#341）。Unreal と Godot は、まだマテリアルをテクスチャに描いてからリボンに貼ります。そのため、この 2 つではパーティクルの値がすべて 0 になり、Depth Fade と Camera Fade は効かず、LOD Fade は「すべて見えている」のままで、細かい模様の鮮明さはテクスチャの解像度までです。
+Unity と Godot は、CPU・GPU・Direct のリボンのピクセルでマテリアルを直接計算します（#341）。Unreal は、まだマテリアルをテクスチャに描いてからリボンに貼ります。そのため、Unreal ではパーティクルの値がすべて 0 になり、Depth Fade と Camera Fade は効かず、LOD Fade は「すべて見えている」のままで、細かい模様の鮮明さはテクスチャの解像度までです。
 
 ## 単位 {#units}
 
