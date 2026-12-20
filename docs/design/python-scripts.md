@@ -8,7 +8,7 @@ PowerShell and bash are moved in stages. The rules are in the skill `liberafx-lo
 ```
 Tools/liberatools/        the shared logic, one package, no command line of its own
   paths.py                the test workspace, or the temp folder where there is none
-  processes.py            start time, tree and stopping of processes      (a branch per system)
+  processes.py            start time, tree and stopping of processes (never by id alone)   (a branch per system)
   files.py                copy and delete big trees, read-only, long paths (a branch per system)
   crash_dialogs.py        no Windows crash dialog; the name of a crash     (a branch per system)
   engine_lock.py          slots, the measure lock, stale locks

@@ -91,32 +91,70 @@ def memory(pid: int) -> int:
 
 def tree(root: int, keep: tuple[str, ...] = ()) -> list[int]:
     """The process and everything started under it, parents first. keep: programs that are left out, with what they started."""
-    called = names() if keep else {}
+    return list(_family(root, keep))
+
+
+def _family(root: int, keep: tuple[str, ...]) -> dict[int, float | None]:
+    """tree(), each with its start time: an id alone may be somebody else's a moment later."""
+    def listed() -> dict[int, tuple[int, str]]:
+        return _windows_list() if WINDOWS else _mac_list() if MAC else _linux_list()
+    before = listed()
     children: dict[int, list[int]] = {}
-    for pid, parent in parents().items():
-        children.setdefault(parent, []).append(pid)
-    found = [root]
-    for pid in found:
-        born = start_time(pid) or 0.0
+    for pid, (parent, name) in before.items():
+        if name not in keep:
+            children.setdefault(parent, []).append(pid)
+    below = [root]
+    for pid in below:
+        below += [child for child in children.get(pid, []) if child not in below]
+    started = {pid: start_time(pid) for pid in below}
+    after = listed()
+    moved = {pid for pid in below if pid in before and after.get(pid, before[pid]) != before[pid]}   # the start time may be the new one's
+    # A parent's id may be a reused one: a real child is not older than its parent. Linux counts from a boot time that it rounds.
+    slack = 0 if WINDOWS else 2
+    found = {root: started[root]}
+    born = {root: _windows_start(root, ended=True) if WINDOWS else found[root]}   # of one that ended and is still held, too
+    for pid in (queue := [root]):
+        if born[pid] is None:   # gone, and its id free: whoever names it as parent may mean an earlier process of that id
+            continue
         for child in children.get(pid, []):
-            # A parent's id may be a reused one: a real child is not older than its parent.
-            if child not in found and called.get(child) not in keep and (start_time(child) or born) >= born - 2:
-                found.append(child)
+            since = started[child]
+            if child not in found and child not in moved and (since or born[pid]) >= born[pid] - slack:
+                found[child], born[child] = since, since or born[pid]
+                queue.append(child)
     return found
 
 
-def stop(pid: int) -> None:
-    """Ends one process at once; one that is gone already is fine."""
+def stop(pid: int, since: float | None) -> None:
+    """Ends one process at once, if it is still the one that started at this time (its start_time() when the caller knew whose it was).
+    Windows gives the id of a process that ended to the next one within seconds: an id kept for later may be anybody's. One that is
+    gone already is fine. A Popen needs no id: its kill() ends the right one."""
+    if not since:
+        return
+    if WINDOWS:
+        _windows_stop(pid, since)
+        return
+    held = None
     try:
-        os.kill(pid, signal.SIGTERM if WINDOWS else signal.SIGKILL)   # on Windows os.kill is TerminateProcess
+        held = os.pidfd_open(pid) if hasattr(os, 'pidfd_open') else None   # Linux: names this process, also after its end
+        now = start_time(pid)
+        if now is None or abs(now - since) > 2:
+            return
+        if held is None:
+            os.kill(pid, signal.SIGKILL)
+        else:
+            signal.pidfd_send_signal(held, signal.SIGKILL)
     except OSError:
         pass
+    finally:
+        if held is not None:
+            os.close(held)
 
 
 def stop_tree(root: int, keep: tuple[str, ...] = ()) -> None:
-    """Ends a process and everything under it, leaves first, so that no child is orphaned before it is stopped."""
-    for pid in reversed(tree(root, keep)):
-        stop(pid)
+    """Ends a process and everything under it, leaves first, so that no child is orphaned before it is stopped. The caller knows that
+    the root is his: he has its Popen, or has just compared its start time."""
+    for pid, since in reversed(_family(root, keep).items()):
+        stop(pid, since)
 
 
 @contextlib.contextmanager
@@ -177,6 +215,7 @@ def _kernel32():
     api.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
     api.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     api.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    api.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
     api.Process32FirstW.argtypes = api.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
     return api
 
@@ -189,6 +228,7 @@ def _job_api():
     api.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
     api.QueryInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p]
     api.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    api.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.c_void_p]
     return api
 
 
@@ -241,23 +281,60 @@ def _guard(job: int) -> None:
         members = Members()
         if not api.QueryInformationJobObject(job, 3, ctypes.byref(members), ctypes.sizeof(members), None):
             return
-        called, above = names(), parents()
-        inside = {pid for pid in members.ids[:members.listed] if pid in called and is_running(pid)}
+        held = _held_members(api, job, members.ids[:members.listed])
+        try:
+            called, above = names(), parents()
 
-        def stays(pid: int) -> bool:
-            seen: set[int] = set()
-            while pid in inside and pid not in seen:
-                if is_shared(pid, called[pid]):
-                    return True
-                seen.add(pid)
-                pid = above[pid]
-            return False
-        ending = [pid for pid in inside if not stays(pid)]
+            def stays(pid: int) -> bool:
+                seen: set[int] = set()
+                while pid in held and pid not in seen:
+                    if is_shared(pid, called.get(pid, '')):
+                        return True
+                    seen.add(pid)
+                    pid = above.get(pid, 0)
+                return False
+            ending = [handle for pid, handle in held.items() if not stays(pid)]
+            for handle in ending:
+                api.TerminateProcess(handle, _STOPPED)
+        finally:
+            for handle in held.values():
+                api.CloseHandle(handle)
         if not ending:
             return
-        for pid in ending:
-            stop(pid)
         time.sleep(0.05)
+
+
+def _held_members(api, job: int, ids: list[int]) -> dict[int, int]:
+    """A handle for each of these processes that runs and is in the job. An id belongs to nobody else while a handle is open, so what is
+    read about it and what is done to it later means the same process."""
+    from ctypes import wintypes
+    held = {}
+    for pid in ids:
+        handle = api.OpenProcess(_MAY_STOP, False, pid)
+        if not handle:
+            continue
+        inside = wintypes.BOOL()
+        if api.GetProcessId(handle) == pid and api.WaitForSingleObject(handle, 0) != 0 and api.IsProcessInJob(handle, job, ctypes.byref(inside)) and inside:
+            held[pid] = handle
+        else:
+            api.CloseHandle(handle)
+    return held
+
+
+_MAY_STOP = 0x1 | 0x1000 | 0x100000   # terminate, query limited information, synchronize
+_STOPPED = int(signal.SIGTERM)   # the exit code of what is ended from here
+
+
+def _windows_stop(pid: int, since: float) -> None:
+    api = _kernel32()
+    handle = api.OpenProcess(_MAY_STOP, False, pid)
+    if not handle:
+        return
+    try:
+        if _handle_start(api, handle, pid) == since:
+            api.TerminateProcess(handle, _STOPPED)
+    finally:
+        api.CloseHandle(handle)
 
 
 def _windows_command(pid: int) -> str:
@@ -280,25 +357,30 @@ def _windows_command(pid: int) -> str:
         api.CloseHandle(handle)
 
 
-def _windows_start(pid: int) -> float | None:
-    from ctypes import wintypes
+def _windows_start(pid: int, ended: bool = False) -> float | None:
+    """ended: also of a process that has ended, while somebody holds a handle of it."""
     api = _kernel32()
     query_limited_information, synchronize, access_denied = 0x1000, 0x100000, 5
     handle = api.OpenProcess(query_limited_information | synchronize, False, pid)
     if not handle:
         return 0.0 if ctypes.get_last_error() == access_denied else None
     try:
-        # An ended process can still be opened while somebody holds a handle of it: its handle is signalled then (0).
-        # OpenProcess also rounds ids down to a multiple of four.
-        if api.WaitForSingleObject(handle, 0) == 0 or api.GetProcessId(handle) != pid:
-            return None
-        created, *others = (wintypes.FILETIME() for _ in range(4))
-        if not api.GetProcessTimes(handle, created, *others):
-            return 0.0
-        ticks = (created.dwHighDateTime << 32) + created.dwLowDateTime   # 100 ns since 1601
-        return ticks / 1e7 - 11644473600
+        return _handle_start(api, handle, pid, ended)
     finally:
         api.CloseHandle(handle)
+
+
+def _handle_start(api, handle: int, pid: int, ended: bool = False) -> float | None:
+    from ctypes import wintypes
+    # An ended process can still be opened while somebody holds a handle of it: its handle is signalled then (0).
+    # OpenProcess also rounds ids down to a multiple of four.
+    if api.GetProcessId(handle) != pid or not ended and api.WaitForSingleObject(handle, 0) == 0:
+        return None
+    created, *others = (wintypes.FILETIME() for _ in range(4))
+    if not api.GetProcessTimes(handle, created, *others):
+        return 0.0
+    ticks = (created.dwHighDateTime << 32) + created.dwLowDateTime   # 100 ns since 1601
+    return ticks / 1e7 - 11644473600
 
 
 def _windows_cpu(pid: int) -> float:

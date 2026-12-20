@@ -120,20 +120,20 @@ def cancelled(folder: Path) -> None:
         deadline = time.monotonic() + 30
         while not ids.exists() and time.monotonic() < deadline:
             time.sleep(0.05)
+        started = {int(pid): processes.start_time(int(pid)) for pid in ids.read_text().split()}
         if how == 'ended':
             run.terminate()   # on Windows at once, with no chance to clean up
         run.wait(30)
-        started = [int(pid) for pid in ids.read_text().split()]
         left = [pid for pid in started if not processes.wait_gone(pid, 2)]
         check(len(started) == 2 and not left, f'A run that was {how} leaves {len(left)} of {len(started)} processes of its build.')
         for pid in left:
-            processes.stop(pid)
+            processes.stop(pid, started[pid])
     # What a run that came to its end leaves is not stopped: compiler servers are shared with other builds.
     script = ("import subprocess, sys; sys.path.insert(0, sys.argv[1]); from liberatools import processes\n"
               "with processes.children_end_with_me(): print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdout=subprocess.DEVNULL).pid)")
     server = int(subprocess.run([sys.executable, '-c', script, str(Path(__file__).parent)], capture_output=True, text=True).stdout)
     check(processes.is_running(server), 'A server that a finished build left was stopped.')
-    processes.stop(server)
+    processes.stop(server, processes.start_time(server))
 
 
 def main() -> int:

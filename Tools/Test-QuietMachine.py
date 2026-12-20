@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest import mock
 
 from liberatools import engine_lock, files, paths, processes, quiet
 
@@ -20,7 +21,7 @@ RUNNERS = [SCRIPTS / 'run-godot-smokes.py', SCRIPTS / 'run-unity-verifications.p
            SCRIPTS / 'stage-unity.py', TOOLS / 'Select-Tests.py', TOOLS / 'Invoke-WithEngineLock.py']
 SLEEP = 'import time; time.sleep(120)'
 failures: list[str] = []
-made: list[int] = []
+made: dict[int, float | None] = {}   # with the start time: at the end most of these ids are free again, or somebody else's
 
 
 def check(condition, message: str) -> None:
@@ -40,7 +41,7 @@ def program(folder: Path, name: str) -> str:
 
 def start(*command: str) -> subprocess.Popen:
     process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **processes.hidden_window())
-    made.append(process.pid)
+    made[process.pid] = processes.start_time(process.pid)
     return process
 
 
@@ -84,11 +85,11 @@ def disturbed(engine: str, folder: Path) -> None:
     for own, expected in (('0', quiet.DISTURBED), ('7', 7)):
         code, text = measure(sys.executable, '-c', leave, str(ids), own, engine, '-c', SLEEP)
         pid = int(ids.read_text())
-        made.append(pid)
+        made[pid] = processes.start_time(pid)
         check(code == expected, f'a command that ends with {own} beside an engine gives {expected}, not {code}: {text}')
         check('NOT QUIET' in text and f'process {pid}' in text, f'the engine is named: {text}')
         check(processes.is_running(pid), 'it is never ended')
-        processes.stop(pid)
+        processes.stop(pid, made[pid])
         processes.wait_gone(pid, 5)
     check(measure(sys.executable, '-c', 'pass')[0] == 0, 'a quiet measurement ends with 0')
 
@@ -141,18 +142,58 @@ def killed_runners(engine: str, server: str, folder: Path) -> None:
         deadline = time.monotonic() + 30
         while not ids.exists() and run.poll() is None and time.monotonic() < deadline:
             time.sleep(0.05)
+        started = json.loads(ids.read_text()) if ids.exists() else []
+        made.update((pid, processes.start_time(pid)) for pid in started)   # now, while they all run
         run.terminate()   # on Windows at once, with no chance to clean up
         said = run.communicate(timeout=30)[1].decode(errors='replace')
-        if not ids.exists():
+        if not started:
             failures.append(f'{script.name} did not get to its options: {said[-600:]}')
             continue
-        main, shared, helper = json.loads(ids.read_text())
-        made.extend((main, shared, helper))
+        main, shared, helper = started
         if processes.WINDOWS:   # elsewhere only what waits for a child can stop it, and this one waits for nothing
             check(processes.wait_gone(main, 5) and processes.wait_gone(helper, 5), f'{script.name}, killed, leaves its engine running')
             check(processes.is_running(shared), f'{script.name}, killed, takes a server along that others use')
         for pid in (main, helper, shared):
-            processes.stop(pid)
+            processes.stop(pid, made[pid])
+
+
+def only_the_right_one(engine: str) -> None:
+    """An id that was kept for later may belong to somebody else by then: that one is left alone."""
+    process = start(engine, '-c', SLEEP)
+    born = made[process.pid]
+    for since in (None, 0.0, born - 3, born + 3):
+        processes.stop(process.pid, since)
+    check(process.poll() is None, 'a process that started at another time is not ended')
+    with mock.patch.object(processes, 'start_time', lambda pid, real=processes.start_time: born - 60 if pid == process.pid else real(pid)):
+        check(process.pid not in processes.tree(os.getpid()), 'a process older than its parent is not its child')
+    # The id of the child goes to a process of somebody else while the tree is read.
+    name = '_windows_list' if processes.WINDOWS else '_mac_list' if processes.MAC else '_linux_list'
+    real, calls = getattr(processes, name), []
+
+    def listed() -> dict:
+        calls.append(1)
+        return real() if len(calls) == 1 else real() | {process.pid: (1, 'somebody else')}
+    with mock.patch.object(processes, name, listed):
+        check(process.pid not in processes.tree(os.getpid()), 'an id that changes hands meanwhile is not a child')
+    check(process.pid in processes.tree(os.getpid()), 'a child is found')
+    if processes.WINDOWS:
+        outsider_stays(process)
+    processes.stop(process.pid, born)
+    check(processes.wait_gone(process.pid, 5), 'the right one is ended')
+    check(process.pid not in processes.tree(process.pid)[1:], 'an ended process has no children')
+    process.wait()
+
+
+def outsider_stays(process: subprocess.Popen) -> None:
+    """The guard of a killed runner is told the id of a process that is not in its job."""
+    api = processes._job_api()
+    job = api.CreateJobObjectW(None, None)
+    check(not processes._held_members(api, job, [process.pid]), 'a process outside the job is not held, so not ended')
+    api.AssignProcessToJobObject(job, int(process._handle))
+    held = processes._held_members(api, job, [process.pid])
+    check(list(held) == [process.pid], 'one inside is')
+    for handle in (*held.values(), job):
+        api.CloseHandle(handle)
 
 
 def main() -> int:
@@ -167,12 +208,14 @@ def main() -> int:
         strays(engine, work)
         disturbed(engine, work)
         compilers(engine)
+        only_the_right_one(engine)
         killed_runners(engine, server, work)
     finally:
-        for pid in made:
-            processes.stop(pid)
-        for pid in made:
-            processes.wait_gone(pid, 5)
+        for pid, since in made.items():
+            processes.stop(pid, since)
+        for pid, since in made.items():
+            while since and processes.start_time(pid) == since:
+                time.sleep(0.1)
         files.remove_tree(work, ignore_errors=True)
     for failure in failures:
         print(f'FAIL: {failure}')

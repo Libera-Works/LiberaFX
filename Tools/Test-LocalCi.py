@@ -463,7 +463,7 @@ def crash_in_the_middle(world: World) -> None:
     a, runner = world.submit('one'), world.start_runner()
     wait_until(lambda: len(world.calls()) == 1, 'the run starts')
     child = world.json('runner.json')['child']['pid']
-    processes.stop(runner.pid)
+    runner.kill()
     runner.wait()
     world.is_state(testing=a)
     # The same request would pass in no time now, so only a new run can make it green.
@@ -933,7 +933,8 @@ def main() -> int:
     function, work = (run_mutation, MUTATIONS) if options.mutations else (run_scenario, options.scenario)
     base = Path(tempfile.mkdtemp(prefix='lci-', dir=paths.scratch_root())).resolve()
     try:
-        with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
+        # A runner is made to outlive whoever started it, so one that is played here would run on for ever when this test is killed.
+        with processes.children_end_with_me(), concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
             good = list(pool.map(function, work, [base / str(number) for number in range(len(work))]))
     finally:
         files.remove_tree(base, ignore_errors=True)

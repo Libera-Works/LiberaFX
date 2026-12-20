@@ -45,7 +45,7 @@ def main() -> int:
         started.append(subprocess.Popen([sys.executable, '-c', HOLDS, *arguments], stdout=subprocess.DEVNULL, **processes.hidden_window()))
         return started[-1]
     failures = []
-    trees: list[int] = []
+    trees: dict[int, float | None] = {}
     try:
         holder = start('unity', 'test holder')
         wait_for(lambda: engine_lock.holders('unity'), 'the holder to take the unity lock')
@@ -54,13 +54,13 @@ def main() -> int:
         runner = start('godot', 'test runner')
         wait_for(lambda: engine_lock.holders('godot'), 'the runner to take the godot lock')
         wait_for(lambda: len(processes.tree(waiter.pid)) > 1, 'the waiter to start its child')
-        trees = processes.tree(waiter.pid)
+        trees = {pid: processes.start_time(pid) for pid in processes.tree(waiter.pid)}
         time.sleep(2)
         files_before = sorted(file.name for file in engine_lock.lock_files())
 
         stopped = engine_lock.stop_waiters([waiter.pid, runner.pid])
         # Stopped processes take a moment to end, longer on a busy machine (#292). One that was missed sleeps for 600 s.
-        left = [pid for pid in trees[1:] if not processes.wait_gone(pid, 60)]
+        left = [pid for pid in list(trees)[1:] if not processes.wait_gone(pid, 60)]
         if stopped != [waiter.pid]:
             failures.append(f'Stopped were {stopped}, not only the waiter {waiter.pid} (the runner {runner.pid} holds the godot lock).')
         try:
@@ -78,9 +78,10 @@ def main() -> int:
         if files_before != ['godot.lock', 'unity.lock']:
             failures.append(f'There were other lock files than those of the two holders: {files_before}')
     finally:
-        for pid in trees + [process.pid for process in started]:
-            processes.stop(pid)
+        for pid, since in trees.items():
+            processes.stop(pid, since)
         for process in started:
+            process.kill()
             process.wait()
         files.remove_tree(folder, ignore_errors=True)
     for failure in failures:

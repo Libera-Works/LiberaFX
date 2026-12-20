@@ -43,7 +43,7 @@ def main() -> None:
     try:
         child.wait(60)
     except subprocess.TimeoutExpired:
-        processes.stop(child.pid)
+        child.kill()
         raise SystemExit('Test-CrashDialogs: the crashing child did not exit within 60 s (crash dialog shown?)') from None
     check(note(child.returncode) == access_violation, f'the child should crash, got exit {child.returncode}')
     print(f'Test-CrashDialogs: OK (child {note(child.returncode)})')

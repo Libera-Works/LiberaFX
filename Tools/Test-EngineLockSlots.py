@@ -219,8 +219,11 @@ class Case:
     def stop(self, name: str) -> None:
         """The process is gone (so its lock is stale) when this returns."""
         process = self.running.pop(name, None)
-        for target in {self.pid(name), process.pid if process else 0} - {0}:
-            processes.stop(target)
+        if process:
+            process.kill()
+        since = processes.start_time(self.pid(name))
+        if since and since <= (self.markers / f'{name}.pid').stat().st_mtime:   # else it has ended, and the id is somebody else's
+            processes.stop(self.pid(name), since)
         if process:
             process.wait()
         if not processes.wait_gone(self.pid(name), OPTIONS.timeout_seconds):
