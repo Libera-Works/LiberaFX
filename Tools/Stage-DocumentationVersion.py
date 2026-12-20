@@ -39,8 +39,8 @@ def copy_images(content, target):
         if source.is_file():
             shutil.copyfile(source, target / "images" / image)
     folders = content / "docs/site/images"
-    for source in sorted(folders.glob("*/*.png")) if folders.is_dir() else []:
-        destination = target / "images" / source.parent.name / source.name
+    for source in sorted(folders.rglob("*.png")) if folders.is_dir() else []:
+        destination = target / "images" / source.relative_to(folders)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
 
