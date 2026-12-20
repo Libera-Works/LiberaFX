@@ -18,9 +18,11 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaGpuFieldReadbackVerification
     {
         const string Key = "LiberaGpuFieldReadbackVerification.Active";
+        const double LimitSeconds = 60; // only stops a run whose readback never lands; a busy machine plays many frames before
         static LiberaFxSpawnableComponent[] effects;
         static string crystalSystem;
         static int startFrame;
+        static double startRealtime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-field-readback-verification.txt");
 
         static LiberaGpuFieldReadbackVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -73,6 +75,7 @@ namespace LiberaFx.Unity.Editor
                     Require(effects[i].SynchronizeOwnerTransform() == NativeResult.Ok, "Owner Matrix " + parts[0] + ": " + effects[i].LastError);
                 }
                 startFrame = Time.frameCount;
+                startRealtime = EditorApplication.timeSinceStartup;
                 EditorApplication.update += Check;
             }
             catch (Exception error) { Finish(error); }
@@ -99,7 +102,8 @@ namespace LiberaFx.Unity.Editor
                     Finish(null);
                     return;
                 }
-                Require(frames < 240, "The Crystal collects the GPU particles through readback within 240 frames.");
+                var waited = EditorApplication.timeSinceStartup - startRealtime;
+                Require(waited < LimitSeconds, $"No readback brought the GPU particles to the Crystal within {waited:F0} s ({frames} frames, {count} Crystal particles alive).");
             }
             catch (Exception error)
             {

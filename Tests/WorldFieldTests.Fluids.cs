@@ -85,7 +85,7 @@ internal static partial class WorldFieldTests
     {
         var flow = Field("WorldFieldCollectFluids", "Flow", ["Libera.Ink", "Libera.Smoke"]);
         flow = flow with { Parameters = [.. flow.Parameters!, Parameter("excludeSelf", "bool", false)] };
-        var graph = Reader("Leaf", WithField(new GraphSnapshot([], []), flow), "Flow", ("velocity", "x"), ("velocity", "y"), ("influence", null), ("count", null));
+        var graph = Staying(Reader("Leaf", WithField(new GraphSnapshot([], []), flow), "Flow", ("velocity", "x"), ("velocity", "y"), ("influence", null), ("count", null)));
         Fluid(TaggedFluid2D(), "Fluid2D", out var ink);
         var smoke = Node("Fluid3D") with
         {

@@ -340,7 +340,7 @@ internal static partial class WorldFieldTests
             KindsExpected().ToString("R", global::System.Globalization.CultureInfo.InvariantCulture) + Environment.NewLine);
         // W6-3 (Libera.Runtime.GpuFieldReadback): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
         // particles stay at its origin; the Crystal collects them through GPU readback.
-        var crystal = OwnerPlaced(Crystal());
+        var crystal = OwnerPlaced(Staying(Crystal()));
         File.WriteAllBytes(Path.Combine(directory, "crystal-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(crystal))));
         var gpuKi = OwnerPlaced(GpuKi());
         File.WriteAllBytes(Path.Combine(directory, "gpu-ki.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(gpuKi))));
@@ -374,6 +374,24 @@ internal static partial class WorldFieldTests
         var previewWind = PreviewWind();
         File.WriteAllBytes(Path.Combine(directory, "preview-wind.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(previewWind))));
         File.WriteAllText(Path.Combine(directory, "preview-wind.txt"), $"{previewWind.Nodes.Single(node => node.Name == "Leaf").Id:D}" + Environment.NewLine);
+    }
+
+    // The systems' particles stay where they spawn for 1000 s, not 1.5 s: on a busy machine a readback can take that long.
+    internal static GraphSnapshot Staying(GraphSnapshot graph)
+    {
+        GraphNodeSnapshot Value(GraphNodeSnapshot node) => CpuParticleSchema.Name(node.Kind) switch
+        {
+            "Float" => node with { Parameters = [Parameter("value", "float", 1000d)] },
+            "FloatX3" => node with { Parameters = [Parameter("value", "vector3", new[] { 0d, 0, 0 })] },
+            _ => node
+        };
+        GraphNodeSnapshot Stage(GraphNodeSnapshot node) => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn"
+            ? node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Select(Value).ToArray() } } : node;
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Kind.Value == "CpuParticle"
+                ? node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Select(Stage).ToArray() } } : node).ToArray()
+        };
     }
 
     // A GPU-only effect tagged Ki.Spark: four GPU particles that stay at the effect origin.

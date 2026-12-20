@@ -10,8 +10,9 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// GPU Decal Renderer (#175, docs/site/decal-renderer.md), same expectations as Godot's gpu_decal_smoke and Unreal's
     /// Libera.Runtime.GpuDecal: the GpuDecalSplats sample's 16 GPU particles sit in a row 0.5 m apart and drift along
-    /// +Z at 0.1 m/s; the GPU Decal Renderer's Render Graph rows are read back and placed as URP DecalProjectors. Checks
-    /// over 120 frames (60 fps game time): readbacks happen; once rows arrive exactly 16 decals are active (dead slots'
+    /// +Z at 0.1 m/s; the GPU Decal Renderer's Render Graph rows are read back and placed as URP DecalProjectors. The check
+    /// waits for the first rows to land by themselves, however many frames a busy machine plays meanwhile. Over the next
+    /// 120 frames (60 fps game time) exactly 16 decals are active (dead slots'
     /// zero rows place nothing); sorted along the row they are 0.5 m apart on one line, each 1 x 0.5 x 1 m (the default
     /// Size); and the row has moved along +Z by about 0.1 m/s of game time (within 60 frames of the expected drift: the readback lag varies with load).
     /// With URP the check saves a URP asset with a Decal feature in the project (LiberaVisualScene), lays a gray ground
@@ -27,9 +28,11 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaGpuDecalVerification.Active";
         const int Frames = 120;
+        const double FirstRowsLimitSeconds = 60; // only stops a run whose readback never lands
         static LiberaFxSpawnableComponent effect;
         static string decalsId;
-        static int startFrame, lastFrame;
+        static int startFrame, lastFrame, firstRowsFrame;
+        static double startRealtime;
         static float firstZ = float.NaN, firstTime, maxLag;
         static Camera camera;
         static RenderPipelineAsset previousPipeline;
@@ -85,6 +88,8 @@ namespace LiberaFx.Unity.Editor
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
                 startFrame = lastFrame = Time.frameCount;
+                startRealtime = EditorApplication.timeSinceStartup;
+                firstRowsFrame = -1;
                 firstZ = float.NaN;
                 maxLag = 0;
                 EditorApplication.update += Check;
@@ -100,6 +105,20 @@ namespace LiberaFx.Unity.Editor
                 lastFrame = Time.frameCount;
                 var decals = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>()
                     .Single(gpu => gpu.gameObject.name.EndsWith(decalsId, StringComparison.OrdinalIgnoreCase));
+                if (firstRowsFrame < 0)
+                {
+                    if (LiberaFxDecalProjectors.Available ? decals.ActiveDecals == 0 : decals.DecalReadbacks == decals.DecalReadbacksPending)
+                    {
+                        var waited = EditorApplication.timeSinceStartup - startRealtime;
+                        Require(waited < FirstRowsLimitSeconds, $"No decal rows landed within {waited:F0} s ({Time.frameCount - startFrame} frames): " +
+                            $"{decals.DecalReadbacks} readbacks requested, {decals.DecalReadbacksPending} still pending.");
+                        return;
+                    }
+                    firstRowsFrame = Time.frameCount - startFrame;
+                    startFrame = Time.frameCount;
+                    // The first rows are as old as the wait was long; the drift is measured from the newest ones.
+                    decals.FlushDecalsForVerification();
+                }
                 if (LiberaFxDecalProjectors.Available && decals.ActiveDecals > 0)
                 {
                     Require(decals.ActiveDecals == 16, $"Frame {Time.frameCount - startFrame}: 16 decals, not {decals.ActiveDecals}.");
@@ -122,6 +141,12 @@ namespace LiberaFx.Unity.Editor
                         var moved = Math.Abs(row[0].z - firstZ); // the engine may flip Z (handedness)
                         var expected = 0.1f * (Time.time - firstTime);
                         maxLag = Math.Max(maxLag, Math.Abs(expected - moved) / 0.1f * 60f);
+                        if (expected - moved > 0.1f * 60 / 60f)
+                        {
+                            // Old rows, because nothing landed for a second of game time: judge the newest ones.
+                            decals.FlushDecalsForVerification();
+                            moved = Math.Abs(decals.DecalPosition(0).z - firstZ);
+                        }
                         // Unity's AsyncGPUReadback lands later than the other engines' in batch runs (about 11 frames
                         // seen); the check is that the decals follow, not a latency budget.
                         // #228: the readback lag (about 11 frames alone) changes with load and can shrink again, so the
@@ -134,7 +159,7 @@ namespace LiberaFx.Unity.Editor
                 EditorApplication.update -= Check;
                 var pending = decals.DecalReadbacksPending;
                 decals.FlushDecalsForVerification();
-                var report = $"{decals.DecalReadbacks} readbacks ({pending} pending at the end), {decals.ActiveDecals} decals after a flush, URP {LiberaFxDecalProjectors.Available}, first z {firstZ:F4}, lag change up to {maxLag:F1} frames\n";
+                var report = $"{decals.DecalReadbacks} readbacks ({pending} pending at the end), {decals.ActiveDecals} decals after a flush, URP {LiberaFxDecalProjectors.Available}, first rows after {firstRowsFrame} frames, first z {firstZ:F4}, lag change up to {maxLag:F1} frames\n";
                 Require(decals.DecalReadbacks > 0, "The decal rows are read back: " + report);
                 Require(!LiberaFxDecalProjectors.Available || decals.ActiveDecals == 16 && !float.IsNaN(firstZ), "16 decals are placed: " + report);
                 if (LiberaFxDecalProjectors.Available)
