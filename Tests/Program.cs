@@ -438,6 +438,7 @@ internal static class Program
         }
         if (args is ["--constrain-points"])
         {
+            InitializeIsolatedUi();
             LiberaFx.Tests.ConstrainPointsTests.Run();
             return;
         }

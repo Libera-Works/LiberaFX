@@ -28,7 +28,8 @@ When particles die or fire an **Emit Event**, they become a **one-frame Point Se
 
 ## 3. Package and runtime
 
-- **Point Set table** kind **11**: `u8 events` (1 deaths, 2 Emit Event; a non-zero mask of these bits only), then the 16-byte id of the CPU system. Everything else follows Particle Points (`source->particles`, tags, weight, rule).
+- **Point Set table** kind **11**: `u8 events` (1 deaths, 2 Emit Event; a non-zero mask of these bits only, or 4 alone), then the 16-byte id of the CPU system. Everything else follows Particle Points (`source->particles`, tags, weight, rule).
+- **Broken links** (#193, `constraint-domain.md` §11.1): kind 11 with `u8 events` = 4 (never with another bit), the system id, then `u8` user column of `PointA`, `u8` of `PointB`. For a Point Set with Constrain Points it is kind **14**: `u32` the set's index, then the two columns.
 - **Emit Event** is CPU custom op `0x28`, a Signal with no inputs. **Spawn Index** is op `0x29`, one Float output: id − spawnFirstId while that is below spawnCount, otherwise −1.
 - **Point Set Count** domain `2` (compiler choice `events`): the set's `eventTotal`, published with the counts (`Instance::setPointSetCounts(counts, size, eventTotals)`).
 - `CpuParticleWorld::advance` → `capturePointSetParticles`:

@@ -106,6 +106,14 @@ auto readSort(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& so
     return true;
 }
 
+// Broken links: the user columns (0-based, two different ones) PointA and PointB go into.
+auto readEnds(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
+    if (left < 2) return false;
+    for (auto& column : source.endColumns) column = *cursor++;
+    left -= 2;
+    return source.endColumns[0] != source.endColumns[1] && std::max(source.endColumns[0], source.endColumns[1]) < point_set::kLbMaxUserColumns;
+}
+
 // After the weighting: u32 length and the Point Attributes rule (#106, LFPA; 0 = none), then the sort (readSort), then
 // Constrain Points (#193).
 auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
@@ -416,11 +424,24 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             sources.push_back(std::move(source));
             return Result::Ok;
         }
+        if (kind == 14) {
+            // 14 #193 Broken links of a constrained Point Set: u32 its index, u8 the user columns of PointA and PointB.
+            auto source = std::make_unique<PointSetSource>();
+            if (!readU32(at, rest, source->brokenOf) || !readEnds(at, rest, *source)) return Result::InvalidBinary;
+            source->events = kLbEventBroken;
+            auto empty = std::make_shared<point_set::PointSet>();
+            if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
+            source->set = std::move(empty);
+            if (!readSuffix(suffix, suffixLeft, *source) || source->constrained) return Result::InvalidBinary;
+            sources.push_back(std::move(source));
+            return Result::Ok;
+        }
         if (kind == 1 || kind == 11) {
-            // 11 #152 Event Points: u8 event kinds (kLbEvent* mask), then the system id like Particle Points.
+            // 11 #152 Event Points: u8 event kinds (kLbEvent* mask), then the system id like Particle Points. Broken links
+            // (#193, alone in the mask) have the user columns of PointA and PointB after it.
             auto events = std::uint8_t{};
             if (kind == 11) {
-                if (rest < 1 || *at == 0 || (*at & ~kLbEventKinds) != 0) return Result::InvalidBinary;
+                if (rest < 1 || *at == 0 || (*at != kLbEventBroken && (*at & ~kLbEventKinds) != 0)) return Result::InvalidBinary;
                 events = *at;
                 ++at;
                 --rest;
@@ -432,6 +453,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             std::copy_n(at, 16, source->system.begin());
             at += 16;
             rest -= 16;
+            if (events == kLbEventBroken && !readEnds(at, rest, *source)) return Result::InvalidBinary;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
             source->set = std::move(empty);
@@ -468,7 +490,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         return Result::Ok;
         };
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 13) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 14) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;
@@ -497,7 +519,11 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     }
     for (const auto& source : sources) {
         hasConstrained = hasConstrained || source->constrained != nullptr;
-        if (source->particles || source->topology || source->gpuSource) source->unfilled = source->set;
+        if (source->brokenOf != UINT32_MAX) {
+            if (source->brokenOf >= sources.size() || !sources[source->brokenOf]->constrained) return Result::InvalidBinary;
+            sources[source->brokenOf]->constrained->core.recordBreaks = true;
+        }
+        if (source->particles || source->topology || source->gpuSource || source->events != 0) source->unfilled = source->set;
     }
     return left == 0 ? refresh(0) : Result::InvalidBinary;
 }
@@ -505,16 +531,45 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
 auto PointSetLibrary::restart() -> Result {
     for (auto& source : sources) {
         source->eventTotal = 0;
+        source->captured.clear();
         if (source->constrained) source->constrained->restart(*source);
         if (source->topology) libera_ribbon_topology_reset(source->topology);
         if (!source->unfilled) continue;
         source->set = source->unfilled;
         source->raw.reset();
     }
+    droppedEvents = 0;
     ++revision;
     // An animated model has the shape of the last life's end: the one at time 0 again.
     lastTime = -1;
     return refresh(0);
+}
+
+auto PointSetLibrary::captureEvents(PointSetSource& source, const std::vector<EventPoint>& events) -> Result {
+    auto& vertices = source.captured;
+    vertices.clear();
+    for (const auto& event : events)
+        if ((event.kind & source.events) != 0) vertices.push_back(event.vertex);
+    source.eventTotal += static_cast<double>(vertices.size());
+    auto view = LiberaProceduralModelView{};
+    view.vertices = vertices.data();
+    view.vertexCount = static_cast<std::uint32_t>(vertices.size());
+    auto set = std::make_shared<point_set::PointSet>();
+    if (const auto status = set->configure(view); status != Result::Ok) return status;
+    if (source.events == kLbEventBroken) {
+        auto columns = std::vector<std::vector<float>>(std::max(source.endColumns[0], source.endColumns[1]) + std::size_t{1});
+        for (auto end = 0u; end < 2; ++end) {
+            auto& column = columns[source.endColumns[end]];
+            column.assign(vertices.size() * 4, 0.0f);
+            auto point = std::size_t{};
+            for (const auto& event : events)
+                if ((event.kind & source.events) != 0) column[point++ * 4] = event.ends[end];
+        }
+        if (const auto status = set->setUserColumns(std::move(columns)); status != Result::Ok) return status;
+    }
+    if (const auto status = source.adopt(std::move(set), textures()); status != Result::Ok) return status;
+    ++revision;
+    return Result::Ok;
 }
 
 auto PointSetLibrary::refresh(double time) -> Result {
@@ -563,7 +618,8 @@ auto PointSetLibrary::refresh(double time) -> Result {
         }
     if (time == lastTime) return Result::Ok;
     for (auto& source : sources) {
-        if (source->particles || source->topology || source->engineMesh || source->curve || source->frozen || source->gpuSource) continue;
+        if (source->particles || source->topology || source->engineMesh || source->curve || source->frozen || source->gpuSource ||
+            source->brokenOf != UINT32_MAX) continue;
         auto changed = std::uint32_t{};
         if (const auto status = source->model.evaluate(nullptr, 0, time, changed); status != Result::Ok) return status;
         const auto view = source->model.view();
@@ -603,15 +659,14 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         for (const auto& candidate : systems)
             if (candidate->id == source->system) system = candidate.get();
         if (!system) return Result::InvalidBinary;
+        if (source->events != 0) {
+            // #152 Event Points: this advance's events of the kinds the set reads, in the order they happened.
+            if (const auto status = pointSets.captureEvents(*source, system->eventPoints); status != Result::Ok) return status;
+            continue;
+        }
         const auto& data = system->particleData;
         auto& vertices = source->captured;
         vertices.clear();
-        if (source->events != 0) {
-            // #152 Event Points: this advance's events of the kinds the set reads, in the order they happened.
-            for (const auto& event : system->eventPoints)
-                if ((event.kind & source->events) != 0) vertices.push_back(event.vertex);
-            source->eventTotal += static_cast<double>(vertices.size());
-        } else
         // The live particles are the first `live` active indices (the rest of the table is stale).
         for (auto index = std::size_t{}; index < system->live; ++index)
         {
@@ -815,6 +870,21 @@ void System::recordBatchEvent(const EventPoint& event) noexcept
 {
     if (eventPoints.size() >= kLbMaxEventPoints) ++droppedEvents;
     else eventPoints.push_back(event);
+}
+
+void System::recordBrokenLinks() noexcept
+{
+    const auto& core = constraints.core;
+    const auto& data = particleData;
+    for (const auto& broken : core.breaks)
+    {
+        const auto a = constraints.order[broken.pointA], b = constraints.order[broken.pointB];
+        double color[4];
+        for (auto lane = 0u; lane < 4; ++lane) color[lane] = .5 * (static_cast<double>(data.color[lane][a]) + data.color[lane][b]);
+        auto event = EventPoint{};
+        if (makeBreakEvent(broken, color, seed, static_cast<float>(broken.a), static_cast<float>(broken.b), event)) recordBatchEvent(event);
+    }
+    droppedEvents += core.droppedBreaks;
 }
 
 bool System::makeEventPoint(std::uint8_t kind, std::uint32_t slot, EventPoint& event) const noexcept

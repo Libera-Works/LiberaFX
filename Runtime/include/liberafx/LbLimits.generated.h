@@ -30,7 +30,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"field-max-sources", LimitClass::Constraint, "Field source budget", "Max Sources of the Field (at most 8 fluids a Field)"},
     {"particle-field-points", LimitClass::Constraint, "Particle Field particles", "65536 particles per Particle Field"},
     {"gpu-point-set-points", LimitClass::Constraint, "GPU Point Set source size", "65536 points and 65536 segments per GPU Particle Points or Topology Points"},
-    {"event-points-per-frame", LimitClass::Constraint, "Event Points per frame", "4096 events per CPU particle system each frame"},
+    {"event-points-per-frame", LimitClass::Constraint, "Event Points per frame", "4096 events per CPU particle system or constrained Point Set each frame"},
     {"game-signal-values-per-frame", LimitClass::Constraint, "Signal firings with a value per frame", "256 firings of signals with a value per effect each frame by default (root and instance signals together); the platform profile's signalValuesPerFrame sets 1 to 65536"},
     {"field-grid-cells", LimitClass::Constraint, "Field grid size", "64 cells along an axis, 32768 cells in all"},
     {"fields-per-effect", LimitClass::Constraint, "Fields per effect", "256 Fields (World and Local together)"},

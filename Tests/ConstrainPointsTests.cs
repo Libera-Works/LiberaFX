@@ -4,6 +4,8 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
+using LiberaFx.Models.Commands;
+using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
@@ -35,9 +37,58 @@ internal static class ConstrainPointsTests
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("collidePlane", "bool", true), ("planeNormal", "vector3", new double[3]))), "Plane normal");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("iterations", "int", 0))), "Iterations must be a whole number");
 
+        BrokenLinks(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         Draw(package);
         Console.WriteLine("Constrain Points: the rubber band compiles, refuses bad settings and hangs from its pins.");
+    }
+
+    // Event Points of the band's broken links (§11.1) name the Point Set; the editor offers it for that value only.
+    private static void BrokenLinks(GraphSnapshot graph)
+    {
+        GraphSnapshot Listen(GraphSnapshot effect, string source, string kind = PointSetTable.BrokenEventsValue) => effect with
+        {
+            Nodes = effect.Nodes.Select(node => node.Kind.Value == GraphLayers.AttributeLayerKind && node.ChildGraph is { } child
+                ? node with { ChildGraph = With(child, source, kind) } : node).ToArray()
+        };
+        static GraphSnapshot With(GraphSnapshot child, string source, string kind)
+        {
+            var events = Card(PointSetTable.EventsKind, ("system", source), ("events", kind));
+            var output = Card(PointSetTable.OutputKind, ("name", "Snaps"));
+            return child with { Nodes = [.. child.Nodes, events, output], Connections = [.. child.Connections, new(events.Id, output.Id, "model", "points")] };
+        }
+        static GraphNodeSnapshot Card(string kind, params (string Id, string Value)[] values)
+        {
+            var definition = GraphNodeDefinition.Find(new GraphNodeKind(kind))!;
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: values.Select(value => new NodeParameterSnapshot(value.Id, "string", JsonSerializer.SerializeToElement(value.Value))).ToArray());
+        }
+        Require(PointSetTable.ConstrainedNames(graph).SequenceEqual([ParticleSamples.RubberBandSet]), "Band is the Point Set with broken links to read.");
+        var breaking = WithConstrain(graph, ("breakStretch", "float", 1.5d));
+        var listening = Listen(breaking, ParticleSamples.RubberBandSet);
+        var table = PointSetTable.Extract(listening);
+        Require(table.Find("Snaps") is { Events: PointSetTable.BrokenEvents, ParticleSystem: null } snaps &&
+                snaps.BrokenOf == table.IndexOf(ParticleSamples.RubberBandSet) && table.FindColumn("PointA") is { Width: 1 } && table.FindColumn("PointB") is { Width: 1 },
+            "The Event Points read Band's broken links and give PointA and PointB.");
+        _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(listening));
+        Expect(() => PointSetTable.Extract(Listen(graph, ParticleSamples.RubberBandSet)), "its Constrain Points never breaks a link");
+        Expect(() => SpawnableGroupPackage.Compile(Listen(breaking, ParticleSamples.RubberBandSet, "death")), "not a particle system of this effect");
+
+        // The card's list: particle systems (none here), and Band once Broken links is chosen.
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(graph);
+        Require(workspace.EnterLayer(GraphLayer.Attribute), "The Attribute Graph opens.");
+        var card = workspace.CreateNode(new GraphNodeKind(PointSetTable.EventsKind), 100, 100)!;
+        var system = card.InlineParameters.Single(parameter => parameter.Id == "system");
+        var events = card.InlineParameters.Single(parameter => parameter.Id == "events");
+        Require(system.StringChoices.Select(choice => choice.Value).SequenceEqual([""]), "Without a particle system there is nothing whose deaths to read.");
+        var told = false;
+        system.PropertyChanged += (_, change) => told |= change.PropertyName == nameof(system.StringChoices);
+        events.StringChoice = PointSetTable.BrokenEventsValue;
+        Require(told && system.StringChoices.Select(choice => choice.Value).SequenceEqual(["", ParticleSamples.RubberBandSet]), "Broken links offers the constrained Point Set.");
+        system.StringChoice = ParticleSamples.RubberBandSet;
+        Require(system.StringChoice == ParticleSamples.RubberBandSet && workspace.PointAttributeColumnList().Count(column => column.Name is "PointA" or "PointB") == 2,
+            "The choice is kept, and readers are offered PointA and PointB.");
     }
 
     // The sample on the native runtime: the band's pinned ends stay at x = ±1, the free rim sags and settles.

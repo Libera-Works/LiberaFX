@@ -379,7 +379,7 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
                 return Result::InvalidBinary;
         // #152 Event Points: the system records the kinds its sources read, at most kLbMaxEventPoints an advance.
         for (const auto& source : impl->pointSets.sources)
-            if (source->events != 0)
+            if (source->particles && source->events != 0)
                 for (auto& system : impl->systems)
                     if (system->id == source->system)
                     {
@@ -814,6 +814,7 @@ auto CpuParticleWorld::drops() const noexcept -> Drops
         total.events += system->droppedEvents;
         total.signals += system->droppedSignals;
     }
+    total.events += impl_->pointSets.droppedEvents;
     return total;
 }
 auto CpuParticleWorld::lifecycleJournalsStatus() const noexcept -> Result
@@ -1284,7 +1285,7 @@ auto CpuParticleWorld::holdsIdle() const noexcept -> bool
     // #290 Event Points: readers see the events of this advance in the next one, where each can become particles.
     for (const auto& source : impl_->pointSets.sources)
     {
-        if (source->particles && source->events != 0 && !source->captured.empty()) return true;
+        if (source->events != 0 && !source->captured.empty()) return true;
     }
     return false;
 }

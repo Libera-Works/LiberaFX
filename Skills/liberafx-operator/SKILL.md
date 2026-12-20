@@ -793,6 +793,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   set's name. Point Attributes Float columns `InvMass` (0 pins), `RestScale`
   and `Tension` (written) are used when declared. Not for splines, Skeletal
   Meshes, shared points or Topology Points. Sample: `DirectRubberBand`.
+- Where links broke: **Event Points** (`PointSetEvents`) with `events` =
+  `broken`, `system` = a CPU particle system with a Constraint Solver or a
+  constrained Point Set, `breakStretch` above 1. One point a link, one frame
+  later: Position the middle, Normal the direction, UV0 (stretch, random),
+  UV1.x rest length, Float attributes `PointA` / `PointB` its two ends.
 - The Attribute graph is shown as a top-to-bottom card flow (like World Field
   and World Topology); node positions do not matter, wires do. Its chain is
   Source → optional **Point Attributes** and **Point Set Weight** (one each,

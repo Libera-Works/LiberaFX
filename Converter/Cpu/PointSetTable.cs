@@ -37,7 +37,13 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     // #140: something on the CPU reads this set (GpuPointSetSources.CpuReads); a GPU source is read back only then.
     public bool CpuRead { get; init; }
     // #152 Event Points: the event kinds of ParticleSystem the set holds (1 deaths, 2 Emit Event); 0 = its live particles.
+    // 4 (#193, alone) = the links that broke in the Constraint of ParticleSystem, or of the constrained set BrokenOf.
     public byte Events { get; init; }
+    // #193 Broken links: the card's source name, the constrained set it names (-1: a particle system) and the user
+    // columns of PointA and PointB.
+    public string BrokenSource { get; init; } = "";
+    public int BrokenOf { get; init; } = -1;
+    public (int A, int B) EndColumns { get; init; } = (-1, -1);
     // #183 Sort Points between the source and the output: the order (and strips) a topology joins the points in.
     public PointSetSortOrder? Sort { get; init; }
     // #193 Constrain Points between the source and the output: the Constraint owns the set's positions.
@@ -452,7 +458,28 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 var system = Parameter(model, "system").Trim();
                 var events = model.Kind.Value == EventsKind ? EventKinds(model, name) : (byte)0;
                 if (system.Length == 0)
-                    throw new InvalidDataException($"Point Set '{name}': choose the particle system of its {(events != 0 ? "Event Points" : "Particle Points")}.");
+                    throw new InvalidDataException(events == BrokenEvents
+                        ? $"Point Set '{name}': choose the particle system or the Point Set whose broken links its Event Points holds."
+                        : $"Point Set '{name}': choose the particle system of its {(events != 0 ? "Event Points" : "Particle Points")}.");
+                if (events == BrokenEvents)
+                {
+                    int EndColumn(string column)
+                    {
+                        var at = columns.FindIndex(item => item.Name == column);
+                        if (at < 0)
+                        {
+                            columns.Add(new PointAttributeColumns.Column(column, 1));
+                            return columns.Count - 1;
+                        }
+                        return columns[at].Width == 1 ? at
+                            : throw new InvalidDataException($"Point Set '{name}': attribute '{column}' must be a Float; Broken links writes it.");
+                    }
+                    sets.Add(new PointSetDefinition(name, [])
+                    {
+                        Tags = tags, Weighting = weighting, Events = events, BrokenSource = system, EndColumns = (EndColumn(PointAColumn), EndColumn(PointBColumn))
+                    });
+                    continue;
+                }
                 sets.Add(new PointSetDefinition(name, [], system) { Tags = tags, Weighting = weighting, Events = events });
                 continue;
             }
@@ -521,10 +548,13 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             var index = sets.FindIndex(set => set.Name == name);
             if (index < 0) continue;
             var set = sets[index];
-            if (set.ParticleSystem is not null || set.Topology is not null || set.Curve is not null || set.CurveSlot is not null || set.Skinned || set.Shared is not null)
+            if (set.ParticleSystem is not null || set.Events != 0 || set.Topology is not null || set.Curve is not null || set.CurveSlot is not null || set.Skinned || set.Shared is not null)
                 throw new InvalidDataException($"Point Set '{name}': Constrain Points works on a Procedural Model, Engine Mesh, External Points or frozen points. Particles use the Constraint Solver in their Update; splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet.");
             sets[index] = set with { Constraint = PointSetConstraintCompilation.Resolve(PointSetConstraintCompilation.Read(card, name), sets, index, columns) };
         }
+        // #193 Broken links: the Constraint they come from (a set's card is known only now).
+        for (var index = 0; index < sets.Count; index++)
+            if (sets[index].Events == BrokenEvents) sets[index] = BrokenLinks(root, sets, index);
         // #140: GPU sources are read back only when something on the CPU reads them.
         for (var index = 0; index < sets.Count; index++)
             sets[index] = sets[index] with { CpuRead = LiberaFx.Services.Gpu.GpuPointSetSources.CpuReads(root, sets, index) };
@@ -584,12 +614,58 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
             ? value.GetString() ?? "" : "";
 
-    // #152 Event Points: the Events choice as the runtime's kind mask (1 deaths, 2 Emit Event).
+    // #193: Event Points of broken links (Core kLbEventBroken) and the Float attributes its points carry.
+    public const byte BrokenEvents = 4;
+    public const string BrokenEventsValue = "broken", PointAColumn = "PointA", PointBColumn = "PointB";
+
+    /// <summary>The Point Sets of a scope that have Constrain Points: Event Points can hold their broken links.</summary>
+    public static IReadOnlyList<string> ConstrainedNames(GraphSnapshot root) =>
+        GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } graph
+            ? graph.Nodes.Where(node => node.Kind.Value == OutputKind && HasConstrain(graph, node.Id)).Select(OutputName)
+                .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray()
+            : [];
+
+    private static bool HasConstrain(GraphSnapshot graph, Guid output)
+    {
+        try { return Constrain(graph, output) is not null; }
+        catch (InvalidDataException) { return false; } // compiling reports why the chain is invalid
+    }
+
+    private static PointSetDefinition BrokenLinks(GraphSnapshot root, List<PointSetDefinition> sets, int index)
+    {
+        var set = sets[index];
+        var source = set.BrokenSource;
+        var systems = WorldFieldTable.ScopeParticleSystems(root).Where(node => node.Name == source).Take(2).ToArray();
+        var of = sets.FindIndex(item => item.Name == source);
+        if (systems.Length != 0 && of >= 0)
+            throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which names both a particle system and a Point Set. Rename one of them.");
+        if (of >= 0)
+        {
+            var constraint = sets[of].Constraint
+                ?? throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of Point Set '{source}', which has no Constraint. Put Constrain Points between its source and its Point Set Output.");
+            if (constraint.BreakStretch == 0)
+                throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of Point Set '{source}', but its Constrain Points never breaks a link. Set Break Stretch above 1.");
+            return set with { BrokenOf = of };
+        }
+        if (systems.Length == 0)
+            throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which is not a particle system or a Point Set of this effect.");
+        if (systems.Length > 1) throw new InvalidDataException($"Point Set '{set.Name}': more than one particle system is named '{source}'. Rename one.");
+        if (Services.Gpu.GpuPointSetSources.IsGpuSystem(systems[0]))
+            throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which is a GPU particle system: Broken links works on CPU particles and Point Sets for now.");
+        var solver = CpuParticleCompilation.FindConstraintSolver(systems[0])
+            ?? throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which has no Constraint. Put a Constraint Solver in its Update.");
+        if (EffectiveValue(solver, "breakStretch") is { ValueKind: System.Text.Json.JsonValueKind.Number } stretch && stretch.GetDouble() == 0)
+            throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', but its Constraint Solver never breaks a link. Set Break Stretch above 1.");
+        return set with { ParticleSystem = source };
+    }
+
+    // #152 Event Points: the Events choice as the runtime's kind mask (1 deaths, 2 Emit Event; 4 broken links).
     public static byte EventKinds(GraphNodeSnapshot node, string name) => (EffectiveValue(node, "events").GetString() ?? "death") switch
     {
         "death" => 1,
         "emitted" => 2,
         "all" => 3,
+        BrokenEventsValue => BrokenEvents,
         var other => throw new InvalidDataException($"Point Set '{name}': unknown Events '{other}'.")
     };
 }

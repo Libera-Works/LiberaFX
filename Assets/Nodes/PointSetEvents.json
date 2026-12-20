@@ -26,7 +26,8 @@
       "name": "Particle system",
       "displayNameKey": "PointSet.ParticleSystem",
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "PointSet.None" } ] }
     },
     {
       "id": "events",
@@ -39,7 +40,8 @@
         "choices": [
           { "value": "death", "name": "Deaths", "displayNameKey": "PointSet.Events.Death" },
           { "value": "emitted", "name": "Emit Event", "displayNameKey": "PointSet.Events.Emitted" },
-          { "value": "all", "name": "Deaths and Emit Event", "displayNameKey": "PointSet.Events.All" }
+          { "value": "all", "name": "Deaths and Emit Event", "displayNameKey": "PointSet.Events.All" },
+          { "value": "broken", "name": "Broken links", "displayNameKey": "PointSet.Events.Broken" }
         ]
       }
     }

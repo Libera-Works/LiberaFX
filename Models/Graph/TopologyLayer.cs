@@ -339,7 +339,8 @@ public static partial class TopologyLayer
                 throw new InvalidDataException($"Topology '{name}' uses Point Set '{sourceName}': put a Chain, Spatial (or another topology rule) between its Source and Output.");
             var set = pointSets.Sets[pointSetIndex];
             var points = LIBERA_TOPOLOGY_MAX;
-            if (set.ParticleSystem is { } systemName)
+            if (set.Events == LiberaFx.Converter.Cpu.PointSetTable.BrokenEvents) points = Math.Min(points, 4096); // links, not particles: event-points-per-frame
+            else if (set.ParticleSystem is { } systemName)
             {
                 var system = nodes.FirstOrDefault(node => IsParticleProducer(node.Kind) && node.Name == systemName);
                 if (system is not null) points = (int)Math.Clamp(Number(system, "capacity", 1024), 1, LIBERA_TOPOLOGY_MAX);

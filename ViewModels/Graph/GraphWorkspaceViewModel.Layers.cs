@@ -311,7 +311,20 @@ public sealed partial class GraphWorkspaceViewModel
             foreach (var column in declared)
                 if (columns.All(known => known.Name != column.Name)) columns.Add(column);
         }
+        // #193: Event Points of broken links gives each point its link's two ends.
+        if (graph.Nodes.Any(node => node.Kind.Value == LiberaFx.Converter.Cpu.PointSetTable.EventsKind &&
+                LiberaFx.Converter.Cpu.PointSetTable.EffectiveValue(node, "events").GetString() == LiberaFx.Converter.Cpu.PointSetTable.BrokenEventsValue))
+            foreach (var name in new[] { LiberaFx.Converter.Cpu.PointSetTable.PointAColumn, LiberaFx.Converter.Cpu.PointSetTable.PointBColumn })
+                if (columns.All(known => known.Name != name)) columns.Add(new PointAttributeColumns.Column(name, 1));
         return columns;
+    }
+
+    /// <summary>The names Event Points can read: the scope's particle systems, and for broken links (#193) its constrained Point Sets.</summary>
+    public IReadOnlyList<string> EventSourceNames(bool broken)
+    {
+        var root = IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
+        var names = LiberaFx.Converter.Cpu.WorldFieldTable.ScopeParticleSystems(root).Select(node => node.Name);
+        return (broken ? names.Concat(LiberaFx.Converter.Cpu.PointSetTable.ConstrainedNames(root)) : names).Distinct(StringComparer.Ordinal).ToArray();
     }
 
     public IReadOnlyList<string> PointSetNames() =>

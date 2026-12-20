@@ -36,6 +36,11 @@ public static partial class CpuParticleCompilation
         new(id, new GraphNodeKind(TensionReadKind), "Tension read", near.X, near.Y, "Float", GraphPortCategory.Parameter);
 
     private static bool IsConstraintSolver(GraphNodeSnapshot node) => CpuParticleSchema.Name(node.Kind) == ConstraintSolverKind;
+
+    /// <summary>The Constraint Solver in a CPU particle system's stages, or null.</summary>
+    internal static GraphNodeSnapshot? FindConstraintSolver(GraphNodeSnapshot node) =>
+        node.ChildGraph is not { } graph ? null
+            : graph.Nodes.FirstOrDefault(IsConstraintSolver) ?? graph.Nodes.Select(FindConstraintSolver).FirstOrDefault(found => found is not null);
     private static bool IsRestScalePlaceholder(GraphNodeSnapshot node) => node.Kind.Value is RestScaleReadKind or RestScaleWriteKind;
     private static bool IsConstraintPlaceholder(GraphNodeSnapshot node) =>
         node.Kind.Value is InvMassReadKind or InvMassWriteKind or TensionReadKind || IsRestScalePlaceholder(node);

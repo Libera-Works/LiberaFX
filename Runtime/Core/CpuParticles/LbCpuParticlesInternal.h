@@ -196,12 +196,14 @@ inline auto moveParticle(ParticleStorage& data, std::uint32_t slot, const float*
 }
 // #152 Event Points (docs/design/event-points.md): the kinds a particle event can be (bit mask of a source), and the
 // most events one system keeps per advance (the rest are dropped and counted).
-inline constexpr std::uint8_t kLbEventDeath = 1, kLbEventEmitted = 2, kLbEventKinds = 3;
+// kLbEventBroken (#193): a link of the system's Constraint Solver broke; a source holds it alone.
+inline constexpr std::uint8_t kLbEventDeath = 1, kLbEventEmitted = 2, kLbEventKinds = 3, kLbEventBroken = 4;
 inline constexpr std::uint32_t kLbMaxEventPoints = 4096;
 // One recorded event: the point the particle became (gpu_point_set::particleVertex) and its kind.
 struct EventPoint final {
     LiberaProceduralModelVertex vertex;
     std::uint8_t kind = 0;
+    float ends[2] = {}; // kLbEventBroken: the two points (PointA, PointB)
 };
 // The Constraint Solver's settings (constraint-domain.md) and, for a particle system, the Point Sets its links come from.
 struct ConstraintSettings final {
@@ -425,6 +427,15 @@ struct ConstraintLinkState final {
     double rest = -1; // kUncaptured until both ends are alive
     std::uint8_t bend = 0, broken = 0;
 };
+// A link that broke in the last step: the ids (a < b), the two points, and the link as the pass that broke it saw it: its
+// middle, the unit direction from a to b, its rest length (RestScale applied) and how far it was stretched (as Tension).
+struct ConstraintBreak final {
+    std::uint64_t a = 0, b = 0;
+    std::uint32_t pointA = 0, pointB = 0;
+    double middle[3] = {}, direction[3] = {};
+    double rest = 0, stretch = 0;
+    auto key() const noexcept { return std::pair<std::uint64_t, std::uint64_t>{a, b}; }
+};
 struct ConstraintCore final {
     static constexpr std::uint32_t kMaxLinksPerPoint = 16;
     static constexpr std::size_t kMaxLinks = 262144;
@@ -435,6 +446,11 @@ struct ConstraintCore final {
     std::vector<ConstraintLinkState> state, merged;
     std::uint64_t ignored = 0; // links past kMaxLinks or kMaxLinksPerPoint, so far
     std::uint64_t broke = 0;   // links broken so far
+    // Broken links events (#193): with recordBreaks (set before reserve) a step lists the links it broke, by id pair. Past
+    // kLbMaxEventPoints the lowest pairs stay, whatever pass found them, and the rest are counted.
+    bool recordBreaks = false;
+    std::vector<ConstraintBreak> breaks;
+    std::uint64_t droppedBreaks = 0; // of the last step
     // Per point (the caller's order): its id, step start, free-motion end (the Update position), weight
     // (InvMass; 0 pins), and after step: the solved position, velocity, whether it moved and its Tension.
     std::size_t count = 0;
@@ -461,13 +477,15 @@ struct ConstraintCore final {
     {
         incoming.clear();
         state.clear();
-        ignored = broke = 0;
+        ignored = broke = droppedBreaks = 0;
+        breaks.clear();
     }
     // Prepares `points` points; the caller fills ids, start, end and weight for 0 .. points - 1.
     auto resize(std::size_t points) noexcept -> bool;
     // Merges the links into the state, captures rest lengths from the end positions, solves and fills read
     // (positions), velocity, bound and tension. dt <= 0 only binds links.
     void step(double dt) noexcept;
+    void recordBreak(const ConstraintLinkState& item, double rest) noexcept;
 };
 // The last byte of the solver's node type when the particles have a RestScale channel (0xC1 otherwise).
 inline constexpr std::uint8_t kLbScaledConstraintNode = 0xC2;
@@ -515,6 +533,7 @@ struct ConstrainedPoints final {
     // User columns (0-based) InvMass and RestScale read (lane 0) and Tension written (lane 0); -1 none.
     std::int32_t invMassColumn = -1, restScaleColumn = -1, tensionColumn = -1;
     std::shared_ptr<const point_set::PointSet> input, output;
+    std::vector<EventPoint> brokenLinks; // of the last step (core.recordBreaks)
     std::vector<double> position, velocity; // 3 a point of `input`
     std::vector<float> scratch;
     double lastTime = 0;
@@ -530,6 +549,9 @@ struct ConstrainedPoints final {
     // broken link of the last life.
     void restart(PointSetSource& source) noexcept;
 };
+// The event point of a broken link: Position, Normal (the direction), Color (`color`: the mean of both ends), UV0 = (how far
+// it was stretched, a random number of the pair), UV1 = (rest length, 0). False when it is not finite.
+bool makeBreakEvent(const ConstraintBreak& broken, const double* color, std::uint32_t seed, float endA, float endB, EventPoint& out) noexcept;
 struct System;
 struct Callback final {
     System* system = nullptr;
@@ -553,6 +575,10 @@ struct PointSetSource final {
     std::uint8_t events = 0;
     // The events this set has held so far (Point Set Count "Events so far": K × it spawns K particles per event).
     double eventTotal = 0;
+    // #193 Broken links (kLbEventBroken): the user columns of PointA and PointB, and for table kind 14 the constrained set
+    // (its index) whose links are meant instead of a system's.
+    std::uint32_t endColumns[2] = {};
+    std::uint32_t brokenOf = UINT32_MAX;
     std::array<std::uint8_t, 16> system{};
     // Topology Points (#103): the strips of a topology rule over a CPU particle system
     // (topologyKind 0, `system`), a remembering Field (1) or another Point Set (2, topologyIndex),
@@ -639,6 +665,9 @@ struct PointSetLibrary final {
     // load (at most Instance::kMaxPointSetCounts values), rewritten before each evaluation.
     std::vector<std::uint32_t> counts;
     std::vector<double> eventTotals;
+    std::uint64_t droppedEvents = 0; // broken links of constrained sets past kLbMaxEventPoints a step
+    // Fills an Event Points source with the events of its kinds and runs its rules.
+    auto captureEvents(PointSetSource& source, const std::vector<EventPoint>& events) -> Result;
     bool gpu = false;            // a GPU particle of the scope reads them
     std::uint64_t revision = 0;  // increases whenever any set's geometry changes
     std::uint64_t poseRevision = 0; // increases when only a skinned set's pose changes
@@ -771,6 +800,8 @@ struct System final {
     // #151: an Emit Event of a batched block: keeps the point in `blockEvents`; recordBatchEvent records it later.
     void deferEmittedEvent(BatchEvents& blockEvents, std::uint32_t slot) const noexcept;
     void recordBatchEvent(const EventPoint& event) noexcept;
+    // The links the Constraint Solver broke in this step, by id pair (kLbEventBroken).
+    void recordBrokenLinks() noexcept;
     // Events the batched Spawn block being run emitted (its Spawn stage's, then its Update stage's).
     BatchEvents spawnEvents;
     Stage stages[2];

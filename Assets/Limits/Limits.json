@@ -76,9 +76,9 @@
       "id": "event-points-per-frame",
       "class": "constraint",
       "title": "Event Points per frame",
-      "value": "4096 events per CPU particle system each frame",
+      "value": "4096 events per CPU particle system or constrained Point Set each frame",
       "behavior": "drop",
-      "description": "A CPU particle system read by Event Points records at most 4096 events (deaths, Emit Event) in one frame, in the order they happen. Later events of that frame are dropped and counted as dropped events.",
+      "description": "A CPU particle system read by Event Points records at most 4096 events (deaths, Emit Event) in one frame, in the order they happen. Later events of that frame are dropped and counted as dropped events. The broken links of a Constraint count too; a Point Set with Constrain Points has 4096 of its own.",
       "fix": "Let fewer particles die or emit events in one frame, or spread them over more frames."
     },
     {

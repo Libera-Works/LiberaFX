@@ -191,9 +191,9 @@ Point Order then draws one line per strip. Sort Points is CPU work done once whe
 
 **Event Points** (Attribute Graph) is like Particle Points, but it holds only the particles of a CPU or GPU system that **had an event in the last frame**. Use it to start a burst where a rocket dies or a splash where a drop hits the ground.
 
-* **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both.
+* **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both. **Broken links** holds the links a Constraint broke instead ([below](#broken-links)).
 * Each event is one point with the same attributes as Particle Points (Position, Normal = direction of travel, Color, UV0, UV1), taken at the moment of the event.
-* Readers see the events of the **previous frame**, in the order they happened (deterministic). At most 4096 events per system per frame (`event-points-per-frame` in [Limits and costs](limits-and-costs.md)); later ones are dropped and counted.
+* Readers see the events of the **previous frame**, in the order they happened (deterministic). At most 4096 events per system or constrained Point Set per frame (`event-points-per-frame` in [Limits and costs](limits-and-costs.md)); later ones are dropped and counted.
 * The source must be a particle system of the same scope, CPU or GPU (see [GPU particles as the source](#gpu-event-points)).
 
 **K particles per event.** In the reader's **Emission** card, set a **Point Set Count** to Count **Events so far (Event Points)**, multiply it by K and add it into the Requested total. The count only grows, so every event spawns K particles one frame later. In **Spawn**, a **Point Set Sample** with Pick **Vertex** and Index = Floor(**Spawn Index** ÷ K) starts each group of K at its own event. **Spawn Index** is the particle's place among the particles spawned in this step. Read Point Attributes then gives the event's Position, direction and Color.
@@ -203,6 +203,21 @@ Samples:
 * `CpuEventFireworks.lfxproj`: each rocket that dies becomes 40 sparks where it died (Deaths).
 * `CpuEventRainSplash.lfxproj`: in Update, a drop below the ground goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 6 splash droplets.
 * `GpuFireworks.lfxproj`: the same fireworks all on the GPU: each GPU rocket that dies becomes 24 GPU sparks where it died, with no CPU in between ([below](#gpu-event-points)).
+
+### Broken links {#broken-links}
+
+With Events **Broken links**, each link that a [Constraint](constraints.md) broke in the last frame is one point, for example to throw sparks or fibres where a rope tears. As **Particle system**, pick a CPU particle system with a Constraint Solver, or a Point Set with Constrain Points. Its **Break Stretch** must be above 1.
+
+| Attribute | Value |
+| --- | --- |
+| **Position** | The middle of the link when it broke. |
+| **Normal** | The direction of the link. |
+| **Color** | The mean of both ends. |
+| **UV0** | How far it was stretched (0.5 = 50 % longer than at rest), and a random number from 0 to 1. |
+| **UV1.x** | Its rest length in metres. |
+| **PointA**, **PointB** | The link's two ends: the spawn number (ID) of a particle, or the point's Index in the Point Set (as Point Set Sample counts it). Exact up to 16,777,216. |
+
+A link breaks once, so it is one event. The events of a frame are in the order of the links' ends, not of the solver's passes. GPU particles do not give broken links yet.
 
 ### GPU particles as the source {#gpu-event-points}
 

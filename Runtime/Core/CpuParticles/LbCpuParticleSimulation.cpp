@@ -475,6 +475,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     {
         const auto solved = constraints.solve(particleData, particleData.slots, stepDelta, spawnFirstId, pointSets);
         if (solved != Result::Ok) return solved;
+        if (constraints.core.recordBreaks) recordBrokenLinks();
     }
     incomingCount = 0;
     auto activeIndex = std::size_t{};

@@ -64,6 +64,7 @@ void ConstrainedPoints::restart(PointSetSource& source) noexcept
     position.clear();
     velocity.clear();
     core.restart();
+    brokenLinks.clear();
     lastTime = 0;
     started = false;
 }
@@ -71,6 +72,8 @@ void ConstrainedPoints::restart(PointSetSource& source) noexcept
 auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& library, double time) noexcept -> Result
 {
     using constrained_points_detail::userValue;
+    brokenLinks.clear();
+    core.droppedBreaks = 0; // a step may end before the links are solved
     // A set the library rebuilt (or the first one) becomes the input; otherwise the source still holds our output.
     if (source.set && source.set != output) input = source.set;
     if (!input) return Result::Ok;
@@ -121,6 +124,17 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
     add(stretchSource, stretchCount, false);
     if (bendCount != 0) add(bendSource, bendCount, true);
     core.step(dt);
+    // Broken links: PointA and PointB are the points' indices in the set (Point Set Sample's Index).
+    constexpr auto kColorAttribute = static_cast<std::uint32_t>(point_set::Attribute::Color);
+    for (const auto& broken : core.breaks)
+    {
+        double a[4]{}, b[4]{};
+        if (input->read(point_set::Location{0, point_set::Domain::Point, broken.pointA, 0, 0}, kColorAttribute, a) != Result::Ok ||
+            input->read(point_set::Location{0, point_set::Domain::Point, broken.pointB, 0, 0}, kColorAttribute, b) != Result::Ok) return Result::InvalidBinary;
+        for (auto lane = 0u; lane < 4; ++lane) a[lane] = .5 * (a[lane] + b[lane]);
+        auto event = EventPoint{};
+        if (makeBreakEvent(broken, a, 0, static_cast<float>(broken.pointA), static_cast<float>(broken.pointB), event)) brokenLinks.push_back(event);
+    }
     for (auto point = 0u; point < count; ++point)
     {
         auto* x = &position[std::size_t{point} * 3];
@@ -162,7 +176,14 @@ auto PointSetLibrary::constrain(double time) noexcept -> Result
 {
     for (auto& source : sources)
         if (source->constrained)
+        {
             if (const auto status = source->constrained->step(*source, *this, time); status != Result::Ok) return status;
+            droppedEvents += source->constrained->core.droppedBreaks;
+        }
+    // Broken links of this step: readers see them in the next advance, like a death.
+    for (auto& source : sources)
+        if (source->brokenOf != UINT32_MAX)
+            if (const auto status = captureEvents(*source, sources[source->brokenOf]->constrained->brokenLinks); status != Result::Ok) return status;
     ++revision; // the constrained sets' geometry changed (GPU readers pack them again)
     return Result::Ok;
 }

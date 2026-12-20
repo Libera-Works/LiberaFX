@@ -36,7 +36,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `field-max-sources` | real constraint | Max Sources of the Field |
 | `particle-field-points` | real constraint | 65536 particles per Particle Field |
 | `gpu-point-set-points` | real constraint | 65536 points and 65536 segments per GPU Particle Points / Topology Points |
-| `event-points-per-frame` | real constraint | 4096 events per CPU particle system each frame (Event Points); later ones are dropped and counted |
+| `event-points-per-frame` | real constraint | 4096 events per CPU particle system or constrained Point Set each frame (Event Points); later ones are dropped and counted |
 | `game-signal-values-per-frame` | real constraint | 256 firings of [signals with a value](game-io.md#signal-values) per effect each frame unless the platform profile's `signalValuesPerFrame` sets another number (1 to 65536); the next returns *QueueRejected*, runs nothing and is counted (`signalValueRejects`) |
 | `field-grid-cells` | real constraint | 64 cells along an axis, 32768 in all |
 | `fields-per-effect` | real constraint | 256 Fields |

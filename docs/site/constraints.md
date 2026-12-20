@@ -67,7 +67,7 @@ Add **Constraint Solver** to Update and wire **Then** of the last node in the ch
 | **Compliance** | Stiffness: 0 keeps the links at their length, larger values let them stretch like elastic, the same amount at any Iterations, Substeps or frame rate. |
 | **Bend Compliance** | The same for Bend links (default 0.001). |
 | **Damping** (0–1) | Slows the motion every step. A little (0.01) calms jitter. |
-| **Break Stretch** | 0 never breaks. Above 1, a link breaks when it stretches past that ratio of its rest length (1.5 = 50 % longer). A broken link stays broken while both particles live. |
+| **Break Stretch** | 0 never breaks. Above 1, a link breaks when it stretches past that ratio of its rest length (1.5 = 50 % longer). A broken link stays broken while both particles live. [Event Points](point-sets.md#broken-links) can read where links broke. |
 | **Collide Plane** | Keeps the linked points on the positive side of the plane (**Plane normal**, **Plane offset** along it) inside every iteration, so links and the floor agree. |
 
 **Particle Stage Input → Tension** gives, in the next Update, how far the particle's links were stretched (the largest `|length / rest − 1|`, 0 at rest), for example to colour a stretched rope.

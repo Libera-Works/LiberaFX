@@ -6,6 +6,7 @@
 // order of the points. ConstraintSolver binds the core to a CPU particle system (positions written back).
 #include "LbCpuParticlesInternal.h"
 #include "../LbRibbonTopologyInternal.h"
+#include "liberafx/LbGpuPointSetSource.h"
 
 namespace liberafx::cpu_particle_detail {
 namespace constraint_solver_detail {
@@ -49,6 +50,7 @@ void ConstraintCore::reserve(std::size_t points, std::size_t links)
     other.reserve(links * 2);
     link.reserve(links * 2);
     lambda.reserve(links * 2);
+    if (recordBreaks) breaks.reserve(kLbMaxEventPoints);
 }
 
 void ConstraintCore::setLinks(const std::array<std::uint64_t, 2>* pairs, std::size_t pairCount, bool bend) noexcept
@@ -90,6 +92,8 @@ auto ConstraintCore::resize(std::size_t points) noexcept -> bool
 
 void ConstraintCore::step(double dt) noexcept
 {
+    breaks.clear();
+    droppedBreaks = 0;
     // The id -> point map (ids are unique among the points).
     std::sort(ids.begin(), ids.end());
     const auto find = [&](std::uint64_t id) noexcept -> std::int64_t {
@@ -240,6 +244,7 @@ void ConstraintCore::step(double dt) noexcept
                     {
                         item.broken = 1;
                         ++broke;
+                        if (recordBreaks) recordBreak(item, rest);
                         continue;
                     }
                     if (!(length > 0)) continue;
@@ -284,6 +289,7 @@ void ConstraintCore::step(double dt) noexcept
                 if (std::isfinite(predicted)) read[axis][p] = predicted;
             }
     }
+    std::sort_heap(breaks.begin(), breaks.end(), [](const ConstraintBreak& x, const ConstraintBreak& y) noexcept { return x.key() < y.key(); });
     // Velocity of the last substep: v = (x - x_substep_start) / h * (1 - damping); Tension: the largest stretch.
     const auto kept = 1 - settings.damping;
     for (auto p = std::size_t{}; p < count; ++p)
@@ -299,6 +305,53 @@ void ConstraintCore::step(double dt) noexcept
             if (std::isfinite(stretch)) tension[p] = std::max(tension[p], stretch);
         }
     }
+}
+
+// `breaks` is a heap with the highest pair on top while the step runs (step sorts it at the end).
+void ConstraintCore::recordBreak(const ConstraintLinkState& item, double rest) noexcept
+{
+    const auto before = [](const ConstraintBreak& x, const ConstraintBreak& y) noexcept { return x.key() < y.key(); };
+    auto broken = ConstraintBreak{item.a, item.b};
+    if (breaks.size() >= kLbMaxEventPoints)
+    {
+        ++droppedBreaks;
+        if (!(broken.key() < breaks.front().key())) return;
+        std::pop_heap(breaks.begin(), breaks.end(), before);
+        breaks.pop_back();
+    }
+    const auto point = [&](std::uint64_t id) noexcept { // ids is sorted, and both ends are in it
+        return std::lower_bound(ids.begin(), ids.end(), std::pair<std::uint64_t, std::uint32_t>{id, 0})->second;
+    };
+    broken.pointA = point(item.a);
+    broken.pointB = point(item.b);
+    auto length = 0.0;
+    for (auto axis = 0u; axis < 3; ++axis)
+    {
+        const auto from = read[axis][broken.pointA], to = read[axis][broken.pointB];
+        broken.middle[axis] = .5 * (from + to);
+        broken.direction[axis] = to - from;
+        length += (to - from) * (to - from);
+    }
+    length = std::sqrt(length);
+    for (auto& lane : broken.direction) lane /= length; // above its rest length, so above 0
+    broken.rest = rest;
+    broken.stretch = rest > 0 ? length / rest - 1 : 0;
+    breaks.push_back(broken);
+    std::push_heap(breaks.begin(), breaks.end(), before);
+}
+
+bool makeBreakEvent(const ConstraintBreak& broken, const double* color, std::uint32_t seed, float endA, float endB, EventPoint& out) noexcept
+{
+    out = {};
+    out.kind = kLbEventBroken;
+    out.ends[0] = endA;
+    out.ends[1] = endB;
+    // The particle event's point, with the link in the particle's place (age / life is replaced by the stretch).
+    const double size[2] = {broken.rest, 0};
+    const auto finite = gpu_point_set::particleVertex(broken.middle, broken.direction, 0, 1,
+        particleSeed(particleSeed(seed, broken.a), broken.b), size, color, out.vertex);
+    out.vertex.uv[0] = static_cast<float>(broken.stretch);
+    return finite && std::isfinite(out.vertex.uv[0]);
 }
 
 void ConstraintSolver::reserve(std::size_t capacity)

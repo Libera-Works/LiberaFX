@@ -853,6 +853,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     if (constraints.used)
     {
         if (const auto bound = constraints.bind(particleData, customCount); bound != Result::Ok) return bound;
+        constraints.core.recordBreaks = (eventPointKinds & kLbEventBroken) != 0;
         constraints.reserve(capacity);
     }
     if (usesReadById) readSnapshot = std::make_unique<ParticleSnapshot>();

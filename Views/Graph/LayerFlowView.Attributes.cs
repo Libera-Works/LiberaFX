@@ -65,7 +65,8 @@ public sealed partial class LayerFlowView
                 // #152: the events of the previous frame (the delay readers see).
                 lines.Add(text.Get("Layers.Card.Events", Parameter(model, "system"), text.Get((PointSetTable.EffectiveValue(model, "events").GetString() ?? "death") switch
                 {
-                    "emitted" => "PointSet.Events.Emitted", "all" => "PointSet.Events.All", _ => "PointSet.Events.Death"
+                    "emitted" => "PointSet.Events.Emitted", "all" => "PointSet.Events.All",
+                    PointSetTable.BrokenEventsValue => "PointSet.Events.Broken", _ => "PointSet.Events.Death"
                 })));
                 break;
             case PointSetTable.TopologyKind:

@@ -2,6 +2,7 @@
 // Constraint owns, linked by a Point Order topology over the set. Two promises every reader relies on:
 // - new points from the game never show through: until the Constraint has run again, readers see its last result;
 // - a world reused for a new instance starts like a new one: positions, velocities, rest lengths and broken links.
+// Event Points of broken links (§11.1): one event a link, by id pair, read one frame after the break, at most 4096 a step.
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
 #include "ProgramFixture.h"
 #include "TestCheck.h"
@@ -16,6 +17,7 @@
 #include <vector>
 
 using namespace liberafx;
+using namespace liberafx::cpu_particle_detail;
 
 namespace constrained_points_tests_detail {
 using Bytes = std::vector<std::uint8_t>;
@@ -33,11 +35,12 @@ template <class T> void raw(Bytes& out, T value)
     std::memcpy(out.data() + at, &value, sizeof(T));
 }
 
-// Set 0: External Points "Chain" with Constrain Points; set 1: its links, a Point Order topology over set 0.
-Bytes worldBytes(double breakStretch)
+// Set 0: External Points "Chain" with Constrain Points; set 1: its links, a Point Order topology over set 0; with
+// `events` set 2: Event Points of the links that broke, of set `brokenOf`, PointA and PointB in user columns 3 and 2.
+Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenOf = 0)
 {
     auto table = Bytes{'L', 'F', 'P', 'S'};
-    u32(table, 2);
+    u32(table, events ? 3 : 2);
     table.push_back(0);
     table.push_back(7);
     u32(table, 5);
@@ -69,6 +72,15 @@ Bytes worldBytes(double breakStretch)
     u32(table, 0); // no custom rule
     plainSuffix();
     table.push_back(0);
+    if (events)
+    {
+        table.push_back(14);
+        u32(table, brokenOf);
+        table.push_back(3);
+        table.push_back(2);
+        plainSuffix();
+        table.push_back(0);
+    }
 
     auto bytes = Bytes{};
     u32(bytes, formatVersions::kLbCpuParticlePackage);
@@ -112,9 +124,9 @@ struct World final {
     Instance root;
     alignas(16) std::array<double, 128> work{};
 
-    explicit World(double breakStretch)
+    explicit World(double breakStretch, bool events = false)
     {
-        const auto bytes = worldBytes(breakStretch);
+        const auto bytes = worldBytes(breakStretch, events);
         LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
         world->usePointSetMeshes(&slot);
         const auto empty = runtime_test_fixture::promoteSimpleProgram({'L', 'F', 'X', 'B', 2, 0, 1, 0, 0, 0, 0, 0, 96, 0, 0, 0});
@@ -138,6 +150,14 @@ struct World final {
         auto primitive = std::uint8_t{};
         LIBERAFX_CHECK(world->freezePointSet(1, values, indices, primitive) == Result::Ok);
         return indices.size();
+    }
+    std::vector<float> events() const
+    {
+        auto values = std::vector<float>{};
+        auto indices = std::vector<std::uint32_t>{};
+        auto primitive = std::uint8_t{};
+        LIBERAFX_CHECK(world->freezePointSet(2, values, indices, primitive) == Result::Ok);
+        return values;
     }
     // Every frame's points as the readers of that frame see them, then as the advance leaves them.
     std::vector<std::vector<float>> run(int frames)
@@ -193,6 +213,130 @@ void runReuse(double breakStretch)
     LIBERAFX_CHECK(fresh.lines() > 0 && reused.lines() == 0); // the last life's lines are gone with it
     LIBERAFX_CHECK(reused.run(40) == expected);
 }
+
+// A falling chain whose links snap: every broken link is one event, readers see it from the next frame's start, once.
+void runBrokenLinks()
+{
+    auto chain = World{1.0001, true};
+    auto plain = World{1.0001};
+    const auto expected = plain.run(40);
+    auto seen = std::vector<std::vector<float>>{}, moved = std::vector<std::vector<float>>{};
+    for (auto frame = 0; frame < 40; ++frame)
+    {
+        chain.prepare();
+        seen.push_back(chain.events()); // what this frame's readers see
+        moved.push_back(chain.points());
+        chain.advance(frame);
+        moved.push_back(chain.points());
+    }
+    LIBERAFX_CHECK(moved == expected); // listening changes nothing
+    const auto stride = expected.back().size() / kPoints;
+    auto total = std::size_t{};
+    LIBERAFX_CHECK(seen[0].empty() && seen[1].empty()); // the first step only captures the rest lengths
+    for (const auto& frame : seen)
+    {
+        total += frame.size() / stride;
+        for (auto at = std::size_t{}; at < frame.size(); at += stride)
+        {
+            const auto* normal = &frame[at + 3];
+            LIBERAFX_CHECK(std::abs(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2] - 1) < 1e-5f);
+            LIBERAFX_CHECK(frame[at] > 0 && frame[at] < kPoints * kSpacing * 1.1f); // between the chain's ends
+        }
+    }
+    LIBERAFX_CHECK(total >= 1 && total <= kPoints - 1); // one a link at most
+    LIBERAFX_CHECK(chain.world->drops().events == 0);
+    // A pool's second life: no event of the last one, then the same ones again.
+    LIBERAFX_CHECK(chain.world->resetForPoolReuse() == Result::Ok && chain.events().empty());
+    for (auto frame = 0; frame < 40; ++frame)
+    {
+        chain.prepare();
+        LIBERAFX_CHECK(chain.events() == seen[static_cast<std::size_t>(frame)]);
+        chain.advance(frame);
+    }
+    // Only a set with a Constraint has broken links.
+    auto world = std::unique_ptr<CpuParticleWorld>{};
+    for (const auto of : {1u, 2u, 7u})
+    {
+        const auto bytes = worldBytes(1.5, true, of);
+        LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
+    }
+}
+
+// Each point carries its link's two ends as user attributes, and the set counts its events.
+void runEnds()
+{
+    auto library = PointSetLibrary{};
+    auto source = PointSetSource{};
+    source.events = kLbEventBroken;
+    source.endColumns[0] = 3;
+    source.endColumns[1] = 2;
+    auto events = std::vector<EventPoint>(3);
+    for (auto index = 0u; index < 3; ++index)
+    {
+        events[index].kind = index == 1 ? kLbEventDeath : kLbEventBroken;
+        events[index].ends[0] = static_cast<float>(index);
+        events[index].ends[1] = static_cast<float>(index + 10);
+    }
+    for (auto frame = 1; frame <= 2; ++frame)
+    {
+        LIBERAFX_CHECK(library.captureEvents(source, events) == Result::Ok);
+        const auto* columns = source.set->userColumns();
+        LIBERAFX_CHECK(columns && columns->size() == 4 && (*columns)[0].empty() && (*columns)[1].empty());
+        LIBERAFX_CHECK((*columns)[3] == std::vector<float>({0, 0, 0, 0, 2, 0, 0, 0}));
+        LIBERAFX_CHECK((*columns)[2] == std::vector<float>({10, 0, 0, 0, 12, 0, 0, 0}));
+        LIBERAFX_CHECK(source.eventTotal == frame * 2);
+    }
+    LIBERAFX_CHECK(library.captureEvents(source, {}) == Result::Ok && source.eventTotal == 4);
+}
+
+// The solver's list itself: pairs of points pulled apart to several times their rest length in one step.
+void runBreakList(std::uint32_t pairs)
+{
+    auto core = ConstraintCore{};
+    core.recordBreaks = true;
+    core.settings.iterations = 4;
+    core.settings.breakStretch = 2;
+    core.reserve(pairs * std::size_t{2}, pairs);
+    const auto step = [&](double gap, double dt) {
+        LIBERAFX_CHECK(core.resize(pairs * std::size_t{2}));
+        core.clearLinks();
+        for (auto pair = 0u; pair < pairs; ++pair)
+        {
+            // Link ids and point order run against each other; every other pair breaks in a later pass than its neighbour.
+            const auto a = std::uint64_t{pairs - pair} * 2, b = a + 1;
+            const auto stretch = pair % 2 != 0 ? gap : gap * 3;
+            for (auto end = 0u; end < 2; ++end)
+            {
+                const auto point = pair * 2 + end;
+                core.ids[point] = {a + end, point};
+                core.weight[point] = end;
+                const double at[3] = {end * stretch, static_cast<double>(pair), 0};
+                for (auto axis = 0u; axis < 3; ++axis) core.start[axis][point] = core.end[axis][point] = at[axis];
+            }
+            const auto link = std::array<std::uint64_t, 2>{b, a};
+            core.setLinks(&link, 1, false);
+        }
+        core.step(dt);
+    };
+    step(1, 0);
+    LIBERAFX_CHECK(core.breaks.empty());
+    // Rest lengths 1 and 3; both kinds are now five times as long.
+    step(5, 1.0 / 60);
+    const auto kept = std::min<std::size_t>(pairs, kLbMaxEventPoints);
+    LIBERAFX_CHECK(core.broke == pairs && core.breaks.size() == kept && core.droppedBreaks == pairs - kept);
+    for (auto index = std::size_t{}; index < kept; ++index)
+    {
+        const auto& item = core.breaks[index];
+        const auto pair = pairs - 1 - index;
+        const auto rest = pair % 2 != 0 ? 1.0 : 3.0;
+        LIBERAFX_CHECK(item.a == (index + 1) * 2 && item.b == item.a + 1); // the lowest pairs, in order
+        LIBERAFX_CHECK(item.pointA == pair * 2 && item.pointB == pair * 2 + 1);
+        LIBERAFX_CHECK(item.rest == rest && std::abs(item.stretch - 4) < 1e-9 && item.direction[0] == 1);
+        LIBERAFX_CHECK(std::abs(item.middle[0] - rest * 2.5) < 1e-9 && item.middle[1] == static_cast<double>(pair));
+    }
+    step(5, 1.0 / 60);
+    LIBERAFX_CHECK(core.breaks.empty() && core.droppedBreaks == 0); // once
+}
 }
 
 int main()
@@ -202,6 +346,10 @@ int main()
     runRestScale();
     runReuse(0);
     runReuse(1.0001); // the links snap while the chain falls
+    runBrokenLinks();
+    runEnds();
+    runBreakList(9);
+    runBreakList(kLbMaxEventPoints + 100);
     std::cout << "Constrained Point Sets: new points and reused worlds passed.\n";
     return 0;
 }

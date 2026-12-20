@@ -344,11 +344,19 @@ public static partial class CpuParticleCompilation
                         }
                         WriteTopologyRule(source_, route);
                     }
+                    else if (set.BrokenOf >= 0)
+                    {
+                        // 14 Broken links of a constrained Point Set (#193): u32 its index, u8 the columns of PointA and PointB.
+                        source_.Write((byte)14);
+                        source_.Write((uint)set.BrokenOf);
+                        source_.Write((byte)set.EndColumns.A);
+                        source_.Write((byte)set.EndColumns.B);
+                    }
                     else if (set.ParticleSystem is { } name)
                     {
                         // 1 CPU Particle Points (the system's id), 9 GPU Particle Points (#140: u32 points, u8 flags; #175 also
                         // GPU Event Points: the program publishes them from its Events buffer), 11 #152 Event Points (u8 event
-                        // kinds, the system's id).
+                        // kinds, the system's id; for broken links, #193, also u8 the columns of PointA and PointB).
                         var source = Services.Gpu.GpuPointSetSources.ParticleSource(scope, name, set.Name);
                         if (Services.Gpu.GpuPointSetSources.IsGpuSystem(source))
                         {
@@ -368,6 +376,11 @@ public static partial class CpuParticleCompilation
                             }
                             else source_.Write((byte)1);
                             GuidId(source_, source.Id);
+                            if (set.Events == PointSetTable.BrokenEvents)
+                            {
+                                source_.Write((byte)set.EndColumns.A);
+                                source_.Write((byte)set.EndColumns.B);
+                            }
                         }
                     }
                     else

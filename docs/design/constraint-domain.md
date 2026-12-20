@@ -192,7 +192,8 @@ then an ordinary Event Points reader.
 **Decided (2026-12-20, follows from §2) - what one event point carries** (was choice 2). Position = the middle of the
 link; Normal = the direction from the end with the lower id to the other; Color = the mean of both ends; UV0 = (how far it
 was stretched, as Tension; a random number); UV1 = (rest length; 0). The two point ids are Float attributes `PointA` and
-`PointB`: the point's place in its strip for a Point Set, the spawn number for a particle (exact up to 16,777,216).
+`PointB`: the point's index in the Point Set (what Point Set Sample's Index takes; a place in a strip would not name
+one point), the spawn number for a particle (exact up to 16,777,216).
 
 **Choice 3 - the line that is drawn over a broken link.** Decided: (a). Today the topology does not know of the break: a snapped
 rope's ribbon still spans the gap.
@@ -207,7 +208,7 @@ rope's ribbon still spans the gap.
 | Order of events | By id pair, not by the iteration that found them: the same on every platform. |
 | CPU | `ConstraintCore` records the pairs of this step; the event recorder writes them. Nothing runs when no card asks. |
 | GPU | Second landing. The end with the lower id owns the link and writes the event into the system's event buffer, which grows by 8 events a particle when the card asks for links. Event Spawn (#212) stays not combinable with Constraints. |
-| Limit | 4096 events a system or Point Set a frame, as today; later ones are dropped and counted. |
+| Limit | 4096 events a system or Point Set a frame, as today; the ones later in that order are dropped and counted. |
 | Errors | Broken links on a source without a Constraint, or with Break Stretch 0: compile error naming both cards. |
 | Engines | CPU: none (Core). GPU: the buffer size and one more binding in each engine. |
 | Tests | Native: one event a link, order, cap, reuse; CPU against GPU on one rope. .NET: card, errors, unchanged bytes when unused. Three engines: the GPU rope that breaks. |
@@ -366,6 +367,10 @@ writes 1 to a declared RestScale that the author does not write, as for InvMass;
 - 2026-12-20: a negative `RestScale` counts as 0 on GPU particles too (it counted as 1); CPU particles have the pin
   since the same day (§12); `liberafx_constraint_parity_tests` compares the CPU Constraint Solver with the GPU kernels.
   `liberafx_point_set_reuse_tests`: Particle Points, Event Points and a GPU source's CPU copy in a pool's second life.
+- 2026-12-20: Broken links on the CPU (§11.1). `ConstraintCore` lists the links a step broke by id pair
+  (`recordBreaks`); a particle system records them as event kind 4 (table kind 11 and the two user columns), a
+  constrained Point Set hands them to table kind 14 (`u32` its index, the two columns). Tests
+  `liberafx_constrained_points_tests`, `--constraints`, `--constrain-points`. Not yet: GPU, the torn ribbon.
 - 2026-12-20: the triangle (§11.3). `RootFlow.Constraints` lists the Constrain Points cards with their side; the tile counts
   them, and Edit opens the Attribute Graph on the card, or a list of Point Sets. The Field arrow stays faint until Constrain
   Points reads a Field (choice 4), and World stays at 0 until it takes shared points. Test `--local-topology`.

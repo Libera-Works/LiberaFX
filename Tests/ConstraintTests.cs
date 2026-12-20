@@ -25,6 +25,7 @@ public static class ConstraintTests
         VerifyChannelLayout();
         VerifyCompileErrors();
         VerifyRuntime();
+        VerifyBrokenLinks();
         Console.WriteLine("Constraint Solver checks passed.");
     }
 
@@ -231,13 +232,92 @@ public static class ConstraintTests
             return result;
         }
 
+        /// <summary>Steps the graph at 60 FPS; each frame's points of Point Set `set` (12 floats: position, normal, color, UV0).</summary>
+        public List<float[]> Points(GraphSnapshot graph, uint set, int frames)
+        {
+            var advance = Export<Advance>("libera_spawnable_host_advance");
+            var freeze = Export<Freeze>("libera_spawnable_host_point_set_freeze");
+            var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+            Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host), "create");
+            var result = new List<float[]>();
+            try
+            {
+                for (var frame = 0; frame <= frames; frame++)
+                {
+                    Check(advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0), "advance " + frame);
+                    _ = freeze(host, set, null, 0, out var floats, null, 0, out _, out _);
+                    var points = new float[floats];
+                    Check(freeze(host, set, points, floats, out _, null, 0, out _, out _), "freeze");
+                    result.Add(points);
+                }
+            }
+            finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
+            return result;
+        }
+
         public void Dispose() => NativeLibrary.Free(_library);
         private static void Check(int status, string step = "") => Require(status == 0, $"Native CPU particle operation {step} failed: {status}");
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Freeze(ulong host, uint index, float[]? points, ulong capacity, out ulong floats, uint[]? indices, ulong indexCapacity, out ulong count, out uint primitive);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
+    }
+
+    // #193 (constraint-domain.md §11.1): Event Points of a system's broken links. The rope whose particles fly apart
+    // snaps its links; each is one point, in the middle of its ends, along the link.
+    private static void VerifyBrokenLinks()
+    {
+        var snapping = Rope(breakStretch: 1.5, spread: 24);
+        var graph = WithEvents(snapping, SystemName(snapping), PointSetTable.BrokenEventsValue);
+        var table = PointSetTable.Extract(graph);
+        var set = table.Find("Snaps")!;
+        Require(set is { Events: PointSetTable.BrokenEvents, BrokenOf: -1 } && set.ParticleSystem == SystemName(snapping) &&
+                table.ColumnAttribute("PointA", "test") == PointAttributeColumns.FirstColumn + set.EndColumns.A &&
+                table.ColumnAttribute("PointB", "test") == PointAttributeColumns.FirstColumn + set.EndColumns.B && set.EndColumns.A != set.EndColumns.B,
+            "The Event Points read the rope's broken links and give PointA and PointB.");
+
+        using var native = new Native();
+        var frames = native.Points(graph, (uint)table.IndexOf("Snaps"), 30);
+        var links = new HashSet<int>();
+        foreach (var points in frames)
+            for (var at = 0; at < points.Length; at += 12)
+            {
+                Require(Math.Abs(Math.Sqrt(points[at + 3] * points[at + 3] + points[at + 4] * points[at + 4]) - 1) < 1e-5 && points[at + 3] > 0 && points[at + 5] == 0,
+                    $"The normal is the link's direction, from its first particle to its second ({points[at + 3]}, {points[at + 4]}, {points[at + 5]}).");
+                Require(points[at + 10] > .5f && points[at + 11] is >= 0 and < 1, $"UV0 is the stretch past Break Stretch and a random number ({points[at + 10]}, {points[at + 11]}).");
+                Require(links.Add((int)Math.Round(points[at + 11] * 1e6)), "One event a link (the random number is the link's).");
+            }
+        Require(links.Count is > 0 and < RopeParticles, $"The rope's links break, each once ({links.Count}).");
+        var again = native.Points(graph, (uint)table.IndexOf("Snaps"), 30);
+        Require(frames.Zip(again).All(pair => pair.First.SequenceEqual(pair.Second)), "Two runs give the same events.");
+        // Listening does not move the particles.
+        var alone = native.Run(snapping, 30)[^1];
+        var heard = native.Run(graph, 30)[^1];
+        Require(alone.All(item => item.Value.SequenceEqual(heard[item.Key])), "The rope breaks the same with and without the Event Points.");
+        // The deaths of a rope that does not die: the old kinds do not hold broken links.
+        var deaths = WithEvents(snapping, SystemName(snapping), "all");
+        Require(native.Points(deaths, (uint)PointSetTable.Extract(deaths).IndexOf("Snaps"), 30).All(points => points.Length == 0), "Deaths and Emit Event hold no broken link.");
+
+        Reject(WithEvents(Rope(), SystemName(Rope()), PointSetTable.BrokenEventsValue), "never breaks a link");
+        Reject(WithEvents(snapping, "", PointSetTable.BrokenEventsValue), "choose the particle system or the Point Set");
+        Reject(WithEvents(snapping, "Nowhere", PointSetTable.BrokenEventsValue), "not a particle system or a Point Set of this effect");
+        Reject(WithEvents(snapping, "Snaps", PointSetTable.BrokenEventsValue), "has no Constraint");
+        var plain = CpuParticleCompilationTests.Fixture();
+        Reject(WithEvents(plain, SystemName(plain), PointSetTable.BrokenEventsValue), "has no Constraint");
+    }
+
+    private static string SystemName(GraphSnapshot graph) => graph.Nodes.First(node => CpuParticleSchema.IsContainer(node.Kind)).Name;
+
+    private static GraphSnapshot WithEvents(GraphSnapshot graph, string source, string kind)
+    {
+        var events = Node(PointSetTable.EventsKind, ("system", "string", source), ("events", "string", kind));
+        var output = Node(PointSetTable.OutputKind, ("name", "string", "Snaps"));
+        var definition = GraphNodeDefinition.Find(GraphLayers.AttributeKind)!;
+        var layer = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+            ChildGraph: new GraphSnapshot([events, output], [new(events.Id, output.Id, "model", "points")]));
+        return graph with { Nodes = [.. graph.Nodes, layer] };
     }
 
     // ---- graphs ----
