@@ -325,7 +325,8 @@ void CheckPixels(FAutomationTestBase& test, const FShown& shown, EShow show, dou
             first = FString::Printf(TEXT("pixel %d, %d shows %s, expected %s"), index % kLbSize, index / kLbSize, *value.ToString(), *expected.ToString());
     }
     test.AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d wrong, %d different values"), name, lit, wrong, distinct.Num()));
-    test.TestTrue(*FString::Printf(TEXT("%s: the particles are drawn (%d pixels)"), name, lit), lit > 300);
+    test.TestTrue(*FString::Printf(TEXT("%s: the particles are drawn (%d pixels)"), name, lit),
+        lit > (FString(name).Contains(TEXT("metaball")) ? 150 : 300)); // a metaball is one small shape per effect
     test.TestEqual(*FString::Printf(TEXT("%s: every pixel shows its particle's values (%s)"), name, *first), wrong, 0);
     if (show == EShow::Glow || show == EShow::GlowInVertexStage)
         test.TestTrue(*FString::Printf(TEXT("%s: %d particles show values of their own"), name, distinct.Num()), distinct.Num() >= kLbEffects * 2);
@@ -458,7 +459,8 @@ bool FLiberaParticleColorPixelTest::RunTest(const FString&)
     if (!Fixtures(*this, directory)) return true;
     const auto unused = TStrongObjectPtr<UMaterial>(NewMaterial());
     const TPair<const TCHAR*, const TCHAR*> cases[]{{TEXT("cpu-sprite"), nullptr}, {TEXT("cpu-sprite"), TEXT("Libera.CpuSprites.Gpu")},
-        {TEXT("cpu-model"), nullptr}, {TEXT("gpu-sprite"), nullptr}, {TEXT("gpu-model"), nullptr}};
+        {TEXT("cpu-model"), nullptr}, {TEXT("gpu-sprite"), nullptr}, {TEXT("gpu-model"), nullptr},
+        {TEXT("cpu-metaball"), nullptr}, {TEXT("gpu-metaball"), nullptr}}; // #337
     for (const auto& item : cases)
     {
         auto* cvar = item.Value ? IConsoleManager::Get().FindConsoleVariable(item.Value) : nullptr;

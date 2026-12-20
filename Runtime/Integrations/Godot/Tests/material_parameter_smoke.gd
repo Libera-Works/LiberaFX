@@ -116,7 +116,7 @@ func run() -> void:
 				hook("_test_set_cpu_sprites_on_gpu", false)
 				await sheet_defaults(renderer, " (CPU instances)")
 				hook("_test_set_cpu_sprites_on_gpu", true)
-	for renderer in ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"]:
+	for renderer in ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model", "cpu-metaball", "gpu-metaball"]:
 		if compatibility and renderer.begins_with("gpu"):
 			continue
 		await particle_color(renderer, "")
@@ -265,7 +265,8 @@ func particle_color(renderer: String, how: String) -> void:
 			if shown.g < 0.9 or shown.b < 0.9:
 				other += 1
 	print("OBS %s: %d lit pixels, %d not white" % [what, lit, other])
-	check(lit > 400, "%s draws (%d pixels)" % [what, lit])
+	# A metaball is one shape per effect, half as many pixels.
+	check(lit > (200 if what.contains("metaball") else 400), "%s draws (%d pixels)" % [what, lit])
 	check(other == 0, "%s: Particle Color is the colour after the Render Graph (%d of %d pixels are not)" % [what, other, lit])
 	await finish(players)
 

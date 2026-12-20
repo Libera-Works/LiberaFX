@@ -78,6 +78,9 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "Particle Color, CPU sprite, CPU path", package = "color-cpu-sprite", shader = "Sprite", gpuChain = false, color = true },
             new Case { name = "Particle Color, GPU sprite", package = "color-gpu-sprite", shader = "Sprite", color = true },
             new Case { name = "Particle Color, GPU model", package = "color-gpu-model", shader = "Instances", color = true },
+            new Case { name = "Particle Color, CPU model", package = "color-cpu-model", shader = "Mesh", route = "cpu", color = true },
+            new Case { name = "Particle Color, CPU metaball", package = "color-cpu-metaball", shader = "Mesh", color = true },
+            new Case { name = "Particle Color, GPU metaball", package = "color-gpu-metaball", shader = "Mesh", color = true },
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
@@ -472,7 +475,8 @@ ENDCG } } }
                 first ??= "at " + at.ToString("F2") + " " + color.ToString("F3");
             }
             report += item.name + ", mode " + mode + ": " + lit + " pixels, " + values.Count + " values, " + wrong + " wrong " + first + "\n";
-            Check(lit > 4 * 2 * 100 && columns.Count >= 4, item.name + ", mode " + mode + ": the four effects draw (" + lit + " pixels, " + columns.Count + " columns)");
+            var shapes = item.name.EndsWith("metaball", StringComparison.Ordinal) ? 1 : 2; // a metaball joins its effect's particles
+            Check(lit > 4 * shapes * 100 && columns.Count >= 4, item.name + ", mode " + mode + ": the four effects draw (" + lit + " pixels, " + columns.Count + " columns)");
             Check(wrong == 0, item.name + ", mode " + mode + ": " + wrong + " of " + lit + " pixels show other values, the first " + first);
             if (!item.plain && !item.color && (mode == 0 && item.shader != "Gone" || mode == 1 && !item.glowOnly))
                 Check(values.Count >= 8, item.name + ", mode " + mode + ": particles show their own values (" + values.Count + ")");

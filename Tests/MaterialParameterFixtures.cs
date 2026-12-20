@@ -22,6 +22,7 @@ namespace LiberaFx.Tests;
 //   color-{cpu,gpu}-{sprite,model}.lfxp        a Procedural Material whose colour is its Particle Color, on red particles that
 //                                              the Render Graph draws white: white where the node gives the draw's colour after
 //                                              the Render Graph (the rule), red where it gives the particle's own
+//   color-{cpu,gpu}-metaball.lfxp              the same on a surface (#337)
 //   metaball.lfxp                              a GPU metaball with an Engine Material: a renderer that cannot pass parameters
 //   project.lfxsettings                        the project's list: Heat 32 (nothing passes it: an instance holds its default
 //                                              (0.25, 0.5, 0.75, 1)), Glow 36, Rim 40 with the default (0.5, 1, 0, 1)
@@ -65,7 +66,7 @@ internal static class MaterialParameterFixtures
         foreach (var renderer in new[] { "cpu-model", "gpu-model" })
             File.WriteAllBytes(Path.Combine(directory, $"glow-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(With(Project, () => SpawnableGroupPackage.Compile(Graph(renderer, "studio.params/Glow")))));
-        foreach (var renderer in Renderers)
+        foreach (var renderer in Renderers.Concat(["cpu-metaball", "gpu-metaball"]))
             File.WriteAllBytes(Path.Combine(directory, $"color-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleColorGraph(renderer))));
         File.WriteAllBytes(Path.Combine(directory, "metaball.lfxp"), EffectBinary.Compile(MetaballRendererTests.GpuEngineMaterialSample()));
@@ -108,8 +109,9 @@ internal static class MaterialParameterFixtures
     private static GraphSnapshot ParticleColorGraph(string renderer)
     {
         var model = renderer.EndsWith("model", StringComparison.Ordinal);
+        var metaball = renderer.EndsWith("metaball", StringComparison.Ordinal);
         var (system, materialPin, modelPin) = renderer.StartsWith("gpu", StringComparison.Ordinal)
-            ? Gpu(model, "", red: 1) : Cpu(model, "", red: 1);
+            ? Gpu(model, "", red: 1, metaball) : Cpu(model, "", red: 1, metaball);
         Func<GraphNodeKind, bool> card = renderer.StartsWith("gpu", StringComparison.Ordinal) ? GpuRenderGraph.IsRenderer : CpuParticleSchema.IsRenderer;
         system = Changed(system, card, White);
         var material = Node("ProceduralMaterial", Parameter("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(
@@ -168,7 +170,7 @@ internal static class MaterialParameterFixtures
         };
     }
 
-    private static (GraphNodeSnapshot System, string Material, string? Model) Gpu(bool model, string names, int red = 0)
+    private static (GraphNodeSnapshot System, string Material, string? Model) Gpu(bool model, string names, int red = 0, bool metaball = false)
     {
         var program = new GpuEditorState().Program;
         var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
@@ -191,7 +193,7 @@ internal static class MaterialParameterFixtures
                 ]
             }
         };
-        state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: model ? GpuSpriteRenderer.Model : GpuSpriteRenderer.Sprite);
+        state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: metaball ? GpuSpriteRenderer.Metaball : model ? GpuSpriteRenderer.Model : GpuSpriteRenderer.Sprite);
         var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
         var id = Guid.NewGuid();
         var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "Parameters", 0, 0, definition.PortType, definition.PortCategory,
@@ -202,7 +204,7 @@ internal static class MaterialParameterFixtures
         return (Changed(gpu, GpuRenderGraph.IsRenderer, node => Parameterized(node, names)), materialPin, modelPin);
     }
 
-    private static (GraphNodeSnapshot System, string Material, string? Model) Cpu(bool model, string names, int red = 0)
+    private static (GraphNodeSnapshot System, string Material, string? Model) Cpu(bool model, string names, int red = 0, bool metaball = false)
     {
         var child = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind);
         var input = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial");
@@ -217,6 +219,11 @@ internal static class MaterialParameterFixtures
                 Nodes = [.. child.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) is "CpuParticleSpawn" or "CpuParticleUpdate"), .. card.Nodes],
                 Connections = card.Connections
             };
+        }
+        if (metaball)
+        {
+            var kind = Definition("CpuParticleMetaballRenderer").Kind;
+            child = child with { Nodes = [.. child.Nodes.Select(node => CpuParticleSchema.IsRenderer(node.Kind) ? node with { Kind = kind, ChildGraph = null } : node)] };
         }
         var system = Node("CpuParticle", Parameter("rate", "float", 1d), Parameter("burst", "int", 0), Parameter("capacity", "int", 8)) with
         {

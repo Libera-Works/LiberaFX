@@ -177,6 +177,14 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
             mask->Input.Connect(0, uv1); expressions.AddExpression(mask);
             addInput(TEXT("ParticleIndex"), mask);
         }
+        if (!sprite && !hasParticleValues)
+        {
+            // #337: a surface without particles (metaballs) has one particle value, the colour the draw has after its Render
+            // Graph, which its vertices carry. The vertex colour's output 4 is its alpha.
+            auto* surfaceColor = NewObject<UMaterialExpressionAppendVector>(material);
+            surfaceColor->A.Connect(0, color); surfaceColor->B.Connect(4, color); expressions.AddExpression(surfaceColor);
+            addInput(TEXT("SurfaceColor"), surfaceColor);
+        }
         auto scalarInput = [&](const TCHAR* inputName, const TCHAR* parameter)
         {
             auto* expression = NewObject<UMaterialExpressionScalarParameter>(material); expression->ParameterName = FName(parameter);
@@ -233,6 +241,11 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
                 // registers (including registers used by UE's hit-proxy pass).
                 const auto texel = block == 0 ? 1 : block == 1 ? 0 : block;
                 evaluator->Code += FString::Printf(TEXT("particle.%s=ParticleValues.Load(int3((((uint)(ParticleIndex+0.5))%%256u)*6u+%du,((uint)(ParticleIndex+0.5))/256u,0));"), fields[block], texel);
+                continue;
+            }
+            if (block == 0)
+            {
+                evaluator->Code += TEXT("particle.color=SurfaceColor;");
                 continue;
             }
             evaluator->Code += FString::Printf(TEXT("particle.%s=float4("), fields[block]);

@@ -48,7 +48,8 @@ Shader "Libera/Procedural"
             half4 frag(Pixel input) : SV_Target
             {
                 ParticleMaterialValues particle;
-                particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.color=input.color; // the colour this draw has after its Render Graph (#337)
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 particle.view=LiberaSceneView(input.position,input.view);
                 particle.lodFade=_LiberaLodFade;
@@ -91,7 +92,8 @@ Shader "Libera/Procedural"
             half4 frag(Pixel input) : SV_Target
             {
                 ParticleMaterialValues particle;
-                particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.color=input.color; // the colour this draw has after its Render Graph (#337)
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 // HDRP is not a supported target (soft-particles.md): no scene depth, nothing fades.
                 particle.view=float4(65504.0,65504.0,0,0);
@@ -131,7 +133,8 @@ Shader "Libera/Procedural"
             half4 frag(Pixel input) : SV_Target
             {
                 ParticleMaterialValues particle;
-                particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.color=input.color; // the colour this draw has after its Render Graph (#337)
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 particle.view=LiberaSceneView(input.position,input.view);
                 particle.lodFade=_LiberaLodFade;

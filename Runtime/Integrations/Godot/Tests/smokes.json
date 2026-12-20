@@ -1956,6 +1956,14 @@
           "to": "color-gpu-model.lfxp"
         },
         {
+          "from": "material-parameters/color-cpu-metaball.lfxp",
+          "to": "color-cpu-metaball.lfxp"
+        },
+        {
+          "from": "material-parameters/color-gpu-metaball.lfxp",
+          "to": "color-gpu-metaball.lfxp"
+        },
+        {
           "from": "material-parameters/glow-cpu-model.lfxp",
           "to": "glow-cpu-model.lfxp"
         },
