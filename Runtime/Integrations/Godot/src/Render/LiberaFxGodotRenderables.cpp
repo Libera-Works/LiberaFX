@@ -246,6 +246,7 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     if (!draw.proceduralModel.empty())
     {
         if (first) out.spriteMaterial = first->spriteMaterial;
+        out.parameters = material_parameters::make(!draw.materialParameters.empty(), false, draw.materialParameters); // #337
         return makeCpuBatch(parent, {}, out);
     }
     auto found = meshBindings_.find(draw.modelDraw.assetIdentity);

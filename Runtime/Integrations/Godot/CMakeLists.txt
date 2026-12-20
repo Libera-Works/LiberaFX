@@ -171,6 +171,21 @@ inline constexpr auto include = R\"LIBERA(
     "${LIBERAFX_SPRITE_INCLUDE_TEXT})LIBERA\";
 }
 ")
+# The material parameter include (shaders/params/parameters.gdshaderinc): the built-in Procedural Model shader reads its
+# particle values through it (#337).
+set(LIBERAFX_PARAMETER_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/params/parameters.gdshaderinc")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LIBERAFX_PARAMETER_INCLUDE}")
+file(READ "${LIBERAFX_PARAMETER_INCLUDE}" LIBERAFX_PARAMETER_INCLUDE_TEXT)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaParameterInclude.h"
+    "// Generated from shaders/params/parameters.gdshaderinc by CMake. DO NOT EDIT.
+#pragma once
+"
+    "namespace liberafx::godot_adapter::parameter_include {
+inline constexpr auto include = R\"LIBERA(
+"
+    "${LIBERAFX_PARAMETER_INCLUDE_TEXT})LIBERA\";
+}
+")
 # The GPU metaball include ships the same way (shaders/libera_metaball.gdshaderinc): user Engine Materials
 # of a GPU Metaball Renderer include it, and the built-in GPU metaball shaders embed its text.
 set(LIBERAFX_METABALL_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/libera_metaball.gdshaderinc")

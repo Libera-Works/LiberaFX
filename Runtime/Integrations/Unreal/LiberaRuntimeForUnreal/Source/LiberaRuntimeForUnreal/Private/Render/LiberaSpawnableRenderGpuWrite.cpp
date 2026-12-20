@@ -85,6 +85,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuProceduralModel(FInstance& ins
     auto* material = instance.GpuSpriteMaterials[index].IsValid() ? instance.GpuSpriteMaterials[index].Get()
         : MakeSpriteMaterial(model.Sprite);
     if (!runtime || !material) return Fail(TEXT("Could not create a GPU Procedural Model material."));
+    material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(model.Sprite.Parameters));
     auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
     auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
     primitive->Placement = InstancePlacement(model.Placement, instance);

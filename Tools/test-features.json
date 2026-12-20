@@ -4030,6 +4030,7 @@
         "Runtime/Integrations/Unity/Runtime/Procedural/**",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaProcedural*",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaPixelProgram.hlsl",
+        "Runtime/Integrations/Unity/Runtime/Resources/LiberaModelParticle.hlsl",
         "Tests/ProceduralResourceTests.cs",
         "Tests/ProceduralTexturePreviewTests.cs",
         "Tests/ProceduralProgramBytesTests.cs",
@@ -4125,6 +4126,7 @@
       "summary": "#300: a Sprite or Model Renderer's Render Output passes LIBERA FX's and the project's named material parameters with each instance (channels 16 and up), on the CPU and GPU paths, so engine materials read them and draws still merge. Shader files, the Libera Parameter nodes and the gpu-instance-parameters kernel.",
       "paths": [
         "Models/Graph/MaterialParameterPins.cs",
+        "Models/Graph/ModelParticleValues.cs",
         "Models/Graph/MaterialParameters.cs",
         "Runtime/Shared/MaterialParameters/**",
         "Runtime/Shared/Shaders/GpuInstanceParameters/**",

@@ -23,6 +23,8 @@ namespace LiberaFx.Tests;
 //                                              the Render Graph draws white: white where the node gives the draw's colour after
 //                                              the Render Graph (the rule), red where it gives the particle's own
 //   color-{cpu,gpu}-metaball.lfxp              the same on a surface (#337)
+//   values-{cpu,gpu}-{sprite,model}.lfxp       a Procedural Material that shows (normalized age, random, a link to Custom 0 = 0.5) of its
+//                                              particle; the normalized age is the height over the effect / 4 (#337)
 //   metaball.lfxp                              a GPU metaball with an Engine Material: a renderer that cannot pass parameters
 //   project.lfxsettings                        the project's list: Heat 32 (nothing passes it: an instance holds its default
 //                                              (0.25, 0.5, 0.75, 1)), Glow 36, Rim 40 with the default (0.5, 1, 0, 1)
@@ -69,6 +71,9 @@ internal static class MaterialParameterFixtures
         foreach (var renderer in Renderers.Concat(["cpu-metaball", "gpu-metaball"]))
             File.WriteAllBytes(Path.Combine(directory, $"color-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleColorGraph(renderer))));
+        foreach (var renderer in Renderers)
+            File.WriteAllBytes(Path.Combine(directory, $"values-{renderer}.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ValuesGraph(renderer))));
         File.WriteAllBytes(Path.Combine(directory, "metaball.lfxp"), EffectBinary.Compile(MetaballRendererTests.GpuEngineMaterialSample()));
         Console.WriteLine($"Material parameter fixtures written to {directory}.");
     }
@@ -106,16 +111,44 @@ internal static class MaterialParameterFixtures
         return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
     }
 
-    private static GraphSnapshot ParticleColorGraph(string renderer)
+    private static GraphSnapshot ParticleColorGraph(string renderer) => RendererGraph(renderer,
+        new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(37, 0)], OutputRegister = 1 });
+
+    private static GraphSnapshot ValuesGraph(string renderer)
+    {
+        var recipe = ParticleValues();
+        return RendererGraph(renderer, recipe, Link(recipe, "Custom", 0));
+    }
+
+    private static Func<GraphNodeSnapshot, GraphNodeSnapshot> Link(ProceduralRecipe recipe, string attribute, int slot) => node => node with
+    {
+        Parameters = [.. node.Parameters ?? [], new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null,
+            [new(recipe.Operations.Single(op => op.Kind == 38).Id, attribute, slot)]))]
+    };
+
+    /// <summary>(normalized age, random, the material's parameter, 1).</summary>
+    private static ProceduralRecipe ParticleValues()
+    {
+        var compose = ProceduralResourceSchema.CreatePixel(42, 1);
+        compose.Values[0] = 3;
+        compose.Values[1] = 4;
+        return new ProceduralRecipe
+        {
+            Operations = [ProceduralResourceSchema.CreatePixel(33, 0), ProceduralResourceSchema.CreatePixel(36, 0),
+                ProceduralResourceSchema.CreatePixel(38, 0), ProceduralResourceSchema.CreatePixel(1, 0), compose with { InputB = 2 }],
+            OutputRegister = 5
+        };
+    }
+
+    internal static GraphSnapshot RendererGraph(string renderer, ProceduralRecipe recipe, Func<GraphNodeSnapshot, GraphNodeSnapshot>? card = null)
     {
         var model = renderer.EndsWith("model", StringComparison.Ordinal);
         var metaball = renderer.EndsWith("metaball", StringComparison.Ordinal);
         var (system, materialPin, modelPin) = renderer.StartsWith("gpu", StringComparison.Ordinal)
             ? Gpu(model, "", red: 1, metaball) : Cpu(model, "", red: 1, metaball);
-        Func<GraphNodeKind, bool> card = renderer.StartsWith("gpu", StringComparison.Ordinal) ? GpuRenderGraph.IsRenderer : CpuParticleSchema.IsRenderer;
-        system = Changed(system, card, White);
-        var material = ProceduralGraph.WithRecipe(Node("ProceduralMaterial"),
-            new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(37, 0)], OutputRegister = 1 });
+        Func<GraphNodeKind, bool> which = renderer.StartsWith("gpu", StringComparison.Ordinal) ? GpuRenderGraph.IsRenderer : CpuParticleSchema.IsRenderer;
+        system = Changed(system, which, node => card is null ? White(node) : card(White(node)));
+        var material = ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), recipe);
         var owner = Node("OwnerMatrix");
         var nodes = new List<GraphNodeSnapshot> { owner, material, system };
         var edges = new List<GraphConnectionSnapshot> { new(owner.Id, system.Id, "drawMatrix", "value"), new(material.Id, system.Id, materialPin, "value") };
@@ -188,6 +221,7 @@ internal static class MaterialParameterFixtures
                         @Lifetime = 4;
                         @Size = float2(0.4, 0.4);
                         @Color = float4({red}, 0, 0, 1);
+                        @Custom0 = 0.5;
                         """, "spawn", KernelStage.Spawn),
                     GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update)
                 ]
@@ -245,11 +279,13 @@ internal static class MaterialParameterFixtures
             ("velocity", Node("FloatX3", Parameter("value", "vector3", new double[] { 0, 1, 0 }))),
             ("life", Node("Float", Parameter("value", "float", 4d))),
             ("size", Node("FloatX2", Parameter("value", "vector2", new double[] { 0.4, 0.4 }))),
-            ("color", Node("Color", Parameter("value", "color", new double[] { red, 0, 0, 1 })))
+            ("color", Node("Color", Parameter("value", "color", new double[] { red, 0, 0, 1 }))),
+            ("custom0", Node("Float", Parameter("value", "float", 0.5)))
         ];
         return stage with
         {
-            Nodes = [.. stage.Nodes, .. values.Select(item => item.Node)],
+            Nodes = [.. stage.Nodes.Select(node => node.Id != output.Id ? node : node with
+                { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != "customCount"), Parameter("customCount", "int", 1)] }), .. values.Select(item => item.Node)],
             Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != output.Id || values.All(item => item.Pin != edge.TargetPortId)),
                 .. values.Select(item => new GraphConnectionSnapshot(item.Node.Id, output.Id, item.Pin, null))]
         };
@@ -293,6 +329,7 @@ internal static class MaterialParameterFixtures
             Require(!Entry(renderer, false).TryGetProperty("materialParameters", out _), renderer + ": nothing is written without parameters");
         }
         ShippedFiles();
+        ModelValues();
         // Refusals name the parameter.
         Refused(MaterialParameterList.Current with { Owner = "other" }, "cpu-sprite", "studio.params/Glow");
         Refused(Project.Retire("Glow"), "gpu-model", "studio.params/Glow");
@@ -306,6 +343,33 @@ internal static class MaterialParameterFixtures
         Require(RenderGraphSchema.Effective(GraphNodeDefinition.Find(output.Kind)!, output.Parameters).InputPorts.Any(port => port.Id == "param_Gone"),
             "an unknown name keeps its pin");
         Require(LiberaMaterialParameters.Items.Select(item => item.Channel).SequenceEqual([0, 4, 8, 12, 16]), "LIBERA FX's own list is channels 0-19");
+    }
+
+    // #337: a Model Renderer passes what its Procedural Material reads of a particle, and nothing else.
+    private static void ModelValues()
+    {
+        JsonElement? Passed(string renderer, GraphSnapshot graph)
+        {
+            var package = SpawnableGroupPackage.Compile(graph);
+            var entry = renderer.StartsWith("gpu", StringComparison.Ordinal)
+                ? JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0]
+                : JsonDocument.Parse(Encoding.UTF8.GetString(package.RootRenderConfiguration)).RootElement.GetProperty("cpuParticles")[0];
+            return entry.TryGetProperty("materialParameters", out var list) ? list : null;
+        }
+        static string Names(JsonElement? list) => list is null ? "" : string.Join(",", list.Value.EnumerateArray()
+            .Where(item => item.TryGetProperty("offset", out _)).Select(item => item.GetProperty("name").GetString()!["libera.params/".Length..]));
+        var color = new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(37, 0)], OutputRegister = 1 };
+        var link = new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(38, 0)], OutputRegister = 1 };
+        foreach (var side in new[] { "cpu", "gpu" })
+        {
+            string Of(GraphSnapshot graph) => Names(Passed(side + "-model", graph));
+            Require(Of(ValuesGraph(side + "-model")) == "FlipbookCurrent,ParticleTime", side + " model passes its time and custom lanes: " + Of(ValuesGraph(side + "-model")));
+            Require(Passed(side + "-model", RendererGraph(side + "-model", color)) is null, side + " model passes nothing for a material that reads the colour only");
+            Require(Passed(side + "-model", RendererGraph(side + "-model", link)) is null, side + " model: a parameter without a link is zero");
+            Require(Passed(side + "-sprite", ValuesGraph(side + "-sprite")) is null, side + " sprite has the values without parameters");
+            Require(Of(RendererGraph(side + "-model", link, Link(link, "Age", 0))) == "ParticleTime", side + " model: a link to Age");
+            Require(Of(RendererGraph(side + "-model", link, Link(link, "Custom", 0))) == "FlipbookCurrent", side + " model: a link to Custom 0");
+        }
     }
 
     // The plugins' own files are what the generator writes (LiberaFxConverter parameters --libera).

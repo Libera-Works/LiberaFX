@@ -55,6 +55,7 @@
     <Compile Include="..\..\Models\Graph\SharedPointNames.cs" Link="Models\SharedPointNames.cs" />
     <Compile Include="..\..\Models\Graph\ProjectOwner.cs" Link="Models\ProjectOwner.cs" />
     <Compile Include="..\..\Models\Graph\MaterialParameters.cs" Link="Models\MaterialParameters.cs" />
+    <Compile Include="..\..\Models\Graph\ModelParticleValues.cs" Link="Models\ModelParticleValues.cs" />
     <Compile Include="..\..\Models\Graph\MaterialParameterPins.cs" Link="Models\MaterialParameterPins.cs" />
     <Compile Include="..\..\Services\Materials\MaterialParameterFiles.cs" Link="Services\MaterialParameterFiles.cs" />
     <Compile Include="..\..\Services\Materials\MaterialParameterFiles.Unreal.cs" Link="Services\MaterialParameterFiles.Unreal.cs" />

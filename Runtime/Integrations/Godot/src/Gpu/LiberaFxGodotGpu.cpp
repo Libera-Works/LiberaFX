@@ -162,9 +162,10 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                 // Procedural Material or white, times the Render Graph colour (INSTANCE_CUSTOM).
                 auto material = godot::Ref<godot::ShaderMaterial>{};
                 material.instantiate();
-                material->set_shader(sprites::proceduralModelShader(false, true));
+                material->set_shader(sprites::proceduralModelShader(false, true, false, !emitter.materialParameters.empty()));
                 resourceOwner.material = material;
                 node->set_material_override(material);
+                resourceOwner.parameters = attachParameters(emitter, !emitter.materialParameters.empty(), node->get_instance()); // #337
             }
             else
                 resourceOwner.parameters = attachParameters(emitter,
@@ -466,7 +467,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
                 emitter.instanceId, emitter.proceduralMaterial, blend, doubleSided, &lodFade))
         {
             const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend == 1, doubleSided, lodFade)
-                : emitter.model ? sprites::proceduralModelShader(blend == 1, doubleSided, lodFade)
+                : emitter.model ? sprites::proceduralModelShader(blend == 1, doubleSided, lodFade, !emitter.materialParameters.empty())
                 : makeSpriteProceduralShader(blend == 1, lodFade);
             if (emitter.material->get_shader() != shader) emitter.material->set_shader(shader);
         }

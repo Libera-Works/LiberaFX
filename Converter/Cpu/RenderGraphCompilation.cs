@@ -115,6 +115,14 @@ public static class RenderGraphCompilation
             {
                 return existing;
             }
+            if (attribute.StartsWith(ModelParticleValues.CustomPrefix, StringComparison.Ordinal)) // #337
+            {
+                var read = Id($"LiberaFx.render.particle:{renderer.Id:D}:{attribute}");
+                nodes.Add(Value(read, "Float", $"Render Particle: {attribute}", x, y));
+                inputs.Add(new(read, RenderGraphInputSource.ParticleCustom, 1, int.Parse(attribute.AsSpan(ModelParticleValues.CustomPrefix.Length))));
+                particleValues.Add(attribute, read);
+                return read;
+            }
             var type = RenderGraphContract.ParticleAttributeType(attribute)
                 ?? throw new InvalidDataException($"Unknown Render Particle attribute '{attribute}'.");
             // #128: only ribbon hosts know a point's strip direction.
@@ -212,7 +220,8 @@ public static class RenderGraphCompilation
                 var composed = Id($"LiberaFx.render.lanes:{renderer.Id:D}:{slot.Id}");
                 nodes.Add(new GraphNodeSnapshot(composed, compose.Kind, compose.Name, output.X - 100, output.Y, compose.PortType, compose.PortCategory));
                 for (var lane = 0; lane < lanes.Count; lane++)
-                    edges.Add(new(ParticleValue(lanes[lane], output.X - 200, output.Y), composed, compose.InputPorts[lane].Id, null));
+                    if (lanes[lane].Length != 0) // "" = zero (ModelParticleValues)
+                        edges.Add(new(ParticleValue(lanes[lane], output.X - 200, output.Y), composed, compose.InputPorts[lane].Id, null));
                 edges.Add(new(composed, id, null, compose.OutputPorts![0].Id));
             }
             outputs.Add(new(id, slot.Id, slot.Width, slot.Space, offset));

@@ -172,6 +172,13 @@ auto check(const draw::MaterialParameters& parameters, godot::String& error) -> 
     return Result::Ok;
 }
 
+auto withoutOwn(draw::MaterialParameters parameters) -> draw::MaterialParameters
+{
+    for (auto& name : parameters.names)
+        if (name.rfind("libera.params/", 0) == 0) name.clear();
+    return parameters;
+}
+
 void noteUnread(const draw::MaterialParameters& parameters, bool reads, const std::string& material,
     const std::vector<draw::MaterialSlot>& materials, godot::PackedStringArray& notes)
 {

@@ -138,7 +138,8 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                     const auto bound = model.materials.find(slot);
                     reads |= material_parameters::reads(bound != model.materials.end() ? bound->second : mesh->surface_get_material(slot));
                 }
-                material_parameters::noteUnread(described.materialParameters, reads,
+                material_parameters::noteUnread(particle.proceduralModel.empty() ? described.materialParameters
+                        : material_parameters::withoutOwn(described.materialParameters), reads,
                     described.model ? described.model->assetPath : described.material,
                     described.model ? described.model->materials : described.materials, unmerged);
             }

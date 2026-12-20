@@ -2,6 +2,7 @@
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaProceduralMaterialShader.h"
+#include "LiberaParameterInclude.h"
 #include "LiberaSpriteInclude.h"
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -146,7 +147,7 @@ namespace
 std::array<godot::Ref<godot::Shader>, 2> defaultShaders;
 // The second half: the Procedural Material reads LOD Fade (#285).
 std::array<godot::Ref<godot::Shader>, 4> proceduralCpuShaders;
-std::array<godot::Ref<godot::Shader>, 8> proceduralModelShaders;
+std::array<godot::Ref<godot::Shader>, 16> proceduralModelShaders;
 } // namespace
 
 void releaseShaders()
@@ -234,19 +235,41 @@ void fragment() {
     return shader;
 }
 
-auto proceduralModelShader(bool additive, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>
+auto proceduralModelShader(bool additive, bool doubleSided, bool lodFade, bool values) -> godot::Ref<godot::Shader>
 {
-    auto& shader = proceduralModelShaders[(lodFade ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 1 : 0)];
+    auto& shader = proceduralModelShaders[(values ? 8 : 0) + (lodFade ? 4 : 0) + (additive ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
         const auto header = godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled, depth_draw_never, ") +
             (additive ? "blend_add, " : "blend_mix, ") + (doubleSided ? "cull_disabled;\n" : "cull_back;\n");
-        shader = make(header + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) + R"(
+        shader = make(header + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
+            (values ? "\n#define LIBERA_MODEL_VALUES\n" + godot::String::utf8(parameter_include::include) : godot::String{}) + R"(
 varying flat vec4 libera_color;
+#ifdef LIBERA_MODEL_VALUES
+varying flat vec4 libera_time;
+varying flat vec4 libera_custom0;
+varying flat vec4 libera_custom1;
+varying flat vec4 libera_custom2;
+#else
+const vec4 libera_time = vec4(0.0);
+const vec4 libera_custom0 = vec4(0.0);
+const vec4 libera_custom1 = vec4(0.0);
+const vec4 libera_custom2 = vec4(0.0);
+#endif
 uniform vec3 libera_pivot; // #181 GPU models: the Procedural Model's pivot (CPU models move it in their transforms)
-void vertex() { libera_color = INSTANCE_CUSTOM; VERTEX -= libera_pivot; }
+void vertex() {
+    libera_color = INSTANCE_CUSTOM;
+    VERTEX -= libera_pivot;
+#ifdef LIBERA_MODEL_VALUES
+    libera_time = LIBERA_PARAMETER(libera_ParticleTime);
+    // The custom lanes are in the parameters a model has no other use for; zero where none is passed.
+    libera_custom0 = LiberaParameterAt(INSTANCE_ID, INSTANCE_CUSTOM, LIBERA_CHANNEL_libera_FlipbookCurrent, vec4(0.0));
+    libera_custom1 = LiberaParameterAt(INSTANCE_ID, INSTANCE_CUSTOM, LIBERA_CHANNEL_libera_FlipbookNext, vec4(0.0));
+    libera_custom2 = LiberaParameterAt(INSTANCE_ID, INSTANCE_CUSTOM, LIBERA_CHANNEL_libera_FlipbookTime, vec4(0.0));
+#endif
+}
 void fragment() {
-    ParticleMaterialValues particle = ParticleMaterialValues(vec4(0), libera_color, vec4(0), vec4(0), vec4(0), vec4(0), 0.0,
+    ParticleMaterialValues particle = ParticleMaterialValues(libera_time.yxzw, libera_color, libera_custom0, libera_custom1, libera_custom2, vec4(0), 0.0,
         vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade);
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * libera_color;
     ALBEDO = value.rgb;

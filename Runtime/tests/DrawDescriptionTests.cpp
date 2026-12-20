@@ -235,6 +235,12 @@ void materialParameterBlocks()
     const auto time = std::string{R"({"name":"libera.params/ParticleTime","channel":16,"offset":15,"default":[0,0,0,0]})"};
     require(read(item(time), false, parameters).empty() && parameters.firstChannel == 16);
     require(read(item(time), true, parameters).find("libera.params/ParticleTime") != std::string::npos);
+    // #337: a Procedural Model's custom lanes, in a parameter only sprites have otherwise; the gap to ParticleTime holds zeros.
+    const auto lanes = std::string{R"({"name":"libera.params/FlipbookCurrent","channel":4,"offset":19,"default":[0,0,0,0]})"};
+    require(read(item(lanes + "," + time), false, parameters).empty() && parameters.firstChannel == 4 && parameters.blocks.size() == 4 &&
+        parameters.blocks[1].offset < 0 && parameters.blocks[1].value[3] == 0);
+    require(read(item(lanes), true, parameters).find("libera.params/FlipbookCurrent") != std::string::npos);
+    require(!read(item(R"({"name":"libera.params/Color","channel":0,"default":[1,1,1,1]})"), false, parameters).empty());
     for (const auto* bad : {R"({"name":"a.params/B","channel":33,"offset":0,"default":[0,0,0,0]})", R"({"name":"a.params/B","channel":160,"default":[0,0,0,0]})",
              R"({"name":"a.params/B","channel":32,"offset":20,"default":[0,0,0,0]})", R"({"name":"a.params/B","channel":32,"default":[0,0,0]})",
              R"({"channel":32,"default":[0,0,0,0]})"})

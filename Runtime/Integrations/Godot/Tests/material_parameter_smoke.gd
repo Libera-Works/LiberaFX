@@ -124,6 +124,14 @@ func run() -> void:
 			hook("_test_set_cpu_sprites_on_gpu", false)
 			await particle_color(renderer, " (CPU instances)")
 			hook("_test_set_cpu_sprites_on_gpu", true)
+	for renderer in ["cpu-sprite", "cpu-model", "gpu-sprite", "gpu-model"]:
+		if compatibility and renderer.begins_with("gpu"):
+			continue
+		await particle_values(renderer, "")
+		if renderer.begins_with("cpu") and not compatibility:
+			hook("_test_set_cpu_sprites_on_gpu", false)
+			await particle_values(renderer, " (CPU instances)")
+			hook("_test_set_cpu_sprites_on_gpu", true)
 	await not_an_effect(material)
 	await unknown_choice()
 	await refused(material)
@@ -268,6 +276,40 @@ func particle_color(renderer: String, how: String) -> void:
 	# A metaball is one shape per effect, half as many pixels.
 	check(lit > (200 if what.contains("metaball") else 400), "%s draws (%d pixels)" % [what, lit])
 	check(other == 0, "%s: Particle Color is the colour after the Render Graph (%d of %d pixels are not)" % [what, other, lit])
+	await finish(players)
+
+
+# #337: a Procedural Material that shows (normalized age, random, a link to Custom 0 = 0.5) of its particle: the age is the
+# height over the effect / 4, and a model shows what a sprite shows.
+func particle_values(renderer: String, how: String) -> void:
+	var what := "values-" + renderer + how
+	var players: Array = await start("values-" + renderer, StandardMaterial3D.new())
+	if players.is_empty():
+		return
+	await step(players, 165)
+	var image := await picture(what.replace(" ", "_").replace("(", "").replace(")", ""))
+	var lit := 0
+	var wrong := 0
+	var first := ""
+	var randoms := {}
+	for y in range(0, image.get_height(), 4):
+		for x in range(0, image.get_width(), 4):
+			var shown := image.get_pixel(x, y)
+			if shown.get_luminance() < 0.02:
+				continue
+			if not compatibility:
+				shown = shown.srgb_to_linear()
+			lit += 1
+			randoms[roundi(shown.g * 50.0)] = true
+			var height := 2.0 + (image.get_height() / 2.0 - y) * camera.size / image.get_height()
+			if absf(shown.r * 4.0 - height) > 0.65 or absf(shown.b - 0.5) > 0.035:
+				wrong += 1
+				if first.is_empty():
+					first = "%s at height %.2f" % [shown, height]
+	print("OBS %s: %d lit pixels, %d wrong %s, randoms %s" % [what, lit, wrong, first, randoms.keys()])
+	check(lit > 400, "%s draws (%d pixels)" % [what, lit])
+	check(wrong == 0, "%s: every pixel shows its particle's values (%d of %d do not, the first %s)" % [what, wrong, lit, first])
+	check(randoms.size() >= 2, "%s: each particle has its own random value (%s)" % [what, randoms.keys()])
 	await finish(players)
 
 

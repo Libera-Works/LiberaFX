@@ -75,7 +75,7 @@ title: 描画
 * Material ピンには **Engine Material** か **Procedural Material** をつなぎます。Decal のカードには、エンジンのデカール用に作った Engine Material だけをつなぎます。
 * Model ピンには **Engine Model** か **Procedural Model** をつなぎます。
 * カードにはテクスチャのピンも設定もありません。テクスチャはマテリアルを通してだけ届きます。
-* パーティクルのカードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出て、パーティクルの属性をマテリアルの **ParticleParam** 入力に渡せます（Metaball のカードにはありません）。
+* パーティクルのカードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出て、パーティクルの属性をマテリアルの **ParticleParam** 入力に渡せます（Metaball のカードにはありません）。GPU の Model カードに渡せるのは組み込みの属性と Custom 0～2 だけで、自分で名前を付けた属性は渡せません。CPU の Model カードには、カスタムの値を 12 個まで渡せます。
 
 Material ピンに何もつながないカードは、エンジン組み込みの見た目（無地の四角、モデル自身のマテリアル、頂点カラーの面、既定のデカール、白いリボン）で描きます。
 

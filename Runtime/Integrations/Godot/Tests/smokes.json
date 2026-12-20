@@ -1964,6 +1964,22 @@
           "to": "color-gpu-metaball.lfxp"
         },
         {
+          "from": "material-parameters/values-cpu-sprite.lfxp",
+          "to": "values-cpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/values-cpu-model.lfxp",
+          "to": "values-cpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/values-gpu-sprite.lfxp",
+          "to": "values-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/values-gpu-model.lfxp",
+          "to": "values-gpu-model.lfxp"
+        },
+        {
           "from": "material-parameters/glow-cpu-model.lfxp",
           "to": "glow-cpu-model.lfxp"
         },

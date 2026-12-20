@@ -22,7 +22,8 @@ internal static class ParticleMaterialRenderCompilation
 
     internal static Guid Specialize(JsonObject scene, Guid material, Guid renderer, string? flow,
         IReadOnlyList<ParticleMaterialBinding> bindings, bool gpu = false, List<int>? customSlots = null,
-        IReadOnlyList<ParticleMaterialCustomSource>? gpuSources = null, IReadOnlyList<ParticleMaterialParameter>? declaredParameters = null)
+        IReadOnlyList<ParticleMaterialCustomSource>? gpuSources = null, IReadOnlyList<ParticleMaterialParameter>? declaredParameters = null,
+        IReadOnlyList<int>? modelSlots = null)
     {
         if (bindings.Count == 0) return material;
         var resources = scene["proceduralResources"]?.AsArray()
@@ -49,19 +50,20 @@ internal static class ParticleMaterialRenderCompilation
                 ?? throw new InvalidDataException("A linked material parameter was removed. Clear its renderer link.");
             return ParticleMaterialBindings.Channels(b, declaration.ParameterWidth, gpu);
         });
-        var slotMap = Enumerable.Range(0, 16).ToList();
+        // #337: a model's material reads the lanes its Render Graph fills (ModelParticleValues).
+        var slotMap = modelSlots?.ToList() ?? Enumerable.Range(0, 16).ToList();
         var requested = channelsByParameter.Values.SelectMany(c => c).Where(c => c >= 8).Select(c => c - 8).Distinct().ToArray();
         var occupied = requested.Where(slot => slot < 16).ToHashSet();
         foreach (var op in ops.Where(op => op.Kind == 38 && op.Values[3] == 0 && !channelsByParameter.ContainsKey(op.Link)))
             for (var c = 0; c < op.ParameterWidth; ++c) occupied.Add((int)op.Values[0] * 4 + (int)op.Values[1] + c);
-        foreach (var slot in requested.Where(slot => !gpu && slot >= 16))
+        foreach (var slot in requested.Where(slot => modelSlots is null && !gpu && slot >= 16))
         {
             var lane = Enumerable.Range(0, 16).FirstOrDefault(lane => !occupied.Contains(lane), -1);
             if (lane < 0) { lane = slotMap.Count; slotMap.Add(slot); }
             else slotMap[lane] = slot;
             occupied.Add(lane);
         }
-        if (!gpu && requested.Any(slot => slot >= 16))
+        if (modelSlots is null && !gpu && requested.Any(slot => slot >= 16))
         {
             if (gpu || customSlots is null) throw new InvalidDataException("Custom slot remapping requires a CPU renderer.");
             customSlots.AddRange(slotMap);

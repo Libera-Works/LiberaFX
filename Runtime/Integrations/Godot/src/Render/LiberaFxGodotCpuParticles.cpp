@@ -445,7 +445,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         if (renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
         {
             renderable.spriteMaterial.instantiate();
-            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided, lodFade));
+            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided, lodFade, renderable.parameters != nullptr));
             draw_order::prioritize(renderable.spriteMaterial, draw.sort);
         }
         renderable.drawMaterial = renderable.spriteMaterial;

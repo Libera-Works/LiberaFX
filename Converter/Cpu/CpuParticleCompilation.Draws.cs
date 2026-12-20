@@ -153,6 +153,12 @@ public static partial class CpuParticleCompilation
                             resources?.GetInstancePath(modelSource.Id, item.Scope.Take(item.Scope.Count - 1).ToArray())
                                 ?? item.Scope.Take(item.Scope.Count - 1).ToArray(), draw.Id, flatIncoming)
                         : throw new InvalidDataException($"Model renderer '{draw.Name}' needs an Engine Model or a Procedural Model on its Model pin.");
+                // #337: the particle values its Procedural Material reads, as material parameters of each instance.
+                var links = ParticleMaterialBindings.Read(draw.Parameters);
+                var passed = proceduralModel is not null && material.Procedural is { } pixels && flatNodes.TryGetValue(pixels, out var recipe)
+                    ? ModelParticleValues.Prepare(draw, ProceduralResourceSchema.ReadEffective(recipe), links, gpu: false)
+                    : new ModelParticleValues.Passed(draw, []);
+                draw = passed.Renderer;
                 var modelGraph = RenderGraphCompilation.Compile(draw, resources, options);
                 var (modelGpuGraph, modelGpuFallback) = CpuRendererGpuPayload(draw);
                 ViewDependenceRules.RequireGpu("Model Renderer", draw.Name, ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
@@ -171,6 +177,8 @@ public static partial class CpuParticleCompilation
                     MaterialNodeId = material.Engine?.Id,
                     ProceduralModel = proceduralModel,
                     ProceduralMaterial = material.Procedural,
+                    AttributeBindings = links,
+                    CustomSlots = passed.Slots,
                     Materials = material.Materials.Length > 0 ? material.Materials : null,
                     Textures = material.Textures.Length > 0 ? material.Textures : null,
                     Inputs = material.Inputs.Length > 0 ? material.Inputs : null,
@@ -238,6 +246,9 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
         [property: JsonPropertyName("model")] object Model)
     {
+        [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
+        /// <summary>#337 the custom slot in each lane the material reads (ModelParticleValues).</summary>
+        [JsonIgnore] public IReadOnlyList<int> CustomSlots { get; init; } = [];
         /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         /// <summary>Bounds (bounds.md §4): Auto + padding, or a Fixed box in the scope owner's space.</summary>
@@ -513,6 +524,13 @@ public static partial class CpuParticleCompilation
             throw new InvalidDataException(MetaballMaterialLinksUnsupported);
         for (var index = 0; index < descriptors.Length; ++index)
         {
+            if (descriptors[index] is CpuParticleModelDescriptor { AttributeBindings.Count: > 0, ProceduralModel: not null, ProceduralMaterial: { } pixels } model) // #337
+            {
+                draws![index]!["proceduralMaterial"] = JsonValue.Create(ParticleMaterialRenderCompilation.Specialize(
+                    root, pixels, model.RendererId, null, model.AttributeBindings,
+                    declaredParameters: ParticleMaterialRenderCompilation.DeclaredParameters(graph, pixels), modelSlots: model.CustomSlots));
+                continue;
+            }
             if (descriptors[index] is not CpuParticleDrawDescriptor descriptor || descriptor.AttributeBindings.Count == 0) continue;
             if (descriptor.ProceduralMaterial is not { } material)
                 throw new InvalidDataException("Particle material links require a Procedural Material.");

@@ -813,7 +813,7 @@ public static class GpuProgramDeliveryService
     /// slots, textures and inputs) and, for a Model renderer, its Model pin (an Engine Model beside the GPU Particle).
     /// </summary>
     private sealed record GpuRendererPinData(Guid? ProceduralMaterial, GpuDrawMaterialData? Engine, GraphNodeSnapshot? EngineModel,
-        Guid? ProceduralModel, IRenderResourceBindingContext? Resources, ILookup<Guid, GraphConnectionSnapshot> Incoming);
+        Guid? ProceduralModel, IRenderResourceBindingContext? Resources, ILookup<Guid, GraphConnectionSnapshot> Incoming, ProceduralRecipe? Recipe);
 
     private static GpuRendererPinData RendererPins(GraphNodeSnapshot gpu, GraphSnapshot child, GraphNodeSnapshot renderer,
         IReadOnlyDictionary<Guid, GraphNodeSnapshot> flatNodes, ILookup<Guid, GraphConnectionSnapshot> flatIncoming,
@@ -826,13 +826,15 @@ public static class GpuProgramDeliveryService
         var modelPin = RendererInputs.OuterPin(child, renderer.Id, RendererInputs.ModelPort);
         var material = Source(materialPin);
         var model = Source(modelPin);
+        var procedural = materialPin is null ? null : ProceduralProgramBindings.Source(gpu, materialPin, "ProceduralMaterial", flatNodes, flatIncoming, scopes);
         return new(
-            materialPin is null ? null : ProceduralProgramBindings.Source(gpu, materialPin, "ProceduralMaterial", flatNodes, flatIncoming, scopes),
+            procedural,
             material is not null && GraphNodeDefinition.Find(material.Kind)?.TypeName == "EngineMaterial"
                 ? ReadMaterialBindings(material, resources, flatNodes, flatIncoming) : null,
             model is not null && GraphNodeDefinition.Find(model.Kind)?.TypeName == "EngineModel" ? model : null,
             modelPin is null ? null : ProceduralProgramBindings.Source(gpu, modelPin, "ProceduralModel", flatNodes, flatIncoming, scopes),
-            resources, flatIncoming);
+            resources, flatIncoming, procedural is { } source && flatNodes.TryGetValue(source, out var recipe)
+                ? ProceduralResourceSchema.ReadEffective(recipe) : null);
     }
 
     private static GpuProgramDelivery CreateDelivery(Guid nodeId, GraphSnapshot? child, GpuEditorState state,
@@ -857,6 +859,9 @@ public static class GpuProgramDeliveryService
             var proceduralMaterial = pin?.ProceduralMaterial;
             var drawMaterials = pin?.Engine;
             var hasMaterials = drawMaterials?.Materials.Length > 0;
+            // #337: a model passes the particle values its Procedural Material reads.
+            if (settings.Renderer == GpuSpriteRenderer.Model && pin?.ProceduralModel is not null && pin.Recipe is { } recipe)
+                renderer = ModelParticleValues.Prepare(renderer, recipe, ParticleMaterialBindings.Read(renderer.Parameters), gpu: true).Renderer;
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
             // #285 why this renderer depends on the camera (its Render Graph's view inputs, a View Depth / Distance sort).
             var materialParameters = MaterialParameterPins.Payload(renderer, renderGraph.Outputs.Select(output => (output.Id, output.Offset))); // #300
@@ -874,7 +879,8 @@ public static class GpuProgramDeliveryService
                     if (drawMaterials is not null)
                         throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Model draws with a Procedural Material (or none); an Engine Material needs an Engine Model.");
                     return new GpuRendererBinding(f.Id, "builtin:model", proceduralMaterial is not null ? SpriteMaterial.Procedural : settings.Material,
-                        settings.SizeScale, ProceduralMaterial: proceduralMaterial, RenderGraph: renderGraph)
+                        settings.SizeScale, ProceduralMaterial: proceduralMaterial is { } modelMaterial && ParticleMaterialBindings.Read(renderer.Parameters).Count > 0
+                            ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, modelMaterial) : proceduralMaterial, RenderGraph: renderGraph)
                     {
                         MaterialParameters = materialParameters,
                         Model = ParticleModelPayload.Procedural(renderer.Id),

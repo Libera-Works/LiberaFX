@@ -34,6 +34,7 @@ Shader "Libera/Procedural"
             float _Emission;
             CBUFFER_END
             #include "LiberaPixelProgram.hlsl"
+            #include "LiberaModelParticle.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
@@ -48,7 +49,8 @@ Shader "Libera/Procedural"
             half4 frag(Pixel input) : SV_Target
             {
                 ParticleMaterialValues particle;
-                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                LiberaModelParticle(particle.standard,particle.custom0,particle.custom1,particle.custom2); // a CPU model: one particle per draw
+                particle.custom3=float4(0,0,0,0);
                 particle.color=input.color; // the colour this draw has after its Render Graph (#337)
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 particle.view=LiberaSceneView(input.position,input.view);
@@ -79,6 +81,7 @@ Shader "Libera/Procedural"
             float _Emission;
             CBUFFER_END
             #include "LiberaPixelProgram.hlsl"
+            #include "LiberaModelParticle.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
@@ -92,7 +95,8 @@ Shader "Libera/Procedural"
             half4 frag(Pixel input) : SV_Target
             {
                 ParticleMaterialValues particle;
-                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                LiberaModelParticle(particle.standard,particle.custom0,particle.custom1,particle.custom2); // a CPU model: one particle per draw
+                particle.custom3=float4(0,0,0,0);
                 particle.color=input.color; // the colour this draw has after its Render Graph (#337)
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 // HDRP is not a supported target (soft-particles.md): no scene depth, nothing fades.
@@ -119,6 +123,7 @@ Shader "Libera/Procedural"
             float4 _Color;
             float _Emission;
             #include "LiberaPixelProgram.hlsl"
+            #include "LiberaModelParticle.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
@@ -133,7 +138,8 @@ Shader "Libera/Procedural"
             half4 frag(Pixel input) : SV_Target
             {
                 ParticleMaterialValues particle;
-                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                LiberaModelParticle(particle.standard,particle.custom0,particle.custom1,particle.custom2); // a CPU model: one particle per draw
+                particle.custom3=float4(0,0,0,0);
                 particle.color=input.color; // the colour this draw has after its Render Graph (#337)
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 particle.view=LiberaSceneView(input.position,input.view);

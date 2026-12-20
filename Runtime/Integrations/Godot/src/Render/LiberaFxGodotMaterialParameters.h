@@ -97,6 +97,9 @@ auto check(const draw::MaterialParameters& parameters, godot::String& error) -> 
 void noteUnread(const draw::MaterialParameters& parameters, bool reads, const std::string& material,
     const std::vector<draw::MaterialSlot>& materials, godot::PackedStringArray& notes);
 
+// What a Procedural Model's built-in shader does not read: everything but LIBERA FX's own parameters (#337).
+auto withoutOwn(draw::MaterialParameters parameters) -> draw::MaterialParameters;
+
 void initialize(); // extension load: registers the global uniform, so the include compiles before anything plays
 void release();    // extension unload
 struct Usage final { std::uint32_t ranges = 0, texels = 0, rows = 0; };

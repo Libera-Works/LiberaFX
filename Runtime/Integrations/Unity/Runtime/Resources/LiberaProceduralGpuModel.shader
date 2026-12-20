@@ -39,11 +39,14 @@ Shader "Libera/Procedural GPU Model"
             float4 _LiberaPivot;
             CBUFFER_END
             #include "LiberaPixelProgram.hlsl"
+            #include "LiberaModelParticle.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1;
+                nointerpolation float4 standard : TEXCOORD2; nointerpolation float4 custom0 : TEXCOORD3;
+                nointerpolation float4 custom1 : TEXCOORD4; nointerpolation float4 custom2 : TEXCOORD5; };
             Pixel vert(Vertex input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -51,12 +54,14 @@ Shader "Libera/Procedural GPU Model"
                 float3 local = input.position.xyz - _LiberaPivot.xyz;
                 output.position = TransformObjectToHClip(local);
                 output.view = TransformWorldToView(TransformObjectToWorld(local));
-                output.uv = input.uv; output.color = input.color * LiberaGpuModelCustomData(); return output;
+                output.uv = input.uv; output.color = input.color * LiberaGpuModelCustomData();
+                LiberaModelParticle(output.standard, output.custom0, output.custom1, output.custom2); return output;
             }
             half4 frag(Pixel input) : SV_Target
             {
                 ParticleMaterialValues particle;
-                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.standard=input.standard; particle.custom0=input.custom0; particle.custom1=input.custom1; particle.custom2=input.custom2;
+                particle.custom3=float4(0,0,0,0);
                 particle.color=input.color;
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 particle.view=LiberaSceneView(input.position,input.view);
@@ -85,11 +90,14 @@ Shader "Libera/Procedural GPU Model"
             float _Emission;
             float4 _LiberaPivot;
             #include "LiberaPixelProgram.hlsl"
+            #include "LiberaModelParticle.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1;
+                nointerpolation float4 standard : TEXCOORD2; nointerpolation float4 custom0 : TEXCOORD3;
+                nointerpolation float4 custom1 : TEXCOORD4; nointerpolation float4 custom2 : TEXCOORD5; };
             Pixel vert(Vertex input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -97,12 +105,14 @@ Shader "Libera/Procedural GPU Model"
                 float4 local = float4(input.position.xyz - _LiberaPivot.xyz, 1);
                 output.position=UnityObjectToClipPos(local);
                 output.view=UnityObjectToViewPos(local);
-                output.uv=input.uv; output.color=input.color*LiberaGpuModelCustomData(); return output;
+                output.uv=input.uv; output.color=input.color*LiberaGpuModelCustomData();
+                LiberaModelParticle(output.standard, output.custom0, output.custom1, output.custom2); return output;
             }
             half4 frag(Pixel input) : SV_Target
             {
                 ParticleMaterialValues particle;
-                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.standard=input.standard; particle.custom0=input.custom0; particle.custom1=input.custom1; particle.custom2=input.custom2;
+                particle.custom3=float4(0,0,0,0);
                 particle.color=input.color;
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
                 particle.view=LiberaSceneView(input.position,input.view);

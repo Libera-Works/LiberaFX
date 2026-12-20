@@ -225,11 +225,14 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
             evaluator->Code += TEXT("particle.color=InstanceColor;particle.standard=ParticleMaterialStandard(InstanceMisc.x,InstanceMisc.y,InstanceMisc.z);");
             // #300: a negative PixelTime says that each particle carries its effect's local time (its values' unused colour).
             evaluator->Code += TEXT("if(LocalTime<0.0)context.time=ParticleValues.Load(int3((particle.index%256u)*6u+1u,particle.index/256u,0)).x;");
-            evaluator->Code += TEXT("particle.spriteCurrent=SpriteCurrent;particle.spriteNext=SpriteNext;particle.spriteTime=SpriteTime;");
+            // #337: a model has no sprite cell; with custom lanes (3) they are in the channels of the cells (ModelParticleValues.cs).
+            for (const auto* field : {TEXT("Current"), TEXT("Next"), TEXT("Time")})
+                evaluator->Code += FString::Printf(TEXT("particle.sprite%s=ValuesEnabled>1.5?float4(0,0,0,0):Sprite%s;"), field, field);
             for (auto block = 2; block < 6; ++block)
             {
                 const TCHAR* fields[] = {TEXT(""), TEXT(""), TEXT("custom0"), TEXT("custom1"), TEXT("custom2"), TEXT("custom3")};
-                evaluator->Code += FString::Printf(TEXT("particle.%s=ValuesEnabled>0.5?ParticleValues.Load(int3((particle.index%%256u)*6u+%du,particle.index/256u,0)):float4(0,0,0,0);"), fields[block], block);
+                const TCHAR* lanes[] = {TEXT(""), TEXT(""), TEXT("SpriteCurrent"), TEXT("SpriteNext"), TEXT("SpriteTime"), TEXT("float4(0,0,0,0)")};
+                evaluator->Code += FString::Printf(TEXT("particle.%s=ValuesEnabled>2.5?%s:ValuesEnabled>1.5?float4(0,0,0,0):ValuesEnabled>0.5?ParticleValues.Load(int3((particle.index%%256u)*6u+%du,particle.index/256u,0)):float4(0,0,0,0);"), fields[block], lanes[block], block);
             }
         }
         for (auto block = 0; block < 6 && !sprite; ++block)

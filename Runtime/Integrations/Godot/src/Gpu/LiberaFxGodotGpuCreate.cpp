@@ -78,7 +78,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             // #181: a Procedural Model's mesh exists once its scope does (bindProceduralMaterials).
             if (!config.proceduralModel.empty())
             {
-                material_parameters::noteUnread(config.materialParameters, false, "builtin:procedural-model", {}, unreadParameters);
+                material_parameters::noteUnread(material_parameters::withoutOwn(config.materialParameters), false, "builtin:procedural-model", {}, unreadParameters);
                 continue;
             }
             if (!resolveModel || resolveModel(config.modelSource, config.modelMesh, config.modelInputs) != Result::Ok || config.modelMesh.is_null())

@@ -14,6 +14,13 @@ inline int32 ExtraFloats(const liberafx::draw::MaterialParameters& parameters, i
     return FMath::Max(today, int32(parameters.endChannel()) - 4);
 }
 
+// ParticleValuesEnabled of a Procedural Model's material (#337): 0 = its instances end at the colour, so every other value is
+// zero; 3 = channels 4-15 hold its particles' custom lanes (Models/Graph/ModelParticleValues.cs); 2 = they hold none.
+inline float ModelValues(const liberafx::draw::MaterialParameters& parameters)
+{
+    return parameters.empty() ? 0.0f : parameters.firstChannel < 16 ? 3.0f : 2.0f;
+}
+
 // What an instance holds in a custom data vector before its parameters that nothing fills: LIBERA FX's own default, as a
 // material gets when the instance ends before it. The same on the GPU: LiberaUnusedVector in LiberaGpuModelSceneWriter.usf.
 inline FVector4f UnusedVector(int32 vector)

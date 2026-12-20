@@ -71,9 +71,9 @@ struct FProjectFile
 };
 
 // What a test material shows as its emissive colour.
-enum class EShow { Glow, Defaults, Heat, Time, GlowInVertexStage, Flipbook, ParticleColor };
+enum class EShow { Glow, Defaults, Heat, Time, GlowInVertexStage, Flipbook, ParticleColor, ParticleValues };
 const TCHAR* const kLbShown[]{TEXT("glow"), TEXT("defaults"), TEXT("heat"), TEXT("time"), TEXT("custom node"), TEXT("flipbook defaults"),
-    TEXT("particle color")};
+    TEXT("particle color"), TEXT("particle values")};
 
 UMaterialExpressionLiberaParameter* AddNode(UMaterial* material, const TCHAR* name)
 {
@@ -311,6 +311,13 @@ void CheckPixels(FAutomationTestBase& test, const FShown& shown, EShow show, dou
         case EShow::Defaults: expected = FVector(0.5, 1, 0.75); break;
         case EShow::Flipbook:
         case EShow::ParticleColor: expected = FVector(1, 1, 1); break;
+        case EShow::ParticleValues:
+            // (normalized age, random, Custom 0): the random value is its particle's own, so any from 0 to 1 is accepted here.
+            expected = FVector((effect.Y - shown.HostToEffect.TransformPosition(place).Y) / 4, FMath::Clamp(value.Y, 0.0, 1.0), 0.5);
+            tolerance = FVector(half / 4 + 0.03, 0.001, 0.004);
+            // Custom values do not reach GPU sprites in Unreal (docs/site/engine-differences.md): not checked there.
+            if (FString(name).StartsWith(TEXT("gpu-sprite"))) tolerance.Z = 1;
+            break;
         case EShow::Heat: expected = FVector(0.25, 0.5, 0.75); break;
         case EShow::Time:
             // Rises at 1 m/s and lives 4 s: age / lifetime is the height over the effect / 4.
@@ -328,6 +335,12 @@ void CheckPixels(FAutomationTestBase& test, const FShown& shown, EShow show, dou
     test.TestTrue(*FString::Printf(TEXT("%s: the particles are drawn (%d pixels)"), name, lit),
         lit > (FString(name).Contains(TEXT("metaball")) ? 150 : 300)); // a metaball is one small shape per effect
     test.TestEqual(*FString::Printf(TEXT("%s: every pixel shows its particle's values (%s)"), name, *first), wrong, 0);
+    if (show == EShow::ParticleValues)
+    {
+        auto randoms = TSet<int32>{};
+        for (const auto& value : distinct) randoms.Add(value.Y);
+        test.TestTrue(*FString::Printf(TEXT("%s: each particle has its own random value (%d)"), name, randoms.Num()), randoms.Num() >= 2);
+    }
     if (show == EShow::Glow || show == EShow::GlowInVertexStage)
         test.TestTrue(*FString::Printf(TEXT("%s: %d particles show values of their own"), name, distinct.Num()), distinct.Num() >= kLbEffects * 2);
 }
@@ -471,6 +484,26 @@ bool FLiberaParticleColorPixelTest::RunTest(const FString&)
         const auto name = FString(item.Key) + (cvar ? TEXT(" on the CPU path") : TEXT("")) + TEXT(", particle color");
         if (Show(*this, FPaths::Combine(directory, FString(TEXT("color-")) + item.Key + TEXT(".lfxp")), unused.Get(), *name, shown))
             CheckPixels(*this, shown, EShow::ParticleColor, 0.5, *name);
+    }
+    return !HasAnyErrors();
+}
+
+// #337: what a Procedural Material reads of its particle, on sprites and models alike: (normalized age, random, a link to Custom 0).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaParticleValuesPixelTest, "Libera.Render.MaterialParameters.ParticleValues",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaParticleValuesPixelTest::RunTest(const FString&)
+{
+    using namespace LiberaMaterialParameterPixels;
+    auto directory = FString{};
+    if (!Fixtures(*this, directory)) return true;
+    const auto unused = TStrongObjectPtr<UMaterial>(NewMaterial());
+    for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("cpu-model"), TEXT("gpu-sprite"), TEXT("gpu-model")})
+    {
+        auto shown = FShown{};
+        const auto name = FString(renderer) + TEXT(", particle values");
+        if (Show(*this, FPaths::Combine(directory, FString(TEXT("values-")) + renderer + TEXT(".lfxp")), unused.Get(), *name, shown))
+            CheckPixels(*this, shown, EShow::ParticleValues, 0.5, *name);
     }
     return !HasAnyErrors();
 }

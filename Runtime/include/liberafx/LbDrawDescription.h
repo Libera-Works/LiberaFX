@@ -107,7 +107,7 @@ struct Input final {
 // as four channels each. Blocks are contiguous from firstChannel, so instance data is blocks.size() * 4 floats after it:
 // offset >= 0 reads the Render Graph's output row there, else every instance holds value. names[i] is empty for a block
 // nothing names. Empty blocks (the usual case) cost nothing.
-inline constexpr std::int64_t kLbFirstModelParameterChannel = 16, kLbFirstSpriteParameterChannel = 32, kLbLastParameterChannel = 156;
+inline constexpr std::int64_t kLbFirstModelParameterChannel = 4, kLbFirstSpriteParameterChannel = 32, kLbLastParameterChannel = 156;
 inline constexpr std::size_t kLbMaxMaterialParameterBlocks = 36;
 struct MaterialParameterBlock final {
     std::int32_t offset = -1;

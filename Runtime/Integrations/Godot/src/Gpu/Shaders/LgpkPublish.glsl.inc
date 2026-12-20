@@ -20,6 +20,14 @@ vec4 packHeader(uint a, uint b) {
 #endif
 layout(push_constant, std430) uniform PublishParameters { uint count; uint customStride; uint columns; uint stride;
     uint renderStride; uint renderTexels; uint particleBase; uint pad1; } publish;
+// A particle's random value: LiberaParticleRandom of Runtime/Shared/Shaders/GpuShared/Random.lsl (#213).
+uint publishHash(uint x) {
+    x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+float particleRandom(uint seed) {
+    return float(publishHash(seed ^ publishHash(0xffffff03u + 0x9e3779b9u) ^ publishHash(0x85ebca6bu)) >> 8u) * (1.0 / 16777216.0);
+}
 // #278: particleBase = a pooled system's first particle in the pool chunk (0 for its own or drawn copy).
 void main() {
     uint index = gl_GlobalInvocationID.x;
@@ -58,7 +66,7 @@ void main() {
     imageStore(particleOutput, base + ivec2(1,0), vec4(LiberaParticleGetVelocity(p), LiberaParticleGetLifetime(p)));
     imageStore(particleOutput, base + ivec2(2,0), LiberaParticleGetColor(p));
     imageStore(particleOutput, base + ivec2(3,0), vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), LiberaParticleGetCustom0(p)));
-    imageStore(particleOutput, base + ivec2(4,0), vec4(float(LiberaParticleGetSeed(p)>>8)/16777215.0,
+    imageStore(particleOutput, base + ivec2(4,0), vec4(particleRandom(LiberaParticleGetSeed(p)),
         LiberaParticleGetAlive(p) ? 1.0 : 0.0,LiberaParticleGetCustom1(p),LiberaParticleGetCustom2(p)));
     for(uint block=0u;block<(publish.customStride+1u)/2u;++block) {
         vec4 value=vec4(0.0);

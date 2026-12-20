@@ -101,7 +101,18 @@ public static class MaterialParameterPins
             if (pins.Any(item => item.Slot.Id == pin.Slot.Id)) throw new InvalidDataException($"'{renderer.Name}' lists the material parameter '{name}' twice.");
             pins.Add(pin);
         }
+        if (IsModel(renderer.Kind)) ModelParticleValues.AddPins(output.Parameters, pins);
+        if (pins.Count > MaximumPerRenderer)
+            throw new InvalidDataException($"'{renderer.Name}': the particle nodes of its Procedural Material need {pins.Count - names.Count} of the {MaximumPerRenderer} material parameters a renderer passes.");
         return pins;
+    }
+
+    /// <summary>One of LIBERA FX's own parameters with other particle values in its lanes (<see cref="ModelParticleValues"/>).</summary>
+    internal static Pin Own(string name, IReadOnlyList<string> lanes)
+    {
+        var own = LiberaMaterialParameters.Items.Single(item => item.Parameter.Name == name);
+        var fullName = LiberaMaterialParameters.List.FullName(own.Parameter);
+        return new Pin(fullName, own.Channel, Slot(fullName, new float[MaterialParameterList.Lanes], lanes), new float[MaterialParameterList.Lanes]);
     }
 
     private static Pin? Find(string fullName)

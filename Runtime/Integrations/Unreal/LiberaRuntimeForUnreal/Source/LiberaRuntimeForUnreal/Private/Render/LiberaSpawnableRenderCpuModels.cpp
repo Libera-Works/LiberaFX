@@ -80,6 +80,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuProceduralModel(const FInstanc
         auto* created = master ? UMaterialInstanceDynamic::Create(master, &Owner) : nullptr;
         if (!created) return Fail(error.IsEmpty() ? FString(TEXT("Could not create a Procedural Model material.")) : error);
         created->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
+        created->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(system.Parameters));
         batch.ModelMaterials = {TStrongObjectPtr<UMaterialInterface>(created)};
     }
     if (system.ProceduralMaterial.IsEmpty()) return true;

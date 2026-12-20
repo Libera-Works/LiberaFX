@@ -17,7 +17,7 @@ public enum RenderGraphSpace : byte
 /// <summary>Default for an unconnected Render Output pin: one particle attribute or a constant.</summary>
 public sealed record RenderGraphOutputDefault(string? Particle, double[]? Value)
 {
-    /// <summary>#300: a Float4 filled from four Float particle attributes (LIBERA FX's material parameters).</summary>
+    /// <summary>#300: a Float4 filled from four Float particle attributes (LIBERA FX's material parameters); see <see cref="ModelParticleValues"/> for the others.</summary>
     public IReadOnlyList<string>? Lanes { get; init; }
 }
 
